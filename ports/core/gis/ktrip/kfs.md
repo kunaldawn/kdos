@@ -20,9 +20,9 @@ The configure requires the QML modules as well as the libraries: `ecm_find_qmlmo
 stops it unless `org.kde.coreaddons`, `org.kde.kirigami`, the kirigami-addons `dateandtime` and
 `formcard` modules and `org.kde.kpublictransport` with its `.ui` module are installed. It also
 requires KF6 QQC2DesktopStyle on every platform but Android, so
-[qqc2-desktop-style](#port-qqc2-desktop-style) is a build dependency here. Alpine passes
-`-DKF_IGNORE_PLATFORM_CHECK=ON` for this module; the project includes no platform check, so the
-recipe does not.
+[qqc2-desktop-style](#port-qqc2-desktop-style) is a build dependency here. Some distributions
+pass `-DKF_IGNORE_PLATFORM_CHECK=ON` for this module; the project includes no platform check for
+it to skip, so `build.sh` does not pass it.
 
 `main.cpp` sets the desktop file name `org.kde.ktrip`, so the Wayland app_id is the name of
 upstream's entry.

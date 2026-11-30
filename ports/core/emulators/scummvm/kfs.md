@@ -46,5 +46,5 @@ pkg-config answers for `sdl2`, configure takes its SDL flags only from an `sdl2-
 its probe. `build.sh` writes a small `sdl2-config` into `$SRC_ROOT/sdl-shim`, first on `PATH`,
 that answers `--cflags`, `--libs` and `--version` from pkg-config.
 
-The panel reads no SVG, so the menu icon is a PNG rasterised from upstream's. Upstream's menu entry
+The menu icon is a 256-pixel PNG that `build.sh` rasterises from upstream's SVG. Upstream's menu entry
 is replaced, and SDL names the Wayland window after the executable, `scummvm`.

@@ -1,6 +1,6 @@
 ## About
-The Glasgow Haskell Compiler, [GHC]{.idx}, with GHCi, its boot libraries and the tools it ships
-(`ghc-pkg`, `haddock`, `hsc2hs`, `hpc`, `runghc`). The ports built with it are
+This port is the Glasgow Haskell Compiler, [GHC]{.idx}, with GHCi, its boot libraries and the
+tools it ships (`ghc-pkg`, `haddock`, `hsc2hs`, `hpc`, `runghc`). The ports built with it are
 [cabal-install](#port-cabal-install) and the two Haskell programs built with both:
 [pandoc](#port-pandoc), which renders this book and which [openjdk](#port-openjdk) and
 [ripgrep-all](#port-ripgrep-all) depend on, and [shellcheck](#port-shellcheck).

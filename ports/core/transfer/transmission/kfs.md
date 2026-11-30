@@ -34,7 +34,7 @@ daemon, `transmission-cli`, which downloads on its own, the `transmission-create
 - `-D WITH_CRYPTO=openssl` — the crypto library, [openssl](#port-openssl), rather than the first of
   ccrypto, OpenSSL, wolfSSL and mbedTLS, in that order, that configure finds.
 - `-D WITH_SYSTEMD=OFF` — no systemd start-up notification in the daemon; KDOS has no systemd (see
-  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 - `-D WITH_INOTIFY=ON` — watch directories for new `.torrent` files with inotify.
 - `-D WITH_APPINDICATOR=OFF` — no AppIndicator tray icon, which only the GTK 3 client uses.
 - `-D USE_SYSTEM_EVENT2=ON` — and `USE_SYSTEM_DEFLATE`, `USE_SYSTEM_PSL`, `USE_SYSTEM_MINIUPNPC`:
@@ -47,7 +47,7 @@ daemon, `transmission-cli`, which downloads on its own, the `transmission-create
 
 Upstream installs the logo as SVG only. The recipe rasterises
 `icons/hicolor_apps_scalable_transmission.svg` to PNGs from 48 to 256 pixels named
-`transmission-qt`, because the panel draws PNG icons only, and writes its own
+`transmission-qt`, and writes its own
 `transmission-qt.desktop`: the window's app id is the binary's name, `transmission-qt`, which the
 entry repeats in `StartupWMClass`. The entry claims no MIME type;
 [qBittorrent](#port-qbittorrent) is the client that claims `.torrent` files and `magnet:` links.

@@ -15,9 +15,9 @@ chat, a QR code, a phone or SMS through [kdeconnect](#port-kdeconnect), and Blue
   KAccounts found, the YouTube and Nextcloud targets take their account from it, and the
   `org.kde.purpose.accountshelper` QML module lists its accounts whenever no KOnlineAccounts
   service is on the session bus; without it the module lists accounts only from that service.
-  [kaccounts-integration](#port-kaccounts-integration)
-  belongs to the accounts stack, which ships later, and both targets are removed from this package
-  in any case.
+  [kaccounts-integration](#port-kaccounts-integration) is not in this port's `depends`, so the
+  switch keeps the result from depending on what the build root holds, and both targets are
+  removed from this package in any case.
 - `-D KF_SKIP_PO_PROCESSING=ON` — `ki18n_install(po)` returns at once, so none of the message
   catalogues in `po/` is compiled or installed. kpkg removes every non-English catalogue from the
   package anyway (see

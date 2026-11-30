@@ -5,7 +5,10 @@ file (name, summary, description, screenshots, licence, what it provides) and th
 software centre reads them from. This port installs `libappstream`, `appstreamcli`, which
 validates metainfo files and queries and builds catalogues, the Qt binding `libAppStreamQt` and
 `libappstream-compose`. Discover requires `AppStreamQt`, and lists ports, packs and boxes from
-catalogues that `appstreamcli compose` writes from the built tree.
+AppStream catalogues: the catalogue of the installed ports,
+`/usr/share/swcatalog/xml/kdos-ports.xml`, is written through `AppStreamQt` by
+`kdos-discover-catalog` from [kdos-discover](#port-kdos-discover), which the image build runs over
+the finished tree.
 
 ## Flags
 
@@ -17,8 +20,8 @@ catalogues that `appstreamcli compose` writes from the built tree.
   which places the port in `43_toolkits`, after the toolkits.
 - `-Dcompose=true` — Build `libappstream-compose`, the `appstreamcli compose` subcommand and its
   media worker, `asc-mediaworker`, which renders icons, screenshots and font samples. Compose turns
-  the metainfo and desktop entries of a directory tree into a catalogue with its icon cache; the
-  image build runs it to produce the catalogue of the ports the image ships. The media worker
+  the metainfo and desktop entries of a directory tree into a catalogue with its icon cache, for
+  anyone building a catalogue of their own; the image build does not use it. The media worker
   requires [libvips](#port-libvips), [cairo](#port-cairo), [pango](#port-pango),
   [fontconfig](#port-fontconfig) and [freetype2](#port-freetype2).
 - `-Dvapi=false` — No Vala bindings.

@@ -4,7 +4,8 @@ Installing the [linux](#port-linux) package puts the kernel in `/boot` and its m
 `/lib/modules`, but neither is yet something a machine boots. The port's `postinstall.sh`, which
 kpkgadd runs after the files are in place, does the rest: it removes module trees nothing can boot
 any more, indexes the new modules, builds an [initramfs]{.idx} that matches the new kernel, and, on a
-running installed system, copies the kernel and that initramfs to the [ESP]{.idx term="EFI system partition"}. This chapter takes the
+running installed system, copies the kernel and that initramfs to the EFI system partition, the
+[ESP]{.idx term="EFI system partition"}. This chapter takes the
 script in order. How the two root slots and the ESP fit together is in
 [A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection); this chapter
 assumes it.
@@ -104,17 +105,26 @@ nothing.
 
 <!-- kfs:include ports/core/boot/linux/postinstall.sh lines=67-95 pin=d6368ea49723 -->
 
-A source build restores the kernel package's development files by installing the same version
-again, and a forced reinstall does the same. When the package went into the running system, the
-version it replaced is its own, and the directory this boot came from on the ESP (the menu
-entry's `kdos_slot=`, or the flat `EFI/kdos/`) holds a `vmlinuz` byte-identical to
-`/boot/vmlinuz-kdos` beside an initramfs byte-identical to the one `kdos-bootctl deploy` would take
-(`/boot/initramfs-kdos.cpio.gz` where the root has one, else the image's `/boot/initramfs.cpio.gz`,
-which is all a freshly installed root has, and what the installer copied to the ESP), the script
-prints `linux <version> is already on the ESP` and stops. The prune and `depmod` above have run;
-the initramfs build and the deploy below would only write the same files to the ESP again. A
-kernel rebuilt at the same version, or an `initramfs-kdos` built and never deployed, differs from
-the ESP's copy and goes through both.
+Some installs put the same version back: a source build (`kdos update install --source`), which
+first restores the development files of `linux` and of everything else it compiles against;
+`kdos update install --dev linux`, the same restore asked for by name; and a forced reinstall.
+When nothing on the ESP
+would change, the script prints `linux <version> is already on the ESP` and stops. That is the case
+when all of these hold:
+
+- The package went into the running system.
+- The version it replaced, `PKG_OLD_VERSION`, is its own `<version>-<release>`.
+- `/boot/efi` is mounted, and the directory this boot came from (the one the menu entry's
+  `kdos_slot=` names, or the flat `EFI/kdos/`) holds a `vmlinuz` of this version, byte-identical
+  to `/boot/vmlinuz-kdos`.
+- Beside it is an initramfs byte-identical to the one `kdos-bootctl deploy` would take:
+  `/boot/initramfs-kdos.cpio.gz` where the root has one, else the image's
+  `/boot/initramfs.cpio.gz`, which is all a freshly installed root has and what the installer
+  copied to the ESP.
+
+The prune and `depmod` above have already run; the initramfs build and the deploy below would only
+write the same files to the ESP again. A kernel rebuilt at the same version, or an `initramfs-kdos`
+built and never deployed, differs from the ESP's copy and goes through both.
 
 ## The new kernel's initramfs
 

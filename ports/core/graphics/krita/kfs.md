@@ -83,9 +83,10 @@ search fails quietly and the module finds the library another way. As in
 the two `grep` lines after configure check for them in the generated build instead: the WebP
 import filter's target in `build.ninja`, and `HAVE_JPEG_TURBO` in `config-jpeg.h`.
 
-`0001-fftw-use-pkgconfig.patch` is needed because the FFTW autotools install writes an
-`FFTW3Config.cmake` that names targets it never defines, and Krita's find module takes that file
-first and fails.
+`0001-fftw-use-pkgconfig.patch` comments out the config-package search in
+`cmake/modules/FindFFTW3.cmake`, so the module finds FFTW through pkg-config: the FFTW autotools
+install writes an `FFTW3Config.cmake` that names targets it never defines, and Krita's find module
+would take that file first and fail.
 
 Each import filter installs a hidden desktop entry claiming its format, `image/png`,
 `image/jpeg` and the rest, which would make Krita a second handler for every common picture

@@ -10,10 +10,10 @@ runs in the `build.sh` of the ports that install what it writes, never in a sess
 | `syntax-themes <outdir>` | `KDOS-<Title>.theme`, one KSyntaxHighlighting theme per accent | `/usr/share/org.kde.syntax-highlighting/themes`, installed by this port |
 | `konsole <outdir>` | `KDOS-<Title>.colorscheme` and `KDOS-<Title>.profile` per accent | `/usr/share/konsole`, installed by kdos-plasma-look |
 | `qt5ct-colors <outdir>` | `KDOS-<Title>.conf`, the Qt 5 palette per accent | `/usr/share/qt5ct/colors`, installed by kdos-plasma-look |
-| `wallpaper <outdir> --src MARK.png` | `KDOS-<Title>/`, a Plasma wallpaper package per accent | `/usr/share/wallpapers`, installed by [kdos-wallpapers](#port-kdos-wallpapers) |
+| `wallpaper <outdir> --src MARK.png [--size WxH]…` | `KDOS-<Title>/`, a Plasma wallpaper package per accent | `/usr/share/wallpapers`, installed by [kdos-wallpapers](#port-kdos-wallpapers) |
 | `greeter-globals <file> [accent]` | the colour groups, merged into an existing kdeglobals | the kdeglobals a process outside a Plasma session reads |
 | `greeter-globals --sddm <outdir>` | `<accent>/{kdeglobals,plasmarc,kcminputrc}` per accent, and `background.png`, the dark picture of the accent the greeter shows, dimmed until the greeter's text reads on it | the three files the sddm user's `~/.config` takes for the system accent, and the greeter's background |
-| `contrast FILE…` | a table, and exit status 1 when any role is below its floor | the gate in `testing/selftest.sh`, and any `build.sh` that installs a scheme |
+| `contrast [-q] FILE…` | a table (none with `-q`), and exit status 1 when any role is below its floor | the gate in `testing/selftest.sh`, and any `build.sh` that installs a scheme |
 | `accents [--long \| --default]` | the accent names; `--long` adds the title, `light` or `dark`, and the scheme the greeter shows | a `build.sh` that makes one file per accent |
 
 With no accent named, a generator writes all eight. The KDE role mapping, the contrast floors,
@@ -40,14 +40,19 @@ grey are in
 
 ## Notes
 `kde-colors` and both forms of `greeter-globals` measure the palette before they write a byte and
-die when a role misses its floor: 4.5:1 for every text role and 3:1 for every decoration, each
-against both backgrounds of its set, 4.5:1 for the selection's text on the Selection's hover,
-which GTK fills a hovered selected row with, 4.5:1 for the view's text over the selection laid at 64% over
-the view, 4.5:1 for the window titles, and a chroma ceiling on the five shades KColorScheme derives
-from the window background. `kde-colors` also dies when `KDOSBox`'s title bars measure under 1.5:1
-against any accent's, and `syntax-themes` when a syntax colour misses 4.5:1 on the editor or the
-selection. A scheme that fails is therefore a failed build of the port that installs it, never an
-installed scheme. `contrast` measures the files as written, so a file edited after it was generated
+die when a role misses its floor:
+
+- 4.5:1 for every text role and 3:1 for every decoration, each against both backgrounds of its
+  colour set;
+- 4.5:1 for the selection's text on the Selection set's hover colour, which GTK fills a hovered
+  selected row with;
+- 4.5:1 for the view's text over the selection laid at 64% over the view;
+- 4.5:1 for the window titles;
+- a chroma ceiling on the five shades KColorScheme derives from the window background.
+
+`kde-colors` also dies when `KDOSBox`'s title bars measure under 1.5:1 against any accent's, and
+`syntax-themes` when a syntax colour misses 4.5:1 on the editor or the selection. A scheme that
+fails is therefore a failed build of the port that installs it, never an installed scheme. `contrast` measures the files as written, so a file edited after it was generated
 is measured as it is, and it derives the shades at the file's own `[KDE] contrast`, or at KDE's
 default of 7 when the file carries none, which is what KColorScheme does. `greeter-globals` writes
 `[KDE] contrast` into the `kdeglobals` it merges for that reason.
@@ -85,7 +90,9 @@ file and is not one of these generators' outputs is a second copy of the palette
 
 The sixteen terminal colours of the Konsole schemes are libkcolor's `kcol_ansi()`, the same
 derivation `kdos theme` writes into tmux, btop and the other terminal programs, so a terminal
-program's status line and the terminal under it agree about blue. The profiles set `WordModeCoding=false`: Konsole otherwise draws the characters
+program's status line and the terminal under it agree about blue.
+
+The profiles set `WordModeCoding=false`: Konsole otherwise draws the characters
 programming ligatures are made of as one run, and JetBrains Mono joins `!=` or `->` into a single
 glyph, where a terminal has to show what was typed. They open a new window at 120 columns by 31
 rows (`TerminalColumns`, `TerminalRows`): the skeleton's 30-line fastfetch and the prompt under it

@@ -18,7 +18,7 @@ and [Where the kernel is kept](../../kdos/03-architecture/boot-and-init.md#where
 | [fwupd-efi](#port-fwupd-efi) | `fwupdx64.efi`, the EFI program that hands a staged capsule to the firmware at the next boot |
 | [discover](#port-discover) | Discover's firmware backend, which lists the same updates on its Updates page and installs them through the daemon |
 
-Both are on the image, live and installed. Neither has a service script and nothing starts fwupd at
+All four are on the image, live and installed. fwupd has no service script and nothing starts it at
 boot: the [system bus]{.idx} starts it the first time a client calls it, through the setuid
 `dbus-daemon-launch-helper`. The recipe deletes the GRUB hook fwupd would install, since KDOS boots
 with [Limine]{.idx}:
@@ -184,8 +184,10 @@ UEFI variables and no ESRT, so it has no capsule updates at all.
    the activation, not fwupd.
 
 **`fwupdmgr` says `Failed to obtain auth`.** The command changes something (`refresh`, `update`,
-`enable-remote` and the like) and polkit refused it: the caller is not in `wheel`, the password
-prompt was cancelled, or the command ran outside the session at the machine. Run it with `sudo`.
+`enable-remote` and the like) and polkit refused it because no administrator's password was
+given: the prompt was cancelled, the password typed was not an administrator's (a member of
+`wheel`), or the command ran outside the session at the machine, where no agent can ask. Run it
+with `sudo`.
 
 **No UEFI device is listed on an installed machine.**
 

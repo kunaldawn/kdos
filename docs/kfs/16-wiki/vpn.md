@@ -1,13 +1,15 @@
 # VPN
 
-This page covers the three kinds of [VPN]{.idx} a KDOS machine can join: [OpenVPN]{.idx} and [WireGuard]{.idx},
-which NetworkManager manages and the network applet lists, and the corporate VPNs [`openconnect`]{.idx} speaks
-(AnyConnect, GlobalProtect, Fortinet, Pulse and others), which run from a terminal. It gives the
-files each one reads, how to bring a tunnel up and down, and where its name servers go.
+This page is for anyone who needs to connect a KDOS machine to a [VPN]{.idx} (virtual private
+network). It covers the three kinds KDOS can join: [OpenVPN]{.idx} and [WireGuard]{.idx}, which
+NetworkManager manages and the network applet in the system tray lists, and the corporate VPNs
+[`openconnect`]{.idx} speaks (AnyConnect, GlobalProtect, Fortinet, Pulse and others), which run
+from a terminal. It gives the files each one reads, how to bring a tunnel up and down, and where
+its name servers go.
 
 ## Installation
 
-Every port here is in the `network` shelf's list of `41_system`, so every image ships them:
+Every port here is part of the base system, so the live medium and every installation have them:
 
 | Port | Provides |
 |---|---|
@@ -99,7 +101,7 @@ The script also sources every file in `/etc/vpnc/<hook>.d/` (such as `connect.d`
    secret agent, which opens a dialog for it.
    Run as root, the request reaches no agent and fails with *No valid secrets*.
 
-3. Take it down with `Enter` on the same row, or `nmcli connection down client`.
+3. Take it down with **Disconnect** on the same row, or `nmcli connection down client`.
 
 ### A WireGuard tunnel through NetworkManager
 

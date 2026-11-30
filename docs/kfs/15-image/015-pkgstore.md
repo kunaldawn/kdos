@@ -1,26 +1,39 @@
 # The package store
 
-`script/phases/70_image/015_pkgstore.sh` keeps the [package store]{.idx} under a size limit. The
-store, `build/pkgstore`, holds every package a build made under a key that names its recipe, its
-environment and the exact bytes of its dependencies, so that a later build can install the stored
-package instead of compiling the port again. It is off by default. When it is on, this step deletes
-the entries used least recently until the store fits under `KDOS_PKG_STORE_MAX`.
+This page is for anyone who rebuilds KDOS often and turns on the package store to save compile
+time.
+
+The [package store]{.idx}, `build/pkgstore`, holds every package a build made, filed under a key
+that names its recipe, its build environment and the exact bytes of its dependencies. A later build
+whose key matches installs the stored package instead of compiling the port again. The store is
+off by default.
+
+`script/phases/70_image/015_pkgstore.sh` keeps the store under a size limit. When the store is on,
+this step deletes the entries used least recently until the store fits under
+`KDOS_PKG_STORE_MAX`.
 
 ## The step
 
 <!-- kfs:include script/phases/70_image/015_pkgstore.sh lines=19-27 pin=0059c4b5c36d -->
 
-`make build KDOS_PKG_STORE=1` turns the store on, and `KDOS_PKG_STORE=check` turns it on in check
-mode, which builds every port anyway and compares the result with the stored package. For either,
-`script/chroot/exec.sh` sets `KPKG_STORE` to `/kdos/build/pkgstore`; otherwise it sets it empty,
-and the step prints that the store is off and exits.
+`KDOS_PKG_STORE` on the `make build` command line chooses the mode:
 
-`kpkg store gc` orders the entries by the modification time of each entry's `META` file, which kpkg
-touches whenever it reuses the entry or a build makes the same package again, and deletes the
-oldest first until the store's total size is at most the limit. An entry directory with no `META`,
-which is a store write that never finished, is deleted whatever the size. The limit is
-`KDOS_PKG_STORE_MAX`, `60G` unless the command line says otherwise. It is a whole number of bytes
-with an optional `K`, `M`, `G` or `T` suffix, each a power of 1024:
+| Value | Effect |
+|---|---|
+| `0`, unset, or any other value | The store is off. `script/chroot/exec.sh` sets `KPKG_STORE` empty, and this step prints that the store is off and exits. |
+| `1` | The store is on. `exec.sh` sets `KPKG_STORE` to `/kdos/build/pkgstore`. |
+| `check` | Check mode: the store is on, but every port is built anyway and the result is compared with the stored package. |
+
+`kpkg store gc` decides what to delete:
+
+- It orders the entries by the modification time of each entry's `META` file. kpkg touches that
+  file whenever it reuses the entry or a build makes the same package again.
+- It deletes the oldest entries first, until the store's total size is at most the limit.
+- An entry directory with no `META` is a store write that never finished, and is deleted whatever
+  the size.
+
+The limit is `KDOS_PKG_STORE_MAX`, `60G` unless the command line says otherwise. It is a whole
+number of bytes with an optional `K`, `M`, `G` or `T` suffix, each a power of 1024:
 
 ```bash
 make build KDOS_PKG_STORE=1 KDOS_PKG_STORE_MAX=30G

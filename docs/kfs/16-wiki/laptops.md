@@ -158,7 +158,7 @@ virtual machine the screen is never dimmed or blanked on a timer.
 `ls /sys/class/backlight`. An empty directory on a laptop means the graphics driver made none;
 `dmesg | grep -i backlight` shows its message. On an external monitor the brightness is a DDC/CI
 setting; see [Displays and scaling](displays-and-scaling.md#the-brightness-of-an-external-monitor).
-If the device exists, `wev` shows what the keys send: a laptop whose keys send other keysyms is
+If the device exists, `wev` (`sudo kdos update install wev`) shows what the keys send: a laptop whose keys send other keysyms is
 fixed with a key binding on the Shortcuts page.
 
 **Closing the lid does nothing.** Something holds the lid inhibitor, or the setting is **Do
@@ -186,7 +186,7 @@ libfprint drives no reader on this machine; `lsusb` shows whether one is plugged
 ## See also
 
 - [Power management](power-management.md): suspend, the profiles, TLP and thermald
-- [Locking, idle and power](../../kdos/02-user-guide/desktop.md): the desktop's side
+- [Locking, idle and power](../../kdos/02-user-guide/desktop.md#locking-idle-and-power): the desktop's side
 - [Displays and scaling](displays-and-scaling.md), [Screen lock](screen-lock.md),
   [Fingerprints, FIDO keys and smart cards](fingerprint-fido-smartcards.md)
 

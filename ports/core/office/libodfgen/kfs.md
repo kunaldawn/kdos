@@ -17,7 +17,9 @@ for Keynote, Microsoft Works and the other librevenge formats convert through it
 
 ## Patches
 
-The patch carries a `Subject:` line. It is Alpine's `gcc-15.patch`.
+The patch comes from Alpine's libodfgen package. `src/OdfGenerator.cxx` uses `uint8_t` without
+including `<cstdint>`, and GCC 15's libstdc++ does not declare it through `<memory>` or
+`<string>`, so without the patch that file does not compile.
 
 ## Notes
 

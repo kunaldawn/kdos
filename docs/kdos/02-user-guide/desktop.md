@@ -52,7 +52,7 @@ three:
 | Desk | Panels | Windows |
 |---|---|---|
 | **KDOS**, the default | One opaque panel along the bottom of each screen: Start, the desktops, pinned applications, the meters, the tray, the clock and Show Desktop | Float, and snap to the edges and corners |
-| **Dock** | A thin bar across the top with the Start mark, the focused window's application menu, the tray and the clock; and a floating dock at the bottom, as long as its contents, holding the pinned applications, that moves out of a window's way | Float, and snap |
+| **Dock** | A thin bar across the top with the Start mark, the focused window's application menu, the tray and the clock; and a floating dock at the bottom, as long as its contents, holding the pinned applications and Show Desktop, that moves out of a window's way | Float, and snap |
 | **Tiling** | One thin bar across the top: the Start mark, the desktops by name (the names alone, with no window outlines drawn over them), the window list, the processor and memory as text, the tray and the clock. No launchers | Every new window is tiled edge to edge: laying out this desk turns auto-tiling on |
 
 Choose one on the **Desk** page of the Welcome tour, by typing `desk dock` (or `desk kdos`, `desk
@@ -71,20 +71,30 @@ panels were changed since they were last laid out, the tour asks before replacin
 also sets auto-tiling: the Tiling desk turns it on and the other two turn it off, so a desk is the
 whole arrangement and never half of one.
 
-The KDOS desk's panel needs about 1,400 logical pixels, the screen's width divided by its scale (78
-grid units at the default font), to hold everything. On a narrower screen it is laid out with less:
-under 1,400 logical pixels (1920 wide at 150%, 1366×768 at 100%) Start shows the mark alone and the
-network meter is left out, and under 1,150 (1920 wide at 175% or 200%, 1024 wide at 100%) the pager
-is left out too. Under 900 logical pixels the panel does not fit at all; use the Dock or Tiling desk
-there. The width is the one the screen has when the desk is laid out, with one exception: a network
-meter the desk was laid out with follows the panel's width as it is: while the panel is narrower than
-about 1,480 logical pixels (82 grid units, room for six applications in the task manager) the meter
-steps aside and leaves its room to the pinned and running applications, and it returns when the panel
-is wide enough again. When the screen later becomes narrower, through its scale, its resolution or a larger font,
-the panel first takes the meters' charts, then shrinks the pinned applications' icons, the figures
-staying whole; what still does not fit is cut off at the right edge, the clock and Show Desktop
-first, so a 1920-pixel screen switched to 200% loses both. Run `kdos desk kdos` to lay the panel out
-again for the new width.
+**On a narrow screen.** The KDOS desk's panel needs about 1,400 *logical pixels* to hold everything: the screen's width
+divided by its scale, which is 78 grid units at the default font size. When the desk is laid out on
+a narrower screen, it leaves things out:
+
+| Logical width | Examples | What the panel leaves out |
+|---|---|---|
+| 1,400 or more | 1920 wide at 100% or 125% | Nothing |
+| Under 1,400 | 1920 wide at 150%; 1366×768 at 100% | The word Start (the mark stays) and the network meter |
+| Under 1,150 | 1920 wide at 175% or 200%; 1024 wide at 100% | The pager as well |
+| Under 900 | | The panel does not fit; use the Dock or Tiling desk |
+
+These widths are measured once, when the desk is laid out. Two things then adjust to the panel's
+width as it is:
+
+- **The network meter steps aside** while the panel is narrower than about 1,480 logical pixels
+  (82 grid units, room for six applications in the task manager), leaving its room to the pinned
+  and running applications, and comes back when the panel is wide enough again.
+- **When the screen becomes narrower later**, through its scale, its resolution or a larger font,
+  the panel first drops the meters' charts, then shrinks the pinned applications' icons, keeping
+  the figures whole. Whatever still does not fit is cut off at the right edge, the clock and Show
+  Desktop first: a 1920-pixel screen switched to 200% loses both.
+
+After changing the scale, the resolution or the font size, run `kdos desk kdos` to lay the panel out again for the
+new width.
 
 The pinned applications on the KDOS and Dock desks are Konsole, Dolphin, Firefox ESR and Kate.
 They are Plasma's own launchers: right-click a task for **Pin to Task Manager**, or drag a pinned
@@ -108,22 +118,25 @@ the accent. Its height follows the font size.
 
 Three small charts show the processor, memory and network, through the **KDOS Meters** face: a
 sparkline in the accent and the current figure in the monospace face, over a scanline ground when
-Phosphor mode is on. The network meter is two, side by side: ↓ download and ↑ upload. Click one
-for a larger chart of its sensors in a popup, which grows its charts when you resize it; System
-Monitor itself is in the Start menu. Each is a Plasma System Monitor widget, so
-**Configure** on its right-click menu chooses other sensors, including the KDOS ones: each box's
-processor, memory, disk and energy use, the energy each application has used, and the A/B slot
-state. System Monitor opens on an Overview of the processor, graphics card, memory, disks, network
-and applications, and has a KDOS page with the box, energy and slot sensors, under Overview, Boxes,
-Energy and Slots.
-On the Tiling desk the processor and memory are plain text.
+Phosphor mode is on. The network meter is two, side by side: ↓ download and ↑ upload. On the Tiling
+desk the processor and memory are plain text.
+
+- **Click a meter** for a larger chart of its sensors in a popup; resizing the popup grows its
+  charts.
+- **Right-click it and choose Configure** to pick other sensors. Each meter is a Plasma System
+  Monitor widget, so it offers every sensor Plasma knows, KDOS's among them: each box's processor,
+  memory, disk and energy use, the energy each application has used, and the state of the two
+  system slots (the A/B copies of the system that updates switch between).
+- **System Monitor**, in the Start menu, opens on an Overview of the processor, graphics card,
+  memory, disks, network and applications. Its **KDOS** page shows the same KDOS sensors in four
+  sections: Overview, Boxes, Energy and Slots.
 
 ### The system tray
 
 The tray holds Plasma's own items (volume, network, Bluetooth, battery and brightness,
 notifications, the Device Notifier, Night Light, Plasma Vaults, the weather, display
-configuration, the input method, and KDE Connect when paired; the clipboard and the printers
-appear when they have something to show) and three of KDOS's:
+configuration, and KDE Connect when paired; the clipboard and the printers
+appear when they have something to show), Fcitx 5's input-method item, and three of KDOS's:
 
 | Item | Shows | Acts |
 |---|---|---|
@@ -132,9 +145,10 @@ appear when they have something to show) and three of KDOS's:
 | **Getting started** | A first-run checklist that ticks itself as the machine finds each step done: a backup set up, a phone paired, the regional formats set, a box made, no firmware update waiting, the disk encrypted. An item whose program is not installed is left out, and the item hides once everything is done | Opens the list, where an item can be dismissed |
 
 Plasma's own microphone item and camera indicator are kept out of the tray, because the privacy
-lamps show both and name the box behind each. Merkuro's contacts widget is kept out too: loading it
-starts Akonadi, KDE's PIM store, and its agents at every login. Each can be turned back on in the
-tray's settings.
+lamps show both and name the box behind each. Plasma's Input Method item is hidden because Fcitx 5's
+own item is the one that shows which input method is on and switches it. Merkuro's contacts widget
+is kept out too: loading it starts Akonadi, KDE's store for mail, calendars and contacts, and its
+agents at every login. Each can be turned back on in the tray's settings.
 
 ## The Start menu
 
@@ -171,12 +185,12 @@ two runs them. Its rows come first, above Applications and System Settings, so `
 |---|---|
 | `accent amber`, `accent next`, `phosphor on`, `night light`, `reduced motion` | The accent, or the next or previous one; Phosphor mode, Night Light, reduced motion |
 | `desk dock`, `tiling off` | A desk; auto-tiling on or off |
-| `update check`, `doctor` | The update check; `kdos doctor` |
-| `box stop www`, `install gimp` | A box's lifecycle; an application from the catalogue |
+| `update check`, `doctor`, `do not disturb`, `stay awake` | The update check; `kdos doctor`; the switches of `kdos toggle` |
+| `box stop www`, `box enter www` | A box's lifecycle: start, stop, restart, or a shell inside it |
+| `install gimp` | A search for it in Discover, and any pack or set on the boot medium that matches, opened in Discover. On the live medium `install kdos` offers nothing, so the **Install KDOS** entry is first and `Enter` starts the installer |
 | `why /etc/fstab` | What provides a file and why it is that way |
 | `keys tile` | The global shortcuts whose names match, with their current keys |
 | a favourite's two-letter code | The favourite: the `code=` field of its line in `~/.config/kdos/favorites` |
-| `install gimp` | Also the packs and sets on the boot medium, opened in Discover. On the live medium `install kdos` offers nothing, so the **Install KDOS** entry is first and `Enter` starts the installer |
 | `setup network` | A route of `/etc/kdos/menu.conf` by the words of its name, shown as *Set up network* over its name `route:setup.network` |
 | `lib photosynthesis` | KRunner again, with the offline library alone |
 | `ask what is a box?` | The answer of the language model on this machine, when a model pack is installed; Enter copies it ([Ask](../04-programs/plasma-shell.md#ask)) |
@@ -201,9 +215,10 @@ else; `lib <words>` opens KRunner again on those words with the library alone.
 ## Windows
 
 Windows float. KWin centres a new window on the screen that has the focus, and a program's window
-opens again where its last window closed, at the same size and maximized if it was: KDOS's
-window-memory script records one place per application in `$XDG_STATE_HOME/kdos/window-memory`,
-and is turned off on System Settings' KWin Scripts page.
+opens again where its last window closed, at the same size, and maximized if it was. That is KDOS's
+window-memory script, which records one place per application in
+`~/.local/state/kdos/window-memory`; turn it off on System Settings' KWin Scripts page if you would
+rather every window opened centred.
 
 Dragging a window to an edge or a corner snaps it: to the left or right half, a quarter, or the
 whole screen at the top. `Meta` with an arrow key does the same from the keyboard. Beyond halves and
@@ -239,20 +254,22 @@ desktop has a fixed id, so a restored session puts each window back on its own d
 
 ## Keyboard shortcuts
 
-Every global shortcut is KDE's, with a thin KDOS layer on top: two KDE chords given to something
-else, and a few additions on chords KDE leaves free. No KDOS chord takes one from KDE without
-saying so here. The live list is the key card:
+Every global shortcut is KDE's, with a thin KDOS layer on top: a few KDE chords given to something
+else (`Meta+Q`, `Meta+F1` and the `Print` keys), and some additions on chords KDE leaves free. Each
+chord KDOS takes from KDE is named as such in the tables below. The live list is the key card:
 
 | Key | Opens |
 |---|---|
 | `Meta+F1`, `Meta+/` | The key card: every global shortcut the session holds, grouped into Windows, Desktops, Launch, KDOS, Accessibility and System, with a search box; `Tab` and the arrow keys move from the search box through the rows. It asks KWin's shortcut daemon for the current keys each time it opens, so a chord you rebound is shown as it now is. The same keys, or `Esc`, close it |
 
 `kdos help --keys` prints the same list in a terminal. The Welcome tour's **Powerful When Needed**
-page has a Keyboard Shortcuts card that reads its Meta chords from the same daemon, so it lists the
-screen reader as `Meta+Alt+S`, the task manager's entries as `Meta+1 to Meta+9`, and leaves out an
-action with no Meta chord; the page has no Activities
-card. The tables below are the shortcuts KDOS adds
-or moves, and the KDE ones a newcomer reaches for first.
+page has a Keyboard Shortcuts card that reads its `Meta` chords from the same daemon, so it too
+shows your current keys, such as `Meta+Alt+S` for the screen reader and `Meta+1 to Meta+9` for the
+task manager's entries. It shows only chords that start with `Meta` and leaves out an action that
+has none. The page has no Activities card, since KDOS ships no activities interface.
+
+The tables below are the shortcuts KDOS adds or moves, and the KDE ones a newcomer reaches for
+first.
 
 ### Applications and the command palette
 
@@ -399,6 +416,7 @@ KDOS posts a few notices of its own, through `kdos-notice`, a small program the 
 | Programs or the desktop were updated and are still running the old version of a library or program, with Log Out for the desktop. Installing an application raises none | yes |
 | Known vulnerabilities in installed packages | yes |
 | Applications chosen during the install that are not installed yet, with Open Discover, which lists them under *Selected during install* | yes |
+| A device on this machine needs firmware that is not installed, naming the firmware package and the `kdos firmware sync` that installs it | yes |
 | This version is running on trial after an update | no |
 | The last update did not start, so the previous version is running | no |
 | A program, boxed or not, was closed to free memory | no |
@@ -444,8 +462,14 @@ Move/Copy/Link menu still opens.
 ### The trash
 
 Deleting in Dolphin moves to the trash, `~/.local/share/Trash`, the freedesktop location every
-desktop and file manager shares. `kdos trash <file>` does the same from a prompt, and
-`kdos trash --restore` puts files back.
+desktop and file manager shares. The same trash works from a prompt:
+
+```sh
+kdos trash report.odt          # move a file to the trash
+kdos trash --list              # what is in it
+kdos trash --restore <name>    # put one back where it came from
+kdos trash --empty             # delete everything in it
+```
 
 ### Opening a file
 
@@ -499,8 +523,9 @@ a presentation or a long job; the battery item lists it as what is blocking slee
 Log out, restart, shut down and sleep are on Kickoff's power buttons, `Ctrl+Alt+Del` and the
 lock screen, and sleep, restart and shut down on the login screen. KDOS does not hibernate, so no
 Hibernate button is shown (see
-[Known gaps](../06-reference/known-gaps.md#no-hibernation)). From a prompt, `kdos-power suspend`, `poweroff` and `reboot` ask the session manager,
-elogind, as the buttons do.
+[Known gaps](../06-reference/known-gaps.md#no-hibernation)). From a prompt, `kdos-power suspend`,
+`kdos-power poweroff` and `kdos-power reboot` ask elogind, the login manager, exactly as the buttons
+do.
 
 ## Displays
 
@@ -559,10 +584,11 @@ screencast streams whether Spectacle or a program sharing the screen asked for t
 camera through PipeWire's camera nodes and the holders of `/dev/video*`, so a program that opens a
 camera device directly is seen too.
 
-The screen lamp does not light for the task manager's window thumbnails. KWin streams them to the
-Plasma shell, and a KWin stream read by the shell itself is not a screen capture. A screen
-recording, a Spectacle capture or a portal screen share still lights it, and so does any program
-that only names itself `plasmashell`.
+The screen lamp does not light for the task manager's window thumbnails: KWin streams them to the
+Plasma shell, and a stream the shell itself reads is not a screen capture. A screen recording, a
+Spectacle capture or a portal screen share always lights it, and so does a program that merely
+calls itself `plasmashell`, since the lamp only excuses a reader that is the system's own
+`/usr/bin/plasmashell`, outside any box.
 
 ## When the desktop misbehaves
 

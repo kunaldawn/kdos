@@ -35,7 +35,7 @@ and libbluray that HandBrake pins.
   [ffmpeg](#port-ffmpeg) port does not have, and `libhb` is written against that one release.
   The other contribs are pinned the same way; the system's copies of them are not used.
 - **The menu icon.** Upstream installs only the scalable icon and keeps the raster sizes in its
-  tree; `build.sh` installs the 32, 128 and 256 pixel PNGs, which the panel reads.
+  tree; `build.sh` installs the 32, 128 and 256 pixel PNGs as well.
 - **The menu entry is replaced** to add `StartupWMClass=fr.handbrake.ghb`, the application's
   Wayland app_id, which upstream's entry lacks. It claims no MIME type: a transcoder is opened on
   purpose, and the video types belong to the players.

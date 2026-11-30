@@ -13,7 +13,8 @@ page can be shared through [purpose](#port-purpose). The host is
   package-wide English-only rule would remove anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
 - `-D INSTALL_CHROME_MANIFEST=OFF` — Install no Chromium extension policy. Turned on, it adds a
-  file under `/usr/share/chromium/extensions` that makes Chromium download the extension from the
+  policy file under `/usr/share/chromium/extensions` and another under
+  `/usr/share/google-chrome/extensions` that make the browser download the extension from the
   Chrome Web Store at its next start. It is upstream's default, named because it is the one switch
   in the build that would reach the network.
 

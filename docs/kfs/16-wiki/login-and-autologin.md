@@ -1,7 +1,9 @@
 # Login and autologin
 
-The desktop is reached through [SDDM]{.idx}, the display manager, whose greeter runs on its own
-KWin on the first console, `tty1`. This page covers that path on a running machine: which programs
+You reach the desktop through [SDDM]{.idx}, the display manager: the program that shows the login
+screen (its *greeter*) and starts your session once you have logged in. The greeter runs on its
+own copy of KWin on the first console, `tty1`. This page is for anyone who wants the machine to log
+in by itself or stop doing so, or whose login does not reach the desktop. It covers which programs
 make it up, the files that decide whether the machine shows the greeter or logs somebody in by
 itself, how to turn [autologin]{.idx} on and off, the recovery console on `tty2`, the serial
 console, and what to do when a login does not reach the desktop. What happens after the login is
@@ -56,10 +58,12 @@ overrides `00-kdos.conf`. The image ships the live medium's, from
 <!-- kfs:include fs/etc/sddm.conf.d/kde_settings.conf -->
 
 `Relogin=true` logs the account in again when its session ends; Switch User still shows a greeter,
-on a free VT, through [sddm](#port-sddm)'s `sddm-switch-user-greeter.patch`. An install replaces
-the file:
-with the new account's `[Autologin]` and `Relogin=false` on a single-account machine with an
-encrypted root that asked for it, and with no `[Autologin]` anywhere else, which shows the greeter.
+on a free virtual terminal, through [sddm](#port-sddm)'s `sddm-switch-user-greeter.patch`. An
+install replaces the file:
+
+- on a single-account machine with an encrypted root that asked for autologin, with the new
+  account's `[Autologin]` and `Relogin=false`;
+- everywhere else, with no `[Autologin]` group, so the machine shows the greeter.
 
 ### The PAM stacks
 
@@ -110,7 +114,7 @@ From a shell, edit `/etc/sddm.conf.d/kde_settings.conf` as root: an `[Autologin]
 
 The installer offers autologin only on a single-account install with an encrypted root, where
 the disk passphrase stands in front of the desktop. See
-[Users and the login](../../kdos/02-user-guide/installation.md) in the installation guide.
+[6. Accounts](../../kdos/02-user-guide/installation.md#6-accounts) in the installation guide.
 
 ### Logging in on the recovery console
 
@@ -201,8 +205,11 @@ KWalletManager, or log in with a password.
 
 ## Known gaps
 
-- [Known gaps](../../kdos/06-reference/known-gaps.md): the live image's automatic login and
-  default password, among the desktop's open items
+- [The login screen runs on a Wayland greeter upstream calls experimental](../../kdos/06-reference/known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental)
+- [A login that typed no password leaves the wallet locked](../../kdos/06-reference/known-gaps.md#a-login-that-typed-no-password-leaves-the-wallet-locked)
+- [The screen reader at the login screen has no sound](../../kdos/06-reference/known-gaps.md#the-screen-reader-at-the-login-screen-has-no-sound)
+- [A greeter that keeps failing is not seen by `kdos-dm`](../../kdos/06-reference/known-gaps.md#a-greeter-that-keeps-failing-is-not-seen-by-kdos-dm)
+- [Without automatic login, a desktop that breaks only after a login is not rolled back](../../kdos/06-reference/known-gaps.md#without-automatic-login-a-desktop-that-breaks-only-after-a-login-is-not-rolled-back)
 
 ## See also
 

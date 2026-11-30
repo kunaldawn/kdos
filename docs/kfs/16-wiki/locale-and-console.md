@@ -1,11 +1,14 @@
 # Locale and console
 
-This page covers the language settings every login gets, the keyboard layout of the text consoles
-and of the desktop, and the [font]{.idx} and colours of the consoles. KDOS speaks English only, so a
-[locale]{.idx} here decides character handling and a few formats rather than the language of the
-programs. The page shows where each setting lives, how to change the keyboard layout, and what to
-check when a console comes up with the wrong font or layout. How the consoles are started, and why
-the font is loaded where it is, is in the KDOS book's
+This page is for anyone who needs a different keyboard layout, a regional date format, or a
+working text console. It covers the language settings every login gets, the keyboard layout of
+the text consoles and of the desktop, and the [font]{.idx} and colours of the consoles.
+
+KDOS speaks English only, so a [locale]{.idx} (the set of rules for character handling, dates,
+numbers and currency that a program follows) decides character handling and a few formats rather
+than the language of the programs. The page shows where each setting lives, how to change the
+keyboard layout, and what to check when a console comes up with the wrong font or layout. How
+the consoles are started, and why the font is loaded where it is, is in the KDOS book's
 [The console](../../kdos/03-architecture/boot-and-init.md#the-console) section.
 
 ## Installation
@@ -155,7 +158,9 @@ System Settings → **Keyboard** → **Layouts**: turn on **Configure layouts**,
 variant, and **Apply**. It applies at once, to your sessions only. The machine's own layout, the
 login screen's, is set through locale1's `SetX11Keyboard`, as `/etc/kdos/xkb.conf`'s comment
 shows; kdos-settingsd writes it to `xkb.conf` and to `/etc/xdg/kxkbrc`, which every session and
-lock screen of an account with no `~/.config/kxkbrc` reads. The consoles keep `/etc/keymap`.
+lock screen of an account with no `~/.config/kxkbrc` reads. The consoles keep `/etc/keymap`
+unless the call's `convert` argument is `true`: kdos-settingsd then also writes and loads the
+console keymap nearest the layout, when there is one.
 
 ### Reading the console font
 

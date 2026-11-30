@@ -57,8 +57,12 @@ the code the linker places around `main`: `crt1.o` for a program that is not pos
 ## Built again later
 
 The [musl](#port-musl) port, in `20_selfhost`, rebuilds musl inside the chroot with the bootstrap's
-native compiler, and kpkg adopts the files this step installed. It differs in three ways:
+native compiler, and kpkg adopts the files this step installed. It differs in four ways:
 
+- It applies `tz-reload.patch`. With it, a program that calls `tzset()` re-reads
+  `/etc/localtime`, or the file `TZ` names, when that file has been replaced since it was loaded,
+  so the program picks up a new zone. A program that only converts times, or whose `TZ` is a zone
+  name or a POSIX rule, keeps the zone it loaded. This step builds musl without the patch.
 - It gives no `CROSS_COMPILE` and no `--syslibdir`. It builds natively, and the dynamic linker's
   place is the same default.
 - It passes `--enable-optimize`, so musl compiles its internal code, `malloc` and its string

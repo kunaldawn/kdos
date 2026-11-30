@@ -15,8 +15,8 @@ has not yet installed, and why the last one stopped — and opens Discover to ac
 The page holds no privilege and touches no file of the boot state. Every change is a call to
 `io.kdos.Slots1` on the system bus, which [kdos-sysupdated](#port-kdos-sysupdated) serves and
 authorises through polkit (`io.kdos.slots.try`, `io.kdos.slots.channel`,
-`io.kdos.slots.install-route`) before it runs
-`kdos-bootctl try <slot> 1`; a refusal from kdos-bootctl is shown in its own words. The interface
+`io.kdos.slots.install-route`, each needing an administrator's password) before it acts: a trial
+is `kdos-bootctl try <slot> 1`, and a refusal from kdos-bootctl is shown in its own words. The interface
 is `io.kdos.Slots1.xml` beside the recipe, and it is the contract both sides are held to: the
 page's test fixture generates its adaptor from it, and kdos-sysupdated serves the same members and
 keys.
@@ -40,11 +40,13 @@ KIO's `help:` worker finds the page through `/usr/share/doc/HTML/en/kdos`, the l
 [kdos-doc](#port-kdos-doc) installs (see
 [Help](../../../docs/kdos/04-programs/kdos-settings.md#help)).
 
-System Settings shows a KCM in a scene of its own beside its sidebar and footer, so a dialog drawn
-in the page's scene blocks only the page, and a click on the sidebar goes through and discards it.
-The Start This Version Next Time prompt is `popupType: QQC2.Popup.Window` with `modal: true`: a
-window of its own, application-modal, so the rest of System Settings waits until it is answered.
-Qt makes the prompt's window transient for the window of the item it is declared in, and for a KCM
+**The Start This Version Next Time prompt is a window of its own.** System Settings shows a KCM
+in a scene of its own beside its sidebar and footer, so a dialog drawn in the page's scene blocks
+only the page, and a click on the sidebar goes through and discards it. The prompt is therefore
+`popupType: QQC2.Popup.Window` with `modal: true`: a window of its own, application-modal, so the
+rest of System Settings waits until it is answered.
+
+**Its parent.** Qt makes the prompt's window transient for the window of the item it is declared in, and for a KCM
 in System Settings that is QQuickWidget's offscreen window, which is never mapped and has no
 `xdg_toplevel`; the prompt would map with no parent, and a click on System Settings would raise it
 over its own modal prompt. `SystemVersionsModule::holdOver()` sets the offscreen window's transient
@@ -54,13 +56,15 @@ prompt is mapped as a child of System Settings. The prompt's own transient paren
 offscreen `QQuickWindow`: `QQuickPopupPrivate::adjustPopupItemParentAndWindow()` casts it to a
 `QQuickWindow` on every open and close, and hiding and reshowing a mapped prompt to send a new
 parent rejects the dialog, because `QQuickPopupWindow::hideEvent` closes a visible dialog.
-KWin offers maximise to any `xdg_toplevel` whose minimum size is below its maximum, so
+
+**Its size, which keeps it from being maximised.** KWin offers maximise to any `xdg_toplevel` whose minimum size is below its maximum, so
 `SystemVersionsModule::holdSize()` sets both to the prompt's size and lifts them as it closes. KWin
 offers or withdraws maximise every time the bounds change (`handleMinimumSizeChanged()` and
 `handleMaximumSizeChanged()` each recompute the capabilities), and a mapped window that loses its
 maximise button keeps a dead close glyph in its title bar, so the bounds that withdraw it have to be
 on the `QWindow` before it is mapped: Qt's Wayland plugin sends them with the shell surface's first
 commit, from `QWaylandWindow::initWindow()` in `setVisible(true)`.
+
 `QQuickPopupPrivate::adjustPopupItemParentAndWindow()` creates the `QQuickPopupWindow` and shows it
 in one call, before `aboutToShow` is emitted, so no popup signal comes between the two; the one
 hook is the background's `Window.window`, which changes as the popup item is moved into the
@@ -79,7 +83,8 @@ change of a bound fits the window into the bounds unless the minimum exceeds the
 dimensions. A hold moves the maximum first, which leaves the window at the size it is held at;
 the release raises the minimum above every maximum before it lifts both, so neither resizes the
 window, and the plugin sends no bounds whose minimum exceeds the maximum.
-As its own window the prompt's modal dim is transparent: the page's scene is all a popup can dim,
+
+**Its dim and its minimise button.** As its own window the prompt's modal dim is transparent: the page's scene is all a popup can dim,
 and a dimmed page beside a bright sidebar reads as a sidebar still in use. KWin's Dialog Parent
 effect dims the whole window where effects run; under software rendering KWin reports it
 unsupported (`isEffectSupported("dialogparent")` is false on llvmpipe) and nothing is dimmed.

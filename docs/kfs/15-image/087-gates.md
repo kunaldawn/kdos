@@ -1,13 +1,21 @@
 # The image gates
 
+This page explains the last checks the tree must pass before it becomes an image, and what to do
+when one of them stops the build. Read it when the image phase fails in `087_gates.sh`.
+
 Every package passed the package lint when it was built. Some faults are visible only in the
-finished tree, where every package sits beside every other: a library a program loads from a
-package it never declared, a script whose interpreter is not installed, a [desktop entry]{.idx} whose
-program is missing, a link into a package that was swept, a QML module the base left out.
+finished tree, where every package sits beside every other:
+
+- a library a program loads from a package it never declared;
+- a script whose interpreter is not installed;
+- a [desktop entry]{.idx} whose program is missing;
+- a link into a package that was swept;
+- a QML module the base left out.
+
 `script/phases/70_image/087_gates.sh` runs four checks over the tree that is about to become the
-image, and stops the phase on their findings, before the initramfs and the ISO are written; the
-first check stops it only for what it finds under the four directories that hold manuals,
-documentation and translations. A build with `KDOS_MAKE_BINHOST=1` adds a fifth, over the
+image, and stops the phase on their findings, before the initramfs and the ISO are written. The
+first check stops the phase only for what it finds under the four directories that hold manuals,
+documentation and translations. A build with `KDOS_MAKE_BINHOST=1` adds a fifth check, over the
 binhost [010_binhost.sh](010-binhost.md) wrote. A last report, which never stops the phase, lists
 the packages that install no licence text.
 
@@ -88,12 +96,13 @@ The licence texts
   where kpkg does not look, and its `build.sh` should install it (see
   [What kpkg does around build.sh](../../kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh)).
 
-Under `KDOS_IMAGE=base` the tree is the [image stage](017-stage.md), trimmed to the base, so the
-last three checks are also the proof that the base's closure is whole: a library, an interpreter,
-a program, a QML module or a Python package a base package needs that went with the packages
-`017_stage.sh` removed is a finding, and the fix is a `depends =` or `runtime =` the recipe lacks
-or a name to add to `ports/base`. Only the fourth sees a QML or a Python import, and only for a
-package installed since its needs were recorded.
+Under `KDOS_IMAGE=base` the tree is the [image stage](017-stage.md), trimmed to the base, so
+`linkcheck.py`, `entrycheck.py` and `imageset.py --verify` are also the proof that the base's
+closure is whole. A library, an interpreter, a program, a QML module or a Python package that a
+base package needs, and that went with the packages `017_stage.sh` removed, is a finding. The fix
+is a `depends =` or `runtime =` the recipe lacks, or a name to add to `ports/base`. Only
+`imageset.py --verify` sees a QML or a Python import, and only for a package installed since its
+needs were recorded.
 
 The exact rules of each, their exemptions and how to run them by hand are in
 [Files nothing owns](../../kdos/05-developer/testing.md#files-nothing-owns),
@@ -102,30 +111,43 @@ The exact rules of each, their exemptions and how to run them by hand are in
 
 ## When it stops the phase
 
-`unowned.py` prints a `FAIL unowned` line for each path it stops on, `linkcheck.py` a `FAIL` line
-for each finding, and `entrycheck.py` a line naming the kind of finding (`link`, `exec`, `icon` or
-`udev`) and a count of each at the end, and `imageset.py` a `FAIL` line for each edge met only
-outside the base and an `imageset: verify:` count line, and the binhost check one `FAIL` line
-naming its packages. All of them are in the step's log,
-`build/logs/70_image/<NNNN>_gates.sh.log` (see
-[Step logs](../../kdos/05-developer/build-system.md#step-logs)). The fix is usually in a recipe: a missing `depends`, a package that
-installs a link to a file it does not ship, a desktop entry naming the wrong program, a build
-that installs a manual outside its package. Rebuild
-the port, then run the image phase again; nothing earlier needs to run:
+Each check marks what stopped the phase:
+
+| Check | What it prints |
+|---|---|
+| `unowned.py` | A `FAIL unowned` line for each path it stops on |
+| `linkcheck.py` | A `FAIL` line for each finding |
+| `entrycheck.py` | A line naming the kind of each finding (`link`, `exec`, `icon` or `udev`), and a count of each at the end |
+| `imageset.py --verify` | A `FAIL` line for each edge met only outside the base, and an `imageset: verify:` count line |
+| The binhost check | One `FAIL` line naming its packages |
+
+All of them are in the step's log, `build/logs/70_image/<NNNN>_gates.sh.log` (see
+[Step logs](../../kdos/05-developer/build-system.md#step-logs)).
+
+The fix is usually in a recipe: a missing `depends`, a package that installs a link to a file it
+does not ship, a desktop entry naming the wrong program, or a build that installs a manual outside
+its package. Rebuild the port, then run the image phase again; nothing earlier needs to run:
 
 ```bash
 make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"
 ```
 
-The first three checks can be run on your machine over `build/fs` without a build, as
-`make unowned`, `make linkcheck` and `make entrycheck`, and the fourth as
-`python3 script/lib/imageset.py --root build/fs --verify`, which fails a kept package whose edge
-only a dropped package of `build/fs` provides; for packages with no record, measure them first
-with `kpkg needs --scan` and pass the directory with `--needs`
-([Run-time needs](../../kdos/03-architecture/packaging.md#run-time-needs)). `build/fs` holds every package, so under
-`KDOS_IMAGE=base` they check the whole tree and not the base; only this step checks the stage,
-which exists only while a step runs. `build/fs` belongs to root, so run them from a container or
-as root; see
+You can run the checks on your machine over `build/fs` without a build:
+
+| Check | Command |
+|---|---|
+| Files nothing owns | `make unowned` |
+| Run-time references | `make linkcheck` |
+| Links, launchers and rules | `make entrycheck` |
+| The base's run-time needs | `python3 script/lib/imageset.py --root build/fs --verify` |
+
+The last fails a kept package whose edge only a dropped package of `build/fs` provides. For
+packages with no record, measure them first with `kpkg needs --scan` and pass the directory with
+`--needs` ([Run-time needs](../../kdos/03-architecture/packaging.md#run-time-needs)).
+
+`build/fs` holds every package, so under `KDOS_IMAGE=base` these commands check the whole tree and
+not the base; only this step checks the stage, which exists only while a step runs. `build/fs`
+belongs to root, so run them from a container or as root; see
 [The other harnesses](../../kdos/05-developer/testing.md#the-other-harnesses).
 
 ## Why it runs here

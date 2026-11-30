@@ -132,9 +132,9 @@ what a login does. In order:
    runs for a launcher would draw at 80x24 in a larger window. A person who wants an input-method
    variable sets it in `~/.config/plasma-workspace/env/`, which Plasma reads after this.
 7. **It warms the boxes** behind the pinned favourites: `kdos-appbox warmup`, in the background at
-   `nice 10`. At 19 the warm-up loses every CPU slice to the starting desktop and is still busy
-   minutes later, and a launch in that window waits for it. A second warm-up while one runs does
-   nothing.
+   `nice 10`. That priority yields to the starting desktop without starving: at nice 19 the
+   warm-up would lose every CPU slice to it, still be busy minutes later, and make a launch in
+   that time wait. A second warm-up while one runs does nothing.
 8. **It runs the `Exec=` line**, word-split as SDDM's own session script runs it and never
    globbed; a first word that names no program is refused, so a failed exec cannot end the login
    silently.
@@ -152,10 +152,10 @@ unedited. The pieces the wrapper and the environment script share are in
 Three sources set the environment, in the order a login meets them.
 
 **`/etc/profile.d/10-wayland.sh`** runs in every login shell: a console, the serial line, ssh, and
-the wrapper, which reads the profile itself in the login shell it re-executes itself in. The runtime directory, the bus address, the
-desktop's name and the configuration directories are filled in only where the session does not
-already carry a value; the toolkit variables below them are set outright, so a value a login
-carried in is replaced:
+the session wrapper, which reads `/etc/profile` itself (step 1 above). The runtime directory, the
+bus address, the desktop's name, the base directories and the configuration directories are
+filled in only where the session does not already carry a value; the toolkit variables below
+them are set outright, so a value a login carried in is replaced:
 
 | Variable | Value, and what it does |
 |---|---|
@@ -163,7 +163,9 @@ carried in is replaced:
 | `DBUS_SESSION_BUS_ADDRESS` | `unix:path=$XDG_RUNTIME_DIR/bus`, only when the socket exists, so an ssh shell reaches a running session's bus |
 | `XDG_CURRENT_DESKTOP`, `XDG_MENU_PREFIX` | `KDE` and `plasma-`, so a file opened from a console opens in the application the desktop opens it in: `kde-mimeapps.list`, where every KDOS default application is named, is read only by a program whose desktop names `KDE` |
 | `KDE_SESSION_VERSION` | `6`, the value startplasma sets: xdg-utils compares it as a number whenever the desktop is `KDE`, and with it empty `xdg-mime` prints `[: : integer expected` |
+| `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_DIRS` | The base-directory specification's defaults (`~/.local/share`, `~/.config`, `~/.cache`, `/usr/local/share:/usr/share`), only when unset |
 | `XDG_CONFIG_DIRS` | `/usr/share/kdos/xdg` appended after `/etc/xdg` when missing |
+| `PATH` | `~/.local/bin` in front and `/usr/games` at the end, each only when missing |
 | `QT_QPA_PLATFORM` | `wayland;xcb`: Qt uses Wayland and falls back to Xwayland only when its Wayland plugin cannot start, which is a Qt 5 program built without one |
 | `QT_QPA_PLATFORMTHEME` | `kde`: a Qt 6 program finds plasma-integration's theme and the colours of `kdeglobals`; a Qt 5 program finds the `qt5ct` port's plugin under the same name, which reads the qt5ct files `kdos theme` writes |
 | `GTK_USE_PORTAL` | `1`: GTK 3's native file chooser and print dialog go through the portals, so a GTK 3 program that uses them opens the KDE file dialog, and Firefox's file picker reads the same variable. GTK 4 uses the portal without it. A program that builds GTK's own file dialog widget, such as GIMP, Inkscape or AbiWord, keeps GTK's dialog. GTK 3 also reads its theme, fonts and other settings from the Settings portal under the variable, and its `gtk-modules` from `org.gtk.Settings`, which the patched gtk3 opens beside the portal and kde-gtk-config's kded module serves whatever the variable says (see [Portals](#portals)) |
@@ -264,23 +266,28 @@ and the battery applet lists it as blocking.
 
 ### Applications chosen during installation
 
-The installer offers two kinds of application. The native groups (see
-[Packaging](packaging.md#groups)) are installed during the install, prebuilt from the release's
-binhost; a group that cannot be, because the network or the binhost did not answer, is written to
-the new disk's `/var/lib/kdos/groups-pending`, and `kdos update install --pending` installs it
-later. Discover does not list those groups; the first login's `kdos-notice` names each one and the
-`sudo kdos update install --pending` that installs it (`su -c 'kdos update install --pending'`
-for an account outside `wheel`, which `getgrouplist` tells it), in the same notice as the boxed selections
-below (the groups and their command first, the selections on a line after them), and withdraws the
-notice once neither file names anything.
+The installer offers two kinds of application, and either can still be waiting at the first
+login.
 
-Boxed applications ticked in the installer are *offered* in the first session, never built in the
-background. `kinstall` builds none of them: it writes the chosen ids to the new disk's
-`/var/lib/kdos/apps-pending`. Discover's KDOS backend lists them under
-"Selected during install", and `kdos-notice` says once per content of the two files that they are
-waiting, with an Open Discover action whenever this file names something. Building means podman and apt, which
-can take twenty minutes or more on a machine booted for the first time, and a build that long with
-nothing on screen leaves the machine busy with no visible cause.
+The **native groups** (see [Packaging](packaging.md#groups)) are installed during the install,
+prebuilt from the release's binhost (its server of prebuilt packages). A group that is not
+installed, because the install medium names no binhost, the network or the binhost did not
+answer, or the group failed, is written to the new disk's `/var/lib/kdos/groups-pending`, and
+`kdos update install --pending` installs it later. Discover does not list those groups. Instead
+the first login's `kdos-notice` names each one and the command that installs it:
+`sudo kdos update install --pending` for a member of `wheel`, or
+`su -c 'kdos update install --pending'` for any other account; `kdos-notice` reads the
+membership from the group database with `getgrouplist`. The notice is shared with the boxed
+selections below (the groups and their command first, the selections on a line after them), and
+is withdrawn once neither file names anything.
+
+**Boxed applications** ticked in the installer are *offered* in the first session, never built in
+the background. `kinstall` builds none of them: it writes the chosen ids to the new disk's
+`/var/lib/kdos/apps-pending`. Discover's KDOS backend lists them under "Selected during install",
+and `kdos-notice` says that they are waiting, once for each new content of the two files, with an
+Open Discover action whenever this file names something. Building a box means podman and apt,
+which can take twenty minutes or more on a machine booted for the first time, and a build that
+long with nothing on screen would leave the machine busy with no visible cause.
 
 ## The user's services
 
@@ -321,8 +328,8 @@ Each script is asked `ready` before the next starts, so PipeWire's socket exists
 connects, and the backend reports ready only after the last. turnstile holds the login until then,
 which is why the bus already answers when Plasma starts and `pipewire-pulse` already answers when
 the volume applet loads. The waits are bounded at three seconds a script and ten in all, under
-`login_timeout = 15`, past which turnstiled gives the login up, runtime directory and all. A login
-that hangs for fifteen seconds and then has no bus is that.
+`login_timeout = 15`, past which turnstiled gives the login up, runtime directory and all. So a
+login that hangs for fifteen seconds and then has no bus is a backend that never reported ready.
 
 Each service's pid, state and log are `kdos-svc.<name>.pid`, `.state` and `.log` in
 `$XDG_RUNTIME_DIR/ksvc`, and the backend's own log is
@@ -517,9 +524,9 @@ PipeWire does only under a hypervisor:
 | `default.clock.max-quantum` | 8192 |
 
 PipeWire's own configuration already raises the floor to 1024 frames in a virtual machine, which
-suffices for a device whose clock is steady. Measured on this image against a 1920×1080
-accelerated display, the card held at least 42 ms of audio and typically 64 ms at that floor, and
-at least 85 ms and typically 127 ms at 4096 frames. A host that is still late needs 8192 frames,
+suffices for a device whose clock is steady. On a typical KDOS guest with a 1920×1080
+accelerated display the card held at least 42 ms of audio, typically 64 ms, at that floor, and at
+least 85 ms, typically 127 ms, at 4096 frames; `pw-top` shows the figure for your host. A host that is still late needs 8192 frames,
 170 ms, the ceiling the rule allows. A machine on real hardware does not match the rule and keeps
 PipeWire's defaults: a 1024-frame quantum, about 21 ms at 48 kHz. `pw-metadata -n settings`
 shows which is in force, and `pw-top`'s `ERR` column counts underruns.
@@ -553,30 +560,35 @@ org.freedesktop.impl.portal.Notification=plasmanotify
 OpenURI, screenshots and screen casting through KWin, remote desktop and input capture, print,
 e-mail, inhibit, background, global shortcuts, the clipboard, wallpaper, USB access, Access, and
 Settings, which hands an application the session's colour scheme, accent and fonts under
-`org.kde.*` and `org.freedesktop.appearance`. `kde-portals.conf` names `kde;gtk;` for Settings, and
-`xdg-desktop-portal-gtk`, which the base image carries for these keys (`default=kde` sends every
-interface a caller does not name to the KDE backend; only a caller that asks this backend by name
-gets its Print and Email), answers the keys the KDE backend does not: every `org.gnome.desktop.*`
-key (the GTK theme, icon and cursor themes, fonts, `gtk-im-module` and the window-button layout
-under `org.gnome.desktop.wm.preferences`) and `org.gnome.fontconfig`, read from the GSettings
-kde-gtk-config writes. GTK 4 on Wayland takes every one of those settings from the portal and
-none from `settings.ini`; a key no backend returns takes GTK's built-in fallback, which for
-`gtk-im-module` is `simple`, no input method, and for the button layout `menu:close`. GTK 3 on
-Wayland does the same under `GTK_USE_PORTAL=1`, on the host and in every box, except for two
-groups. `gtk-modules` and `gtk-fontconfig-timestamp` are not portal keys; GDK reads them from
-kde-gtk-config's `org.gtk.Settings`, and the host's gtk3 is patched to open that service beside
-the portal, so `colorreload-gtk-module` loads and a running GTK 3 program repaints on a colour
-change. GDK on Wayland answers `gtk-modules` itself from `org.gtk.Settings`, and that screen
-answer outranks the `gtk-modules=colorreload-gtk-module:window-decorations-gtk-module` line
-kde-gtk-config writes to `~/.config/gtk-3.0/settings.ini`. The box's bus proxy does not pass the
-service, and a box's own GTK 3 is not patched and does not ask for it while the Settings portal
-answers, so the answer is empty: a boxed GTK 3
-program looks for neither module, prints nothing about them and runs without them, and the box's
-runtime carries neither. `gtk-im-module` GTK 3 sets
-itself to `wayland` on a compositor that offers `text-input-v3`, above the portal's empty value
-(see [Input methods](#input-methods)). Where both
+`org.kde.*` and `org.freedesktop.appearance`. kwallet answers Secret.
+
+**The Settings portal has a second backend.** `kde-portals.conf` names `kde;gtk;` for Settings, so
+`xdg-desktop-portal-gtk`, which the base image carries for this purpose, answers the keys the KDE
+backend does not: every `org.gnome.desktop.*` key (the GTK theme, the icon and cursor themes,
+fonts, `gtk-im-module`, and the window-button layout under `org.gnome.desktop.wm.preferences`)
+and `org.gnome.fontconfig`, read from the GSettings that kde-gtk-config writes. Where both
 backends answer a key, as for `org.freedesktop.appearance`, the front end takes the KDE one's.
-kwallet answers Secret.
+Every other interface goes to the KDE backend (`default=kde`); only a caller that asks the GTK
+backend by name gets its Print and Email.
+
+How GTK reads those settings:
+
+- **GTK 4 on Wayland** takes every one of them from the portal and none from `settings.ini`. A
+  key no backend returns takes GTK's built-in fallback: `simple`, which is no input method, for
+  `gtk-im-module`, and `menu:close` for the button layout.
+- **GTK 3 on Wayland** does the same under `GTK_USE_PORTAL=1`, on the host and in every box, with
+  two exceptions.
+  - `gtk-modules` and `gtk-fontconfig-timestamp` are not portal keys. GDK reads them from
+    kde-gtk-config's `org.gtk.Settings` service, and the host's gtk3 is patched to open that
+    service beside the portal, so `colorreload-gtk-module` loads and a running GTK 3 program
+    repaints when the colours change. That answer outranks the
+    `gtk-modules=colorreload-gtk-module:window-decorations-gtk-module` line kde-gtk-config writes
+    to `~/.config/gtk-3.0/settings.ini`. In a box the answer is empty: the box's bus proxy does
+    not pass the service, and the box's own GTK 3 is not patched and does not ask for it while
+    the Settings portal answers. A boxed GTK 3 program therefore looks for neither module, prints
+    nothing about them and runs without them, and the box's runtime carries neither.
+  - `gtk-im-module` GTK 3 sets to `wayland` itself on a compositor that offers `text-input-v3`,
+    above the portal's empty value (see [Input methods](#input-methods)).
 
 KWin hands its privileged interfaces only to the backend started from its own desktop entry: the
 hidden `org.freedesktop.impl.portal.desktop.kde.desktop` names `ScreenShot2` and the fake-input,
@@ -756,12 +768,13 @@ behind does not choose for the toolkit, and each toolkit then chooses as follows
 | GTK 4 | `text-input-v3` through KWin whenever KWin offers it: GTK's Wayland module registers at priority 100 and fcitx5's at 10, and the choice by priority is made only while the `gtk-im-module` setting is empty. GTK 4 reads that setting from the Settings portal, where `xdg-desktop-portal-gtk` answers GSettings' empty default; with no backend answering it GTK falls back to `simple` and takes no input method. Under Xwayland, where the Wayland module does not apply, fcitx5's module |
 | GTK 3 | `text-input-v3` through KWin: on a compositor that offers `zwp_text_input_manager_v3`, GTK 3 sets `gtk-im-module` to `wayland` for the Wayland display, so its choice by locale, where fcitx5's module would win, never runs. Under Xwayland, fcitx5's module over D-Bus, loaded through `/usr/lib/gtk-3.0/3.0.0/immodules.cache`, which `fcitx5-gtk` installs |
 
-Both routes are read from the toolkits' sources (GTK 3.24.52 `gtksettings.c` and 4.24.0
-`gtkimmodule.c`) and measured on the rig with `GTK_USE_PORTAL=1` and the Settings portal's GTK
-backend answering `org.gnome.desktop.interface`: `gtk-query-settings` prints `wayland` and
-`gtk4-query-settings` an empty module, and pinyin typed into AbiWord, a GTK 3 program, and into a
-GTK 4 `zenity --entry` shows fcitx5's candidates. A program that gives the input method no cursor
-position gets its candidate window at the top-left of its window: AbiWord is one.
+The GTK rows follow GTK 3.24.52's `gtksettings.c` and GTK 4.24.0's `gtkimmodule.c`. To see which
+route a running session gives GTK, run `gtk-query-settings` and `gtk4-query-settings` in Konsole:
+with `GTK_USE_PORTAL=1` and the Settings portal's GTK backend answering, the first prints
+`wayland` for `gtk-im-module` and the second an empty module, and pinyin typed into a GTK 3
+program such as AbiWord or a GTK 4 `zenity --entry` shows fcitx5's candidates. A program that
+gives the input method no cursor position gets its candidate window at the top-left of its
+window; AbiWord is one.
 
 A boxed application uses KWin's route. Inside a box `QT_IM_MODULE=wayland` is set; the GTK
 equivalent is deliberately not set at all, because GTK on Wayland chooses its route by itself
@@ -860,7 +873,7 @@ in `/usr/share/kdos/xdg/plasma-workspace/shutdown/`:
 | Script | Does | Bound |
 |---|---|---|
 | `kdos-boxes.sh` | `kdos-appbox session save`: records every running box, and every boxed application that was open when the logout began, in `$XDG_STATE_HOME/kdos/session-boxes` | 10 s |
-| `kdos-speech.sh` | Sends SIGTERM to the Speech Dispatcher server that Orca, KMouth or `spd-say` spawned, named by `$XDG_RUNTIME_DIR/speech-dispatcher/pid/speech-dispatcher.pid`, unless another login of the user (a console or a second graphical login) is open; the session `turnstiled` opens for the user's service manager is not counted. The server stops its eSpeak NG modules. A spawned server outlives its clients, and `turnstiled` removes the runtime directory it listens in at the last logout, so one left running would sit beside the next login's | 5 s |
+| `kdos-speech.sh` | Sends SIGTERM to the Speech Dispatcher server that Orca, KMouth or `spd-say` spawned, named by `$XDG_RUNTIME_DIR/speech-dispatcher/pid/speech-dispatcher.pid`, unless another login of the user (a console or a second graphical login) is open; the session `turnstiled` opens for the user's service manager is not counted. The server stops its eSpeak NG modules. A spawned server outlives its clients, and `turnstiled` removes the runtime directory it listens in at the last logout, so one left running would sit beside the next login's | 5 s for each `loginctl` call |
 | `kdos.sh` | `kdos-box gc --session-end`: stops every box that has run past its profile's `autostop`, without asking the desktop which boxes still have a window, since every window is closed by now | 20 s |
 
 Before those, when the session is set to restore the previous one (System Settings → Session →
@@ -882,9 +895,9 @@ in System Settings → Session replaces KDOS's.
 `kdos-boxes.sh` sorts first (`-` before `.`), so the record is taken while the boxes `gc` is about
 to stop are still running. KDE's own session restore starts launchers, not boxes, so when the
 session is set to restore the previous one, `kdos-boxes-restore.desktop` reads the record at the
-next login and starts the boxes and boxed applications it lists. Both scripts are started by the
-session bus, so their output is in `$XDG_RUNTIME_DIR/ksvc/kdos-svc.dbus.log`, not in the session
-log.
+next login and starts the boxes and boxed applications it lists. The shutdown scripts run under
+`plasma-shutdown`, which the session bus starts, so their output is in
+`$XDG_RUNTIME_DIR/ksvc/kdos-svc.dbus.log`, not in the session log.
 
 When KWin has quit, the PAM session closes, elogind ends the session, and SDDM shows the login
 screen again. A Restart or Shut Down then reaches elogind's `Reboot` or `PowerOff`, which runs

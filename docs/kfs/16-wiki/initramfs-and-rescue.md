@@ -92,7 +92,8 @@ sudo cpio -t -F /boot/efi/EFI/kdos/a/initramfs.cpio.gz
 ```
 
 On the shipped image that first listing is the `kernel/x86/microcode/` directory with
-`AuthenticAMD.bin` and `GenuineIntel.bin` in it, and the count line reads `35184 blocks`.
+`AuthenticAMD.bin` and `GenuineIntel.bin` in it, followed by a count line such as `35184 blocks`;
+the number changes with the microcode the release carries.
 
 To list the rest:
 

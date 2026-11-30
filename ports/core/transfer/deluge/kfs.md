@@ -31,9 +31,12 @@ default, and the menu entry for the GTK window.
   `chardet`, `decode_bytes()` in `deluge/common.py` tries UTF-8 and then Latin-1, and the
   tracker-icon fetcher reads a tracker's HTML page as UTF-8.
 - **The bundled plugins are unpacked.** Deluge's build makes each plugin a zipped `.egg` file. The
-  loop after the install unpacks each into a directory of the same name: the patched plugin scan
-  finds only `.egg` directories, and `resource_filename()` in `deluge/common.py` hands a plugin's
-  interface files out of a zip as a temporary copy that is gone by the time the plugin opens it.
+  loop after the install unpacks each into a directory of the same name, for two reasons. The
+  plugin scan of `no-pkg_resources.patch` reads `.egg` directories, `.egg-info` and
+  `.dist-info`, and never a zipped `.egg`, so a zipped plugin dropped into
+  `~/.config/deluge/plugins` is not found either. And `resource_filename()` in
+  `deluge/common.py` hands a plugin's interface files out of a zip as a temporary copy that is
+  gone by the time the plugin opens it.
 - **English only.** Every directory under `deluge/i18n` except the English ones is removed.
 - **The menu entry** is written by `build.sh`. `gtkui.py` calls `set_prgname('deluge')`, so the
   window's app_id is `deluge`, which `StartupWMClass` names. It claims no MIME type or URL

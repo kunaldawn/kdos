@@ -19,9 +19,9 @@ that output is never mistaken for something to type:
 
 ```text
 Package: pv
-Version: 1.12.0-1
+Version: 1.12.0-2
 License: GPL-3.0-or-later
-Files: 16
+Files: 19
 ```
 
 File names, commands, variables and switches in running text are set in a fixed-width face, as in
@@ -94,12 +94,16 @@ shelf: `pv`, not `cli/pv`. KDOS finds a port by that name wherever it is filed. 
 running text links to its package page, as in [pv](#port-pv) or [zlib](#port-zlib).
 
 A link into [the KDOS book](../../kdos/README.md) leads to the chapter that explains a mechanism.
-This book follows such a link with no more than a sentence of its own about the same subject. In
-the book `make book` renders, such a link, and a link to a file of the tree, opens the file on
-GitHub. In the copy installed under `/usr/share/doc/kfs`, a link into the KDOS book opens that
-book's installed page under `/usr/share/doc/kdos`, at the same heading, so it works offline; a link
-to any other file of the tree still opens on GitHub, because the image carries no copy of the
-recipes, the phase lists or the sources.
+This book follows such a link with no more than a sentence of its own about the same subject.
+Where such a link lands depends on the copy you are reading:
+
+| Copy | A link into the KDOS book opens | A link to any other file of the tree opens |
+|:--|:--|:--|
+| Rendered with a plain `make book` | the page on GitHub | the file on GitHub |
+| Published on kdos.dev | the KDOS book's page on kdos.dev | the file on GitHub |
+| Installed on a KDOS machine, under `/usr/share/doc/kfs` | the installed page under `/usr/share/doc/kdos`, so it works offline | the file on GitHub, because the image carries no copy of the recipes, the phase lists or the sources |
+
+In each case a link to a heading of the KDOS book lands at that heading.
 
 ## Notes
 
@@ -129,15 +133,21 @@ The figures come from `build/snapshots/timings.json`, where kdosbuild records th
 took when it did work, keyed by phase and step: `00_cross/binutils`, `10_bootstrap/gcc`,
 `41_system/pv`; see [Step timings](../../kdos/05-developer/build-system.md#step-timings).
 `make book-data` divides each by the SBU and writes the result into the snapshot. The snapshot's
-stamp names the commit the checkout stood at when the snapshot was taken, the date of the newest
-package in the built tree, how many packages that tree had installed, and, as `sbu-seconds`, how
-long one SBU was. `sbu-machine` is the machine that measured it, as kdosbuild recorded it beside
-the figure, and each `machine-<n>` line describes one machine a figure names: its processor, the
-CPUs the build could run on, its memory and the `KDOS_JOBS` it was given, then, as `machine-<n>-ports`, how many port figures it measured.
-`unrecorded-ports` counts the figures that name no machine, recorded by a kdosbuild that filed
-none, and `-` for `sbu-machine` means the SBU is one of those. `measured-phases` and
-`unmeasured-phases` divide the package phases by whether any of their ports has a figure.
-[Build times](../17-appendices/sbu.md) lists them:
+stamp, `docs/kfs/data/stamp`, records how the figures were taken, one key per line:
+
+| Key | What it records |
+|:--|:--|
+| `commit`, `date` | The commit the checkout stood at when the snapshot was taken, and the date of the newest package in the built tree |
+| `packages` | How many packages that tree had installed |
+| `sbu-seconds` | How long one SBU was, in seconds |
+| `sbu-machine` | The machine that measured the SBU, as kdosbuild recorded it beside the figure; `-` when that figure names no machine |
+| `machine-<n>` | One machine a figure names: its processor, the CPUs the build could run on, its memory and the `KDOS_JOBS` it was given |
+| `machine-<n>-ports` | How many port figures that machine measured |
+| `unrecorded-ports` | How many figures name no machine at all |
+| `measured-phases`, `unmeasured-phases` | The package phases with at least one measured port, and those with none |
+
+The stamp of the snapshot this copy was rendered with, which
+[Build times](../17-appendices/sbu.md) also shows:
 
 <!-- kfs:include docs/kfs/data/stamp -->
 

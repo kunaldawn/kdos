@@ -95,8 +95,9 @@ The browser-plugin directory `/usr/lib/mozilla` and the KDE 4 service menus in
 audio and video types, and the default for each type is chosen in the desktop's mimeapps table,
 `/usr/share/kdos/xdg/kde-mimeapps.list`. Every video row of that table, and the WebM-audio and
 AC-3 rows, names `vlc.desktop` behind Haruna's entry, and those rows are the only place VLC is
-offered for a type: the installation medium carries VLC, because [elisa](#port-elisa) plays through libvlc, and not Haruna, so on a
-system without Haruna a video opens in VLC. The icons are upstream's, from `make install`.
+offered for a type. The installation medium carries both players, VLC because
+[elisa](#port-elisa) plays through libvlc; a video opens in Haruna, and in VLC once Haruna is
+removed. The icons are upstream's, from `make install`.
 
 The Qt interface asks a privacy question on its first start, in a dialog in front of the first
 file played, unless `qt-privacy-ask` is 0. `/etc/skel/.config/vlc/vlcrc` sets it to 0 for every

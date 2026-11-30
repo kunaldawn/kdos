@@ -1,55 +1,67 @@
 # Command index
 
-This chapter lists every command that the KDOS source tree itself installs on the target system,
-with a one-line description, the directory it is installed in, and a link to the chapter that
-documents it in full. It closes with the scripts and `make` targets a contributor runs on the
-build machine. Use it to find out what a `kdos-*` name is, where it lives, or where to read more;
-it is a lookup table, not an explanation, and assumes you have met the vocabulary in
+This chapter is a lookup table. Turn to it when you meet a `kdos-*` name at a prompt, in a log or
+in a process list and want to know what it is, which directory it is installed in and which
+chapter explains it. Each row gives the command, a one-line description and a link to the full
+description. The chapter ends with the scripts and `make` targets a contributor runs on the
+machine that builds KDOS. It does not explain the commands; for the words it uses, see
 [The programs](../04-programs/README.md) or the [glossary](glossary.md).
 
-Software built from `ports/core/` (bash, Konsole, Plasma, podman, mpv and the rest) is upstream's,
-and upstream's manual pages and handbooks describe it; [the ports catalogue](ports-catalogue.md)
-lists every port by shelf, with its phase. This index lists what this repository writes: the
-programs under `src/`, the scripts under `fs/`, and the few commands a port recipe adds to its
-package under a name of its own. A recipe that installs a wrapper under the upstream program's own
-name, such as `chromium`, is left out, because upstream's documentation still describes that
-command. Each entry below matches the source that installs it. The two exceptions are
-[the upstream commands the desktop and the book name](#upstream-commands-the-desktop-and-the-book-name)
-and [the upstream commands the boot path and the book name](#upstream-commands-the-boot-path-and-the-book-name),
-which init, the service scripts and this book's procedures run by name.
+Most of what is on a KDOS machine is built from `ports/core/` (bash, Konsole, Plasma, podman, mpv
+and the rest). That software is upstream's, and upstream's manual pages and handbooks describe
+it; [the ports catalogue](ports-catalogue.md) lists every port by shelf, with its phase. This
+index lists only what the KDOS repository writes itself:
 
-Every `kdos-*` row in the tables before [Host-only tools](#host-only-tools), and the rows of
-`kpkg`, its other names, `ksvc`, `service`, `kinstall` and `xdg-terminal-exec`, becomes a manual
-page on the image: the `kdos-doc` port renders the book section the row links to as that command's
-`man` page. See [Manual pages and the book](../04-programs/kdos-command.md#manual-pages-and-the-book).
+- the programs under `src/`;
+- the scripts under `fs/`;
+- the few commands a port recipe adds to its package under a name of its own.
+
+A recipe that installs a wrapper under the upstream program's own name, such as `chromium`, is
+left out, because upstream's documentation still describes that command. Two sections are the
+exception and list upstream commands:
+[the upstream commands the desktop and the book name](#upstream-commands-the-desktop-and-the-book-name)
+and [the upstream commands the boot path and the book name](#upstream-commands-the-boot-path-and-the-book-name).
+They are here because init, the service scripts and this book's procedures run them by name.
+
+On an installed system, `man <command>` works for every `kdos-*` row in the tables before
+[Host-only tools](#host-only-tools), and for `kpkg` and its other names, `ksvc`, `service`,
+`kinstall` and `xdg-terminal-exec`. The `kdos-doc` port builds each of those manual pages from
+this table: the row's description becomes the page's one-line summary, and the book section the
+row links to becomes its body. See
+[Manual pages and the book](../04-programs/kdos-command.md#manual-pages-and-the-book).
 
 ## Where the commands live
 
-KDOS installs its own commands into seven directories. Compiled programs from `src/` go in
-`/usr/bin`, and the root daemons go in `/usr/sbin`. The session scripts from `fs/`, `kdos` and the
-other session-side names of the `ksvc` binary, and the `kdos-appbox` names go in `/usr/local/bin`,
-which precedes `/usr/bin` on the `PATH` that `/etc/profile` sets. `kdos-bootctl` is a name of the
-same `ksvc` binary but is in `/usr/bin`, because the initramfs build copies it by path. Helpers
-that only another program starts go in `/usr/libexec`.
+KDOS installs its own commands into seven directories:
+
+- Compiled programs from `src/` go in `/usr/bin`, and the daemons go in `/usr/sbin`.
+- The session scripts from `fs/`, `kdos` and the other session-side names of the `ksvc` binary,
+  and the `kdos-appbox` names go in `/usr/local/bin`. That directory comes before `/usr/bin` on
+  the `PATH` that `/etc/profile` sets.
+- `kdos-bootctl` is a name of the same `ksvc` binary, but it is in `/usr/bin`, because the
+  initramfs build copies it from that path.
+- Helpers that only another program starts go under `/usr/libexec`.
 
 | Directory | What is there |
 |---|---|
 | `/usr/bin` | `kdos-boxsock`, `kdos-pack`, `kdos-splash`, `kdos-theme`, `kdos-bb`, `kdos-doc`, `kdos-notice`, `kdos-installer-gui`, `kdos-discover-catalog`, `kinstall`, `kpkg` and its four other names, `kdos-bootctl`, the daemon clients `kdos-power` and `kdos-energy`, and the wrapper scripts ports write |
-| `/usr/sbin` | The six root daemons, and `ksvc` with its second name `service` |
+| `/usr/sbin` | The seven daemons, and `ksvc` with its second name `service` |
 | `/usr/local/bin` | `kdos` and the other session-side names of the `ksvc` binary, `kdos-appbox` with `kdos-box`, `xdg-open` and one shim per boxed application, and the session scripts from `fs/` |
 | `/usr/local/sbin` | `kdos-dm`, which `/etc/inittab` runs on `tty1` and which runs SDDM, and `kdos-getty`, which `/etc/inittab` runs on `tty2` |
 | `/usr/libexec/kdos` | `kdos-boxinit`, which runs inside a box; `kdos-runner`, started by D-Bus for KRunner; `kdos-fwask` and `kdos-library-place`, started by the session's autostart; and the `about-*` scripts the Health page and About this System run |
 | `/usr/libexec/kdos-discover` | `kdos-ports-helper` and `kdos-ports-builder`, which Discover runs through polkit to install a port prebuilt, build it here, or remove one installed on request |
-| `/usr/lib/turnstile` | `ksvc`, the per-user service backend `turnstiled` runs at a user's first login |
+| `/usr/lib/turnstile` | `ksvc`, a shell script from `fs/` and not the `ksvc` binary: the backend `turnstiled` runs at a user's first login, which starts that user's services under `/usr/sbin/ksvc` |
 
 ## Binaries with several names
 
-Many of the commands below are one binary installed under several names. The binary reads the
-name it was started by (the basename of `argv[0]`) and behaves as that command, so no shell
-wrapper sits anywhere in the chain. `ksvc` and `kpkg` also accept the command name as the first
-argument when they are started under a name their table does not hold, such as the build output's
-own name: `kdos-tools service list` behaves as `service list`. Under a listed name, including
-`kpkg`, the first argument is an ordinary argument.
+Many of the commands below are one binary installed under several names, as symbolic links to
+it. The binary reads the name it was started by (the basename of `argv[0]`) and behaves as that
+command, so no shell wrapper sits between the name you type and the program.
+
+`ksvc` and `kpkg` also take the command name as their first argument when they are started under
+a name their table does not hold, such as the name the build gives its output: `kdos-tools
+service list` behaves as `service list`. Under a listed name, `kpkg` included, the first argument
+is an ordinary argument.
 
 | Binary | Installed as | Names it answers to | Where the name table lives |
 |---|---|---|---|
@@ -66,12 +78,16 @@ The twelve names of the `ksvc` binary are `kdos`, `ksvc`, `service`, `kdos-getty
 `script/phases/10_bootstrap/120_kpkg.sh` rather than by a port.
 
 The three fixed `kdos-appbox` names are `kdos-appbox`, `kdos-box` and `xdg-open`. Any other name
-the binary is started under is taken as an application **shim**: a symlink in `/usr/local/bin`
-named after the application and pointing at `kdos-appbox`, which is what makes `scribus` an ordinary
-command. The build writes one such link per application in a pack the medium carries
-(`script/phases/70_image/030_launchers.sh`, through `kdos-appbox genlaunchers`); the default medium
-carries no packs, so it ships none. An application you install gets its shim in `~/.local/bin` instead. See
-[the program map](../04-programs/README.md).
+the binary is started under is taken as an application **shim**: a symlink named after a boxed
+application and pointing at `kdos-appbox`, which is what lets you type `scribus` at a prompt as
+if it were an ordinary command.
+
+- The image build writes one shim in `/usr/local/bin` for each application in a pack the medium
+  carries (`script/phases/70_image/030_launchers.sh`, through `kdos-appbox genlaunchers`). The
+  default medium carries no packs, so it ships no shims.
+- An application you install yourself gets its shim in `~/.local/bin`.
+
+See [the program map](../04-programs/README.md).
 
 ## The `kdos` command
 
@@ -87,7 +103,7 @@ links to its section of [The kdos command](../04-programs/kdos-command.md).
 | [`kdos status`](../04-programs/kdos-command.md#kdos-status) | Packages, boxes, exported applications and the session |
 | [`kdos doctor`](../04-programs/kdos-command.md#kdos-doctor) | Check for the faults known to occur on KDOS, each reported as `ok`, `warn` or `skip`; `--json`, `--cve` |
 | [`kdos theme [NAME]`](../04-programs/kdos-command.md#kdos-theme) | Set the accent everywhere at once (`next`, `prev` and `list` too); `style FILE` applies a style file, `--audit` checks the generated colours |
-| [`kdos phosphor on\|off`](../04-programs/kdos-command.md#kdos-phosphor) | Phosphor mode: the CRT pass, the motion and the retro accent; also `status`, `preset`, `terminus`, `collapse`, `unfold`, `degauss` |
+| [`kdos phosphor on\|off`](../04-programs/kdos-command.md#kdos-phosphor) | Phosphor mode: the CRT pass, the motion and the retro accent; also `status`, `preset`, `terminus`, `fullscreen`, `collapse`, `unfold`, `degauss` |
 | [`kdos desk kdos\|dock\|tiling`](../04-programs/kdos-command.md#kdos-desk) | Lay the panels out as one of the three desks; `undo` puts the previous layout back |
 | [`kdos tiling on\|off`](../04-programs/kdos-command.md#kdos-tiling) | Auto-tiling, through the bundled Krohnkite script; also `toggle` and `--only DESK` |
 | [`kdos settings [PAGE]`](../04-programs/kdos-command.md#kdos-settings) | System Settings, at a page |
@@ -95,21 +111,21 @@ links to its section of [The kdos command](../04-programs/kdos-command.md).
 | [`kdos panel toggle`](../04-programs/kdos-command.md#kdos-panel) | Switch the first panel between always shown and auto-hide |
 | [`kdos toggle [NAME]`](../04-programs/kdos-command.md#kdos-toggle) | `stay-awake`, `night-light`, `dnd`, `reduced-motion`: list, flip or set |
 | [`kdos notify TEXT [BODY]`](../04-programs/kdos-command.md#kdos-notify) | Raise a desktop notification: `make && kdos notify done` |
-| [`kdos remind TIME TEXT`](../04-programs/kdos-command.md#kdos-remind) | A notification later, delivered once (`in 20m`, `at 15:30`, `tomorrow 9`); also `ls` |
+| [`kdos remind TIME TEXT`](../04-programs/kdos-command.md#kdos-remind) | A notification later, delivered once (`in 20m`, `at 15:30`, `tomorrow 9`); also `ls` and `clear` |
 | [`kdos privacy`](../04-programs/kdos-command.md#kdos-privacy) | Which programs, and which boxes, hold the microphone, the camera and the screen; `--json`, `--watch` |
 | [`kdos checklist`](../04-programs/kdos-command.md#kdos-checklist) | The first-run checklist: `--json` prints its items and which are done, `dismiss ID` and `restore` hide and show items |
 | [`kdos backup`](../04-programs/kdos-command.md#kdos-backup) | `run` takes one restic snapshot of what `~/.config/kdos/backup.conf` names |
-| [`kdos timezone [AREA/CITY]`](../04-programs/kdos-command.md) | Print, or set, the time zone, through `timedate1` |
-| [`kdos hostname [NAME]`](../04-programs/kdos-command.md) | Print, or set, the machine's static host name, through `hostname1` |
-| [`kdos locale [NAME=VALUE…]`](../04-programs/kdos-command.md) | Print, or replace, the system locale settings, through `locale1` |
-| [`kdos keymap [MAP]`](../04-programs/kdos-command.md) | Print, or set, the console keymap, through `locale1` |
-| [`kdos in-vm`](../04-programs/kdos-command.md) | Exit 0 inside a virtual machine |
+| [`kdos timezone [AREA/CITY]`](../04-programs/kdos-command.md#kdos-timezone-hostname-locale-keymap-and-in-vm) | Print, or set, the time zone, through `timedate1` |
+| [`kdos hostname [NAME]`](../04-programs/kdos-command.md#kdos-timezone-hostname-locale-keymap-and-in-vm) | Print, or set, the machine's static host name, through `hostname1` |
+| [`kdos locale [NAME=VALUE…]`](../04-programs/kdos-command.md#kdos-timezone-hostname-locale-keymap-and-in-vm) | Print, or replace, the system locale settings, through `locale1` |
+| [`kdos keymap [MAP]`](../04-programs/kdos-command.md#kdos-timezone-hostname-locale-keymap-and-in-vm) | Print, or set, the console keymap, through `locale1` |
+| [`kdos in-vm`](../04-programs/kdos-command.md#kdos-timezone-hostname-locale-keymap-and-in-vm) | Exit 0 inside a virtual machine, 1 otherwise |
 | [`kdos app`](../04-programs/kdos-command.md#kdos-app) | Applications: `list`, `search`, `info`, `groups`, `install`, `launch`, `remove`, `export`, `import`, and `tui add`/`rm`/`ls` for terminal programs |
 | [`kdos trash FILE…`](../04-programs/kdos-command.md#kdos-trash) | The freedesktop trash from a prompt; `--list`, `--restore NAME`, `--rm NAME`, `--empty [-y]` |
 | [`kdos places [add DIR [NAME]]`](../04-programs/kdos-command.md#kdos-places) | Dolphin's Places |
 | [`kdos thumb FILE…`](../04-programs/kdos-command.md#kdos-thumb) | A thumbnail in the shared freedesktop cache; `--path FILE` |
 | [`kdos verify FILE…`](../04-programs/kdos-command.md#kdos-verify) | A file against its `.sha256`, `.sha512`, `SHA256SUMS` or `SHA512SUMS` and its KDOS signature; `--notify` posts the verdict |
-| [`kdos speech`](../04-programs/kdos-command.md#kdos-speech) | The transcription models: `list`, `get NAME`, `where`, `remove NAME` |
+| [`kdos speech`](../04-programs/kdos-command.md#kdos-speech) | Speech: `transcribe FILE…` writes a `.txt` beside each file, `say` reads text aloud, `sync` adds Klipper's Read Aloud action; `list`, `get NAME`, `where` and `remove NAME` manage the transcription models, and `voice list`, `voice get` and `voice remove` the voices |
 | [`kdos share [FILE…]`](../04-programs/kdos-command.md#kdos-share) | Send files to another machine over `croc`; `--clipboard` sends the clipboard |
 | [`kdos hey`](../04-programs/kdos-command.md#kdos-hey) | Ask KWin from a prompt: `list` the windows, also `boxes`, `outputs` and `run` |
 | [`kdos why PATH\|PORT`](../04-programs/kdos-command.md#kdos-why-and-kdos-explain) | What provides this, and the recorded reason it is the way it is |
@@ -120,12 +136,12 @@ links to its section of [The kdos command](../04-programs/kdos-command.md).
 | [`kdos restarts`](../04-programs/kdos-command.md#kdos-restarts) | Which running processes still use code an upgrade replaced or removed |
 | [`kdos march`](../04-programs/kdos-command.md#kdos-march) | Measure per-machine optimisation (`probe`, `run PORT…`) and read the recorded verdicts (`report`) |
 | [`kdos cve`](../04-programs/kdos-command.md#kdos-cve) | Which pinned versions carry known vulnerabilities, from an offline database |
-| [`kdos update`](../04-programs/kdos-command.md#kdos-update) | `check` (what is behind the signed tree, what the binhost holds and whether a newer slot image exists; `--json`), `fetch` (the newest signed ports tree, and the release index through which the binhost index and slot image manifest are taken; `--binhost-only` the binhost index of the tree in place alone), `install PORT\|GROUP` (one port or group and what it lacks, `--prebuilt` from the signed binhost or `--source` built here, `--build-deps=prebuilt\|source`, `--root DIR`; `--pending` what the installer recorded; `--dev PORT\|GROUP…` installed ports again whole, with the development files the image left out), `remove PORT` (one port with a world line that nothing installed needs, with the packages it brought that nothing else needs, removed by `kpkg remove`, and the cached files of every package not installed out of the binhost cache; `--dry-run`), `removable` (the installed world ports that `remove` takes, those an installed package keeps and what keeps each, and the packages left by removals; `--json`), `groups` (every group, installed or not, and its download size; `--json`), `apply` (the newer slot image and then the world set, or the binhost's packages, into the inactive slot, each package by its origin's route; `--source` builds them here instead), `notes` and `theme` |
+| [`kdos update`](../04-programs/kdos-command.md#kdos-update) | Keep the system up to date: `check` what is behind the signed ports tree, the binhost and the newest slot image (`--json`); `fetch` the newest signed ports tree and release index (`--binhost-only` the binhost index alone); `install PORT\|GROUP` with what it lacks, prebuilt or built here (`--prebuilt`, `--source`, `--build-deps=prebuilt\|source`, `--root DIR`; `--pending` what the installer could not finish, `--dev` the development files the image left out); `remove PORT` and the packages only it needed, and prunes the binhost cache (`--dry-run`); `removable` lists what `remove` can take; `groups` lists every group and its download size; `apply` writes the update into the inactive A/B slot (`--source` builds it here); `notes` prints the release notes; `theme` re-applies the accent to your home directory |
 | [`kdos firmware sync`](../04-programs/kdos-command.md#kdos-firmware) | Install the vendor firmware ports this machine's devices and kernel log ask for, prebuilt; `--dry-run` (`--json`) names each and why, `--all` every vendor port, `--root DIR` into another root |
 | [`kdos image`](../04-programs/kdos-command.md#kdos-image) | Signed whole-slot images: `make`, `verify`, `unpack` into a root, and `carry` what a slot keeps from the running one |
 | [`kdos rebuild WORKDIR`](../04-programs/kdos-command.md#kdos-rebuild) | Rebuild the image from the sources on the medium; `--dry-run`, `--iso-only` |
 | [`kdos clone [DEV]`](../04-programs/kdos-command.md#kdos-clone) | Copy this medium to another device, verified by read-back; with no device, list the devices it may write to |
-| [`kdos persist`](../04-programs/kdos-command.md#kdos-persist) | Report the live session's persistence store; `create [DEV]` makes one |
+| [`kdos persist`](../04-programs/kdos-command.md#kdos-persist) | Report the live session's persistence store; `create [DEV]` makes one, `reset` deletes the changes it holds (`--home` or `--system` for part of them) |
 
 ## The desktop
 
@@ -173,9 +189,10 @@ because the session, the `kdos` command and this book's procedures call them by 
 
 ## Daemons
 
-The daemons are installed in `/usr/sbin` and started from `/etc/init.d`. Two of them have a
-client, which is the daemon's own binary under a second name, a symlink in `/usr/bin`, so a daemon
-and its client are always the same version.
+KDOS's seven daemons are installed in `/usr/sbin`, started at boot by scripts in `/etc/init.d`
+and kept running by `ksvc`. Six run as root; `kdos-mdnsd` binds its port as root and then runs as
+`nobody`. Two of them have a client, which is the daemon's own binary under a second name, a
+symlink in `/usr/bin`, so a daemon and its client are always the same version.
 
 | Command | What it does | Documented in |
 |---|---|---|
@@ -185,7 +202,7 @@ and its client are always the same version.
 | `kdos-energy` | The per-application energy report; `--json`, `ping` | [The daemons](../04-programs/daemons.md#kdos-energyd) |
 | `kdos-oomd` | The memory-pressure daemon, which spares the desktop | [The daemons](../04-programs/daemons.md#kdos-oomd) |
 | `kdos-packd` | The pack daemon, the only program that mounts a pack | [The daemons](../04-programs/daemons.md#kdos-packd) |
-| `kdos-mdnsd` | `/usr/sbin/kdos-mdnsd`: answers `.local` host names in DNS from Avahi, behind NetworkManager's dnsmasq, as `nobody` | [The daemons](../04-programs/daemons.md#kdos-mdnsd) |
+| `kdos-mdnsd` | Answer DNS questions about `.local` host names from Avahi, behind NetworkManager's dnsmasq, as `nobody` | [The daemons](../04-programs/daemons.md#kdos-mdnsd) |
 | `kdos-settingsd` | `org.freedesktop.hostname1`, `timedate1` and `locale1` on the system bus, over the files KDOS keeps | [KDOS's settings pages](../04-programs/kdos-settings.md#kdos-settingsd) |
 | `kdos-sysupdated` | `org.freedesktop.sysupdate1` and `io.kdos.Slots1` on the system bus: system updates into the inactive A/B slot, for Discover and System Settings | [Discover](../04-programs/discover.md#kdos-sysupdated) |
 
@@ -300,17 +317,20 @@ login and stop at the last. The init scripts also call `supervise`, `stop-superv
 `check NAME`, through `/etc/init.d/service_helper`. See
 [ksvc and service](../04-programs/kdos-command.md#ksvc-and-service).
 
-`kdos-bootctl` takes:
+`kdos-bootctl` takes the forms below. Most of them are run by the initramfs, `kdos-sysupdated` and
+the installer rather than by hand; the [`kdos-bootctl`](../03-architecture/boot-and-init.md#kdos-bootctl)
+table in Boot and init says what each one does.
 
 ```sh
 kdos-bootctl status [--json]
-kdos-bootctl list [--json[=short|pretty]]
+kdos-bootctl list [--json[=short|pretty|off]]
 kdos-bootctl select [a|b]
 kdos-bootctl mark-good
 kdos-bootctl crypt FS-UUID
 kdos-bootctl set-slot a|b UUID [LUKS-UUID]
 kdos-bootctl try a|b [N]
 kdos-bootctl cancel
+kdos-bootctl unfill a|b
 kdos-bootctl deploy ROOT [a|b]
 kdos-bootctl splash phosphor|modern
 kdos-bootctl palette [ACCENT]
@@ -391,9 +411,10 @@ uses them, from `make fetch` to a bootable ISO.
 | `make debug-boot` | Boot the built kernel and initramfs directly, with the serial console on the terminal | [Developing](../05-developer/developing.md#running-the-result) |
 | `make cleandisk`, `make cleanbuild`, `make clean` | Replace the test disk; empty `build/` except `snapshots`, `ccache`, `pkgstore`, `keys` and `binhost-key`; empty it except `keys` and `binhost-key` | [Developing](../05-developer/developing.md#make-targets) |
 | `make help` | List every target with a one-line description | [Developing](../05-developer/developing.md#make-targets) |
+| `make site` | Write `README.md` and the kdos.dev pages from `site/`, into `SITE_OUT` (default `build/site`) | [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 | `make publish`, `publish-dry`, `publish-check`, `publish-plan`, `publish-describe`, `publish-rehome`, `publish-retire`, `publish-orphans` | `ports/publish` and its modes over the source archive's `sources-<N>` volumes; `PORTS` and `PUBLISH_ARGS` narrow them | [Developing](../05-developer/developing.md#make-targets) |
 | `make freeze`, `make release`, `make release-publish` | The system release for `TAG`: `sources.sha256`, a draft with the ISO and signed `SHA256SUMS`, then public and Latest | [Developing](../05-developer/developing.md#make-targets) |
-| `make check`, `preflight`, `selftest`, `selftest-asan`, `docscheck`, `anchorcheck`, `booknav`, `booknav-write`, `kfscheck`, `phaseclosure`, `defaultscheck`, `xdgcheck`, `lnfcheck`, `aboutcheck`, `atspi-selftest` | The checks that stand in for a build; `check` runs the twelve that need no built tree: every one listed but `selftest-asan` and `booknav-write`, which rewrites the footers `booknav` checks. `defaultscheck` reads every KDOS default for a KDE program back, `xdgcheck` keeps KDOS's defaults out of `/etc/xdg`, `lnfcheck` holds the global themes and desks to what Plasma reads, `aboutcheck` proves the About-page check's verdicts can fail, and `atspi-selftest` checks the AT-SPI dump format on fixtures | [Developing](../05-developer/developing.md#make-targets) |
+| `make check`, `preflight`, `selftest`, `selftest-asan`, `docscheck`, `anchorcheck`, `booknav`, `booknav-write`, `kfscheck`, `sitecheck`, `phaseclosure`, `defaultscheck`, `xdgcheck`, `lnfcheck`, `aboutcheck`, `atspi-selftest` | The checks that stand in for a build; `check` runs the thirteen that need no built tree: every one listed but `selftest-asan` and `booknav-write`, which rewrites the footers `booknav` checks. `sitecheck` fails while `README.md` differs from what `site/home.md` makes. `defaultscheck` reads every KDOS default for a KDE program back, `xdgcheck` keeps KDOS's defaults out of `/etc/xdg`, `lnfcheck` holds the global themes and desks to what Plasma reads, `aboutcheck` proves the About-page check's verdicts can fail, and `atspi-selftest` checks the AT-SPI dump format on fixtures | [Developing](../05-developer/developing.md#make-targets) |
 | `make plasmatest` | The Qt suite: QtTest, plugins, packages and `qmllint` over KDOS's Qt components, in the development image only | [Testing](../05-developer/testing.md) |
 | `make depdrift`, `make debuginfo`, `make unowned`, `make linkcheck`, `make entrycheck` | Audit `build/fs` for undeclared same-phase link dependencies, shipped DWARF, unowned files, run-time references that do not resolve, or dangling links and dead entries | [Developing](../05-developer/developing.md#make-targets) |
 | `make book`, `make book-data`, `make book-stamp` | Render *KDOS from Scratch* into `build/kfs` (HTML, `kfs.pdf`, `kfs-html.tar.zst`); rewrite its committed snapshot `docs/kfs/data` from a built tree; rewrite its recipe stamp alone, from the checkout. `BUILDFS` names the tree, `KFS_PANDOC` and `KFS_TYPST` the renderers, `KFSGEN_ARGS` extra `kfsgen.py` options such as `--kdos-book`, `KFSRENDER_ARGS` extra `kfsrender.py` options such as `--home` | [Developing](../05-developer/developing.md#make-targets) |
@@ -409,15 +430,15 @@ uses them, from `make fetch` to a bootable ISO.
 | Command | What it does | Documented in |
 |---|---|---|
 | `ports/fetch [--check] [--tree DIR] [PORT…]` | What `make fetch` runs: each source from the port directory, the cache, the sources archive or upstream, generating a vendor bundle where one must be made. A port is named by its bare name on any shelf, and a name that is no port fails the run | [Developing](../05-developer/developing.md#where-sources-come-from) |
-| `ports/publish [--dry-run \| --check] [--history] [--all \| PORT…]` | Upload sources the archive lacks (with no port named, those new against the upstream branch or unindexed; `--all`, every recipe's) into the volume `sources-<N>` that `ports/shelves` gives the shelf that owns them, as `<shelf>--<file>` (in parts past 1,900 MiB), spilling into another volume when that one is full, and write their lines into `ports/sources.idx`. `--plan` gives every shelf without a volume one; `--describe` rewrites the releases' titles and notes; `--rehome [PORT…]` moves files into the volume and name of the shelf their port sits on and, once the index is pushed, deletes the old copies; `--retire` deletes every `src-<shelf>` release that holds no asset, and its tag; `--orphans` lists index lines no recipe names, and `--orphans --prune=yes-delete` deletes the unprotected ones; `--freeze TAG` attaches a release's hash list. Ports are named as for `ports/fetch` | [Writing ports](../05-developer/writing-ports.md#portspublish) |
+| `ports/publish [--dry-run \| --check] [--history] [--all \| PORT…]` | Upload sources the archive lacks (with no port named, those new against the upstream branch or unindexed; `--all`, every recipe's) into the volume `sources-<N>` that `ports/shelves` gives the shelf that owns them, as `<shelf>--<file>` (in parts past 1,900 MiB), spilling into another volume when that one is full, and write their lines into `ports/sources.idx`. `--plan` gives every shelf without a volume one; `--describe` rewrites the releases' titles and notes; `--rehome [PORT…]` moves files into the volume and name of the shelf their port sits on and, once the index is pushed, deletes the old copies; `--retire` deletes every legacy `src-<name>` release that holds no asset, and its tag; `--orphans` lists index lines no recipe names, and `--orphans --prune=yes-delete` deletes the unprotected ones; `--freeze TAG` attaches a release's hash list. Ports are named as for `ports/fetch` | [Writing ports](../05-developer/writing-ports.md#portspublish) |
 | `ports/publish --release TAG [--iso PATH] [--key PATH \| --unsigned] [--binhost DIR] [--image DIR] [--publish] [--dry-run]` | Put the system release `TAG` on `kunaldawn/kdos`: the ISO (in parts from 1,900 MiB), `sources.sha256`, the recipe tree `kdos-ports.tar.xz` with its signature, a signed `SHA256SUMS` and the public key, as a draft until `--publish` makes it public and Latest; and its updates, the binhost in pre-releases `binhost-TAG-NN` of at most 1,000 assets and the slot image in `image-TAG`, with the signed `kdos-update.idx` that says where each file is | [Developing](../05-developer/developing.md#cutting-a-release) |
 | `script/hooks/pre-push` | Refuse a push that breaks the ports layout, adds or changes a patch with no `Subject:` line, fails `docscheck.sh` or `kfscheck.py`, or names a source the archive lacks; enabled with `git config core.hooksPath script/hooks` | [Writing ports](../05-developer/writing-ports.md#the-pre-push-hook) |
-| `kdosbuild [--fresh] [--restore PHASE] [--continue-from PHASE] [--phases LIST] [--steps LIST] [--rebuild LIST] [--plan] [--snapshot] [--full-snapshots] [--port-jobs N] [--plain] [--json] [--list] [--delete PHASE]` | The build orchestrator, compiled from `src/devtools/kdosbuild/` by `script/kdosbuild.sh`, which `make build` runs with `BUILD_ARGS`. `--port-jobs N` builds up to `N` ports of a package phase at once, by dependency level (1 to 8; the default, 1, builds one at a time) | [The build system](../05-developer/build-system.md#flags) |
+| `kdosbuild [--build-dir DIR] [--script-dir DIR] [--fresh] [--restore PHASE] [--continue-from PHASE] [--phases LIST] [--steps LIST] [--rebuild LIST] [--plan] [--snapshot] [--full-snapshots] [--port-jobs N] [--plain] [--json] [--list] [--delete PHASE]` | The build orchestrator, compiled from `src/devtools/kdosbuild/` by `script/kdosbuild.sh`, which `make build` runs with `BUILD_ARGS`. `--port-jobs N` builds up to `N` ports of a package phase at once, by dependency level (1 to 8; the default, 1, builds one at a time) | [The build system](../05-developer/build-system.md#flags) |
 | `script/chroot/enter.sh` | A root shell, or one command, inside a built tree, for inspection by hand | [The build system](../05-developer/build-system.md#the-chroot) |
 | `ports/update` | Check ports for newer upstream releases; compiles and runs `kdos-portup` | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `kdos-portup` | The version checker `ports/update` runs, from `src/devtools/kdos-portup/`, compiled to `ports/.portup` | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `ports/hackage-vendor` | The Hackage downloader `ports/fetch` runs to make a Haskell port's vendor bundle | [Writing ports](../05-developer/writing-ports.md#the-haskell-bundle) |
-| `testing/preflight.sh` | 74 checks over the wiring of the tree | [Testing](../05-developer/testing.md#preflightsh) |
+| `testing/preflight.sh` | The checks over the wiring of the tree, each headed by a `==>` line; it builds nothing | [Testing](../05-developer/testing.md#preflightsh) |
 | `testing/depdrift.py [--root ROOT] [--repo REPO] [--strict]` | Name every package of a built root that links against, or whose `.pc` file requires, a package outside its `depends`; a `DRIFT` line is an owner from the package's own phase, which a build with `--port-jobs` may not have installed yet | [Testing](../05-developer/testing.md#undeclared-link-dependencies) |
 | `testing/pyimports.py [--root ROOT] [--pkg NAME]… [--all] [--strict]` | Name every Python import of a built root's packages that a prebuilt install may not meet: an owner reached only through a build-only port no `runtime =` names (`CUT`), an owner outside `depends` (`UNDECLARED`), or nothing (`MISSING`) | [Testing](../05-developer/testing.md#python-imports-a-prebuilt-install-leaves-unmet) |
 | `testing/debuginfo.py [--root ROOT] [--threshold BYTES] [--files]` | Sum the `.debug_*` and `.zdebug*` sections of every ELF file under a built root's `usr/` by owning package, and fail above the threshold (1 MiB) outside the ghc `-debug` runtimes | [Testing](../05-developer/testing.md#debug-information-in-the-built-tree) |

@@ -1,7 +1,7 @@
 ## About
 
 libmpeg2 decodes MPEG-1 and MPEG-2 video streams, the video of DVDs and of DVB and ATSC
-broadcasts. The phase list names it for GStreamer: the `mpeg2dec` element of
+broadcasts. KDOS carries it for GStreamer: the `mpeg2dec` element of
 [gst-plugins-ugly](#port-gst-plugins-ugly) wraps it. VLC, ScummVM and Amiberry link it as well.
 The package also installs three programs: `mpeg2dec`, the demonstration decoder, which here can
 only write its output to files; `extract_mpeg2`, which pulls the MPEG video out of a program or transport stream; and

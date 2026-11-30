@@ -21,8 +21,8 @@ tells KWin which colour scheme a window's title bar is to be drawn in.
   configure requires [libxcb](#port-libxcb), [libX11](#port-libX11) and
   [libXcursor](#port-libXcursor). It is upstream's default, named so those requirements stay in
   `depends`.
-- `-D CMAKE_DISABLE_FIND_PACKAGE_FontHack=ON` — Skip the run-time check for Hack, the monospace
-  face the theme falls back to when `kdeglobals` names none. Hack is not a port: KDOS sets its
+- `-D CMAKE_DISABLE_FIND_PACKAGE_FontHack=ON` — Skip the configure's check for Hack, the
+  monospace face the theme falls back to at run time when `kdeglobals` names none. Hack is not a port: KDOS sets its
   monospace face, JetBrains Mono, as the `fixed` font in its `kdeglobals` defaults, so the
   fallback is never reached.
 

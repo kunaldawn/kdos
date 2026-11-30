@@ -45,13 +45,13 @@ one of those ports reaches Node when the library is rebuilt, without rebuilding 
   system ICU does not install.
 
 ## Notes
-The two lines before `configure` belong together. The patch makes V8 compile Temporal's time-zone
-rules into the binary from the `zoneinfo64` crate's `zoneinfo64.res`, and the `install` line then
-replaces that file with the one the icu port compiles from its own source, under
+The `patch` and `install` lines at the top of `build.sh` belong together. The patch makes V8 compile
+Temporal's time-zone rules into the binary from the `zoneinfo64` crate's `zoneinfo64.res`, and the
+`install` line then replaces that file with the one the icu port compiles from its own source, under
 `/usr/share/icu/<version>/`. The rules Temporal uses are therefore the system ICU's tz release, but
-set when Node is built: an icu update with new time-zone rules reaches `Intl` at once
-and reaches `Temporal` only when this port is rebuilt. The path is read from
-`pkg-config --modversion icu-uc`, so it follows the installed icu without an edit here.
+set when Node is built: an icu update with new time-zone rules reaches `Intl` at once and reaches
+`Temporal` only when this port is rebuilt. The path is read from `pkg-config --modversion icu-uc`,
+so it follows the installed icu without an edit here.
 
 npm installs its manual pages inside its own module, under `/usr/lib/node_modules/npm/man/`, where
 `man` does not look. The loop at the end copies each section into `/usr/share/man`, so

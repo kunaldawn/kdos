@@ -1,9 +1,12 @@
 # Boot menu and kernel parameters
 
-This page covers the [Limine]{.idx} [boot menu]{.idx} a KDOS machine shows at power-on: which entries it offers on
-the live medium and on an installed machine, which file each menu is read from, how to add a
-kernel parameter for one boot or for every boot, and what to check when the menu, an entry or a
-parameter does not do what you expect. Why KDOS boots through Limine, where the kernel is kept and
+This page is for anyone who needs to boot KDOS differently: pick another entry at power-on, add a
+kernel parameter for one boot or for every boot, change the countdown, or work out why the menu
+looks or behaves wrongly. KDOS's [boot menu]{.idx} is drawn by the [Limine]{.idx} boot loader. The
+page lists the entries it offers on the live medium and on an installed machine, and which file
+each menu is read from.
+
+Why KDOS boots through Limine, where the kernel is kept and
 what each parameter means to the initramfs are explained in
 [Boot and init](../../kdos/03-architecture/boot-and-init.md#limine-and-the-kernel-command-line);
 this page gives the procedures.
@@ -106,9 +109,10 @@ lasts until the next accent change. How the restamp places them is in
 
 A driver that is loaded as a module can be given its parameters by an `options` line in a file
 under `/etc/modprobe.d/`, or kept from loading by a `blacklist` line. The file is read whenever the
-module loads, and needs no change to the menu. The image ships one such file from `fs/`, a
-blacklist; `nvdimm-security.conf` and `stlink_v1.conf` beside it come from the packages that own
-those drivers' tools:
+module loads, and needs no change to the menu. KDOS ships one such file of its own, a blacklist;
+any other file there comes from the package that owns the driver's tools, such as
+`nvdimm-security.conf` from ndctl, which the ISO carries, and `stlink_v1.conf` from stlink, once
+it is installed:
 
 <!-- kfs:include fs/etc/modprobe.d/kdos-sdr.conf -->
 

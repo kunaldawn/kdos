@@ -91,11 +91,15 @@ make build            # compile everything; the orchestrator runs with no networ
 with GCC, musl, bash and the other tools the orchestrator needs), then runs the orchestrator inside
 it with `--network none`, `--privileged` and `--cpu-shares=256`, a weight that lets an idle host give the build every thread; `KDOS_JOBS=N` also caps it with `--cpus`. The repository is mounted with `build/`
 writable and `src/`, `fs/`, `script/`, `ports/`, `docs/`, `testing/`, the `Makefile` and the
-`Dockerfile` read-only; nothing else in the checkout reaches the build. The current commit and whether the
-working tree is dirty are passed in and recorded with each snapshot. Your user and group ids are
-passed in as well, and when the orchestrator exits it hands everything under `build/` back to you,
-except `build/fs` and the image stage's `build/image-upper`, `build/image-work` and
-`build/image-root`; see [Where the build puts things](#where-the-build-puts-things).
+`Dockerfile` and `LICENSE` read-only; nothing else in the checkout reaches the build. The current
+commit and whether the working tree is dirty are passed in and recorded with each snapshot. Your
+user and group ids are passed in as well, and when the orchestrator exits, whether the build
+succeeded or failed, it gives ownership of everything under `build/` back to you, except
+`build/fs`, the image stage's `build/image-upper`, `build/image-work` and `build/image-root`, and
+`build/podman`. The first four hold the shipped system's own file owners; see
+[Where the build puts things](#where-the-build-puts-things). No step creates `build/podman`, and a
+container store there has to stay root's, because podman refuses a store owned by anyone but the
+user running it.
 
 The orchestrator is `kdosbuild`, compiled from `src/devtools/kdosbuild/` by `script/kdosbuild.sh` at
 the start of a build when its sources, flags or compiler changed. On a terminal it first opens a picker that asks whether to start fresh or
@@ -172,6 +176,10 @@ any. What each phase contains, and how one runs, is in [The build system](build-
 
 ## Make targets
 
+Everything in this chapter is started from the `Makefile` at the root of the checkout. `make help`
+prints the targets with a one-line description each; this table says what each one does and what
+it needs on your machine.
+
 | Target | Does | Needs |
 |---|---|---|
 | `all` | The default target; the same as `build` | |
@@ -201,7 +209,7 @@ any. What each phase contains, and how one runs, is in [The build system](build-
 | `cleandisk` | Replace `build/kdos.qcow2` with a new, empty, sparse disk image of `KDOS_DISK` (192 GB by default) | QEMU |
 | `cleanbuild` | Delete everything in `build/` except `snapshots`, `ccache`, `pkgstore`, `keys` and `binhost-key`, and except what only root can remove (see below) | |
 | `clean` | Delete everything in `build/` except `keys` and `binhost-key`, and except what only root can remove | |
-| `help` | List every target that carries a one-line description; `check-iso-free` and `check-hw` carry none | |
+| `help` | List every target that carries a one-line description; `check-iso-free`, `check-hw` and `need-tag` (the guard the release targets run first) carry none | |
 | `check` | Run `preflight`, `selftest`, `docscheck`, `anchorcheck`, `booknav`, `kfscheck`, `sitecheck`, `phaseclosure`, `defaultscheck`, `xdgcheck`, `lnfcheck`, `aboutcheck` and `atspi-selftest` in turn | |
 | `preflight`, `selftest`, `docscheck`, `phaseclosure` | Run that check alone; see [Working without a build at all](#working-without-a-build-at-all) | A C compiler for `preflight` and `selftest`; Python 3 for `preflight`, `docscheck` and `phaseclosure` |
 | `defaultscheck`, `xdgcheck` | Read every KDOS default for a KDE program back through the XDG configuration cascade against `testing/fixtures/defaultscheck/defaults.tsv`; check that KDOS's defaults stay in `/usr/share/kdos/xdg` and out of `/etc/xdg`. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
@@ -217,7 +225,7 @@ any. What each phase contains, and how one runs, is in [The build system](build-
 | `book` | Render *KDOS from Scratch* into `build/kfs`: the HTML book under `html/`, `kfs.pdf` and `kfs-html.tar.zst`. Every package page is generated from its recipe on each run. About two minutes | Python 3; pandoc and typst, by default the ones in `BUILDFS` |
 | `book-data` | Rewrite the book's committed snapshot, `docs/kfs/data`, from `BUILDFS`'s package database and `build/snapshots/timings.json`, with the recipe stamp beside it | Python 3; read access to a built tree's `var/lib/kpkg/db` |
 | `book-stamp` | Rewrite the book's recipe stamp, `docs/kfs/data/recipes.stamp`, alone, from the checkout | Python 3 |
-| `site` | Write `README.md` and kdos.dev's homepage, into `SITE_OUT` (`build/site`), from `site/home.md`; see [Rebuilding one thing](#rebuilding-one-thing) | Python 3 |
+| `site` | Write `README.md` and kdos.dev's pages, into `SITE_OUT` (`build/site`), from `site/`; see [Rebuilding one thing](#rebuilding-one-thing) | Python 3 |
 | `sitecheck` | Fail, printing the difference, when `README.md` is not what `site` would write. See [Testing](testing.md#sitecheck) | Python 3 |
 | `quick` | The fast loop: rebuild the ports named by `QUICK` and patch them into a booted ISO; `QUICK_ARGS` reaches the rig | Docker, `/dev/kvm`, the rig image, a finished ISO |
 | `session-probe` | Boot the ISO on the rig, measure the time to the Plasma panel and the idle memory (`testing/session-cost.sh`, given `SESSION_ARGS`), then check the session is whole (`testing/plasma-probe.sh`, given `PROBE_ARGS`) | Docker, `/dev/kvm`, the rig image, a finished ISO |
@@ -606,7 +614,7 @@ A `[PATCH]` tag alone is not a subject. A patch moved without a change is not ne
 **The books.** `testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check`
 run over the working copy, not the pushed commit, so push from a checkout of what you are pushing.
 A stale recipe stamp fails here until `make book-stamp` has run, and a `README.md` that is not what
-`site/home.md` makes until `make site` has; see [Make targets](#make-targets). Set
+the pages under `site/` make until `make site` has; see [Make targets](#make-targets). Set
 `KDOS_SKIP_BOOK_CHECK=1` to skip it.
 
 **The archive.** The hook then enforces the archive's side of fetching. For each ref pushed, it
@@ -631,9 +639,9 @@ A full build takes hours, and almost no change needs one. Find what you changed 
 | Something under `fs/` | `make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"` |
 | One port's recipe | `make build BUILD_ARGS="--phases <its phase>,70_image --rebuild <port>"`, for example `--phases 41_system,70_image --rebuild pv` |
 | A Plasma module, or a KDOS desktop component (`src/desktop`, `src/daemons`, or `src/art`'s login theme and add-ons) | `make build BUILD_ARGS="--phases 50_desktop,70_image --rebuild <port>"`; leave `70_image` out to look at it with `testing/quick.sh` instead |
-| A KDE Frameworks, Plasma or Gear release | Every recipe of that family in one change, then `make build BUILD_ARGS="--continue-from 41_system"`; see below |
+| A KDE Frameworks, Plasma or Gear release | Every recipe of that family in one change, then `make build BUILD_ARGS="--continue-from 41_system"` for Frameworks or `--continue-from 43_toolkits` for Plasma or Gear; see below |
 | The book under `docs/` | `make build BUILD_ARGS="--phases 41_system,70_image"`; see below |
-| The homepage or `README.md` (`site/`) | `make site`; no build. See below |
+| kdos.dev or `README.md` (`site/`) | `make site`; no build. See below |
 | A library under `src/libs/` | `make build BUILD_ARGS="--phases 10_bootstrap,41_system,42_graphics,43_toolkits,50_desktop,70_image --steps 10_bootstrap:120_kpkg.sh,10_bootstrap:130_kinstall.sh"`; see below |
 | The installer (`src/system/kdos-installer`, `src/system/kinstall-core`, or `kdos-appbox`'s `catalogue.c`) | `make build BUILD_ARGS="--phases 41_system,70_image --rebuild kdos-installer"`; see below |
 | Only packaging | `make build BUILD_ARGS="--phases 70_image"` |
@@ -718,10 +726,10 @@ The build container mounts `docs/` read-only, and `script/chroot/exec.sh` binds 
 the book does not have, and leaves out a command whose own port ships its manual page
 (`kdos-bb.1`). `mkbook.py --html DOCS DEST` writes the HTML book alone, into `DEST`, from any
 directory holding `kdos/` and `screenshots/`; the published site is made that way from `docs/`,
-with `--site https://kdos.dev/`, which puts a line linking the homepage above each page, gives each
-page its canonical address, sends a link into `docs/kfs` to that page of the site's *KDOS from
-Scratch*, and sends a link to the repository's `README.md` to the homepage, which is written from
-the same source.
+with `--site https://kdos.dev/`, which gives each page its canonical address, sends a link into
+`docs/kfs` to that page of the site's *KDOS from Scratch*, and sends a link to the repository's
+`README.md` to the homepage, which is written from the same source. The site's bar along the top
+of each published page is `mksite.py`'s, not `mkbook.py`'s, so the book on a machine has none.
 
 *KDOS from Scratch* is a port the same way. `src/system/kdos-kfs`, also in `41_system`, renders
 `docs/kfs` with pandoc and typst and installs the HTML under `/usr/share/doc/kfs` with `kfs.pdf`
@@ -736,30 +744,54 @@ checkout as the chroot sees it, and reads the recipes at `/kdos/ports`; it takes
 chroot's package database, so it names only what is installed before `kdos-kfs` builds.
 
 **Both books are also published, at kdos.dev.** `.github/workflows/books.yml` builds the site on
-every push to `main` and deploys it to GitHub Pages: the homepage at the root, the KDOS book under
+every push to `main` and deploys it to GitHub Pages: the site's pages from `site/`, the KDOS book under
 `book/`, *KDOS from Scratch* under `kfs/` with `kfs/kfs.pdf`, and, at the root, a stub for every
 page of the KDOS book that sends the reader on to the same page under `book/`, `#fragment` and all.
 It renders `docs/kdos` with `mkbook.py --html` and Ubuntu's lowdown, and `docs/kfs` with `make book`
 and upstream's pandoc and typst release binaries at the ports' versions, each checked against a
-sha256 written in the workflow; a version bump in either recipe is a bump there too. The homepage
-comes last, from `script/site/mksite.py --check`, which writes the stubs and `sitemap.xml` from the
-two rendered books and stops the run before anything is deployed when `README.md` is stale or a
+sha256 written in the workflow; a version bump in either recipe is a bump there too. The site
+comes last, from `script/site/mksite.py --check`, which puts the site's bar at the top of every page
+of both rendered books, writes the stubs and `sitemap.xml` from them, and stops the run before
+anything is deployed when `README.md` is stale or a
 link from the KDOS book into *KDOS from Scratch* lands on no page or heading of it. When a
 `v*` release is published the workflow renders the book from its tag and attaches `kfs.pdf` and
 `kfs-html.tar.zst` to it. The repository's Pages source must be *GitHub Actions*: the tree carries
 no Jekyll configuration, and a branch-built site would try to render all of it. The custom domain,
 kdos.dev, is set in the repository's Pages settings.
 
-**The homepage and `README.md` are one source.** `site/home.md` holds the words of both; `make site`
-runs `script/site/mksite.py`, which writes `README.md` at the root of the checkout as
-GitHub-flavoured Markdown and writes the homepage into `build/site` (`SITE_OUT` names another
-directory): `index.html` from `site/template.html`, dressed by `site/style.css` and `site/site.js`,
-with `404.html`, `robots.txt`, `sitemap.xml`, the favicon and the pictures and fonts of
-`site/assets`. Edit `site/home.md` and run `make site`; an edit to `README.md` alone is undone by the
-next run, and [`make sitecheck`](testing.md#sitecheck) fails until the two agree. `home.md` is a
-small subset of Markdown, with a few block directives (`::: hero`, `::: facts`, `::: gallery`,
-`::: accents`, `::: cards`, `::: steps` and the rest), each described at the top of `mksite.py`.
-Every number on the page is a `{{NAME}}` the script reads from the tree: the release from
+**kdos.dev and `README.md` are one source.** The website and the repository's front page say the
+same things, so they are written once, as Markdown pages under `site/`, and
+`script/site/mksite.py` makes both from them. A page's address is its file name:
+
+- `site/home.md` is the homepage, `/`.
+- `site/pages/NAME.md` is the page `/NAME/`: the tour, the features, the spec sheet, the
+  comparison, the books, the FAQ, the press kit, Build it yourself and Get KDOS. `pages/news.md`
+  is `/news/`, the list of releases.
+- `site/news/TAG.md` is one release's page, `/news/TAG/`, whose front matter carries the day it
+  was published.
+- `site/menu.md` is the menu. Each of its `## Label` groups of links is one entry of the bar
+  along the top of every page: a group of one link is a plain link, a group of more a dropdown.
+  The same groups make the phone's menu, the footer's columns and the bar `mksite.py` puts at the
+  top of every page of both books, so none of them can drift from the others.
+
+`make site` runs `mksite.py`, which writes two things. The site goes into `build/site`
+(`SITE_OUT` names another directory), each page as `NAME/index.html` made from
+`site/template.html` and dressed by `site/style.css` and `site/site.js`, with `404.html`,
+`robots.txt`, a `sitemap.xml` of every page, and the pictures and fonts of `site/assets`.
+`README.md` goes at the root of the checkout, as GitHub-flavoured Markdown made from the pages
+whose front matter gives a `readme:` position: the homepage first, then the Get KDOS page, whose
+headings drop one level there. Edit the pages and run `make site`; an edit to `README.md` alone is
+undone by the next run, and [`make sitecheck`](testing.md#sitecheck), which `make check` and the
+pre-push hook run, fails until the two agree.
+
+A link to another page of the site is written `page:NAME#id`; the README turns it into `#id` when
+that page is in the README and into the page's kdos.dev address otherwise. `book:PAGE.md#id` is a
+page of the KDOS book, `kfs:PAGE.md` a page of *KDOS from Scratch*, `kfs:` that book's rendered contents and `kfs:kfs.pdf` its PDF, both on kdos.dev from either output, `repo:PATH` a file of the
+checkout and `asset:PATH` a file under `site/assets`, and every one is checked; a `kfs:` link is always to a whole page, with no `#fragment`. A page is a small
+subset of Markdown with block directives (`::: hero`, `::: tiles`, `::: books`, `::: facts`,
+`::: gallery`, `::: accents`, `::: include`, `::: news` and the rest), each described in the
+comment at the top of `mksite.py`.
+Every number on a page is a `{{NAME}}` the script reads from the tree: the release from
 `fs/etc/os-release`, the port count from `ports/core` and KDOS's own recipes under `src/`, the
 boxed applications from the catalogue, the Plasma, Frameworks, Gear, kernel and musl versions from
 their recipes, the accents from `KCOL_SCHEMES`, the licences of KDOS's own packages from their
@@ -767,26 +799,38 @@ recipes and of `kpkg` from the bootstrap step that compiles it, the developer fr
 disk two system
 slots need from kinstall-core's own sizes, which `ports/RELEASE` must state as well, and the
 smallest disk one slot takes from `ports/RELEASE`, the release key's id from
-[Getting started](../02-user-guide/getting-started.md#download), the book's parts from its contents,
-and the disk a first build needs from [What a development machine
+[Getting started](../02-user-guide/getting-started.md#download), each book's parts and chapters
+from its contents, and the disk a first build needs from [What a development machine
 needs](#what-a-development-machine-needs); a name it does not know, or a fact
-it cannot find, stops it. So does a link into the book whose page or heading is missing, a
-screenshot `shots.tsv` lists that the page does not show, an accent whose colours would set text
-below WCAG AA contrast, and artwork drawn from inputs that have changed since. The page's colours
-are custom properties written from `KCOL_SCHEMES`, one rule per accent, and its scripts and
-stylesheets request nothing from another host, which the script checks in what it writes. It needs only Python 3's standard library.
+it cannot find, stops it. So does a link to a page of the site or of the book whose page or heading
+is missing, a screenshot `shots.tsv` lists that no page shows, an accent whose colours would set
+text below WCAG AA contrast, and artwork drawn from inputs that have changed since. The pages'
+colours are custom properties written from `KCOL_SCHEMES`, one rule per accent, and their scripts
+and stylesheets request nothing from another host, which the script checks in what it writes. It
+needs only Python 3's standard library.
 
-To look at the page, serve `build/site` (`python3 -m http.server -d build/site`) and open it;
+To look at the site, serve `build/site` (`python3 -m http.server -d build/site`) and open it;
 `?accent=amber` picks an accent and `?phosphor=1` turns Phosphor mode on for one visit, without
-remembering either. The deployed site adds the two books: `mksite.py --out DIR` writes the stubs and
-lists the books in `sitemap.xml` when it finds them in `DIR/book` and `DIR/kfs`, as the workflow
-puts them.
+remembering either. The deployed site adds the two books: `mksite.py --out DIR` gives every page of
+`DIR/book` and `DIR/kfs` the site's bar, with a link past it to the page's first heading that has
+an id (or to its `<main>` when none has), and the description and Open Graph card the site's own
+pages carry; a page of the KDOS book also gets the book's name after its own in its title, as every
+page of *KDOS from Scratch* has already. It writes the stubs (the root `README.html` sends the
+reader to `book/`, that page's canonical address) and lists the books in `sitemap.xml` when it
+finds them there, as the workflow puts them. `--check --out DIR` writes the site all the same
+while `README.md` is stale, and exits 1.
 
-**The homepage's pictures and fonts are generated, and committed.** `site/art/genart.py` draws
-everything under `site/assets/art/`: the block wordmark and the boot splash's penguin in each of
-the eight accents, a swatch card per accent, the 88x31 buttons, a CRT bezel to lay a screenshot
-under, the social card, the README's banner, pixel icons, rules, scanline textures and the
-favicons. Beside them it writes `art.tsv`, one line per file with its size, its purpose and its alt
+**The site's pictures and fonts are generated, and committed.** No picture under
+`site/assets/art/` is drawn by hand: `site/art/genart.py` draws every one of them from the tree.
+In each of the eight accents it draws the block wordmark banner, the boot splash's penguin, a
+swatch card of the accent's colours, and the covers of both books, the KDOS book
+(`cover-book-<accent>.png`) and *KDOS from Scratch* (`cover-kfs-<accent>.png`), which the Books
+page and the homepage show. Once each, it draws the 88x31 buttons (the small badges the homepage
+lines up, in the style of an old web page), a CRT bezel to lay a screenshot under, the social card
+a link preview shows, the README's banner, a dithered rule, a bullet, the favicons, and the pixel
+icons that head the site's cards and tiles: `pixel-book`, `pixel-books`, `pixel-code`,
+`pixel-compare`, `pixel-faq`, `pixel-floppy`, `pixel-news`, `pixel-package`, `pixel-press`,
+`pixel-shield`, `pixel-slots`, `pixel-terminal` and `pixel-window`. Beside them it writes `art.tsv`, one line per file with its size, its purpose and its alt
 text, empty for a decorative one, and `inputs.tsv`, the SHA-256 of each input below but the fonts,
 which `mksite.py` recomputes on every run and stops on when one differs. It reads the accents from
 `KCOL_SCHEMES` in `src/libs/libkcolor/kcolor.h`, the wordmark from `fs/usr/share/kdos/logo.txt`,
@@ -819,10 +863,12 @@ change touches neither program's libraries.
 as one set built and tested together, and preflight refuses a tree holding two releases of one
 family ([preflight.sh](testing.md#preflightsh)). A bump therefore changes every recipe of the
 family in one change, each with its new `sha256 =` line published, and rebuilds from the earliest
-phase that holds one of its ports. Each family has members in `41_system` (`extra-cmake-modules`,
-the Plasma sound themes and wallpapers, `kdeedu-data`), so a bump runs from there; a port whose
-recipe did not change is skipped as installed and current, and every one that did is rebuilt where
-its list names it.
+phase that holds one of its ports. For Frameworks that is `41_system`, which installs
+`extra-cmake-modules`; Plasma's and Gear's first ports are in `43_toolkits` (Plasma's libraries,
+Breeze, its sound themes and wallpapers; Gear's libraries, `kdeedu-data` and the first
+applications). A port whose recipe did not change is skipped as installed and current, and every
+one that did is rebuilt where its list names it. `grep -rlx <port> script/phases/*/packages*`
+names the phase of any one of them.
 
 KDOS's version-locked components follow their family, and a bump is not done until each of them
 builds and passes its tests against the new release:
@@ -832,13 +878,13 @@ builds and passes its tests against the new release:
 | Plasma | `kdos-discover`: the backend, the update notifier's plugin and the model | The exact Discover release; its CMake refuses any other |
 | Plasma | `ksystemstats-kdos` | libksysguard's sensor plugin interface, which is not stable |
 | Plasma | `plasmoid-kdos-privacy` | Plasma's applet interface (`find_package(Plasma 6.8)`) |
-| Plasma | Patches to `kwin` (`kdos-crt`, `sandbox-policy`, `sandbox-badge`), `kdecoration`, `plasma-desktop` and `plasma-workspace` (`sandbox-badge`, `kdos-bootctl-entry`, `locales`), `libksysguard` (`aggregate-scope-children`, `login-cgroup-root`), `discover` (`odrs-offline`), `kde-gtk-config` (`libadwaita-colors`), `plasma-setup` and `plasma-welcome` | The sources of that release; each is rebased |
-| Frameworks | The `kio` patch `kiod6-desktop-exec-path` | The same |
-| — | The `kup` patch `restic-backend` | Kup's own release |
+| Plasma | The patches to Plasma's modules: `kwin` (Phosphor mode's `kdos-crt`, `sandbox-policy`, `sandbox-badge`), `kdecoration`, `plasma-desktop`, `plasma-workspace`, `libksysguard`, `discover`, `kde-gtk-config`, `plasma-setup`, `plasma-welcome`, `systemsettings`, `breeze`, `kdeplasma-addons`, `krdp`, `ksystemstats`, `plasma-systemmonitor`, `xdg-desktop-portal-kde` and `kup` (`restic-backend`), and `kdos-sddm-theme`'s `kdos-sddm.patch` to `plasma-desktop`'s Breeze greeter | The sources of that release; each is rebased |
+| Frameworks | The patches to `kio`, `kcmutils`, `kguiaddons`, `kwidgetsaddons` and `qqc2-desktop-style` | The same |
+| Gear | The patches to the Gear applications that carry one, about thirty of them, `dolphin`, `ark` and `kio-extras` among them | The same |
 
-`ls ports/core/kde/*/*.patch ports/core/kf6/*/*.patch` lists the patches the tree carries, and
-`testing/plasmatest.sh` builds and tests every Qt port of KDOS's own against the Frameworks and
-Plasma in the development image.
+`ls ports/core/*/*/*.patch src/*/*/*.patch` lists every patch the tree carries, and a port's `kfs.md` says what each
+of its patches does. `testing/plasmatest.sh` builds and tests every Qt port of KDOS's own against
+the Frameworks and Plasma in the development image.
 
 For a desktop component there is a faster loop still: `testing/quick.sh` builds only the named
 ports into `build/fs`, with no packaging, patches the files they own into the RAM overlay of a

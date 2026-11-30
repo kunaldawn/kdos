@@ -1,13 +1,21 @@
 # Disk health
 
-A KDOS machine watches its disks with [smartd]{.idx}, which polls every disk that answers [SMART]{.idx} and
-writes what it finds to the system log, and with `xfs_healer` on each [XFS]{.idx} [filesystem]{.idx} mounted at
-boot. This page shows which ports provide the tools, how the two watchers are started and
-configured, and the tasks: reading a disk's health, running a self-test, routing smartd's warnings,
-checking an NVMe drive, setting a drive's power behaviour and copying data off a disk that is
-failing. Why each watcher skips itself or stops for good on some exits is in the KDOS book's
-[Services that skip themselves](../../kdos/02-user-guide/administration.md#services-that-skip-themselves);
-this page does not repeat it.
+This page is for anyone who wants to know whether a disk is healthy, be warned before one fails,
+or rescue data from one that is failing.
+
+A KDOS machine watches its disks with two background programs:
+
+- [smartd]{.idx} polls every disk that answers [SMART]{.idx} (the self-monitoring a drive does
+  of its own health) and writes what it finds to the system log;
+- `xfs_healer` watches each [XFS]{.idx} [filesystem]{.idx} mounted at boot and, where allowed,
+  has the kernel repair damaged metadata while the filesystem stays mounted.
+
+The page shows which ports provide the tools and how the two watchers are started and configured,
+then walks through the tasks: reading a disk's health, running a self-test, routing smartd's
+warnings, checking an NVMe drive, setting a drive's power behaviour and copying data off a failing
+disk. Why a watcher skips itself, or stops for good on some exits, is explained in the KDOS
+book's
+[Services that skip themselves](../../kdos/02-user-guide/administration.md#services-that-skip-themselves).
 
 ## Installation
 
@@ -23,9 +31,10 @@ this page does not repeat it.
 | [libatasmart](#port-libatasmart) | The SMART library udisks2 reads for the native disk applications |
 
 All are on the live medium and on an installed system except ddrescue, partclone and f3, which
-are not in the base the ISO carries; `sudo kdos update install <port>` adds each (see
-[Installing software](updating.md#installing-software)). Two boot scripts come from the tree's `fs/`
-overlay, and both are enabled on the image (`/etc/service.disabled/` holds no marker for either):
+are not on the installation image; `sudo kdos update install <port>` adds each (see
+[Installing software](updating.md#installing-software)). Two boot scripts, part of the base
+filesystem, start the watchers, and both are enabled on the image (`/etc/service.disabled/` holds
+no marker for either):
 
 | Script | Service name | Starts | Skips or stops |
 |---|---|---|---|
@@ -37,24 +46,26 @@ overlay, and both are enabled on the image (`/etc/service.disabled/` holds no ma
 
 ## Configuration
 
-**`/etc/smartd.conf`** is smartmontools' own file, installed by its `make install` into the
-`--sysconfdir` the port names. Its one active line is `DEVICESCAN`: watch every disk smartd can
-find, with the default checks, every thirty minutes. The port's configure line, from
-`ports/core/disk/smartmontools/build.sh`:
+**`/etc/smartd.conf`** is smartmontools' own file, installed unchanged. Its one active line is
+`DEVICESCAN`: watch every disk smartd can find, with the default checks, every thirty minutes.
+The port's configure line, from `ports/core/disk/smartmontools/build.sh`:
 
 <!-- kfs:include ports/core/disk/smartmontools/build.sh lines=12-23 pin=b0c001196f6b -->
 
-`--with-nvme-devicescan` makes `DEVICESCAN` include NVMe drives. `--without-update-smart-drivedb`
-installs no `update-smart-drivedb`, so the drive database is the one built into this release of
-smartmontools. `--with-initscriptdir=no` and the `systemd` switches install no service file of
-upstream's; the tree's own script starts the daemon.
+What the flags mean for you:
+
+- `--with-nvme-devicescan` makes `DEVICESCAN` include NVMe drives.
+- `--without-update-smart-drivedb` installs no `update-smart-drivedb`, so the drive database is
+  the one built into this release of smartmontools.
+- `--with-initscriptdir=no` and the `systemd` switches install none of upstream's service files;
+  KDOS's own boot script starts the daemon.
 
 **[`/etc/init.d/52_smartd.sh`]{.idx}**, from `fs/etc/init.d/52_smartd.sh`:
 
 <!-- kfs:include fs/etc/init.d/52_smartd.sh lines=21-30 pin=e006444ce1da -->
 
-`-n` keeps `smartd` in the foreground, where the supervisor needs it, and the three
-`--final-exit` codes are the exits a restart cannot change.
+`-n` keeps `smartd` in the foreground, where the supervisor needs it. The three `--final-exit`
+codes are the exits a restart cannot fix, so the supervisor does not retry them.
 
 **[`/etc/init.d/53_xfs_healer.sh`]{.idx}**, from `fs/etc/init.d/53_xfs_healer.sh`, walks the mount table
 once at boot:
@@ -73,10 +84,12 @@ set with `xfs_property` (`xfs_healer(8)`):
 
 ## Usage
 
-Every command that reads a disk needs root, because SMART is read from the raw block device;
-udisks2 is the exception, because it reads the disk for the desktop. In a virtual machine the disks answer no SMART and every command below reports that it cannot:
+Every command that reads a disk needs root, because SMART is read from the raw block device. The
+desktop's tools are the exception: udisks2 reads the disk on their behalf.
+
+In a virtual machine the disks answer no SMART, and every command below reports that it cannot:
 `smartctl --scan` lists nothing, a virtio disk answers `Unable to detect device type`, and an
-emulated USB stick `Unknown USB bridge`.
+emulated USB stick answers `Unknown USB bridge`.
 
 ### Reading a disk's health
 
@@ -94,7 +107,7 @@ emulated USB stick `Unknown USB bridge`.
    ```
 
    `-H` prints `PASSED` or `FAILED!` for an ATA or NVMe drive, and `SMART Health Status: OK` for
-   a SCSI or SAS one. In `-x`, the reallocated, pending and uncorrectable sector
+   a SCSI or SAS one. In the `-x` report, the reallocated, pending and uncorrectable sector
    counts, and the error log, show a drive in decline before the verdict changes.
 
 From the desktop, the disk-health applet in the tray, from [plasma-disks](#port-plasma-disks),
@@ -215,9 +228,9 @@ No boot script applies either setting; `hdparm(8)` describes each value.
 
 ### Copying data off a failing disk
 
-A disk that is failing is read as little as possible, and once. Copy it whole to an image on another
-disk with `ddrescue`, keeping the map file, which lets the copy stop and resume (`ddrescue`'s
-manual, `info ddrescue`):
+Every read can make a failing disk worse, so read it as little as possible, and only once. Copy it
+whole to an image on another disk with `ddrescue`, keeping the map file, which lets the copy stop
+and resume (`ddrescue`'s manual is `info ddrescue`):
 
 1. Copy everything that reads easily, skipping the hard areas:
 

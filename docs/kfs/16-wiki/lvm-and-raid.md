@@ -1,8 +1,11 @@
 # LVM and RAID
 
-KDOS carries both of Linux's ways of building one block device out of several: [LVM]{.idx}, whose
-volume groups hold resizable logical volumes, and md software [RAID]{.idx}, whose arrays mirror or stripe
-[partitions]{.idx term="partition"} across disks. This page shows the ports and boot scripts involved, where each is
+This page is for anyone who wants to pool several disks, resize storage without repartitioning, or
+keep a mirror that survives a failed disk. KDOS carries both of Linux's ways of building one block
+device out of several: [LVM]{.idx} (the Logical Volume Manager), whose *volume groups* pool disks
+and hold resizable *logical volumes*, and md software [RAID]{.idx} (Redundant Array of Independent
+Disks), whose *arrays* mirror or stripe [partitions]{.idx term="partition"} across disks. This page
+shows the ports and boot scripts involved, where each is
 configured, and the everyday tasks: bringing up a volume group on a disk plugged in later, making
 and growing volumes, building and watching an array, and replacing a failed disk. When the boot
 activates volume groups and assembles arrays, and why, is in the KDOS book's
@@ -102,8 +105,9 @@ has a persistence store; see [`kdos persist`](../../kdos/04-programs/kdos-comman
 
 3. Mount the one you want, for example `sudo mount /dev/data/files /mnt`.
 
-`sudo service status lvm` runs `lvs` and prints the same list, or nothing when no group is active.
-Run without `sudo` it prints nothing either way, because `lvs` needs root.
+`sudo service status lvm` prints a summary line, `lvm: 1 of 1 logical volumes active`, followed by
+the same list `lvs` gives, or `lvm: no logical volumes` when there are none. Run without `sudo` it
+prints `lvm: needs root to list volumes`, because `lvs` reads the volume groups only as root.
 
 ### Making a volume group on a new disk
 

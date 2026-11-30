@@ -50,8 +50,8 @@ defines the rest.
 When a port's own build fails, `kpkg` leaves its work directory in place: the unpacked source is
 at `/var/cache/kpkg/work/<name>/<name>-<version>/` inside the target tree, which is
 `build/fs/var/cache/kpkg/work/…` on the host. A configure script's `config.log` is there. It stays
-until that port is built again, which empties it first, or until `70_image` removes the whole work
-directory from the image; a later phase does not clear it. The
+until that port is built again, which empties it first, or until `70_image`'s cleanup removes the
+whole work directory from the target tree; no other phase clears it. The
 target tree is owned by root, as the shipped system is, so reading it from the host needs a
 container or `sudo`.
 
@@ -81,7 +81,7 @@ lists everything preflight checks.
 | `cannot generate <bundle> without its source`, `this needs docker or podman`, `failed to build the recipe reader`, or `--tree never generates` | [A vendor bundle that cannot be generated](#a-vendor-bundle-that-cannot-be-generated) |
 | `pre-push: the ports layout is broken at <commit>:` | [Pre-push refused: the ports layout](#pre-push-refused-the-ports-layout) |
 | `pre-push: a new or changed patch has no Subject: header`, or preflight's `has no Subject: line before its first diff` | [A patch with no Subject line](#a-patch-with-no-subject-line) |
-| `pre-push: the books do not match the tree`, or `kfscheck` reporting `STAMP … is stale` | [The books do not match the tree](#the-books-do-not-match-the-tree) |
+| `pre-push: the books or README.md do not match the tree`, or `kfscheck` reporting `STAMP … is stale` | [The books do not match the tree](#the-books-do-not-match-the-tree) |
 | `pre-push: these sources are named by a recipe but not in the archive at that commit` | [Pre-push refused: an unpublished source](#pre-push-refused-an-unpublished-source) |
 | Preflight: `shelf <shelf> has no volume`, or `ports/publish` saying `shelf <shelf> has no volume; run ports/publish --plan` | [A shelf with no volume](#a-shelf-with-no-volume) |
 | `Failed to download` for every file, `is in no cache, and the archive is off`, or `pre-push: cannot reach the source archive` | [Fetch cannot reach the archive](#fetch-cannot-reach-the-archive) |
@@ -104,7 +104,7 @@ lists everything preflight checks.
 | A port that fails, or builds without a feature, only under `--port-jobs` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
 | `<port> took paths from <port>; the serial order had <port> last` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
 | `its kpkg has no --build-only; building one port at a time` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
-| `10_bootstrap` files over a later build, or a later tree filed under that phase's snapshot | [Re-running an early phase on a later tree](#re-running-an-early-phase-on-a-later-tree) |
+| `10_bootstrap` installing its early builds over a later tree, or a later tree filed under that phase's snapshot | [Re-running an early phase on a later tree](#re-running-an-early-phase-on-a-later-tree) |
 | A `ports/` helper that fails to start after you ran it in a container | [Helpers compiled against the other C library](#helpers-compiled-against-the-other-c-library) |
 | `Dynamic loading not supported` from a Rust crate, or a static archive's undefined references at its link | [Rust with a binding generator](#rust-with-a-binding-generator) |
 | `'cstddef' file not found` from clang or bindgen, in a header that compiles with gcc | [An LLVM that guessed its triple](#an-llvm-that-guessed-its-triple) |
@@ -361,9 +361,9 @@ pre-push: the ports layout is broken at <commit>:
 pre-push: (KDOS_SKIP_LAYOUT_CHECK=1 git push … skips this check)
 ```
 
-Before it checks the archive, the pre-push hook reads the tree at the tip of each pushed ref that no
-remote already holds, with no network, and refuses the push when the ports tree breaks the layout every
-tool assumes. Each line names one breach:
+The pre-push hook's first check reads the tree at the tip of each pushed ref that no remote
+already holds, with no network, and refuses the push when the ports tree breaks the layout
+every tool assumes. Each line names one breach:
 
 | Line | Fix |
 |---|---|
@@ -397,13 +397,17 @@ not trigger this.
 ### The books do not match the tree
 
 ```text
-pre-push: the books do not match the tree (testing/docscheck.sh, testing/kfscheck.py)
+pre-push: the books or README.md do not match the tree (testing/docscheck.sh, testing/kfscheck.py, script/site/mksite.py --check)
 pre-push: (KDOS_SKIP_BOOK_CHECK=1 git push … skips this check)
 ```
 
-The lines above it are the two checks' own reports, read off the working copy. The common one after
-a recipe change is `STAMP docs/kfs/data/recipes.stamp is stale`: *KDOS from Scratch* renders every
-package page from its recipe and its `kfs.md`, reads the phase lists, and quotes lines of phase
+The hook runs three checks on the working copy, not on the pushed commit, so push from a checkout
+of what you are pushing. The lines above the refusal are their own reports. A diff of `README.md`
+comes from `script/site/mksite.py --check`: `README.md` is generated from `site/home.md`, the
+source of the kdos.dev homepage, so edit that file and run `make site` rather than editing
+`README.md` by hand. The common report after a recipe change is
+`STAMP docs/kfs/data/recipes.stamp is stale`: *KDOS from Scratch* renders every package page
+from its recipe and its `kfs.md`, reads the phase lists, and quotes lines of phase
 scripts, files under `fs/` and other files of the tree. The stamp is one digest over all of them;
 it lives under `docs/kfs`, which the `kdos-kfs` port that builds the book hashes, so rewriting it
 is how such a change rebuilds the book. Run `make book-stamp`, which needs no built tree, and
@@ -598,9 +602,12 @@ The build marks a port you have just changed `installed` and runs no step for it
 
 `kpkg` decides whether an installed port is current by comparing a *recipe hash* with the one it
 recorded for the build that installed it, and the orchestrator asks the same question, through the
-same function, before it starts a step for the port. That hash covers every file in the port directory, subdirectories included, except the
-tarballs a `sha256 =` line names, which that line covers; a port with no `source =`, which builds
-out of its own directory as the ports under `src/` do, also counts all of `src/libs`. So:
+same function, before it starts a step for the port. That hash covers every file in the port
+directory, subdirectories included, except three kinds: the tarballs a `sha256 =` line names,
+which that line covers; the port's book note `kfs.md`, so editing it rebuilds nothing; and any
+`__pycache__` directory. A port under `src/` with no `source =`, which builds out of its own
+directory, also counts all of `src/libs`, so editing a shared library rebuilds every such port.
+So:
 
 - An edit that lives outside the port directory, such as a file under `fs/` that the port
   installs, changes nothing `kpkg` sees. Bump `release =` in the same change, or rebuild the port
@@ -628,19 +635,21 @@ packaging knobs `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST` (also 
 `KPKG_KEEP_CACHE`), `KDOS_ISO_COMP` and `KDOS_ISO_BLOCK`; the size gate's `KDOS_ISO_MAX` and
 `KDOS_ISO_GATE`; `KDOS_IMAGE`; `KDOS_CCACHE`; the package store's `KDOS_PKG_STORE`,
 `KDOS_PKG_STORE_MAX`, `KPKG_STORE`, `KPKG_STORE_CHECK` and `KPKG_STORE_SALT`; and
-`KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE` and `KDOS_GIT_TIME`, which stamp the image
-with the commit it was built from. `HOME` and `PATH` are set there to fixed values rather than
-passed through. A build variable
+`KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE`, `KDOS_GIT_TIME`, `KDOS_GIT_TAG` and
+`KDOS_GIT_RELEASE`, which stamp the image with the commit and release it was built from.
+`HOME` and `PATH` are set there to fixed values rather than passed through. A build variable
 therefore needs two edits: the `Makefile` passes it into the container with `-e`, and
 `script/chroot/exec.sh` names it on the `env -i` line. See
 [`env -i` means every variable must be named](build-system.md#env--i-means-every-variable-must-be-named).
 
 ### A compiler cache under suspicion
 
-Every CMake port in the chroot compiles through ccache into `build/ccache` (see [The compiler
+Once the `ccache` port is installed in `30_foundation`, every CMake port in the chroot compiles
+through ccache into `build/ccache` (see [The compiler
 cache](how-kdos-is-built.md#the-compiler-cache)). A hit is byte-identical to a compile, and a
-change to the recipe of gcc, binutils, LLVM or Clang, or to gcc's version, misses the whole cache,
-so a cached object is rarely the cause. To rule it out, rebuild the port with the cache off:
+change to the recipe of gcc, binutils, LLVM or Clang, to gcc's version or to the build's fixed
+time stamp (`SOURCE_DATE_EPOCH`) misses the whole cache, so a cached object is rarely the
+cause. To rule it out, rebuild the port with the cache off:
 
 ```sh
 make build KDOS_CCACHE=0 BUILD_ARGS="--phases <phase> --rebuild <port>"
@@ -1462,8 +1471,8 @@ test program.
 
 For a configuration script generated by an old autoconf, the cause is the test program's old-style
 C (implicit `int`, implicit declarations, unprototyped definitions), which GCC 14 and later treat as
-errors; the `gcc` port builds GCC 16. Suppress the whole family at once, because each one otherwise
-costs another round trip:
+errors; the `gcc` port builds GCC 16. Suppress the whole family at once, because otherwise each
+one costs another failed build to discover:
 
 ```sh
 export CFLAGS="$CFLAGS -Wno-implicit-function-declaration -Wno-implicit-int \
@@ -1763,7 +1772,7 @@ variable a makefile appends after its own `-Werror` where it replaces `CFLAGS` w
 reaches the flags, a patch that appends `-Wno-error` after upstream's `-Werror` is the smallest
 change: the `qemu` port's `edk2-gcc-no-werror.patch` does that for edk2's firmware. That keeps
 every warning printed and stops upstream deciding which of them ends the build. Chasing them one
-suppression at a time costs a round trip per diagnostic.
+suppression at a time costs a rebuild per diagnostic.
 
 ### Compiler flags passed as make arguments
 

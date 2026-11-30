@@ -35,41 +35,61 @@ hardware. See [Boot and init](../03-architecture/boot-and-init.md).
 
 ### The screen is black with the pointer before KSplash
 
-Between the boot splash and KSplash the screen shows only the pointer on black. On an unloaded
-host with plain virtio-vga it lasts about 1.3 to 1.5 seconds on a live boot, 2.9 to 3.6 seconds
-on the first login at the greeter after a boot, and 1.6 to 2.7 seconds on a later login; a loaded
-host stretches each of them. On a live boot it runs from `kwin_wayland`'s first mode set to
-`ksplashqml`'s first buffer; after a greeter login it runs from the start of the greeter's fade,
-which adds the fade and the greeter compositor's exit. Plasma's `plasma_session` starts KWin's
-wrapper, waits only until the wrapper's name, `org.kde.KWinWrapper`, is on the session bus, which
-takes milliseconds, and then starts `ksplashqml` side by side with KWin's own start. The interval
-is therefore `ksplashqml`'s start to its first buffer, about half a second with its files in the
-page cache, less KWin's start to its mode set, and most of it is that start reading Qt, Qt Quick,
-Kirigami and Mesa cold from the disk or the squashfs. The first login after a boot is the
-longest, and cold reads are only part of its excess over a later login: warming the page cache
-from `rcS` before the service walk takes about 0.65 seconds off an excess of 1.3 to 2 seconds and
-starts the greeter about 2 seconds later, because the greeter's own compositor reads most of the
-same files, so no warm-up is shipped. The KDOS splash theme's share is about 0.1 seconds with the
-files cached: `ksplashqml` reaches its first buffer in about 0.49 seconds with the shipped theme
-against 0.39 seconds with a theme of one rectangle. The theme's 0.1 seconds is the only part
-of the interval a KDOS file sets. KWin 6.8 has no setting that changes the rest: it clears an
-output with no window on it to black in its renderer's code, a step from the boot splash's
-`(10,10,9)` floor, and a matching colour would still leave a blank screen without the mark and
-the bar; none of its `KWIN_DRM_*` variables keeps the framebuffer it takes over; and
-it draws the pointer from its first frame. `ksplashqml` cannot start sooner, because it is a
-client of the compositor that starts beside it. Closing the interval would take a frame the
-compositor draws itself until the first client's buffer arrives, which neither KWin nor
-plasma-workspace has.
+Between the boot splash and KSplash, Plasma's loading screen, the screen shows only the mouse
+pointer on black. This is expected and does not mean the boot has hung. On an idle host with
+plain virtio-vga graphics it lasts:
 
-KSplash's first frame carries the boot splash's settled frame's mark, rule and bar, the bar at
-its hold, but it is not the same frame. The mark stays on the same pixels, and so do the rule
-and the bar while the release shares the name's line; a release on a line of its own, on a
-screen too narrow for both, leaves with its line, and the rule and the bar move up two lines.
-The release leaves the name line, so the name re-centres; the stage rows go; "Plasma by KDE"
-appears at the bottom right; and the wordmark's lower half takes its shade from the colour scheme, its focus role mixed towards its
-hover role, where the boot splash mixes the accent towards `libkcolor`'s dim slot, which no KDE
-colour role carries, so on some accents, Bone among them, that shade changes across the
-handover. See [Boot and init](../03-architecture/boot-and-init.md).
+| When | Black screen |
+|---|---|
+| A live boot | about 1.3 to 1.5 seconds |
+| The first login at the login screen after a boot | about 2.9 to 3.6 seconds |
+| A later login | about 1.6 to 2.7 seconds |
+
+A busy host makes each of these longer. On a live boot the interval runs from KWin's first mode
+set to KSplash's first frame; after a login at the login screen it also includes the login
+screen's fade-out and the exit of the login screen's own compositor.
+
+**Why it happens.** Plasma's session starter, `plasma_session`, starts KWin's wrapper, waits only
+until the wrapper's name, `org.kde.KWinWrapper`, appears on the session bus (a few
+milliseconds), and then starts `ksplashqml` alongside KWin. The black interval is therefore the
+time `ksplashqml` needs from its start to its first frame, about half a second when its files are
+already in memory, minus the time KWin needs to set the display mode. Most of it is `ksplashqml`
+reading Qt, Qt Quick, Kirigami and Mesa from the disk or the live image for the first time.
+
+The first login after a boot is the longest, and reading files for the first time explains only
+part of the difference. Pre-loading those files from `rcS`, before the services start, takes about 0.65 seconds off a
+difference of 1.3 to 2 seconds, but delays the login screen by about 2 seconds, because the login
+screen's compositor reads most of the same files. KDOS therefore does not pre-load them.
+
+**What KDOS controls.** Only the KDOS splash theme, which costs about 0.1 seconds: with its files
+in memory `ksplashqml` shows its first frame after about 0.49 seconds with the shipped theme and
+0.39 seconds with a theme of a single rectangle. Nothing in KWin 6.8 changes the rest:
+
+- KWin clears a screen with no window on it to black in its renderer's code. That is a step from
+  the boot splash's near-black `(10,10,9)` background, and a matching colour would still leave a
+  blank screen without the mark and the progress bar.
+- None of KWin's `KWIN_DRM_*` variables keeps the picture already on the screen when KWin takes
+  over the display.
+- KWin draws the pointer from its first frame.
+
+`ksplashqml` cannot start sooner, because it is a client of the compositor that starts beside it.
+Closing the gap would need the compositor itself to draw a frame until the first client's frame
+arrives, which neither KWin nor plasma-workspace does.
+
+**The handover is not seamless.** KSplash's first frame repeats the boot splash's mark, rule and
+progress bar (the bar where the boot splash left it), but it is not the same picture:
+
+- The mark stays on the same pixels. The rule and the bar stay too while the release number shares
+  the name's line; on a screen too narrow for both, where the release has a line of its own, that
+  line goes and the rule and the bar move up two lines.
+- The release number leaves the name's line, so the name re-centres.
+- The boot stage rows disappear, and "Plasma by KDE" appears at the bottom right.
+- The lower half of the wordmark takes its shade from the colour scheme (its focus colour mixed
+  towards its hover colour). The boot splash mixes the accent towards `libkcolor`'s dim colour
+  instead, which no KDE colour role carries, so on some accents, Bone among them, that shade
+  changes at the handover.
+
+See [Boot and init](../03-architecture/boot-and-init.md).
 
 ### A greeter that keeps failing is not seen by `kdos-dm`
 
@@ -178,11 +198,12 @@ Breeze's files. Its play and volume buttons, also Breeze Dark's, draw. The same 
 same icon tree finds and draws all three under a bare Wayland compositor, with no portal and GTK's
 software renderer, whether or not the caches are present, so the miss comes from something the
 Plasma session adds: the portal's settings, the GL renderer, the session's scale, the
-`~/.config/gtk-4.0/settings.ini` Plasma writes, or the session's `XDG_DATA_DIRS`. None of them has
-been measured; the next step is `GTK_DEBUG=icontheme,iconfallback celluloid` in the session,
-then again with `GDK_DEBUG=no-portals` and with `GSK_RENDERER=cairo`. There is no workaround; the
-buttons still act when clicked. Other GTK 4 programs may show the
-same placeholder on other buttons.
+`~/.config/gtk-4.0/settings.ini` Plasma writes, or the session's `XDG_DATA_DIRS`. Which of them
+it is has not been established. To narrow it down on your own machine, start Celluloid from a
+terminal in the session with `GTK_DEBUG=icontheme,iconfallback celluloid`, then again with
+`GDK_DEBUG=no-portals` and with `GSK_RENDERER=cairo` added, and compare the output. There is no
+workaround; the buttons still work when clicked. Other GTK 4 programs may show the same
+placeholder on other buttons.
 
 ### A program started with `pkexec` reads none of KDOS's defaults
 
@@ -675,9 +696,9 @@ measured:
 opening a document, playing media, saving or printing in any of them has not been done on an
 image, so what is written here and in [the ports catalogue](ports-catalogue.md) about how any of
 them behaves beyond starting describes its recipe. No harness in the tree repeats that launch, so
-it is not part of a check. How much of a build of them has been measured is under
-[Build times and snapshot sizes are measured for part of the build
-only](#build-times-and-snapshot-sizes-are-measured-for-part-of-the-build-only).
+it is not part of a check. Their build times, measured on one machine, and the snapshot sizes
+that have not been measured are under [Build times and snapshot sizes are measured for part of the
+build only](#build-times-and-snapshot-sizes-are-measured-for-part-of-the-build-only).
 
 ### Discover cannot install a native group
 
@@ -1081,10 +1102,12 @@ the same limit, because no SPICE agent (`spice-vdagent`) is ported.
 
 ### What a machine under the memory minimum does has not been measured
 
-KDOS needs 4 GB. Below 2.75 GiB of `MemTotal` the boot splash shows a failed
-`MEMORY <N> MIB, NEEDS 4 GB` stage and boots on. Whether a 1 GB or 512 MB machine reaches a usable
-desktop, now that `kdos-oomd` also kills with its zram swap exhausted and up to a quarter of memory
-available, has not been measured.
+KDOS needs 4 GB of memory. When the kernel reports less than 2.75 GiB (`MemTotal` in
+`/proc/meminfo`), the boot splash shows a failed `MEMORY <N> MIB, NEEDS 4 GB` stage and the boot
+carries on. `kdos-oomd`, the out-of-memory daemon, is meant to keep such a machine answering:
+once the zram swap is nearly full (2% or less free) it ends a process while a quarter of memory is still reported
+available, rather than waiting for the tenth it uses otherwise. Whether a 1 GB or 512 MB machine reaches a usable desktop
+that way has not been measured.
 
 ## Boot and updates
 
@@ -1109,16 +1132,24 @@ disk at all.
 
 The installer lays a disk out for A/B updates when it erases the disk onto LVM and the disk holds
 two slots, the swap and a home of their own: it makes `root_a` and `root_b`, copies the finished
-system into slot B, and records both. Two slots need each slot's 1.5 times the install or 30% of the room
-past the swap, at least 8 GiB, the swap and a 4 GiB home: about 24.5 GiB with the default 4 GiB
-swap, and 20.5 GiB with none, for the base: the size is figured on the walk's payload
-(the `payload` line of `kinstall --dump probe`, about 5.2 GB), which counts every name of a hard-linked file,
-while the installer's Welcome page and the copy's progress line give what the copy writes, 4.4 GiB
-(the probe's `copies` line). A disk
-too small for two slots, and every manual layout, get slot A only, and a second slot there is made,
-filled and recorded with
-`kdos-bootctl set-slot b <uuid> [<luks-uuid>]` by hand; the steps are in
-[Installation](../02-user-guide/installation.md#ab-root-slots). A second *encrypted* slot has never
+system into slot B, and records both. The disk must hold:
+
+- two slots, each the largest of 1.5 times the installed system, 30% of the space left after the
+  swap, and 8 GiB;
+- the swap;
+- a home of 4 GiB plus the box store, which the copy puts in the home rather than in a slot.
+
+For the base system that is about 24.5 GiB with the default 4 GiB swap and 20.5 GiB with none:
+two 8 GiB slots, the swap, the 4 GiB home, the box store and a few megabytes of volume metadata.
+The installed system's size here is the `payload` line of `kinstall --dump probe`, about 5.2 GB,
+less the box store that line names in brackets (`appbox`); the payload counts a hard-linked file
+once for each of its names. The installer's Welcome page and the
+copy's progress line show what the copy actually writes, about 4.4 GiB (the probe's `copies`
+line), so the two figures differ.
+
+A disk too small for two slots, and every manual layout, get slot A only. A second slot there is
+made, filled and recorded by hand with `kdos-bootctl set-slot b <uuid> [<luks-uuid>]`; the steps
+are in [Installation](../02-user-guide/installation.md#ab-root-slots). A second *encrypted* slot has never
 been booted. What is measured is on the build host: rolling back from slot B to A hands back A's
 container and not B's, which is the failure the mechanism exists to prevent.
 
@@ -1532,23 +1563,38 @@ see [Testing](../05-developer/testing.md).
 `kpkgadd` records what each package's files need at run time (sonames, `#!` interpreters, QML and
 Python imports, the recipe's `runtime =`), and `087_gates.sh` runs `imageset.py --verify`, which
 fails the image when a kept package's edge is met only by a package the trim dropped (see
-[Run-time needs](../03-architecture/packaging.md#run-time-needs)). A package installed before the
-records existed has none and is counted as unmeasured, not failed, so the gate proves nothing about
-a tree until its packages are installed again; every package of the current build tree is
-unmeasured. Measured with `kpkg needs --scan` over that tree, the base's QML and Python imports are
-all met inside it, and four edges are not: `libisoburn`'s `xorriso-tcltk` runs `#!/usr/bin/wish`
-and Tk is not in the base (linkcheck fails the same script), and Mesa's `libclang-cpp` and
-`kdeplasma-addons`' two Qt WebEngine libraries are linked by packages built from older recipes,
-which the current recipes do not link. What the records cannot see: QML compiled into a program's resources, which
-is most of an application's; a library opened with `dlopen()` or a plugin found by directory that
-no recipe names in `runtime =`; a Python import inside a submodule, behind `try:`, through a `.pth`
-directory or of a module installed after the importer; and a module a host program registers
-in-process, such as KWin's `org.kde.kwin`, which the gate counts as met by nothing rather than
-failing. A port of `ports/buildonly` that such an import needs reaches a prebuilt install only when
-the importing recipe names it in `runtime =`; `testing/pyimports.py` lists every import of a built
-tree that would miss it, and the ones a program's start or a documented feature reaches are named
-(gnuradio, uhd, spyder, toot, matplotlib, deluge, calibre, ocrmypdf, picard, python3-lsp-server,
-scikit-build-core).
+[Run-time needs](../03-architecture/packaging.md#run-time-needs)).
+
+A package installed before the records existed has none, and the gate counts it as unmeasured,
+not failed. The gate therefore proves nothing about a build tree until its packages have been
+installed again, and in the build tree measured for this page every package is still
+unmeasured. Scanning that tree with `kpkg needs --scan` instead finds the base's QML and Python
+imports all met inside it, and two edges that are not:
+
+- `libisoburn`'s `xorriso-tcltk` runs `#!/usr/bin/wish`, and Tk is not in the base (linkcheck
+  fails the same script);
+- Mesa links `libclang-cpp`. Mesa is a package built from an older recipe; the current
+  recipe links no `libclang-cpp`.
+
+`kdeplasma-addons` in that tree also links two Qt WebEngine libraries, which its current recipe
+does not; those edges are met, because Qt WebEngine is in the base as a dependency of
+`skanpage`.
+
+What the records cannot see:
+
+- QML compiled into a program's resources, which is most of an application's QML;
+- a library opened with `dlopen()`, or a plugin found by searching a directory, that no recipe
+  names in `runtime =`;
+- a Python import inside a submodule, behind `try:`, through a `.pth` directory, or of a module
+  installed after the program that imports it;
+- a module a host program registers in its own process, such as KWin's `org.kde.kwin`, which the
+  gate counts as met by nothing rather than failing.
+
+A port under `ports/buildonly` that such an import needs reaches a prebuilt install only when the
+importing recipe names it in `runtime =`. `testing/pyimports.py` lists every import in a built
+tree that would miss it; the ones a program reaches when it starts or through a documented feature
+are already named in their recipes' `runtime =` (gnuradio, uhd, spyder, toot, matplotlib, deluge, calibre, ocrmypdf, picard,
+python3-lsp-server, scikit-build-core).
 
 ### No boot is timed per codec
 
@@ -1578,14 +1624,15 @@ The thirteen phases under `script/phases/` and the ports tree filed on shelves p
 [Host and packaging](status.md#host-and-packaging) in Status). A phase's progress is the names in
 its lists (`packages.d/*.txt`, or `packages.txt`) that `ls build/fs/var/lib/kpkg/db` also shows.
 `build/snapshots/timings.json`, the only record of how long a port took to build, holds step times
-for every phase from `00_cross` to `43_toolkits` and for part of `44_apps`; `50_desktop`,
-`60_kernel` and `70_image` have no figures in it. See [Build times](../../kfs/17-appendices/sbu.md).
-How much disk a complete set of snapshots takes has not been measured.
-Layered snapshots have been measured only on a synthetic ten-phase tree, where they came to 23% of
-full ones. A run writes snapshots
-only when given `--snapshot` or the picker's `S`; then every phase up to `50_desktop` takes one,
-the first of each path whole and the rest as layers, and `60_kernel` and `70_image` leave
-`KDOS_SNAPSHOT_PATHS` empty in their `phase.env` and are re-run instead of restored.
+for every phase from `00_cross` to `70_image`, and every port in the package phases has a figure;
+see [Build times](../../kfs/17-appendices/sbu.md). They were all measured on one build machine,
+so they show what each port costs relative to the others, not how long it will take on yours.
+
+How much disk a complete set of snapshots takes has not been measured. Layered snapshots have been
+measured only on a synthetic ten-phase tree, where they came to 23% of full ones. A run writes
+snapshots only when given `--snapshot` or the picker's `S`; then every phase up to `50_desktop`
+takes one, the first of each path whole and the rest as layers. `60_kernel` and `70_image` leave
+`KDOS_SNAPSHOT_PATHS` empty in their `phase.env`, so they are re-run instead of restored.
 
 ### Some command-line programs build after Qt
 
@@ -1593,7 +1640,7 @@ A port builds in the phase its whole dependency closure allows, and some closure
 than the program does. Each of these builds in `43_toolkits`, after GTK and Qt, for its own reason:
 
 - `podman`, and `distrobox` with it, because `podman` depends on `gpgme`, `gpgme` on `gnupg`,
-  `gnupg` on `pinentry`, and `pinentry` on `qt6-qtbase` for its dialog. A terminal-only
+  `gnupg` on `pinentry`, and `pinentry` on `qt6-qtbase` and two KDE Frameworks for its dialog. A terminal-only
   `pinentry` would cut that chain.
 - `qemu`, and `libvirt` with it, because `qemu` depends on `gtk3` and `vte3` for its display
   window. Only a `qemu` built without that display could build earlier.
@@ -1694,25 +1741,32 @@ that:
   what it changes;
 - leaves either book failing `testing/docscheck.sh` or `testing/kfscheck.py`, a stale recipe stamp
   included, which `make book-stamp` or `make book-data` refreshes;
+- leaves `README.md` different from what `make site` writes from `site/home.md`
+  (`script/site/mksite.py --check`);
 - names a source hash the archive does not hold.
 
 Without it, a push can carry a layout no build resolves, a patch *KDOS from Scratch* cannot
-describe, a book that does not match the tree, or a source nobody has published, and every
-other clone's `make fetch` then depends on upstream still serving that file. Setting
-`core.hooksPath` replaces `.git/hooks` as a whole, so git-lfs's hooks, or any other installed
-there, stop running in that clone.
+describe, a book or README that does not match the tree, or a source nobody has published, and
+every other clone's `make fetch` then depends on upstream still serving that file. Setting
+`core.hooksPath` replaces `.git/hooks` as a whole, so git-lfs's hooks, or any other hooks
+installed there, stop running in that clone.
 
-The layout check reads the tree of each pushed ref's commit, not of every commit between it and the
-remote, so a commit in the middle of a push that breaks the layout passes when a later one repairs
-it; preflight is what checks the working tree. The book checks are the opposite: they read the
-working copy, not the pushed commit, so they answer for the pushed commit only when that is what is
-checked out. With the hook on, a push that introduces a new source hash is also refused when the
-archive cannot be reached or answers anything but 200 or 404, because the missing source cannot
-then be ruled out; such a push made offline needs the archive bypass. Unless that bypass is set, every push is refused while
-`KDOS_SOURCES_BASE` is empty or names a local directory, since neither can confirm that a source
-is published. Each check has its own bypass for one push, leaving the others in force:
-`KDOS_SKIP_LAYOUT_CHECK=1`, `KDOS_SKIP_PATCH_CHECK=1`, `KDOS_SKIP_BOOK_CHECK=1` and
-`KDOS_SKIP_PUBLISH_CHECK=1`, set in front of `git push`.
+Even with the hook on, some things get through or are refused that you might not expect:
+
+- **The layout check reads only the commit each pushed branch or tag points at**, not every commit between
+  it and the remote, so a commit in the middle of a push that breaks the layout passes when a
+  later one repairs it. Preflight is what checks the working tree.
+- **The book checks read the working copy, not the pushed commit**, so they speak for the pushed
+  commit only when that commit is what is checked out.
+- **A push that adds a new source hash is refused when the archive cannot be reached**, or answers
+  anything but 200 or 404, because the missing source cannot then be ruled out. Such a push made
+  offline needs the archive bypass below.
+- **Every push is refused while `KDOS_SOURCES_BASE` is empty or names a local directory**, unless
+  the archive bypass is set, since neither can confirm that a source is published.
+
+Each check has its own bypass for one push, leaving the others in force: set
+`KDOS_SKIP_LAYOUT_CHECK=1`, `KDOS_SKIP_PATCH_CHECK=1`, `KDOS_SKIP_BOOK_CHECK=1` or
+`KDOS_SKIP_PUBLISH_CHECK=1` in front of `git push`.
 
 ### An offline `kdos rebuild` from the medium has not been run to the end
 

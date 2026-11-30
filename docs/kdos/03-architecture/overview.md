@@ -91,10 +91,11 @@ from the repository mounted at `/kdos`:
 KWin, `libplasma`, Discover's library and the Plasma session, which that phase installs, and the
 daemons serve that session. `src/libs/` holds no recipes: each port of KDOS's own compiles the
 library sources it needs into its own binaries. `src/devtools/` holds none either: `kdosbuild` and
-`kdos-portup` run on the build machine and are never installed. `src/system/kdos-kpkg`, the package
-manager itself, is the one directory in a port area without a recipe: the bootstrap step
+`kdos-portup` run on the build machine and are never installed. Two directories in a port area
+have no recipe. `src/system/kdos-kpkg` is the package manager itself: the bootstrap step
 `script/phases/10_bootstrap/120_kpkg.sh` compiles it, because it has to exist before any recipe can
-be read. How the phases follow one another is the subject of
+be read. `src/system/kinstall-core` is the installer's engine, which the `kdos-installer` port and
+the bootstrap step `130_kinstall.sh` both compile in from beside it. How the phases follow one another is the subject of
 [How KDOS is built](../05-developer/how-kdos-is-built.md), and how the package lists of `40_lang`
 to `44_apps` are split into one file per shelf under `packages.d/` is in its section
 [The userland](../05-developer/how-kdos-is-built.md#the-userland-40_lang-to-44_apps); every port,
@@ -199,9 +200,9 @@ the session manager `ksmserver`, the module host `kded6`, `plasmashell` and ever
 autostart directories.
 
 The user's own services are not started by the session but by turnstile, before the session
-begins: the scripts in `/etc/kdos/user-services` (the session bus, PipeWire, WirePlumber,
-`pipewire-pulse`, the user's timers, `mpd` when it has a configuration, and one that starts nothing
-and stops the user's containers at the end) run under `ksvc` exactly as
+begins: the scripts in `/etc/kdos/user-services` (the session bus, the account's one `ssh-agent`,
+PipeWire, WirePlumber, `pipewire-pulse`, `mpd` when it has a configuration, the user's timers, and
+one that starts nothing and stops the user's containers at the end) run under `ksvc` exactly as
 the system's do under `rcS`, live as long as the user has any login, and stop at the last logout
 unless the user lingers. [The session](session.md#starting-a-session) covers the session from the
 PAM stack to the logout, and [Boot and init](boot-and-init.md) everything up to the login screen.
@@ -213,8 +214,8 @@ filesystem is either a container image built on the machine by podman from the c
 stack of mounted **packs** (signed EROFS filesystem images, described in
 [Packs and boxes](packs-and-boxes.md)); either way `kdos-appbox` creates the container itself with
 `podman create`. A box made with `kdos-box create` from any other container image is created by
-`distrobox` instead. The installation medium carries no applications. Each application installed on the machine is also a command on the
-host and an entry in the application menu: installing it writes a desktop entry, a symbolic link
+`distrobox` instead. The installation medium carries no applications. Each application installed
+on the machine is also a command on the host and an entry in the application menu: installing it writes a desktop entry, a symbolic link
 named after it in `~/.local/bin` pointing at `kdos-appbox`, and a row in the per-user `alien-apps`
 table. `kdos-appbox` looks up the name it was called by in that table, which maps an application
 name to the command line that runs it inside its box, and runs that command in the right box.
@@ -291,7 +292,8 @@ init (PID 1, sysvinit)
  │   ├─ 65 turnstiled   80 cups   81 cups-browsed   82 ipp-usb   85 crond
  │   ├─ standing down while NetworkManager runs: 30 network (dhcpcd)
  │   ├─ disabled as shipped: 70 sshd
- │   ├─ on the live medium only: 63 live-installer; on an OEM install only: 62 plasma-setup
+ │   ├─ on the live medium only: 04 live-root   63 live-installer
+ │   ├─ on an OEM install only: 62 plasma-setup
  │   ├─ skipped when there is nothing to manage: 43 boltd
  │   │    44 switcheroo-control   48 iio-sensor-proxy   51 mdmonitor
  │   │    53 xfs_healer   54 thermald   64 lircd
@@ -310,8 +312,8 @@ init (PID 1, sysvinit)
  │        59 kdos-packd       /run/kdos-packd.sock     mounting application packs
  │
  ├─ turnstiled ─── per user, from the first login to the last logout:
- │   └─ the ksvc backend → dbus-daemon --session, pipewire, wireplumber,
- │                          pipewire-pulse, the user's timers, mpd if configured
+ │   └─ the ksvc backend → dbus-daemon --session, ssh-agent, pipewire, wireplumber,
+ │                          pipewire-pulse, mpd if configured, the user's timers
  │
  ├─ kdos-boxsock <box>        one per box launcher used this session, detached from the launch
  │
@@ -334,10 +336,10 @@ init (PID 1, sysvinit)
 ```
 
 `rcS` runs every executable `/etc/init.d/NN_name.sh` in the order the shell sorts them, skipping
-any whose name has a marker file in `/etc/service.disabled/`; `rcK`, which `/etc/inittab` runs at
-shutdown, stops the same set in reverse, except the firewall ruleset, which stays loaded through
-shutdown. Forty-nine of the scripts ship in the image's `fs/` tree, and twenty-two ports install
-twenty-four more, such as `43_boltd` by `bolt` and `83_samba` by `samba`. The image ships `sshd`
+any whose service name (the file name without its number and `.sh`, such as `sshd`) has a marker
+file in `/etc/service.disabled/`. `rcK`, which `/etc/inittab` runs at shutdown, stops the same set
+in reverse, except the firewall ruleset, which stays loaded through shutdown. Fifty-one of the
+scripts ship in the image's `fs/` tree, and twenty-two ports install twenty-four more, such as `43_boltd` by `bolt` and `83_samba` by `samba`. The image ships `sshd`
 with its marker in place; the installer offers NetworkManager, Bluetooth, the mixer state, CUPS
 and `sshd` as choices, and leaves `sshd` off unless it is switched on
 ([Answer files](../04-programs/kinstall.md#answer-files) lists them). A script that starts a
@@ -460,9 +462,9 @@ See [Packaging](packaging.md) and [Packs and boxes](packs-and-boxes.md).
 | `/var/lib/kdos/update.state` | The outcome of the last update fetch and apply | `kdos update` |
 | `/var/lib/kdos/binhost`, `/var/lib/kdos/image` | The verified binary-host index and the packages downloaded for an update; the slot-image manifest on offer, and the record of the image this root was written from | `kdos update` |
 | `/var/lib/kdos/march.ledger` | Measured per-machine optimisation results | `kdos march` |
-| `/etc/kdos/` | Machine configuration (`menu.conf`, `packd.conf`, `zram.conf`, `update.conf`, `timers.d/`, `user-services/`, the system `accent`) and the trusted keys | The administrator, and `kdos-powerd` for the accent |
+| `/etc/kdos/` | Machine configuration (`menu.conf`, `packd.conf`, `zram.conf`, `xkb.conf`, `update.conf`, `timers.d/`, `user-services/`, the system `accent`) and the trusted keys | The administrator, `kdos-powerd` for the accent, and the installer and `kdos-settingsd` for `xkb.conf` |
 | `/etc/sddm.conf.d/` | The login screen's configuration and autologin | The installer, and System Settings' Login Screen page |
-| `/etc/xdg/` | The administrator's overrides of KDE's settings for every account; the installer writes the chosen accent and desk here | The administrator and the installer |
+| `/etc/xdg/` | The administrator's overrides of KDE's settings for every account, and the few files the image ships there that every process must read (`kdeglobals`, `konsolerc`, `mimeapps.list`, the input-method configuration, two autostart entries) | The administrator, the installer (accent, desk, keyboard layout), and `kdos-settingsd` for `kxkbrc` |
 | `/usr/share/kdos/xdg/` | KDOS's defaults for KDE's settings, read after `/etc/xdg` | The build |
 | `/usr/share/kdos/` | Shipped and generated data besides: the login screen's files per accent, the `alien-apps` table, the application catalogue, the security database, the documentation | The build |
 | `~/.config/` | KDE's own settings files (`kdeglobals`, `kwinrc`, `plasma-org.kde.plasma.desktop-appletsrc` and the rest), each written by the program or settings page it belongs to | The user, through Plasma |

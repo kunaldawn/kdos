@@ -36,8 +36,10 @@ go through udev; see [Services](../../../../docs/kdos/02-user-guide/administrati
 
 ## Notes
 `build.sh` also deletes upstream's `/etc/default/pcscd`, whose comment describes `PCSCD_ARGS` as
-read by the systemd unit. The base filesystem ships its own `/etc/default/pcscd` with the same keys,
-which `47_pcscd` parses at every start; see
+read by the systemd unit. The base filesystem ships its own `/etc/default/pcscd` in its place. It
+holds the four keys upstream's file names, every one commented out: `PCSCD_ARGS` for extra daemon
+arguments, the two reader-name filters above, and `PCSCLITE_HP_DROPDIR` for another driver
+directory. `47_pcscd` parses it, never sources it, at every start; see
 [/etc/default/pcscd](../../../../docs/kfs/16-wiki/fingerprint-fido-smartcards.md#etcdefaultpcscd).
 
 `postinstall.sh` creates the `pcscd` system group and account, the ones upstream's `sysusers.d`

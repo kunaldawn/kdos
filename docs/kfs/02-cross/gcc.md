@@ -121,7 +121,8 @@ it.
 
 **Installed libraries**, in `build/cross/lib/gcc/x86_64-kdos-linux-musl/<version>`: [`libgcc.a`]{.idx},
 [`libgcov.a`]{.idx}, and the start and end files `crtbegin*.o`, `crtend*.o`, [`crtfastmath.o`]{.idx} and
-`crtprec*.o`. `build/cross/lib` holds [`libcc1`]{.idx}, the GDB plugin library.
+`crtprec*.o`. `build/cross/lib` holds [`libcc1`]{.idx}, the library through which GDB's `compile`
+command drives GCC.
 
 **Installed directories:** the compiler proper ([`cc1`]{.idx}, [`cc1plus`]{.idx}, [`collect2`]{.idx}, [`lto1`]{.idx},
 [`lto-wrapper`]{.idx}, the LTO plugin and `g++-mapper-server`, the C++ modules mapper) in `build/cross/libexec/gcc/x86_64-kdos-linux-musl/<version>`,

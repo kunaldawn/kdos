@@ -13,8 +13,8 @@ before it looks for a filesystem; see
 The desktop unlocks an encrypted stick or disk through [udisks2](#port-udisks2), whose
 [libblockdev](#port-libblockdev) crypto plugin links `libcryptsetup`; see
 [Removable media and devices](../../../../docs/kdos/02-user-guide/desktop.md#removable-media-and-devices).
-[libblockdev](#port-libblockdev), [volume_key](#port-volume_key) and [gparted](#port-gparted)
-depend on it.
+[libblockdev](#port-libblockdev), [volume_key](#port-volume_key), [kpmcore](#port-kpmcore) and
+[gparted](#port-gparted) depend on it.
 
 ## Flags
 
@@ -40,12 +40,13 @@ depend on it.
 
 ## Notes
 
-The initramfs carries `cryptsetup` with an explicit list of libraries, because there is no `ldd`
-in the image phase: `libcryptsetup`, `libdevmapper`, `libjson-c`, `libpopt`, OpenSSL's two
-libraries, `libargon2`, `libuuid`, `libblkid` and `libz`, each copied when it exists. A switch here
-that makes `cryptsetup` or `libcryptsetup` link a further library has to add it to that list in
-`090_initramfs.sh`; otherwise the initramfs `cryptsetup` cannot start, and an encrypted root
-cannot be unlocked at boot.
+The initramfs carries `cryptsetup` with an explicit list of libraries: `libcryptsetup`,
+`libdevmapper`, `libjson-c`, `libpopt`, OpenSSL's two libraries, `libargon2`, `libuuid`,
+`libblkid` and `libz`, each copied when `/usr/lib` has it. A switch here that makes `cryptsetup`
+or `libcryptsetup` link a further library has to add it to that list in `090_initramfs.sh`. Until
+it does, the closure check at the end of that step stops the image build and names the missing
+library, since an initramfs `cryptsetup` that cannot start leaves an encrypted root locked at
+boot.
 
 `--disable-nls` builds no translations, which the package prune would remove anyway, and it means
 the build needs no libintl; see

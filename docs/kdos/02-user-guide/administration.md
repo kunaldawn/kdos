@@ -78,8 +78,8 @@ Enabling and disabling is a marker file, not an edit: `service disable bluetooth
 file `/etc/service.disabled/bluetooth`, and `service enable bluetooth` deletes it. Nothing in
 `/etc/init.d` is rewritten. The live image ships one marker, `sshd`, so the SSH server is the one
 installed service that does not start until you enable it; opening `ssh` in the firewall (below)
-enables it. The installer writes markers for the services you turn off, and turns off CUPS and sshd
-by default (see [Installation](installation.md)).
+enables it. The installer writes markers for the services you untick on its services page, where
+the SSH server starts unticked and everything else ticked (see [Installation](installation.md)).
 
 **Your own services.** `service --user` manages the services turnstile starts for you at your first
 login and stops at your last: `dbus` (your session bus, which Plasma and every box use),
@@ -104,8 +104,9 @@ console, so the first thing to read about a service that failed at boot is that 
 The scripts that ship, in boot order. Scripts marked *(package)* come with the package named and
 are absent if that package is removed. A few scripts ship with the base although the program they
 start does not: each says which port to install, and until it is installed the script prints
-`[SKIP] <name>: <program> not found` at boot and `service list` shows it enabled and down. The login screen is not among them: `/etc/inittab` starts it
-on `tty1` once `rcS` has run every script (see [The login screen](#the-login-screen)).
+`[SKIP] <name>: <program> not found` at boot and `service list` shows it enabled and down. The
+login screen is not among them: `/etc/inittab` starts it on `tty1` once `rcS` has run every script
+(see [The login screen](#the-login-screen)).
 
 | Script | What it starts |
 |---|---|
@@ -394,10 +395,12 @@ The installer asks for its password; on the live image it is `kdos`.
 file keeps `EDITOR`, `VISUAL` and `SUDO_EDITOR` through `sudo`, so `sudoedit` and `visudo` open the
 editor your shell names (without one, `nvim`, else `nano`). polkit counts `wheel` as the
 administrators, so System Settings, Discover and Partition Manager ask a `wheel` member for their
-own password where an administrator is needed, through Plasma's authentication dialog. A few things
+own password where an administrator is needed, through Plasma's authentication dialog. Two things
 a `wheel` member at the machine does as a matter of course need no password at all: editing system
-network connections, mounting internal disks, managing the system's virtual machines. The root
-daemons check `wheel` too, before accepting a configuration change.
+network connections, and mounting, unlocking and formatting internal disks. A few more — managing
+the system's virtual machines, repartitioning with GParted, saving a root-owned file from Kate —
+ask for the password once and keep the answer for five minutes. The root daemons check `wheel` too,
+before accepting a configuration change.
 
 What a desktop needs, every account has without a group: suspend, power-off and restart, network
 and Bluetooth connections, removable media, the brightness, the power profile and the time zone are
@@ -1067,14 +1070,14 @@ to every reader's name, through pcsc-lite's `PCSCLITE_FILTER_IGNORE_READER_NAMES
 ## Printing
 
 CUPS is the print system, started by `80_cups`. It is on by default, on the live medium and on an
-installed machine; the installer's service list turns it off, and so does
+installed machine; unticking CUPS on the installer's services page turns it off, and so does
 `sudo service disable cups` followed by `sudo service stop cups`. `81_cups-browsed` and
 `82_ipp-usb` follow `cupsd`, since both exist to hand printers to it: `80_cups` starts them once
 `cupsd` is up and stops them before it, so `sudo service start cups` and `sudo service stop cups`
 take all three, and while CUPS is off they skip with `CUPS is off`. A companion with its own marker
 (`sudo service disable cups-browsed`) stays off when CUPS starts. A scanner that reaches SANE over
-IPP-over-USB goes with `ipp-usb`, so it also needs CUPS running. A machine where CUPS is off, which
-includes one installed from KDOS 0.2, turns it back on with:
+IPP-over-USB goes with `ipp-usb`, so it also needs CUPS running. A machine where CUPS is off turns
+it back on with:
 
 ```sh
 sudo service enable cups
@@ -1200,7 +1203,7 @@ machine starts it at the next restart. A version that fails to start, or whose d
 up, is rolled back by itself, and the previous version stays one restart away (see
 [A/B root slots](installation.md#ab-root-slots)). On a machine SDDM does not log in automatically,
 the login screen staying up for a minute keeps the new version, so a desktop that breaks only after
-a login is not rolled back: System Settings > System Versions > **Start This Version Next Time** on
+a login is not rolled back: System Settings → System Versions → **Start This Version Next Time** on
 the other slot starts the previous version, and `sudo kdos-bootctl try <slot>` on the recovery
 console (`Ctrl+Alt+F2`) does the same where the desktop cannot open System Settings.
 
@@ -1217,15 +1220,18 @@ console (`Ctrl+Alt+F2`) does the same where the desktop cannot open System Setti
    session has run for a minute, it is confirmed; a version that never gets that far is rolled back
    at the next start, and a notification says so.
 
-An update that stops while it is writing the other slot (cancelled, or ended by a full disk or a
-power cut) leaves that slot *incomplete*, so a half-written system is never started: the boot
-menu has no entry for it, `kdos-bootctl status` reports `unfilled b: an update stopped while
-writing this slot. The next update writes it again; to write it at once, run kdos update apply
---mount as root`, and starting it next time is refused, from System Versions or with
-`sudo kdos-bootctl try b`. The next update writes it again. With no newer release,
-`sudo kdos update apply --mount` finishes it at once: the slot gets its menu entry and its
-Start This Version Next Time button back, holding the version you run, and nothing is put on
-trial.
+**An update that stopped part way.** An update that stops while it is writing the other slot
+(cancelled, or ended by a full disk or a power cut) leaves that slot *unfilled*, and a half-written
+system is never started:
+
+- the boot menu has no entry for it;
+- `kdos-bootctl status` reports `unfilled b: an update stopped while writing this slot. The next
+  update writes it again; to write it at once, run kdos update apply --mount as root`;
+- starting it next time is refused, from System Versions and from `sudo kdos-bootctl try b`.
+
+The next update writes the slot again. To repair it now, with no newer release to wait for, run
+`sudo kdos update apply --mount`: the slot is filled with the version you run, gets its menu entry
+and its **Start This Version Next Time** button back, and nothing is put on trial.
 
 System Settings → System Versions lists both slots, with the version, build date, tree and kernel
 each holds, and its one button, **Start This Version Next Time**, boots the other slot once: the
@@ -1250,13 +1256,15 @@ sudo kdos update install <port>   # one more port, or a group; see Installing ho
 |---|---|
 | `kdos update fetch` | Downloads the latest release's ports tree, checks its signature against `/etc/kdos/keys/tree` and installs it as `/ports`; beside it, the release's signed index of where every update file is, `kdos-update.idx`, and through it alone the signed binary-package index into `/var/lib/kdos/binhost` and the signed slot-image manifest into `/var/lib/kdos/image/offer`, each checked against `/etc/kdos/keys` and against the size and hash the index gives before it is kept. A tree older than the installed one is refused. `--from URL` or `--from DIR` (a stick holding the release's files) reads it from elsewhere |
 | `kdos update check` | Lists installed packages whose version and release are older than the ports tree's, which of them the signed binary index covers, whether a newer signed slot image exists, what is offered, and the last problem: no tree, no network, a fetch, a signature or an apply that failed; a signature that does not verify names `/etc/kdos/keys` and the release's public keys to put there. It asks no server: it reads what the last `fetch` left, and on a machine that has never fetched it says `no fetch is recorded yet`, so run `sudo kdos update fetch` (or `sudo kdos update check --fetch`) first to learn whether a newer release is published. `--json` prints JSON and `--out PATH` writes it to a file, for Discover and the update tray. `--fetch` runs `fetch` first |
-| `kdos update apply` | Writes the next release into the inactive slot and arms it, by one of three lanes (below). `--mount` mounts the inactive slot at `/run/kdos/slot-<x>` for the run; without it, a slot nobody has mounted (as on a fresh install) is refused with `slot b … is not mounted, so there is nowhere to install the candidate`. `--acquire` and `--arm` run its two halves separately, as Discover does; `--dry-run` says what would happen, and with `--mount` says which slot it would mount and stops there, adding that an update stopped while writing it and `--mount` finishes it when the boot state marks that slot unfilled; `--in-place` updates the running root of a machine with one slot, and gives up the rollback |
+| `kdos update apply` | Writes the next release into the inactive slot and arms it, by one of three lanes (below). `--mount` mounts the inactive slot at `/run/kdos/slot-<x>` for the run; without it, a slot nobody has mounted (as on a fresh install) is refused with `slot b … is not mounted, so there is nowhere to install the candidate`. `--acquire` and `--arm` run its two halves separately, as Discover does. `--dry-run` says what would happen; with `--mount` it names the slot it would mount and stops there; when that slot is unfilled, it says an update stopped while writing it and that `--mount` finishes it (the refusal without `--mount` says the same). `--in-place` updates the running root of a machine with one slot, and gives up the rollback |
 | `kdos update install <port\|group>` | Installs one port, or every member of a group, and every package it lacks, into the running system: prebuilt from the release's signed binaries, or built here with `--source`. Discover's host-software installs run it |
+| `kdos update remove <port>` | Removes a port somebody installed that nothing installed needs, with the packages it brought that nothing else needs, and their cached packages; `--dry-run` lists what it would take. `kdos update removable` lists the ports it accepts. See [Removing a port](applications.md#removing-a-port) |
 | `kdos update groups` | Lists every native group, whether it is installed, the members missing, and its download size from the cached index |
+| `kdos update notes` | Prints the release notes of the version this boot runs; `--json` for a program |
 | `kdos update theme` | Re-runs the theme generators for your home directory after an artwork upgrade |
 
-`fetch`, `apply` and `install` run as root. Every download is HTTPS, or a file on a local medium; a
-redirect to plain HTTP is refused.
+`fetch`, `apply`, `install` and `remove` run as root. Every download is HTTPS, or a file on a local
+medium; a redirect to plain HTTP is refused.
 
 **The three lanes.** `kdos update apply` takes the first that applies, and `--image`, `--binhost`
 or `--source` names one. A machine with one slot never takes the slot image, which has nowhere to
@@ -1339,7 +1347,7 @@ sudo kdos update install --dev --deps qt6-qtbase   # Qt and what a build against
 ```
 
 `/etc/kdos/update.conf` names the route a terminal install takes when no flag does. The image
-ships no such file: System Settings › System Versions writes it, or create it yourself with one
+ships no such file: System Settings → System Versions writes it, or create it yourself with one
 `key = value` line per setting.
 
 | Key | Values | Decides |
@@ -1347,7 +1355,7 @@ ships no such file: System Settings › System Versions writes it, or create it 
 | `install =` | `prebuilt` (the default), `source` | Whether the port asked for is downloaded or built here |
 | `build-deps =` | `prebuilt` (the default), `source` | For a build, whether each dependency the machine lacks is downloaded or built too |
 
-Any other value makes `kdos update install` exit 2. System Settings › System Versions ›
+Any other value makes `kdos update install` exit 2. System Settings → System Versions →
 **Installing software** writes both lines through `kdos-sysupdated`, behind an administrator's
 password. Discover does not read `install =`: it offers *KDOS system* and *KDOS, built on this
 computer* for every port the binhost holds, and asks for the password every time it builds.
@@ -1370,16 +1378,23 @@ archive not on the machine yet counted at the size the server it would be downlo
 and again once every source is fetched. An archive no server gives a size for counts nothing in
 the first check, and the dry run names it: `the size of <n> source archive(s) (<files>) is not
 known until they are downloaded; the space is checked again after the download`. A build that fails anyway removes its work
-directory, so the space comes back, and says why: `<port> did not install: the root filled up
-while building it (<size> left), and its work directory was removed` when the root was full,
-`<port> did not install: its build failed; the log is above` for any other failed build, and
-`<port> did not install; the log is above` (`: the root is full (<size> left); the log is above`
-when it is) when the build succeeded and the install after it did not; a build Discover started
-ends each of those with `the build's log is in /var/log/kdos-build/<port>.log` instead, the file
-Discover's builder keeps the run's output in. Only that port is named: packages the run installed before it stay installed. A build
+directory, so the space comes back, and says why:
+
+| Message | Means |
+|---|---|
+| `<port> did not install: the root filled up while building it (<size> left), and its work directory was removed` | The root ran out of space during the build |
+| `<port> did not install: the root filled up while building <dep>, which it needs (<size> left), and the work directory of <dep> was removed` | The same, during the build of a dependency |
+| `<port> did not install: its build failed; the log is above` | The build failed for any other reason |
+| `<port> did not install: the build of <dep>, which it needs, failed; the log is above` | A dependency's build failed |
+| `<port> did not install: the root is full (<size> left); the log is above` | The build succeeded and the install after it failed on a full root |
+| `<port> did not install; the log is above` | The build succeeded and the install after it failed for another reason |
+
+A build Discover started ends each of those with `the build's log is in
+/var/log/kdos-build/<port>.log` instead of `the log is above`: that file is where Discover's builder
+keeps the run's output. Packages the run installed before the failure stay installed. A build
 stopped with Ctrl-C keeps its directory, as a plain `kpkg install` keeps a failed one to read;
-delete `/var/cache/kpkg/work/<port>` yourself after either, or build the port again, which
-empties it first.
+delete `/var/cache/kpkg/work/<port>` yourself afterwards, or build the port again, which empties
+it first.
 
 The image installs each package without its development and documentation files (headers, static
 libraries, man sections 2 and 3, `/usr/share/doc`); `kpkg facets --list <port>` says what one
@@ -1436,9 +1451,10 @@ The checks are grouped into sections:
 |---|---|
 | Kernel | Landlock, the kernel's unprivileged file and network sandbox that [`kdos sandbox`](../04-programs/kdos-command.md#kdos-sandbox) uses, is present and enabled; the initramfs carries this CPU's microcode, and the running revision |
 | Hardware | The wireless regulatory database is signed and loaded, and the domain is not the world domain `00`; Intel audio firmware (`sof-firmware`); GPU firmware; device nodes you cannot open, naming the group that owns each (see [the udev rules](#the-device-groups-and-the-udev-rules)); the boot medium |
-| Boxes | The application packs |
+| Boxes | The application packs; the parts every box is made from (`kdos-boxsock`, which carries a box's Wayland connection, a box's own init, and `xdg-dbus-proxy`, which filters its session bus); and what each running box can reach |
+| Boot | `rcS` ran to its last line; on a machine with A/B slots, this boot was confirmed; the login screen has not exited three times in a minute and fallen back to a console login |
 | Session | `WAYLAND_DISPLAY` names a socket that exists; `XDG_RUNTIME_DIR` is set; the session bus answers; elogind knows the session; KWin, the Plasma shell, the KDE portal, the polkit agent and the password store are running (in a Plasma session only) |
-| Services | The root daemons the desktop leans on: `kdos-powerd`, `kdos-energyd` (a `skip` where there is no RAPL energy counter, as in most virtual machines), `kdos-oomd`, `kdos-settingsd`, `kdos-sysupdated`, udisks2 and the others, each running |
+| Services | The root daemons the desktop leans on: `kdos-powerd`, `kdos-energyd` (a `skip` where there is no RAPL energy counter, as in most virtual machines), `kdos-oomd`, `kdos-settingsd`, `kdos-sysupdated`, udisks2 and the others, each running; and the last update check found no problem |
 | Containers | The mount namespace root is `/`; `/etc/subuid` and `/etc/subgid` carry your range; `podman info` opens your container store |
 | Desktop | The accent is applied; Xwayland is installed for X11 applications; the lock screen's PAM stack and `unix_chkpwd` are in place, so the lock screen can check a password; the setuid bits on `newuidmap` and `newgidmap`, and on `dbus-daemon-launch-helper` with group `messagebus`; `fcitx5` is running when it is installed; `~/.local/bin` is on `PATH` |
 | Security | Run as root only: whether the `kdos` account still has the shipped password `kdos` |
@@ -1592,7 +1608,7 @@ shows. A package built for a level runs only on a processor that has it.
 Backups are [restic](https://restic.net/) snapshots: encrypted, deduplicated, and readable with
 `restic` alone on any machine. There are two ways to make them, and both can share one repository.
 
-**Kup**, System Settings → Backups, is the one set up with the mouse. A *plan* names what to back
+**Kup**, System Settings → System → Backups, is the one set up with the mouse. A *plan* names what to back
 up, where to (a folder, an external drive, or a restic repository at any address restic reaches)
 and when: by hand, on a timer, or after an amount of active use; a plan on an external drive runs
 when the drive is connected and a backup is due. Kup on KDOS has restic as a backup type beside its own rsync synchronisation; its bup type

@@ -1,16 +1,20 @@
 # The C libraries
 
-KDOS's own C programs are built on nine libraries under `src/libs/`, each named `libk*`. The
-package manager, the installer, the build screen, the root daemons, `kdos-appbox`, the `kdos`
-command and the C programs of the desktop session (`kdos-runner`, `kdos-notice`) all compile some
-of them in. This chapter describes them: how they are compiled into their programs, the rule about
-external dependencies that shapes the whole set, what each library owns, which may call which, and
-the rules each one exists to enforce. It is written for developers who change or extend KDOS's own
-C code. KDOS's Qt and QML code (the settings modules, widgets, the Discover backend, the KWin
-pieces and the graphical installer) uses none of these libraries, except where a small C helper of
-its own does and where `kdos-discover` compiles `libkpkg`'s version comparator, `kp_vercmp.c`, into
-its model so it orders versions as `kpkg` does; it is covered in [Writing desktop software](writing-desktop-software.md). The
-libraries' tests are described in [Testing](testing.md).
+This chapter is for developers who change or extend KDOS's own C code. That code is built on nine
+libraries under `src/libs/`, each named `libk*`. The package manager, the installer, the build
+screen, the root daemons, `kdos-appbox`, the `kdos` command and the C programs of the desktop
+session (`kdos-runner`, `kdos-notice`) all compile some of them in.
+
+The chapter covers how the libraries are compiled into their programs, the rule about external
+dependencies that shapes the whole set, what each library owns, which may call which, and the rules
+each one exists to enforce.
+
+KDOS's Qt and QML code (the settings modules, widgets, the Discover backend, the KWin pieces and the
+graphical installer) uses none of these libraries, with two exceptions: a small C helper that such
+a module starts may compile them, and `kdos-discover` compiles `libkpkg`'s version comparator,
+`kp_vercmp.c`, into its model so that it orders versions as `kpkg` does. That code is covered in
+[Writing desktop software](writing-desktop-software.md). The libraries' tests are described in
+[Testing](testing.md).
 
 After reading this chapter you should be able to find the library that owns a piece of behaviour,
 change it without breaking the program that can least afford a new dependency, and add a library
@@ -96,7 +100,7 @@ either by calling them or by using a type or macro from their header.
 
 | Library | Header | Prefix | Owns | Built on | Used by |
 |---|---|---|---|---|---|
-| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, and the freedesktop trash | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb` and `kdos-boxsock`; also `kpkg`, `kdosbuild` and `kdos-portup` |
+| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, and the freedesktop trash | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb`, `kdos-boxsock`, `kdos-doc` and the key card's build-time generator `kdos-keycard-gen`; this includes `kpkg`, `kdosbuild` and `kdos-portup` |
 | `libkcolor` | `kcolor.h` | `kcol_` | The palette table, colour-space conversion, mixing, contrast, the readable muted colour, a scheme's sixteen terminal colours, the hue-family classifier, the nearest of the 256 indexed colours, and the generated boot-menu look and console palette | `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox`, `kdos-tools`, `kdos-theme`, `kdos-powerd`, `kdos-runner`; its header alone is used by `kdos-splash` and read by `kdos-addons` |
 | `libktui` | `ktui.h` | `ktui_` | Terminal ownership, the cell buffer and its diff, key and mouse decoding, character width, paste, immediate-mode widgets, the draw-and-key views, menus, modals, the selection rule rows are drawn with, the three glyph tiers, charts, the sprite table, offscreen rendering, and announcements | `libkcolor` (its palette macro and `kcol_theme_name()`), `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox` |
 | `libkxdg` | `kxdg.h` | `kxdg_` | Desktop entries, the MIME glob table, what handles a type, the one correct way to turn a command line into an argument vector, and recent files | `libkbase` | `kdos-appbox`, `kdos-tools`, `kdos-runner`, `kdos-notice` |
@@ -180,7 +184,8 @@ input must fit in one pipe buffer, because nothing is read until the whole input
 The terminal backend in `libktui` sets `SIGPIPE` to `SIG_IGN`, an ignored disposition survives
 `execve`, and a shell started without the reset never ends a pipeline: `yes | head` runs until
 something else stops it. `kdos-settingsd`, `kdos-sysupdated`, `kdos-runner`, `kdos-appbox`,
-`kdosbuild` and `kdos-tools` call it before the programs they start.
+`kdosbuild`, `kdos-tools` and Discover's `kdos-ports-helper` call it before the programs they
+start.
 
 ### The argument-vector builder
 
@@ -780,8 +785,8 @@ defaults live in more than one of those directories, the administrator's `/etc/x
 KDOS's `/usr/share/kdos/xdg`, so a resolver that read `/etc/xdg` alone would miss the desktop's
 whole default table. Only installed entries count, each once, so a list naming a removed
 application falls through to the next. Every candidate carries the layer that named it, and
-`kxdg_layer_name()` turns a layer into the words a person reads ("your default", "KDOS default",
-"installed").
+`kxdg_layer_name()` turns a layer into the words a person reads ("your default", "your addition",
+"KDOS default", "installed").
 
 `kdos-appbox open` acts on the answer. A default, or a single candidate, opens without asking; two
 or more with no default are offered as a choice. Plasma's own launcher reads the same files by the
@@ -866,7 +871,8 @@ in any one consumer, because several programs ask the same question of the same 
 implementations would eventually disagree: `kdos-portup` asks whether upstream is newer than the
 pin, `kdos cve` whether the pin is older than the version that fixed a flaw, `kdos update` whether
 a recipe is newer than what is installed and whether an offered slot image is newer than the
-running release, and `libkpack`'s solve and `kdos-packd` which pack version is the newest. Both carry
+running release, `kdos-bootctl` whether the slot on trial holds a newer version than the
+confirmed one, and `libkpack`'s solve and `kdos-packd` which pack version is the newest. Both carry
 `libkpkg`'s `kp_` prefix even though `kdos-portup` is the shape filter's only caller: a symbol
 exported under a consumer's prefix is one the next reader looks for in the wrong library, and two
 libraries that each define a generic name cannot be linked into one program.
@@ -968,9 +974,10 @@ core reading zero. Anything that wants the count calls `kpr_cpu_online()`.
 
 `libkproc` links `libkbase` and nothing else, which is what lets a root daemon take it. Two root
 daemons do, `kdos-oomd` and `kdos-energyd`, and a daemon deciding under memory pressure must never
-gain a dependency that can block. `kdos-tools` reads the power supplies through it
-(`kpr_power_list()`). The rest of the library (the sample ring, the network, sensor, sound and
-history readers) is called by nothing outside its self-test.
+gain a dependency that can block. Both take the movable root and the box identity walk from it.
+`kdos-tools` reads the power supplies through it (`kpr_power_list()`). The rest of the library
+(the process walk and the processor, memory, block-device, network, sensor, graphics and sound
+readers, and the sample ring) is called by nothing outside its self-test.
 
 ## libkpack
 

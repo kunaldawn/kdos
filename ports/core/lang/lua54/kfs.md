@@ -1,11 +1,12 @@
 ## About
 
-Lua 5.4, installed beside the system [lua](#port-lua) rather than in place of it. It exists for
-software that runs on 5.4 and not on the newer series: [prosody](#port-prosody), the XMPP server,
-together with the four modules it needs, [lua54-luasocket](#port-lua54-luasocket),
+This port is Lua 5.4, installed beside the system [lua](#port-lua) rather than in place of it. It
+exists for software that runs on 5.4 and not on the newer series: [prosody](#port-prosody), the XMPP
+server, together with the four modules it needs, [lua54-luasocket](#port-lua54-luasocket),
 [lua54-luasec](#port-lua54-luasec), [lua54-luaexpat](#port-lua54-luaexpat) and
 [lua54-luafilesystem](#port-lua54-luafilesystem). libinput, vlc, darktable, fastfetch, lite-xl,
-grafx2 and crawl-tiles build against it as well. The recipe's `series = 5.4` keeps the version checker from offering a release past 5.4.
+grafx2 and crawl-tiles build against it as well. The recipe's `series = 5.4` keeps the version
+checker from offering a release past 5.4.
 
 The two installs are kept apart by name. Every path this one writes carries the version: the
 programs are `lua5.4` and `luac5.4`, the headers are in `/usr/include/lua5.4`, the libraries are

@@ -53,7 +53,7 @@ is written again by a `kdos theme` run by hand.
 - `-D KDE_INSTALL_USE_QT_SYS_PATHS=ON` — Install the plugin into Qt's own plugin directory,
   `/usr/lib/qt6/plugins`, where kded6 looks for `kf6/kded`.
 - `-D BUILD_TESTING=OFF` — Build no tests into the package. The QtTest suite in `tests/` is run by
-  the Qt regression net in the development container, not by the image build.
+  `testing/plasmatest.sh` in the development container, not by the image build.
 - `-D CMAKE_INSTALL_PREFIX=/usr`, `-D KDE_INSTALL_LIBDIR=lib`, `-D CMAKE_BUILD_TYPE=Release` —
   The tree's prefix and library directory, which ECM would otherwise put under `lib64`, and an
   optimised build.

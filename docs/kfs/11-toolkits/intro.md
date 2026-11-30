@@ -2,13 +2,23 @@
 
 <!-- kfs:phase 43_toolkits -->
 
-`43_toolkits` builds the widget toolkits that applications are written in, GTK 3 and 4 with
-libadwaita, Qt 5 and Qt 6, the KDE Frameworks, wxWidgets, FLTK and Motif, together with the web
-engines, portals, services and libraries built over them. It also builds the container runtime that
-boxes run on, because of where its dependencies lead. This part describes the rule that fills the
-phase, the shelves that carry it, how a toolkit built here chooses between Wayland and X11 when an
-application starts, and which of its ports have a full page. The package pages follow, in chapters
-by shelf, in the shelves' own order, and within a shelf in the order [kpkgdepends]{.idx} builds them.
+This part covers `43_toolkits`, the [phase](../../kdos/06-reference/glossary.md#phase) that
+builds the widget toolkits applications are written in: GTK 3 and 4 with libadwaita, Qt 5 and
+Qt 6, the KDE Frameworks, wxWidgets, FLTK and Motif. With them come the web engines, desktop
+portals, services and libraries built on top of those toolkits. Because of where its dependencies
+lead, the phase also builds the container runtime that [boxes](../../kdos/06-reference/glossary.md#box)
+run on.
+
+Read this page if you are following the build through this phase, or adding or changing a port that
+links a toolkit. It explains:
+
+- the rule that decides which ports belong to the phase;
+- the [shelves](../../kdos/06-reference/glossary.md#shelf) that carry it;
+- how a toolkit built here chooses between Wayland and X11 when an application starts;
+- which of its ports have a full page.
+
+The package pages follow, in one chapter per shelf, in the shelves' own order. Within a shelf they
+appear in the order [kpkgdepends]{.idx} builds them.
 
 ## What belongs here
 
@@ -18,14 +28,20 @@ Every file of the phase's list opens with the rule:
 
 An application belongs here too when another port depends on it. `konsole`, `vlc`, `audacious` and
 `brasero` are programs with windows, but another port names each of them in `depends =`
-(`dolphin` names `konsole`, for one), so they are built here and not in [Part XII](../12-apps/intro.md); see
+(`dolphin` names `konsole`, for one), so they are built here and not in [Part XII](../12-apps/intro.md).
+Dolphin and KDevelop, both KDE Gear applications, are here for the same reason: `dolphin-plugins`
+depends on Dolphin, and `kdev-php` and `kdev-python` on KDevelop. See
 [Which phase lists a port](../../kdos/05-developer/writing-ports.md#which-phase-lists-a-port).
 
-Following the closure rule puts a few system ports here that have nothing graphical about their
-purpose. `podman` depends on `gpgme`, which depends on GnuPG, which depends on `pinentry`, the
-passphrase prompt, and this tree's `pinentry` is built with its Qt 6 front end; `distrobox`
-depends on `podman`. `qemu` depends on `gtk3` and `vte3`, which its GTK display uses. Their pages are in the `containers` and
-`virt` chapters of this part.
+The same rule puts a few ports here that have nothing graphical about their purpose:
+
+- `podman` depends on `gpgme`, which depends on GnuPG, which depends on `pinentry`, the passphrase
+  prompt. This tree builds `pinentry` with its Qt 6 front end, so the whole chain lands here.
+  `distrobox` depends on `podman`, and `kdos-appbox`, the box launcher, on both.
+- `qemu` depends on `gtk3` and `vte3`, which its GTK display window uses.
+- `kdos-sounds`, the KDOS sound theme, depends on `ocean-sound-theme`, which is built with Qt 6.
+
+Their pages are in the `containers`, `virt`, `src-system` and `src-art` chapters of this part.
 
 ## Qt and KDE Frameworks serve the desktop too
 
@@ -37,21 +53,25 @@ libraries of this phase (see
 Plasma libraries that applications link as well, `libplasma`, `kpipewire`, `plasma-activities`
 and `union` among them, are therefore built here rather than there.
 
-KDOS's own code links only the toolkit its area allows, and the rule is checked on the built tree.
-When a build tree exists, [`testing/preflight.sh`]{.idx term="preflight.sh"} reads the
-[`NEEDED`]{.idx term="DT_NEEDED"} entries of every ELF file that a package built from a port under
-`src/` installs, and of each library those name, one level down. A program from `src/desktop` may
-link Qt 6, KDE Frameworks 6 and the Plasma libraries, and nothing else from the toolkit list: no
-GTK, no Qt 5, no Xlib named directly. A program from `src/system`, `src/daemons`, `src/art` or
-`src/devtools`, a set-id file, anything under `sbin` and any program `rcS` starts links no toolkit
-at all, so the boot and the root daemons never depend on a GUI stack. `libxcb` is allowed
-everywhere: Xwayland speaks XCB.
+KDOS's own code links only the toolkit its area of `src/` allows, and
+[`testing/preflight.sh`]{.idx term="preflight.sh"} checks the rule on the built tree. When a build
+tree exists, it reads the [`NEEDED`]{.idx term="DT_NEEDED"} entries (the shared libraries an ELF
+file asks the loader for) of every ELF file that a package built from a port under `src/`
+installs, and of each library those name, one level down. It allows:
 
-GTK and Qt are built with their Wayland backend and with their X11 backend, so a program that
-has only an X11 path still runs, under [Xwayland]{.idx}; SDL is built with Wayland alone, and Tk
-and Motif have only X11. Which one an application uses at run time is
-not decided by its recipe. The login profile sets the preference, in
-[`fs/etc/profile.d/10-wayland.sh`]{.idx term="/etc/profile.d/10-wayland.sh"}:
+| Code | May link |
+|---|---|
+| A program from `src/desktop` | Qt 6, KDE Frameworks 6 and the Plasma libraries; nothing else from the toolkit list, so no GTK, no Qt 5 and no Xlib named directly |
+| A program from `src/system`, `src/daemons`, `src/art` or `src/devtools`; any set-id file; anything under `sbin`; any program `rcS` starts | No toolkit at all |
+
+The second row keeps the boot and the root daemons from ever depending on a GUI stack. `libxcb` is
+allowed everywhere, because [Xwayland]{.idx} speaks XCB.
+
+GTK and Qt are built with both their Wayland and their X11 backends, so a program that has only an
+X11 path still runs, under Xwayland. SDL is built with its Wayland backend alone, and Tk and Motif
+have only X11. Which backend an application uses at run time is not decided by its recipe: the
+login profile, [`fs/etc/profile.d/10-wayland.sh`]{.idx term="/etc/profile.d/10-wayland.sh"}, sets
+the preference.
 
 <!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=82-93 pin=a3a54207979f -->
 
@@ -99,16 +119,21 @@ The subject chapters
 
 ## Which ports have full pages
 
-The [Tier A]{.idx} ports of this phase are [podman](#port-podman), the runtime under every [box]{.idx},
-[libplasma](#port-libplasma), the library every Plasma widget and the shell are built on, and
-[kdos-appbox](#port-kdos-appbox), the box launcher (see
-[The three tiers](../00-front/reading-a-package-page.md#the-three-tiers)).
+Each port gets one of three kinds of page, explained in
+[The three tiers](../00-front/reading-a-package-page.md#the-three-tiers). The [Tier A]{.idx} ports
+of this phase, with a full hand-written page, are:
+
+- [podman](#port-podman), the container runtime under every [box]{.idx};
+- [libplasma](#port-libplasma), the library the Plasma shell and every Plasma widget are built on;
+- [kdos-appbox](#port-kdos-appbox), the box launcher;
+- [kdos-sounds](#port-kdos-sounds), the KDOS sound theme, rendered at build time by `kdos-sfx`
+  from kdos-tools.
 
 Other ports have [Tier B]{.idx} pages. `qt6-qtbase`, `gtk3`, `gtk4`, `qt6-qtdeclarative`,
 `qt6-qtwayland` and the core Frameworks, `kcoreaddons`, `kconfig`, `ki18n` and `kio` among them,
-are Tier B because many ports depend on them, and their *Required by* lists are where to look
-before changing one. Others are Tier B for a patch or a long `build.sh`. The rest of the phase is
-on cards.
+are Tier B because 20 or more ports depend on each. Before you change one, read its *Required by*
+list: those are the ports a change to it can break. Other ports are Tier B because they carry a patch or
+a long `build.sh`. The rest of the phase is shown on compact cards.
 
 ## See also
 

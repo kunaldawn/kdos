@@ -20,12 +20,14 @@
 #   SRC   the repository's src/, read for the manual pages programs ship
 #         themselves
 #   URL   the site the HTML book is published on, DEST being its book/: every
-#         page gets a line linking the site's homepage and the book's
-#         contents, and its canonical address under URL book/; a link into
+#         page gets its canonical address under URL book/; a link into
 #         docs/kfs goes to KDOS from Scratch at URL kfs/, the page kfsgen.py
 #         renders it as, and a link to the repository's README.md to URL,
 #         the homepage written from the same source, instead of the
-#         Markdown on GitHub
+#         Markdown on GitHub. The site's bar along the top of each page is
+#         not this script's: script/site/mksite.py adds it when it builds
+#         the site around the book, so a book rendered without --site, the
+#         copy on every machine, has none
 #
 # THREE OUTPUTS, ONE SOURCE. The book is rendered to HTML under
 # /usr/share/doc/kdos with the tree's own layout and kdos.css from beside
@@ -247,15 +249,6 @@ def site_head(site, out_rel):
     return f'<link rel="canonical" href="{site}book/{page}">\n'
 
 
-def site_line(out_rel):
-    """The line above a page of the published book: the site's homepage, one
-    level above the book, and the book's contents."""
-    up = "../" * out_rel.count("/")
-    return (f'<nav class="site-line" aria-label="kdos.dev">'
-            f'<a href="{up}../">kdos.dev</a> · '
-            f'<a href="{up}README.html">The KDOS book</a></nav>\n')
-
-
 def render_book(docs, root, site=None):
     book = os.path.join(docs, "kdos")
     if not os.path.isfile(os.path.join(book, "README.md")):
@@ -296,9 +289,6 @@ def render_book(docs, root, site=None):
                 lambda m: '%s="%s"' % (m.group(1),
                                        rewrite_target(m.group(2), rel, docs, site)),
                 html)
-            if site:
-                b = BODY_RE.search(html)
-                html = html[:b.end()] + "\n" + site_line(out_rel) + html[b.end():]
             out = os.path.join(root, out_rel)
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with open(out, "w", encoding="utf-8") as f:

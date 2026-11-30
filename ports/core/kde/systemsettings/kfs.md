@@ -38,22 +38,23 @@ category's title ("Colors & Themes"), and names each section heading of the cate
 full text, '&' included ("Security & Privacy"), where the heading's button type would strip the
 '&' as a mnemonic marker. Entering a list gives its current item the focus, so the list's name and
 then that item are read; the item takes the focus with no Tab reason, which keeps the style's own
-focus ring off. The patch draws a frame in the theme's focus colour around the
-current item while its list holds the active focus that the keyboard brought there. A Tab entering
-the window gives the active focus to the list, and the list, not the item, records how the focus
-came: every focus entry into a list turns the frame on, by Tab,
-Backtab, an arrow key or the Right or Enter that opens a category's pages, unless a pointer press
-on a sidebar item caused it. A press marks the sidebar in `SideBarItem.qml` until the event loop
-has run the click it ends in and turns off the frame of the list it lands in; the list losing the
-active focus turns it off too. A mouse click on an item therefore draws no frame and Space keeps
-it; a click on the empty space below the items that brings the focus back from a page shows it,
-since no item sees that press.
+focus ring off.
+
+The patch draws a frame in the theme's focus colour around the current item while its list holds
+the active focus that the keyboard brought there. A Tab entering the window gives the active focus
+to the list, and the list, not the item, records how the focus came: every focus entry into a list
+turns the frame on, by Tab, Backtab, an arrow key or the Right or Enter that opens a category's
+pages, unless a pointer press on a sidebar item caused it. A press marks the sidebar in
+`SideBarItem.qml` until the event loop has run the click it ends in and turns off the frame of the
+list it lands in; the list losing the active focus turns it off too. A mouse click on an item
+therefore draws no frame and Space keeps it; a click on the empty space below the items that brings
+the focus back from a page shows it, since no item sees that press.
+
 Tab from a page's Help button returns to the sidebar, on a category's page list to the list, and
-Tab from a list returns to the page, as upstream orders it. Shift+Tab from a page reaches the Show menu button, then Search on the first
-column (Back on the second), then leaves the sidebar for the page's Help button: the search field
-hands its Backtab to `systemsettings.focusPrevious()` as the Back button does, where upstream's
-binding to a `KeyNavigation.left` the field does not have lets it wrap inside the sidebar to the
-list. The announcement
-itself on entering the list comes from [qt6-qtdeclarative](#port-qt6-qtdeclarative)'s
+Tab from a list returns to the page, as upstream orders it. Shift+Tab from a page reaches the Show
+menu button, then Search on the first column (Back on the second), then leaves the sidebar for the
+page's Help button: the search field hands its Backtab to `systemsettings.focusPrevious()` as the
+Back button does, where upstream's binding to a `KeyNavigation.left` the field does not have lets it
+wrap inside the sidebar to the list. The announcement itself on entering the list comes from [qt6-qtdeclarative](#port-qt6-qtdeclarative)'s
 `quickwidget-focus-accessible.patch`. It is to be offered upstream as a merge request against
 plasma/systemsettings.

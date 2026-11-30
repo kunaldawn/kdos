@@ -2,7 +2,8 @@
 
 pyatspi is the Python API to AT-SPI2 that assistive tools and test drivers are written against:
 the accessibility tree of every running application, its states and actions, and keyboard and
-event synthesis. Since 2.x it is a thin layer over at-spi2-core's Atspi introspection data, through
+event synthesis. It is a thin layer over the Atspi library of
+[at-spi2-core](#port-at-spi2-core), reached through that library's introspection data with
 [python3-gobject](#port-python3-gobject). [selenium-webdriver-at-spi](#port-selenium-webdriver-at-spi)
 is written on it.
 

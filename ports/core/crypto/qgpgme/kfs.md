@@ -2,8 +2,12 @@
 
 QGpgME is the Qt binding to GPGME, built on [gpgmepp](#port-gpgmepp): job classes that run
 GnuPG operations asynchronously and report through Qt signals. It is released separately from
-GPGME. In KDOS it serves [kleopatra](#port-kleopatra), the certificate manager, and
-[libkleo](#port-libkleo), KDE's shared library of key-management classes and widgets.
+GPGME. In KDOS it serves [kleopatra](#port-kleopatra), the certificate manager;
+[libkleo](#port-libkleo), KDE's shared library of key-management classes and widgets; KMail's
+[messagelib](#port-messagelib) and [mailcommon](#port-mailcommon) for signed and encrypted mail;
+[akonadi-calendar](#port-akonadi-calendar) for signed and encrypted invitations;
+[kget](#port-kget), which checks a download against its OpenPGP signature; and
+[isoimagewriter](#port-isoimagewriter), which checks an image's signature before writing it.
 
 ## Flags
 

@@ -30,7 +30,7 @@ as its default (`DEFAULT_SOUNDFONT` in `cmake_admin/DefaultDirs.cmake`), so
   git submodule, `signalsmith-audio-basics/`, which the release archive leaves empty.
 - `-Denable-systemd=OFF` — Builds without libsystemd, which the `fluidsynth` program would link
   only to report readiness to a systemd service manager with `sd_notify()`. KDOS has no systemd
-  (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+  (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 - `-Denable-midishare=OFF` — Builds no MidiShare driver; MidiShare is not a port.
 
 ## Notes

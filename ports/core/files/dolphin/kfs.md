@@ -41,8 +41,6 @@ not, so the loop in `build.sh` that removes every directory under `/usr/share/ma
 `man<section>` one finds nothing to remove.
 
 The desktop entry names the icon `org.kde.dolphin`. Upstream installs it as an SVG only, in
-`hicolor/scalable`; the PNGs in its source become the macOS and Windows application icons. The
-session reads no SVG icon (see
-[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
-so `build.sh` renders Breeze's `system-file-manager` SVG with `rsvg-convert` from
+`hicolor/scalable`; the PNGs in its source become the macOS and Windows application icons.
+`build.sh` also renders Breeze's `system-file-manager` SVG with `rsvg-convert` from
 [librsvg](#port-librsvg) into PNGs named `org.kde.dolphin` in three hicolor sizes.

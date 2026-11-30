@@ -18,6 +18,6 @@ script the worker runs.
 
 The worker runs `/usr/share/kio_perldoc/pod2html.pl`, which reads each page through
 `perldoc -u -T` and formats it with `Pod::Parser`. [perl](#port-perl) 5.44 does not ship
-`Pod::Parser` and no port installs it, so the script stops at its `use base qw{ Pod::Parser }` line and every
-`perldoc:/` page fails until a `perl-pod-parser` port exists and is added to `depends`. The build
-does not check for the module.
+`Pod::Parser` and no port installs it, so on KDOS the script stops at its
+`use base qw{ Pod::Parser }` line and every `perldoc:/` page shows an error. The build does not
+check for the module; a port of it, added to `depends`, is what makes the worker usable.

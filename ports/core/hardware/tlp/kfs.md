@@ -40,4 +40,7 @@ back before NetworkManager rescans. A hook cannot stop a suspend; one that fails
 did not run.
 
 Charge thresholds have two possible owners on a Plasma desktop, TLP and PowerDevil's battery page;
-on KDOS TLP owns them, and PowerDevil's thresholds are left unset.
+on KDOS TLP owns them. `/etc/polkit-1/rules.d/50-kdos.rules` refuses PowerDevil's two threshold
+writes to everyone, because TLP sets the thresholds from `/etc/tlp.d` at boot and on every profile
+change and would overwrite a limit set on the battery page. To change a threshold, set it in
+`/etc/tlp.d`.

@@ -13,9 +13,11 @@ it follows the device's orientation through [qt6-qtsensors](#port-qt6-qtsensors)
 
 ## Patches
 
-`app-id.patch` is KDOS's own and adds one line to upstream's desktop entry; the reason is in its
-header. The fix that belongs upstream is the program naming its desktop file, which would make
-the line unnecessary.
+`app-id.patch` is KDOS's own and adds `StartupWMClass=org.kde.plasma-camera` to upstream's
+desktop entry. KAboutData builds the window's Wayland app_id from the organisation domain and the
+component name, `org.kde.plasma-camera`, while the entry is `org.kde.plasma.camera.desktop`, so
+without the line the task manager cannot match the window to its entry. The fix that belongs
+upstream is the program naming its desktop file, which would make the line unnecessary.
 
 ## Notes
 

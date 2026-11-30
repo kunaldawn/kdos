@@ -17,8 +17,10 @@ a Rust program built with cargo from its vendor bundle, the second `sha256 =` li
 ## Notes
 Both variables are among those `script/env/chroot.env` exports from `40_lang` on (see
 [rust](../../../../docs/kdos/05-developer/writing-ports.md#rust)); the recipe names them again for
-itself. The recipe has no `readelf` check after `cargo build`, so a
-crate that fell back to its bundled library would not stop the build.
+itself. Nothing after `cargo build` checks the binary's `NEEDED` entries, so a crate that fell
+back to compiling its bundled library would not stop the build;
+`readelf -d /usr/bin/rga-preproc`, the program that does the extraction and caching, shows
+whether `libzstd` and `libsqlite3` are linked.
 
 Many file types are read by running another program, not by a crate: `pdftotext` from
 [poppler](#port-poppler) for PDFs, [pandoc](#port-pandoc) for e-books and office documents, and

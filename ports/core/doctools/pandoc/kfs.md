@@ -2,7 +2,8 @@
 
 pandoc converts between document formats: Markdown in its several dialects, HTML, LaTeX, DOCX,
 ODT, EPUB, man pages, typst and many more. KDOS needs it to build this book: the `kdos-kfs` port,
-which ships *KDOS from Scratch*, depends on it, and so does `openjdk`; `ripgrep-all` runs it to
+which ships *KDOS from Scratch*, depends on it, and so does `openjdk`;
+[ghostwriter](#port-ghostwriter) runs it to preview and export Markdown, and `ripgrep-all` to
 search inside documents.
 
 It is a Haskell program, built with the `ghc` and `cabal-install` ports of the same phase. The

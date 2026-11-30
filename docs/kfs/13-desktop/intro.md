@@ -2,15 +2,18 @@
 
 <!-- kfs:phase 50_desktop -->
 
-`50_desktop` builds KDOS's desktop: the display manager [SDDM]{.idx}, the [compositor]{.idx}
-KWin, the Plasma shell and its daemons, System Settings, the [portal]{.idx} backend, the
-[input method]{.idx} with its language engines, Discover, KDOS's own Plasma code from
-`src/desktop`, the root daemons from `src/daemons`, and the meta ports that name the KDE install
-set. This part explains why the desktop is a phase of its own and why those two directories are
-searched here and nowhere else, then walks through the phase in the order it builds, with a link
-to each port's page and to the chapter of *The KDOS book* that describes how the program behaves.
-The package pages follow, in chapters by shelf, in the shelves' own order, and within a shelf in
-the order [kpkgdepends]{.idx} builds them.
+This part is for anyone building KDOS who wants to know what the graphical desktop is made of and
+in what order it is built. Its phase, `50_desktop`, installs the ports of the desktop: the display manager
+[SDDM]{.idx} (the login screen), the [compositor]{.idx} KWin, the Plasma shell and its daemons,
+System Settings, the [portal]{.idx} backend, the [input method]{.idx} with its language engines,
+Discover, KDOS's own Plasma code from `src/desktop`, KDOS's daemons from `src/daemons`, and the
+meta ports that name the KDE install set.
+
+The sections below explain why the desktop is a phase of its own and why those two `src/`
+directories are searched here and nowhere else, then walk through the phase in the order it
+builds, with a link to each port's page and to the chapter of *The KDOS book* that describes how
+the program behaves. The package pages follow, in chapters by shelf, in the shelves' own order,
+and within a shelf in the order [kpkgdepends]{.idx} builds them.
 
 ## Why the desktop is a phase of its own
 
@@ -96,13 +99,17 @@ and [kscreen](#port-kscreen) are the parts it loads or serves. KWin carries KDOS
 its `Subject:` line on the kwin page. [plasma-workspace](#port-plasma-workspace) is `plasmashell`,
 the session's start and end, KRunner and the notifications, and
 [plasma-desktop](#port-plasma-desktop) the panel and desktop containments and Kickoff;
-[systemsettings](#port-systemsettings) hosts every settings page. The rest of the section is the
-session's services and applets: [powerdevil](#port-powerdevil), [plasma-nm](#port-plasma-nm),
-[plasma-pa](#port-plasma-pa), [bluedevil](#port-bluedevil),
-[polkit-kde-agent-1](#port-polkit-kde-agent-1), [kde-gtk-config](#port-kde-gtk-config),
-[kdeplasma-addons](#port-kdeplasma-addons), [discover](#port-discover),
+[milou](#port-milou) is KRunner's results view, and [systemsettings](#port-systemsettings) hosts
+every settings page. The rest of the section is the session's tools, services and applets:
+[kde-cli-tools](#port-kde-cli-tools), [kmenuedit](#port-kmenuedit),
+[kactivitymanagerd](#port-kactivitymanagerd), [kwrited](#port-kwrited),
+[polkit-kde-agent-1](#port-polkit-kde-agent-1), [powerdevil](#port-powerdevil),
+[plasma-nm](#port-plasma-nm), [plasma-pa](#port-plasma-pa), [bluedevil](#port-bluedevil),
+[kde-gtk-config](#port-kde-gtk-config), [kdeplasma-addons](#port-kdeplasma-addons),
+[plasma-browser-integration](#port-plasma-browser-integration), [discover](#port-discover),
 [sddm-kcm](#port-sddm-kcm), [plasma-setup](#port-plasma-setup),
-[plasma-welcome](#port-plasma-welcome) and [krohnkite](#port-krohnkite), the auto-tiling script.
+[plasma-welcome](#port-plasma-welcome) and [krohnkite](#port-krohnkite), the auto-tiling script,
+which is off by default and which the tiling desk turns on.
 Every one of them is built with its systemd parts turned off or removed, and the classic session
 start is the only one; the pages say how. How the session starts is in
 [The session](../../kdos/03-architecture/session.md).
@@ -147,15 +154,25 @@ and [Discover](../../kdos/04-programs/discover.md).
 
 ### The root daemons
 
-The `src-daemons` section is the root daemons: [kdos-powerd](#port-kdos-powerd),
-[kdos-energyd](#port-kdos-energyd), [kdos-oomd](#port-kdos-oomd),
-[kdos-packd](#port-kdos-packd), [kdos-settingsd](#port-kdos-settingsd) and
-[kdos-sysupdated](#port-kdos-sysupdated). Each is a small C program compiled with `libkbase` and
-whatever else it needs, installed in `/usr/sbin`, and those with a command-line client install it
-as a link in `/usr/bin` to the same binary. They share one shape, a root process under
-[`ksvc supervise`]{.idx term="supervisor (ksvc)"} that owns a socket in `/run` or a name on the
-system bus and authorises each request by the caller's credentials or through polkit, described in
-[The shape they share](../../kdos/04-programs/daemons.md#the-shape-they-share).
+The `src-daemons` section holds KDOS's own daemons. Six of them run as root:
+[kdos-powerd](#port-kdos-powerd), [kdos-energyd](#port-kdos-energyd),
+[kdos-oomd](#port-kdos-oomd), [kdos-packd](#port-kdos-packd),
+[kdos-settingsd](#port-kdos-settingsd) and [kdos-sysupdated](#port-kdos-sysupdated).
+
+- Each is a small C program compiled with `libkbase` and whatever else it needs, and installed in
+  `/usr/sbin`.
+- The two with a command-line client, `kdos-powerd` and `kdos-energyd`, install that client as a
+  link in `/usr/bin` (`kdos-power`, `kdos-energy`) to the same binary.
+- They share one shape: a root process under
+  [`ksvc supervise`]{.idx term="supervisor (ksvc)"} that owns a socket in `/run` or a name on the
+  system bus, and authorises each request by the caller's credentials or through polkit. That
+  shape is described in
+  [The shape they share](../../kdos/04-programs/daemons.md#the-shape-they-share).
+
+The seventh, [kdos-mdnsd](#port-kdos-mdnsd), answers `.local` host names from Avahi. It binds
+UDP port 5380 on `127.0.0.1` as root, then runs as `nobody`, and NetworkManager's dnsmasq
+forwards the `local` domain to it (see
+[kdos-mdnsd](../../kdos/04-programs/daemons.md#kdos-mdnsd)).
 
 ### The meta ports
 
@@ -166,8 +183,8 @@ sets [kde-gear-core](#port-kde-gear-core), [kde-gear-games](#port-kde-gear-games
 [kde-gear-utilities](#port-kde-gear-utilities) and [kde-gear-devtools](#port-kde-gear-devtools),
 then [kde-gear](#port-kde-gear) and [kde-all](#port-kde-all). A meta port has no source and
 installs no file; it only names other ports in `depends`, so `kpkg install kde-all` gives a
-machine the whole desktop. Gear is split by kind so no one recipe names more than kpkg's 128
-dependencies.
+machine the whole desktop. Gear is split by kind because kpkg accepts at most 128 ports on one
+recipe's `depends` line.
 
 ## Changing a desktop program
 
@@ -181,10 +198,13 @@ rebuilt program into a running image without packaging a new one, are in
 
 ## Which ports have full pages
 
-The ports of KDOS's own and the core of the session are [Tier A]{.idx}: `docs/kfs/data/tier-a.txt`
-names them, and each page carries the hand-written note beside its recipe (see
-[The three tiers](../00-front/reading-a-package-page.md#the-three-tiers)). The other ports of the
-phase are Tier B or C by the general rule.
+KDOS's own ports other than `kdos-mdnsd`, and the core of the session, are [Tier A]{.idx}: they
+have full pages, `docs/kfs/data/tier-a.txt` names them, and each page carries the hand-written
+note beside its recipe (see
+[The three tiers](../00-front/reading-a-package-page.md#the-three-tiers)). The core of the
+session here is SDDM, the input method and its engines, KWin, the screen locker,
+`plasma-workspace`, `plasma-desktop`, PowerDevil, Discover and the KDE portal backend. The other
+ports of the phase, `kdos-mdnsd` among them, are Tier B or C by the general rule.
 
 ## See also
 

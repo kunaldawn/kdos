@@ -93,6 +93,10 @@ any `Qt.openUrlExternally()` of a `file:` URL with a fragment. Without it the de
 asked, refuses a `file:` URI, and nothing opens. Every port that links Qt rebuilds on a change to
 it.
 
+`print-default-filename.patch` gives the print dialog's Print to File field a file name on
+Wayland, as upstream does only under the X11 plugin; without it the field holds a bare directory
+and pressing Print answers that the path is a directory.
+
 `build.sh` ends by checking that no file under `/usr/lib/cmake` in the package names
 `/var/cache/kpkg`. A build path that reached the installed CMake files would be read by every Qt
 module built afterwards, and would point at a directory that does not exist on the target.

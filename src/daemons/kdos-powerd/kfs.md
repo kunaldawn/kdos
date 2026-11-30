@@ -1,18 +1,27 @@
 ## About
 
 `kdos-powerd` is the root daemon that lets a desktop which does not run as root change the
-machine's settings that live in root's files: which named services the firewall lets in, the
-accent colour of everything drawn before a login (the boot menu, the boot splash, the text console
-and the login screen), and the splash's motion; and it starts Samba once an account can share folders.
-It offers the same verbs on two faces. The `kdos`
-command and the `kdos-power` client write one-line requests to `/run/kdos-powerd.sock`, where the
-caller's credentials are read from the socket with `SO_PEERCRED`; System Settings calls
-`io.kdos.Power1` on the system bus, where polkit decides each change. Starting Samba is on the bus
-face alone, for [kded-kdos](#port-kded-kdos), which calls it at the login of a `sambashare` member. Suspend, power-off and
-reboot are elogind's, and `kdos-power suspend`, `poweroff` and `reboot` run `loginctl` as the
-caller without reaching the daemon. Every verb, the rules for each caller and the bus interface
-are in [kdos-powerd](../../../docs/kdos/04-programs/daemons.md#kdos-powerd), and the pattern every
-root daemon shares is in
+machine's settings that live in root's files:
+
+- which named services the firewall lets in;
+- the accent colour of everything drawn before a login (the boot menu, the boot splash, the text
+  console and the login screen), and the splash's motion.
+
+It also starts Samba once an account can share folders.
+
+It offers the same verbs on two faces:
+
+- **The socket.** The `kdos` command and the `kdos-power` client write one-line requests to
+  `/run/kdos-powerd.sock`, where the caller's credentials are read from the socket with
+  `SO_PEERCRED`.
+- **The system bus.** System Settings calls `io.kdos.Power1`, where polkit decides each change.
+  Starting Samba is on the bus face alone, for [kded-kdos](#port-kded-kdos), which calls it at the
+  login of a `sambashare` member.
+
+Suspend, power-off and reboot are elogind's: `kdos-power suspend`, `poweroff` and `reboot` run
+`loginctl` as the caller without reaching the daemon. Every verb, the rules for each caller and
+the bus interface are in [kdos-powerd](../../../docs/kdos/04-programs/daemons.md#kdos-powerd), and
+the pattern every root daemon shares is in
 [The shape they share](../../../docs/kdos/04-programs/daemons.md#the-shape-they-share).
 
 The port is KDOS's own C, with no upstream source. `build.sh` compiles `main.c` and `bus.c` with
@@ -28,13 +37,16 @@ prints the answer. The name it was started under is the whole switch, so the lin
 name.
 
 The recipe installs the bus policy `/usr/share/dbus-1/system.d/io.kdos.Power1.conf`, which lets
-root own the name and anybody call it, and the polkit actions
-`/usr/share/polkit-1/actions/io.kdos.power1.policy`: `io.kdos.firewall.set`, which needs an
-administrator's password, kept for a few minutes for the process that gave it,
-`io.kdos.accent.set`, which the person in the active session is granted and which covers the
-splash's motion as well, and `io.kdos.filesharing.start`, granted the same way, because the call
-takes no argument and starts only what the next boot would. It installs no D-Bus
-activation file: `/etc/init.d/55_powerd.sh` starts the daemon under `ksvc` and waits for the
+root own the name and anybody call it, and three polkit actions in
+`/usr/share/polkit-1/actions/io.kdos.power1.policy`:
+
+| Action | Who is granted it |
+|---|---|
+| `io.kdos.firewall.set` | an administrator's password, kept for a few minutes for the process that gave it |
+| `io.kdos.accent.set` | the person in the active session; it covers the splash's motion as well |
+| `io.kdos.filesharing.start` | the person in the active session, because the call takes no argument and starts only what the next boot would |
+
+It installs no D-Bus activation file: `/etc/init.d/55_powerd.sh` starts the daemon under `ksvc` and waits for the
 name, and an activation file would let the bus start a second, unsupervised copy for a caller that
 came early. The daemon answers the socket before it reaches the bus and retries a bus it cannot
 reach every five seconds, so the `kdos` command still reaches the firewall on a machine whose

@@ -2,7 +2,8 @@
 [bindgen]{.idx} reads C and C++ headers through libclang and writes the Rust declarations that
 call into them. This port is its command-line program, `bindgen`, for builds that run it as a
 tool rather than as a crate: the kernel's Rust support ([linux](#port-linux)), which needs it for
-`CONFIG_RUST`, [mesa](#port-mesa) and [chromium](#port-chromium), and [waypipe](#port-waypipe).
+`CONFIG_RUST`, [mesa](#port-mesa), [mesa-opencl](#port-mesa-opencl),
+[chromium](#port-chromium) and [waypipe](#port-waypipe).
 Rust crates that use bindgen as a library vendor their own copy and do not need this port.
 
 It is a Rust program, built from its vendor bundle with cargo offline, and is built with
@@ -17,8 +18,9 @@ which is why [clang](#port-clang) is in `depends`.
   archives for a static link. Only the `static` feature reads it, and that feature is not enabled
   here, so it has no effect on this build.
 - `-C link-arg=-lzstd` — Adds `-lzstd` to the final link. Nothing in `bindgen` calls zstd, and the
-  tree's `LDFLAGS` link with `--as-needed`, which drops a library no object uses: the installed
-  binary's `NEEDED` entries are `libgcc_s.so.1` and `libc.so` alone.
+  tree's `LDFLAGS` link with `--as-needed`, which drops a library no object uses, so the switch
+  changes nothing in the result: the installed binary's `NEEDED` entries are `libgcc_s.so.1` and
+  `libc.so` alone.
 - `-C target-feature=-crt-static` — Links against musl dynamically. Rust's musl target links
   statically by default, and a static program cannot load `libclang.so` at run time; see
   [rust](../../../../docs/kdos/05-developer/writing-ports.md#rust).

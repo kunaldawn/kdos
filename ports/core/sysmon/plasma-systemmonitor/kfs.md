@@ -25,20 +25,31 @@ helper. Meta+Esc opens it: the install puts a copy of the desktop entry under
 The Applications page, and the Applications table on the Overview page, group processes by the
 cgroup each application was started in, through [libksysguard](#port-libksysguard)'s application
 model, whose KDOS patches root it at the login's cgroup and count a box's container processes with
-its scope, so each running box is one application. The distribution defaults set `pageOrder` in
-`systemmonitorrc` under `/usr/share/kdos/xdg` to `overview.page`, `kdos.page`,
-`applications.page`, `history.page` and `processes.page`; `pageOrder` only sorts, and a page left
-out of it is still shown, after the listed ones. The file is `systemmonitorrc`, the name the
-program's `.kcfg` gives, and it is read through `XDG_CONFIG_DIRS`, so a person's own
-`~/.config/systemmonitorrc` overrides it.
+its scope, so each running box is one application.
+
+The KDOS defaults for the sidebar are in `/usr/share/kdos/xdg/systemmonitorrc`:
+
+- `startPage=kdos-overview.page` — the window opens on KDOS's Overview, from
+  [ksystemstats-kdos](#port-ksystemstats-kdos), whose sensors exist on every machine.
+- `pageOrder` — `kdos-overview.page`, `kdos.page` (each box's use, energy and the two A/B slots),
+  `applications.page`, `history.page`, `processes.page`, `overview.page`. `pageOrder` only sorts;
+  a page left out of it is still shown, after the listed ones.
+- `hiddenPages=overview.page` — takes upstream's Overview off the sidebar. It asks for per-disk
+  and GPU sensors that the live medium, a virtual machine or an unreadable graphics card lack, and
+  there it opens under a "missing some sensors" banner.
+
+The file is `systemmonitorrc`, the name the program's `.kcfg` gives, and it is read through
+`XDG_CONFIG_DIRS`, so a person's own `~/.config/systemmonitorrc` overrides it.
 
 The "Get New Pages…", "Get New Presets…" and "Get New Display Styles…" actions are KNewStuff
 downloads (`plasma-systemmonitor.knsrc`, `systemmonitor-presets.knsrc` and
 `systemmonitor-faces.knsrc`). KDOS turns KNewStuff off with `ghns=false` under
 `[KDE Action Restrictions]` in `/usr/share/kdos/xdg/kdeglobals`; KNewStuff's QML action is then
-disabled and hidden. The File menu's "Get New Pages…" calls the action directly and the sidebar's
-context menu shows it greyed out, so `kiosk-get-new.patch` gives both the kiosk check's visibility.
-The menus then offer none of them and nothing is downloaded.
+disabled and hidden. Two entries that open it do not follow that action: the File menu's
+"Get New Pages…" calls the download dialog directly and stays visible, doing nothing when
+clicked, and the sidebar's context menu shows the action greyed out. `kiosk-get-new.patch` makes
+both entries take the visibility KNewStuff's own kiosk check gives, and collapses the hidden
+context-menu row to no height. The menus then offer none of the downloads and nothing is fetched.
 
 [ksystemstats](#port-ksystemstats) is in `depends` for run time; the configure only looks for its
 program and reports it missing in a build root without it. The session bus starts it on the first

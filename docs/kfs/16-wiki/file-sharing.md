@@ -1,16 +1,18 @@
 # File sharing
 
-This page covers reaching files on other machines and serving files to them: mounting a Windows
-([SMB]{.idx term="Samba"}) share as an ordinary user, mounting and exporting [NFS]{.idx}, running a Samba server, keeping
-folders in step with Syncthing, and sending a single file with `kdos share`. Finding the machines
+This page is for anyone who wants to reach files on other machines, or share files with them. It
+covers opening a Windows ([SMB]{.idx term="Samba"}) share as an ordinary user, mounting and
+exporting [NFS]{.idx} (the Unix network file system), running a Samba server, keeping folders in
+step with Syncthing, and sending a single file with `kdos share`. Finding the machines
 on the network by name is on [Avahi and mDNS](avahi-and-mdns.md); the [firewall]{.idx} names each server
 needs are explained in the KDOS book's
 [Opening a service](../../kdos/02-user-guide/administration.md#opening-a-service).
 
 ## Installation
 
-Every port on this page is in the base the ISO carries except syncthing and gvfs, which
-`sudo kdos update install <port>` adds (see [Installing software](updating.md#installing-software)).
+Every port on this page is on the installation image except syncthing, gvfs and
+kdenetwork-filesharing (Dolphin's **Share** tab), which `sudo kdos update install <port>` adds (see
+[Installing software](updating.md#installing-software)).
 
 | Task | Ports | What starts it |
 |:--|:--|:--|
@@ -23,17 +25,22 @@ Every port on this page is in the base the ISO carries except syncthing and gvfs
 | Sending one file | [croc](#port-croc), [kdos-tools](#port-kdos-tools) (`kdos share`) | by hand |
 | Shares in GTK file managers | [gvfs](#port-gvfs) | the session bus, on first use |
 
-`72_nfsd`, `63_gssd` and `83_samba` are written by their ports' `build.sh` and exist only while
-the port is installed. None of the three servers is in the installer's list of service choices,
-so they behave the same on the live medium and on an installed system. Each skips itself at boot,
-with a `[SKIP]` line, while it has nothing to serve: `83_samba` until some account can share, the
-other two until their configuration file exists. The lines are in `/run/kdos-init.nfsd.log`
-and `/run/kdos-init.gssd.log`: `[SKIP] nfsd: no share in /etc/exports` and
-`[SKIP] gssd: no /etc/krb5.keytab`. `service status nfsd` names the daemon it
-watches, `nfsv4.exportd`. What differs is where the configuration lives. On the live medium
-`/etc` is in memory and is lost at power-off unless a persistence store exists
-([`kdos persist`](../../kdos/04-programs/kdos-command.md#kdos-persist)); on an installed system it
-is on the root filesystem.
+The three server scripts, `72_nfsd`, `63_gssd` and `83_samba`, are installed by their ports and
+exist only while the port is installed. None of them is among the installer's service choices.
+Each one skips itself at boot, with a `[SKIP]` line, while it has nothing to serve:
+
+| Script | Starts once | Its line while skipped |
+|---|---|---|
+| `83_samba` | some account can share (see below) | `[SKIP] samba: no account shares folders`, in `/run/kdos-init.samba.log` |
+| `72_nfsd` | `/etc/exports` names a share | `[SKIP] nfsd: no share in /etc/exports`, in `/run/kdos-init.nfsd.log` |
+| `63_gssd` | `/etc/krb5.keytab` exists | `[SKIP] gssd: no /etc/krb5.keytab`, in `/run/kdos-init.gssd.log` |
+
+`service status nfsd` names the daemon it watches, `nfsv4.exportd`.
+
+The servers behave the same on the live medium and on an installed system; what differs is where
+the configuration lives. On the live medium `/etc` is in memory and is lost at power-off unless a
+persistence store exists ([`kdos persist`](../../kdos/04-programs/kdos-command.md#kdos-persist)); on
+an installed system it is on the root filesystem.
 
 ## Configuration
 
@@ -52,27 +59,38 @@ Dolphin's **Share** tab, from `fs/etc/samba/smb.conf`:
 <!-- kfs:include fs/etc/samba/smb.conf -->
 
 The samba port's service script starts [`smbd`]{.idx} alone: no `nmbd` and no `winbindd`. With a
-non-empty `smb.conf` it makes the usershare directory at every boot, root's, group `sambashare`,
-mode 1770, which a package cannot carry, and then starts `smbd` only if some account can share:
-the `sambashare` group has a member in `/etc/group`, or something is already there to serve, a
-regular file in that directory, not a symbolic link, which `smbd` would refuse, whose name does
-not begin with `:` (`net usershare` writes each share through a `:tmp` file it renames), or a
-section of `smb.conf` other than `[global]`. Otherwise it prints
-`[SKIP] samba: no account shares folders`, and nothing listens on the SMB ports:
+non-empty `smb.conf`, it makes the usershare directory at every boot (owned by root, group
+`sambashare`, mode 1770, which a package cannot carry), and then starts `smbd` only if one of these
+holds:
+
+- the `sambashare` group has a member in `/etc/group`;
+- a share is already waiting in that directory: a regular file, not a symbolic link (which `smbd`
+  would refuse), whose name does not begin with `:` (`net usershare` writes each share through a
+  `:tmp` file it renames);
+- `smb.conf` has a section other than `[global]`.
+
+Otherwise it prints `[SKIP] samba: no account shares folders`, and nothing listens on the SMB
+ports:
 
 <!-- kfs:include ports/core/servers/samba/build.sh lines=64-107 pin=175ae4664f83 -->
 
 `smbd` has to be running before the first share can be made. `net usershare add` turns every
-name in a share's ACL, Dolphin's `Everyone` among them, into a SID by asking the local `smbd`, and
-with `smbd` down it fails with "cannot convert name … to a SID" and writes no share. An account
-the Share tab has just added to `sambashare` is a member from its next login, which can come
-before the next boot, so [kded-kdos](#port-kded-kdos), loading in a session that can write into
-the usershare directory, calls `StartFileSharing` on [kdos-powerd](#port-kdos-powerd)'s
-`io.kdos.Power1` once. The daemon asks polkit (`io.kdos.filesharing.start`, granted to the person
-at the machine with no prompt) and runs `/etc/init.d/83_samba.sh start`, which makes the same test
-again and starts nothing when `smbd` already runs; it refuses while
-`/etc/service.disabled/samba` exists. Leaving the group or removing the last share leaves `smbd`
-running, serving nothing, until the next boot, which then does not start it.
+name in a share's access list, Dolphin's `Everyone` among them, into a Windows security id (SID)
+by asking the local `smbd`; with `smbd` down it fails with "cannot convert name … to a SID" and
+writes no share.
+
+An account the Share tab has just added to `sambashare` is a member from its next login, which can
+come before the next boot. So that the server is running for it:
+
+1. [kded-kdos](#port-kded-kdos), loading in a session that can write into the usershare directory,
+   calls `StartFileSharing` once on [kdos-powerd](#port-kdos-powerd)'s `io.kdos.Power1` interface.
+2. The daemon asks polkit for `io.kdos.filesharing.start`, which is granted with no prompt to the
+   person at the machine.
+3. It runs `/etc/init.d/83_samba.sh start`, which makes the same test again and starts nothing
+   when `smbd` already runs. It refuses while `/etc/service.disabled/samba` exists.
+
+Leaving the group or removing the last share leaves `smbd` running, serving nothing, until the next
+boot, which then does not start it.
 
 The configure options set where Samba keeps its files: the configuration under [`/etc/samba`]{.idx}, the
 lock files under `/var/lib/samba/lock`, the password database under `/var/lib/samba/private` and
@@ -81,18 +99,18 @@ the logs under [`/var/log/samba`]{.idx}:
 <!-- kfs:include ports/core/servers/samba/build.sh lines=16-25 pin=0e692c40a402 -->
 
 The lock directory is not Samba's default `/var/lock/samba`, which is in the world-writable
-`/run/lock`: any Samba client run before `smbd`, `net usershare` among them, makes it there as its
-user, and `smbd` then refuses the `msg.lock` directory inside, which is not root's, and exits at
-every start. `/var/lib/samba/lock` is the package's, root's and mode 0755, so a client makes
-nothing in it and still works.
+`/run/lock`. There, any Samba client run before `smbd`, `net usershare` among them, would make the
+directory as its own user, and `smbd` would then refuse the `msg.lock` directory inside, which is
+not root's, and exit at every start. `/var/lib/samba/lock` belongs to the package, owned by root
+with mode 0755, so a client makes nothing in it and still works.
 
 `smbd` creates neither `/var/log/samba` nor `/var/cache/samba`. Both exist on the live medium and
 on an installed system, because the package claims them and the image carries every directory a
 package claims under `/var/log` and `/var/cache`, empty ([110_iso](../15-image/110-iso.md)). The
 service script also creates both before each start, so emptying `/var/log` does not cost the
-server its log. Without them, `testparm` reports `ERROR: cache directory /var/cache/samba does
-not exist`, and the server's log lines go only to the supervisor's `/run/kdos-svc.samba.log`,
-among them *Unable to open new log file '/var/log/samba/log.smbd'*.
+server its log. If they are missing, `testparm` reports `ERROR: cache directory /var/cache/samba
+does not exist`, and the server's log lines go only to the supervisor's
+`/run/kdos-svc.samba.log`, among them *Unable to open new log file '/var/log/samba/log.smbd'*.
 
 ### /etc/exports and the NFS scripts
 
@@ -167,8 +185,9 @@ both until it is undone.
    `mount.nfs4` returns once the mount is made, and `sudo umount /mnt/share` undoes it. `/etc/mtab` is a
    link to the kernel's own list, `/proc/self/mounts`, so the helper keeps no table of its own.
 
-2. An NFSv3 server needs `-o nolock` on the client, which keeps locks on this machine (not tried
-   against an NFSv3 server; this machine's own server speaks NFSv4 only):
+2. An NFSv3 server needs `-o nolock` on the client, which keeps file locks on this machine. This
+   has not been tested against an NFSv3 server, because this machine's own server speaks NFSv4
+   only:
 
    ```bash
    sudo mount -t nfs -o vers=3,nolock fileserver:/srv/share /mnt/share
@@ -185,12 +204,16 @@ both until it is undone.
    account might mount, only an NFS one works this way: util-linux's `mount` is not setuid, but
    it hands the line to `mount.nfs`, which is setuid root and checks the `user` option itself (see
    [setuid binaries](../../kdos/03-architecture/security-model.md#setuid-binaries) and
-   [Adding a disk to fstab](filesystems-and-fstab.md#adding-a-disk-to-fstab)). Unmounting still
-   takes `sudo umount /mnt/share`: an ordinary account may unmount only a mount recorded as its
-   own, and nothing records it, because `/etc/mtab` is the kernel's list and keeps no owner.
-   Neither half has been tried on a booted image.
+   [Adding a disk to fstab](filesystems-and-fstab.md#adding-a-disk-to-fstab)).
+
+   Unmounting still takes `sudo umount /mnt/share`: an ordinary account may unmount only a mount
+   recorded as its own, and nothing records it, because `/etc/mtab` is the kernel's list and keeps
+   no owner. Neither the mount nor the unmount has been tested on a booted image.
 
 ### Serving a folder over SMB
+
+Dolphin's **Share** tab comes from kdenetwork-filesharing, which is not on the image: install it
+first with `sudo kdos update install kdenetwork-filesharing`.
 
 1. In Dolphin, right-click the folder → **Properties** → **Share**.
 2. Tick **Share with SMB**. The first time, the tab says you are not in `sambashare`: **Make Me a
@@ -214,10 +237,10 @@ both until it is undone.
    or turn on **smb** on System Settings → **Firewall**. `smb` opens TCP 445 only.
 
 From a terminal, a member of `sambashare` makes the same share with
-`net usershare add <name> <path> "<comment>" <acl> guest_ok=n` while `smbd` runs, and a share
-defined in `smb.conf` below `[global]` is served too; `sudo service start samba` starts `smbd`
-when nothing else has. `testparm -s` checks
-the file, and `smbclient -L localhost -U <you>` lists what is served.
+`net usershare add <name> <path> "<comment>" <acl> guest_ok=n` while `smbd` runs. A share defined
+in `smb.conf` below `[global]` is served too. `sudo service start samba` starts `smbd` when nothing
+else has, `testparm -s` checks the file, and `smbclient -L localhost -U <you>` lists what is
+served.
 
 On the live medium, the shares, the group membership and the Samba password under
 `/var/lib/samba/private` are all held in memory and are gone at the next reboot, unless the medium
@@ -244,11 +267,11 @@ has a persistence store ([Live persistence](live-persistence.md)).
    `nfs` opens TCP 2049. The server speaks NFSv4 only, so no portmapper port is needed;
    `cat /proc/fs/nfsd/versions` prints `-3 +4 +4.1 +4.2` while it runs.
 
-On the live medium the root filesystem is an overlay, which the kernel's NFS server cannot
-export, and an NFSv4 client reaches every export through it: a mount of any export below `/`
-fails with *mount.nfs4: mounting <server>:/srv/share failed, reason given by server: No such file
-or directory*, whatever filesystem the export is on. An export of a filesystem of its own, such as
-a mounted disk, made the server's root with `fsid=0`, is mounted as `<server>:/`:
+On the live medium the root filesystem is an overlay, which the kernel's NFS server cannot export,
+and an NFSv4 client reaches every export through the root. A mount of any export below `/` fails
+with *mount.nfs4: mounting <server>:/srv/share failed, reason given by server: No such file or
+directory*, whatever filesystem the export is on. Instead, export a filesystem of its own, such as
+a mounted disk, as the server's root with `fsid=0`, and mount it as `<server>:/`:
 
 ```bash
 sudo mkdir -p /srv/nfs
@@ -260,7 +283,7 @@ sudo service start nfsd
 and on the client, `sudo mount -t nfs4 <server>:/ /mnt/share`. Mounted from this machine itself,
 such an export is writable by the account that owns its top directory.
 
-An export below `/` on an installed system, whose root is a real filesystem, has not been tried.
+An export below `/` on an installed system, whose root is a real filesystem, has not been tested.
 
 ### Syncing a folder with Syncthing
 
@@ -293,9 +316,8 @@ An export below `/` on an installed system, whose root is a real filesystem, has
    croc <code>
    ```
 
-**Send with a Code Word** in a file's context menu in Dolphin runs the same command, which then opens a terminal
-of its own. Every
-option is in [kdos share](../../kdos/04-programs/kdos-command.md#kdos-share).
+**Send with a Code Word** in a file's context menu in Dolphin runs the same command in a terminal
+of its own. Every option is in [kdos share](../../kdos/04-programs/kdos-command.md#kdos-share).
 
 ## Tips
 
@@ -323,15 +345,17 @@ its name or address instead. Check that Avahi runs (`service status avahi`).
 cat /run/kdos-init.samba.log
 ```
 
-`[SKIP] samba: no account shares folders` is the normal line on a machine where nobody is in
-`sambashare` and nothing is shared: `smbd` starts at the next login of the first member. `[SKIP] samba: no /etc/samba/smb.conf` means the file was removed or emptied.
+- `[SKIP] samba: no account shares folders` is the normal line on a machine where nobody is in
+  `sambashare` and nothing is shared: `smbd` starts at the next login of the first member.
+- `[SKIP] samba: no /etc/samba/smb.conf` means the file was removed or emptied.
+
 The file holds the boot's output only; a later `sudo service start samba` prints on the terminal.
-A member's login that did not start `smbd` is in that session's log:
+
+If a member's login did not start `smbd`, look in that session's log:
 `grep io.kdos.kded ~/.local/share/sddm/wayland-session.log` shows whether the module asked (it
-does not in a session that is not yet in `sambashare`) and what `kdos-powerd` answered, and a
-refusal raises a *Folder sharing unavailable* notification. Otherwise run
-`testparm -s`, and read the supervisor's log, `/run/kdos-svc.samba.log`, and
-`/var/log/samba/log.smbd`.
+does not in a session that is not yet in `sambashare`) and what `kdos-powerd` answered. A refusal
+also raises a *Folder sharing unavailable* notification. Otherwise run `testparm -s`, and read the
+supervisor's log, `/run/kdos-svc.samba.log`, and `/var/log/samba/log.smbd`.
 
 **The Share tab says sharing is not set up, or a share is refused.** The usershare directory must
 be root's, group `sambashare`, mode 1770: `ls -ld /var/lib/samba/usershares`. `sudo service restart

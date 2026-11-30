@@ -1,10 +1,13 @@
 ## About
-`kdos-pack` builds, inspects, signs, indexes and diffs packs, the filesystem images, signed or
-unsigned, that the import lane installs applications from. It is installed on every machine, at
-`/usr/bin/kdos-pack`, because `kdos-appbox` runs it on the machine itself: `kdos-box freeze` captures a working box's
-writable layer as a pack, and exporting a set of applications packs each one and indexes the
-result. The
-[kdos-tools](#port-kdos-tools) port depends on it. Its commands are in
+
+`kdos-pack` builds, inspects, signs, indexes and diffs packs: the filesystem images, signed or
+unsigned, that the import [lane](../../../docs/kdos/06-reference/glossary.md#lane) installs
+applications from.
+
+It is installed on every machine, at `/usr/bin/kdos-pack`, because `kdos-appbox` runs it on the
+machine itself: `kdos-box freeze` captures a working box's writable layer as a pack, and exporting a
+set of applications packs each one and indexes the result. The [kdos-tools](#port-kdos-tools) port
+depends on it. Its commands are in
 [Building a pack](../../../docs/kdos/03-architecture/packs-and-boxes.md#building-a-pack)
 and the format it writes in
 [A pack is an image with parts appended](../../../docs/kdos/03-architecture/packs-and-boxes.md#a-pack-is-an-image-with-parts-appended).
@@ -33,7 +36,7 @@ the port depends on them, not anything it links.
 ## Notes
 A pack built twice from the same tree must be the same bytes, or a delta between two releases
 means nothing and a second builder cannot be checked against the first. `main.c` passes
-`mkfs.erofs` a set time (`SOURCE_DATE_EPOCH`), set owners, a 4096-byte block size and a UUID
+`mkfs.erofs` a set time (`SOURCE_DATE_EPOCH`), set owners (uid and gid 1000), a 4096-byte block size and a UUID
 derived from the pack's id, and each of those is a source of drift if it is removed; see
 [Reproducibility](../../../docs/kdos/03-architecture/packs-and-boxes.md#reproducibility).
 

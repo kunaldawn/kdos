@@ -6,8 +6,9 @@ spending the battery, kill a runaway program before the desktop freezes, mount a
 set the machine's name, clock and keyboard, and install a system update into the other root slot.
 Everything else a desktop asks of root, such as suspending, logging in or mounting a USB stick,
 belongs to programs KDOS ports from upstream: elogind, polkit, udisks2 and the rest. This chapter
-describes KDOS's six, together with the per-box Wayland socket `kdos-boxsock`, which sits close to
-privilege without being a root daemon, the other services `ksvc` runs beside them, and the two
+describes KDOS's six; `kdos-mdnsd`, which answers `.local` names and binds its socket as root but
+then runs as `nobody`; the per-box Wayland socket `kdos-boxsock`, which sits close to privilege
+without being a root daemon; the other services `ksvc` runs beside them, and the two
 login-record services, `utmpd` and `wtmpd`.
 
 It is written for two readers:
@@ -422,18 +423,18 @@ not show.
 | `ipp` | TCP 631 | Sharing a printer with other computers | CUPS |
 | `smb` | TCP 445 | Sharing files with Windows and other computers (SMB) | `83_samba.sh` |
 | `kiwix` | TCP 8080 | Offline content served by Kiwix | `kiwix-serve`, on its default port |
-| `mqtt` | TCP 1883, 8883 | An MQTT broker for devices on the network (Mosquitto) | `73_mosquitto` |
-| `xmpp` | TCP 5222 | A chat server for XMPP clients (Prosody) | `74_prosody` |
-| `nfs` | TCP 2049 | Sharing files with other computers over NFS | `72_nfsd` (NFSv4) |
-| `babel` | UDP 6696 | Mesh routing with Babel | `31_babeld` |
-| `nut` | TCP 3493 | Telling other computers how the UPS is doing (NUT) | `56_nut` |
-| `snmp` | UDP 161 | Answering SNMP queries about this computer | `71_snmpd` |
-| `mumble` | TCP 64738, UDP 64738 | A Mumble voice chat server | `75_mumble-server` |
-| `caldav` | TCP 5232 | Shared calendars and contacts (Radicale) | `77_radicale` |
-| `mail` | TCP 25, 143, 465, 587, 993 | A mail server for the network (Maddy) | `78_maddy` |
-| `irc` | TCP 6667, 6697 | An IRC chat server | `79_ngircd` |
-| `dlna` | TCP 8200, UDP 1900 | Sharing media with TVs and players (DLNA) | `84_minidlna` |
-| `tryton` | TCP 8000 | GNU Health for Tryton clients | `85_gnuhealth` |
+| `mqtt` | TCP 1883, 8883 | An MQTT broker for devices on the network (Mosquitto) | `73_mosquitto.sh` |
+| `xmpp` | TCP 5222 | A chat server for XMPP clients (Prosody) | `74_prosody.sh` |
+| `nfs` | TCP 2049 | Sharing files with other computers over NFS | `72_nfsd.sh` (NFSv4) |
+| `babel` | UDP 6696 | Mesh routing with Babel | `31_babeld.sh` |
+| `nut` | TCP 3493 | Telling other computers how the UPS is doing (NUT) | `56_nut.sh` |
+| `snmp` | UDP 161 | Answering SNMP queries about this computer | `71_snmpd.sh` |
+| `mumble` | TCP 64738, UDP 64738 | A Mumble voice chat server | `75_mumble-server.sh` |
+| `caldav` | TCP 5232 | Shared calendars and contacts (Radicale) | `77_radicale.sh` |
+| `mail` | TCP 25, 143, 465, 587, 993 | A mail server for the network (Maddy) | `78_maddy.sh` |
+| `irc` | TCP 6667, 6697 | An IRC chat server | `79_ngircd.sh` |
+| `dlna` | TCP 8200, UDP 1900 | Sharing media with TVs and players (DLNA) | `84_minidlna.sh` |
+| `tryton` | TCP 8000 | GNU Health for Tryton clients | `85_gnuhealth.sh` |
 | `caddy` | TCP 8443 | The Caddy web server's HTTPS site | Caddy, the listener of the shipped `/etc/caddy/Caddyfile` |
 | `mosh` | UDP 60000–61000 | Mosh sessions to this computer (needs SSH too) | `mosh-server`, after an SSH login, so `ssh` must be on as well |
 | `syncthing` | TCP 22000, UDP 22000, UDP 21027 | Syncing folders with Syncthing | Syncthing: sync, and local discovery |
@@ -658,19 +659,22 @@ modest machine.
   loop would itself compete for processor time with the stall it is trying to notice.
 - A stall kills only when memory is short. When the trigger fires the daemon reads
   `/proc/meminfo` and kills nothing unless `MemAvailable` is at most 10% of `MemTotal`, or at most
-  25% with swap exhausted. A single
-  busy process stalls every task that wants to run when it waits on reclaim itself: a copy
-  streaming gigabytes through the page cache, such as the installer's `rsync`, fires the trigger
-  with most of memory available and nothing else asking for any, and killing it would free
-  nothing anyone was short of. A process pushing the working set out is the case that also takes
-  `MemAvailable` down. With `SwapFree` at most 2% of a non-zero `SwapTotal` the line is 25%
-  instead. Once the zram swap is full no anonymous page can leave memory, reclaim drops the live
-  system's own program files and reads them straight back from the squashfs, and `MemAvailable`,
-  which counts those files as reclaimable, stays near a fifth of `MemTotal` while every task
-  stalls. The line is raised, not dropped: pages swapped out once stay in zram after memory frees
-  up, and a copy on a machine whose swap filled earlier, with most of memory available, is still
-  the busy-process case. A machine with no swap keeps the 10% line alone. A
-  `/proc/meminfo` that cannot be read leaves the stall as the only test.
+  25% when swap is exhausted (`SwapFree` at most 2% of a non-zero `SwapTotal`). A machine with no
+  swap keeps the 10% line alone, and a `/proc/meminfo` that cannot be read leaves the stall as the
+  only test.
+
+  The stall alone is not enough because a single busy process stalls every task that wants to run
+  while it waits on reclaim itself. A copy streaming gigabytes through the page cache, such as the
+  installer's `rsync`, fires the trigger with most of memory available and nothing else asking for
+  any; killing it would free nothing anyone was short of. A process pushing the working set out is
+  the case that also takes `MemAvailable` down.
+
+  The line rises to 25% once swap is full because the 10% line is then never reached. No anonymous
+  page can leave memory, reclaim drops the live system's own program files and reads them straight
+  back from the squashfs, and `MemAvailable`, which counts those files as reclaimable, stays near a
+  fifth of `MemTotal` while every task stalls. The line is raised rather than dropped: pages swapped
+  out once stay in zram after memory frees up, so a copy on a machine whose swap filled earlier,
+  with most of memory available, is still the busy-process case.
 - A process can be protected by its `oom_score_adj`. A process whose
   `/proc/<pid>/oom_score_adj` is -500 or lower is never a victim; -1000 is the kernel's "never
   kill" and -500 is the threshold other user-space killers honour. Only root can lower the value,
@@ -750,10 +754,10 @@ processes have been killed since boot.
 
 `kdos-oomd --fixture <dir>` reads a recorded `/proc` tree, prints the process it would kill as
 `would kill <name> … (pid <pid>, <size> kB)` with the recorded pressure, and signals nobody. It
-exits 0 when there is a candidate and 1 (printing `no candidate`) when there is none. A tree with a
-`meminfo` whose `MemAvailable` is above 10% of `MemTotal` with swap absent or more than 2% free,
-or above 25% with swap exhausted, prints `no kill: <avail> of <total> kB available` and exits 1, the answer the daemon gives a trigger
-there; a tree without one is judged on the stall alone.
+exits 0 when there is a candidate and 1 (printing `no candidate`) when there is none. A tree whose
+`meminfo` does not show memory short, by the rule in [How it decides](#how-it-decides), prints
+`no kill: <avail> of <total> kB available` and exits 1, the answer the daemon gives a trigger
+there; a tree without a `meminfo` is judged on the stall alone.
 
 `kdos-oomd --protected` prints the protected names one a line, the prefix rule last, which is what
 the check that holds each name to 15 bytes reads. `kdos-oomd --explain <user>` prints whether that
@@ -929,20 +933,28 @@ in [Packs and boxes](../03-architecture/packs-and-boxes.md).
 
 ## kdos-settingsd
 
-The machine's name, clock, time zone, locale and keyboards, on the system bus. KDE changes these
-by calling three interfaces systemd defined, `org.freedesktop.hostname1`,
-`org.freedesktop.timedate1` and `org.freedesktop.locale1`, rather than by writing files. The Date &
-Time page of System Settings saves through timedate1 and nothing else; plasma-setup uses all three
-on an OEM first boot; the login screen's compositor runs `kwin_wayland --locale1` and takes its
-keyboard layout from locale1, following it when it changes; startplasma puts locale1's layout
-into each session's environment (`XKB_DEFAULT_*`), and KWin uses it only when the account's
-`kxkbrc` cascade names no layout. The system `/etc/xdg/kxkbrc` is written by the installer and
-rewritten by this daemon on every locale1 layout change, so a change through locale1, plasma-setup's
-on an OEM first boot included, reaches the login screen, the session and the lock screen of every
-account with no `~/.config/kxkbrc`; an account whose own `kxkbrc` names a layout keeps it; System Monitor's OS sensors read hostname1. KDOS has no systemd, so this daemon
-answers for them, with every method and property systemd's three interfaces have except
-hostname1's `Describe`, which nothing on the system calls. It is C on `basu` and `libkbase` and
-links no glib and no Qt. What a person sees of it, page by page, is in
+The machine's name, clock, time zone, locale and keyboards, on the system bus. KDE does not write
+these settings to files itself. It calls three interfaces that systemd defined,
+`org.freedesktop.hostname1`, `org.freedesktop.timedate1` and `org.freedesktop.locale1`. KDOS has
+no systemd, so this daemon answers for them, with every method and property of the three interfaces
+except hostname1's `Describe`, which nothing on the system calls. It is C on `basu` and `libkbase`
+and links no glib and no Qt.
+
+Its callers are:
+
+- System Settings' Date & Time page, which saves through timedate1 and nothing else.
+- plasma-setup, which uses all three on an OEM first boot.
+- The login screen's compositor, which runs `kwin_wayland --locale1`, takes its keyboard layout
+  from locale1 and follows it when it changes.
+- startplasma, which puts locale1's layout into each session's environment (`XKB_DEFAULT_*`). KWin
+  uses that only when the account's `kxkbrc` cascade names no layout.
+- System Monitor's OS sensors, which read hostname1.
+
+The system-wide `/etc/xdg/kxkbrc` is written by the installer and rewritten by this daemon on every
+locale1 layout change. A layout changed through locale1, plasma-setup's on an OEM first boot
+included, therefore reaches the login screen, the session and the lock screen of every account
+that has no `~/.config/kxkbrc` of its own. An account whose own `kxkbrc` names a layout keeps it.
+What a person sees of the daemon, page by page, is in
 [KDOS's settings pages](kdos-settings.md#kdos-settingsd).
 
 ### Where each setting is kept
@@ -1044,10 +1056,12 @@ action ids, because plasma-setup's rule and the Date & Time page name them:
 
 `set-time` implies `set-timezone` and `set-ntp`. The Date & Time page authorises `set-time` before
 it saves anything, whatever changed, so every Apply there asks for an administrator's password,
-which then covers its three calls; the zone and network time pass with no password only from a
-caller that asks for them alone, such as `kdos timezone` or plasma-setup. The last two guard the values that identify the machine, which the kernel makes
-root's alone. An interactive question may stay open for five minutes, after which the call is
-refused; no answer from polkit is a refusal.
+which then covers its three calls. The zone and network time pass with no password only from a
+caller that asks for them alone, such as `kdos timezone` or plasma-setup. The last two rows guard
+the values that identify the machine, which the kernel lets only root read.
+
+An interactive question may stay open for five minutes, after which the call is refused; no answer
+from polkit is a refusal.
 
 The programs it runs, `service`, `loadkeys` and `iw`, are argument vectors found through `PATH` and
 skipped when missing, because every argument they are given came over a bus.
@@ -1062,7 +1076,8 @@ another process owns one of them. A kernel left with no hostname, which is what
 
 `KDOS_SETTINGSD_ETC`, `KDOS_SETTINGSD_SHARE` and `KDOS_SETTINGSD_SYS` replace `/etc`, `/usr/share`
 and `/sys`, and the first also keeps the daemon off the machine it runs on: with it set the
-kernel's hostname, the clock and the hardware clock are left alone. `testing/selftest.sh` drives
+kernel's hostname, the clock and the hardware clock are left alone, and the ESP's keymap copy is
+written only when `KDOS_SETTINGSD_ESP` names a scratch ESP directory. `testing/selftest.sh` drives
 every method that way, over a private bus, against a polkit stand-in in
 `testing/fixtures/settingsd/`.
 
@@ -1072,7 +1087,7 @@ The bus face of a KDOS system update. Discover's stock SystemdSysupdate backend 
 an operating-system update, and this daemon serves `org.freedesktop.sysupdate1` the way Discover
 6.8.2 calls it, so Discover drives a KDOS update with no patch. It does no update work itself:
 every check, download, install and boot decision is a run of `kdos update` or `kdos-bootctl`,
-executed with an argument vector, and the daemon waits for them without blocking the bus. It also
+executed with an argument vector, both found through the daemon's `PATH`, and the daemon waits for them without blocking the bus. It also
 serves `io.kdos.Slots1` for the System Versions page and the update notifier, and it is the root
 half of the boot confirmation that keeps a new slot. What an update is, where it comes from and how
 the slots are chosen are in [Updating a machine](../03-architecture/packaging.md#updating-a-machine)
@@ -1097,13 +1112,12 @@ drives it is in [Discover](discover.md#system-updates).
 | `Manager.JobRemoved` | Sent once, when a job this daemon replied with ends |
 
 **Acquire answers only after `kdos update` has said `verified` or `refused`.** Discover shows a
-failed call's message under the details of its "Update Issue" sheet, leaving nothing pending
-(the `discover` port's `sysupdate-errors.patch` offers a restart only after `Install` succeeds),
-and a failed job as nothing but "failed", so everything that can
-refuse an update (a release index, binhost index or image manifest no trusted key signed, a file
-the release index does not name, a package the binhost does not cover, a slot that cannot be
-mounted) is learned before the reply, and only an update that can go
-ahead becomes a job. `JobRemoved` is sent only for a job this daemon replied with, because Discover
+failed call's message in the details of its "Update Issue" sheet, leaving nothing pending (the
+`discover` port's `sysupdate-errors.patch` offers a restart only after `Install` succeeds), but
+shows a failed job as nothing more than "failed". So everything that can refuse an update is
+learned before the reply: a release index, binhost index or image manifest that no trusted key
+signed, a file the release index does not name, a package the binhost does not cover, a slot that
+cannot be mounted. Only an update that can go ahead becomes a job. `JobRemoved` is sent only for a job this daemon replied with, because Discover
 ends whatever transaction it is waiting on at the first one it sees.
 
 `Acquire` and `Install` take `""`, the offered version, which is what Discover sends, or that
@@ -1129,44 +1143,57 @@ while that fetch runs, so the reply never says to try again: on a single-root in
 nothing installed there survives a restart and that KDOS is to be installed. The AppStream file
 names the live medium as the live session.
 
-**The update document belongs to the root that wrote it.** On a machine with slots `CheckNew`
-reads `/var/lib/kdos/update.json` and, at most once an hour (`--refresh-after`, judged by the
-`fetch` line of `/var/lib/kdos/update.state`, whose `no-network` code counts as no fetch so the next `CheckNew` after connecting tries again at once; a `fetch-failed` keeps its time), runs `kdos update check --fetch` to fetch the signed tree and release index, and through that index the
-binhost index and slot image manifest, so what it offers is only what the index named. The
-document is in each
-slot, so the first boot of a slot, or the boot a rollback returns to, finds one written before
-that root was what it is now; a document whose `installed` is not the running version offers
-nothing, and the daemon rewrites it at start with `kdos update check --out`, which downloads
-nothing. The daemon watches `/var/lib/kdos` and regenerates the AppStream file whenever the
-document changes, so a check typed at a shell reaches Discover too.
+**The update document belongs to the root that wrote it.** On a machine with slots, `CheckNew`
+reads `/var/lib/kdos/update.json`. At most once an hour (`--refresh-after`) it also runs
+`kdos update check --fetch`, which fetches the signed tree and release index and, through that
+index, the binhost index and the slot image manifest, so what it offers is only what the index
+named. The hour is judged by the `fetch` line of `/var/lib/kdos/update.state`. A `no-network` code
+there counts as no fetch, so the next `CheckNew` after connecting tries again at once; a
+`fetch-failed` keeps its time.
 
-**The AppStream file lives on `/run`.** `/run/kdos/sysupdate/io.kdos.system.metainfo.xml` carries
-the release notes, turned from the Markdown subset `ports/RELEASE` is written in into AppStream's
-description markup (a `#` heading is a paragraph of its text, a run of `- ` items one list, and
-backticks are dropped, since Discover shows a paragraph's text as it is), and, in its text, whether the update is the signed system image or the release's
-packages (the document's `lane`), the signer's fingerprint, the packages it changes and the size
-still to fetch, and gives the offered release an artifact whose download size is that size,
-which the `discover` port's `sysupdate-size.patch` reads for the Updates list. The size reads
-"to copy" when the offered lane's origin is a directory or a `file://` URL, and "to download"
-otherwise; the origin is the document's `image` field for the image lane and its `binhost` field
-for the packages, which is where `kdos update` fetches the bytes from (update.conf's `image =` and
-`binhost =` lines, `$KDOS_UPDATE_IMAGE` and `$KDOS_UPDATE_BINHOST`, else the release's https
-defaults), and the tree's `channel` does not decide it. The component carries
-`<project_license>MIT</project_license>` beside its `CC0-1.0` metadata licence, which More Info's
-Licenses field shows through the `discover` port's `sysupdate-licenses.patch`. The copy in
+The document is kept in each slot, so the first boot of a slot, or the boot a rollback returns to,
+finds one written before that root was what it is now. A document whose `installed` is not the
+running version offers nothing, and the daemon rewrites it at start with `kdos update check --out`,
+which downloads nothing. The daemon watches `/var/lib/kdos` and regenerates the AppStream file
+whenever the document changes, so a check typed at a shell reaches Discover too.
+
+**The AppStream file lives on `/run`.** `/run/kdos/sysupdate/io.kdos.system.metainfo.xml` is what
+Discover shows for the update. It carries:
+
+- The release notes, converted from the Markdown subset `ports/RELEASE` is written in into
+  AppStream's description markup: a `#` heading becomes a paragraph of its text, a run of `- `
+  items one list, and backticks are dropped, since Discover shows a paragraph's text as it is.
+- In its text, whether the update is the signed system image or the release's packages (the
+  document's `lane`), the signer's fingerprint, the packages it changes and the size still to
+  fetch.
+- An artifact for the offered release whose download size is that size, which the `discover`
+  port's `sysupdate-size.patch` reads for the Updates list.
+- `<project_license>MIT</project_license>` beside its `CC0-1.0` metadata licence, which More
+  Info's Licenses field shows through the `discover` port's `sysupdate-licenses.patch`.
+
+The size reads "to copy" when the offered lane's origin is a directory or a `file://` URL, and "to
+download" otherwise. The origin is the document's `image` field for the image lane and its
+`binhost` field for the packages, which is where `kdos update` fetches the bytes from:
+`update.conf`'s `image =` and `binhost =` lines, `$KDOS_UPDATE_IMAGE` and `$KDOS_UPDATE_BINHOST`,
+else the release's https defaults. The tree's `channel` does not decide it. The copy in
 `/usr/share/kdos/update/` is the fallback that names the system and offers nothing.
 
 ### io.kdos.Slots1
 
-The System Versions page and `kdos-notice` read the slots through `io.kdos.Slots1`: the properties
-`Configured`, `Live` (the live medium, from `kdos-bootctl status --json`), `RunningSlot`, `ActiveSlot`, `TrySlot`, `TryAttempts`, `TryBootNext`, `Channel`,
-`InstallRoute`, `BuildDeps` and `State`, the methods `ListSlots`, `Try`, `CancelTry`, `SetChannel`,
-`SetInstallRoute` and `Bless`, and the signal `SlotsChanged`. Its contract is the page's own
-`io.kdos.Slots1.xml`. Each `ListSlots` entry's `state` is the first of `trial`, `visiting`,
-`incomplete`, `failed`, `abandoned`, `confirmed`, `installed` and `empty` that holds: `visiting`
-and `abandoned` are `kdos-bootctl status --json`'s own word for the slot (one boot of a root picked
-at the boot menu; a trial set aside there, which is not a failure), and the entry carries the
-booleans `failed`, `abandoned` and `incomplete` beside it.
+The System Versions page and `kdos-notice` read the slots through `io.kdos.Slots1`. Its contract
+is the page's own `io.kdos.Slots1.xml`:
+
+| Kind | Members |
+|---|---|
+| Properties | `Configured`, `Live` (the live medium, from `kdos-bootctl status --json`), `RunningSlot`, `ActiveSlot`, `TrySlot`, `TryAttempts`, `TryBootNext`, `Channel`, `InstallRoute`, `BuildDeps`, `State` |
+| Methods | `ListSlots`, `Try`, `CancelTry`, `SetChannel`, `SetInstallRoute`, `Bless` |
+| Signal | `SlotsChanged` |
+
+Each `ListSlots` entry's `state` is the first of `trial`, `visiting`, `incomplete`, `failed`,
+`abandoned`, `confirmed`, `installed` and `empty` that holds. `visiting` and `abandoned` are
+`kdos-bootctl status --json`'s own words for the slot: `visiting` is one boot of a root picked at
+the boot menu, and `abandoned` a trial set aside there, which is not a failure. The entry carries
+the booleans `failed`, `abandoned` and `incomplete` beside its `state`.
 
 `InstallRoute` and `BuildDeps` are the `install =` and `build-deps =` lines of
 `/etc/kdos/update.conf`, the route [`kdos update install`](kdos-command.md#install-routes-and-groups)
@@ -1177,9 +1204,9 @@ the file kept as it was, and answers `InvalidArgs` for any word but those two; `
 announces both properties.
 
 `SetChannel(s)` writes the `tree =` line of `update.conf`, or removes it for `""`. It takes an
-absolute directory, an `https://` URL or a `file:///` URL, and answers `InvalidArgs` "not an update channel: <value>" for
-anything else, `http://` among them, writing nothing: `kdos update` fetches with curl's
-`--proto =https,file`. The channel names where the tree comes from; the binhost and the image keep
+absolute directory, an `https://` URL or a `file:///` URL. Anything else, `http://` among them, is
+answered with `InvalidArgs` "not an update channel: <value>" and nothing is written, because
+`kdos update` fetches with curl's `--proto =https,file`. The channel names where the tree comes from; the binhost and the image keep
 their own lines.
 
 ### Confirming a boot
@@ -1193,18 +1220,20 @@ A slot is confirmed only when two marks exist, tested together, both root's regu
 | `graphical` | A Plasma session answered for a minute (`Bless`, which `kdos-notice --bless` calls), or the login greeter stayed up for a minute on a machine SDDM does not log in automatically |
 
 Then the daemon runs `kdos-bootctl mark-good`, once per boot, and writes `/run/kdos/bless/confirmed`
-after it succeeds. Either mark alone confirms nothing: a userland that boots and a desktop that
-crashes is the failure a trial exists to catch. The greeter counts only on a machine with no
-autologin and before any user session has existed this boot, because a greeter that came back
-after the session crashed must not confirm the slot that crashed it. On such a machine the
-greeter is the graphical check, and a desktop that fails only after a login is not caught; waiting
-for a session instead would roll a good release back whenever its one trial boot is left at the
-login screen. The way back from such a desktop is Start This Version Next Time on the other slot.
-The greeter is an
-`sddm-greeter` and a `kwin_wayland` both running as SDDM's account, `sddm`, the uid
-`/etc/passwd` gives it: the names alone are not enough, since any account can start two processes
-called that. A machine whose `inittab`
-starts no display manager has no graphical half to wait for, and the first mark is enough there.
+after it succeeds. Either mark alone confirms nothing: a system whose services all start but whose
+desktop crashes is the failure a trial exists to catch.
+
+The greeter counts only on a machine with no automatic login, and only before any user session has
+existed this boot, because a greeter that came back after the session crashed must not confirm the
+slot that crashed it. On such a machine the greeter is the graphical check, so a desktop that fails
+only after a login is not caught. Waiting for a session instead would roll a good release back
+whenever its one trial boot is left at the login screen. The way back from such a desktop is
+Start This Version Next Time on the other slot, in System Versions.
+
+The greeter is recognised as an `sddm-greeter` and a `kwin_wayland` both running as SDDM's
+account, `sddm`, by the uid `/etc/passwd` gives it. The names alone are not enough, since any
+account can start two processes called that. A machine whose `inittab` starts no display manager
+has no graphical half to wait for, and the first mark is enough there.
 
 ### Who may call it
 
@@ -1420,8 +1449,9 @@ may write to them and why every reader is built against utmps is in
 ## Adding a root daemon
 
 A new daemon should meet all of these. Where an existing one does not, the exception is stated in
-its section: `kdos-powerd` and `kdos-settingsd` find `kdos-bootctl`, `service`, `loadkeys` and `iw`
-through `PATH` (rule 8).
+its section. The standing exception is rule 8: `kdos-powerd` finds `kdos-bootctl` through `PATH`,
+`kdos-settingsd` finds `service`, `loadkeys` and `iw`, and `kdos-sysupdated` finds `kdos` and
+`kdos-bootctl`.
 
 1. It runs in the foreground and is started by an `/etc/init.d` script through `supervise`, with no
    D-Bus activation file.
@@ -1440,8 +1470,9 @@ through `PATH` (rule 8).
    `kdos-settingsd` and `kdos-sysupdated`, a way to run its rules against a scratch tree.
 8. Every program it runs is named by absolute path and executed through an argument vector, never a
    shell.
-9. It links only libraries whose every line you are willing to run as root: `libkbase`,
-   `libkcolor`, `libkproc` and `basu` today, and no toolkit.
+9. It links only libraries whose every line you are willing to run as root, and no toolkit. Today
+   that is `libkbase`, `libkcolor`, `libkproc` and `basu`, and for `kdos-packd` `libksig`,
+   `libkpkg` and `libkpack`, which verify and read packs.
 10. Its refusals are documented in this chapter, including the ones that look like limitations.
 
 Where the pieces go is fixed as well. The source and its recipe (`kpkgbuild` and `build.sh`) are

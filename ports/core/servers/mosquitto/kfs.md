@@ -42,10 +42,11 @@ service script, `73_mosquitto`, which runs the broker under the supervisor once
 
 The install writes only examples into `/etc/mosquitto`: `mosquitto.conf.example`, and
 `aclfile.example`, `pskfile.example` and `pwfile.example` for access lists, TLS pre-shared keys and
-passwords. With no configuration at all the broker listens
-on loopback alone, which `mosquitto` run by hand already covers, so the service skips itself until
-`/etc/mosquitto/mosquitto.conf` exists and is not empty. That file is what says devices on the LAN are meant to
-reach the broker: a `listener 1883` line in it, and the firewall's `mqtt` name switched on.
+passwords. With no configuration at all the broker listens on loopback alone, and for that a
+person can simply run `mosquitto` by hand, so the service skips itself until
+`/etc/mosquitto/mosquitto.conf` exists and is not empty. Writing that file is how an administrator
+says devices on the LAN are meant to reach the broker: a `listener 1883` line in it, and the
+firewall's `mqtt` name switched on.
 
 `postinstall.sh` creates the `mosquitto` group and system account (home `/var/lib/mosquitto`, no
 login shell) unless they exist. Started as root, the broker drops to that account; without it

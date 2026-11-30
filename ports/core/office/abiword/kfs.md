@@ -33,6 +33,15 @@ drawn by [goffice](#port-goffice).
 - `enchant.patch` — moves the spell checker to the Enchant 2 API: `enchant_dict_free_string_list`, `enchant_dict_add` and `enchant_dict_is_added` in place of the Enchant 1 calls `enchant_dict_free_suggestions`, `enchant_dict_add_to_personal` and `enchant_dict_is_in_session`, which Enchant 2 does not have.
 - `musl-1.2.3.patch` — writes `(char) 0` in place of `(char) NULL` in `xap_Dialog.cpp`. musl defines `NULL` as `nullptr` in C++, which cannot be cast to `char`.
 
+`clipboard-targets.patch` fixes what a copy puts on the clipboard. The RTF and text buffers that `IE_Exp::copyToBuffer` fills end in a NUL, which
+upstream hands to the clipboard as part of the data, so a terminal pastes a U+0000 and warns about
+hidden control characters; the patch drops it from those two. The ODT buffer is a zip whose last
+bytes are legitimately zero, so it is passed whole. Upstream also offers every format AbiWord can
+read, seventeen image types among them, whatever was copied, and Klipper then stores an empty
+image entry for a text copy; the patched copy empties its internal copy first and offers the
+formats that copy holds. It is to be offered upstream as a merge request to
+[World/AbiWord](https://gitlab.gnome.org/World/AbiWord).
+
 ## Notes
 
 The source is a git archive of the release tag with no generated `configure`. `autogen-common.sh`
@@ -48,15 +57,6 @@ compiler flags.
 `build.sh` replaces upstream's desktop entry with one whose `MimeType` names AbiWord's own format
 only. LibreOffice is the word processor that claims the shared office types (Word, OpenDocument,
 RTF, WordPerfect); a second claim would open them in whichever entry sorted first.
-
-`clipboard-targets.patch` fixes what a copy puts on the clipboard. The RTF and text buffers that
-`IE_Exp::copyToBuffer` fills end in a NUL, which the unpatched copy hands to the clipboard as part
-of the data, so a terminal pastes a U+0000 and warns about hidden control characters; the patch
-drops it from those two. The ODT buffer is a zip whose last bytes are legitimately zero, so it is
-passed whole. The unpatched copy also offers every format AbiWord can read, seventeen image types
-among them, whatever was copied, and Klipper stores an empty image entry for a text copy; the
-patched one empties its internal copy first and offers the formats that copy holds. The patch is to be offered upstream as a merge request to
-[World/AbiWord](https://gitlab.gnome.org/World/AbiWord).
 
 Every interface translation is a `.strings` file that is installed whatever configure is told, so
 all but the English ones are deleted from the package.

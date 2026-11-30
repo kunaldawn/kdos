@@ -2,8 +2,9 @@
 
 libwps reads Microsoft Works documents (word processor, spreadsheet and database, from the DOS
 versions to Works 9) and the Lotus 1-2-3, Quattro Pro and other old spreadsheet formats it shares
-code with, through [librevenge](#port-librevenge)'s interfaces. Calligra's Works import filter is
-its consumer ([calligra](#port-calligra)). The package also carries the command-line converters
+code with, through [librevenge](#port-librevenge)'s interfaces. Its consumers are Calligra's Works
+import filter ([calligra](#port-calligra)) and [abiword](#port-abiword)'s `wordperfect` plugin,
+which imports Works documents through it. The package also carries the command-line converters
 `wps2html`, `wps2text`, `wps2raw`, `wks2csv`, `wks2text` and `wks2raw`.
 
 ## Flags

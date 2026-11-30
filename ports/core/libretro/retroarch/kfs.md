@@ -30,7 +30,7 @@ them.
 - `--disable-jack` — None of the other audio back ends: JACK, OSS (`--disable-oss`), the RSound
   and RoarAudio network sound servers (`--disable-rsound`, `--disable-roar`), TinyALSA
   (`--disable-tinyalsa`) and the BSD `audio(4)` driver (`--disable-audioio`).
-- `--disable-systemd` — No systemd integration ([principles](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+- `--disable-systemd` — No systemd integration ([principles](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 - `--enable-freetype` — Draw menu and on-screen text with [freetype2](#port-freetype2).
 - `--disable-ffmpeg` — No FFmpeg: its recording path and the FFmpeg media core do not build
   against the [ffmpeg](#port-ffmpeg) this tree carries. `--disable-mpv` is upstream's default.
@@ -64,8 +64,11 @@ at.
 `build.sh` removes `retroarch-cg2glsl` and its manual page: it converts Nvidia Cg shaders, which
 this build cannot load, and it is a Python script nothing here runs.
 
-The panel reads no SVG, so the menu icon is a PNG rasterised from upstream's. Upstream's desktop
-entry is replaced: it claims every ROM type, among them the Game Boy, Game Boy Color and Game Boy
+Upstream's install puts its SVG icon in `/usr/share/pixmaps`, where the entry's
+`Icon=com.libretro.RetroArch` already resolves; the 256-pixel PNG that `build.sh` renders from it
+with `rsvg-convert` into the `hicolor` theme is a second copy the icon lookup does not need
+([desktop entries](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)).
+Upstream's desktop entry is replaced: it claims every ROM type, among them the Game Boy, Game Boy Color and Game Boy
 Advance types the [mgba](#port-mgba) entry claims, which would open those files in whichever entry
 sorted first. RetroArch opens games from its own menu. The Wayland app id is `com.libretro.RetroArch`.
 

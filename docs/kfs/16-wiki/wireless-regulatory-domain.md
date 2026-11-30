@@ -4,8 +4,9 @@ A Wi-Fi radio may use only the channels and the transmit power the country it is
 kernel learns the rules from the signed [wireless regulatory database]{.idx} and the country from
 its *regulatory domain*. Until something names a country, it stays in the world domain `00`,
 which keeps every 5 GHz channel that needs radar detection (DFS) closed and caps transmit power.
-This page covers where the database and the country come from on KDOS, how to see and change the
-country, and how to tell when the radio is stuck on the world rules.
+This page is for anyone whose Wi-Fi shows fewer networks or channels than it should, or who runs
+an access point. It covers where the database and the country come from on KDOS, how to see and
+change the country, and how to tell when the radio is stuck on the world rules.
 
 ## Installation
 
@@ -17,7 +18,7 @@ country, and how to tell when the radio is stuck on the world rules.
 | [kdos-settingsd](#port-kdos-settingsd) | `org.freedesktop.timedate1`, whose time zone also sets the country |
 | [kdos-tools](#port-kdos-tools) | `kdos doctor`, which checks the database and the domain |
 
-`wireless-regdb` is on the `boot` shelf of `41_system`; the rest are on every image too. No
+All five are part of the base system, so the live medium and every installation have them. No
 service script is involved: `cfg80211` reads the country from its module options when it loads,
 and loads the database itself.
 
@@ -128,8 +129,9 @@ disk keeps whatever file the live session had, since the installer copies the li
 ## Troubleshooting
 
 **`kdos doctor` warns that the domain is `00`.**
-No country was set at boot. Set the time zone as above. The two remedies are the ones this page gives: the time
-zone for every boot and `iw reg set <CC>` for this one.
+No country was set at boot. Set the time zone, as in [Setting the country](#setting-the-country),
+which sets the country for this boot and every later one. Use `sudo iw reg set <CC>` alone only
+when the machine is somewhere other than its time zone says.
 
 **`kdos doctor` warns that `regulatory.db` or `regulatory.db.p7s` is missing.**
 The package's files are gone or damaged. `sudo kpkg check wireless-regdb` compares them with the

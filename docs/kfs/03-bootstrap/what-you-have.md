@@ -51,7 +51,7 @@ support. Native-language support is off in every step that passes `--disable-nls
 tar, coreutils, diffutils, findutils, gawk, grep, sed, bash, binutils, GCC and make, so no step
 installs a message catalogue under `/usr/share/locale`; ncurses, gzip, patch and readline have no
 native-language support to switch. The package steps compile with the plain `-O2 -pipe` of
-`script/env/host.env`, not the
+`script/env/host.env` (C at `-std=gnu99`), not the
 [release flags](../../kdos/05-developer/writing-ports.md#the-release-flags); only kpkg and kinstall
 carry hardening flags, on their own compile lines, and nothing has been compiled against
 [`fortify-headers`]{.idx}. readline and bash are built without their upstream patch

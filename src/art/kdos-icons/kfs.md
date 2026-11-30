@@ -1,18 +1,23 @@
 ## About
-`kdos-icons` is KDOS's two icon themes and its marks. `KDOS` (for the seven dark accents) and
-`KDOS-Light` (for `paper`) are thin themes over Breeze. Each holds the KDOS penguin under the
-names Plasma draws the KDE logo by — `start-here-kde`, `start-here-kde-symbolic`,
-`start-here-kde-plasma` and `start-here-kde-plasma-symbolic`, so Kickoff, Kicker and the window
-list show the penguin wherever they would show KDE's — and two links into Breeze: `im-google`,
-the icon Online Accounts' Google provider names and no Breeze release draws, to
-`internet-services`, and `kgpg` to Breeze's monochrome `kgpg-symbolic`, so KGpg follows the scheme
-instead of showing its hicolor padlock, drawn dark for a light panel. `KDOS` also carries Breeze
-Dark's status, emblem and package marks recoloured (below). Every other icon is inherited from
-`breeze-dark` or `breeze`, then Adwaita, then `hicolor`. The marks themselves go into `hicolor`,
-where any theme finds them:
-`start-here-kdos` (the penguin, the Kickoff button the global themes set), and
-`distributor-logo-kdos` and `kdos` (penguin and wordmark, the About page's logo and
-`/etc/os-release`'s `LOGO`). Both themes also carry `start-here-kdos` beside `start-here-kde`.
+`kdos-icons` holds KDOS's two icon themes and its logo marks. `KDOS` (used with the seven dark
+accents) and `KDOS-Light` (used with `paper`, the light accent) are thin themes over Breeze, KDE's
+own icon theme. Each holds:
+
+- the KDOS penguin under the names Plasma draws the KDE logo by — `start-here-kde`,
+  `start-here-kde-symbolic`, `start-here-kde-plasma` and `start-here-kde-plasma-symbolic` — so
+  Kickoff, Kicker and the window list show the penguin wherever they would show KDE's;
+- two links into Breeze: `im-google`, the icon Online Accounts' Google provider names and no
+  Breeze release draws, to `internet-services`; and `kgpg` to Breeze's monochrome `kgpg-symbolic`,
+  so KGpg follows the colour scheme instead of showing its hicolor padlock, drawn dark for a light
+  panel.
+
+`KDOS` also carries Breeze Dark's status, emblem and package marks, recoloured (see Notes). Every
+other icon is inherited from `breeze-dark` or `breeze`, then Adwaita, then `hicolor`.
+
+The marks themselves go into `hicolor`, where any theme finds them: `start-here-kdos` (the
+penguin, the Kickoff button the global themes set), and `distributor-logo-kdos` and `kdos`
+(penguin and wordmark, the About page's logo and `/etc/os-release`'s `LOGO`). Both themes also
+carry `start-here-kdos` beside `start-here-kde`.
 
 It also ships `/usr/share/icons/default/index.theme`, which names `breeze_cursors`: an application
 that names no cursor theme of its own, Xwayland's among them, reads that file. How the themes
@@ -61,7 +66,8 @@ accent and status colours are dark, and the white glyph holds on them.
 Breeze's own licence file is in `breeze-icons`, which builds after this port, so the port
 carries the LGPL-3.0 and GPL-3.0 texts in `licenses/` and the last lines of `build.sh` install
 them; a build outside a KDOS tree, such as `plasmatest`'s container, has no other copy to read.
-`105_ports.sh` links the MIT text beside them.
+The MIT text is not copied: `kpkg` links `usr/share/licenses/kdos-icons/LICENSE` to KDOS's own
+`usr/share/licenses/kdos/LICENSE` when it packages any source-less recipe whose licence names MIT.
 
 KIconLoader tries a name and then its dash-stripped forms in each theme before it moves to the
 next, so a name a theme above `hicolor` answers in a shorter form never reaches `hicolor`:

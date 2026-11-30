@@ -2,8 +2,8 @@
 
 KLettres is KDE Education's alphabet trainer for young children and for adults starting a new
 language: it says a letter or a syllable aloud and the learner types it. It ships the recorded
-sounds of 22 languages, four themes and levels from single letters to syllables, and more
-languages come through [knewstuff](#port-knewstuff).
+sounds of 22 languages, four themes and levels from single letters to syllables. Upstream
+offers more languages through [knewstuff](#port-knewstuff), which is off on KDOS (see Notes).
 
 ## Flags
 

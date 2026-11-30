@@ -23,4 +23,11 @@ device only while an utterance plays: it closes the device once an utterance dra
 cancelled and reopens it at the same rate for the next, at the cost of a device open per
 utterance. Without it the library opens the device on the first word and closes it only when the
 program ends, so a BRLTTY with a speech driver would hold the sound card from its first word until
-it stops, and PipeWire could not resume on it meanwhile. The patch is to be offered upstream.
+it stops, and PipeWire could not resume on it meanwhile.
+
+Both `make` lines set `src_speak_ng_LDFLAGS` to `-lm $(PCAUDIOLIB_LIBS)`, upstream's value less
+its `-static` and the fuzzer library, which is empty outside a fuzzing build, so the
+`speak-ng` program links the shared `libespeak-ng`, the only build of the library that
+`--disable-static` leaves. `RONN=no` and `KRAMDOWN=no` tell configure that neither Markdown
+converter is present, whatever the build root holds, so no manual pages or HTML are generated
+from the Markdown sources.

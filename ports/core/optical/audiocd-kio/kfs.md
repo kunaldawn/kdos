@@ -26,9 +26,11 @@ error correction, and a Solid action offers to open a disc when one is inserted.
 Reading the disc is xiph's cdparanoia-III library from [cdparanoia](#port-cdparanoia), found by
 the bundled `FindCdparanoia.cmake` as `cdda_interface.h`, `libcdda_interface` and
 `libcdda_paranoia`; libcdio's paranoia, which installs other headers and names, does not satisfy
-it. The configure copies `cdda_interface.h` into the build directory through `sed`, renaming a
-member called `private` so the header compiles as C++; that is upstream's own build step and leaves
-the installed header alone.
+it. The configure copies `cdda_interface.h` through `sed` into `cdda_interface.hpp` in the build
+directory, renaming a member called `private` and deleting the header's static `strerror_tr` table
+so it compiles as C++. cdparanoia's `gcc.patch` already names that member `private_data`, so the
+rename matches nothing here. This is upstream's own build step and leaves the installed header
+alone.
 
 The MP3 and Opus encoders are not linked: they run [lame](#port-lame) and `opusenc` from
 [opus-tools](#port-opus-tools) and pipe the audio to them, so both are in `depends` for run time,

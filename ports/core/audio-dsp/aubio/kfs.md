@@ -3,7 +3,7 @@
 aubio is a library for [audio labelling]{.idx}: it detects onsets, pitch, beats and tempo, and
 extracts features such as MFCCs, from a sound file or a live stream. It installs `libaubio` and
 the command-line tools built on it (`aubioonset`, `aubiopitch`, `aubiotrack`, `aubionotes`,
-`aubioquiet` and `aubiomfcc`). In KDOS, `ardour` links it.
+`aubioquiet` and `aubiomfcc`). In KDOS, [ardour](#port-ardour) and [minuet](#port-minuet) link it.
 
 ## Flags
 

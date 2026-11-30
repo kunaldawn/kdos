@@ -202,7 +202,7 @@ packaged:
 `cp arch/x86/boot/bzImage $PKG/boot/vmlinuz-kdos`, `cp System.map $PKG/boot/System.map-$version`
 : The kernel under one constant name, and its symbol map under a versioned one. Nothing boots
   [`/boot/vmlinuz-kdos`]{.idx} where it lies: the image copies it onto the medium, and on an installed
-  machine `kdos-bootctl deploy` copies it to the ESP.
+  machine `kdos-bootctl deploy` copies it to the EFI system partition (ESP).
 
 `INSTALL_HDR_PATH=$PKG/usr headers_install`
 : The kernel's user-space API headers, sanitised, into `$PKG/usr/include`. They are the same

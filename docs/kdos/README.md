@@ -7,21 +7,31 @@ contents. Every chapter it lists describes the system as it is in this source tr
 
 ## Preface
 
-KDOS is a Linux distribution for x86_64 machines, compiled in this repository from upstream source
-with a musl C library, sysvinit and no systemd init, and no Xorg server. Its desktop is KDE Plasma
-6.8 with KDE Gear (all but five modules that cannot run here), built unforked and made KDOS mostly
-through its own settings pages, widgets, KWin effects, Discover backend, look and updates, with a
-small set of patches, each explained in its port's note. The graphical applications people
-expect are ported natively, each with the toolkit it is written in (Qt, KDE Frameworks, GTK,
-wxWidgets, FLTK or Tk), or run beside them in containers called *boxes*.
+KDOS is a Linux distribution for 64-bit PCs (x86_64). Its programs are compiled in this
+repository from upstream source (firmware and a few bootstrap binaries are taken prebuilt), and three choices set it apart from most distributions: the C
+library is musl rather than glibc, the init system is sysvinit rather than systemd, and there is
+no Xorg server.
 
-A release is a live ISO carrying the base system (Plasma, the core KDE applications, Firefox ESR,
-networking, printing, the box stack and the KDOS tools, with no compiler) and a signed package
-host holding every other one of its about 2,400 native ports, prebuilt. A machine installs any of
-them from Discover or `kdos update install`, builds any of them on itself from its recipe, and
-takes what KDOS does not port from a catalogue of boxed Debian applications.
+The desktop is KDE Plasma 6.8 with KDE Gear, the KDE application suite (all but five of its
+modules, which cannot run here). KDE's code is built as upstream releases it, not forked. What
+makes it KDOS is added beside it: KDOS's own settings pages, desktop widgets, KWin effects, a
+Discover backend, a visual look and an update system, plus a small set of patches, each explained
+in the note that sits beside its port. The graphical applications people expect are either ported
+natively, each with the toolkit it is written in (Qt, KDE Frameworks, GTK, wxWidgets, FLTK or Tk),
+or run beside them in containers that KDOS calls [*boxes*](06-reference/glossary.md#box).
 
-The book is written for people: anyone deciding whether to try KDOS, installing it, looking after a
+A release has two parts:
+
+- a live ISO carrying the base system: Plasma, the core KDE applications, Firefox ESR, networking,
+  printing, the box stack and the KDOS tools, but no compiler;
+- a signed package store, the [*binhost*](06-reference/glossary.md#binhost), holding every other
+  one of KDOS's about 2,400 native [ports](06-reference/glossary.md#port), prebuilt.
+
+An installed machine can add any port from Discover or with `kdos update install`, can build any
+port itself from its recipe, and can take what KDOS does not port from a catalogue of boxed Debian
+applications.
+
+The book is written for anyone deciding whether to try KDOS, installing it, looking after a
 machine that runs it, or building and changing it. It assumes a working knowledge of Linux (a
 shell, files and permissions, what a kernel, a boot loader and a package manager are) and nothing
 about KDOS itself. The chapters for developers also assume that you can read C and shell, and that
@@ -206,8 +216,8 @@ this repository writes or changes.
     Discover offline, system updates through `kdos-sysupdated`, the update notifier and firmware
 25. [kdos-appbox](04-programs/kdos-appbox.md): `kdos-appbox`, `kdos-box` and `xdg-open`: the launch
     path, launcher generation, the open path, box profiles, warmup and storage drivers
-26. [The daemons](04-programs/daemons.md): the six root daemons, the per-box Wayland socket, the
-    other services `ksvc` runs, and how to add a root daemon
+26. [The daemons](04-programs/daemons.md): the six root daemons, `kdos-mdnsd`, the per-box Wayland
+    socket, the other services `ksvc` runs, and how to add a root daemon
 27. [kinstall](04-programs/kinstall.md): the installer's reference: keys, pages, install steps,
     answer files, dry-run dumps, LVM, encryption, the applications step and its design
 28. [The kdos command](04-programs/kdos-command.md): the front door to a KDOS machine, every
@@ -277,13 +287,14 @@ the glossary entry.
 
 Commands are shown in fenced code blocks, and paths, keys, flags and program names in `code`.
 Tables hold lookup data; prose holds explanation. Where a chapter states a count or a measurement,
-it says what was counted or measured, and every such number was taken from the tree at the time of
-writing. The book describes the system as it is: it records no history, and a behaviour that
-changes changes its page in the same commit.
+it says what was counted or measured, and the number is measured from this source tree. The book
+describes the system as it is: it records no history, and a behaviour that changes changes its
+page in the same commit.
 
 This book states the KDOS version in two places: the [repository README](../../README.md), which
 names the release line, and [Status](06-reference/status.md#release-line), which says what that
-line delivers and what it does not promise. The running system reads it from `fs/etc/os-release`. Any other
+line delivers and what it does not promise. A running system reports its version in
+`/etc/os-release`, installed from `fs/etc/os-release` in the source tree. Any other
 version number in the book belongs to an upstream component, except a release tag shown as an
 example in a command.
 

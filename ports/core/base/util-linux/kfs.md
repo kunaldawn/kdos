@@ -7,7 +7,7 @@ libraries `libblkid`, `libmount`, `libuuid`, `libfdisk`, `libsmartcols` and `lib
 On KDOS these are load-bearing at boot. The initramfs copies `switch_root`, `mount`, `umount`,
 `losetup`, `dmesg`, `setsid` and `blkid` and checks that each is util-linux's
 ([Tools that must be util-linux's](../../../../docs/kdos/03-architecture/boot-and-init.md#tools-that-must-be-util-linuxs)),
-every console login ends in `agetty`, single-user mode is `sulogin`, and service scripts such as
+every text-console login is answered by `agetty`, single-user mode is `sulogin`, and service scripts such as
 `86_kiwix-serve.sh` drop privileges with `setpriv`. Many ports depend on its libraries, among them
 [python3](#port-python3), [glib](#port-glib), [eudev](#port-eudev), [e2fsprogs](#port-e2fsprogs)
 and [lvm2](#port-lvm2).

@@ -30,9 +30,9 @@ gzip is configured in its source directory, as its own build expects.
 [`zegrep`]{.idx}, [`zfgrep`]{.idx}, [`zforce`]{.idx}, [`zgrep`]{.idx}, [`zmore`]{.idx} and [`znew`]{.idx}. Most of them are shell scripts
 around `gzip`.
 
-`zless` and `zmore` are installed only when configure finds `less` and `more` on the `PATH` it runs
-with. Here that is the container's, whose busybox provides both, so `make install` puts both in
-the root. The step then deletes `/usr/bin/zless` and its manual page `zless.1`, and keeps `zmore`.
+`zmore` is always installed. `zless` is installed only when configure finds `less` on the `PATH`
+it runs with. Here that is the container's, whose busybox provides `less`, so `make install` puts
+`zless` in the root, and the step then deletes `/usr/bin/zless` and its manual page `zless.1`.
 
 The [gzip](#port-gzip) port's page describes each program.
 
@@ -40,11 +40,11 @@ The [gzip](#port-gzip) port's page describes each program.
 
 The [gzip](#port-gzip) port, in `30_foundation`, rebuilds it natively with `--prefix=/usr` alone,
 and kpkg adopts the files this step installed. Apart from the two switches of the cross build, the
-two builds differ only where configure looks for `less` and `more`: the port's configure looks in
-the chroot, and installs `zless` or `zmore` only if that program is installed there when gzip is
-built. `less` is not, so the package carries no `zless`, and a `zless` left by this step would be
-adopted by no package (see [What the bootstrap leaves behind](intro.md#what-the-bootstrap-leaves-behind)).
-That is why the step deletes it. `zmore` is the one of the two left for the port to adopt.
+two builds differ only where configure looks for `less`: the port's configure looks in the
+chroot, and installs `zless` only if `less` is installed there when gzip is built. It is not, so
+the package carries no `zless`, and a `zless` left by this step would be adopted by no package (see
+[What the bootstrap leaves behind](intro.md#what-the-bootstrap-leaves-behind)). That is why the
+step deletes it. The package carries `zmore`, and adopts the copy this step installed.
 
 ## See also
 

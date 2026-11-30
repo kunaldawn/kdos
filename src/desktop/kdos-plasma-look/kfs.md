@@ -1,7 +1,10 @@
 ## About
 
-`kdos-plasma-look` is KDOS Modern for Plasma: the data that makes a Plasma session read as KDOS,
-generated at build time from the one palette in libkcolor. It installs
+`kdos-plasma-look` is KDOS Modern for Plasma: the data that makes a Plasma session look like
+KDOS. It holds no program. Every file is generated at build time from the one palette in
+libkcolor, so changing an accent's colours there changes every file below on the next build.
+Read this note if you change the look of the desktop, add an accent or a desk, or wonder why a
+Plasma theme file is shaped the way it is. It installs
 
 - the eight colour schemes, `/usr/share/color-schemes/KDOS<Title>.colors`;
 - the eight global themes, `/usr/share/plasma/look-and-feel/org.kdos.<accent>.desktop`, one per
@@ -15,7 +18,7 @@ generated at build time from the one palette in libkcolor. It installs
 - the three desks, `/usr/share/plasma/layout-templates/org.kdos.desk.{kdos,dock,tiling}`;
 - the Konsole schemes and profiles `KDOS-<Title>` and the qt5ct palettes `KDOS-<Title>.conf`;
 - the login screen's files for each accent, `/usr/share/kdos/greeter/<accent>/`, which
-  `kdos-powerd` copies into the `sddm` account when the machine's accent changes.
+  `kdos-powerd` copies into the `sddm` account when the machine's accent changes;
 - the distribution's `kdeglobals`, `/usr/share/kdos/xdg/kdeglobals`: the fonts, the terminal, the
   global theme and its light and dark pair, the animation speed, the icon and sound themes and the
   KNewStuff lock, with the default accent's colours merged in.
@@ -85,38 +88,44 @@ show the starting desktop through) come from the generated `mark.js`, never from
 QML. Its bar carries on from the boot splash's: `genlook.py` reads `BAR_SEGS` and `draw_bar()`'s
 hold (99% and one segment short, where an unfinished boot stops and where the bar stands when `rcS`
 hands the screen over) out of `kdos-splash.c` into `mark.js`. KSplash's bar starts at the handover
-value and never passes the hold, and its six stages share out whatever lies between; the two are
-the same, so the bar stands at 99% with its leading segment pulsing until the desktop is up and
-never moves backwards at the login; a `kdos-splash.c` whose hold or bar
-`genlook.py` cannot read fails the build. Its text is set in `Terminus (TTF)`, the scalable face
-of the Terminus font the boot splash's `splash.psf` is, sized so a column is the boot splash's
-8-pixel glyph; without that face it falls back to the fixed-width font. KSplash has no entrance: it draws the settled frame's mark and bar at once, without the stage rows or the release, adds KDE's credit, and takes the wordmark's lower half from the scheme's roles; its only motion is the bar's pulsing segment; in Phosphor mode the
-CRT pass is KWin's and lies over the splash like everything else. The recipe hash covers this
-port and `src/libs`, not `src/art/kdos-splash`, so a new penguin reaches the splash when this port
-is next rebuilt.
+value and never passes the hold, and its six stages share out whatever lies between. Because the
+handover value and the hold are the same, the bar stands at 99% with its leading segment pulsing
+until the desktop is up, and it never moves backwards at the login. A `kdos-splash.c` whose hold
+or bar `genlook.py` cannot read fails the build.
+
+Its text is set in `Terminus (TTF)`, the scalable face of the Terminus font the boot splash's
+`splash.psf` is, sized so a column is the boot splash's 8-pixel glyph; without that face it falls
+back to the fixed-width font. KSplash has no entrance animation: it draws the settled frame's mark
+and bar at once, without the stage rows or the release, adds KDE's credit, and takes the
+wordmark's lower half from the scheme's roles. Its only motion is the bar's pulsing segment. In
+Phosphor mode the CRT pass is KWin's and lies over the splash like everything else.
+
+The recipe hash covers this port and `src/libs`, not `src/art/kdos-splash`, so a new penguin
+reaches the splash only when this port is next rebuilt.
 
 **Desks.** A desk template must be in the `panel` containment category, because `loadTemplate()`
 finds templates only through it, and must carry `"NoDisplay": true`, because Add Panel lists every
 panel template without it. `genlook.py` refuses a desk that is missing either. Each global theme's
-`layouts/org.kde.plasma.desktop-layout.js` lays out the desk named by `kdosrc [Desk] Layout`, so
-the Global Theme page and `kdos desk` always agree, and records when it did in `[Desk] LaidOut`;
-`kdos desk` records a digest of the panels it laid out in `[Desk] LaidOutPanels` and compares it
-with the panels now to tell whether they were changed since. The digest covers each panel's place,
-its applets in order and the settings every desk writes into them (Start's icon and label, the
-pinned apps, each meter's face), and a desk whose Start has no icon, whose task manager has no
-launchers or whose meter has no face reads as changed even before a digest is recorded: every desk
-writes those keys, so their absence means the panels are not the ones it laid out. The clock
-carries no font keys: the applet's own font fits the panel and follows the font in force, and a
-manual one is sized against the screen's pixel density, which the display scale cancels. The
-Tiling desk's pager shows the desktops' names without window outlines, which would be drawn over
-the names on a bar that thin.
-The pinned apps in the desks are the first words of `~/.config/kdos/favorites`, the list of boxes
-warmed at login; `testing/lnfcheck.py` compares the two.
+`layouts/org.kde.plasma.desktop-layout.js` lays out the desk named by `kdosrc [Desk] Layout`, so the
+Global Theme page and `kdos desk` always agree. Each desk template records when it was laid out in
+`[Desk] LaidOut`, and `kdos desk` records a digest of the panels it laid out in `[Desk]
+LaidOutPanels` and compares it with the panels now to tell whether they were changed since. The
+digest covers each panel's place, its applets in order and the settings every desk writes into them
+(Start's icon and label, the pinned apps, each meter's face), and a desk whose Start has no icon,
+whose task manager has no launchers or whose meter has no face reads as changed even before a digest
+is recorded: every desk writes those keys, so their absence means the panels are not the ones it
+laid out. The clock carries no font keys: the applet's own font fits the panel and follows the font
+in force, and a manual one is sized against the screen's pixel density, which the display scale
+cancels. The Tiling desk's pager shows the desktops' names without window outlines, which would be
+drawn over the names on a bar that thin.
+
+The pinned apps in the desks are the first words of the lines of `~/.config/kdos/favorites` (from
+`fs/etc/skel/.config/kdos/favorites`), the list of boxes warmed at login; `testing/lnfcheck.py`
+compares the two.
 
 **The Plasma style.** It draws only the panel, popups, tooltips, buttons, the task manager, the
 pager, the slider, the progress bar, the radio and check marks and the switch, with
-`FallbackTheme=default`
-for the rest, and ships no `colors` file, so it follows whichever
+`FallbackTheme=default` for the rest, and ships no `colors` file, so it follows whichever
 scheme is in force. Each of the panel, dialog and tooltip frames is installed twice, at its path
 and under `solid/`: an opaque panel, a solid dialog and every PlasmaComponents tooltip and menu
 ask for the `solid/` path by name, and without the copy they would get Breeze's. No `translucent/`

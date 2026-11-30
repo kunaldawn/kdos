@@ -9,10 +9,10 @@ this desktop, are in [qt6-qtbase](#port-qt6-qtbase).
   library, and the types that let a compositor be written in Qt Quick. Each named, so a missing
   dependency stops the configure.
 - `-DTEST_dmabuf_client_buffer=ON` — give the configure test for dma-buf buffer sharing its
-  answer in advance, so CMake does not run it. Run in this tree, the test fails whatever the
-  headers say, and the dma-buf integration would be dropped (the
-  [ports catalogue](../../../../docs/kdos/06-reference/ports-catalogue.md#qt6) records it). The
-  test only includes the EGL and [libdrm](#port-libdrm) headers and checks that EGL's define
+  answer in advance, so CMake does not run it. The configure runs the test before it has looked
+  EGL up, so the test fails whatever the headers say, and the dma-buf integration would be
+  dropped (see the [ports catalogue](../../../../docs/kdos/06-reference/ports-catalogue.md#qt6)).
+  The test only includes the EGL and [libdrm](#port-libdrm) headers and checks that EGL's define
   `EGL_LINUX_DMA_BUF_EXT` and `EGL_EXT_image_dma_buf_import_modifiers`, which [mesa](#port-mesa)'s
   do.
 - `-DFEATURE_wayland_dmabuf_client_buffer=ON` — the compositor's hardware integration that takes

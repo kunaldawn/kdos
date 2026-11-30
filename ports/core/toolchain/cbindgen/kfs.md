@@ -3,7 +3,7 @@
 the C and C++ headers through which C code calls a Rust library. It is a build tool for the ports
 that mix the two languages: [firefox-esr](#port-firefox-esr), [librewolf](#port-librewolf) and
 [thunderbird](#port-thunderbird) generate their headers for Gecko's Rust components with it, and
-[mesa](#port-mesa) for its Rust code.
+[mesa](#port-mesa) and [mesa-opencl](#port-mesa-opencl) for their Rust code.
 
 It is a Rust program, built with cargo from its vendor bundle, the second `sha256 =` line. The
 bundle carries the crates under `vendor/`, the `Cargo.lock` they were resolved from and a

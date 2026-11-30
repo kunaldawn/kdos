@@ -3,7 +3,8 @@
 kwrited receives the messages `write` and `wall` send to a user and shows each one as a desktop
 notification. It opens a pseudo-terminal and registers it in utmp as one of the user's logins, so
 that a program writing to every terminal of that user writes to it too; Plasma starts it from the
-XDG autostart entry `kwrited-autostart.desktop`, phase 1.
+XDG autostart entry `kwrited-autostart.desktop`, which asks for startup phase 1
+(`X-KDE-autostart-phase=1`).
 
 ## Flags
 

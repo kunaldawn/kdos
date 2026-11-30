@@ -2,11 +2,23 @@
 
 <!-- kfs:order entering kpkg-install -->
 
-From `20_selfhost` on, every package is built inside `build/fs` as a chroot, by kpkg, from a recipe
-under `ports/`, or under `src/` for KDOS's own programs. This part shows how the chroot is entered,
-with what mounts and what environment, and then follows a single `kpkg install` through every step
-it takes. The package pages in the rest of the book describe each of those steps for one port; this
-part is where the steps themselves are explained once.
+The bootstrap leaves a small working system in `build/fs`, the [target tree](../../kdos/06-reference/glossary.md#target-tree).
+From the `20_selfhost` [phase](../../kdos/06-reference/glossary.md#phase) on, every package is built
+inside that tree, entered as a [chroot](../../kdos/06-reference/glossary.md#chroot), by KDOS's
+package manager [kpkg](../../kdos/06-reference/glossary.md#kpkg). Each package comes from a
+[recipe](../../kdos/06-reference/glossary.md#recipe) under `ports/`, or under `src/` for KDOS's own
+programs.
+
+This part is for anyone who builds KDOS or wants to read a package page with understanding. It
+has two chapters:
+
+- [Entering the chroot](entering.md) shows how the build enters the tree: what it mounts and which
+  environment variables it lets through.
+- [Anatomy of a kpkg install](kpkg-install.md) follows one `kpkg install` through every step it
+  takes.
+
+The package pages in the rest of the book describe those steps for one port each; this part
+explains the steps themselves, once.
 
 ## See also
 

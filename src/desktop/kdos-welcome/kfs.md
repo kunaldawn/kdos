@@ -1,24 +1,40 @@
 ## About
 
-`kdos-welcome` is the KDOS tour inside Plasma's Welcome Center: QML pages only, in the
-distribution-page folder `/usr/share/plasma/plasma-welcome/extra-pages`, installed by a CMake
-project that installs files and builds nothing, and the
-`intro-customization.desktop` that puts the KDOS mark, one sentence and the "Plasma by KDE" credit
-on the first page. The pages are Accessibility (switches for the screen reader, reduced motion,
-sticky, slow, bounce and mouse keys and dwell click, the Fonts page for text size, the two
-high-contrast accents, and the zoom chords named), Look (the accents, light and dark, Phosphor mode,
-Night Light, reduced motion), Desk (the three desks, with undo), Your System, Software and Boxes,
-the Offline Library, Keys, Privacy and Network, Help, Getting Started, and Make It Yours, which
-installs groups of programs prebuilt; Plasma's own Enjoy It! page follows it and ends the tour.
-Two more are not part of every tour: on
-the live medium a page that keeps the session's changes on the stick, and a What's New page opened
-after an update, or after going back by hand from a newer version this account used. The port
-also installs `io.kdos.releasenotes.desktop`, the Release Notes entry in the application menu,
-which Kickoff and KRunner find under "release notes", "what's new" and "changelog". It opens What's
-New on its own, with Finish as its one button, or, while the tour is open, raises the tour's
-window with What's New over it, where Back returns to the tour: Welcome Center is a unique D-Bus
-application, and [plasma-welcome](#port-plasma-welcome)'s `release-notes-pages.patch` has the
-running window show the pages a second start names.
+`kdos-welcome` is the KDOS tour inside Plasma's Welcome Center, the window that opens at a first
+login. It is QML pages only, in the distribution-page folder
+`/usr/share/plasma/plasma-welcome/extra-pages`, installed by a CMake project that installs files
+and builds nothing, plus `intro-customization.desktop`, which puts the KDOS mark, one sentence and
+the "Plasma by KDE" credit on the first page.
+
+The pages, in the order the tour shows them:
+
+| Page | What it offers |
+|---|---|
+| Accessibility | Switches for the screen reader, reduced motion, sticky, slow, bounce and mouse keys and dwell click; the Fonts page for text size; the two high-contrast accents; the zoom chords |
+| Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
+| Desk | The three desks, with undo |
+| Your System | The system slots and the previous version, when there is one |
+| Software and Boxes | Discover, where every program comes from, and boxes |
+| Offline Library | Encyclopaedias, manuals and maps searched from one place, and the books |
+| Keys | The few chords that do most of the work, from the bindings in force |
+| Privacy and Network | What is fetched and when, the firewall, the wallet |
+| Help | The KDOS book on this machine, and KDOS from Scratch |
+| Getting Started | A checklist for a new machine, which stays in the system tray until done |
+| Make It Yours | Installs groups of programs prebuilt |
+
+Plasma's own Enjoy It! page follows Make It Yours and ends the tour. Two more pages are not part
+of every tour:
+
+- on the live medium, a page after Your System that keeps the session's changes on the stick;
+- What's New, opened after an update, or after going back by hand from a newer version this
+  account used.
+
+The port also installs `io.kdos.releasenotes.desktop`, the Release Notes entry in the application
+menu, which Kickoff and KRunner find under "release notes", "what's new" and "changelog". It opens
+What's New on its own, with Finish as its one button. While the tour is open it instead raises the
+tour's window with What's New over it, where Back returns to the tour: Welcome Center is a unique
+D-Bus application, and [plasma-welcome](#port-plasma-welcome)'s `release-notes-pages.patch` has
+the running window show the pages a second start names.
 
 ## Flags
 
@@ -76,25 +92,27 @@ refusal as the command words it.
 **Make It Yours.** `95-MakeItYours.qml` lists `kdos update groups --json` and installs the ticked
 groups one at a time through `pkexec /usr/libexec/kdos-discover/kdos-ports-helper install <id>`,
 the prebuilt helper of [kdos-discover](#port-kdos-discover), whose `kdos update install --prebuilt`
-takes a group id as well as a port name; its polkit grant, `io.kdos.ports.install`, is kept, so one
-password covers the queue. A group whose size the command gives as null is not offered: the size is
-null when the signed binhost index is not on the machine, or when a package of the group is not
-prebuilt, and a prebuilt install refuses both. The page has no root path to fetch the index, so
-with none it sends the person to the Refresh button on Discover's Updates page and offers to look
-again. Where every row's `binhost` is false, nothing names a binhost for this tree and no refresh
-can give it one (the last binhost step found none named, the last fetch refused the published tree
-as older, or the machine has no second slot and its refresh fetches no tree), so the page says
-instead that this release installs no group ready-made and
-offers Discover, which can build programs on the computer; its header then says only that Discover
-has every program and can build them here, without the "downloaded ready to run" the message under
-it would contradict.
+takes a group id as well as a port name. Its polkit grant, `io.kdos.ports.install`, is kept, so one
+password covers the whole queue.
+
+A group whose size the command gives as null is not offered. The size is null when the signed
+binhost index is not on the machine, or when a package of the group is not prebuilt, and a
+prebuilt install refuses both. The page has no root path to fetch the index, so when there is none
+it sends the person to the Refresh button on Discover's Updates page and offers to look again.
+
+When every row's `binhost` is false, nothing names a binhost for this tree and no refresh can give
+it one: the last binhost step found none named, the last fetch refused the published tree as
+older, or the machine has no second slot and its refresh fetches no tree. The page then says that
+this release installs no group ready-made and offers Discover, which can build programs on the
+computer. Its header says only that Discover has every program and can build them here, without
+the "downloaded ready to run" that the message under it would contradict.
 
 **Order.** Welcome Center puts distribution pages after its own, and before its closing Enjoy It!
-page. The Accessibility page is `00-` so that the [plasma-welcome](#port-plasma-welcome) patch that
-shows `00-` to `09-` pages straight after the welcome page puts it before anything else is asked:
-the second page at an installed
-first login, and the third on the live medium, where the live page comes before the welcome page.
-Without the patch it is the first KDOS page. No other page is numbered below `10-`. Make It Yours
+page. The Accessibility page is `00-` so that [plasma-welcome](#port-plasma-welcome)'s
+`early-distro-pages.patch`, which shows `00-` to `09-` pages straight after the welcome page, puts
+it before anything else is asked: it is the second page at an installed first login, and the third
+on the live medium, where the live page comes before the welcome page. Without the patch it is the
+first KDOS page. No other page is numbered below `10-`. Make It Yours
 is `95-`, the last KDOS page.
 
 **What is installed.** The image carries the KDOS book but not KDOS from Scratch, which
@@ -129,17 +147,23 @@ version and its System Versions button: the other two cases have no previous ver
 **Modes.** The live-medium page, `35-Persist.qml`, sits after Your System and shows only when
 Welcome Center was started with `--live-environment`, which its kded module passes whenever
 `plasma-welcomerc` says `LiveEnvironment=true`; `show` is read the moment a page is made, so the
-page reads the argument rather than waiting on a command. The launcher entry passes it too on the
-live medium alone: `/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop`
-(from the `fs/` tree) is upstream's entry with that `Exec`, and `kdos_session_live_data` puts
-the directory in front of `XDG_DATA_DIRS` only when the root is the live overlay, so a tour
-reopened from Kickoff keeps the Install and Keep Your Changes pages and an installed machine's
-launcher opens the ordinary tour. The Privacy page reads the same argument: on the live medium,
+page reads the argument rather than waiting on a command.
+
+The launcher entry passes the argument too, on the live medium alone:
+`/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop` (from the `fs/` tree) is
+upstream's entry with that `Exec`, and `kdos_session_live_data` puts the directory in front of
+`XDG_DATA_DIRS` only when the root is the live overlay, so a tour reopened from Kickoff keeps the
+Install and Keep Your Changes pages and an installed machine's launcher opens the ordinary tour.
+
+The Privacy page reads the same argument: on the live medium,
 whose `xdg-live/kwalletrc` turns the wallet off, its wallet paragraph says the live session keeps
 no wallet and an installed system's asks for its own password, and it offers no Wallet Settings
 button, which would open on the switched-off subsystem; elsewhere the paragraph shows only on a
-machine that logs in automatically. What's New sets `show: false`, so it is
-never in the tour, and is opened as `plasma-welcome --pages 90-WhatsNew.qml`, which shows a page
-whatever `show` says: by [kdos-notice](#port-kdos-notice) after an update or after going back by hand from a
-newer version this account used, and by the Release Notes entry. `tests/launcher.cmake` checks that the entry's `Exec` names a page in
-`extra-pages` that reads `kdos update notes`, and its name and keywords.
+machine that logs in automatically.
+
+What's New sets `show: false`, so it is never in the tour. It is opened as
+`plasma-welcome --pages 90-WhatsNew.qml`, which shows a page whatever `show` says: by
+[kdos-notice](#port-kdos-notice) after an update or after going back by hand from a newer version
+this account used, and by the Release Notes entry. `tests/launcher.cmake` checks that the entry's
+`Exec` names a page in `extra-pages` that reads `kdos update notes`, and checks its name and
+keywords.

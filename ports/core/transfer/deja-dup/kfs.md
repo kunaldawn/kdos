@@ -24,7 +24,7 @@ though none is linked. The passphrase is kept through libsecret, by whatever ans
   `deja-dup-monitor` runs, started by hand or from an autostart entry the user adds in System
   Settings' Autostart page; "Back Up Now" and restores work without it.
 - **The menu icon.** Upstream installs the application icon as `org.gnome.DejaDup.svg` only, and
-  the panel reads hicolor PNGs, so `build.sh` renders 48, 64 and 128 pixel PNGs with `rsvg-convert`.
+  `build.sh` also renders 48, 64 and 128 pixel PNGs with `rsvg-convert`.
 - **The menu entry is replaced.** The GtkApplication id, `org.gnome.DejaDup`, is the Wayland
   app_id and the `StartupWMClass`. Upstream's `MimeType` line, which claims the two OAuth
   callback URL schemes a Google Drive or OneDrive location signs in through, is left out, and so

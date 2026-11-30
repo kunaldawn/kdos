@@ -58,7 +58,6 @@ translations as `.po` files at run time, through its bundled tinygettext, and kp
 removes compiled catalogues (`.mo`, `.gmo`, `.qm`) but not `.po` files, so without the deletion the
 game would ship every translation while the rest of the system is English only.
 
-Upstream installs `supertux2.svg` as its hicolor icon. The desktop's icon lookup reads PNGs only
-(see [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
-so `build.sh` renders a 256-pixel PNG from it with `rsvg-convert` from [librsvg](#port-librsvg),
+Upstream installs `supertux2.svg` as its hicolor icon (see
+[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)). `build.sh` also renders a 256-pixel PNG from it with `rsvg-convert` from [librsvg](#port-librsvg),
 and writes its own `supertux2.desktop` over upstream's, untranslated, with search keywords.

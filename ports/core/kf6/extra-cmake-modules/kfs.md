@@ -8,10 +8,10 @@ Qt programs (fcitx5, flameshot, obs-studio among them), require it at configure 
 
 ## Flags
 
-- `BUILD_MAN_DOCS=ON` — Build the `ecm(7)` family of manual pages with Sphinx: `ecm(7)` itself and
+- `-D BUILD_MAN_DOCS=ON` — Build the `ecm(7)` family of manual pages with Sphinx: `ecm(7)` itself and
   one page per module group (`ecm-modules`, `ecm-find-modules`, `ecm-kde-modules`, `ecm-toolchains`,
   `ecm-developer`). `python3-sphinx` is a dependency for this.
-- `BUILD_HTML_DOCS=OFF` — With `BUILD_QTHELP_DOCS=OFF`, build neither the HTML reference nor the Qt
+- `-D BUILD_HTML_DOCS=OFF` — With `-D BUILD_QTHELP_DOCS=OFF`, build neither the HTML reference nor the Qt
   Help collection. Both are on by default whenever Sphinx (and for Qt Help, Qt's `qhelpgenerator`)
   is found.
 

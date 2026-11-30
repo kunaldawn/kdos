@@ -22,4 +22,5 @@ Three things JuK asks for at run time come from the Plasma session rather than f
 its global play, pause and skip shortcuts are registered with kglobalacceld, the tray icon needs
 a StatusNotifierItem host, and while it plays it holds a sleep inhibition through PowerDevil's
 `org.kde.Solid.PowerManagement`. Outside that session each one is skipped without an error. The
-Last.fm scrobbler keeps its credentials in [kwallet](#port-kwallet).
+Last.fm scrobbler keeps its credentials in [kwallet](#port-kwallet); when no wallet can be opened
+it stores them in plain text in JuK's own configuration file, `jukrc`, and says so.

@@ -43,13 +43,13 @@ private home under `$XDG_DATA_HOME` when it is set, while the pack daemon's writ
 | `zram.conf` | Compressed-swap size and algorithm | yes |
 | `xkb.conf` | The graphical keyboard layout `locale1` reports, `XKBLAYOUT` and its three siblings | yes, all four empty |
 | `timers.d/` | The system's periodic jobs, plus a `README` | yes: `10-update-check.timer` and `20-fstrim.timer` |
-| `user-services/` | Every user's own services, `NN_name.sh`, which `ksvc` runs as the user from the first login to the last | yes: `10_dbus`, `20_pipewire`, `21_wireplumber`, `22_pipewire-pulse`, `25_mpd`, `30_timers`, `40_boxes` |
+| `user-services/` | Every user's own services, `NN_name.sh`, which `ksvc` runs as the user from the first login to the last | yes: `10_dbus`, `15_ssh-agent`, `20_pipewire`, `21_wireplumber`, `22_pipewire-pulse`, `25_mpd` (which starts nothing until the `mpd` package is installed and an `mpd.conf` exists in `~/.config/mpd/`, `~/.mpdconf`, `~/.mpd/` or `/etc/`), `30_timers`, `40_boxes` |
 | `user-services/timers.d/` | Periodic jobs every user's `timers` service runs | yes: `40-box-gc.timer` |
 | `keys/` | Trusted keys for host packages, the binhost index, the slot image manifest and the release index that finds them | yes, with no keys: only a `README` stating the policy |
 | `keys/packs/` | Trusted keys for application packs | yes, one key: `kdos-packs.pub` |
 | `keys/tree/` | Trusted keys for the ports tree `kdos update fetch` installs, and the slot image's manifest | yes: a `README`, and `kdos-release.pub` when the build had a release key |
 | `update.conf` | Where `kdos update` takes a newer tree, binhost and slot image from, and what an armed slot keeps (`tree`, `binhost`, `image`, `carry`) | no: create it |
-| `accent` | The accent name, so the boot splash and the login screen wear it before anyone logs in | no: written by `kdos-powerd` when the accent is set |
+| `accent` | The accent name, so the boot splash and the login screen wear it before anyone logs in | yes, written by the build with the default accent; the installer and `kdos-powerd` rewrite it |
 | `autologin-xdg/` | A `kscreenlockerrc` read by an automatic login alone, which starts that session locked | no: written by the installer on a single-account encrypted machine that logs in by itself |
 | `chroot.env` | The compiler flags the image was built with, which `kdos update apply --source` builds with | yes, written by the build |
 
@@ -149,6 +149,9 @@ application in a pack the medium carries (`kdos-appbox genlaunchers`, from
 `script/phases/70_image/030_launchers.sh`); the default medium carries no packs, so it has none. An application you install
 gets its shim in `~/.local/bin` instead.
 
+`/usr/local/sbin/` holds the two programs `/etc/inittab` starts before anyone logs in: `kdos-getty`, another
+name of the `ksvc` binary, and `kdos-dm`, the script `/etc/inittab` runs to start SDDM.
+
 `/usr/local/lib/kdos/` holds what those scripts share: `session-common.sh`, sourced by
 `kdos-session-wrapper` and Plasma's environment script; `timers.sh`, the timer-table parser; and
 `user-timers`, the daemon of the `timers` user service.
@@ -173,21 +176,28 @@ The state and caches of `kpkg`, the host package manager. Every directory is a d
 
 The ports tree `kpkg` builds from is named by `PORT_REPO`: a space-separated list of recipe
 directories, each searched for a port at `<name>/` and one shelf down at `<shelf>/<name>/`. Its
-default is the tree every image carries at `/ports`, recipes without their sources: `/ports/core`,
-and `/ports/src/system`, `art`, `desktop` and `daemons` for KDOS's own programs, beside
-`/ports/shelves`, `/ports/sources.idx`, `/ports/groups` (the native application groups
-`kdos update install` and the installer offer), `/ports/RELEASE`, the release notes `kdos update
-notes` and What's New show, and `/ports/TREE`, which names the commit the tree is and that commit's
-time, and the release, `version <tag>`, when it is a published tree or the image was built from a
-clean checkout of a tagged commit. The two books are there too, under `/ports/docs`, for the programs that
-render them. `kdos update fetch` replaces the whole of `/ports` with a newer signed tree. Every port is listed in
-[The ports catalogue](ports-catalogue.md). No source archive is on the image and `/var/cache` is
-not carried into the installed system, so a build on the machine needs each source it names
-fetched over the network; a medium made
-with `KDOS_ISO_SOURCES=1` also carries the whole tree, every port with its fetched sources, under
-`/mnt/iso/sources`, and
-[Keeping it current](../02-user-guide/administration.md#keeping-it-current) gives the `PORT_REPO`
-that names it.
+default is the tree every image carries at `/ports`. It holds recipes without their upstream
+sources:
+
+| Path | Holds |
+|---|---|
+| `/ports/core/` | Every upstream port, one shelf down |
+| `/ports/src/` | KDOS's own code; `system`, `art`, `desktop` and `daemons` are the four directories on `PORT_REPO`, and `libs` sits beside them for the programs that link it, with `devtools`, the host-side build tools, which are not ports |
+| `/ports/shelves`, `/ports/sources.idx` | The list of shelves, and the index of the source archive each source is fetched from |
+| `/ports/groups` | The native application groups `kdos update install` and the installer offer |
+| `/ports/buildonly`, `/ports/buildheaders` | The ports needed only to build others, which a prebuilt update leaves out, and those of them a build on the machine installs prebuilt anyway, because installed packages' headers include them |
+| `/ports/RELEASE` | The release notes `kdos update notes` and What's New show |
+| `/ports/TREE` | The commit the tree is, that commit's time, and `version <tag>` when it is a published tree or the image was built from a clean checkout of a tagged commit |
+| `/ports/docs/`, `/ports/script/book/` | The two books and the renderer of *KDOS from Scratch*, for the ports that build them |
+
+`kdos update fetch` replaces the whole of `/ports` with a newer signed tree. Every port is listed in
+[The ports catalogue](ports-catalogue.md).
+
+No source archive is on the image, and `/var/cache` is not carried into the installed system, so a
+build on the machine fetches each source it names over the network. A medium made with
+`KDOS_ISO_SOURCES=1` also carries the whole tree, every port with its fetched sources, under
+`/mnt/iso/sources`; [Keeping it current](../02-user-guide/administration.md#keeping-it-current)
+gives the `PORT_REPO` that names it.
 
 ### The boot medium
 
@@ -241,11 +251,15 @@ Emptied at every boot.
 An installed machine set up for A/B updates has two root filesystems, slots `a` and `b`. A *trial
 boot* starts the candidate slot, and the machine keeps it only when `kdos-bootctl mark-good` runs
 for that boot; otherwise the next boot returns to the active slot. `kdos-sysupdated` runs it once
-both marks under `/run/kdos/bless/` exist: `userspace`, which the end of `rcS` writes when every
-service has started, and `graphical`, which a Plasma session that stayed up for a minute writes
-through `io.kdos.Slots1.Bless` (`kdos-notice --bless`), or the login screen staying up for a minute
-on a machine SDDM does not log in automatically. See
-[A/B slot selection](../03-architecture/boot-and-init.md#ab-slot-selection).
+both marks under `/run/kdos/bless/` exist:
+
+- `userspace`, which the end of `rcS` writes when every service has started;
+- `graphical`, which a Plasma session that stayed up for a minute writes through
+  `io.kdos.Slots1.Bless` (`kdos-notice --bless`). On a machine SDDM does not log in automatically,
+  the login screen staying up for a minute counts as well.
+
+A machine whose `/etc/inittab` starts no display manager has no graphical half, and `userspace`
+alone confirms it. See [A/B slot selection](../03-architecture/boot-and-init.md#ab-slot-selection).
 
 | Path | Is |
 |---|---|
@@ -264,7 +278,7 @@ on a machine SDDM does not log in automatically. See
 | `~/.config/kdos/` | Your KDOS configuration; every file's keys are in [Configuration](configuration.md) |
 | `~/.config/kdosrc` | KDOS's KConfig file: the desk in force and when it was laid out |
 | `~/.config/kdos/accent` | The accent in force, one word |
-| `~/.config/kdos/phosphor` | Present while Phosphor mode is on: what it changed, so `off` restores it |
+| `~/.config/kdos/phosphor` | Phosphor mode's record: `[State] On=true` while the mode is on, the value each key had before `on` changed it (so `off` restores it), and the options `preset`, `terminus` and `fullscreen` set. `off` drops the `[State]` group and keeps the file |
 | `~/.config/kdos/boxes/<name>.conf` | A box's profile |
 | `~/.config/kdos/sandbox/<profile>.conf` | A `kdos sandbox` profile |
 | `~/.config/kdos/favorites` | The boxes warmed up at login, and the KDOS runner's two-letter codes |
@@ -275,7 +289,6 @@ on a machine SDDM does not log in automatically. See
 | `~/.config/kdos/desk-undo/` | The panels as they were before the last `kdos desk`, which `kdos desk undo` puts back |
 | `~/.config/kdos/library-place` | Present once the `library:/` entry has been added to Dolphin's Places, so removing it keeps it removed |
 | `~/.config/kdos/user-services.disabled` | The user services `service --user disable` turned off |
-| `~/.config/kdos/apps-offered` | Written once the login has sent the notification offering the applications in `/var/lib/kdos/apps-pending`; delete it to be offered them again |
 | `~/.config/plasma-workspace/env/` | Your own scripts that set variables for every Plasma program, run after KDOS's |
 | `$XDG_DATA_HOME/kdos/alien-apps` | Your own launcher table (`~/.local/share/kdos/alien-apps` when `XDG_DATA_HOME` is unset); its entries win over the system one |
 | `~/.local/share/kdos/boxes/<name>/` | A box's writable layer (`upper`, `work`), its `snapshots/<tag>/`, and its home when the profile says `home = private` |
@@ -287,7 +300,7 @@ on a machine SDDM does not log in automatically. See
 | `~/.local/share/sddm/wayland-session.log` | The output of the last Plasma session SDDM started for you |
 | `~/.local/state/kdos/session-boxes` | The boxes, and the applications in them, that were running when the last session ended: `box<TAB><name>` and `app<TAB><box><TAB><launcher-id><TAB><argument>…`. Written by `kdos-appbox session save` at logout and read by `session restore` at login |
 | `~/.local/state/kdos/window-memory` | Where each program's window last closed, for the window memory script |
-| `~/.local/state/kdos/notice` | What `kdos-notice` last posted about each kind of notice, so the same news is not posted at every login |
+| `~/.local/state/kdos/notice` | What `kdos-notice` last posted about each kind of notice, the offer of the applications chosen in the installer among them, so the same news is not posted at every login; delete it to see every current notice again |
 | `~/.local/state/kdos/kglobalshortcutsrc.seeded` | Present once the KDOS chords have been added to your shortcuts, so a chord you removed stays removed |
 | `~/.local/state/kdos/fwask` | The services the firewall's question has already asked about, per network |
 | `~/.cache/kdos/plocate.db` | This account's file index, built from `$HOME` by `kdos-updatedb` at the first login that finds none and rebuilt nightly; `LOCATE_PATH` names it |
@@ -343,10 +356,11 @@ The four root daemons with a socket share one shape:
   session state.
 - **Replies** are `ok`, optionally followed by data, or `err <reason>`. A caller who is not allowed
   gets `err not permitted`, and a verb the daemon does not know gets `err unknown command`.
-- **Each verb takes a fixed number of words**, with two exceptions: `compose` on `kdos-packd`
-  takes a box name and up to 32 pack IDs, and `firewall` on `kdos-powerd` takes `list`, `knocks`
-  or a service and `on`/`off`. `kdos-packd` stops reading a line after 34 words and acts on what it
-  has.
+- **Each verb takes a fixed number of words**, with three exceptions: `compose` on `kdos-packd`
+  takes a box name and up to 32 pack IDs, `install` on `kdos-packd` takes one file name or two, and
+  `firewall` on `kdos-powerd` takes `list`, `knocks` or a service and `on`/`off`. `kdos-packd`
+  answers a known verb with the wrong number of words as it answers an unknown one, and stops
+  reading a line after 34 words and acts on what it has.
 - **No verb takes a path.** Where a request names a thing, it names it by an identifier the daemon
   published in a list. The single exception is the pack daemon's `install`, which names a file in
   its own staging directory.
@@ -568,8 +582,8 @@ set only between KDOS's own programs are left out.
 | `KDOS_REQUIRE_SIG=1` | `kdos-packd` refuses to `install` a pack with no signature, and `kdos-pack verify` fails on one. An unsigned pack already on the boot medium still mounts |
 | `KDOS_PACK_KEY=<file>` | The private key the application store signs exported pack indexes with; without it the index is unsigned and says so |
 | `KDOS_UPDATE_TREE=<url or dir>` | Where `kdos update fetch` takes the ports tree from, overriding `tree =` in `/etc/kdos/update.conf` |
-| `KDOS_UPDATE_BINHOST=<url or dir>` | Where the release index the binhost is found by is, overriding `binhost =` |
-| `KDOS_UPDATE_IMAGE=<url or dir>` | Where the release index the slot image is found by is, overriding `image =` |
+| `KDOS_UPDATE_BINHOST=<url or dir>` | Where the release index the binhost is found by is, when `/etc/kdos/update.conf` has no `binhost =` line; a line in the file wins |
+| `KDOS_UPDATE_IMAGE=<url or dir>` | Where the release index the slot image is found by is, when `update.conf` has no `image =` line; a line in the file wins |
 | `KDOS_TREE_KEYS=<dir>` | The keyring `kdos update fetch` verifies a tree against, instead of `/etc/kdos/keys/tree` |
 | `KDOS_UPDATE_STATE=<file>` | Where `kdos update` records and reads its outcome, instead of `/var/lib/kdos/update.state`; set, `fetch` and `apply` leave the update document alone |
 | `KDOS_UPDATE_FRONT=discover` | `kdos update install` words a cut download's next step as pressing Install again, not running the command again; Discover's ports helpers set it |

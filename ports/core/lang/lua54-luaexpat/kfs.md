@@ -6,7 +6,8 @@ This port builds it for [lua54](#port-lua54) alone. XMPP is XML on the wire, and
 [prosody](#port-prosody) parses every stream through it; Prosody's dependency check counts a
 missing `lxp` as fatal, and the server does not start without it.
 
-Every value the recipe passes is also the makefile's own default in this release.
+Every variable the recipe passes on the `make` command line is also the makefile's own default in
+this release; naming them keeps the build from following a change of default.
 
 ## Flags
 

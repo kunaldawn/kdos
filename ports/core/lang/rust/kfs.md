@@ -1,10 +1,10 @@
 ## About
 
-The Rust compiler, `rustc`, with `cargo`, `clippy`, `rustdoc` and `rustfmt`. A large part of
-KDOS is built with it: command-line programs such as `ripgrep`, `fd`, `bat` and `helix`, the
-Mozilla browsers and Chromium, `librsvg`, `mesa`, `linux`, `typst` and the Python packages with
-Rust extensions all name it in `depends`. It is built in `31_compilers`, the phase that holds the
-long compiler builds, so that a failure there restores `30_foundation` and loses minutes, not the
+This port is the Rust compiler, `rustc`, with `cargo`, `clippy`, `rustdoc` and `rustfmt`. A large
+part of KDOS is built with it: command-line programs such as `ripgrep`, `fd`, `bat` and `helix`, the
+Mozilla browsers and Chromium, `librsvg`, `mesa`, `linux`, `typst` and the Python packages with Rust
+extensions all name it in `depends`. It is built in `31_compilers`, the phase that holds the long
+compiler builds, so that a failure there restores `30_foundation` and loses minutes, not the
 foundation work before it (see
 [How KDOS is built](../../../../docs/kdos/05-developer/how-kdos-is-built.md#the-foundation-and-the-compilers-30_foundation-and-31_compilers)).
 

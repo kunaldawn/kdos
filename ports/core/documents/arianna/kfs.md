@@ -5,8 +5,9 @@ author, series and publisher, and remembers how far each one has been read, and 
 search, a table of contents and its own colour themes. The pages are drawn by foliate-js, a
 JavaScript renderer shipped in the source, inside a Qt WebEngine view; the application serves
 the open book to that view from an HTTP server bound to `127.0.0.1`, guarded by a random token.
-[calibre](#port-calibre)'s viewer is the e-book reader the desktop opens by default; Arianna is
-installed beside it.
+When [calibre](#port-calibre) is installed, its viewer is the program the desktop opens an EPUB
+with by default (`/usr/share/kdos/xdg/kde-mimeapps.list`); Arianna is started from its own menu
+entry or chosen with Open With.
 
 ## Flags
 

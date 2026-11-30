@@ -87,10 +87,9 @@ The user table's description, from the skeleton:
 
 <!-- kfs:include fs/etc/skel/.config/kdos/timers.d/README -->
 
-The `-t` path in that example does not work as written. A row is never given to a shell, so `~`
-and `$HOME` reach `snooze` as those characters, and a `-t` path has to be written out in full.
-The file it names must also be one the job touches after each run, which a `.timer` file is not;
-see [Tips](#tips).
+Replace `/home/you` in the `-t` example with your own home directory, written out in full: a row
+is never given to a shell, so `~` and `$HOME` would reach `snooze` as those characters. The file a
+`-t` names must be one the job itself writes after each run; see [Tips](#tips).
 
 The two jobs in the skeleton. The backup job is commented out:
 
@@ -182,7 +181,8 @@ every boot, `sudo service disable timers`.
 ### Adding a job of your own
 
 1. Write the line into a file ending `.timer` under `~/.config/kdos/timers.d/`.
-2. Check it, since a line the runner cannot use is skipped without a word:
+2. Check it, since a line the runner cannot use is skipped, and the only word about it is a line
+   in the service's log (see [Troubleshooting](#troubleshooting)):
 
    ```bash
    snooze -n -H 7 -M 30

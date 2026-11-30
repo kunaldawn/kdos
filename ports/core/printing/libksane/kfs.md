@@ -2,7 +2,8 @@
 
 libksane is the Qt 6 scanner widget over [ksanecore](#port-ksanecore): the device selector, the
 option panels, the preview and the scan button. [skanlite](#port-skanlite) is that widget in a
-window, and [kolourpaint](#port-kolourpaint) acquires pictures through it.
+window, and [kolourpaint](#port-kolourpaint) and [digikam](#port-digikam) acquire pictures through
+it.
 
 ## Flags
 

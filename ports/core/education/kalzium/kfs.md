@@ -27,14 +27,18 @@ editor. The viewer is built on [openbabel](#port-openbabel) and
 
 `avogadro2-layers.patch` makes the Molecular Editor draw. avogadrolibs 2 keeps whether a scene
 plugin (Ball and Stick, Licorice, Van der Waals, Wireframe) is enabled per molecule in its layer
-manager, and a molecule the manager was never given enables none, so the view stays empty.
-`KalziumGLWidget` now hands every molecule it shows to an `Avogadro::QtGui::LayerModel`, enables
-the plugin whose name the Style box shows, and reapplies it on each new molecule. The patch also
+manager, and a molecule the manager was never given enables none, so the view stays empty. With
+the patch, `KalziumGLWidget` hands every molecule it shows to an `Avogadro::QtGui::LayerModel`,
+enables the plugin whose name the Style box shows, and reapplies it on each new molecule. It also
 gives the view the palette's opaque Base colour as its background, read again on a palette
 change; the scene's default is transparent, which a Wayland surface shows as a hole through to
 the window behind. It is to be offered upstream at `education/kalzium`.
 
-`kiosk-get-new.patch` is described under Notes.
+`kiosk-get-new.patch` hides the molecule viewer's "Download New Molecules" button when KNewStuff
+is not allowed. KNewStuff is off on KDOS (`[KDE Action Restrictions][$i] ghns=false` in
+`/usr/share/kdos/xdg/kdeglobals`), but the button is a plain one that opens the KNewStuff dialog,
+which the key does not reach: it would stay on the viewer and open a page that only says
+downloading is not allowed. The patch hides it under the same check KNewStuff's own buttons make.
 
 ## Notes
 
@@ -51,9 +55,3 @@ Both menu entries are replaced. The main one gives `StartupWMClass=org.kde.kalzi
 app_id `KAboutData` sets. The `chemical/x-cml` handler opens a file in the molecule editor, and
 upstream's writes `-molecule %f`: `QCommandLineParser` reads that as `-m` with the value
 `olecule`, and the file is never opened. The replacement writes `--molecule %f`.
-
-KNewStuff is off on KDOS (`[KDE Action Restrictions][$i] ghns=false` in
-`/usr/share/kdos/xdg/kdeglobals`). The molecule viewer's "Download New Molecules" opens the
-KNewStuff dialog from a plain button that the key does not reach, so it would stay on the viewer
-and open a page that only says downloading is not allowed; `kiosk-get-new.patch` hides it under the
-same check KNewStuff's own buttons make.

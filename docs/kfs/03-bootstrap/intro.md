@@ -10,7 +10,8 @@ phase ends, the root is entered as a chroot and every later package is built by 
 recipe. This page covers what every step has in common: its shape, the mark that lets it skip,
 how it finds its source without kpkg, and what it leaves behind for the package phases.
 
-The phase takes about 20 SBU, and more than half of that is the native GCC.
+The phase takes about 20 [SBU](../00-front/conventions.md#build-times-and-the-sbu) (standard
+build units), and more than half of that is the native GCC.
 
 ## The bootstrap and Linux From Scratch
 
@@ -44,7 +45,8 @@ Every package step has the same frame. `066_grep.sh` is a plain one, shown whole
 
 <!-- kfs:include script/phases/10_bootstrap/066_grep.sh -->
 
-`set -e` stops the step at the first command that fails, and kdosbuild stops the build with it.
+`set -e` stops the step at the first command that fails, and `kdosbuild`, the build orchestrator
+that runs every step, stops the build with it.
 
 `phase.env` sources `script/env/host.env`, the environment of
 [Part II](../02-cross/intro.md#the-environment), and sets `MARK` to `build/mark/bootstrap`.

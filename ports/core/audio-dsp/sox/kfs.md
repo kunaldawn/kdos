@@ -3,7 +3,8 @@
 [SoX]{.idx}, Sound eXchange, converts audio between formats and runs it through a chain of
 effects — resampling, filtering, mixing, trimming, spectrograms — from the command line, as
 `sox`, `play`, `rec` and `soxi`. Its library, `libsox`, is the same code for programs; in KDOS,
-`k3b` and `mlt` link it.
+[k3b](#port-k3b) and [mlt](#port-mlt) link it, and [kajongg](#port-kajongg) runs the `sox`
+command to place each player's voice in the stereo field.
 
 ## Flags
 

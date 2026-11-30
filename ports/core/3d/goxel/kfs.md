@@ -28,6 +28,11 @@ itself with OpenGL through [glfw](#port-glfw), so it links no toolkit, and it bu
 
 ## Notes
 
+`goxel-maximized.patch` sets the GLFW hint `GLFW_MAXIMIZED`. Goxel sizes its window to the primary
+monitor's full resolution, which with the compositor's title bar is taller than the work area and
+puts the bottom of the interface under the panel; maximized, the compositor fits it to the work
+area.
+
 `make install` is upstream's Makefile, which takes `PREFIX` and `DESTDIR`; it installs the binary,
 the hicolor icons, the AppStream file and upstream's desktop entry. `build.sh` then writes its own
 `goxel.desktop` over that entry, with `%f` in `Exec`, `TryExec`, `StartupWMClass=goxel` and search

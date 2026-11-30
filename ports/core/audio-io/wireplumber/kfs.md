@@ -30,6 +30,7 @@ before `pipewire-pulse`; see
 - `-Dintrospection=disabled` — Generate no GObject introspection bindings for `libwireplumber`.
 
 ## Notes
-`kdos-oomd` protects processes by name, and names `wireplumber` on its own: the `pipewire` prefix
-that covers `pipewire` and `pipewire-pulse` does not match it, and killing it leaves a running
-graph with nothing routed.
+`kdos-oomd`, the KDOS daemon that chooses what to kill when memory runs out, protects some
+processes by name, and names `wireplumber` on its own: the `pipewire` prefix that covers
+`pipewire` and `pipewire-pulse` does not match it, and killing it leaves a running graph with
+nothing routed. See [Daemons](../../../../docs/kdos/04-programs/daemons.md#kdos-oomd).

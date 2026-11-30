@@ -1,12 +1,17 @@
 # Avahi and mDNS
 
-[Avahi]{.idx} answers and asks multicast [DNS]{.idx} ([mDNS]{.idx}) and DNS service discovery (DNS-SD) on the
-local network: it is how this machine finds [printers]{.idx term="printer"}, [scanners]{.idx term="scanner"} and file servers without a DNS
-server, and how other machines find it as `<hostname>.local`. This page covers the daemon, its
-configuration, the commands that browse, resolve and publish, and what to check when nothing is
-found. It also covers how an ordinary program looks up a `.local` name on KDOS, whose C library
-has no NSS for `nss-mdns` to plug into: through DNS, by way of
-[kdos-mdnsd](#port-kdos-mdnsd).
+This page is for finding things on the local network, and being found, without a DNS server:
+[printers]{.idx term="printer"}, [scanners]{.idx term="scanner"} and file servers that announce
+themselves, and other machines that reach this one as `<hostname>.local`. It covers the daemon
+that does this, its configuration, the commands that browse, resolve and publish, and what to
+check when nothing is found.
+
+The daemon is [Avahi]{.idx}. It speaks multicast [DNS]{.idx} ([mDNS]{.idx}), which resolves
+`.local` names, and DNS service discovery (DNS-SD), which lists the services on the network. On
+most Linux distributions a program resolves a `.local` name through the C library's name-service
+switch and the `nss-mdns` plug-in. KDOS's C library, musl, has no such switch, so on KDOS the
+lookup goes through DNS instead, by way of [kdos-mdnsd](#port-kdos-mdnsd); this page explains
+that path too.
 
 ## Installation
 
@@ -190,8 +195,9 @@ accepted by the base firewall rules until you edit `/etc/nftables.conf`.
 - The name other machines find this one by is the hostname set at boot from `/etc/hostname`,
   followed by `.local`. `hostname` prints it, and `pgrep -a avahi` shows the name the daemon holds
   in its process title, as in `avahi-daemon: running [kdos.local]`.
-- The daemon announces on every interface with an address, `lo` and libvirt's `virbr0`, while
-  its network is started, among them, so `avahi-browse -rt` lists a service of this machine once per interface.
+- The daemon announces on every interface with an address, among them `lo` and, while libvirt's
+  network is started, its `virbr0` bridge, so `avahi-browse -rt` lists a service of this machine
+  once per interface.
 - `avahi-browse -p` prints one record per line, separated by semicolons, for scripts; `-k` shows
   service types by their DNS names rather than translated ones.
 - Dolphin's `smb:/` lists file servers from `avahi-browse`'s `_smb._tcp` records, a NetBIOS
@@ -212,10 +218,10 @@ by `sudo service start avahi` brings it back.
 
 **The daemon is restarted every five seconds.** `service status avahi` then reports
 `[FAIL] avahi-daemon` with the daemon's exit code and the number of failed starts in a row. Read the daemon's own messages in the
-supervisor's log:
+supervisor's log, which only root can read:
 
 ```bash
-tail -n 40 /run/kdos-svc.avahi-daemon.log
+sudo tail -n 40 /run/kdos-svc.avahi-daemon.log
 ```
 
 The daemon exits at once when it cannot claim `org.freedesktop.Avahi` on the system bus, so check
@@ -247,8 +253,9 @@ record cannot say which interface a link-local address belongs to.
 ## Known gaps
 
 - [The list of Windows shares on the network is whatever answered a broadcast](../../kdos/06-reference/known-gaps.md#the-list-of-windows-shares-on-the-network-is-whatever-answered-a-broadcast):
-  a Windows machine announces itself with WS-Discovery, which nothing here speaks, and not with
-  mDNS
+  a Windows machine announces itself with WS-Discovery, not mDNS. Dolphin's `smb:/` sends a
+  WS-Discovery probe of its own, but GTK programs' `network://` view lists only what Avahi finds,
+  and a machine that is asleep or on another subnet is missing from both
 - [`.local` names resolve only through NetworkManager's dnsmasq](../../kdos/06-reference/known-gaps.md#local-names-resolve-only-through-networkmanagers-dnsmasq):
   on the dhcpcd fallback `ping`, `ssh` and the rest take an address
 

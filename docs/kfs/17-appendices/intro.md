@@ -3,13 +3,24 @@
 <!-- kfs:unphased -->
 <!-- kfs:order build-shapes flag-glossary sbu licences glossary -->
 
-The appendices collect what is looked up rather than read. The first two are about recipes: the
-canonical shape of a `build.sh` for each build system, and a glossary of the switches the recipes
-pass most often. The next two are generated each time the book is rendered: every measured build
-time, phase by phase, from the book's snapshot of a built tree, and every licence the ports are
-distributed under, from the recipes. A glossary
-of the KDOS terms this book uses follows, and the last chapter holds the pages of the ports no
-phase builds.
+The appendices are for looking things up rather than reading in order. Turn here when a package
+page passes a switch you do not recognise, when you want to know how long part of the build will
+take before you start it, or when you need to know which licence a port is under.
+
+- [Canonical build shapes](build-shapes.md): the usual form of a `build.sh` for each build
+  system, and what kpkg and the phase have already set up before a recipe's first line runs.
+- [Flag glossary](flag-glossary.md): the configure, meson, CMake, cargo, go and pip switches the
+  recipes pass most often, the compiler and linker flags, and make, with why KDOS passes each.
+- [Build times](sbu.md): every measured build time, phase by phase, in standard build units.
+  The tables are generated each time the book is rendered, from the book's snapshot of a built
+  tree.
+- [Licences](licences.md): every licence the ports are distributed under, with the ports under
+  each, generated from the recipes each time the book is rendered.
+- [Glossary](glossary.md): the KDOS terms this book uses, each with a link to its full
+  definition.
+
+The last chapter of this part holds the pages of the ports that are in the tree but that no phase
+list names; that chapter's opening says why each one is kept.
 
 ## See also
 

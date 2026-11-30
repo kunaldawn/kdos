@@ -1,13 +1,24 @@
 # The initramfs
 
-The [initramfs]{.idx} is the small root the kernel unpacks into memory and runs first. Its one job
-is to find the real root, on a disk or on the boot medium, and hand over to it.
-`script/phases/70_image/090_initramfs.sh` builds it from the finished root, the [image stage](017-stage.md) or under `KDOS_IMAGE=full`
-`build/fs`: it lays
-out a directory tree, copies into it the programs early boot runs with every library they need,
-picks the [kernel modules]{.idx term="kernel module"}, writes the [`init`]{.idx} script, puts the processor [microcode]{.idx} in front, and packs
-the lot into one file. This chapter goes through the script in that order. The `init` it writes is
-long enough to have [a chapter of its own](091-initramfs-init.md).
+This chapter is for anyone who wants to know exactly what goes into the KDOS initramfs, or who has
+to add a program or a kernel module to it.
+
+The [initramfs]{.idx} (initial RAM filesystem) is the small root the kernel unpacks into memory and
+runs first. Its one job is to find the real root, on a disk or on the boot medium, and hand over to
+it.
+
+`script/phases/70_image/090_initramfs.sh` builds it from the finished root, which is the
+[image stage](017-stage.md), or `build/fs` under `KDOS_IMAGE=full`. In order, the step:
+
+1. lays out a directory tree;
+2. copies into it the programs early boot runs, with every library they need;
+3. picks the [kernel modules]{.idx term="kernel module"};
+4. writes the [`init`]{.idx} script;
+5. puts the processor [microcode]{.idx} in front;
+6. checks the udev rules and the library closure, and packs the lot into one file.
+
+This chapter goes through the script in that order. The `init` it writes is long enough to have
+[a chapter of its own](091-initramfs-init.md).
 
 What the initramfs does at boot, and why each part is there, is described in
 [The initramfs](../../kdos/03-architecture/boot-and-init.md#the-initramfs) and the sections after
@@ -318,16 +329,24 @@ least one vendor's file is in it. Why the archive must be uncompressed and first
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1674-1733 pin=8d290eaeb14f -->
 
-A rule whose program is absent costs nothing in function, since the root's `01_udev` replays every
-rule, but udevd logs `failed to execute` for every device the rule matches, early in every boot.
-So the step keeps only what can run. A helper in `lib/udev` is read with the same `needed_libs` as
-the closure check below, and goes when a library it names is not in `lib/`, as `mtp-probe`
-(libmtp) and libinput's and libgpod's helpers do. Then each rules file's `RUN`, `PROGRAM` and
-`IMPORT{program}` values are cut down to their first word; an absolute path is looked up in the
-tree through the links above, a bare name in `lib/udev`, and anything else (a `$env{}` or a `%`
-substitution) is passed over. The first program that is not there removes the whole file,
-with a `Note:` line naming both. The eight files in `_required` are the ones a root's assembly
-waits on; one of them that would be removed, or that is on the root and not here, stops the step.
+A rule whose program is absent costs nothing in function, since the root's
+`/etc/init.d/01_udev.sh` replays every rule, but udevd logs `failed to execute` for every device
+the rule matches, early in every boot. So the step keeps only what can run:
+
+1. A helper in `lib/udev` is read with the same `needed_libs` as the closure check below, and goes
+   when a library it names is not in `lib/`, as `mtp-probe` (libmtp) and libinput's and libgpod's
+   helpers do.
+2. Each rules file's `RUN`, `PROGRAM` and `IMPORT{program}` values are cut down to their first
+   word. An absolute path is looked up in the tree through the links above, a bare name in
+   `lib/udev`, and anything else (a `$env{}` or a `%` substitution) is passed over.
+3. The first program that is not there removes the whole rules file, with a `Note:` line naming
+   both. The whole file goes, because removing single lines would leave its `GOTO`s and `LABEL`s
+   unbalanced.
+
+Eight files in `_required` are the ones a root's assembly waits on: the device-mapper rules
+(`10-dm`, `11-dm-lvm`, `13-dm-disk`, `95-dm-notify`), md's two (`63-md-raid-arrays`,
+`64-md-raid-assembly`), `64-btrfs` and `60-persistent-storage`. If one of them would be removed, or
+is on the root and not in the initramfs, the step stops.
 
 ## The closure check
 

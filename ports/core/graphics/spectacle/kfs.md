@@ -33,14 +33,23 @@ carry `Exec=/usr/bin/spectacle --dbus` beside their `SystemdService=` line, and 
 without systemd activation runs the `Exec=` command.
 
 The install links `/usr/share/kglobalaccel/org.kde.spectacle.desktop` to the application entry,
-and the global shortcut daemon reads the entry's `X-KDE-Shortcuts` keys from it: Print and
-Meta+Shift+S open Spectacle, Shift+Print takes the whole desktop, Meta+Print the active window,
-Meta+Shift+Print a region and Meta+Ctrl+Print the window under the pointer; Meta+Shift+R or Meta+R,
-Meta+Alt+R and Meta+Ctrl+R start and stop region, screen and window recordings. The distribution
-defaults override part of that set: `kglobalshortcutsrc` under `/usr/share/kdos/xdg` leaves
-Print alone on the launch action, takes the whole-desktop shot off Shift+Print, puts a rectangle
-on Shift+Print, Meta+Shift+Print and Meta+Shift+S and adds Alt+Print to the region recording, and
-`spectaclerc` beside it makes the whole screen the launch action, so Print takes the whole screen.
+and the global shortcut daemon reads the entry's `X-KDE-Shortcuts` keys from it. KDOS's defaults,
+`kglobalshortcutsrc` and `spectaclerc` under `/usr/share/kdos/xdg`, change part of upstream's
+set. The keys a KDOS session starts with:
+
+| Key | Action | Upstream's binding |
+|---|---|---|
+| Print | Start Spectacle, which takes the whole screen (`launchAction` in `spectaclerc`) | Same key; Spectacle's own launch action |
+| Shift+Print, Meta+Shift+Print, Meta+Shift+S | A rectangular region | Shift+Print took the whole desktop; Meta+Shift+S started Spectacle |
+| Meta+Print | The active window | Same |
+| Meta+Ctrl+Print | The window under the pointer | Same |
+| (none) | The whole-desktop shot as an action of its own (`FullScreenScreenShot=none`); Print's launch action takes the same shot | Shift+Print |
+| Meta+Shift+R, Meta+R, Alt+Print | Start or stop recording a region | Alt+Print added by KDOS |
+| Meta+Alt+R | Start or stop recording a screen | Same |
+| Meta+Ctrl+R | Start or stop recording a window | Same |
+
+A shortcut changed in System Settings is written to the user's own `~/.config/kglobalshortcutsrc`
+and overrides these.
 
 KWin answers `ScreenShot2` only for a program whose desktop entry names that interface in
 `X-KDE-DBUS-Restricted-Interfaces` and whose `Exec=` resolves to the caller's executable. The

@@ -1,20 +1,45 @@
 # KDOS from Scratch
 
-How KDOS is built, phase by phase and package by package, and how a KDOS machine is run, task by
-task. This is the second of KDOS's two books. [The KDOS book](../kdos/README.md) explains what each
-mechanism is and why it was chosen; this one gives the commands. Where the two meet, this book
-links to the other rather than repeating it.
+This book gives the commands. It shows how KDOS is built from source, phase by phase and package by
+package, and how a running KDOS machine is looked after, one task at a time. It is the second of
+KDOS's two books. [The KDOS book](../kdos/README.md) explains what each part of the system is and
+why it was chosen. Where the two books cover the same ground, this one links to the other rather
+than repeating it.
 
-**Edition.** The book tracks the source tree it is rendered from: the edition line on its title
-page names the KDOS version, the edition, the commit and that commit's date. A commit carrying a
-`v*` tag renders as the release edition of that tag, and any other commit as the development
-edition; `KDOS_EDITION` names the edition outright. The pages published from `main` are the
-development edition; every release attaches the PDF and HTML of its own commit.
+Where to start depends on what you are doing:
 
-**How it is made.** The chapters of narrative are written by hand under `docs/kfs/`. Every package
-page is generated from its recipe each time the book is rendered, with `make book`, so a page can
-never describe a recipe other than the one in the tree. Sizes, build times and installed contents
-come from a snapshot of a built tree under `docs/kfs/data/`, which `make book-data` refreshes.
+- **Running or administering a KDOS machine.** Go straight to
+  [Part XVI, System administration](16-wiki/intro.md). Its chapters are self-contained tasks:
+  services, boot, storage, security, networking, hardware, packages, the desktop and
+  troubleshooting.
+- **Building KDOS yourself.** Read the [front matter](00-front/intro.md) first, then Parts I to XV
+  in order. Each part is one stage of the build, from preparing the host to writing the ISO.
+- **Looking up one package.** From Part V to Part XIV, each phase's part has a chapter for each
+  [shelf](../kdos/06-reference/glossary.md#shelf), the subject directory a package is filed under.
+  The bootstrap packages of Part III, such as musl libc, Bash, GCC and kpkg, each have a chapter of
+  their own. A package's page or card gives its version, sources, dependencies, patches, how it is built and
+  installed, and what it installs. [Reading a package page](00-front/reading-a-package-page.md)
+  explains the layout.
+- **Looking something up.** [Part XVII, Appendices](17-appendices/intro.md) holds the reference
+  material: the canonical build shapes, a glossary of build flags, build times, licences and a
+  glossary of terms.
+
+**Edition.** The book always matches the source tree it was rendered from. The edition line on
+its title page names the KDOS version, the edition, the commit and that commit's date:
+
+- a commit carrying a `v*` release tag renders as the *release edition* of that tag;
+- any other commit renders as the *development edition*;
+- setting `KDOS_EDITION` when rendering names the edition outright.
+
+The book published on [kdos.dev](https://kdos.dev/kfs/) is rendered from `main`, so it is the
+development edition. Every KDOS release carries the PDF and HTML of its own commit, the edition
+that matches the system it ships.
+
+**How it is made.** The narrative chapters are written by hand under `docs/kfs/`. The package
+pages are not: `make book` generates each one from its recipe every time the book is rendered, so a
+package page cannot describe a recipe other than the one in the tree. Sizes, build times and
+installed contents come from a snapshot of a built tree kept under `docs/kfs/data/`, which
+`make book-data` refreshes after a build.
 
 ## Contents
 

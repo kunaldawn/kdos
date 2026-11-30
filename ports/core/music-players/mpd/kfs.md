@@ -32,8 +32,8 @@ plugin set the same on every build and turns a missing library into a failed con
 - `-Dshout=disabled` — The Icecast/Shoutcast streaming output, whose libshout is not a port.
 - `-Dhttpd=false`, `-Dsnapcast=false` — The HTTP streaming and Snapcast outputs, two boolean
   options that upstream builds by default. Off, the daemon opens no streaming listener of its own.
-- `-Dnlohmann_json=disabled` — The JSON library; with it off the Qobuz client, which needs it,
-  cannot be built either.
+- `-Dnlohmann_json=disabled` — The JSON library, [nlohmann-json](#port-nlohmann-json), a port but
+  not in `depends`; with it off the Qobuz client, which needs it, cannot be built either.
 - `-Dffmpeg=enabled` — The FFmpeg decoder plugin, which plays every format FFmpeg reads, including
   the AAC, WavPack and Musepack files the dedicated decoders below would otherwise cover.
 - `-Dflac=enabled`, `-Dvorbis=enabled`, `-Dopus=enabled`, `-Dsndfile=enabled`, `-Dmpg123=enabled`,

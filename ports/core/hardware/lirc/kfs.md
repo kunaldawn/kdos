@@ -46,7 +46,8 @@ copy of the package source under `/usr/share/lirc/python-pkg`, one directory abo
 `build.sh` installs it into `site-packages/lirc` as well. It then imports `lirc.client` and
 `lirc.config` from the package with `LD_LIBRARY_PATH` naming the package's own `liblirc_client`,
 so a package in which the bindings cannot load stops the build, and checks that `_client.so` is
-still there afterwards, since importing `lirc` runs `paths.py`.
+still there afterwards: importing `lirc` runs `paths.py`, and the check proves that
+`py3-keep-client-so.patch` stopped it from deleting the extension.
 
 configure installs systemd units whatever `--with-systemdsystemunitdir` says when the build host's
 `/proc/version` names Ubuntu, and inside the chroot that file belongs to the host's kernel; the

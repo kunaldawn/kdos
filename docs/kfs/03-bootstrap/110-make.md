@@ -5,6 +5,8 @@ upstream build ends in a call to [`make`]{.idx}, including every port `20_selfho
 cross-compiles make from the [make](#port-make) port's source tarball and installs it into
 `build/fs`, so the root has it once the container's own make is out of reach.
 
+**Source:** the archive of the [make](#port-make) port\
+**Installs into:** `build/fs/usr`\
 **Approximate build time:** 0.1 SBU
 
 ## Installation of make

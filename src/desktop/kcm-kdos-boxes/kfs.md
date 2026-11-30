@@ -1,14 +1,19 @@
 ## About
 
-Boxes is the System Settings page for KDOS's boxes, under Security & Privacy → Application
+Boxes is the System Settings page for KDOS's [boxes](../../../docs/kdos/06-reference/glossary.md#box),
+the containers boxed applications run in. It is under Security & Privacy → Application
 Permissions. It lists every box `kdos-box list` reports, under its application's name and icon,
-and for one box shows its lifecycle (start, stop, restart, recreate, remove, export as a `.ktar`
-archive), its colour (the title-bar colour KWin gives its windows, one swatch per installed KDOS
-colour scheme) and its permissions: network, home folder and what it writes, devices, graphics
-card and sound, memory, processor and process limits, when it stops while idle, whether its
-windows show, when it may use the X11 display, and which desktop-wide Wayland and bus grants it
-holds. While a box runs, the page says which boundary held for it — confined, tagged or not
-confined — and why, in the words kdos-appbox recorded at its last launch. A running distrobox
+and for one box shows:
+
+- its lifecycle: start, stop, restart, recreate, remove, and export as a `.ktar` archive;
+- its colour: the title-bar colour KWin gives its windows, one swatch per installed KDOS colour
+  scheme;
+- its permissions: network, home folder and what it writes, devices, graphics card and sound,
+  memory, processor and process limits, when it stops while idle, whether its windows show, when
+  it may use the X11 display, and which desktop-wide Wayland and bus grants it holds.
+
+While a box runs, the page says which boundary held for it — confined, tagged or not confined —
+and why, in the words kdos-appbox recorded at its last launch. A running distrobox
 with no profile and no record, such as the one `kdos-fetch-app` makes and `distrobox enter`
 starts, reads as not confined, because a distrobox shares the home and the session's runtime
 directory, display and bus; the page knows it by the container's `manager` label in

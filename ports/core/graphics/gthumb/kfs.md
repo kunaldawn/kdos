@@ -27,8 +27,7 @@ GStreamer is a quiet probe as well, with no option: without
 [gstreamer](#port-gstreamer) and its plug-in ports, videos show only as file icons.
 
 Upstream installs only an SVG application icon. The loop after the install rasterises it with
-`rsvg-convert` into hicolor PNGs at four sizes, because the panel draws application icons from
-hicolor PNGs only (see
+`rsvg-convert` into hicolor PNGs at four sizes (see
 [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)).
 
 The desktop entry is written over upstream's. `StartupWMClass` is the GApplication id, which is

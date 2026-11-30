@@ -5,8 +5,9 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   kdos.dev — the accent picker, Phosphor mode, the gallery's lightbox,
- *   the code blocks' copy buttons, the phone menu and the 404 page's path
+ *   kdos.dev — the accent picker, Phosphor mode, the hero's cycling frame,
+ *   the gallery's lightbox, the code blocks' copy buttons, the menus and
+ *   the 404 page's path; the books load it for their bar's menus
  * ---------------------------------
  *
  * THE PAGE WORKS WITHOUT THIS FILE. Every control it drives is either a link
@@ -80,6 +81,77 @@
     if (cap) cap.textContent = s.caption;
   }
 
+  // ── the hero's frame ─────────────────────────────────────────────────
+  // Every four seconds the next accent's desktop is laid over the last and
+  // faded in, in KCOL_SCHEMES's order. It does not move with reduced
+  // motion; Pause stops it, as picking an accent does, which shows that
+  // accent instead.
+  var frame = document.querySelector('[data-hero-shots]');
+  var hero = { shots: {}, order: [], at: 0, timer: null, paused: !motion };
+  if (frame) {
+    try { hero.shots = JSON.parse(frame.getAttribute('data-hero-shots')); } catch (e) { hero.shots = {}; }
+    hero.order = (frame.getAttribute('data-hero-order') || '').split(/\s+/).filter(function (n) {
+      return hero.shots[n];
+    });
+  }
+
+  function heroShow(name, fade) {
+    var s = hero.shots[name];
+    if (!frame || !s) return;
+    var screen = frame.querySelector('.hero__screen');
+    var cur = screen.querySelector('[data-hero-shot]');
+    hero.at = Math.max(0, hero.order.indexOf(name));
+    all('[data-hero-name]', frame).forEach(function (el) { el.textContent = name; });
+    if (!cur || cur.getAttribute('src') === s.src) return;
+    if (!fade || !motion) {
+      cur.src = s.src;
+      cur.alt = s.alt;
+      return;
+    }
+    var next = cur.cloneNode(false);
+    next.classList.add('is-next');
+    next.src = s.src;
+    next.alt = s.alt;
+    var swap = function () {
+      screen.appendChild(next);
+      void next.offsetWidth;
+      next.classList.add('is-in');
+      window.setTimeout(function () {
+        if (cur.parentNode) cur.parentNode.removeChild(cur);
+        next.classList.remove('is-next', 'is-in');
+      }, 950);
+    };
+    if (next.complete) swap(); else next.addEventListener('load', swap, { once: true });
+  }
+
+  function heroTick() {
+    if (hero.paused || !hero.order.length) return;
+    var name = hero.order[(hero.at + 1) % hero.order.length];
+    heroShow(name, true);
+    var after = hero.shots[hero.order[(hero.at + 1) % hero.order.length]];
+    if (after) new Image().src = after.src;
+  }
+
+  // The Pause and Play buttons name the action they take, so they carry no
+  // aria-pressed: a pressed Play would be read as playing.
+  function heroPause(on) {
+    hero.paused = on;
+    all('[data-hero-pause]').forEach(function (b) {
+      b.classList.toggle('is-on', on);
+      b.textContent = on ? 'Play' : 'Pause';
+    });
+  }
+
+  if (frame && hero.order.length > 1) {
+    hero.at = Math.max(0, hero.order.indexOf(root.getAttribute('data-accent')));
+    all('[data-hero-pause]').forEach(function (b) {
+      if (!motion) { b.hidden = true; return; }
+      b.addEventListener('click', function () { heroPause(!hero.paused); });
+    });
+    heroPause(!motion);
+    hero.timer = window.setInterval(heroTick, 4000);
+  }
+
   function apply(animate) {
     var accent = inForce();
     root.setAttribute('data-choice', state.choice);
@@ -94,11 +166,11 @@
       el.setAttribute('aria-pressed', el.getAttribute('data-accent-set') === state.choice ? 'true' : 'false');
     });
     all('[data-accent-name]').forEach(function (el) { el.textContent = accent; });
-    all('[data-accent-title]').forEach(function (el) { el.textContent = title(accent); });
-    // An accent Phosphor mode replaces stays the one chosen, and the label
-    // says so, as the pressed swatch does.
+    // An accent Phosphor mode replaces stays the one chosen: the label names
+    // it, as the pressed swatch does, with + CRT after it on the same line.
+    all('[data-choice-title]').forEach(function (el) { el.textContent = title(state.choice); });
     all('[data-accent-via]').forEach(function (el) {
-      el.textContent = accent !== state.choice ? '(' + title(state.choice) + ' + CRT)' : '';
+      el.textContent = accent !== state.choice ? ' + CRT' : '';
     });
     all('[data-theme-row]').forEach(function (el) {
       var on = el.getAttribute('data-theme-row') === accent;
@@ -108,6 +180,10 @@
       el.setAttribute('aria-pressed', state.phosphor ? 'true' : 'false');
     });
     showShot(accent, animate);
+    if (animate) {
+      heroPause(true);
+      heroShow(accent, true);
+    }
 
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta && window.getComputedStyle) {
@@ -167,12 +243,13 @@
     dlg.setAttribute('aria-labelledby', 'lightbox-title');
     // The caption is shown and the title only named, since nearly every
     // caption opens with its title's words. An animation opens as its still
-    // (data-still) and moves only while Play is pressed.
+    // (data-still) and moves from Play until Stop; the button names the
+    // action it takes, so it carries no aria-pressed.
     dlg.innerHTML =
       '<div class="lightbox__bar">' +
         '<span class="lightbox__count" aria-live="polite"></span>' +
         '<span class="lightbox__tools">' +
-        '<button type="button" class="lightbox__play" data-lb="play" aria-pressed="false" hidden>Play</button>' +
+        '<button type="button" class="lightbox__play" data-lb="play" hidden>Play</button>' +
         '<button type="button" class="lightbox__close" data-lb="close">Close <kbd>Esc</kbd></button>' +
         '</span>' +
       '</div>' +
@@ -191,6 +268,7 @@
     var count = dlg.querySelector('.lightbox__count');
     var play = dlg.querySelector('.lightbox__play');
     var at = 0;
+    var moving = false;
     var opener = null;
 
     var picture = function (a) {
@@ -199,8 +277,9 @@
 
     var playing = function (on) {
       var a = links[at];
+      moving = on;
       img.src = on ? a.getAttribute('href') : picture(a);
-      play.setAttribute('aria-pressed', on ? 'true' : 'false');
+      play.classList.toggle('is-on', on);
       play.textContent = on ? 'Stop' : 'Play';
     };
 
@@ -236,7 +315,7 @@
       if (b) {
         var what = b.getAttribute('data-lb');
         if (what === 'close') dlg.close();
-        else if (what === 'play') playing(play.getAttribute('aria-pressed') !== 'true');
+        else if (what === 'play') playing(!moving);
         else show(at + (what === 'next' ? 1 : -1));
       } else if (e.target === dlg) {
         dlg.close();
@@ -252,23 +331,39 @@
     });
   }
 
-  // ── the phone menu ───────────────────────────────────────────────────
-  // A <details>: without this file it opens and closes on its summary alone.
-  // A section picked from it, Escape and a tap outside it close it, so it
-  // never stays over the section it sent the reader to.
-  var menu = document.querySelector('details.menu');
-  if (menu) {
-    all('.menu__nav a', menu).forEach(function (a) {
-      a.addEventListener('click', function () { menu.open = false; });
+  // ── the menus ────────────────────────────────────────────────────────
+  // Each is a <details data-dd>: without this file it opens and closes on
+  // its summary alone. Opening one closes the others, and a link picked
+  // from one, Escape, a click outside it and the keyboard's focus leaving
+  // it close it, so it never stays over the page it sent the reader to, nor
+  // over what the focus has moved on to.
+  var menus = all('details[data-dd]');
+  menus.forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (!d.open) return;
+      menus.forEach(function (o) { if (o !== d) o.open = false; });
     });
+    d.addEventListener('focusout', function (e) {
+      if (d.open && e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false;
+    });
+    all('a', d).forEach(function (a) {
+      a.addEventListener('click', function () { d.open = false; });
+    });
+  });
+  if (menus.length) {
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && menu.open) {
-        menu.open = false;
-        menu.querySelector('summary').focus();
-      }
+      if (e.key !== 'Escape') return;
+      menus.forEach(function (d) {
+        if (!d.open) return;
+        d.open = false;
+        var s = d.querySelector('summary');
+        if (s && d.contains(document.activeElement)) s.focus();
+      });
     });
     document.addEventListener('click', function (e) {
-      if (menu.open && !menu.contains(e.target)) menu.open = false;
+      menus.forEach(function (d) {
+        if (d.open && !d.contains(e.target)) d.open = false;
+      });
     });
   }
 

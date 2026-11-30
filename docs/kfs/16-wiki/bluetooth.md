@@ -1,9 +1,10 @@
 # Bluetooth
 
-This page covers [Bluetooth]{.idx} on KDOS: the daemon and how it is started, pairing and
-connecting devices from the desktop and from a terminal, Bluetooth [audio]{.idx}, and what to check when an
-adapter or a device does not appear. The sound a headset makes once it is connected is set by
-[PipeWire]{.idx}, on [Audio](audio.md).
+This page is for connecting [Bluetooth]{.idx} devices to a KDOS machine: headsets, speakers,
+keyboards, mice and phones. It covers pairing and connecting from the desktop and from a terminal,
+Bluetooth [audio]{.idx}, the daemon behind it, and what to check when an adapter or a device does
+not appear. Once a headset is connected, its sound is handled by [PipeWire]{.idx} like any other
+output; see [Audio](audio.md).
 
 ## Installation
 
@@ -233,8 +234,8 @@ The line must carry `-E` and `--kernel=6fbaf188-05e0-496a-9885-d6ddfdb4e03e`.
 
 - [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal):
   no range of adapters and devices has been tested. The procedures for pairing, connecting and
-  playing to a headset need a radio, which the test rig's virtual machine does not have; there they
-  reach only the daemon with no adapter
+  playing to a headset are upstream's and have not been run on KDOS with a real adapter; only the
+  daemon with no adapter, in a virtual machine, has been checked
 - [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem):
   Bluetooth tethering is built and has not been connected on hardware
 

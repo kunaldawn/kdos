@@ -8,6 +8,8 @@ a linker to call once the build moves inside `build/fs`. `090_binutils.sh` build
 [binutils](#port-binutils) port's source tarball, the same source as
 [Part II's cross binutils](../02-cross/binutils.md).
 
+**Source:** the archive of the [binutils](#port-binutils) port\
+**Installs into:** `build/fs/usr`\
 **Approximate build time:** 1.1 SBU
 
 ## Installation of binutils

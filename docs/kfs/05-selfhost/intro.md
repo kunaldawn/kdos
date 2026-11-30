@@ -2,15 +2,28 @@
 
 <!-- kfs:phase 20_selfhost -->
 
-`20_selfhost` is the first phase that runs inside the [chroot]{.idx}, and the first in which [kpkg]{.idx} builds
-anything. Its list is short: the fortify headers, tar, the C library, zlib, the assembler and
-linker, the compiler, and the few tools their builds run. Most of them are ports rebuilt over the
-files [Part III](../03-bootstrap/intro.md) installed by hand; fortify-headers, zlib and m4 have no
-bootstrap step and arrive here for the first time. This part explains what the phase sets out
-to do, the environment it runs in, why its list holds these ports and in this order, how the
-compiler's name changes on the way, and what the `gcc` package's install hook clears away at the
-end. The package pages follow, in chapters by shelf, in the shelves' own order, and within a shelf
-in the order [kpkgdepends]{.idx} builds them.
+This part is for anyone following the build past the bootstrap, or trying to understand where
+the compiler on a KDOS machine came from. It covers `20_selfhost`, the first phase that runs
+inside the [chroot]{.idx} and the first in which [kpkg]{.idx}, the KDOS package manager, builds
+anything.
+
+The phase's list is short: the fortify headers (headers that wrap musl's string and I/O
+functions with checks against the size of the destination, so an overrun stops the program
+instead of writing past the end), tar, the C library, zlib, the assembler and linker, the compiler, and the few
+tools their builds run. Most of them are ports rebuilt over the files
+[Part III](../03-bootstrap/intro.md) installed by hand; fortify-headers, zlib and m4 have no
+bootstrap step and arrive here for the first time.
+
+This introduction explains:
+
+- what the phase sets out to do;
+- the environment it runs in;
+- why its list holds these ports, and in this order;
+- how the compiler's name changes on the way;
+- what the `gcc` package's install hook clears away at the end.
+
+The package pages follow, in chapters by shelf, in the shelves' own order, and within a shelf in
+the order [kpkgdepends]{.idx} builds them.
 
 ## What self-hosting means here
 
@@ -174,7 +187,8 @@ The tree that `20_selfhost` leaves has a package database with the phase's ports
 and C library that are packages, and no file with [`x86_64-kdos-linux-musl`]{.idx} in its path. Everything
 else the bootstrap installed is still unowned: the minimal builds of bash, coreutils, grep, sed,
 findutils, patch, make, xz and gzip; the Linux API headers, which the `linux` port of `60_kernel`
-takes over; and kpkg and kinstall, which no phase's list names. [Part VI](../06-foundation/intro.md) rebuilds the userland
+takes over; and kpkg and kinstall, the package manager and the installer, which no phase's
+list names. [Part VI](../06-foundation/intro.md) rebuilds the userland
 as full ports before anything needs what the bootstrap left out.
 
 In a run that writes snapshots, one given `--snapshot` or with snapshot writing switched on in the

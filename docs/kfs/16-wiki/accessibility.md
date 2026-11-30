@@ -1,11 +1,17 @@
 # Accessibility
 
-This page covers the accessibility aids a KDOS machine has and how to turn each one on: the
-[screen reader]{.idx} Orca, which reads the whole Plasma desktop and its applications, [braille]{.idx}
-and speech at a text console, KWin's zoom and [magnifier]{.idx}, the keyboard and pointer aids, the
-on-screen keyboard, Dasher, colour correction and reduced motion. The
-[Accessibility](../../kdos/02-user-guide/accessibility.md) chapter of the KDOS book describes each
-aid in full; this page gives the files and the procedures.
+This page is for anyone who needs a KDOS machine to read the screen aloud, show it in braille,
+enlarge it, or take input in another way, and for the person setting that up for them. It lists
+each aid, the files behind it and the steps to turn it on:
+
+- the [screen reader]{.idx} Orca, which reads the whole Plasma desktop and its applications;
+- [braille]{.idx} and speech at a text console, through BRLTTY;
+- KWin's zoom and [magnifier]{.idx};
+- the keyboard and pointer aids, and the on-screen keyboard;
+- Dasher, colour correction, larger text and reduced motion.
+
+The [Accessibility](../../kdos/02-user-guide/accessibility.md) chapter of the KDOS book describes
+each aid in full.
 
 ## Installation
 
@@ -25,8 +31,9 @@ aid in full; this page gives the files and the procedures.
 | [dasher](#port-dasher) | Text entry by steering the pointer through a language model |
 | [kdos-appbox](#port-kdos-appbox) | Gives a boxed application the accessibility bus whenever assistive technology is in use |
 
-The screen reader orca, brltty, liblouis, dasher and piper are not in the base the ISO carries;
-`sudo kdos update install <port>` adds each (see [Installing software](updating.md#installing-software)). The rest is.
+Everything above except dasher and piper is in the base the ISO carries, so the screen reader and
+BRLTTY work on the live medium. `sudo kdos update install dasher` or `sudo kdos update install
+piper` adds the other two (see [Installing software](updating.md#installing-software)).
 
 `65_brltty.sh` is the only service, installed with brltty. It ships enabled, and it does nothing at boot until
 [`/etc/brltty.conf`]{.idx} exists and is not empty, printing `[SKIP] brltty: no /etc/brltty.conf`.
@@ -208,8 +215,15 @@ System Settings → **Text and Fonts** → **Adjust All Fonts**, or a larger scr
 
 ### Reducing motion
 
-System Settings → **General Behavior** → **Animation speed** to **Instant**. KDOS ships it at half
-the usual length.
+Turn reduced motion on with one command, or from the Welcome tour's Accessibility page:
+
+```bash
+kdos toggle reduced-motion
+```
+
+It writes `AnimationDurationFactor=0` into your `~/.config/kdeglobals`, and running it again
+removes the key. The same setting is System Settings → **General Behavior** → **Animation speed**
+at its fastest end, **Instant**. Without it, KDOS runs every animation at half KDE's usual length.
 
 ### Letting a boxed application be read
 

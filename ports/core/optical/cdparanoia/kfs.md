@@ -27,7 +27,14 @@ libraries LGPL; both licence texts ship.
 
 ## Patches
 
-Each patch carries a `Subject:` line, and all three are Alpine's (`main/cdparanoia`).
+Each patch's own `Subject:` line names what it changes, and all three come from Alpine's
+`main/cdparanoia`. `format-security.patch` passes the progress line to `fprintf()` through a
+`"%s"` format, which `-Werror=format-security` requires and which keeps a `%` in it from being
+expanded. `gcc.patch` renames the `private` member of `struct cdrom_drive` to `private_data`
+throughout, because `private` is a C++ keyword and a C++ program could not include the installed
+`cdda_interface.h` otherwise. `fix-includes.patch` includes `<sys/types.h>` in `utils.h` for
+`u_int32_t` and `u_int16_t`, which glibc's `<stdlib.h>` declares through that header and musl's
+does not.
 
 ## Notes
 

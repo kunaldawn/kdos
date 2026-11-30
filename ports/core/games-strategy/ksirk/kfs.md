@@ -22,8 +22,9 @@ The configure requires Qt Test even with `BUILD_TESTING=OFF`, and Qt 5 Compat, w
 
 A network game runs over the `KGame` classes of libkdegames' private library and is hosted on TCP
 port 20000 by default, which the input chain of `/etc/nftables.conf` drops, so hosting needs a rule
-accepting that port in a file of its own under `/etc/nftables.d`; joining someone else's game is an
-outgoing connection and needs nothing.
+accepting that port in a file of its own under `/etc/nftables.d` (see [The
+firewall](../../../../docs/kdos/03-architecture/security-model.md#the-firewall)). Joining someone
+else's game is an outgoing connection and needs no rule.
 
 `KF_SKIP_PO_PROCESSING` stops only `ki18n_install()`: `kdoctools_install()` still builds the
 handbook in every translated language, and kpkg's language rule removes `/usr/share/doc/HTML/<lang>/`

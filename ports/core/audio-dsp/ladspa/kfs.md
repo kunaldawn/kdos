@@ -4,7 +4,8 @@ The LADSPA SDK is the reference for the [LADSPA]{.idx} plug-in API, the plain C 
 audio effects loaded from shared objects: it installs `ladspa.h`, which any host or plug-in
 compiles against, five example plug-ins into `/usr/lib/ladspa`, and three commands —
 `listplugins`, `analyseplugin` and `applyplugin`, which runs a chain of plug-ins over a sound file
-through libsndfile. In KDOS, `rubberband`, `mlt`, `fluidsynth` and `hydrogen` build against it.
+through libsndfile. In KDOS, [rubberband](#port-rubberband), [mlt](#port-mlt),
+[fluidsynth](#port-fluidsynth) and [hydrogen](#port-hydrogen) build against it.
 
 ## Flags
 

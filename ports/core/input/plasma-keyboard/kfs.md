@@ -1,11 +1,18 @@
 ## About
 
 plasma-keyboard is Plasma's on-screen keyboard. It is a Wayland input method built on
-[qt6-qtvirtualkeyboard](#port-qt6-qtvirtualkeyboard): KWin starts it when its virtual-keyboard
-setting is on and shows it whenever a text field takes focus on a touch screen or when it is asked
-for. The same program is the login screen's input method, so a machine with no physical keyboard
-can still type a password. Its settings page, `kcm_plasmakeyboard`, picks the layouts and the key
-feedback.
+[qt6-qtvirtualkeyboard](#port-qt6-qtvirtualkeyboard), and KWin shows it whenever a text field takes
+focus on a touch screen or when it is asked for.
+
+- At the login screen it is the input method: SDDM's KWin is started with
+  `--inputmethod plasma-keyboard` (`/etc/sddm.conf.d/00-kdos.conf`), so a machine with no physical
+  keyboard can still type a password.
+- In a desktop session the input method is [fcitx5](#port-fcitx5). A person who wants the
+  on-screen keyboard instead picks it on System Settings' Virtual Keyboard page, which writes the
+  choice to `~/.config/kwinrc`; see
+  [Input methods](../../../../docs/kdos/03-architecture/session.md#input-methods).
+
+Its settings page, `kcm_plasmakeyboard`, picks the layouts and the key feedback.
 
 ## Flags
 

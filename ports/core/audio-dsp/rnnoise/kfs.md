@@ -2,8 +2,8 @@
 
 RNNoise is Xiph's [noise suppression]{.idx} for speech: a small recurrent neural network,
 trained on recorded noise and speech, that removes background noise from a 48 kHz voice signal in
-real time. It installs `librnnoise` with its trained model compiled in. In KDOS, `obs-studio`'s
-noise-suppression filter, `mlt` and `sdrangel` link it.
+real time. It installs `librnnoise` with its trained model compiled in. In KDOS, the noise-suppression filter of
+[obs-studio](#port-obs-studio), [mlt](#port-mlt) and [sdrangel](#port-sdrangel) link it.
 
 ## Flags
 
@@ -24,5 +24,5 @@ noise-suppression filter, `mlt` and `sdrangel` link it.
   `x86cpu.h`, and with `--enable-x86-rtcd` the AVX2 kernels do not compile.
 - The last two lines of `build.sh` fail the build when the shared library or its `rnnoise.pc` is
   missing from the package.
-- `freedv-gui` does not use this port: it builds a copy of RNNoise from its own source with its own
+- [freedv-gui](#port-freedv-gui) does not use this port: it builds a copy of RNNoise from its own source with its own
   weights.

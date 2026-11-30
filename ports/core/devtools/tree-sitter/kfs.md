@@ -6,9 +6,9 @@ against, with its header and `tree-sitter.pc`. [lldb](#port-lldb) names it in `d
 its tree-sitter syntax highlighting (`LLDB_ENABLE_TREESITTER`). [neovim](#port-neovim) does not:
 it builds its own copy of the library from a tree-sitter release its recipe pins.
 
-The phase list's reason is the offline case: an editor plugin that downloads and compiles a
-grammar the first time a file of that language is opened cannot do so with no network, and the
-CLI is what compiles one locally.
+The command is also there for working offline. An editor plugin that downloads and compiles a
+grammar the first time a file of that language is opened cannot do so with no network; with the
+CLI installed, a grammar's source can be compiled locally instead.
 
 ## Flags
 - `LIBCLANG_PATH=/usr/lib` — Where the `clang-sys` crate looks for `libclang.so`. The CLI's

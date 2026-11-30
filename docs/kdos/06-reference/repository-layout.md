@@ -1,11 +1,15 @@
 # Repository layout
 
-This chapter is a map of the KDOS source tree: what each top-level directory holds, which
-directories are port repositories, how the C libraries are compiled into their consumers, how the
-build container and the chroot see the tree, where the upstream sources live, what git ignores,
-which files at the root matter, what the artwork derived from the mascot is made from, and the one
-path that must never exist. It is for anyone who has cloned the repository and wants to find where
-something lives, whether to change it, build it or read it.
+This chapter is a map of the KDOS source tree, for anyone who has cloned the repository and wants
+to find where something lives, whether to change it, build it or only read it. It covers:
+
+- what each top-level directory holds;
+- which directories hold *ports* (build recipes), and how they relate to the running system;
+- how the C libraries are compiled into the programs that use them;
+- how the build container and the build's chroot see the tree;
+- where the upstream source archives live, since they are not in git;
+- what git ignores, which files at the root matter, and what the mascot's artwork is made from;
+- the one path that must never exist.
 
 For the layout of a *running* KDOS system rather than of the source tree, read
 [Filesystem and IPC](filesystem-and-ipc.md). For the story of how these directories become a
@@ -28,7 +32,9 @@ map onto the three rings of the running system.
 ```
 kdos/
 ├── README.md              the front door, written by script/site/mksite.py from site/home.md
+│                          and the site pages marked for it
 ├── CLAUDE.md              the contributor briefing read by coding assistants
+├── CNAME                  kdos.dev, the domain GitHub Pages serves the site under
 ├── Makefile               every build and run target
 ├── Dockerfile             the build container
 ├── .dockerignore          what the build container's context leaves out
@@ -44,9 +50,12 @@ kdos/
 │   │   └── data/          the committed build-state snapshot `make book-data` writes
 │   └── screenshots/       the pictures the KDOS book shows
 │
-├── site/                  kdos.dev's homepage and README.md, from one source
-│   ├── home.md            the page's text, and the one source of README.md
-│   ├── template.html, style.css, site.js   the homepage's frame, look and behaviour
+├── site/                  kdos.dev and README.md, from one source
+│   ├── home.md            the homepage's text, and the start of README.md
+│   ├── pages/, news/      every other page, and one page per release
+│   ├── menu.md            the menu of every page and of the books' bar
+│   ├── template.html, style.css, site.js   the pages' frame, look and behaviour
+│   ├── bar.css            the look of the bar along the top of both books
 │   ├── art/genart.py      draws assets/art/ and writes assets/fonts/; host-only, run by hand
 │   └── assets/            committed: art/ (artwork, art.tsv), fonts/ (with their licences),
 │                          shots/ (the gallery and shots.tsv, from testing/siteshots.sh)
@@ -56,7 +65,7 @@ kdos/
 │   │   ├── kpkgbuild          declarative metadata — parsed, never sourced
 │   │   ├── build.sh           the build; bash, run in the unpacked source
 │   │   ├── postinstall.sh     optional install-time hook (27 ports have one)
-│   │   ├── *.patch            optional patches, tracked (671 files)
+│   │   ├── *.patch            optional patches, tracked (776 files)
 │   │   ├── kfs.md             optional: the port's note in KDOS from Scratch; never hashed
 │   │   ├── other support files  configuration, data files, single-file sources — tracked
 │   │   └── <name>-<ver>.tar.* the upstream archive or vendor bundle — fetched, not tracked
@@ -72,6 +81,8 @@ kdos/
 │   │                          staged as /ports/RELEASE for `kdos update notes` and What's New
 │   ├── Containerfile.fetch    the image that generates vendor bundles, pinning this tree's toolchains
 │   ├── hackage-vendor         the Hackage downloader behind `vendoring = haskell`
+│   ├── fwupd-snapshot         packs a signature-checked snapshot of the LVFS firmware
+│   │                          metadata as the `fwupd-snapshot` port's source
 │   ├── .srccache/             the local source cache, one file per hash — ignored
 │   ├── sources.idx            which source-archive volume and asset hold each hash — committed
 │   ├── .kpkgbin/, .portup, .portup-tools/   host helpers compiled on demand — ignored
@@ -141,13 +152,14 @@ kdos/
 │   │   ├── kdos-transcribe/   Transcribe in the file manager's menu
 │   │   └── kdos-installer-gui/  the graphical installer over kinstall
 │   │
-│   ├── daemons/           root daemons the desktop account talks to — a port repository, 6 recipes
+│   ├── daemons/           system daemons — a port repository, 7 recipes
 │   │   ├── kdos-powerd/       the firewall's services and the accent before login; client kdos-power
 │   │   ├── kdos-energyd/      per-application energy attribution; client kdos-energy
 │   │   ├── kdos-oomd/         memory-pressure protection
 │   │   ├── kdos-packd/        the only thing that mounts a pack
 │   │   ├── kdos-settingsd/    hostname1, timedate1 and locale1 over KDOS's files
-│   │   └── kdos-sysupdated/   sysupdate1 and Slots1 over the A/B slots, for Discover
+│   │   ├── kdos-sysupdated/   sysupdate1 and Slots1 over the A/B slots, for Discover
+│   │   └── kdos-mdnsd/        DNS answers for `.local` host names, asked of Avahi
 │   │
 │   └── devtools/          host-side build tools — not ports, never installed on the target
 │       ├── kdosbuild/         the build orchestrator
@@ -217,7 +229,7 @@ kdos/
 │   ├── plasma-probe.sh, session-cost.sh, aboutcheck.sh
 │   │                         in a booted guest: the Plasma session whole, its cost, the About rows
 │   ├── atspi/                AT-SPI dumps of KDOS's surfaces and their goldens
-│   ├── fixtures/             recorded system state, 30 directories
+│   ├── fixtures/             recorded system state, 33 directories
 │   ├── vnc-shot.py           drive and photograph a real session
 │   ├── siteshots.sh          kdos.dev's screenshot gallery, taken from the release ISO
 │   ├── rig-image.sh          builds kdos-qemu-py, the image vnc-shot.py runs in
@@ -225,6 +237,8 @@ kdos/
 │   ├── qemu-audio.sh         the emulator's audio flags, shared by make run and the rig
 │   ├── bios-boot.sh          boot with no UEFI firmware
 │   ├── bootcheck/            the boot path, driven over a serial console
+│   ├── flows/                the login paths end to end, one boot of the rig each: autologin,
+│   │                         the greeter, logout, lock, suspend, VT switching, no tty leak
 │   ├── qemu-hw/              the containerised emulator with accelerated graphics
 │   ├── devdeps-image.sh      builds kdos-devdeps, where nothing in selftest skips
 │   ├── Dockerfile.qemu, Dockerfile.devdeps   what those two images are
@@ -250,7 +264,7 @@ kdos/
 |---|---|
 | Identity and login text | `os-release` (the version string; the image adds the build's commit and date), `issue`, `motd` |
 | Accounts | `passwd`, `group`, `shadow`, `shells`, `subuid`, `subgid` |
-| Network | `hostname`, `hosts`, `resolv.conf`, `nsswitch.conf`, `nftables.conf`, `nftables.d/` |
+| Network | `hostname`, `hosts`, `resolv.conf`, `nsswitch.conf`, `nftables.conf`, `nftables.d/`, `NetworkManager/dnsmasq.d/` (sends `.local` lookups to `kdos-mdnsd`) |
 | Init and shells | `inittab`, `init.d/`, `service.disabled/` (one flag file per service that does not start; `sshd` ships there), `default/` (settings for `pcscd` and `useradd`), `fstab`, `mtab` (a link to `/proc/self/mounts`), `profile`, `profile.d/`, `bash.bashrc`, `skel/` |
 | Kernel, modules and devices | `sysctl.conf`, `modprobe.d/`, `modules-load.d/`, `udev/`, `vtrgb`, `ld-musl-x86_64.path` |
 | Login and sessions | `sddm.conf.d/`, `elogind/`, `turnstile/`, `security/limits.d/`, `locale.conf` |
@@ -277,7 +291,7 @@ port repository; it is the catalogue file `src/system/kdos-appbox/catalogue`.
 | `src/system/` | The package manager, the `kdos` command and its services, packs, boxes and the box socket, the installer, and the two books (`kdos-doc`, the KDOS book the image carries, whose `kdos` and `screenshots` link to `docs/kdos` and `docs/screenshots`, and `kdos-kfs`, *KDOS from Scratch*, which `sudo kdos update install kdos-kfs` adds, whose `docs` and `book` link to `docs/kfs` and `script/book`) | 8 | `<name>/` |
 | `src/art/` | The identity generators and what they make: icons, wallpapers, sounds, the login theme, the add-ons; the boot splash; the demo | 8 | `<name>/` |
 | `src/desktop/` | KDOS's parts of the Plasma desktop, in Qt and QML (and two in C): settings pages, widgets, KWin effects and scripts, the Discover backend, the runner, the graphical installer | 21 | `<name>/` |
-| `src/daemons/` | Root daemons whose client is the desktop account | 6 | `<name>/` |
+| `src/daemons/` | Root daemons whose client is the desktop account, and `kdos-mdnsd`, which answers `.local` names for the system's DNS forwarder | 7 | `<name>/` |
 
 The counts are directories holding a `kpkgbuild`; [The ports catalogue](ports-catalogue.md#ports-per-shelf) has the exact figures, shelf by shelf. A port is its bare name in every one of them:
 one name is one port across all five, and nothing that names a port spells the shelf or the area.
@@ -338,7 +352,8 @@ first area that fits:
 2. A program not installed on the target goes to `src/devtools/`.
 3. A part of the Plasma desktop, a plugin, page, widget, effect or script Plasma loads or a
    program that speaks the session's D-Bus for it, goes to `src/desktop/`.
-4. A root daemon whose client is the desktop account goes to `src/daemons/`.
+4. A system daemon goes to `src/daemons/`: a root daemon whose client is the desktop account, or
+   a network service such as `kdos-mdnsd`.
 5. Pictures, themes and their generators go to `src/art/`.
 6. Everything else goes to `src/system/`.
 
@@ -450,20 +465,28 @@ mounting only the directories the build reads:
 |---|---|---|
 | `build/` | `/workspace/build` | read-write |
 | `src/`, `fs/`, `script/`, `ports/`, `docs/`, `testing/` | `/workspace/src`, `/workspace/fs`, `/workspace/script`, `/workspace/ports`, `/workspace/docs`, `/workspace/testing` | read-only |
-| `Makefile`, `Dockerfile` | `/workspace/Makefile`, `/workspace/Dockerfile` | read-only |
+| `Makefile`, `Dockerfile`, `LICENSE` | `/workspace/Makefile`, `/workspace/Dockerfile`, `/workspace/LICENSE` | read-only |
 
-Of the root files only the `Makefile` and the `Dockerfile` are mounted, and the one thing either
-changes in a build is the text of *KDOS from Scratch*, whose first part shows lines of both: an
-edit to them stales the book's stamp, `docs/kfs/data/recipes.stamp`, and so rebuilds `kdos-kfs`
-once the stamp is rewritten. `110_iso.sh` also copies both onto a medium made with
-`KDOS_ISO_SOURCES=1`. `testing/` is
-mounted for the tree gates `70_image` runs (`087_gates.sh`): they can stop a build, and nothing in
-`testing/` is installed.
-`docs/` is mounted for two ports, `kdos-doc` and `kdos-kfs`, which render the two books into
-packages: `kdos-doc`'s is on the image, and `kdos-kfs` is installed with
-`sudo kdos update install kdos-kfs`; an edit to `docs/kdos` rebuilds the first and no other port, and an edit to `docs/kfs` the
-second. The build writes only under `build/`; `build/fs/` is the target root
-filesystem it grows phase by phase.
+Of the root files only these three are mounted, each for a reason:
+
+- The `Makefile` and the `Dockerfile` appear in the text of *KDOS from Scratch*, whose first part
+  shows lines of both. An edit to either makes the book's stamp, `docs/kfs/data/recipes.stamp`,
+  stale, and so rebuilds `kdos-kfs` once the stamp is rewritten. `110_iso.sh` also copies both onto
+  a medium made with `KDOS_ISO_SOURCES=1`.
+- `LICENSE` is installed by `10_bootstrap/000_file_system.sh` as
+  `/usr/share/licenses/kdos/LICENSE`, the licence every package of KDOS's own links to.
+
+The other read-only directories:
+
+- `testing/` is mounted for the tree gates `70_image` runs (`087_gates.sh`). They can stop a build,
+  and nothing in `testing/` is installed.
+- `docs/` is mounted for two ports, `kdos-doc` and `kdos-kfs`, which render the two books into
+  packages. `kdos-doc`'s is on the image; `kdos-kfs` is installed with
+  `sudo kdos update install kdos-kfs`. An edit to `docs/kdos` rebuilds the first and no other port,
+  and an edit to `docs/kfs` the second.
+
+The build writes only under `build/`; `build/fs/` is the target root filesystem it grows phase by
+phase.
 
 From `20_selfhost` on, each port is built inside a chroot of `build/fs/`. `script/chroot/exec.sh`
 bind-mounts the container's `/workspace` at `/kdos` inside it, with `build/`, `script/`, `src/` and
@@ -479,15 +502,18 @@ ISO under `sources/`, beside the compressed system image rather than inside it: 
 `fs/`, the `Makefile` and the `Dockerfile` from `/kdos`, and every entry of `/ports` whose name does
 not start with a dot, so each fetched source travels beside its recipe while the source cache and
 the compiled host helpers stay behind. The step also names `CLAUDE.md`, which is not mounted into
-the build and is skipped. A binary host the build wrote goes beside the tree as `sources/binhost`, and
-`sources/SOURCES` records the number of recipes under `ports/core`, the size and the build time.
+the build and is skipped. When the same run sets `KDOS_MAKE_BINHOST=1`, the binary host it wrote
+goes beside the tree as `sources/binhost`; a binary host left in `build/binhost` by an earlier run
+does not. `sources/SOURCES` records the number of recipes under `ports/core`, the size and the
+build time.
 
 ## Where the upstream sources are
 
 Upstream source archives are not stored in git. A recipe names each of its files by its SHA-256
 hash, and each archived file is a release asset of the `kunaldawn/kdos` repository, named
-`<shelf>--<file>`, in the numbered pre-release `sources-<N>` that `ports/shelves` gives the shelf
-whose port first names it; a file over GitHub's 2 GiB asset limit is stored in parts. `make fetch`
+`<shelf>--<file>` (with the port's name, then a short hash, added when that name is taken), in the
+numbered pre-release `sources-<N>` that `ports/shelves` gives the shelf whose port first names it;
+a file over GitHub's 2 GiB asset limit is stored in parts. `make fetch`
 puts every file in its port directory, and a hash `ports/sources.idx` does not name comes from
 upstream. `make build` runs its container with no network; only building that container's image
 reaches out, for Alpine's packages. The lookup order, the cache, the vendor bundles and the
@@ -516,8 +542,9 @@ remotes do not already hold, since only the tip is built; an intermediate commit
 repairs passes. The layout check holds the five rules in
 [ports/core and its shelves](#portscore-and-its-shelves); the patch check asks every new or changed
 `.patch` or `.diff` under `ports/` or `src/` for a `Subject:` line. The book checks,
-`testing/docscheck.sh` and `testing/kfscheck.py`, read the working copy rather than the pushed
-commit. The archive check comes last, and refuses the push when
+`testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check` (that
+`README.md` is what `site/` makes), read the working copy rather than the pushed commit, so push
+from a checkout of what is being pushed. The archive check comes last, and refuses the push when
 the archive cannot be reached, when it answers anything but 200 or 404, or when
 `KDOS_SOURCES_BASE` is empty or a local directory, because the hook cannot then rule out that a
 source is missing. Each refusal names the variable that skips its check: `KDOS_SKIP_LAYOUT_CHECK=1`,
@@ -546,6 +573,7 @@ included, stops running in that clone. Each check's exact rules are in
 | `docs/` except `docs/kdos/`, `docs/kfs/` and `docs/screenshots/` | yes | Room for scratch notes. A new documentation directory needs a line in `.gitignore`, or git will not see anything in it |
 | `testing/logs/`, `testing/test_results.json` | yes | Test-run output. `testing/fixtures/` is *not* ignored — those are the recorded inputs the self-test replays |
 | `__pycache__/`, `.claude/`, `ports-archived/`, `port-archive.sh` | yes | Local scratch and tool state |
+| `build-mobile/` | entirely | Reserved for a mobile build root; nothing in the tree writes it |
 
 The compiled helpers `ports/.kpkgbin/`, `ports/.portup` and `ports/.portup-tools/` are specific to
 the C library they were built against: musl in the build container, usually glibc on a developer's
@@ -557,14 +585,15 @@ delete them from inside a container rather than with `sudo`.
 
 | File | Is |
 |---|---|
-| `README.md` | The front door: what KDOS is, how to get, install and use it, and where the books are. It is written by `script/site/mksite.py` from `site/home.md`, the same source as kdos.dev's homepage, so it is edited there; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
+| `README.md` | The front door: what KDOS is, how to get, install and use it, and where the books are. It is written by `script/site/mksite.py` from `site/home.md` and the site pages whose front matter gives a `readme:` position, the same source as kdos.dev's pages, so it is edited there; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
 | `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`) and the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
 | `Dockerfile` | The build container, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |
 | `.gitattributes` | Declares that no path goes through a filter |
-| `.github/workflows/books.yml` | The one CI workflow. On a push to `main` it builds kdos.dev and deploys it to GitHub Pages: the homepage from `site/` at the root, the KDOS book under `book/`, *KDOS from Scratch* under `kfs/` with `kfs/kfs.pdf`, and at the root a stub for each page of the KDOS book that sends the reader on to it under `book/`; on a published `v*` release it attaches `kfs.pdf` and `kfs-html.tar.zst`. Pages must deploy from GitHub Actions, since the tree holds no Jekyll configuration. See [Developing](../05-developer/developing.md#rebuilding-one-thing) |
+| `.github/workflows/books.yml` | The one CI workflow. On a push to `main` it builds kdos.dev and deploys it to GitHub Pages: the homepage from `site/home.md` at the root, each page of `site/pages/` and each release page of `site/news/`, the KDOS book under `book/`, *KDOS from Scratch* under `kfs/` with `kfs/kfs.pdf`, and at the root a stub for each page of the KDOS book that sends the reader on to it under `book/`. On a `v*` tag, or when that release is published, it renders *KDOS from Scratch* from the tag and attaches `kfs.pdf` and `kfs-html.tar.zst` to the release once it exists; the site is never deployed from a tag. Pages must deploy from GitHub Actions, since the tree holds no Jekyll configuration. See [Developing](../05-developer/developing.md#rebuilding-one-thing) |
+| `CNAME` | `kdos.dev`, the custom domain the site is served under |
 | `LICENSE` | The licence |
 | `kdos.png`, `kdos.xcf` | The mascot; `fs/usr/share/kdos/kdos.png` is a byte-identical copy shipped on the target |
 

@@ -66,7 +66,9 @@ reopened from the launcher keeps its live pages; the
 through KWin, and `TERM`, `LINES` and `COLUMNS` are cleared because the session has no
 terminal. `kdos_session_fcitx5_profile` gives a home with no `~/.config/fcitx5/profile` one
 that names the system keyboard layout, before KWin starts fcitx5 (see
-[Input methods](input-methods.md#configfcitx5profile)). `kdos_session_boxes` warms up the boxes behind the pinned favourites in the background.
+[Input methods](input-methods.md#configfcitx5profile)). `kdos_session_boxes` starts, in the background, the boxes named in `~/.config/kdos/favorites`
+(see [The pinned applications](panel-and-launcher.md#the-pinned-applications)), so their first
+launch is not a cold start.
 Then `startplasma-wayland` runs. KDOS has no systemd user instance, so the session is always
 Plasma's classic one, in which `plasma_session` starts `kded6`, `ksmserver`, `plasmashell` and the
 autostart entries itself; the KDOS default that says so, from
@@ -189,7 +191,7 @@ kquitapp6 plasmashell; kstart plasmashell   # the panel and the desktop
 kquitapp6 kded6; kstart kded6               # the background modules
 qdbus6 org.kde.KWin /KWin replace           # the compositor; every window reconnects
 service --user restart pipewire             # one of your own services
-service --user status                       # all of your services
+service --user list                         # all of your services
 ```
 
 `kstart` detaches the program from the terminal, so it outlives the Konsole it was typed in; a
@@ -197,7 +199,8 @@ service --user status                       # all of your services
 `kwin_wayland_wrapper` and the windows reconnect; plasmashell exits with it and the KDOS kded
 module starts it again a few seconds later, at most five times a minute (see
 [How plasmashell is kept running](../../kdos/04-programs/plasma-shell.md#how-plasmashell-is-kept-running)).
-Ten KWin crashes in a row end the session, and SDDM shows the greeter again.
+When KWin crashes more than ten times in a row, `kwin_wayland_wrapper` stops restarting it, the
+session ends, and SDDM shows the greeter again.
 
 ### Setting a variable for every desktop program
 

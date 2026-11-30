@@ -1,14 +1,14 @@
 ## About
 [Typst]{.idx} is a markup-based typesetting system: one program that compiles a `.typ` source
-to PDF, PNG, SVG or HTML, and reports an error with the line it is on. The phase list's comment
-sets it against TeX Live, which is gigabytes to install. [kdos-kfs](#port-kdos-kfs), the port that
-ships this book, needs it to typeset the book's PDF.
+to PDF, PNG, SVG or HTML, and reports an error with the line it is on. It is a single small
+program, where [TeX Live](#port-texlive) is gigabytes to install.
+[kdos-kfs](#port-kdos-kfs), the port that ships this book, needs it to typeset the book's PDF.
 
 System fonts are found through fontconfig's configuration, which the `fontdb` crate reads
 itself (typst does not link libfontconfig), so typst sees the font directories the rest of the
-system does, plus the few fonts it embeds. `typst` links the system [openssl](#port-openssl) (`libssl.so`, `libcrypto.so`) for
-its HTTPS downloads of Typst Universe packages, which a document asks for with an `@preview/`
-import.
+system does, plus the few fonts it embeds. `typst` links the system [openssl](#port-openssl)
+(`libssl.so`, `libcrypto.so`) for its HTTPS downloads of Typst Universe packages, which a
+document asks for with an `@preview/` import.
 
 ## Flags
 - `--bin typst` — Build only the `typst` executable of the workspace.

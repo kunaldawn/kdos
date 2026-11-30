@@ -1,11 +1,17 @@
 # Creating the homes
 
-`fs/etc/passwd` declares the accounts the image ships, and the one human account, `kdos`, has
-its home at `/home/kdos`. git records no owner and no empty directory, and the `fs/` copy runs in
-`10_bootstrap`, before any package exists, so the home cannot come from `fs/`.
-`script/phases/70_image/070_user.sh` makes it here, from [`/etc/skel`]{.idx}, once every package and the
-theme have written their part of the template. It also sets the modes git cannot carry on two
-mail files and removes the account files' backups.
+This page explains how the home of the image's user account is made. Read it if you add a file to
+`/etc/skel`, or if a home on the live medium is missing a folder or holds a file it should not.
+
+`fs/etc/passwd` declares the accounts the image ships, and the one human account, `kdos`, has its
+home at `/home/kdos`. The home cannot come from `fs/`:
+
+- git records no owner and no empty directory;
+- the `fs/` copy runs in `10_bootstrap`, before any package exists.
+
+`script/phases/70_image/070_user.sh` therefore makes the home here, from [`/etc/skel`]{.idx}, once
+every package and the theme have written their part of that template. It also sets the modes git
+cannot carry on two mail files, and removes the account files' backups.
 
 ## Fixing /etc/skel first
 
@@ -54,14 +60,16 @@ build before anything is removed.
 <!-- kfs:include script/phases/70_image/070_user.sh lines=98-103 pin=fd6cfeb3e20e -->
 
 git cannot carry these directories either, so they are made here. Each is a directory a program
-expects and will not create before its first use: the folders `/etc/xdg/user-dirs.defaults` lists,
-which the first Plasma login's `xdg-user-dirs-update` records in `~/.config/user-dirs.dirs` and
-Dolphin's Places shows from the start; `Pictures/Screenshots`, where Spectacle saves; `~/Mail`,
-which notmuch and mbsync both name; `.local/share/calendars/personal`, the one empty calendar
-under the `.local/share/calendars/*` glob khal's shipped configuration reads, without which
-`khal import` has no calendar to write into; and `.local/share/addressbooks/personal`, which
-khard's names, kept out of `.local/share/contacts` because Akonadi's default address book claims
-that directory and everything in it.
+expects and will not create before its first use:
+
+| Directory | Why it is made |
+|---|---|
+| The folders `/etc/xdg/user-dirs.defaults` lists (`Desktop`, `Downloads`, `Documents` and the rest) | The first Plasma login's `xdg-user-dirs-update` records them in `~/.config/user-dirs.dirs`, and Dolphin's Places shows them from the start |
+| `Pictures/Screenshots` | Where Spectacle saves |
+| `Mail` | notmuch and mbsync both name it, and both report an error rather than create it |
+| `.local/share/calendars/personal` | The one empty calendar under the `.local/share/calendars/*` glob khal's shipped configuration reads; without it, `khal import` has no calendar to write into |
+| `.local/share/addressbooks/personal` | The address book khard's configuration names. It is kept out of `.local/share/contacts`, because Akonadi's default address book claims that directory and everything in it. |
+| `.local/bin`, `.local/share/applications` | A user's own commands and desktop entries |
 
 <!-- kfs:include script/phases/70_image/070_user.sh lines=105-106 pin=f4b559a1f5cc -->
 

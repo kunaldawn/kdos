@@ -1,17 +1,20 @@
 ## About
 
-`kdos-sddm-theme` is the KDOS login screen, `/usr/share/sddm/themes/kdos`. It is not written from
-scratch: the build copies the Breeze SDDM theme that [plasma-desktop](#port-plasma-desktop)
-installs and applies one patch to it, so the login screen and the lock screen are drawn by the
-same Breeze components and share one layout. Colours, the Plasma style and the cursor come from the
-`sddm` user's `kdeglobals`, `plasmarc` and `kcminputrc`, copied from
-[kdos-plasma-look](#port-kdos-plasma-look)'s `/usr/share/kdos/greeter/<accent>/` for the machine's
-accent: by the image's `050_theme.sh` for the default accent, by the installer, and by
-`kdos-powerd` when `kdos theme` runs. The one colour the patch names is the black of a screen with
-nothing on it. Breeze's `color=` line is removed from `theme.conf`, and the background's colour is
-the scheme's Window ground: the Login Screen page's Clear Image writes `type=color` to
-`theme.conf.user`, and the greeter then shows the accent's ground rather than a colour no KDOS
-palette made.
+`kdos-sddm-theme` is the KDOS login screen, installed as `/usr/share/sddm/themes/kdos`. It is
+not written from scratch: the build copies the Breeze SDDM theme that
+[plasma-desktop](#port-plasma-desktop) installs and applies one patch to it, so the login screen
+and the lock screen are drawn by the same Breeze components and share one layout.
+
+Colours, the Plasma style and the cursor come from the `sddm` account's `kdeglobals`, `plasmarc`
+and `kcminputrc`. These are copied from [kdos-plasma-look](#port-kdos-plasma-look)'s
+`/usr/share/kdos/greeter/<accent>/` for the machine's accent at three points: by the image's
+`050_theme.sh` for the default accent, by the installer, and by `kdos-powerd` whenever
+`kdos theme` runs.
+
+The one colour the patch names is the black of a screen with nothing on it. Breeze's `color=`
+line is removed from `theme.conf`, so the background colour is the scheme's Window ground: when
+the Login Screen settings page's Clear Image writes `type=color` to `theme.conf.user`, the
+greeter shows the accent's ground rather than a colour no KDOS palette made.
 
 ## Flags
 
@@ -38,25 +41,32 @@ palette made.
 
 ## Notes
 
-`kdos-sddm.patch` makes the Breeze greeter the KDOS one. `theme.conf` shows the KDOS mark
-(`distributor-logo-kdos` from [kdos-icons](#port-kdos-icons)) and takes its background from
-`/var/lib/sddm/kdos-background.png`, the accent's dark wallpaper dimmed until the greeter's text
-reads on it (see [kdos-theme](#port-kdos-theme)), copied with the rest of the set;
-the scheme's Window ground is drawn under it, so a greeter that finds no such file shows the
-accent's ground instead of an empty window. The clock is set in the fixed-width face (a new
-`MonoClock.qml`, Breeze's clock with the family changed, and the time's no-break spaces made plain
-ones: `en_US` and other locales put U+202F before AM or PM, JetBrains Mono has no glyph for it,
-and the fallback face's taller line pushes the date down), the footer carries "KDOS 0.2.1 · Plasma
-by KDE", Meta+Alt+S starts Orca as it does in a session (the greeter's KWin runs without global
-shortcuts, so the greeter binds it), and the screen fades in out of black and back to black on a
-login, so the mode set either side of the greeter falls inside a black frame. The Hibernate button
-is shown only where `sddm.canHibernate` holds (Breeze only disables it, and draws it dimmed): KDOS
-turns hibernation off in `/etc/elogind/sleep.conf.d/50-kdos.conf`, because its swap is zram, so
-elogind answers `CanHibernate` with `no` and the action row shows Sleep, Restart and Shut Down.
-It is KDOS's own and not for upstream.
+`kdos-sddm.patch` makes the Breeze greeter the KDOS one. It is KDOS's own and not for upstream.
+It changes six things:
+
+- **The mark and background.** `theme.conf` shows the KDOS mark (`distributor-logo-kdos` from
+  [kdos-icons](#port-kdos-icons)) and takes its background from
+  `/var/lib/sddm/kdos-background.png`, the accent's dark wallpaper dimmed until the greeter's text
+  reads on it (see [kdos-theme](#port-kdos-theme)), copied with the rest of the accent's greeter
+  files. The scheme's Window ground is drawn under it, so a greeter that finds no such file shows
+  the accent's ground instead of an empty window.
+- **The clock** is set in the fixed-width face: a new `MonoClock.qml`, Breeze's clock with the
+  font family changed and the time's no-break spaces made plain ones. `en_US` and other locales
+  put U+202F (a narrow no-break space) before AM or PM; JetBrains Mono has no glyph for it, and
+  the fallback face's taller line would push the date down.
+- **The footer** carries the credit "KDOS 0.2 · Plasma by KDE", with the running release in place
+  of `0.2` (below), and the lock screen's keyboard-layout button.
+- **Meta+Alt+S starts Orca**, the screen reader, as it does in a session. The greeter's KWin runs
+  without global shortcuts, so the greeter binds the chord itself.
+- **A fade through black.** The screen fades in out of black and back to black on a login, so the
+  display mode set on either side of the greeter falls inside a black frame.
+- **No Hibernate button where hibernation is impossible.** The button is shown only where
+  `sddm.canHibernate` holds; Breeze only disables it and draws it dimmed. KDOS turns hibernation
+  off in `/etc/elogind/sleep.conf.d/50-kdos.conf`, because its swap is zram (compressed RAM), so
+  elogind answers `CanHibernate` with `no` and the action row shows Sleep, Restart and Shut Down.
 
 **The footer names the release** in the form `kdos version`, the boot menu and the splash give:
-`VERSION` from `/etc/kdos-release` (`0.2.1`, or `0.2.1+<BUILD_ID>` on any build but a release
+`VERSION` from `/etc/kdos-release` (`0.2`, or `0.2+<BUILD_ID>` on any build but a release
 one), or on a root with no record `/etc/os-release`'s `VERSION_ID`, with `+BUILD_ID` when it has
 one. QML reads them with `XMLHttpRequest`, which Qt refuses for a local file unless
 `QML_XHR_ALLOW_FILE_READ=1` is in the environment; `/etc/sddm.conf.d/00-kdos.conf` puts it in
@@ -71,8 +81,7 @@ package, whose dark image, dimmed toward the scheme's ground, is the greeter's b
 two differ where Plasma's lock screen does: its clock sits higher, only the greeter carries the
 credit, and the password field sits 13 pixels lower on the lock screen than on the greeter (its top
 edge at about y 603 on the greeter and y 616 on the lock screen, at 1920 by 1080). The patch
-changes only the mark, the clock's face, the footer, the background and whether Hibernate is
-shown, never the user box's layout, so the user box stays where it is on both.
+never touches the user box's layout, so the user box stays where it is on both.
 
 **The footer's two keyboard buttons work over the greeter's session bus.** The Virtual Keyboard
 button is Breeze's: `Keyboards.KWinVirtualKeyboard.forceActivate()`, a D-Bus call to the

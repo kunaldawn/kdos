@@ -16,7 +16,9 @@ KDOS uses it through other programs. [python3-docutils](#port-python3-docutils) 
   pip builds it in a temporary environment and installs hatchling there from the bundle. Every
   file in the bundle is a source distribution: pip builds hatchling, and the backends hatchling's
   own dependencies build with (flit_core, setuptools, setuptools-scm, poetry-core, calver), from
-  source inside that environment. None of it is installed into `$PKG`.
+  source inside that environment. The bundle also holds sdists the build never asks for, among
+  them tox, virtualenv, uv and maturin, which `ports/fetch` collected with the rest; pip installs
+  only what the build environment needs. None of it is installed into `$PKG`.
 
 ## Notes
 pip installs no manual pages. Pygments ships a finished `doc/pygmentize.1`, so `build.sh`

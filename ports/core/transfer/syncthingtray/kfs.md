@@ -36,7 +36,7 @@ client the desktop entry's "Rescan all folders" action runs.
   sense to disable when distributing through a package manager; here kpkg installs and updates
   the program.
 - `-D SYSTEMD_SUPPORT=OFF` — no control of a Syncthing systemd unit. KDOS has no systemd (see
-  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)), so there is no unit
+  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)), so there is no unit
   to control.
 - `-D USE_BOOST_PROCESS=OFF` — launch Syncthing through Qt's `QProcess` instead of Boost.Process,
   which upstream enables by default.
@@ -54,6 +54,5 @@ ignore-patterns dialog. It is to be offered upstream.
 ## Notes
 
 Upstream installs the logo as SVG only. The recipe rasterises it to 48, 64 and 128 pixel PNGs and
-installs the 256-pixel PNG the source carries under `tray/resources/icons`, because the panel
-draws PNG icons only. Upstream's desktop entry has no `StartupWMClass`; the recipe writes its
+installs the 256-pixel PNG the source carries under `tray/resources/icons`. Upstream's desktop entry has no `StartupWMClass`; the recipe writes its
 own, naming the window's app id, `syncthingtray`, the program's name.

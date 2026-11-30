@@ -140,9 +140,8 @@ facts to keep in mind: leaving the shell with `exit` panics the kernel, and
 ### Repairing from the live medium
 
 This is the way in that needs no password on the machine and works whatever state the installed
-system is in. Steps 2 and 4 to 6 have been run against an installed virtual machine with an
-unencrypted root on LVM, where `vgchange -aay` reports `2 logical volume(s) in volume group "kdos" now active`
-for a machine with two slots; step 3 has not, because that machine has no LUKS container.
+system is in. Steps 3 and 4 apply only to a root that is encrypted or on LVM; skip the ones that
+do not match your disk.
 
 1. Boot the KDOS stick and open a terminal. On the live medium root's password is `kdos`, and the
    `kdos` account can use `sudo` with its own password, which is also `kdos`.
@@ -153,7 +152,8 @@ for a machine with two slots; step 3 has not, because that machine has no LUKS c
    sudo cryptsetup open /dev/sdX2 kdosroot
    ```
 
-4. Activate any volume groups: `sudo vgchange -aay`.
+4. Activate any volume groups: `sudo vgchange -aay`. On a machine installed with two slots on
+   LVM it reports `2 logical volume(s) in volume group "kdos" now active`.
 5. Check the filesystems while they are not mounted: `sudo e2fsck -f <root device>` for an ext
    root, `sudo fsck.fat -a <esp device>` for the ESP. btrfs, xfs and f2fs check themselves at mount
    time.
@@ -188,9 +188,10 @@ initramfs carries no modules for the kernel.
 When the boot state itself is gone, the same variable recreates it: `kdos-bootctl status` reports
 `no boot state at …` and exits 1 (`the ESP is not mounted at …` when the target's ESP is not
 mounted, which is mounted first), and `set-slot a <filesystem-uuid>` writes a fresh state with
-slot A active (`set-slot b <uuid>` then records a second slot). Both procedures have been run
-from the live medium against an installed virtual machine whose `limine.conf` and boot state had
-been lost, and the machine booted again afterwards.
+slot A active (`set-slot b <uuid>` then records a second slot). Run each with the same
+`KDOS_BOOTSTATE=` prefix as the `deploy` above. `sudo blkid <root device>` prints the
+filesystem UUID. For an encrypted root, give the LUKS container's UUID as a third word
+(`sudo blkid /dev/sdX2`); `kdos-bootctl crypt <fs-uuid>` prints it once the container is open.
 
 ### Putting the boot loader back
 
@@ -232,9 +233,7 @@ With the ESP mounted at `/mnt/target/boot/efi`, and the whole disk as `/dev/sdX`
    again, `kdos theme <accent>` (or `sudo kdos-bootctl theme <accent>`) puts the theme keys back.
 
 These are the installer's own steps (`src/system/kinstall-core/install.c`), run by hand. Steps 1,
-3 and 4 have been run from the live medium against an installed virtual machine, which then
-booted through UEFI; step 2, on a disk with the erase plan's layout, made it start Limine and its
-kernel on SeaBIOS.
+3 and 4 make the disk start through UEFI; step 2 makes it start on a BIOS machine.
 
 ### After an update
 
@@ -270,9 +269,8 @@ sudo umount /mnt/target/dev
 
 `passwd` asks `New password:` and `Re-enter new password:` on the terminal and prints
 `passwd: password changed.`; `sudo chroot /mnt/target passwd -S root` reads `root L …` before and
-`root P …` after. This has been run from the live medium against an installed virtual machine
-whose root had been locked with `passwd -l root`, and root could log in on that machine
-afterwards.
+`root P …` after. Single-user and emergency mode then ask for that password and open a root
+shell.
 
 **The `KDOS <version> (single user)` entry boots straight to the normal system.** `sulogin` gave up for the
 reason above, and after Enter init printed `INIT: Entering runlevel: 3` and carried on.
@@ -288,8 +286,11 @@ missing from `EFI/kdos/<slot>/`. Mount the ESP from the live medium and look; th
 **`fsck: errors left uncorrected` on the splash.** A filesystem other than the root has errors;
 the report is in `/run/kdos-fsck.log`. On the ESP, repair it with `fsck.fat` from the live medium.
 
-**The power button does nothing at a text console.** That is expected: it works only inside the
-graphical session. Use `sudo poweroff`.
+**The power button turns the machine off at a text console.** That is the setting outside a
+desktop session: elogind's `HandlePowerKey=poweroff` in `/etc/elogind/logind.conf.d/50-kdos.conf`
+applies at the login screen and on a console login, and inside a Plasma session the power button
+opens the logout screen instead. In emergency mode elogind has not started, and the button does
+nothing. To shut down from a prompt on purpose, use `sudo poweroff`.
 
 ## Known gaps
 

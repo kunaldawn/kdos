@@ -3,14 +3,25 @@
 <!-- kfs:phase 70_image -->
 <!-- kfs:order 010-binhost 015-pkgstore 017-stage 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 110-iso -->
 
-The last phase, `70_image`, makes no packages. It takes the root the package phases built in
-`build/fs`, makes the binhost from it, trims a stage over it to the [base]{.idx term="base image"}
-the ISO carries, removes what only the build needed, writes the launchers, identity, theme, homes
-and indexes the shipped system expects, checks the result, writes the ledger of what the image
-spends its bytes on, and then builds the initramfs, the
-packs, the recipe tree and the ISO. Each of its step scripts has a chapter here, in the order the
-phase runs them. This page covers what every step has in common: where it runs, the environment
-it gets, why the phase keeps no snapshot, and the order the steps depend on.
+This part follows the last phase of the build, `70_image`, which turns the installed tree of
+packages into the ISO you write to a USB stick. Read it when you are building KDOS yourself and
+want to know what happens between the last package and `build/iso-build/kdos.iso`, or when an
+image step has stopped your build.
+
+The phase makes no packages. Starting from the root the package phases built in `build/fs`, it:
+
+1. with `KDOS_MAKE_BINHOST=1`, makes the [binary host]{.idx} (the signed set of prebuilt packages
+   machines can install from), and trims the package store to its size limit;
+2. trims the stage, an overlay over that root whose changes land in `build/image-upper`, down to
+   the [base]{.idx term="base image"} the ISO carries, and removes what only the build needed;
+3. writes the launchers, the identity stamp, the theme, the user homes and the indexes the shipped
+   system expects;
+4. checks the result and writes a ledger of what the image spends its bytes on;
+5. builds the initramfs, the optional base pack, the recipe tree and finally the ISO.
+
+Each step script has a chapter here, in the order the phase runs them. This page covers what every
+step has in common: where it runs, the environment it gets, why the phase keeps no snapshot, the
+order the steps depend on, and the checks that can stop the phase.
 
 ## Where the steps run
 
@@ -93,10 +104,11 @@ ones this phase reads:
 
 | Variable | Read by | Effect |
 |:--|:--|:--|
-| `KDOS_MAKE_BINHOST=1` | `010_binhost.sh` | Writes a signed [binary host]{.idx} to `build/binhost/` |
-| `KDOS_IMAGE` | `script/chroot/exec.sh`, `017_stage.sh` | `base`, the default, makes the ISO from the stage trimmed to the base; `full` makes it from `build/fs`, every package |
+| `KDOS_MAKE_BINHOST=1` | `010_binhost.sh`, `087_gates.sh`, `110_iso.sh` | Writes a signed binary host to `build/binhost/`, checks that every package in it records its run-time needs, and lets a sources medium carry it |
+| `KDOS_IMAGE` | `script/chroot/exec.sh`, `017_stage.sh`, `087_gates.sh`, `110_iso.sh` | `base`, the default, makes the ISO from the stage trimmed to the base; `full` makes it from `build/fs`, every package, and skips the base checks and the size gate |
 | `KDOS_PKG_STORE`, `KDOS_PKG_STORE_MAX` | `015_pkgstore.sh` | Evicts the package store down to the size given |
-| `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE`, `KDOS_GIT_TIME` | `045_identity.sh`, `105_ports.sh` | Stamp the commit into `/etc/os-release`, `/ports/TREE` and `/usr/share/kdos/SOURCES` |
+| `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE`, `KDOS_GIT_TIME` | `010_binhost.sh`, `045_identity.sh`, `105_ports.sh` | Stamp the commit into the binhost index, `/etc/os-release`, `/ports/TREE` and `/usr/share/kdos/SOURCES` |
+| `KDOS_GIT_TAG`, `KDOS_GIT_RELEASE` | `010_binhost.sh`, `045_identity.sh`, `105_ports.sh` | Name the release the image is: `KDOS_GIT_RELEASE` is the tag on `HEAD` only when the checkout is clean, and all three read it; `105_ports.sh` alone reads `KDOS_GIT_TAG`, the tag whatever the checkout's state, and stops the build when it is not a valid release name |
 | `KDOS_PACK_KDOS=1` | `100_packs.sh`, `110_iso.sh` | Packs the root as the base pack `kdos` and puts it on the medium |
 | `KDOS_ISO_SOURCES=1`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK` | `110_iso.sh` | Copy the tree onto the medium; choose the codec and block size of `system.sfs` |
 | `KDOS_ISO_MAX`, `KDOS_ISO_GATE` | `110_iso.sh` | The release size gate: a base ISO larger than `KDOS_ISO_MAX` bytes (1,900 MiB) fails the step unless `KDOS_ISO_GATE=0` |
@@ -133,29 +145,33 @@ The step numbers are the only sequencing, and these orderings matter:
 
 ## The gates
 
-Several steps check their own result and stop the phase when it is wrong, because the tool they
-ran would have exited 0 either way. [087_gates.sh](087-gates.md) is the [image gate]{.idx} over the
+Several steps check their own result and stop the phase when it is wrong, most of them because
+the tool they ran would have exited 0 either way. When the phase stops, the step's last lines in the
+build log, most of them starting `FATAL:` or `ERROR:`, name the check that failed. [087_gates.sh](087-gates.md) is the [image gate]{.idx} over the
 whole tree; the others are local to their step:
 
 | Step | Stops the phase when |
 |:--|:--|
-| `010_binhost.sh` | The flag is on and no package was kept, the index does not verify, or a current package is larger than one release asset |
-| `017_stage.sh` | `/` is not the stage's overlay, `imageset.py --check` finds a name in `ports/base`, `ports/buildonly` or `ports/groups` that does not exist, or a package to remove is still installed after the removal |
+| `010_binhost.sh` | The flag is on and no package was kept, every kept package is superseded, the index does not verify, or a current package is larger than one release asset |
+| `017_stage.sh` | `/` is not the stage's overlay, `imageset.py --check` finds a name in `ports/base`, `ports/buildonly` or `ports/groups` that does not exist, `kpkg remove` fails, or a package to remove is still installed after the removal |
 | `020_cleanup.sh` | A Python module a package owns has no bytecode |
 | `030_launchers.sh` | No launcher table was written, or launchers survive a reconcile that found no packs |
 | `040_orphans.sh` | No recipe is found under `/ports/core`, or more than half the installed packages would be removed |
-| `050_theme.sh` | `KDOS_ACCENT` is not libkcolor's default, `/etc/skel` does not name the accent, a new home's global theme is not that accent's, the qt5ct configuration names no KDOS palette, an installed colour scheme fails the contrast floors, or `glib-compile-schemas` writes no `gschemas.compiled` |
+| `045_identity.sh` | The build names a release whose version, without its `v`, is not the `VERSION_ID` in `/etc/os-release` |
+| `050_theme.sh` | `KDOS_ACCENT` is not libkcolor's default, `/etc/skel` does not name the accent, a new home's global theme is not that accent's, the qt5ct configuration names no KDOS palette, an installed colour scheme fails the contrast floors, the `sddm` account's home is not under `/var/lib` or the accent's greeter set is missing a file, or `glib-compile-schemas` writes no `gschemas.compiled` |
 | `060_udev_hwdb.sh` | There is no `*.hwdb` source, or no trie was written |
+| `070_user.sh` | A user's home is not one directory under `/home` |
 | `080_whatis.sh` | No manual root exists, or no `mandoc.db` was written |
 | `085_fontcache.sh` | `/usr/share/fonts` is missing, no cache file was written, or fontconfig rejects it |
 | `086_swcatalog.sh` | The catalogue it wrote lists no application |
-| `087_gates.sh` | `testing/linkcheck.py` or `testing/entrycheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, or `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info` |
+| `087_gates.sh` | `testing/linkcheck.py` or `testing/entrycheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info`, or, with `KDOS_MAKE_BINHOST=1`, a binhost package carries no record of its run-time needs (`N:` line) |
 | `090_initramfs.sh` | No `readelf` reads a program's libraries; a program the initramfs carries, or a library one of them links, is installed nowhere or missing from the archive; a program that must be util-linux's or GNU's is another userland's; lvm2 is installed without `lvm`, `dmsetup`, `thin_check` or `cache_check`, or its udev rules run them from outside `/usr/sbin`; a udev rule a root needs is left out or runs a program the initramfs lacks; installed microcode left an empty or missing bundle; or `/lib/modules` is empty |
 | `100_packs.sh` | With `KDOS_PACK_KDOS=1`: `mkfs.erofs` does not honour the excludes |
-| `105_ports.sh` | `ports/shelves`, `ports/sources.idx`, `ports/groups`, a recipe under `/ports/core` or one of the book directories is missing, a file over 16 MB is in the recipe tree, or no installed package's source is in `sources.idx` |
+| `105_ports.sh` | `ports/shelves`, `sources.idx`, `groups`, `RELEASE`, `buildonly` or `buildheaders`, every recipe under `/ports/core`, or one of the book directories is missing; `ports/RELEASE` is over 16 KiB; the tag on `HEAD` is not a valid release name; a file over 16 MB is in the recipe tree; or no installed package's source is in `sources.idx` |
 | `110_iso.sh` | `KDOS_ISO_COMP` names no known codec or `KDOS_ISO_BLOCK` no block size, `KDOS_ISO_MAX` or `KDOS_ISO_GATE` is malformed, the kernel, the initramfs, the staged recipe tree or Limine is missing, `/ports` is not at its path in `system.sfs` after the append, or the finished image has no EFI partition, no MBR signature or no BIOS boot code, or a base ISO is larger than `KDOS_ISO_MAX` with `KDOS_ISO_GATE=1` |
 
-A step whose tool is not installed at all (`kdos-appbox`, `udevadm`, `makewhatis`, `fc-cache`)
+A step whose tool is not installed at all (`kdos-appbox`, `udevadm`, `makewhatis`, `fc-cache`,
+`kdos-discover-catalog`)
 prints a line saying so and exits 0, so a tree built without that package still makes an image.
 
 ## What the phase leaves

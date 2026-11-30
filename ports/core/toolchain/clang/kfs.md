@@ -8,8 +8,9 @@ The system C and C++ compiler stays GCC; nothing in the environment makes clang 
 port uses clang only when its recipe asks for it. Among the ports that do are the browsers
 ([chromium](#port-chromium), [firefox-esr](#port-firefox-esr), [librewolf](#port-librewolf)) and
 [thunderbird](#port-thunderbird), the BPF tools ([bpftrace](#port-bpftrace), [bcc](#port-bcc),
-[bpftool](#port-bpftool)), and [mesa](#port-mesa), whose OpenCL driver, rusticl, compiles OpenCL C
-with clang's libraries. Everything that runs [bindgen](#port-bindgen) loads `libclang` at build time.
+[bpftool](#port-bpftool)) and [mesa](#port-mesa). The OpenCL driver of
+[mesa-opencl](#port-mesa-opencl), rusticl, compiles OpenCL C with clang's libraries. Everything that runs
+[bindgen](#port-bindgen) loads `libclang` at build time.
 
 The build is standalone: it configures the `clang` directory of the `llvm-project` archive
 against the installed [llvm](#port-llvm), finds it through `/usr/lib/cmake/llvm`, and builds

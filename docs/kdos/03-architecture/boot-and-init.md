@@ -566,7 +566,7 @@ that will not unlock, a `system.sfs` that will not mount) ends in one helper, `r
 3. prints the reason, and the hint a caller passes as a second line, on `/dev/console`, and writes
    both to `tty1`, where fbcon takes the screen over at the first write and the keyboard is, with
    `Devices tried:` and one line per device when the medium scan failed (`  /dev/sr0: no medium`,
-   at most eight, then `...and N more`), `KDOS cannot boot. This is a rescue shell.`, `The boot
+   at most eight, then `...and N more; the serial line lists every one.`), `KDOS cannot boot. This is a rescue shell.`, `The boot
    menu's '(verbose)' entry shows the boot log on this screen.` and `Ctrl+Alt+Del restarts at
    once; run sync first if you changed a disk.`, and runs a shell there in a loop of its own, a
    process `setsid -f` detaches: each shell is a `setsid -c -w` session with `tty1` as its
@@ -675,8 +675,9 @@ the deferral depends on where `/dev/console` is:
   terminal in the background is never drawn and so ends nothing. On a normal boot that is the
   first `Ctrl+Alt+F2`, or `tty1` when `kdos-dm` falls back to a prompt there. The splash has
   handed `tty1` over in graphics mode, so the console draws nothing there, and the login screen's
-  compositor takes the display from the splash's held last frame. The splash's frames are on screen without the takeover on the
-  rig's virtio-gpu, whose framebuffer is shown directly.
+  compositor takes the display from the splash's held last frame. On a virtual machine's
+  virtio-gpu, whose framebuffer is shown directly, the splash's frames reach the screen without
+  the takeover.
 - **On an installed machine** (`console=tty0` alone), the initramfs's first line,
   `KDOS Init Starting...`, is printed on the screen, and the console takes the framebuffer over
   about a millisecond after `/init` starts, before the splash has started. Once the splash runs,
@@ -705,9 +706,9 @@ frame; when it has gone it lets it go and opens `fb0` again on every frame, thro
 descriptor on `/dev`, until the driver's own framebuffer registers. It then lays the picture out
 for that framebuffer's size (VirtualBox moves from 1024x768 to 1280x800) and draws it in its
 current state, and that first pan sets the new framebuffer's mode. The screen is black between
-the driver's take-over and its framebuffer's registration. The reopen is proved by the
-`selftest.sh` fixture, which replaces `fb0` under a running splash; it has not been photographed
-on VMSVGA or on a native GPU driver.
+the driver's take-over and its framebuffer's registration. The reopen is exercised by a
+`testing/selftest.sh` fixture that replaces `fb0` under a running splash; it has not been checked
+on screen on VMSVGA or on a native GPU driver.
 
 The process survives `switch_root` with a ghost root. It is never `chroot`ed, so afterwards its
 `/` is the deleted initramfs root. Open file descriptors keep working, which is how one process
@@ -850,7 +851,7 @@ still closes as passed.
 | Command | What it does |
 |---|---|
 | `kdos-bootctl status [--json]` | Print what the state file says, with each slot's version and state: `empty`, `armed`, `trial`, `running`, `confirmed`, `visiting` (running, neither confirmed nor on trial: picked at the boot menu for this boot only, reported ahead of the next three), `incomplete` (marked by `unfill`, reported ahead of `failed`), `failed`, `abandoned` or `inactive`. With no state file where the directory that holds it is no mount point, the text says `the ESP is not mounted at /boot/efi, so the boot state cannot be read; mount /boot/efi`. The JSON carries `"failed"`, `"abandoned"` and `"unfilled"`, each `"<x>"` or `null`; the text adds ``unfilled <x>: an update stopped while writing this slot. The next update writes it again; to write it at once, run kdos update apply --mount as root`` and `abandoned <x>: set aside at the boot menu`, and on a one-root layout its `other` line reads `other    none: this machine has one root and no rollback` |
-| `kdos-bootctl list [--json[=short\|pretty]]` | The boot entries, one per slot, in the shape systemd's `bootctl list --json` prints; the logout screen reads it to say which version a restart starts |
+| `kdos-bootctl list [--json[=short\|pretty\|off]]` | The boot entries, one per slot, in the shape systemd's `bootctl list --json` prints (`--json` alone is `short`; `off` is the text listing); the logout screen reads it to say which version a restart starts |
 | `kdos-bootctl set-slot <a\|b> <uuid> [<luks-uuid>]` | Record where a slot's filesystem is, and which container it is inside |
 | `kdos-bootctl crypt <fs-uuid>` | Print the container UUID that filesystem is inside, for the initramfs |
 | `kdos-bootctl try <a\|b> [n]` | Put that slot on trial: one boot through UEFI `BootNext`, or `n` boots led by the menu where there is no `BootNext` (default 3, minimum 1). An `unfilled` slot is refused with ``bootctl: slot <x> is incomplete — an update stopped while writing it; `kdos update apply` writes it again`` |
@@ -1571,66 +1572,92 @@ field is free of shell metacharacters, so init executes each one directly rather
    update on trial (see [Counting and confirming](#counting-and-confirming)). It is the last step
    on purpose: a boot that wedges before it never writes it. On an image without
    `kdos-sysupdated`, or with it disabled, it runs `kdos-bootctl mark-good` here instead.
-8. Hands the screen to the display manager: `kdos-splash handoff` draws the settled frame once
-   more (`STARTING SESSION` closed, the bar at the hold KSplash starts from) and leaves it on the
-   framebuffer, with tty1 in graphics mode, its text cleared and its cursor hidden. A VT in
-   graphics mode draws nothing, so neither init's runlevel message nor a kernel message appears
-   over that frame, and it stays on screen while SDDM and its compositor start, until the
-   compositor's first mode set replaces it. Until KSplash's first frame the screen is then black
-   with the pointer. On an unloaded host with plain virtio-vga that is about 1.3 to 1.5 seconds
-   on a live boot, from `kwin_wayland`'s first mode set; 2.9 to 3.6 seconds on the first login
-   at the greeter after a boot, and 1.6 to 2.7 seconds on a later one, from the start of the
-   greeter's fade, which adds the fade and the greeter compositor's exit. `plasma_session` waits
-   only for the wrapper's name, `org.kde.KWinWrapper`, which takes milliseconds, and then starts
-   `ksplashqml` side by side with KWin's start, so the interval is `ksplashqml`'s start to its
-   first buffer, about half a second with its files cached, less KWin's start to its mode set.
-   Most of it is Qt, Qt Quick, Kirigami and Mesa read cold; the first login after a boot is the
-   longest, and cold reads are only part of its excess. The splash theme, the one KDOS file in
-   it, accounts for about 0.1 seconds; KWin has no setting for the rest (its clear colour, the
-   framebuffer it takes over and its pointer are fixed in its code). KSplash adds no fade: its
-   first frame carries the settled frame's mark at the same pixels and at full opacity, and its rule and bar too while the
-   release shares the name's line (a release on a line of its own leaves with the line, and the
-   rule and the bar move up two lines), without the stage rows, with the release gone from the
-   name line and KDE's credit added, and with the wordmark's lower half drawn from the colour
-   scheme's roles. See
-   [the known gap](../06-reference/known-gaps.md#the-screen-is-black-with-the-pointer-before-ksplash).
-   The splash then waits, drawing nothing but a pan of the framebuffer every 100 ms. Once a pan
-   is refused with `EBUSY`, which DRM's fbdev emulation answers while a DRM master holds the
-   device and which after the hand-off only a compositor is, it opens the DRM card and records
-   the framebuffer each lit CRTC scans out, still fbdev's. When a CRTC scans out another one,
-   the compositor's first frame is on the display, and the splash blanks the framebuffer and
-   exits, unseen, so a compositor that lets go of the display later, at a login or a logout,
-   uncovers black and not the boot. The blank has to come before that: the kernel shows fbdev's
-   buffer again in the instant the compositor drops master, and a blank made after it is seen for
-   a frame. `EBUSY` alone does not mark the first frame: until that mode set the framebuffer is
-   still what the display scans out, and a blank written then would show. On virtio-gpu the
-   greeter's KWin draws its first frame about 0.6 to 0.7 seconds after it becomes master (a live
-   session's about 1.0 to 1.1 seconds) and the greeter's picture 2.6 to 3.4 seconds after it, so the frame is blanked well before a login can
-   be typed. The open cannot make the splash master, since one exists, and it drops master anyway.
-   With no card or no lit CRTC to read, the blank waits 5 seconds past the first `EBUSY`
-   instead, which ends 1.6 to 2.4 seconds after the greeter appears; a login typed inside that
-   window puts tty1 back into text mode, the splash blanks on that exit, and the boot frame shows
-   for a frame before black. A compositor slower than 5 seconds to its first frame shows black
-   for the rest of its start instead of the held frame. tty1's
-   `VT_PROCESS` mode, which elogind sets when the compositor takes control, ends nothing: the
-   greeter's session start hangs tty1 up, so the splash reopens it through the `/dev` it opened in
-   the initramfs, and records when it saw that mode. A minute after the hand-off the splash
-   blanks and exits whatever it has seen. It exits at once when tty1 is put back into text mode:
-   with no `EBUSY` seen that is `kdos-getty`'s prompt, and the framebuffer is left to its console
-   untouched; after an `EBUSY` it is a compositor letting go, and the framebuffer is blanked. It
-   also exits at once, touching nothing, when the framebuffer device has gone, which is
-   a machine whose native GPU driver replaced the firmware framebuffer the splash drew on: that
-   driver's own mode set has already replaced the frame. `dmesg | grep kdos-splash` gives one
-   line naming what ended the hold (`frame`, `margin`, `timeout`, `signal`, `fb-gone` or `text`), after
-   how long, and when `VT_PROCESS` and the first `EBUSY` were seen, counted from the hand-off.
-   Only virtio-gpu is measured; which sign ends the hold on other hardware is not. A single-user
-   boot (`single`, `s`, `S`, `1` or `-s` on the command line) gets `kdos-splash quit` instead,
-   which leaves the console in text mode for `sulogin`.
+8. Hands the screen to the display manager with `kdos-splash handoff`. The splash draws its
+   settled frame once more (`STARTING SESSION` closed, the bar at the point KSplash starts from)
+   and leaves it on the framebuffer, with tty1 in graphics mode, its text cleared and its cursor
+   hidden. A single-user boot (`single`, `s`, `S`, `1` or `-s` on the command line) gets
+   `kdos-splash quit` instead, which leaves the console in text mode for `sulogin`. What happens
+   to the held frame is described after this list.
 
 The hand-over is synchronous, and the login screen depends on that. Init reaches the inittab line
 that starts SDDM only after `rcS` returns, and the login screen's compositor takes the display
-from a splash that has already drawn its last frame. A splash that let go asynchronously would race that mode
-set, and losing the race gives a black screen with a running greeter behind it.
+from a splash that has already drawn its last frame. A splash that let go asynchronously would
+race that mode set, and losing the race gives a black screen with a running greeter behind it.
+
+**The held frame.** A virtual terminal in graphics mode draws nothing, so neither init's runlevel
+message nor a kernel message appears over the frame the splash leaves. It stays on screen while
+SDDM and its compositor start, until the compositor's first mode set replaces it.
+
+**The black screen before KSplash.** Between that mode set and KSplash's first frame the screen is
+black with the pointer. Measured in a virtual machine with plain virtio-vga on an unloaded host,
+that is:
+
+- about 1.3 to 1.5 seconds on a live boot, counted from `kwin_wayland`'s first mode set;
+- 2.9 to 3.6 seconds on the first login at the greeter after a boot, and 1.6 to 2.7 seconds on a
+  later one, counted from the start of the greeter's fade, so these include the fade and the
+  greeter compositor's exit.
+
+`plasma_session` waits only for the wrapper's name, `org.kde.KWinWrapper`, which takes
+milliseconds, and then starts `ksplashqml` alongside KWin. The gap is therefore `ksplashqml`'s
+start to its first buffer (about half a second with its files cached), less KWin's start to its
+mode set. Most of it is Qt, Qt Quick, Kirigami and Mesa read from a cold disk cache, which is why
+the first login after a boot is the longest, though cold reads explain only part of its excess.
+The splash theme, the one KDOS file involved, accounts for about 0.1 seconds; KWin has no setting
+for the rest, since its clear colour, the framebuffer it takes over and its pointer are fixed in
+its code. See
+[the known gap](../06-reference/known-gaps.md#the-screen-is-black-with-the-pointer-before-ksplash).
+
+KSplash adds no fade. Its first frame carries the boot splash's mark at the same pixels and at
+full opacity, and its rule and bar too while the release shares the name's line (a release on a
+line of its own leaves with the line, and the rule and the bar move up two lines). It differs from
+the boot splash's settled frame in four ways: the stage rows are gone, the release is gone from the
+name line, KDE's credit is added, and the wordmark's lower half is drawn from the colour scheme's
+roles.
+
+**How the splash lets go.** After the hand-off the splash draws nothing but a pan of the
+framebuffer every 100 ms, and watches for the compositor:
+
+1. A pan refused with `EBUSY` means a DRM master holds the device; after the hand-off only a
+   compositor can be one. `EBUSY` alone does not mean the compositor has drawn: until its first
+   mode set the framebuffer is still what the display scans out, and a blank written then would
+   show.
+2. The splash then opens the DRM card and records the framebuffer each lit CRTC (display
+   controller) scans out, which is still the fbdev one. The open cannot make the splash master,
+   since one exists, and it drops master anyway.
+3. When a CRTC scans out a different framebuffer, the compositor's first frame is on the display.
+   The splash blanks the framebuffer, unseen, and exits, so a compositor that lets go later, at a
+   login or a logout, uncovers black and not the boot. The blank must come now, because the kernel
+   shows fbdev's buffer again the instant a compositor drops master, and a blank made after that
+   would be seen for a frame. The kernel log names this end `frame`.
+
+On virtio-gpu the greeter's KWin draws its first frame about 0.6 to 0.7 seconds after it becomes
+master (a live session's about 1.0 to 1.1 seconds), and the greeter's picture appears 2.6 to 3.4
+seconds after that, so the frame is blanked well before anyone can type a login.
+
+The other ways the hold ends:
+
+- **No card, or no lit CRTC to read** (`margin`). The blank waits 5 seconds past the first
+  `EBUSY`, which ends 1.6 to 2.4 seconds after the greeter appears on virtio-gpu. A login typed
+  inside that window puts tty1 back into text mode; the splash blanks on that exit (`text`), and
+  the boot frame shows for one frame before black. A compositor slower than 5 seconds to its first
+  frame shows black for the rest of its start instead of the held frame.
+- **tty1 back in text mode** (`text`). With no `EBUSY` seen, that is `kdos-getty`'s prompt, and
+  the splash exits leaving the framebuffer to the console untouched. After an `EBUSY` it is a
+  compositor letting go, and the framebuffer is blanked first.
+- **The framebuffer device has gone** (`fb-gone`). A native GPU driver replaced the firmware
+  framebuffer the splash drew on, and that driver's own mode set has already replaced the frame.
+  The splash exits at once, touching nothing.
+- **A minute after the hand-off** (`timeout`), the splash blanks and exits whatever it has seen.
+- **`SIGTERM` or `SIGINT`** (`signal`). The splash blanks and exits, as at the minute.
+
+tty1's `VT_PROCESS` mode, which elogind sets when the compositor takes control, ends nothing. The
+greeter's session start hangs tty1 up, so the splash reopens it through the descriptor on `/dev` it
+opened in the initramfs, and records when it saw that mode.
+
+`dmesg | grep kdos-splash` gives one line naming what ended the hold (`frame`, `margin`,
+`timeout`, `signal`, `fb-gone` or `text`), after how long, and when `VT_PROCESS` and the first
+`EBUSY` were seen, counted from the hand-off. The timings above are measured on virtio-gpu only;
+which of these ends the hold on other hardware has not been measured.
 
 The base filesystem ships these service scripts in `/etc/init.d/`:
 
@@ -1706,8 +1733,9 @@ and `88_llama-server` (`llama.cpp`). Each is listed as enabled and skips with
 `54_thermald` also skips on a processor that is not Intel's, and `46_hostapd` until its
 configuration exists. `65_brltty` is on the image with `brltty`, and skips with `[SKIP] brltty: no
 /etc/brltty.conf` until that file names a braille display. `81_cups-browsed` and `82_ipp-usb`
-follow `80_cups`: while `/etc/service.disabled/cups` exists each skips with `[SKIP] <name>: CUPS
-is disabled (/etc/service.disabled/cups)`, because both only hand printers to `cupsd`. CUPS is on
+follow `80_cups`, which starts both once `cupsd` is supervised. Both only hand printers to
+`cupsd`, so each skips with `[SKIP] <name>: CUPS is off` whenever `cupsd` is not running (`ksvc
+check cupsd`). CUPS is on
 by default, on the live medium and on an installed machine.
 
 A service is disabled by a marker file named after the script without its number and extension,

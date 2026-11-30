@@ -21,7 +21,8 @@ python3-idna, python3-markdown-it-py and python3-typing-extensions.
 
 ## Notes
 A source distribution may cap its backend's major version below this port's.
-[python3-docutils](#port-python3-docutils) and [python3-jinja2](#port-python3-jinja2) do, and
-they build in isolation from an older flit_core that their vendor bundles carry. A build with
+[python3-pip](#port-python3-pip), [python3-docutils](#port-python3-docutils) and
+[python3-jinja2](#port-python3-jinja2) do, and they build in isolation from an older flit_core
+that their vendor bundles carry. A build with
 `--no-build-isolation` would not notice such a cap: pip compares the installed backend with the
 declared requirement only when it is also given `--check-build-dependencies`.

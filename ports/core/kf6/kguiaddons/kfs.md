@@ -42,7 +42,8 @@ against `frameworks/kguiaddons`.
 that every Qt program linking it uses for `help:`, the address a Help button or a Help menu opens:
 it hands the URL to KHelpCenter when `khelpcenter` is on the `PATH`, and otherwise turns it into a
 docs.kde.org address only for a KDE program's own handbook or System Settings' `/kcontrol` pages,
-and opens nothing for any other path. The live system has no KHelpCenter, so unpatched, the Help
+and opens nothing for any other path. The base image has no KHelpCenter (it comes with the
+`kde-system` group, `kdos update install kde-system`), so unpatched, the Help
 button of a KDOS settings page, whose `X-DocPath` names a page of the KDOS book
 (`help:/kdos/04-programs/kdos-settings.html#kdos-look`), opens nothing. With the patch, when
 KHelpCenter is absent, a path that names an `.html` file under `doc/HTML/<language>/` in the

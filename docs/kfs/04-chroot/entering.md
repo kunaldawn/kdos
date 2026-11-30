@@ -1,11 +1,16 @@
 # Entering the chroot
 
 Every phase from `20_selfhost` on runs inside `build/fs`, the root the bootstrap built, entered as
-a [chroot]{.idx}. kdosbuild enters it once for every command it runs there, through one script,
-`script/chroot/exec.sh`. This chapter goes through that script part by part: the mount [namespace]{.idx}
-it takes, the filesystems and repository directories it mounts, the limit it raises, and the empty
-environment it starts the command in. It then shows how to open a shell in the chroot by hand, with
-the same script or with its interactive counterpart, `script/chroot/enter.sh`.
+a [chroot]{.idx}. kdosbuild, the program `make build` runs inside the build container to order and
+run every step, enters it once for every command it runs there, always through one script,
+`script/chroot/exec.sh`. Read this chapter when a step behaves differently inside the chroot than
+you expect, when you add a build setting, or when you want a shell in the tree to try something by
+hand.
+
+The chapter goes through the script part by part: the mount [namespace]{.idx} it takes, the
+filesystems and repository directories it mounts, the limit it raises, and the empty environment it
+starts the command in. It then shows how to open a shell in the chroot by hand, with the same
+script or with its interactive counterpart, `script/chroot/enter.sh`.
 
 ## Why a chroot
 
@@ -86,17 +91,25 @@ the next.
 
 <!-- kfs:include script/chroot/exec.sh lines=121-164 pin=658824265f7f -->
 
-The repository is bound at `/kdos` and `build/` at `/kdos/build`, writable, and `ports/` at
-`/ports`, the path every phase's `PORT_REPO` and kpkg's own configuration name. A bind mount of a
-directory does not carry the mounts beneath it, and in the container `script/`, `src/`, `fs/`,
-`docs/`, `testing/`, the `Makefile`, the `Dockerfile` and `LICENSE` are separate read-only mounts, so
-each but `LICENSE` is bound again explicitly. `docs/`, `testing/` and the two files are remounted read-only. `docs/` is
-read by the two ports that render the books, `kdos-doc` for the KDOS book and `kdos-kfs` for this
-one. `testing/` is read by the checks the image phase's `087_gates.sh` runs from `/kdos`, and
-`ports/` is bound once more at `/kdos/ports` because those checks, and `kdos-kfs`, read the recipes
-there. The `Makefile` and the `Dockerfile` are read by `kdos-kfs` again, for the listings of
-[Part I](../01-preparing/host-container.md), and by `110_iso.sh`, the image step that copies the
-sources onto a developer medium. `LICENSE` is read only on the host side, by
+The repository is bound at `/kdos` and `build/` at `/kdos/build`, both writable, and `ports/` at
+`/ports`, the path every phase's `PORT_REPO` and kpkg's own configuration name.
+
+A bind mount of a directory does not carry the mounts beneath it. In the container, `script/`,
+`src/`, `fs/`, `docs/`, `testing/`, the `Makefile`, the `Dockerfile` and `LICENSE` are each a
+separate read-only mount, so the script binds each of them again, all but `LICENSE`, and remounts
+`docs/`, `testing/` and the two files read-only. Each is there for a reader:
+
+- `script/`, `src/` and `fs/`: the phase scripts and environments, KDOS's own ports, and the
+  overlay that a medium carrying the sources copies.
+- `docs/`: the two ports that render the books, `kdos-doc` for the KDOS book and `kdos-kfs` for
+  this one.
+- `testing/`: the checks the image phase's `087_gates.sh` runs from `/kdos`. `ports/` is bound
+  once more at `/kdos/ports` because those checks, and `kdos-kfs`, read the recipes there.
+- The `Makefile` and the `Dockerfile`: `kdos-kfs` again, for the listings of
+  [Part I](../01-preparing/host-container.md), and `110_iso.sh`, the image step that copies the
+  sources onto a developer medium.
+
+`LICENSE` is read only outside the chroot, by
 [000_file_system.sh](../03-bootstrap/000-file-system.md), which installs it into the tree as the MIT
 text of KDOS's own packages; nothing in the chroot reads it.
 
@@ -168,16 +181,22 @@ The variables that cross into the chroot:
     computes on the host and every store key includes.
 
 `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE`, `KDOS_GIT_TIME`
-:   The commit the tree is being built from, stamped into the image.
+:   The commit the tree is being built from, whether the checkout had uncommitted changes, and the
+    commit's date, which [045_identity.sh](../15-image/045-identity.md) writes into
+    `/etc/os-release` as `BUILD_ID` and `KDOS_BUILD_DATE`; and the commit's time in Unix seconds,
+    which goes into `/etc/kdos-release` and, through `105_ports.sh`, into `/ports/TREE`.
 
 `KDOS_GIT_TAG`, `KDOS_GIT_RELEASE`
-:   The release tag (`v<digit>…`) on that commit from `make build`, empty when it has none or
-    `KDOS_GIT_TAG=none` asked for none, and, set by this
-    script itself, the same tag only when `KDOS_GIT_DIRTY` is `0`: a dirty tree's packages are not
-    the release's. [045_identity.sh](../15-image/045-identity.md) stops the build when
-    `KDOS_GIT_RELEASE` without its `v` is not `/etc/os-release`'s `VERSION_ID`, and `105_ports.sh`
-    writes it into `/ports/TREE` as `version <tag>`
-    (see [The recipe tree](../15-image/105-ports.md#the-stamp-and-the-key)).
+:   `KDOS_GIT_TAG` is the release tag (`v<digit>…`) on that commit, passed by `make build`. It is
+    empty when the commit has no tag, or when `KDOS_GIT_TAG=none` asked for none.
+    `KDOS_GIT_RELEASE` is set by this script: it is the same tag, but only when `KDOS_GIT_DIRTY` is
+    `0`, because a dirty tree's packages are not the release's.
+
+    [045_identity.sh](../15-image/045-identity.md) stops the build when `KDOS_GIT_RELEASE` without
+    its `v` is not `/etc/os-release`'s `VERSION_ID`. `105_ports.sh` writes it into `/ports/TREE` as
+    `version <tag>`, and `010_binhost.sh` makes it the binhost index's `version`; `kdos update`
+    matches the two by that name. When it is empty, both `/ports/TREE` and the binhost index name
+    the commit instead (see [The recipe tree](../15-image/105-ports.md#the-stamp-and-the-key)).
 
 A variable the `Makefile` passes into the container but this line does not name reaches the two
 container phases and none of the chroot ones. Adding a build setting is therefore two edits: the
@@ -240,13 +259,13 @@ kpkg info pv
 
 ```text
 Package: pv
-Version: 1.12.0-1
+Version: 1.12.0-2
 License: GPL-3.0-or-later
-Files: 16
+Files: 19
 ```
 
-`Files` counts every path the package's database entry lists, directories included. Leave the shell
-with `exit`; its mounts go with it.
+`Version` is the recipe's version and release, and `Files` counts every path the package's
+database entry lists, directories included. Leave the shell with `exit`; its mounts go with it.
 
 A command can be given in place of the shell, as kdosbuild gives one. To see the install order
 `kpkgdepends` resolves for `pv`, with the database hidden so that installed ports are not dropped

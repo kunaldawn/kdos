@@ -159,9 +159,10 @@ note](../../../ports/core/auth/shadow/kfs.md).
 
 | Stack | Used by | What it does |
 |---|---|---|
-| `system-auth`, `system-account`, `system-password`, `system-session` | Everything below, and `sudo` and polkit's `polkit-1` | `pam_unix` (password hashes in `/etc/shadow`, SHA-512 for a new password; `nullok`, so an account with an empty password logs in with an empty field) and `pam_limits` |
+| `system-auth`, `system-account`, `system-password`, `system-session` | Everything below, and polkit's `polkit-1` | `pam_unix` (password hashes in `/etc/shadow`, SHA-512 for a new password; `nullok`, so an account with an empty password logs in with an empty field) and `pam_limits` |
 | `system-login` | Every login that starts a session | The four above, then `pam_turnstile` and `pam_elogind`, in that order, both optional |
 | `login` | util-linux's `login`, on tty2, the serial line and the fallback prompt on tty1 | `pam_faildelay` (three seconds after a failure) and `pam_nologin` (`/etc/nologin` refuses everyone but root), then `system-login` |
+| `sudo` | `sudo` | `pam_fprintd` first, as `sufficient` and skipped where fprintd is not installed, so an enrolled finger on a fitted reader is accepted; a refused or absent finger falls through to the password in `system-auth`. Then `system-account`, `pam_env` and `system-session` |
 | `sddm` | A password at the login screen | `system-login`, then `pam_kwallet5` in the auth and session phases |
 | `sddm-autologin` | SDDM's automatic login | No password. Refuses every account below uid 1000 except `plasma-setup`, the first-boot wizard's, so a `kde_settings.conf` naming `root` or a service account starts nothing. Then `system-login`, `pam_env` with `/etc/security/sddm-autologin.conf`, and the session half of `pam_kwallet5` |
 | `sddm-greeter` | The login screen itself, as the `sddm` account | `pam_permit` for auth, `pam_limits`, `pam_unix`, `pam_elogind`, and `pam_turnstile` as `required`: turnstile is the only thing that makes the greeter's runtime directory, and its KWin will not start without one |
@@ -187,9 +188,11 @@ kernel: `kernel.sched_rt_runtime_us` equals `kernel.sched_rt_period_us` (1000000
 ### How a password is checked
 
 The login screen, `login`, `sudo`, polkit's agent and the lock screen all check a password
-through `pam_unix`; `su` reads `/etc/shadow` itself, as setuid root. A program running as root reads `/etc/shadow` itself; one running as the user
-(the lock screen, which kscreenlocker runs inside the session) has `pam_unix` call the setuid
-`unix_chkpwd`, which checks only the calling user's own password and is the one privileged step.
+through `pam_unix`. `su` is the exception: it has no PAM stack and, being setuid root, reads
+`/etc/shadow` itself. Where `pam_unix` runs inside a program that is root, it reads `/etc/shadow`
+directly. Where it runs inside a program that is the user (the lock screen, which kscreenlocker
+runs inside the session), it calls the setuid `unix_chkpwd` instead, which checks only the
+calling user's own password and is the one privileged step.
 Without its setuid bit the lock screen refuses every password, and the session can be left only
 from another console. kscreenlocker is built with the password service `kde` and the fingerprint
 service `kde-fingerprint`; smart-card, face and second-factor unlocking are built off.
@@ -264,7 +267,7 @@ in: each has `/sbin/nologin` as its shell and `!` as its password. The image shi
 | `lp` | 10:10 | CUPS |
 | `utmp` | 14:14 | `utmpd` and `wtmpd`, which own `/run/utmps` and `/var/log/wtmp` ([Login records](boot-and-init.md#login-records)) |
 | `sddm` | 64:64 | The login screen. Home `/var/lib/sddm`, which `kdos-dm` makes and hands to the account at every start. The id is fixed below 101 because `useradd -r` hands out ids from 999 downwards, and a fixed id in that range could be one a tree that already holds those accounts gave to somebody else |
-| `nobody` | 99:99 | `kiwix-serve` and `llama-server`, which only read, and anything that asks for an unprivileged account by that name |
+| `nobody` | 99:99 | `kiwix-serve` and `llama-server`, which only read, `kdos-mdnsd` once it has bound its port, and anything that asks for an unprivileged account by that name |
 
 The group `sambashare` (gid 65) has no member until somebody is put in it: it is the group Samba
 lets publish a share of their own from Dolphin, and its first member is what makes `smbd` start at
@@ -323,6 +326,11 @@ activation:
 Their verbs are in [the daemons](../04-programs/daemons.md). Suspend, power-off and reboot are not
 among them: they are elogind's, and polkit decides who may ask.
 
+One more KDOS daemon, `kdos-mdnsd`, is root only while it starts: it binds UDP `127.0.0.1:5380`
+and drops to `nobody` before it reads a packet. It answers NetworkManager's dnsmasq for `.local`
+names from Avahi, accepts nothing from outside the machine, and nothing can ask it to change
+anything.
+
 ### Who may talk to them
 
 A socket is checked on who is connecting, not on its permissions. Every socket is mode 0666 and
@@ -335,7 +343,7 @@ session's agent.
 | Daemon | Admits |
 |---|---|
 | `kdos-powerd`, socket | Anyone: `ping`, `firewall list` and `firewall knocks`. Root and `wheel`: the changes (`firewall`, `accent`, `splash`) with no prompt. Anyone else: whatever polkit answers about the same action for that process, asked without a prompt, so the person at the machine may set the accent and the splash and nobody outside `wheel` may open a port |
-| `kdos-powerd`, `io.kdos.Power1` | polkit for every caller: `io.kdos.firewall.set` is an administrator's password at the machine and no elsewhere; `io.kdos.accent.set` (the accent and the splash) and `io.kdos.filesharing.start` (starting Samba for shares that already exist) are yes at the machine and no elsewhere |
+| `kdos-powerd`, `io.kdos.Power1` | polkit for every caller: `io.kdos.firewall.set` is an administrator's password at the machine, kept for a few minutes, and no elsewhere; `io.kdos.accent.set` (the accent and the splash) and `io.kdos.filesharing.start` (starting Samba for shares that already exist) are yes at the machine and no elsewhere |
 | `kdos-oomd` | Root, `wheel`, and any account elogind reports as `active` (in the foreground of a seat); its only verbs are `ping` and `status` |
 | `kdos-energyd` | Root and `wheel` |
 | `kdos-packd` | Root and `wheel` |
@@ -582,15 +590,16 @@ machine's network authorisation off that dependency. When activation fails it fa
 service never starts, every call is refused, and the only trace is a `Spawn.ExecFailed` in the
 log. `kdos doctor` checks the helper's owner, group and mode for that reason.
 
-A daemon the supervisor runs is never activatable as well. The polkit, ModemManager and elogind
-ports delete the activation file their builds install, and NetworkManager, `accounts-daemon`,
-`kdos-settingsd` and `kdos-sysupdated` install none. With a file, a caller that asked for the name
+A daemon the supervisor runs is never activatable as well. The polkit, ModemManager, elogind and
+AccountsService ports delete the activation file their builds install, and NetworkManager,
+`kdos-settingsd`, `kdos-sysupdated` and `kdos-powerd` install none. With a file, a caller that asked for the name
 before the supervised daemon held it would make the bus start a second copy outside the supervisor,
 and whichever lost the name would exit. A supervised daemon that lost would be restarted every five
 seconds and fail to take the name each time. NetworkManager asks for ModemManager as it starts and
 ModemManager asks for polkit, so the race would be run at every boot. Without the files, a call to
 a name nobody owns fails with `ServiceUnknown` and starts nothing. `40_dbus.sh`, `40_elogind.sh`,
-`41_polkitd.sh`, `42_modemmanager.sh` and `44_accounts.sh` each wait, through `wait_bus_name` in
+`41_polkitd.sh`, `42_modemmanager.sh`, `43_settingsd.sh`, `44_accounts.sh`, `46_sysupdated.sh`,
+`55_powerd.sh` and `56_tlppd.sh` each wait, through `wait_bus_name` in
 `/etc/init.d/service_helper`, until their daemon owns its name before the next script starts, at
 most ten seconds, so the order the scripts sort in is the order the names appear.
 
@@ -883,8 +892,8 @@ The directory is the policy:
   untrusted and never tried, and the loader names it on stderr (`<dir>: a keyring holds at most
   16 keys; <name> is not trusted`).
 - A secret key whose file mode grants any group or other permission is refused for signing: a
-  key others could read has to be assumed copied. `kpkg` says so (`<key> is readable by other
-  users — refusing to sign with it`); `kdos-pack` prints only `cannot read the signing key <key>`.
+  key others could read has to be assumed copied. `kpkg` and `kdos-pack` both say so (`<key> is
+  readable by other users — refusing to sign with it`).
 - A key id is a label, not a credential. Verification tries every key in the directory and
   nothing outside it, so a tool reports the key that actually verified, not the id the signature
   claimed.

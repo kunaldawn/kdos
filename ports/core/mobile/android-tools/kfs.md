@@ -13,6 +13,10 @@ sources it builds under `vendor/`. The iPhone's side of the same job is usbmuxd 
   and the build's targets do not name every absl library it needs; libprotobuf's own `DT_NEEDED`
   entries do, and with this flag the link takes them from there, where it can otherwise stop on
   unresolved `absl::` symbols.
+- `-Wl,--strip-debug` — Drop debug information at the link. The bundled BoringSSL under `vendor/`
+  adds `-ggdb` to its own compile flags, and kpkg does not strip debug sections, so without this
+  flag adb and fastboot would carry the DWARF of the copy of BoringSSL they link (see
+  [What kpkg does around build.sh](../../../../docs/kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh)).
 - `-DANDROID_TOOLS_PATCH_VENDOR=OFF` — Skip the step that applies `patches/` to the vendored AOSP
   trees with `git submodule` and `git am`. The release has no `patches/` directory and the build
   tree is no git repository; the switch keeps the step off whatever the tarball holds.

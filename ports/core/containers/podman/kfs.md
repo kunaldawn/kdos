@@ -2,18 +2,24 @@
 
 Podman is a container engine that needs no daemon and runs as an ordinary user. In KDOS it is what
 a [box]{.idx} is: every catalogue application runs in a rootless Podman container of its own,
-which [kdos-appbox](#port-kdos-appbox) creates (through `distrobox create` for a catalogue
-image, `podman create --rootfs` for a pack), starts with `podman start` and enters with
-`podman exec`, and the catalogue's images are built with `podman build` on the machine that
-installs them. [distrobox](#port-distrobox), [podman-tui](#port-podman-tui) and
+which [kdos-appbox](#port-kdos-appbox) creates (with `podman create` over the application's
+image for a store box, `podman create --rootfs` for a pack), starts with `podman start` and
+enters with `podman exec`, and the catalogue's images are built with `podman build` on the
+machine that installs them. A development box over somebody else's image is made with
+`distrobox create` instead. [distrobox](#port-distrobox), [podman-tui](#port-podman-tui) and
 [lazydocker](#port-lazydocker) sit on top of it. The launch path is in
 [kdos-appbox](../../../../docs/kdos/04-programs/kdos-appbox.md#the-launch-path).
 
-The port builds upstream's Go makefile with a set of build tags of its own, installs the targets one by
-one instead of upstream's `install`, which would add systemd units, and removes what systemd alone
-reads, with a patch that lets a build tag leave the systemd-only commands out of the binary. Its configuration in `/etc/containers` belongs to
-[containers-common](#port-containers-common), not to this package, because buildah and skopeo
-read it too; the settings are in
+The port differs from a plain upstream build in three ways, the last two because KDOS has no
+systemd:
+
+- it builds upstream's Go makefile with a set of build tags of its own;
+- it installs the makefile's targets one by one instead of upstream's `install`, which would add
+  systemd units, and removes what only systemd reads;
+- it carries a patch that lets a build tag leave the systemd-only commands out of the binary.
+
+Its configuration in `/etc/containers` belongs to [containers-common](#port-containers-common),
+not to this package, because buildah and skopeo read it too; the settings are in
 [Containers](../../../../docs/kdos/06-reference/configuration.md#containers).
 
 ## Flags
@@ -62,46 +68,57 @@ read it too; the settings are in
 
 ## Patches
 
-The patch adds the `exclude_systemd_commands` build tag: a `//go:build !exclude_systemd_commands`
-constraint on `cmd/podman/generate/systemd.go` and on `cmd/podman/auto-update.go`, and the import
-that registers `podman quadlet` moved from `cmd/podman/main.go` into a new
-`cmd/podman/main_quadlet.go` under the same constraint. `podman auto-update` restarts each
-container through the systemd unit its `PODMAN_SYSTEMD_UNIT` label names, so on KDOS it can only
-fail; nothing else in package `main` refers to the file's symbols. The description of
-`podman generate` takes its examples from a constant defined twice in package `generate`:
-`generate_examples_systemd.go`, under `!exclude_systemd_commands`, names "Kubernetes YAML or
-systemd units", and `generate_examples.go`, under `exclude_systemd_commands`, names "Kubernetes
-YAML". Upstream 6.1.2 has no tag or flag for any of the three commands. Its documentation hunks
-are not behind the tag: they drop the `systemd` row from `podman-generate(1)`'s command table, and
-the `podman-auto-update` and `podman-quadlet` rows, the Quadlet paragraph and the two Quadlet
-entries under SEE ALSO from `podman(1)`, so the installed pages do not list commands the binary
-lacks. The tag is opt-in and upstream's default binary is unchanged; the documentation hunks change
-the manual pages in every build. The code hunks are to be offered upstream; the documentation
-hunks are KDOS's own and are not part of that offer.
+`0001-exclude-systemd-commands-build-tag.patch` adds the `exclude_systemd_commands` build tag.
+Upstream 6.1.2 has no tag or flag that leaves out any of the three systemd commands.
+
+The patch puts a `//go:build !exclude_systemd_commands` constraint on
+`cmd/podman/generate/systemd.go` and on `cmd/podman/auto-update.go`. `podman auto-update`
+restarts each container through the systemd unit its `PODMAN_SYSTEMD_UNIT` label names, so on
+KDOS it can only fail; nothing else in package `main` refers to the file's symbols. The import
+that registers `podman quadlet` moves from `cmd/podman/main.go` into a new
+`cmd/podman/main_quadlet.go` under the same constraint.
+
+The description of `podman generate` takes its examples from a constant defined twice in package
+`generate`: `generate_examples_systemd.go`, under `!exclude_systemd_commands`, names "Kubernetes
+YAML or systemd units", and `generate_examples.go`, under `exclude_systemd_commands`, names
+"Kubernetes YAML".
+
+The tag is opt-in, so a build without it is upstream's binary unchanged. The patch's
+documentation hunks are not behind the tag and change the manual pages in every build: they drop
+the `systemd` row from `podman-generate(1)`'s command table, and the `podman-auto-update` and
+`podman-quadlet` rows, the Quadlet paragraph and the two Quadlet entries under SEE ALSO from
+`podman(1)`, so the installed pages do not list commands the binary lacks.
+
+The code hunks are to be offered upstream; the documentation hunks are KDOS's own and are not
+part of that offer.
 
 ## Notes
 
-The install targets write files for systemd whatever the directory variables say:
-`install.bin` links `quadlet` into `lib/systemd/system-generators` and `user-generators` and adds
-a `tmpfiles.d` entry, and `install.docker` adds tmpfiles entries and a csh profile. The recipe
-deletes `usr/lib/systemd`, `usr/lib/tmpfiles.d`, `usr/share/user-tmpfiles.d` and
-`podman-docker.csh` afterwards, as nothing in KDOS reads them and no csh is installed. It also
-deletes the `quadlet` helper from `/usr/lib/podman`: it is a systemd generator, nothing on KDOS
-runs it, and with `podman quadlet` not built nothing else calls it, so Quadlet `.container` files
-do nothing on KDOS. `podman generate systemd`, `podman quadlet` and `podman auto-update` are not
-built (see `exclude_systemd_commands`). It deletes `/usr/bin/podmansh`, the link to `podman` that
-`install.bin` makes, with `podmansh.1`: as a login shell it only enters a `podmansh` container,
-which a Quadlet under systemd creates, so on KDOS it has nothing to enter. For the same reason the recipe deletes the manual pages that
-document Quadlet and systemd units: `podman-systemd.unit.5`, `quadlet.5`, the seven
-`podman-{build,container,image,kube,network,pod,volume}.unit.5`, `podman-quadlet.1` with its
-`-install`, `-list`, `-print` and `-rm` pages, `podman-generate-systemd.1`,
-`podman-auto-update.1`, which documents a command that needs systemd units, and the guide
-`podman-quadlet-basic-usage.7`. Left in, `apropos systemd` and `apropos quadlet` would send a
-reader to them. `podman-rootless.7` and `podman-troubleshooting.7` stay, the latter with its
-section *Cannot enable a quadlet unit* as upstream wrote it, and so do the passing Quadlet
-mentions in `podman-pod-create.1` and `podman-system-migrate.1`. Pages other than `podman.1` that
-stay, `podman-run.1` and `podman-create.1` among them, still name the deleted ones under SEE ALSO,
-and `man` reports those as missing.
+The install targets write files for systemd whatever the directory variables say, and the recipe
+deletes them afterwards, since nothing in KDOS reads them:
+
+- `install.bin` links `quadlet` into `lib/systemd/system-generators` and `user-generators` and
+  adds a `tmpfiles.d` entry; `install.docker` adds tmpfiles entries and a csh profile. The recipe
+  deletes `usr/lib/systemd`, `usr/lib/tmpfiles.d`, `usr/share/user-tmpfiles.d` and
+  `podman-docker.csh` (no csh is installed).
+- The `quadlet` helper in `/usr/lib/podman` is a systemd generator. Nothing on KDOS runs it, and
+  with `podman quadlet` not built nothing else calls it, so the recipe deletes it. Quadlet
+  `.container` files therefore do nothing on KDOS.
+- `/usr/bin/podmansh`, the link to `podman` that `install.bin` makes, is deleted with
+  `podmansh.1`. As a login shell it only enters a `podmansh` container, which a Quadlet under
+  systemd creates, so on KDOS it has nothing to enter.
+- The manual pages that document Quadlet and systemd units are deleted, so that `apropos systemd`
+  and `apropos quadlet` do not send a reader to them: `podman-systemd.unit.5`, `quadlet.5`, the
+  seven `podman-{build,container,image,kube,network,pod,volume}.unit.5`, `podman-quadlet.1` with
+  its `-install`, `-list`, `-print` and `-rm` pages, `podman-generate-systemd.1`,
+  `podman-auto-update.1`, which documents a command that needs systemd units, and the guide
+  `podman-quadlet-basic-usage.7`.
+
+Some pages that mention Quadlet stay: `podman-rootless.7`, `podman-troubleshooting.7` with its
+section *Cannot enable a quadlet unit* as upstream wrote it, and the passing mentions in
+`podman-pod-create.1` and `podman-system-migrate.1`. Pages other than `podman.1` that
+stay, `podman-run.1` and `podman-create.1` among them, still name the deleted pages under SEE
+ALSO, and `man` reports those as missing.
 
 There is no socket activation without systemd, so the recipe also writes `kdos-podman-api`, a
 small script installed to `/usr/bin`. The *Containers* menu entries, `podman-tui` and

@@ -10,18 +10,21 @@ copies that layout into each session; the system monitor's OS sensors read hostn
 systemd, so this daemon answers for them, with every method and property systemd's three
 interfaces have except hostname1's `Describe`, which nothing on the system calls.
 
-Each setting is kept in the file the rest of the machine already reads: the static hostname in
-`/etc/hostname` (set at boot by `05_hostname.sh`), with the `127.0.1.1` line of `/etc/hosts`
-naming whatever the kernel carries, because musl resolves the machine's own name from that file
-and nothing else before the DNS; the pretty name, icon, chassis, deployment and
-location in `/etc/machine-info`, the zone in `/etc/localtime` with `/etc/profile.d/20-timezone.sh`
-and the Wi-Fi country in `/etc/modprobe.d/kdos-regdom.conf`, network time as the
-`/etc/service.disabled/chrony` marker, the locale in `/etc/locale.conf` (which SDDM puts into
-every session), the console keymap in `/etc/keymap` (loaded by `kdos-getty`, with a copy in
-`/boot/efi/EFI/kdos/keymap` for the initramfs's passphrase prompt) and the graphical
-layout in `/etc/kdos/xkb.conf`, never under `/etc/X11`, with the same layout in
-`/etc/xdg/kxkbrc`. Every method checks its arguments, then
-asks polkit under systemd's own action ids, then writes; the pattern the root daemons share is in
+Each setting is kept in the file the rest of the machine already reads:
+
+| Setting | Kept in |
+|---|---|
+| static hostname | `/etc/hostname`, set at boot by `05_hostname.sh`, with the `127.0.1.1` line of `/etc/hosts` naming whatever the kernel carries, because musl resolves the machine's own name from that file and nothing else before the DNS |
+| pretty name, icon, chassis, deployment, location | `/etc/machine-info` |
+| time zone | the `/etc/localtime` link, with `export TZ=':/etc/localtime'` in `/etc/profile.d/20-timezone.sh` |
+| Wi-Fi country, which follows the zone | `/etc/modprobe.d/kdos-regdom.conf` |
+| network time on or off | the `/etc/service.disabled/chrony` marker |
+| locale | `/etc/locale.conf`, which SDDM puts into every session |
+| console keymap | `/etc/keymap`, loaded by `kdos-getty`, with a copy in `/boot/efi/EFI/kdos/keymap` for the initramfs's passphrase prompt |
+| graphical keyboard layout | `/etc/kdos/xkb.conf`, never under `/etc/X11`, with the same layout in `/etc/xdg/kxkbrc` |
+
+Every method checks its arguments, then asks polkit under systemd's own action ids, then writes;
+the pattern the root daemons share is in
 [The shape they share](../../../docs/kdos/04-programs/daemons.md#the-shape-they-share).
 
 The port is KDOS's own C with no upstream source. `build.sh` compiles the daemon with the sources

@@ -2,8 +2,8 @@
 muon is an implementation of the Meson build system in C99, with samurai, an implementation of
 Ninja, built into the same binary. KDOS builds exactly one port with it: [pkgconf](#port-pkgconf).
 Every other Meson port is built with [meson](#port-meson), which is written in Python. muon
-bootstraps with a C compiler alone, so it can be installed before any `pkg-config` exists, and the
-phase's opening run names it ahead of pkgconf for that reason.
+bootstraps with a C compiler alone, so it can be installed before any `pkg-config` exists, and
+`30_foundation`'s opening run installs it ahead of pkgconf for that reason.
 
 The build bootstraps itself in two stages. `./bootstrap.sh stage1` compiles the whole of muon from
 one amalgamated C file, `src/amalgam.c`, with the C compiler alone, into `stage1/muon-bootstrap`.

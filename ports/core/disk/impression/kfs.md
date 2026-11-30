@@ -10,10 +10,10 @@ libadwaita application written in Rust, whose meson build runs cargo itself, fro
 that is the second `sha256 =` line (see [Vendoring](../../../../docs/kdos/05-developer/writing-ports.md#vendoring)).
 
 ## Flags
-- `OPENSSL_NO_VENDOR=1` — tell the `openssl-sys` crate to link the system [openssl](#port-openssl)
+- `OPENSSL_NO_VENDOR=1` — Tell the `openssl-sys` crate to link the system [openssl](#port-openssl)
   and never compile a copy of its own, even where a crate asks for its `vendored` feature. The
   HTTPS downloads go through `reqwest` with its `native-tls` feature, which is OpenSSL.
-- `-Dprofile=default` — the release profile: meson passes `--release` to cargo, and the
+- `-Dprofile=default` — The release profile: meson passes `--release` to cargo, and the
   application id carries no `Devel` suffix. The other choice, `development`, builds cargo's debug
   profile. It is upstream's default, named.
 
@@ -27,10 +27,9 @@ file that points every crate at `vendor/`, by searching upward from the director
 The recipe has no `readelf` check that the program needs `libssl.so`, so a build that compiled
 OpenSSL in would not stop.
 
-`build.sh` renders the scalable icon to PNGs at 48, 64 and 128 pixels with `rsvg-convert`, because
-the session's icon lookup reads no SVG (see
-[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
-and writes its own `io.gitlab.adhami3310.Impression.desktop` over the one meson installs. The
+`build.sh` renders the scalable icon to PNGs at 48, 64 and 128 pixels with `rsvg-convert` (see
+[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)
+for how the session resolves an `Icon=`), and writes its own `io.gitlab.adhami3310.Impression.desktop` over the one meson installs. The
 replacement keeps upstream's name, comment, `Exec`, categories and keywords, adds `TryExec` and
 `StartupWMClass`, and leaves out three of upstream's keys: `DBusActivatable=true`, so the launcher
 runs the program named in `Exec`; `X-GNOME-UsesNotifications`; and the `MimeType=` list, which

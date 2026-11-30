@@ -1,18 +1,25 @@
 ## About
-`kdos-kfs` puts this book, *KDOS from Scratch*, on the machine: the HTML edition under
-`/usr/share/doc/kfs`, one page per section, and the whole book as one PDF,
-`/usr/share/doc/kfs/kfs.pdf`. It is the book `make book` renders into `build/kfs`, made by the
-same two scripts in the same order (see
-[Make targets](../../../docs/kdos/05-developer/developing.md#make-targets)): `kfsgen.py` writes
-the Markdown source of every hand-written page and every package page, the package pages generated
-from the recipes and the phase lists, and `kfsrender.py` turns it into HTML and, through typst, the
-PDF. The pandoc and typst are the tree's own ports, which is why both are in `depends`, with
+
+`kdos-kfs` puts this book, *KDOS from Scratch*, on the machine, so it can be read offline:
+
+- the HTML edition under `/usr/share/doc/kfs`, one page per section;
+- the whole book as one PDF, `/usr/share/doc/kfs/kfs.pdf`.
+
+It is the book `make book` renders into `build/kfs`, made by the same two scripts in the same order
+(see [Make targets](../../../docs/kdos/05-developer/developing.md#make-targets)):
+
+1. `kfsgen.py` writes the Markdown source of every hand-written page and every package page, the
+   package pages generated from the recipes and the phase lists;
+2. `kfsrender.py` turns it into HTML and, through typst, the PDF.
+
+The pandoc and typst it uses are the tree's own ports, which is why both are in `depends`, with
 [python3](#port-python3) for the two scripts.
 
-The port name is not a program. It installs only documents, and nothing is fetched: the port has
-no `source =`, and builds out of its own directory.
+There is no `kdos-kfs` command: the port installs only documents. Nothing is fetched; the port has
+no `source =` and builds out of its own directory.
 
 ## Notes
+
 The book reaches the port through two symbolic links in its directory, `docs` to `docs/kfs` and
 `book` to `script/book`, the renderer. The recipe hash follows them, so an edit to a hand-written
 page, to the committed snapshot under `docs/kfs/data` or to the renderer rebuilds this port on the
@@ -44,9 +51,10 @@ which opens it in the browser through `xdg-open`, and KHelpCenter's entry for it
 book (see [kdos-doc](#port-kdos-doc)). The installation medium does not carry this port; it is
 installed by name.
 
-KHelpCenter, where it is installed, shows the book too, and adds KDE's handbook stylesheet to every page it
-shows, as a `<style id="default">` appended to the page's head after `kfs.css`, so its element
-rules would put white paper, black text and blue links under the dark palette's code blocks.
+KHelpCenter, where it is installed, shows the book too. It adds KDE's handbook stylesheet to every
+page it shows, as a `<style id="default">` appended to the page's head after `kfs.css`, so its
+element rules would put white paper, black text and blue links under the dark palette's code
+blocks.
 `kfs.css` ends with rules under `html:has(> head > style#default)`, which match only a page
 carrying that element and outrank the handbook's, so in the Help Center the book keeps its own
 palette in either colour scheme. Outside the Help Center they match nothing.

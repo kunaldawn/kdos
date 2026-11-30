@@ -68,7 +68,9 @@ pip wheel where `python3 -m venv` looks for it.
 - `ac_cv_lib_intl_textdomain=no` — answers configure's check for `textdomain` in `-lintl` in
   advance, so `libpython` does not link [libintl](#port-libintl), which the recipe does not
   declare. musl's C library carries the gettext functions the `locale` module calls, and the
-  `undeclared` gate in `70_image` fails a `libpython` that names `libintl.so.8`.
+  image's link check (`testing/linkcheck.py`, run by `087_gates.sh` in `70_image`) fails as
+  `undeclared` any library that needs a package outside its transitive `depends`, as a
+  `libpython` naming `libintl.so.8` would.
 - `py_cv_module__tkinter=n/a` — marks `_tkinter` as not available, so configure never builds it,
   even when a rebuild finds Tcl and Tk installed. [python3-tkinter](#port-python3-tkinter) builds
   it.

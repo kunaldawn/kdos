@@ -1,10 +1,11 @@
 # The fs/ overlay
 
-Most of a KDOS root is installed by packages, but about two hundred files belong to no package: the
-boot scripts, the account databases, the shell profile, the skeleton of a new user's home, the
-firewall rules. They are kept in the repository under `fs/`, laid out as they sit in the root, and
+Most of a KDOS root is installed by packages, but some 260 files and links belong to no package:
+the boot scripts, the account databases, the shell profile, the skeleton of a new user's home, the
+firewall rules, the desktop's default settings. They are kept in the repository under `fs/`, laid out as they sit in the root, and
 copied into `build/fs` by the first step of `10_bootstrap`, `000_file_system.sh`. This chapter says
-what is in `fs/`, what that step does with it, and what does not belong there.
+what is in `fs/`, what that step does with it, and what does not belong there; read it before you
+add or change a file under `fs/`.
 
 ## What fs/ holds
 
@@ -27,17 +28,32 @@ and one at `fs/usr/local/sbin/kdos-dm` becomes `/usr/local/sbin/kdos-dm`. The ma
     users. `fs/root/` holds root's own `.bashrc` and `.bash_profile`.
 
 `fs/usr/local/`
-:   KDOS's own scripts that belong to no port: `sbin/kdos-dm`, which starts the display manager on
-    tty1, the session wrapper SDDM starts Plasma through, `bin/kdos-session-wrapper`, a few helpers
-    beside it, and the functions the wrapper and Plasma's environment script share,
-    `lib/kdos/session-common.sh`.
+:   KDOS's own scripts that belong to no port:
+
+    - `sbin/kdos-dm`, which starts the display manager, SDDM, on tty1, and falls back to a
+      password prompt there when SDDM cannot run;
+    - `bin/kdos-session-wrapper`, the command SDDM starts the Plasma session through;
+    - three helpers beside it: `kdos-openarchive`, which unpacks an archive no desktop
+      application opens, `kdos-updatedb`, which rebuilds a user's own file-name index, and
+      `xdg-terminal-exec`, which opens a command in Konsole;
+    - under `lib/kdos/`: `session-common.sh`, the shell functions the wrapper and Plasma's
+      environment script share; `timers.sh`, the one parser of every timer table, the
+      system's under `/etc/kdos/timers.d/` and each user's; and `user-timers`, which runs a user's own timers.
 
 `fs/usr/share/`
-:   Data files: the boot menu's pictures, the in-system help pages, the logo and the screensaver
-    text under `kdos/`; the portal configuration `xdg-desktop-portal/kdos-portals.conf`; the
-    GSettings override in `glib-2.0/schemas/`; bash completion for the `kdos` command; the desktop
-    entries of KDOS's own tools under `applications/`; and the default wallpaper under
-    `backgrounds/kdos/`.
+:   Data files:
+
+    - under `kdos/`: the boot menu's pictures (`boot/`), the logo, and the desktop's default
+      settings, the files under `xdg/` with extra layers for the live medium (`xdg-live/`) and
+      for a virtual machine (`xdg-vm/`), and `data-live/`, desktop entries that take the place of
+      the image's own in the live session alone;
+    - the GSettings override in `glib-2.0/schemas/`;
+    - bash completion for `kdos`, `kdos-appbox`, `kdos-bootctl`, `kdos-box`, `kinstall`, `kpkg`
+      and `ksvc`, and a startup file, `startup/ksvc.bash`, that gives `service` the same
+      completion as `ksvc`;
+    - the desktop entries of KDOS's own tools under `applications/`, and the menu folder for
+      boxed applications under `desktop-directories/`;
+    - the firmware-update remote under `fwupd/remotes.d/`.
 
 `fs/usr/lib64`
 :   A symbolic link to `lib`, so that the root has one library directory. Anything that installs

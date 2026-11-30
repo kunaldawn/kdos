@@ -1,11 +1,17 @@
 # Encrypted root
 
-An installed KDOS machine can keep its root filesystem inside a [LUKS]{.idx} [container]{.idx term="LUKS container"}, opened at
-every boot with a passphrase typed at the boot splash (or, on the verbose and single-user entries,
-which run no splash, at a prompt on the screen). This page shows which pieces do that, the
-files that carry the container's identity from the [installer]{.idx} to the boot, and the tasks that come
-after an install: unlocking, adding and changing passphrases, keeping a copy of the header, and
-opening the root by hand from the live medium. How the [initramfs]{.idx} finds, unlocks and mounts the
+This page is for anyone who encrypted, or wants to encrypt, the disk of an installed KDOS machine.
+
+An installed KDOS machine can keep its root filesystem inside a [LUKS]{.idx}
+[container]{.idx term="LUKS container"} (Linux Unified Key Setup, the standard Linux disk
+encryption format). The container is opened at every boot with a passphrase typed at the boot
+splash, or, on the verbose and single-user boot entries, which show no splash, at a prompt on the
+screen. Without the passphrase, nothing on the disk can be read.
+
+This page shows which pieces do that, the files that carry the container's identity from the
+[installer]{.idx} to the boot, and the tasks that come after an install: unlocking, adding and
+changing passphrases, keeping a copy of the header, and opening the root by hand from the live
+medium. How the [initramfs]{.idx} finds, unlocks and mounts the
 root, and why the prompt is drawn the way it is, is in the KDOS book's
 [Unlocking an encrypted root](../../kdos/03-architecture/boot-and-init.md#unlocking-an-encrypted-root);
 this page does not repeat it.
@@ -87,28 +93,43 @@ container; see [Filesystems and fstab](filesystems-and-fstab.md).
 
 ### Encrypting the root at install
 
-Encryption is chosen on the installer's Layout page and only on the erase plan, which destroys
-everything on the disk. The installer does not encrypt an existing installation in place.
+Encryption is chosen while installing. Encrypting a partition erases what is on it, and the
+installer does not encrypt an existing installation in place. Choose the passphrase with care:
+there is no recovery key, and without the passphrase nothing on the disk can be read again.
 
-1. Start the installer from the live medium and go to the Layout page.
-2. Choose the erase plan and tick `Encrypt the root filesystem (LUKS2)`.
+In the graphical installer:
+
+1. Start the installer from the live medium and choose the disk and plan on the **Disk** page.
+2. On the **Encryption** page, tick **Encrypt the system disk**.
+3. Type the passphrase in both fields. They must match, and the passphrase cannot start or end
+   with a space. With encryption on, the **Account** page offers to log in straight after the
+   disk passphrase, without the login screen.
+4. Check the **Summary** page, whose **Encryption** line reads
+   *LUKS2, a passphrase at every start*, and install.
+
+On the reuse plan the root partition you chose is encrypted, which erases it; the other partitions
+are not touched.
+
+In the text installer:
+
+1. Start the installer from the live medium and go to the **Layout** page.
+2. Choose the erase plan and tick `Encrypt the root filesystem (LUKS2)`; the text installer
+   offers the box on the erase plan only.
 3. Type the passphrase in both fields. They must match.
-4. Optionally tick `Put the root on LVM` as well; the volume group is then made inside the
-   container, so one passphrase opens it; see [LVM and RAID](lvm-and-raid.md).
-5. Check the Summary page and install. The Summary names the encryption only when LVM is on, in
-   its `root` line as `LVM inside LUKS2`; without LVM it shows no encryption line.
+4. Optionally tick `Two system slots for safe updates (LVM)` as well; the volume group is then
+   made inside the container, so one passphrase opens it; see [LVM and RAID](lvm-and-raid.md).
+5. Check the **Summary** page and install. With LVM on, its `root` line says `LVM inside LUKS2`;
+   without it, an `encryption` line says `root inside LUKS2`.
 
-The installer runs `cryptsetup luksFormat --type luks2` on the root partition and opens it as
-`/dev/mapper/kdosroot`, with the passphrase on standard input both times; see
-[An encrypted root](../../kdos/04-programs/kinstall.md#an-encrypted-root). The tick stays set if
-you then switch to the reuse plan or to *Partition it myself*, and the root you choose there is
-encrypted. The reuse plan shows no checkbox and the Summary no encryption line, so untick it on the
-erase plan before switching; see [Encryption](../../kdos/02-user-guide/installation.md#encryption).
+The tick stays set if you then switch to the reuse plan, or to *Partition it myself first
+(cfdisk)*, which leads to it once cfdisk closes, and the root you choose there is encrypted; the Summary's `encryption` line says so. Untick it on the erase plan before switching
+if you do not want that; see [Encryption](../../kdos/02-user-guide/installation.md#encryption).
+
+Either way, the installer runs `cryptsetup luksFormat --type luks2` on the root partition and opens
+it as `/dev/mapper/kdosroot`, with the passphrase on standard input both times; see
+[An encrypted root](../../kdos/04-programs/kinstall.md#an-encrypted-root).
 
 ### Unlocking at boot
-
-How far this path has been tested is recorded in
-[Status](../../kdos/06-reference/status.md#boot-and-system).
 
 1. Choose the boot entry. The splash shows `DISK PASSPHRASE (attempt 1 of 3)`. On
    `KDOS <version> (verbose)` and `KDOS <version> (single user)`, which carry no `quiet` and run no splash, the screen
@@ -145,8 +166,9 @@ The commands below write it as `/dev/<part>`; replace it with that partition.
 
 ### Adding a second passphrase
 
-The installer makes one passphrase and no recovery key. A LUKS2 container has several keyslots,
-and a second passphrase kept somewhere safe serves as one.
+The installer makes one passphrase and no recovery key. A LUKS2 container has several keyslots
+(places to store a passphrase), and a second passphrase kept somewhere safe serves as a recovery
+key.
 
 1. Add a keyslot. cryptsetup asks for an existing passphrase, then the new one twice:
 
@@ -186,9 +208,11 @@ sudo cryptsetup luksHeaderBackup /dev/<part> --header-backup-file kdosroot-heade
 The file is the size of the container's header area, 16 MiB for the installer's LUKS2 container,
 and is made readable by root alone. `sudo cryptsetup luksHeaderRestore /dev/<part>
 --header-backup-file kdosroot-header.img` writes it back.
-A header backup opens the container with any passphrase that was valid when the copy was taken,
-even one removed since: `sudo cryptsetup open --test-passphrase --header kdosroot-header.img
-/dev/<part>` accepts it. Keep the file as safe as the passphrase itself (`cryptsetup-luksHeaderBackup(8)`).
+
+**Keep the file as safe as the passphrase itself.** A header backup opens the container with any
+passphrase that was valid when the copy was taken, even one removed since:
+`sudo cryptsetup open --test-passphrase --header kdosroot-header.img /dev/<part>` accepts it
+(`cryptsetup-luksHeaderBackup(8)`).
 
 ### Opening the root from the live medium
 
@@ -241,12 +265,12 @@ in [Only an LVM erase install gets a second root slot](../../kdos/06-reference/k
 
 ## Tips
 
-- The prompt types with the console keymap named in `/boot/efi/EFI/kdos/keymap`, which the
-  installer writes and `kdos-settingsd` keeps equal to `/etc/keymap`; `090_initramfs.sh` carries
+- The passphrase prompt uses the console keymap named in `/boot/efi/EFI/kdos/keymap`, which the
+  installer writes and `kdos-settingsd` keeps equal to `/etc/keymap`; the initramfs carries
   `loadkeys` and kbd's keymaps for it. A character that console map has no key for cannot be
-  typed there, and a layout kbd has no console map for (Arabic, the Asian scripts) gets the
-  kernel's US map. For such a layout, add with `luksAddKey` a passphrase that a US keyboard
-  types. `cat /boot/efi/EFI/kdos/keymap` shows the map the next boot loads; see
+  typed there, and a layout with no console map (Arabic, the Asian scripts) gets the kernel's US
+  map. For such a layout, add with `luksAddKey` a passphrase that a US keyboard can type.
+  `cat /boot/efi/EFI/kdos/keymap` shows the map the next boot loads; see
   [Unlocking an encrypted root](../../kdos/03-architecture/boot-and-init.md#unlocking-an-encrypted-root).
 - Never pass a passphrase as a command-line argument. Any process can read another's arguments
   through `/proc/<pid>/cmdline`, which is why every KDOS program that feeds `cryptsetup` uses
@@ -261,11 +285,12 @@ in [Only an LVM erase install gets a second root slot](../../kdos/06-reference/k
 
 ## Troubleshooting
 
-When the initramfs cannot finish, it puts the reason on the screen and opens a shell on `tty1`;
-see [The rescue shell](../../kdos/03-architecture/boot-and-init.md#the-rescue-shell). Process 1
-runs that shell in a loop, so `exit` opens a fresh one rather than panicking the kernel. The
-initramfs has no `reboot`; `Ctrl+Alt+Del` restarts at once, with no `sync`,
-so after changing a disk restart with:
+When the initramfs (the small system that runs before the real root is mounted) cannot finish, it
+puts the reason on the screen and opens a shell on `tty1`; see
+[The rescue shell](../../kdos/03-architecture/boot-and-init.md#the-rescue-shell). That shell runs in
+a loop, so `exit` opens a fresh one rather than crashing the kernel. The initramfs has no
+`reboot`, and `Ctrl+Alt+Del` restarts at once without writing pending data to disk, so after
+changing a disk restart with:
 
 ```bash
 sync; echo b > /proc/sysrq-trigger

@@ -1,20 +1,28 @@
 # The udev hardware database
 
-[udev]{.idx} names devices and applies per-model quirks from the [hardware database]{.idx}: text files
-under `hwdb.d` that match a device by its identifiers and give it properties, such as a laptop's
-key mapping, a touchpad's real axis ranges, or a vendor and model name. udev does not read the text
-files at run time. It reads a compiled trie, `hwdb.bin`, and eudev ships the text files and no
-trie. `script/phases/70_image/060_udev_hwdb.sh` compiles the trie over the finished tree and checks
-the result.
+This page explains how the image gets the hardware database that makes laptop keys, touchpads and
+device names work. Read it if a machine's special keys do nothing or its devices show no vendor
+names.
+
+[udev]{.idx}, the device manager, names devices and applies per-model quirks from the
+[hardware database]{.idx} (hwdb): text files under `hwdb.d` that match a device by its identifiers
+and give it properties, such as a laptop's key mapping, a touchpad's real axis ranges, or a vendor
+and model name.
+
+udev does not read the text files at run time. It reads a compiled trie, `hwdb.bin`, and eudev
+ships the text files and no trie. `script/phases/70_image/060_udev_hwdb.sh` compiles the trie over
+the finished tree and checks the result.
 
 ## Why the trie matters
 
 Many of eudev's rules begin with `IMPORT{builtin}="hwdb ..."`. With no `hwdb.bin` that import
-returns nothing and logs nothing above debug level. Nothing fails; the machine behaves as
-hardware with no quirks and no names: `60-keyboard.hwdb`'s laptop key mappings for brightness, wifi
-and volume never apply, `60-evdev.hwdb`'s `EVDEV_ABS_*` values never reach libinput, which then
-sizes those touchpads from the wrong ranges, and `ID_VENDOR_FROM_DATABASE` and
-`ID_MODEL_FROM_DATABASE` are missing from every PCI and USB device.
+returns nothing and logs nothing above debug level. Nothing fails; the machine simply behaves as
+hardware with no quirks and no names:
+
+- `60-keyboard.hwdb`'s laptop key mappings for brightness, wifi and volume never apply;
+- `60-evdev.hwdb`'s `EVDEV_ABS_*` values never reach libinput, which then sizes those touchpads
+  from the wrong ranges;
+- `ID_VENDOR_FROM_DATABASE` and `ID_MODEL_FROM_DATABASE` are missing from every PCI and USB device.
 
 kpkg's hwdb trigger keeps the trie current as packages are installed and removed during the
 build. This step rebuilds it from nothing over the finished tree, so the image never carries a trie
@@ -45,8 +53,8 @@ that was not written stops the phase. The log ends with its size.
 and its library directory's `hwdb.bin` second. The [eudev](#port-eudev) port's
 `--with-rootlibdir=/lib` makes that second path `/lib/udev/hwdb.bin`, which is
 `/usr/lib/udev/hwdb.bin` through the merged-`/usr` link. The initramfs build copies `/usr/lib/udev`
-whole, so a trie there would be loaded into memory at every boot for an early stage that uses no
-hwdb property; in [`/etc/udev`]{.idx} it stays in the root filesystem.
+whole, so a trie there, about 10 MB, would be loaded into memory at every boot for an early stage
+that uses no hwdb property; in [`/etc/udev`]{.idx} it stays in the root filesystem.
 
 ## Why it runs here
 

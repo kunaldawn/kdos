@@ -4,8 +4,8 @@ GNU readline is the line editor interactive programs link to give their prompt E
 editing, history and completion; `libhistory`, its history half, comes with it. On KDOS it is the
 line editing of [bash](#port-bash), of [gawk](#port-gawk)'s debugger, and of the many other shells,
 calculators and debuggers in the tree that name it. It builds in `20_selfhost` because gawk links
-it. `30_foundation` names it again, and [python3](#port-python3), in that phase's opening run,
-depends on it, so a changed recipe is rebuilt there ahead of python3.
+it. `30_foundation` names it again, and [python3](#port-python3), one of the build tools that
+phase installs first, depends on it, so a changed recipe is rebuilt there ahead of python3.
 
 The port builds upstream's release with its official patch series applied: numbered files
 (`readline<ver>-NNN`) that upstream publishes for each release. Each is a `source =` of the recipe with

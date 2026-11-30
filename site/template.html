@@ -1,11 +1,13 @@
 <!doctype html>
 <!--
-  kdos.dev's page shell. script/site/mksite.py fills every {{slot}}: the
-  page's text from site/home.md, the accent palette from libkcolor, and the
-  release facts from the tree. Edit site/home.md for words, this file for
-  the frame around them.
+  The shell of every page of kdos.dev. script/site/mksite.py fills every
+  {{slot}}: the page's text from its Markdown under site/, the menu from
+  site/menu.md, the accent palette from libkcolor, and the release facts
+  from the tree. {{base}} leads every address to a file of the site, so a
+  page opens alike at /NAME/ and /NAME/index.html. Edit the Markdown for
+  words, this file for the frame around them.
 -->
-<html lang="en" data-accent="{{default_accent}}" data-choice="{{default_accent}}" data-phosphor="off" data-crt-pairs="{{crt_pairs}}">
+<html lang="en" data-accent="{{default_accent}}" data-choice="{{default_accent}}" data-phosphor="off" data-crt-pairs="{{crt_pairs}}" data-page="{{page_kind}}" data-slug="{{page_slug}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +17,7 @@
 <link rel="canonical" href="{{canonical}}">
 <meta name="theme-color" content="{{theme_color}}">
 <meta name="color-scheme" content="dark light">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{{og_type}}">
 <meta property="og:site_name" content="KDOS">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
@@ -45,26 +47,20 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
   <div class="top__inner wrap">
-    <a class="brand" href="{{base}}#main" aria-label="KDOS, to the top of the page">
+    <a class="brand" href="{{home}}" aria-label="KDOS, the homepage">
       <img src="{{base}}assets/art/favicon-32.png" alt="" width="32" height="32">
       <span>KDOS</span>
     </a>
-    <nav class="nav" aria-label="Sections">
-      <ul>
-{{nav}}
-        <li><a href="{{REPO}}" rel="noopener">GitHub</a></li>
-      </ul>
+    <nav class="nav" aria-label="Site">
+{{menu}}
     </nav>
     <button type="button" class="crt-toggle js-only" data-phosphor-toggle aria-pressed="false">
       <span class="crt-toggle__box" aria-hidden="true"></span>Phosphor<span class="crt-toggle__more"> mode</span>
     </button>
-    <details class="menu">
+    <details class="menu" data-dd>
       <summary><span class="menu__icon" aria-hidden="true"></span>Menu</summary>
-      <nav class="menu__nav" aria-label="Sections">
-        <ul>
-{{nav}}
-          <li><a href="{{REPO}}" rel="noopener">GitHub</a></li>
-        </ul>
+      <nav class="menu__nav" aria-label="Site">
+{{menu_phone}}
       </nav>
     </details>
   </div>
@@ -74,18 +70,14 @@
 </main>
 <footer class="foot">
   <div class="foot__inner wrap">
-    <img class="foot__penguin" src="{{base}}assets/art/penguin-{{default_accent}}.png" data-accent-src="{{base}}assets/art/penguin-{accent}.png" alt="" width="91" height="96" loading="lazy" decoding="async">
-    <div class="foot__text">
-      <p><strong>KDOS {{VERSION}}</strong> · Kool Desktop Operating System</p>
-      <p>
-        <a href="{{RELEASE_URL}}" rel="noopener">Download</a> ·
-        <a href="{{base}}book/">The KDOS book</a> ·
-        <a href="{{base}}kfs/">KDOS from Scratch</a> ·
-        <a href="{{REPO}}" rel="noopener">Source</a> ·
-        <a href="{{ISSUES}}" rel="noopener">Issues</a>
-      </p>
-      <p class="foot__small">No cookies, no trackers, nothing loaded from another site. The accent you pick is remembered by your own browser.</p>
+    <div class="foot__brand">
+      <img class="foot__penguin" src="{{base}}assets/art/penguin-{{default_accent}}.png" data-accent-src="{{base}}assets/art/penguin-{accent}.png" alt="" width="91" height="96" loading="lazy" decoding="async">
+      <p><strong>KDOS {{VERSION}}</strong><br>Kool Desktop Operating System</p>
     </div>
+{{menu_foot}}
+  </div>
+  <div class="wrap">
+    <p class="foot__small">No cookies, no trackers, nothing loaded from another site. The accent you pick is remembered by your own browser. Bugs and questions: <a href="{{ISSUES}}" rel="noopener">GitHub issues</a>.</p>
   </div>
 </footer>
 </body>

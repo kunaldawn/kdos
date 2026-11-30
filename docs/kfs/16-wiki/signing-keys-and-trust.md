@@ -233,8 +233,8 @@ How packs are built and composed is in
    medium is not covered; see
    [How an application is verified](../../kdos/03-architecture/security-model.md#how-an-application-is-verified).
 
-Not verified: an image carries no pack to import, so no import has been refused this way on a
-booted image. `kdos-pack verify` with `KDOS_REQUIRE_SIG=1` shows the same check.
+To see what the daemon would decide about a pack before you import it, run
+`KDOS_REQUIRE_SIG=1 kdos-pack verify <pack>`, which makes the same check.
 
 ### Following a ports tree you publish
 
@@ -262,7 +262,8 @@ stamp, `core/` and `sources.idx`, or `fetch` refuses it after the signature has 
 
    A directory or URL must hold `kdos-ports.tar.xz` and `kdos-ports.tar.xz.sig`.
 
-Not verified: these steps have not been run against a published, signed tree; see Known gaps.
+No published, signed tree has been followed this way yet; treat a refusal as a possible fault in
+the procedure as well as in the tree.
 
 ### Trusting a local certificate authority
 

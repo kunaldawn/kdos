@@ -17,7 +17,7 @@ with no display and is driven through its web interface.
   dialog. On by default upstream.
 - `-D TESTING=OFF` — no internal test suite, upstream's default.
 - `-D SYSTEMD=OFF` — do not install the systemd service file for `qbittorrent-nox`; KDOS has no
-  systemd (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+  systemd (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 
 ## Patches
 

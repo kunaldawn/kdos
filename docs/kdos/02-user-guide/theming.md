@@ -1,23 +1,28 @@
 # Theming
 
-This chapter covers how KDOS looks and how to change it. The look is *KDOS Modern*: Plasma in KDOS
-colours, with square, opaque panels and frames, Noto Sans for reading and JetBrains Mono for
-everything fixed-width. It comes in eight colour schemes called *accents*, and *Phosphor mode*
-turns it into a CRT, with a phosphor glow, optional scanlines, windows that unfold from a line and
-a desktop that warms up like a picture tube after the login. The chapter describes the accents
-and how to switch them, what an accent switch reaches and when, Konsole and the terminal programs,
-the boot menu, splash, login screen and consoles, Phosphor mode, the wallpaper, sounds, fonts, and
-how applications on the host and in boxes take the colours. The last sections describe the generators that write the theme files, for anyone
-who wants to audit or rebuild them. [The design language](../03-architecture/design-language.md#colour)
-explains the colour model underneath it.
+This chapter is for anyone who wants to change how KDOS looks: the colours, the wallpaper, the
+fonts, the sounds, and the optional CRT look called Phosphor mode.
 
-To change the accent, open System Settings → Colors & Themes → KDOS Look and click a swatch, or type
-`accent amber` in KRunner. Plasma, every KDE application, the open terminals, the wallpaper, the
-lock and login screens, the boot menu and the text consoles all take the new accent, with no
-logout. Yakuake's terminal takes it too, while the frame around it is drawn from its skin's
-pictures, Breeze's light skin under every accent; Yakuake's own settings choose another skin. The
-rest of this chapter explains what that one click changes, when each change reaches
-each program, and the settings around it.
+The standard look is *KDOS Modern*: Plasma in KDOS colours, with square, opaque panels and frames,
+Noto Sans for reading and JetBrains Mono for everything fixed-width. It comes in eight colour
+schemes called *accents*. *Phosphor mode* turns the screen into a CRT, with a phosphor glow,
+optional scanlines, windows that unfold from a line and a desktop that warms up like a picture
+tube after the login.
+
+The chapter covers, in order: the accents and how to switch them; what an accent switch reaches,
+and when; Konsole and the terminal programs; the boot menu, splash, login screen and text consoles;
+Phosphor mode; the wallpaper, sounds and fonts; and how applications on the host and in boxes take
+the colours. The last sections describe the generators that write the theme files, for anyone who
+wants to audit or rebuild them. [The design language](../03-architecture/design-language.md#colour)
+explains the colour model underneath.
+
+**The short version.** To change the accent, open System Settings → Colors & Themes → KDOS Look and
+click a swatch, or type `accent amber` in KRunner. Plasma, every KDE application, the open
+terminals, the wallpaper, the lock and login screens, the boot menu and the text consoles all take
+the new accent, with no logout.
+
+Yakuake's terminal takes the accent too, but the frame around it is drawn from its skin's pictures:
+Breeze's light skin, under every accent. Yakuake's own settings choose another skin.
 
 ## The eight accents
 
@@ -114,7 +119,7 @@ kdos theme next         # the next accent in the list, wrapping at the end
 kdos theme prev         # the previous accent
 kdos theme --audit [X]  # compare installed theme files with the palette
 kdos theme style FILE   # apply a style file
-kdos update theme       # re-run the generators for the accent in force
+kdos update theme       # switch again to the accent in force
 ```
 
 A switch prints the accent and its theme name, such as `amber (KDOS-Amber)`. When the root power
@@ -125,16 +130,19 @@ With no accent ever chosen, the accent in force is the one Plasma's colour schem
 a KDOS scheme, and otherwise `bone`.
 
 Outside a Plasma session, at a text console or over SSH, `kdos theme` records the global theme for
-the next login and says `Plasma takes it at the next login`; the terminal programs' files, the lock
-screen's wallpaper and the machine's half are written at once.
+the next login and says `Plasma takes it at the next login`. The rest is written at once: the
+terminal programs' files, Konsole's default profile, the Qt 5 palette and the lock screen's
+wallpaper; and, when the root power service accepts the request, the boot menu, splash, text
+consoles and login screen. The desktop wallpaper waits for the login.
 
 **Light and dark.** `paper` is the one light accent. Quick Settings' light and dark switch, and the
 Global Theme page's automatic switching, move between the dark accent in force and `paper`; KDOS
 keeps that pairing pointed at the accent you chose, for as long as it names a KDOS theme. Automatic
 switching by time of day is off; the Welcome tour offers it.
 
-`kdos update theme` exists for package upgrades: it regenerates the terminal programs' files in
-your home for the accent you already have, exactly as `kdos theme <current accent>` would.
+`kdos update theme` exists for package upgrades: it runs `kdos theme <current accent>` again,
+which rewrites the terminal programs' files, Konsole's profile and the Qt 5 palette in your home
+from the upgraded palette.
 
 ### What repaints at once, and what waits
 
@@ -323,9 +331,9 @@ puts it), so the start reads as one continuous picture from the firmware to the 
 screen's picture is the accent's wallpaper dimmed until the login screen's text holds 4.5:1 on its
 brightest part.
 
-`kdos-bootctl` rewrites only the lines of `limine.conf` that describe the menu's look and the
-splash's motion, never the timeout or the boot entries, and writes the file through a temporary
-copy so a power cut cannot leave it empty. Three situations leave the boot menu as it is:
+For an accent, `kdos-bootctl` rewrites only the global lines of `limine.conf` that describe the
+menu's look, never the timeout or the boot entries, and writes the file through a temporary copy so
+a power cut cannot leave it empty. Three situations leave the boot menu as it is:
 
 - A machine with no bootloader configuration, such as the live medium or any machine with no
   `/boot/efi/limine.conf`, has no boot menu to recolour. The splash, the console palette and the
@@ -366,7 +374,7 @@ on`). It has no keyboard shortcut, so a stray chord cannot flash the whole scree
 |---|---|
 | The CRT pass | A full-screen effect in KWin over everything: a horizontal bleed, a vignette and a faint glow in the accent so black is never quite black, and with the Retro tuning scanlines and barrel curvature |
 | The motion | Windows unfold from a line as they open and fold to one as they close; the desktop opens like a picture tube warming up after the login; at logout the windows fold away; the screen collapses to a dot as it locks; each accent change gives one degauss pulse |
-| The accent | `bone` and `paper`, the two accents that do not read as a CRT, give way to `phosphor`; the other six are kept. Off puts the previous accent back |
+| The accent | `bone` and `paper`, the two accents that do not read as a CRT, give way to `phosphor`; the other six are kept. Off puts the previous accent back, unless you chose another accent while the mode was on, which then stays |
 | The boot splash | A CRT power-on, from the next boot, in place of the plain fade |
 | The face (with `--terminus`) | Terminus (TTF) in Konsole and as the fixed-width font everywhere; the interface stays in Noto Sans |
 
@@ -577,7 +585,7 @@ comes from libkcolor's table and nothing else:
 | `qt5ct-colors` | `KDOS-<Title>.conf`, the Qt 5 palette per accent | `kdos-plasma-look`, into `/usr/share/qt5ct/colors` |
 | `wallpaper` | `KDOS-<Title>/`, a Plasma wallpaper package per accent, from the master artwork | `kdos-wallpapers`, into `/usr/share/wallpapers` |
 | `greeter-globals` | The colour groups merged into a `kdeglobals`, and per accent the files the login screen reads | `kdos-plasma-look`, into `/usr/share/kdos/xdg` and `/usr/share/kdos/greeter/<accent>` |
-| `contrast` | A table of every role against its floor; exit 1 when one is below | Every `build.sh` that installs a scheme, as a gate |
+| `contrast` | A table of every role against its floor; exit 1 when one is below | Run by `kdos-plasma-look` as a gate on every scheme it installs, and by `kdos theme --audit` |
 | `accents` | The accent names, for a build that makes one file per accent | |
 
 `kdos-plasma-look` writes the rest of the kit from the generated schemes: the eight global themes
@@ -626,15 +634,18 @@ kdos theme --audit
 kdos theme --audit amber    # the same, for amber
 ```
 
-The audit asks three things. The installed colour schemes still meet the contrast floors, measured
-again with the build's own gate, which catches a scheme edited or replaced after the image was
-made. The accent's installed files are all there, found the way KDE finds them, along
-`$XDG_DATA_DIRS`; a global theme whose colour scheme is missing would apply Breeze's colours under
-the KDOS name. And the generated files in your home are what the palette makes: the audit runs the
-same generators with `$HOME` and the XDG directories pointed at a scratch directory under `$TMPDIR`
-(default `/tmp`), first copying in the files that are merged rather than written, and compares the
-results byte for byte. Anything reported as different is different from what this machine's own
-palette produces.
+The audit asks three questions:
+
+1. **Do the installed colour schemes still meet the contrast floors?** It measures them again with
+   the build's own gate, which catches a scheme edited or replaced after the image was made.
+2. **Are the accent's installed files all there?** It looks for them the way KDE does, along
+   `$XDG_DATA_DIRS`. A global theme whose colour scheme is missing would apply Breeze's colours
+   under the KDOS name.
+3. **Are the terminal programs' files in your home what the palette makes?** It runs the same
+   generators with `$HOME` and the XDG directories pointed at a scratch directory under `$TMPDIR`
+   (default `/tmp`), first copying in `starship.toml` and `mc/ini`, the two files it merges into
+   rather than writes, and compares the results byte for byte. Anything reported as different is
+   different from what this machine's own palette produces.
 
 It writes nothing outside its scratch directory and repairs nothing; run `kdos theme <accent>` to
 repair.

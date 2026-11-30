@@ -1,39 +1,63 @@
 # Cleaning up the root
 
+This page explains what is removed from the root before it becomes the image, and why each
+removal is needed. Read it if you are wondering why a file you saw in `build/fs` is missing from
+the ISO, or if the image phase stopped with a complaint about Python bytecode.
+
 By the time the image phase starts, `build/fs` has been the working root of every package build,
 and it holds what those builds left behind: scratch files, caches, built package archives, Python
 bytecode written by build tools, a container store, and whatever a tool wrote into root's home.
-`script/phases/70_image/020_cleanup.sh` removes all of it, so that the root carries only what a
-package or `fs/` put there, and removes the translations and HTML manuals that no package owns. It
-also fails the image when a packaged Python module has no compiled bytecode. This page goes through
-the script in order.
+`script/phases/70_image/020_cleanup.sh` does three things:
+
+- it removes all of that, so that the root carries only what a package or `fs/` put there;
+- it removes the translations and HTML manuals that no package owns;
+- it fails the image when a packaged Python module has no compiled bytecode.
+
+This page goes through the script in order.
 
 ## The switches
 
 <!-- kfs:include script/phases/70_image/020_cleanup.sh lines=30-34 pin=c45592f59c67 -->
 
-Each of the four passes below is guarded by one of these variables, set in the script itself. No
-`make` variable reaches them; turning a pass off means editing the line. The removal of podman's
-stores and the reset of `/root` have no switch.
+Each of the four passes below is guarded by one of these variables, set in the script itself:
 
-Every pass works on the chroot's own root, `/`. Under `KDOS_IMAGE=base` that is the
-[image stage](017-stage.md), so the removals land in its upper layer and `build/fs` keeps its
-caches and its home for the next build, and the bytecode and documentation passes read the
-stage's package database, the base's packages. Under `KDOS_IMAGE=full` it is `build/fs` itself.
-Never `/kdos/build/fs`: in the stage that path is the overlay's lower layer. The step reports the
-size of the root's own directories (`/usr`, `/etc`, `/var`, `/opt`, `/srv`, `/root`, `/tmp`;
-`/kdos` is the repository bound in) before and after, and the bytes each pass freed, in its log.
+| Variable | Pass |
+|---|---|
+| `CLEAN_BUILD_CACHE` | [The build cache](#the-build-cache) |
+| `CLEAN_KPKG_PACKAGES` | [The package cache](#the-package-cache) |
+| `CHECK_PYCACHE` | [Python bytecode](#python-bytecode) |
+| `CLEAN_UNOWNED_DOCS` | [Unowned documentation and catalogues](#unowned-documentation-and-catalogues) |
+
+No `make` variable reaches them; turning a pass off means editing its line to `0`. The removal of
+podman's stores and the reset of `/root` have no switch.
+
+Every pass works on the chroot's own root, `/`:
+
+- Under `KDOS_IMAGE=base`, `/` is the [image stage](017-stage.md). The removals land in its upper
+  layer, so `build/fs` keeps its caches and its home for the next build, and the bytecode and
+  documentation passes read the stage's package database, which lists only the base's packages.
+- Under `KDOS_IMAGE=full`, `/` is `build/fs` itself.
+
+The step never works on `/kdos/build/fs`: in the stage that path is the overlay's lower layer.
+
+In its log, the step reports the size of the root's own directories (`/usr`, `/etc`, `/var`,
+`/opt`, `/srv`, `/root`, `/tmp`) before and after, and the bytes each pass freed. `/kdos`, the
+repository bound into the chroot, is not counted.
 
 ## The build cache
 
 <!-- kfs:include script/phases/70_image/020_cleanup.sh lines=55-68 pin=e547544be06f -->
 
-`root/.cache`, `root/.cargo` and `root/.npm` are the caches tools write into root's home; the
-contents of `/tmp` and `/var/tmp` are scratch, and `/var/tmp` also holds the `HOME` of every
-chroot command (`HOME=/var/tmp/kdos-home`, set by `script/chroot/exec.sh`).
-`/var/cache/kpkg/work` is kpkg's work directory, where each port is unpacked and staged; a build
-that failed leaves its directory there. Without this pass all of it would go into `system.sfs`, including the
-`podman<pid>` directories an appbox bake leaves in `/var/tmp`, which are multi-gigabyte.
+The pass removes:
+
+- `root/.cache`, `root/.cargo` and `root/.npm`, the caches tools write into root's home;
+- the contents of `/tmp` and `/var/tmp`, which are scratch. `/var/tmp` also holds the `HOME` of
+  every chroot command (`HOME=/var/tmp/kdos-home`, set by `script/chroot/exec.sh`), and the
+  multi-gigabyte `podman<pid>` directories an appbox bake leaves;
+- `/var/cache/kpkg/work`, kpkg's work directory, where each port is unpacked and staged. A build
+  that failed leaves its directory there.
+
+Without this pass, all of it would go into `system.sfs`, the image's root filesystem.
 
 `$target` is deliberately unquoted in the `rm`, so that `tmp/*` and `var/tmp/*` expand to the
 directories' contents and the directories themselves stay.

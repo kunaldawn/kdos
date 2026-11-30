@@ -28,32 +28,43 @@ after ten minutes without a call.
 
 One program serves both, so the library has no port of its own.
 
-`/usr/share/kdos/xdg/krunnerrc` names `kdos` first among KRunner's favourite runners, whose
-categories KRunner sorts above every other whatever a row's relevance; without it Applications and
-System Settings lead and `night light` + Enter starts an application. Because the ranking is per
-runner, a medium pack answers only after `install`, or `gimp` would rank the pack above the
-installed GIMP; and on the live medium, where the installer's entry `kdos-installer.desktop` is
-installed, `install kdos`, or any prefix of `kdos` after `install`, answers nothing, or Enter on
-*Install KDOS* would search Discover instead of starting the installer. A verb's values are ranked
-a step apart by their place among the rows shown, in their own order, since KRunner keeps no
-order among rows of one relevance and shows only a runner's first eight: `accent` lists `next`
-and `prev` first, or they would be its ninth and tenth rows and never on screen, then the accents
-as the boot menu does, and `desk` names the desks as the desk picker does (*KDOS*, *Dock*,
-*Tiling*). KDOS's System Settings pages are left to System Settings' own runner, which finds them
-by their names and the `X-KDE-Keywords` of their metadata, except for a page's whole title (the
-`Name` of its `kcm_kdos_*.desktop`): krunnerrc ranks Applications above System Settings, and the
-Applications runner allows a letter wrong in each word, so `KDOS Look` + Enter would open *The KDOS
-Book*. The palette answers the whole title with the page, as *Open KDOS Look* over *System
-Settings*, since System Settings lists the page under its bare name too; the library ranks its rows
-for that title at most 0.42, by the one test of a title that both share. Whatever the query,
-`KDOS Lo` as much as `KDOS Look`, a library row that reads a page's name is retitled `<name> in <source>`, its subtitle up to the
-` · ` (*KDOS Look in KDOS book* for a chapter titled *KDOS Look*), since System Settings' runner lists the page under its bare name for a part of the
-title too. Any other title two library rows of one answer share is retitled the same way (*The
-firewall in Administration*, *The firewall in The security model*), since KRunner shows a subtitle
-on the selected row alone, so no two rows of different sources share a title; two headings of one
-name in one chapter both read `<heading> in <chapter>`. `lib <words>` is a `querySingleRunner` call
-naming `kdos-library`, KRunner's own single-runner mode: a `?` prefix cannot exclude other runners,
-and KRunner reads it as its help trigger.
+**Ranking.** `/usr/share/kdos/xdg/krunnerrc` names `kdos` first among KRunner's favourite
+runners, whose categories KRunner sorts above every other whatever a row's relevance. Without it
+Applications and System Settings lead, and `night light` + Enter starts an application. Because
+the ranking is per runner, two queries are held back on purpose:
+
+- a pack on the boot medium answers only after `install`, or `gimp` would rank the pack above the
+  installed GIMP;
+- on the live medium, where the installer's entry `kdos-installer.desktop` is installed,
+  `install kdos`, or any prefix of `kdos` after `install`, answers nothing, or Enter on
+  *Install KDOS* would search Discover instead of starting the installer.
+
+KRunner keeps no order among rows of one relevance and shows only a runner's first eight, so a
+verb's values are ranked a step apart in their own order. `accent` lists `next` and `prev` first,
+or they would be its ninth and tenth rows and never on screen, then the accents in the order the
+boot menu shows them; `desk` names the desks as the desk picker does (*KDOS*, *Dock*, *Tiling*).
+
+**System Settings pages.** KDOS's settings pages are left to System Settings' own runner, which
+finds them by their names and the `X-KDE-Keywords` of their metadata. The exception is a page's
+whole title (the `Name` of its `kcm_kdos_*.desktop`): krunnerrc ranks Applications above System
+Settings, and the Applications runner allows one wrong letter in each word, so `KDOS Look` + Enter
+would open *The KDOS Book*. The palette therefore answers the whole title with the page, as *Open
+KDOS Look* over *System Settings*, because System Settings lists the page under its bare name too,
+and the library ranks its own rows for that title at most 0.42, by the same test of a title that the
+palette uses.
+
+**Titles in the library.** For any query, `KDOS Lo` as much as `KDOS Look`, a library row whose
+title is a settings page's name is retitled `<name> in <source>`, the source being its subtitle up
+to the ` · ` (*KDOS Look in KDOS book* for a chapter titled *KDOS Look*), because System Settings'
+runner lists the page under its bare name for part of the title too. Any other title that two
+library rows of one answer share is retitled the same way (*The firewall in Administration*, *The
+firewall in The security model*): KRunner shows a subtitle on the selected row alone, and this
+keeps two rows from different sources from looking identical. Two headings of one name in one
+chapter both read `<heading> in <chapter>`.
+
+**`lib <words>`** is a `querySingleRunner` call naming `kdos-library`, KRunner's own single-runner
+mode. A `?` prefix would not do: it cannot exclude other runners, and KRunner reads it as its help
+trigger.
 
 ## Notes
 

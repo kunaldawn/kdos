@@ -15,7 +15,8 @@ and the KDE applications in the tree name it in `depends`.
   is why [python3](#port-python3) and [python3-lxml](#port-python3-lxml) are in `depends`.
 - `-D BINARY_ICONS_RESOURCE=OFF` — Install no `breeze-icons.rcc`, a binary Qt resource of the
   whole theme that upstream keeps for programs that load it at run time. Nothing in the tree reads
-  it, and it would add the theme a second time to the package.
+  it, and it would add the theme a second time to the package. It is upstream's default, named so
+  that it cannot change unnoticed.
 - `-D WITH_ICONS_LIBRARY=ON` — Build `KF6BreezeIcons` and its CMake package. It is upstream's
   default, and [kiconthemes](#port-kiconthemes), built with `-D USE_BreezeIcons=ON`, requires the
   package.

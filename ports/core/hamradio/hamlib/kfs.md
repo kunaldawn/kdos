@@ -5,9 +5,9 @@ program per kind of device (`rigctl` for radios, `rotctl` for antenna rotators, 
 amplifiers), over backends for a few hundred models. The radio-control features of
 [wsjtx](#port-wsjtx), [fldigi](#port-fldigi), [gpredict](#port-gpredict), [direwolf](#port-direwolf)
 and the other SDR and digital-mode ports go through it. A radio is usually on a USB serial adapter,
-which the `dialout` group and the FTDI, Prolific, CP210x and CH341 udev rules in the tree already
-cover;
-hamlib is the program those rules are there for on the radio side.
+which the `dialout` group and the FTDI, Prolific, CP210x and CH341 rules in
+`/etc/udev/rules.d/70-kdos-serial.rules` already give a user access to; hamlib is the program
+those rules are there for on the radio side.
 
 The C library and its programs are the whole package: every language binding is off.
 

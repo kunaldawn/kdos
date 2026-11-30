@@ -47,8 +47,9 @@ The ad blocker starts without filter lists. On first use the browser asks before
 them (uBlock Origin's, EasyList, EasyPrivacy and AdGuard's, the defaults in
 `angelfishsettings.kcfg`), and the question also offers to turn the ad blocker off.
 
-The desktop entry claims `text/html` and the `http` and `https` schemes, as every browser's entry
-does; which browser opens them is set in `mimeapps.list`, not by the entry. `main.cpp` sets the
+The desktop entry claims `text/html` and the `http` and `https` schemes, so Angelfish is offered
+under Open With for them; which browser opens them by default is set in KDOS's shipped
+`kde-mimeapps.list` ([firefox-esr](#port-firefox-esr)), not by the entry. `main.cpp` sets the
 desktop file name `org.kde.angelfish`, so the Wayland app_id is the entry's own name.
 [qt6-qt5compat](#port-qt6-qt5compat) provides the `Qt5Compat.GraphicalEffects` QML module the
 interface imports, and [purpose](#port-purpose) its share menu.

@@ -73,8 +73,9 @@ installed, the lower file name wins: `ja` before `ko` before `zh`.
 The screens before a login, which are root's, wear the machine's accent from
 `/etc/kdos/accent`: the boot menu, the splash, the text consoles' palette `/etc/vtrgb`, and the
 SDDM greeter, whose files `kdos-powerd` copies into the `sddm` account. `kdos theme` asks
-`kdos-powerd` to change them, which it does for root and members of `wheel`, and for the person at
-the machine when polkit allows it.
+`kdos-powerd` to change them, which it does with no password for root, for members of `wheel`, and
+for anyone in the active session at the machine; a login outside `wheel` that is not the active
+session at the machine (over SSH, or switched away from) is refused.
 
 ## Usage
 
@@ -149,9 +150,12 @@ A font of your own goes in `~/.local/share/fonts/`; `fc-cache -f` makes it known
 
 ## Troubleshooting
 
-**`kdos theme` prints `boot menu and splash unchanged (kdos-powerd did not answer)`.** The account
-is not in `wheel` and polkit did not allow it, `kdos-powerd` is not running
-(`service status powerd`), or the command ran inside a box. Plasma's part was still applied.
+**`kdos theme` prints `boot menu, splash and login screen unchanged (…)`.** The text in brackets
+says why. `kdos-powerd did not answer` means the daemon is not running
+(`service status powerd`) or the command ran inside a box; `not permitted` means it ran outside the
+active session at the machine (over SSH, or in a session switched away from), from an account
+outside `wheel`. Plasma's part was
+still applied.
 
 **A program draws in Breeze's colours.** It started outside the session's environment, with no
 `/usr/share/kdos/xdg` in `XDG_CONFIG_DIRS`; see

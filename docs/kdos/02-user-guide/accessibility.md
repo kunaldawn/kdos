@@ -39,15 +39,22 @@ sudo kdos update install dasher kmouth kontrast piper
 | Less motion | One switch that stops every animation | [Reducing motion](#reducing-motion) |
 | A boxed application read aloud | The box reaches the accessibility bus while a reader is in use | [Boxed applications](#boxed-applications) |
 
-The Welcome tour, which opens on the first login, shows its Accessibility page straight after its
-welcome page (and after the live page on the live medium), before anything else is asked. It
-holds what a person needs first: switches for the screen reader, reduced motion, the four keyboard
-and mouse aids and dwell click, a button to larger text, the two high-contrast accents, the zoom
-chords, and a button to the rest. Every switch takes effect at once and is changed later in System
-Settings → Accessibility; the page reads them again whenever it is shown and every second and a
-half while it is, so a change made elsewhere while the tour is open, `Meta+Alt+S` among them, shows
-there within about a second and a half. The first Tab on every page of the tour frames the page's
-description in the focus colour, and the screen reader reads it.
+The Welcome tour opens on the first login. Its Accessibility page comes straight after the welcome
+page (and after the live page on the live medium), before the tour asks anything else. It holds
+what a person needs first:
+
+- switches for the screen reader, reduced motion, sticky, slow and bounce keys, mouse keys and
+  dwell click;
+- a **Make Text Larger…** button;
+- buttons for the most legible dark accent and the light one;
+- the zoom chords;
+- an **Accessibility Settings…** button for everything else.
+
+Every switch takes effect at once, and each can be changed later in System Settings →
+Accessibility. The page reads the switches again each time it is shown, and every second and a
+half while it stays open, so a change made elsewhere while the tour is open, with `Meta+Alt+S` for example, appears there within
+that time. The first Tab on every page of the tour frames the page's description in the focus
+colour, and the screen reader reads it.
 
 ## The screen reader
 
@@ -55,23 +62,33 @@ A screen reader works from a tree of *accessible objects* that an application's 
 on Linux through the AT-SPI accessibility bus. Each object describes one control: what kind it is,
 what it is called and what it is set to. Plasma, System Settings, KDOS's own settings pages,
 plasmoids, Welcome pages and installer window, and every Qt, KDE and GTK application publish
-theirs, and Orca reads them; `Alt+Tab` is announced by the window it switches to. Two parts of the
-desktop publish nothing Orca can use. KWin's overview (`Meta+W`) is silent: Orca echoes the keys
-and reads none of its windows, desktops or search results. The lock screen reads its password
-field and its Show Password, Virtual Keyboard and user buttons, has one Tab stop that says nothing,
-and never reaches its Sleep and Switch User buttons; see
-[Known gaps](../06-reference/known-gaps.md#the-overview-is-silent-under-the-screen-reader-and-the-lock-screen-only-partly-read).
+theirs, and Orca reads them. `Alt+Tab` is announced by the window it switches to.
 
-In System Settings, Tab from a page's Help button returns to the sidebar; on a category's page list
-it lands on the list. Orca announces a list by its name ("Colors & Themes", or "Settings
-categories" on the first column) and then its current item, which shows a frame in the focus
-colour; the arrow keys move the frame, and Tab from the list returns to the page. The first column's section headings are read by their full text
-("Security & Privacy"). A mouse click on an item draws no frame. Shift+Tab from a page's first
-control reaches the sidebar's menu button, which Orca reads as "Show menu", the next Shift+Tab
-reaches Search (Back on the second column), and the one after leaves the sidebar for the page's
-Help button. A page opened alone with `kcmshell6` is read the same way, without the sidebar: Tab
+Two parts of the desktop publish little or nothing Orca can use (see
+[Known gaps](../06-reference/known-gaps.md#the-overview-is-silent-under-the-screen-reader-and-the-lock-screen-only-partly-read)):
+
+- **The overview** (`Meta+W`) is silent. Orca echoes the keys you press but reads none of its
+  windows, desktops or search results.
+- **The lock screen** is read only in part. Orca reads its password field and its Show Password,
+  Virtual Keyboard and user buttons; one Tab stop says nothing; and the Sleep and Switch User
+  buttons cannot be reached from the keyboard.
+
+**Moving around System Settings.** Tab moves forward through a page's controls, and Shift+Tab
+back:
+
+- Tab from a page's Help button returns to the sidebar. On a category's page list it lands on the
+  list.
+- Orca announces a list by its name ("Colors & Themes", or "Settings categories" on the first
+  column) and then its current item, which is framed in the focus colour. The arrow keys move the
+  frame, and Tab from the list returns to the page. A mouse click on an item draws no frame.
+- The first column's section headings are read by their full text ("Security & Privacy").
+- Shift+Tab from a page's first control reaches the sidebar's menu button, which Orca reads as
+  "Show menu". The next Shift+Tab reaches Search (Back on the second column), and the one after
+  leaves the sidebar for the page's Help button.
+
+A settings page opened on its own with `kcmshell6` is read the same way, without the sidebar: Tab
 and Shift+Tab move between its controls and its Help and Close buttons, and Orca names the page
-once on each move into it ("KDOS Look panel").
+once each time the focus moves into it ("KDOS Look panel").
 
 `Meta+Alt+S` starts and stops Orca, from the first login, as do the Screen Reader page of System
 Settings → Accessibility and the Welcome tour's Accessibility page. The same chord starts Orca on
@@ -115,9 +132,15 @@ While the login screen or a desktop is in the foreground, `/dev/vcsa` holds noth
 Orca is the reader there. Speech from BRLTTY shares the sound card with the desktop; see
 [Speech and the sound card](#speech-and-the-sound-card).
 
-The build selects three screen drivers: `lx`, the Linux console, which is the default; `em`, which
-reads a terminal run under `brltty-pty`; and `tx`, which reads a `tmux` session. A different one is
-chosen with `screen-driver` in `/etc/brltty.conf`.
+KDOS's BRLTTY has three *screen drivers*, the parts that decide which screen it reads:
+
+| Driver | Reads |
+|---|---|
+| `lx` (the default) | The Linux text console |
+| `em` | A terminal run under `brltty-pty` |
+| `tx` | A `tmux` session |
+
+To use another than `lx`, name it with `screen-driver` in `/etc/brltty.conf`.
 
 ### Turning BRLTTY on
 
@@ -156,13 +179,17 @@ lost at power-off unless the session has a persistence store (see
 ### Speech and the sound card
 
 At boot no audio server is running, so the BRLTTY service sets `KDOS_ALSA_DEFAULT=kdos_card` and
-its voice plays straight to the sound card rather than through PipeWire. The card accepts one user
-at a time. BRLTTY's voice opens the card for each utterance and closes it once the utterance has
-played, so a BRLTTY that is not speaking leaves the card free. While a desktop session's PipeWire
-holds the card, the console voice cannot open it; while the console voice is speaking, the desktop
-has no sound, and Speech Dispatcher, Orca's voice, waits and speaks once the console voice has
-finished. Braille output does not use the sound card and is not affected. On a machine that runs
-the desktop, use Orca for speech and BRLTTY for braille.
+its voice plays straight to the sound card rather than through PipeWire, the desktop's sound
+server. The card accepts one user at a time, and BRLTTY's voice opens it for each utterance and
+closes it once the utterance has played. In practice:
+
+- A BRLTTY that is not speaking leaves the card free.
+- While a desktop session's PipeWire holds the card, the console voice cannot speak.
+- While the console voice is speaking, the desktop has no sound. Speech Dispatcher, Orca's voice,
+  waits and speaks once the console voice has finished.
+- Braille output does not use the sound card and is not affected.
+
+On a machine that runs the desktop, use Orca for speech and BRLTTY for braille.
 
 In a terminal inside the desktop, speech plays through ALSA's default device, which in a session
 is PipeWire: `espeak-ng "text"` speaks a line, and `spd-say "text"` does the same through Speech
@@ -313,18 +340,24 @@ dialogue or later under Settings → Configure KMouth.
 
 ## The on-screen keyboard
 
-Plasma's on-screen keyboard types into whichever window has the keyboard focus. KWin runs one
-input method at a time, and KDOS starts fcitx5, the input-method framework; its Chinese, Japanese
-and Korean engines and fonts are the `lang-zh`, `lang-ja` and `lang-ko` groups (see
-[Input methods](administration.md#input-methods)); an engine is added on System Settings → Input
-Method → **Add Input Method…**, after unticking **Only Show Current Language**, which in KDOS's
-English session hides every Chinese, Japanese and Korean engine, or after typing the engine's name
-in the list's **Search…** field. To use the on-screen keyboard instead, choose Plasma Keyboard on
-System Settings → Keyboard → Virtual Keyboard. It then appears when a
-text field is focused by touch or a tablet pen; to have a mouse click bring it up too, set **Show
-Virtual Keyboard** on the same page to **With Touch, Tablet, and Mouse**. A program running under
-Xwayland does not say when a text field has the focus, so the keyboard does not appear by itself
-over one.
+Plasma's on-screen keyboard, Plasma Keyboard, types into whichever window has the keyboard focus.
+KWin runs one *input method* (the program that turns key presses or taps into text) at a time,
+and the one KDOS starts is fcitx5, so the on-screen keyboard is off until you choose it:
+
+1. Open System Settings → Keyboard → Virtual Keyboard and choose **Plasma Keyboard**.
+2. The keyboard now appears when a text field is focused by touch or a tablet pen. To have a mouse
+   click bring it up too, set **Show Virtual Keyboard** on the same page to **With Touch, Tablet,
+   and Mouse**.
+
+A program running under Xwayland does not say when a text field has the focus, so the keyboard
+does not appear by itself over one.
+
+Choosing Plasma Keyboard replaces fcitx5, which is what types Chinese, Japanese and Korean. Those
+engines and their fonts are the `lang-zh`, `lang-ja` and `lang-ko` groups (see
+[Input methods](administration.md#input-methods)). An engine is added on System Settings → Input
+Method → **Add Input Method…**, after unticking **Only Show Current Language** (which in KDOS's
+English session hides every Chinese, Japanese and Korean engine) or after typing the engine's name
+in the list's **Search…** field.
 
 While fcitx5 is the input method, the **Virtual Keyboard** button on the lock screen does nothing:
 fcitx5 draws no keyboard, and the button is shown whenever KWin has an input method at all.
@@ -339,22 +372,31 @@ beside it names the current layout and switches to the next.
 
 KDOS has eight colour schemes, called accents: `phosphor`, `amber`, `ice`, `bone` (the default),
 `norton`, `borland`, `perfect` and `paper`. `paper` is the only light one, dark text on a pale
-ground. On System Settings' KDOS Look page the accents are a radio group: Tab lands on the current accent, the arrow keys move
-between them without changing anything, and Space or Enter applies the focused one; the installer's Look page groups its accent cards the same way. Switch on that
-page, on the Welcome tour's Accessibility page (which offers the
-highest-contrast dark accent and the light one), or from a terminal:
+ground. Change the accent in any of three places:
+
+- System Settings' KDOS Look page. The accents there are a radio group: Tab lands on the current
+  accent, the arrow keys move between them without changing anything, and Space or Enter applies
+  the focused one. The installer's Look page groups its accent cards the same way.
+- The Welcome tour's Accessibility page, which offers the most legible dark accent and the light
+  one.
+- A terminal:
 
 ```sh
 kdos theme paper
 ```
 
-Every scheme is held to contrast floors when the image is built, and none can ship below them:
-every text role at 4.5:1 or better, the WCAG AA level for normal-sized text, on both backgrounds it
-is drawn on; focus and hover decorations at 3:1; and a selected row at 4.5:1, for its own text
-and for the list's ordinary text over a translucent selection. The desktop's icon labels are
-white on every accent; under `paper`, whose wallpaper is near-white, each label sits on a dark
-rounded backing that holds it above 4.5:1 on any wallpaper, and on a dark accent it has only a
-shadow. See
+Every scheme is checked against contrast floors when the image is built, and none can ship below
+them:
+
+- every text role at 4.5:1 or better on both backgrounds it is drawn on, the AA level of the
+  Web Content Accessibility Guidelines (WCAG) for normal-sized text;
+- focus and hover decorations at 3:1;
+- a selected row at 4.5:1, for its own text and for the list's ordinary text over a translucent
+  selection.
+
+The desktop's icon labels are white on every accent. Under `paper`, whose wallpaper is near-white,
+each label sits on a dark rounded backing that holds it above 4.5:1 on any wallpaper; on a dark
+accent it has only a shadow. See
 [How the accents are kept readable](theming.md#how-the-accents-are-kept-readable). Kontrast,
 installed with `sudo kdos update install kontrast`, checks any pair of colours against the same
 guidelines.
@@ -376,10 +418,11 @@ folding, degauss and power-down. Plasma, KWin and every KDE application follow i
 kdos toggle reduced-motion
 ```
 
-The same switch is on the Welcome tour's Accessibility and Look pages, and on System Settings → General Behavior, where the
-animation speed slider's fastest end is instant; KDOS ships animations at half their usual length.
-`kdos toggle reduced-motion` writes `AnimationDurationFactor=0` into your own `~/.config/kdeglobals`,
-and turning it off removes that key again, so the shipped speed applies. Phosphor mode's still
+The same switch is on the Welcome tour's Accessibility and Look pages, and on System Settings →
+General Behavior, where the animation speed slider's fastest end is instant. KDOS ships animations
+at half KDE's usual length. `kdos toggle reduced-motion` writes `AnimationDurationFactor=0` into
+your own `~/.config/kdeglobals`, and turning it off removes that key again, so the shipped speed
+applies. Phosphor mode's still
 picture stays: only its motion stops. See [Animation speed](../04-programs/kwin.md#animation-speed)
 for the setting KWin's effects follow, and [Motion](../03-architecture/design-language.md#motion)
 for the rule every animation follows.

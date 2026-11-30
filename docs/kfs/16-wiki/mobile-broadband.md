@@ -1,13 +1,20 @@
 # Mobile broadband
 
-This page covers connecting through a cellular modem: a built-in WWAN card, a USB modem, or a
-phone that offers dial-up networking over [Bluetooth]{.idx}. ModemManager finds and drives the modem,
-NetworkManager makes the connection, and [`mmcli`]{.idx} shows the modem's state, unlocks its SIM and reads
-its text messages. Mobile broadband is built and
+This page is for anyone who wants to get online through a mobile (cellular) data connection: a
+built-in WWAN (wireless wide-area network) card, a USB modem, or a phone that offers dial-up
+networking over [Bluetooth]{.idx}. Three programs share the work:
+
+- ModemManager finds and drives the modem;
+- NetworkManager makes the connection;
+- [`mmcli`]{.idx}, ModemManager's command-line client, shows the modem's state, unlocks its SIM
+  and reads its text messages.
+
+Mobile broadband is built but
 [has not been connected on hardware](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem),
-so nothing here has been seen to unlock a SIM, register or connect. What has been run, on a
-machine with no modem, is the service starting with the supervised ModemManager holding its bus
-name, `mmcli`'s answers when there is no modem, and the creation of each profile below.
+so no step on this page has been seen to unlock a SIM, register with a network or connect. What
+has been checked, on a machine with no modem, is that the service starts with ModemManager holding
+its bus name, what `mmcli` answers when there is no modem, and that each profile below can be
+created.
 
 ## Installation
 
@@ -57,10 +64,12 @@ available*.
 
 ### Who may drive the modem
 
-ModemManager asks polkit before it unlocks a SIM, enables a modem or reads its messages. Its
-actions are `allow_active` upstream, so the person in the active session at the machine does all
-three with `mmcli`, or from the network applet, with no password, and KDOS's rule file adds no rule
-for them; an SSH login needs `sudo`. NetworkManager itself needs no rule, because it runs as root.
+ModemManager asks polkit before it unlocks a SIM, enables a modem or reads its messages. KDOS
+builds it with its strict polkit policy, so the person in the active session at the machine does
+all three with `mmcli`, or from the network applet, after typing their own password; polkit keeps
+that answer for a few minutes. KDOS's rule file adds no rule for these actions. An SSH login, or a
+session that has been switched away from, is refused, and needs `sudo`. NetworkManager itself
+needs no rule, because it runs as root.
 
 ### The connection profile
 
@@ -177,8 +186,10 @@ the device and ModemManager does not, check that ModemManager is running and hol
 ModemManager process in the bus* when nothing owns it; see [The service script](#the-service-script)) and read the system log.
 
 **`mmcli` refuses to unlock or enable the modem, or to list its messages.**
-Your account is not in `wheel`, the group the polkit rule grants. `id` lists your groups; `sudo`
-works either way.
+ModemManager lets only the active session at the machine do these, after that person types their
+own password (see [Who may drive the modem](#who-may-drive-the-modem)). An SSH login, or a session
+that has been switched away from, is refused outright. Run the command with `sudo`, or from the
+desktop session in front of you.
 
 **The modem is `registered` and the connection fails.**
 The APN is the usual cause. Compare the profile's with the carrier's (`nmcli -f gsm connection show

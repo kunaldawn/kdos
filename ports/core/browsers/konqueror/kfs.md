@@ -35,8 +35,8 @@ pages ask it to keep go to [kwallet](#port-kwallet).
 The window's app_id is `konqbrowser`, set by the program, and its menu entry is
 `konqbrowser.desktop`; `org.kde.konqueror.desktop` and the four `kfmclient` entries are
 `NoDisplay=true` handlers. `kfmclient_dir.desktop` claims `inode/directory` and
-`kfmclient_html.desktop` the web types, beside Dolphin and Firefox; the desktop's `mimeapps.list`
-decides which one opens a folder or a link. `konqy_preload.desktop` is an autostart entry that
+`kfmclient_html.desktop` the web types, beside Dolphin and Firefox ESR; KDOS's shipped
+`kde-mimeapps.list` makes Dolphin open a folder and Firefox ESR a link. `konqy_preload.desktop` is an autostart entry that
 preloads a Konqueror at a Plasma login only when its setting is turned on; the default is off.
 
 `build.sh` deletes `webenginepart.upd`, the one `kconf_update` script the port installs. It

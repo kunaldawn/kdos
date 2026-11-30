@@ -7,27 +7,36 @@ and `ntlm_auth`, which [libsoup3](#port-libsoup3) tries for NTLM sign-on. A Wind
 or a network printer often speaks SMB and nothing else. The Active Directory domain controller,
 domain membership and winbind are not built.
 
-The package carries a service script, `83_samba`, that runs `smbd` under the supervisor only once
-some account can share, so a machine where nobody shares listens on nothing. It skips itself
-while `/etc/samba/smb.conf` is missing or empty. Otherwise it first creates `/var/log/samba` and
-`/var/cache/samba`, because `smbd` never makes its log directory and writes nothing but the
-supervisor's log without it, and `testparm` calls a missing cache directory an error until `smbd`
-first writes there; and `/var/lib/samba/usershares`, root's with group `sambashare` and mode 1770,
-the `usershare path` that `smb.conf` names and that `net usershare` (Dolphin's Share tab) writes
-into: a package cannot carry that mode, and without the directory every share fails, so it is made
-at every boot whether or not `smbd` then starts. Then it starts `smbd` only if the `sambashare`
-group has a member in `/etc/group`, that directory holds a usershare, a regular file and not a
-symbolic link (`smbd` refuses one), whose name does not begin with `:` (`net usershare` writes
-each share through a `:tmp` file it renames), or `smb.conf` has a section other than `[global]`;
-otherwise it prints `[SKIP] samba: no account shares folders`. A member is enough because no share
-can be made while `smbd` is down: `net usershare add` turns every name in a share's ACL,
-Dolphin's `Everyone` among them, into a SID with an LSA lookup to the local `smbd`
-(`source3/utils/net_usershare.c`), and fails without one. An account Dolphin's Share tab has just
-added to the group starts it without a reboot: at that account's next login
-[kded-kdos](#port-kded-kdos) asks [kdos-powerd](#port-kdos-powerd) to run this script's `start`. It passes `supervise --stop-grace
-15`, so `smbd` has time to end its per-client children and close their open files before the
-supervisor's `SIGKILL`; five seconds is the default. Other machines reach the server after the
-firewall's `smb` name is opened (see
+The package carries a service script, `83_samba`, that runs `smbd` under the supervisor only
+once some account can share, so a machine where nobody shares listens on nothing. At each start it
+works through these steps:
+
+1. It skips itself while `/etc/samba/smb.conf` is missing or empty.
+2. It creates `/var/log/samba` and `/var/cache/samba`. `smbd` never makes its log directory, and
+   without it writes nothing but the supervisor's log; `testparm` reports a missing cache
+   directory as an error until `smbd` has first written there.
+3. It creates `/var/lib/samba/usershares`, owned by root with group `sambashare` and mode 1770.
+   This is the `usershare path` that `smb.conf` names and that `net usershare` (Dolphin's Share
+   tab) writes into. A package cannot carry that mode, and without the directory every share
+   fails, so it is made at every start whether or not `smbd` then runs.
+4. It starts `smbd` if any one of these holds, and otherwise prints
+   `[SKIP] samba: no account shares folders`:
+   - the `sambashare` group has a member in `/etc/group`;
+   - the usershare directory holds a share: a regular file, not a symbolic link (`smbd` refuses
+     one), whose name does not begin with `:` (`net usershare` writes each share through a `:tmp`
+     file it then renames);
+   - `smb.conf` has a section other than `[global]`.
+
+A group member is enough on its own because no share can be made while `smbd` is down:
+`net usershare add` turns every name in a share's access list, Dolphin's `Everyone` among them,
+into a security identifier (SID) by asking the local `smbd` (`source3/utils/net_usershare.c`),
+and fails when there is none to ask. An account that Dolphin's Share tab has just added to the
+group starts the server without a reboot: at that account's next login
+[kded-kdos](#port-kded-kdos) asks [kdos-powerd](#port-kdos-powerd) to run this script's `start`.
+
+The script passes `supervise --stop-grace 15`, so on a stop `smbd` has fifteen seconds to end its
+per-client children and close their open files before the supervisor sends `SIGKILL`; the default
+is five. Other machines reach the server once the firewall's `smb` name is opened (see
 [Opening a service](../../../../docs/kdos/02-user-guide/administration.md#opening-a-service)).
 
 ## Flags

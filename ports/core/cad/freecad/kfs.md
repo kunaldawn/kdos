@@ -75,12 +75,13 @@ through PySide6, drawing its 3D view with [Coin](#port-coin) and modelling with
 ## Notes
 The source is the release tarball rather than the tag archive, because only the tarball carries
 the OndselSolver, GSL and AddonManager submodules. It has no top-level directory: its files sit
-at the root of the archive. kpkg
-strips one directory from the first source as it unpacks it, which would take the top of
-FreeCAD's tree with it, so `build.sh` unpacks the tarball again, whole, into `unpacked/` and builds
-there. `no-execinfo.patch` carries its own description: it removes the `<execinfo.h>` include,
-which musl does not provide, from `src/App/Application.cpp`, and the include and the
-`backtrace()` calls from the bundled SMESH's `Basics_Utils.cpp`.
+at the root of the archive. kpkg strips one directory from the first source as it unpacks it,
+which would take the top of FreeCAD's tree with it, so `build.sh` unpacks the tarball again,
+whole, into `unpacked/` and builds there.
+
+`no-execinfo.patch` carries its own description: it removes the `<execinfo.h>` include, which
+musl does not provide, from `src/App/Application.cpp`, and the include and the `backtrace()`
+calls from the bundled SMESH's `Basics_Utils.cpp`.
 
 The Python side is part of `depends`, not a vendor bundle: PySide6, Pivy, NumPy, Matplotlib,
 PyYAML, PLY and packaging are each a port, and [ifcopenshell](#port-ifcopenshell) gives the BIM

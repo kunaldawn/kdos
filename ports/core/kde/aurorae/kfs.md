@@ -23,9 +23,9 @@ installs to `/usr/share/aurorae/themes/<name>` appears in the list with nothing 
 
 The port installs `aurorae.knsrc`, the KNewStuff source for downloading themes, and
 `/usr/lib/libexec/plasma-apply-aurorae`, the script that source runs to apply a downloaded theme
-through KWin's `kwin-applywindowdecoration` helper. Neither is reached on KDOS, where the `ghns`
-Kiosk restriction in the session's `kdeglobals` disables every "Get New…" button, so nothing is
-downloaded at run time. The script is a `#!/usr/bin/bash` script, so [bash](#port-bash) is in
+through KWin's `kwin-applywindowdecoration` helper. Neither is reached on KDOS: the Kiosk
+restriction `ghns=false` in `/usr/share/kdos/xdg/kdeglobals` hides or greys every download entry ("Get New…"),
+so nothing is downloaded at run time. The script is a `#!/usr/bin/bash` script, so [bash](#port-bash) is in
 `depends`. [knewstuff](#port-knewstuff) itself is a build requirement of the settings page and
 stays.
 

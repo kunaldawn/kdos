@@ -16,7 +16,8 @@ Kirigami application.
 ## Notes
 
 Qt PDF, which shows the saved PDF, is part of [qt6-qtwebengine](#port-qt6-qtwebengine) and
-upstream requires it. The configure asks for KSaneCore at the version of its own release branch,
-26.07 for a 26.08 release, so the two move together. Recognition runs in the languages whose
+upstream requires it. The configure works out the release branch it belongs to, 26.07 for any
+26.08 release, and requires [ksanecore](#port-ksanecore) at that version or newer, so the two
+ports move together. Recognition runs in the languages whose
 tessdata files are installed, which in this tree is English alone
 ([tessdata-eng](#port-tessdata-eng)).

@@ -5,8 +5,9 @@ from its own event loop, without a thread blocked in `getaddrinfo`. It reads `/e
 `/etc/hosts` itself. The package also installs two small query programs, `adig` and `ahost`.
 
 Its consumers in the tree are [nodejs](#port-nodejs), built `--shared-cares` against this library in
-place of the copy in Node's own source tree, and [wireshark](#port-wireshark), which uses it to
-resolve the addresses in a capture to names. [curl](#port-curl) can use c-ares as its resolver and
+place of the copy in Node's own source tree; [wireshark](#port-wireshark), which uses it to
+resolve the addresses in a capture to names; and [aria2](#port-aria2), built `--with-libcares`, which
+resolves the hosts of its downloads with it. [curl](#port-curl) can use c-ares as its resolver and
 is not built that way: it uses its threaded resolver.
 
 ## Flags

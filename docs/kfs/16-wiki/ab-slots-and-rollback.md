@@ -1,10 +1,14 @@
 # A/B slots and rollback
 
-An installed KDOS machine can keep two root filesystems, slot A and slot B, and boot an update in
-the slot it is not running, falling back to the other when the update does not finish booting.
-This page covers reading the boot state, the slots the installer makes, putting an update on
-trial, rolling one back, and what to check when a slot will not boot or will not confirm. How
-the initramfs counts attempts is explained in
+An installed KDOS machine can keep two complete copies of the system, called **slot A** and
+**slot B**. An update is written into the slot you are not running and booted on trial; if that
+boot is not confirmed, the next boot starts the old slot again, exactly as it was, and your files
+in `/home` are shared by both slots. This page is for anyone who administers an installed machine: how to read which slot is
+running, what the installer sets up, how to put an update on trial, how to roll one back, and
+what to check when a slot will not boot or will not be kept.
+
+How the initramfs (the small system that runs before the root filesystem is mounted) counts
+attempts is explained in
 [A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection), why each slot
 has its own kernel in
 [One kernel per slot](../../kdos/03-architecture/boot-and-init.md#one-kernel-per-slot), and how a
@@ -29,8 +33,9 @@ install has an [ESP]{.idx term="EFI system partition"}. It writes slot A's kerne
 menu entry. On the **A/B layout** it makes the second slot as well. That layout is what the erase
 plan under LVM gives a disk with room for it: one volume group, `kdos`, holding `root_a` and
 `root_b`, a `swap` volume when swap was asked for, and `home`, the rest, which both slots mount at
-`/home`. Each slot is at least 8 GiB, the size of the install and half as much again; the home is
-at least 4 GiB. The installer fills slot B with a copy of slot A as it stands at the end of the
+`/home`. Each slot is sized at the largest of three figures, rounded up to a whole GiB: the size
+of the install and half as much again, so an update has room to grow; 30 per cent of the space
+left after the swap; and 8 GiB. The home takes the rest and is at least 4 GiB. The installer fills slot B with a copy of slot A as it stands at the end of the
 install, accounts and accent included, gives slot B its own kernel pair under `EFI/kdos/b/`,
 writes each slot's `release` record beside its kernel, and records both slots in the boot state. A disk too small for two slots gets `root_a` alone, holding
 the home as well, and no second slot.
@@ -111,21 +116,29 @@ the init is written by a heredoc, and the generated script has a plain `$`.
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=893-957 pin=ea319d41ab75 -->
 
-A boot is confirmed by two marks, both root's files under `/run/kdos/bless/`. The end of `rcS`,
-after every service script has run, writes the first:
+A boot is **confirmed** (kept as the slot to start from now on) by two marks, both files owned by
+root under `/run/kdos/bless/`. The end of `rcS`, after every service script has run, writes the
+first, `userspace`:
 
 <!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=de5053d13197 -->
 
-The second, `graphical`, is written by kdos-sysupdated when a Plasma session has answered for a
-minute: `/etc/xdg/autostart/kdos-session-good.desktop` runs `kdos-notice --bless` in the last
-autostart phase, which calls `io.kdos.Slots1.Bless`, granted by polkit to the active local
-session only. On a machine SDDM does not log in automatically, the login screen staying up for a
-minute earns the same mark, so there a desktop that breaks only after a login is kept and System
-Versions > Start This Version Next Time on the other slot is the way back; once any user session has existed in a boot, only the session's own `Bless` counts, so
-a greeter that came back because the session crashed confirms nothing. With both marks present,
-kdos-sysupdated runs `kdos-bootctl mark-good` once and writes `/run/kdos/bless/confirmed`. Either
-mark alone confirms nothing: a slot whose services start and whose desktop does not still spends
-its attempt and is rolled back.
+The second, `graphical`, is written by kdos-sysupdated once the desktop has been up for a minute:
+
+- **After a login.** `/etc/xdg/autostart/kdos-session-good.desktop` runs `kdos-notice --bless`
+  in the last autostart phase. Once the Plasma shell has answered for a minute, it calls
+  `io.kdos.Slots1.Bless`, which polkit grants to the active local session only.
+- **At the login screen.** On a machine where SDDM logs nobody in automatically, the login screen
+  staying up for a minute earns the same mark. A desktop that breaks only after someone logs in is
+  therefore kept; the way back is **System Versions > Start This Version Next Time** on the other
+  slot.
+- **Once anyone has logged in during a boot,** only the session's own `Bless` counts, so a login
+  screen that came back because the session crashed confirms nothing.
+- **With no display manager** started by `/etc/inittab`, there is no graphical half to wait for,
+  and the first mark alone is enough.
+
+With both marks present, kdos-sysupdated runs `kdos-bootctl mark-good` once and writes
+`/run/kdos/bless/confirmed`. Otherwise one mark alone confirms nothing: a slot whose services
+start but whose desktop does not still spends its attempt and is rolled back.
 
 A `mark-good` in the same boot that armed a trial leaves the trial as it is: an update applied
 within the first minute of a boot has already called `try`, and the `armed` boot id is how
@@ -146,20 +159,27 @@ sudo kdos-bootctl status
 sudo kdos-bootctl status --json
 ```
 
-The text form starts with one `slot <x>` line for each slot that has a root: the version it
-holds and its state, one of `running`, `confirmed`, `armed`, `trial`, `visiting`, `incomplete`,
-`failed`, `abandoned` or `inactive`; `visiting`, printed `visiting (this boot only)`, is the slot
-picked at the boot menu when it is neither confirmed nor on trial. A `failed` line follows when a trial ended without being confirmed,
-`abandoned <x>: set aside at the boot menu` when a trial was left by picking the confirmed slot,
-and ``unfilled <x>: an update stopped while writing this slot. The next update writes it again; to
-write it at once, run kdos update apply --mount as root`` when an update began writing a slot and did not
-finish; that slot's state is `incomplete`, whatever else is recorded for it. Then come the active slot and its
-filesystem UUID, the other slot, the [LUKS]{.idx} container of each when it has one, the kernel
-version each slot boots from the ESP, and the trial in progress, if any, ending with
-`trying   nothing — this slot is confirmed good` when there is none, or
-`trying   nothing — this boot was picked from the menu; the next boot starts <active>` when the
-running slot is visiting. On a machine installed with
-one root, the `other` line reads `other    none: this machine has one root and no rollback`.
+The text form prints, in order:
+
+1. One `slot <x>` line for each slot that has a root: the version it holds and its state, one of
+   `running`, `confirmed`, `armed`, `trial`, `visiting`, `incomplete`, `failed`, `abandoned` or
+   `inactive`. `visiting`, printed `visiting (this boot only)`, is a slot picked at the boot menu
+   when it is neither confirmed nor on trial.
+2. A line for each problem recorded:
+   - `failed` when a trial ended without being confirmed;
+   - `abandoned <x>: set aside at the boot menu` when a trial was left by picking the confirmed
+     slot;
+   - ``unfilled <x>: an update stopped while writing this slot. The next update writes it again; to
+     write it at once, run kdos update apply --mount as root`` when an update began writing a slot
+     and did not finish. That slot's state is `incomplete`, whatever else is recorded for it.
+3. The active slot and its filesystem UUID, then the other slot. On a machine installed with one
+   root, the `other` line reads `other    none: this machine has one root and no rollback`.
+4. The [LUKS]{.idx} (encrypted disk) container of each slot that has one.
+5. The kernel version each slot boots from the ESP.
+6. The trial in progress, if any. With none, the last line is
+   `trying   nothing — this slot is confirmed good`, or
+   `trying   nothing — this boot was picked from the menu; the next boot starts <active>` when
+   the running slot is visiting.
 
 ```bash
 kdos-bootctl list --json        # the boot entries, one per slot, in the shape `bootctl list --json` prints
@@ -226,8 +246,9 @@ and the release record `deploy` writes beside it on the ESP;
 refuses with
 `` bootctl: slot b has no kernel on the ESP — run `kdos-bootctl deploy <its root> b` first ``.
 
-These steps have not been run by hand on a machine with this tree's installer, and a second slot
-in a container of its own has not been booted.
+This procedure is untested: no machine has been given its second slot by hand this way, and a
+second slot inside a LUKS container of its own has not been booted. Keep the live medium at hand
+the first time you try it.
 
 ### Updating through the inactive slot
 
@@ -237,27 +258,37 @@ Discover shows a KDOS update beside the applications' and installs it into the i
 1. Fetch and see what is offered: `sudo kdos update fetch`, then `kdos update check`.
 2. Run `sudo kdos update apply --mount`. `--mount` mounts the inactive slot at
    `/run/kdos/slot-<x>` for this run and unmounts it when the run ends, Ctrl-C included; without
-   it, `apply` uses the slot where it is already
-   mounted and refuses when it is not. `apply` writes the slot by one of three lanes: the signed
-   **slot image** of the newer release when one is published, the prebuilt packages of the signed
-   **binhost** otherwise, or with `--source` a **build** on this machine. It then checks the slot
-   with `kpkg check --all`, carries this machine's configuration into it (below), records its
-   version, runs `kdos-bootctl deploy` for its kernel and `kdos-bootctl try` for the slot. When
-   nothing is behind it prints `nothing to take: everything installed matches the ports tree` and
-   puts nothing on trial. Before any lane writes the slot, `apply` cancels a trial armed on it and
-   runs `kdos-bootctl unfill <x>`, so a slot left half-written by a power cut or a cancel is
-   recorded as `incomplete`, loses its boot menu entry and is refused by `try` until an update
-   writes it again; when that mark cannot be written, `apply` stops with
-   `slot <x> could not be marked as being written` and records `build-failed`. With nothing
-   behind and the slot still marked, `apply` writes it again without a trial: it prints `slot <x>
-   holds every package of <version> but was left incomplete; finishing it`, checks the slot,
-   carries the configuration, records the version and deploys its kernel, which clears the mark and
-   brings its boot menu entry back, and ends with `slot <x> is complete again and holds <version>,
-   the version running; nothing is tried`. In both lines `<version>` is the version the slot
-   records, the name System Versions and `kdos-bootctl status` show.
-   `kdos update apply --dry-run --mount` on an unmounted slot says what it would do, without
-   mounting it; when the boot state marks that slot unfilled it says `an update stopped while
-   writing it` and that `--mount` finishes it, and a plain `--dry-run` refusal says the same.
+   it, `apply` uses the slot where it is already mounted and refuses when it is not.
+
+   `apply` fills the slot in one of three ways, called **lanes**:
+
+   - the signed **slot image** of the newer release, when one is published;
+   - otherwise the prebuilt packages of the signed **binhost** (the KDOS package server);
+   - with `--source`, a **build** from source on this machine.
+
+   It then checks the slot with `kpkg check --all`, carries this machine's configuration into it
+   (see below), records its version, runs `kdos-bootctl deploy` to put its kernel on the ESP and
+   `kdos-bootctl try` to put the slot on trial. When nothing is out of date it prints
+   `nothing to take: everything installed matches the ports tree` and puts nothing on trial.
+
+   Before any lane writes the slot, `apply` cancels a trial armed on it and runs
+   `kdos-bootctl unfill <x>`. A slot left half-written by a power cut or a cancel is then
+   recorded as `incomplete`, loses its boot menu entry, and is refused by `try` until an update
+   writes it again. When that mark cannot be written, `apply` stops with
+   `slot <x> could not be marked as being written` and records `build-failed`.
+
+   When nothing is out of date but the slot is still marked incomplete, `apply` finishes it
+   without a trial. It prints
+   `slot <x> holds every package of <version> but was left incomplete; finishing it`, checks the
+   slot, carries the configuration, records the version and deploys its kernel (which clears the
+   mark and brings back its boot menu entry), and ends with
+   `slot <x> is complete again and holds <version>, the version running; nothing is tried`. In
+   both lines `<version>` is the version the slot records, the name System Versions and
+   `kdos-bootctl status` show.
+
+   `kdos update apply --dry-run --mount` on an unmounted slot says what it would do without
+   mounting it. When the boot state marks that slot unfilled, it says `an update stopped while
+   writing it` and that `--mount` finishes it; a plain `--dry-run` refusal says the same.
 3. Reboot. The candidate boots; once the boot is confirmed, `mark-good` makes it the active slot.
 4. Check the outcome: `sudo kdos-bootctl status`.
 

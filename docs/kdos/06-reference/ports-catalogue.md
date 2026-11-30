@@ -12,17 +12,22 @@ its recipe lives, and which phase of the build installs it. Read
 
 A **port** is a directory holding a recipe: a `kpkgbuild` file of declarative metadata (name,
 version, sources, their hashes, a one-line description, dependencies) and a `build.sh` script that
-compiles the unpacked source. `kpkg` turns a port into a **package**, the archive it installs.
+compiles the unpacked source. `kpkg`, the KDOS package manager, turns a port into a **package**,
+the archive it installs.
 
 **Shelves.** Upstream software lives one level down in `ports/core`, on a **shelf**: a directory
 named for a subject, holding the ports that belong to it. `kwin` is at `ports/core/kde/kwin/`,
-`ffmpeg` at `ports/core/media-frameworks/ffmpeg/`. The 102 shelves form a closed list,
-`ports/shelves`, one line per shelf giving its name, its source-archive volume and what belongs
-on it, and the order of that file is the order this chapter uses. A shelf is only a place to file a port. A port's identity is
-its bare name: `depends =`, the package lists, `kpkg install` and the package database all use
-`kwin`, never `kde/kwin`, and no name appears twice anywhere in the tree. `kpkg` finds a port
-by looking for `<name>/` and then `<shelf>/<name>/` in each directory on `PORT_REPO`, and refuses a
-name filed twice in one of them.
+`ffmpeg` at `ports/core/media-frameworks/ffmpeg/`.
+
+The 102 shelves form a closed list, `ports/shelves`. Each line of that file gives one shelf's name,
+its source-archive volume and what belongs on it, and this chapter takes the shelves in the order
+that file lists them.
+
+A shelf is only a place to file a port. A port's identity is its bare name: `depends =`, the
+package lists, `kpkg install` and the package database all say `kwin`, never `kde/kwin`, and no
+name appears twice anywhere in the tree. `kpkg` finds a port by looking for `<name>/` and then
+`<shelf>/<name>/` in each directory on `PORT_REPO` (the list of port directories a build searches),
+and refuses a name filed twice in one of them.
 
 KDOS's own programs are not on a shelf. Their code sits in the port directory itself, under one of
 the areas of `src/`: `src/system`, `src/art`, `src/desktop` and `src/daemons`
@@ -30,10 +35,10 @@ the areas of `src/`: `src/system`, `src/art`, `src/desktop` and `src/daemons`
 repositories and the order they are searched in). A phase reaches an area only when that area is on
 its `PORT_REPO`, which is why the desktop's programs can only be built by the desktop phase.
 
-To find a port's recipe, look it up here: the heading above its table names its shelf or `src/`
-area. On a running system, `kpkg info <name>` prints an installed package's version, release and
-file count. Where the ports tree is present (inside the build chroot, or with `PORT_REPO` pointed at
-a checkout's `ports/core`), it adds the recipe's `license =` value, and for a port that is not
+**Finding a port.** Look it up here: the heading above its table names its shelf or `src/` area.
+On a running system, `kpkg info <name>` prints an installed package's version, release and file
+count. Where the ports tree is present (inside the build chroot, or with `PORT_REPO` pointed at a
+checkout's `ports/core`), it adds the recipe's `license =` value, and for a port that is not
 installed it prints the recipe's description, licence and dependencies instead.
 
 **Phases and their lists.** The build installs ports in **phases**, the directories under
@@ -55,27 +60,34 @@ The one phase that installs more than it names is `20_selfhost`, the first to ru
 closure brings in 6 ports its list does not name. Of those, 4 are named by no list at all: `gmp`,
 `mpc`, `mpfr`, `xxhash`.
 
-**The `group =` key.** The recipe key `group =` has nothing to do with shelves or lists. It is read
-only by `ports/update`, the upstream version checker, which offers the version bumps of ports in one
-group together, all or none. Two kinds of recipe set it. A pair that builds one upstream source
-twice, or a program and the data released beside it, shares a group: `glib` and `glib-introspection`
-(`glib`), `python3` and `python3-tkinter` (`python3`), `gcc-arm-none-eabi` and
-`libstdcxx-arm-none-eabi` (`gcc-arm-none-eabi`), `gcc-riscv64-unknown-elf` and
-`libstdcxx-riscv64-unknown-elf` (`gcc-riscv64-unknown-elf`), `qca` and `qca-qt5` (`qca`), `qwt` and
-`qwt-qt5` (`qwt`), `qscintilla` and `python3-qscintilla` (`qscintilla`), `webkitgtk` and
-`webkitgtk6` (`webkitgtk`), `mgba` and `libretro-mgba` (`mgba`), `texlive` and `texlive-doc`
-(`texlive`), `supertuxkart` and `stk-assets` (`supertuxkart`), and four programs whose graphical
-front end is built from the same tarball by a port of its own: `limesuite` and `limesuite-gui` (`limesuite`),
-`nmap` and `zenmap` (`nmap`), `v4l-utils` and `qv4l2` (`v4l-utils`), and `stlink` and `stlink-gui`
-(`stlink`). A family released together carries one key for all
-its members, so that the checker does not split it by host: the 29 Qt 6 ports carry `group = qt6`
-and the 11 Qt 5 modules `group = qt5`. All but `qt6-qtmqtt`, which comes from Qt's GitHub, are
-fetched from `download.qt.io`, a host the derivation does not read. For any other port the checker derives a group
-only when its first source is on GitHub, Codeberg, sr.ht or a GitLab host. That group is keyed on
-the forge organisation and the version, so sibling projects that release together are offered
-together. A port from any other host has no group and is reviewed on its own. See
-[The group key](../03-architecture/packaging.md#the-group-key) and
-[Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions).
+**The `group =` key.** The recipe key `group =` is not a shelf and not a list. It names ports that
+must move to a new upstream version together, and two programs read it:
+
+- `ports/update`, the upstream version checker, offers the version bumps of a group's ports as one
+  bump, all or none.
+- `testing/preflight.sh` refuses a group whose members sit on different shelves, since one bump
+  moves them all. `group = plasma` (and `gear`, which no recipe carries yet) is the exception:
+  it joins Plasma modules filed by what they do (`spectacle` on `graphics`, `kinfocenter` on
+  `sysmon`) into Plasma's release set, and preflight holds them to one version instead.
+
+Three kinds of recipe set it:
+
+- **Pairs built from one upstream release**: a source built twice (`glib` and
+  `glib-introspection`, `mesa` and `mesa-opencl`, `util-linux` and `util-linux-login`), a program
+  and the data released beside it (`texlive` and `texlive-doc`, `supertuxkart` and `stk-assets`),
+  or a program whose graphical front end is a port of its own (`nmap` and `zenmap`, `stlink` and
+  `stlink-gui`). Each pair's key is the first port's name.
+- **`group = linux-firmware`**: the ten firmware ports cut from one `linux-firmware` release.
+- **Families released together**, mostly from a host the checker cannot derive a group from: the
+  32 Qt 6 ports carry `group = qt6`, the 11 Qt 5 modules `group = qt5`, and 60 Plasma modules
+  `group = plasma`.
+
+A port with no key gets a derived group only when its first source is on GitHub, Codeberg, sr.ht
+or a GitLab host. That group is keyed on the forge organisation and the version, so sibling
+projects that release together are offered together. A port from any other host has no group and
+is reviewed on its own. [The group key](../03-architecture/packaging.md#the-group-key) lists every
+group, and [Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions)
+shows the checker at work.
 
 **The tables.** The chapter goes:
 
@@ -88,13 +100,19 @@ together. A port from any other host has no group and is reviewed on its own. Se
 5. [Ports named in more than one list](#ports-named-in-more-than-one-list): the exception to one
    list per port.
 
-Within each table, ports are in alphabetical order. The version is the recipe's `version =` value
-and the description is its `description =` value, reworded where that line praises the software,
-carries a typo or an aside, or does not plainly say what the software is. The phase column names the
-phase that first installs the port, and any later phase whose list names it again. "As a dependency"
-marks a port that phase installs without its list naming it. "By script" would mark a port a
-`10_bootstrap` step builds and no list names, and "not built" a recipe no phase builds; no row
-carries either.
+Within each table, ports are in alphabetical order, and each row has four columns:
+
+- **Port**: the port's bare name, the name `depends =` and `kpkg` use.
+- **Version**: the recipe's `version =` value.
+- **Description**: the recipe's `description =` value, word for word. `testing/recipemeta.py`
+  fails when the two differ, so a better description is written in the recipe, and the row copies
+  it.
+- **Phase**: the phase that first installs the port, and any later phase whose list names it
+  again. "As a dependency" marks a port that phase installs without its list naming it. "By
+  script" would mark a port a `10_bootstrap` step builds and no list names, and "not built" a
+  recipe no phase builds; no row carries either.
+
+`testing/bookcounts.py` checks every row's shelf, version and phase against the tree.
 
 ## The phases
 
@@ -5644,7 +5662,8 @@ Notes:
   reaches the hash through `docs/kfs/data/recipes.stamp`. The full file list on a package's page
   comes from the package database, so it names only what was installed before this port.
   `usr/share/doc/kfs` is in the prune's `DOC_KEEP`, or the HTML and the PDF would be stripped.
-- `kdos-tools`: `kdos-bootctl` is linked into `/usr/bin`, the path `090_initramfs.sh` copies it from.
+- `kdos-tools`: `/usr/bin/kdos-bootctl` is a symlink to `/usr/sbin/ksvc`, the path
+  `090_initramfs.sh` copies it from into the initramfs.
 
 ### src/art
 
@@ -5667,8 +5686,11 @@ Notes:
 
 - `kdos-bb`: built without configure; `src/aconfig.h` holds the platform answers.
 - `kdos-theme`: builds the `kdos-theme` generator, which `kdos-plasma-look`, `kdos-wallpapers` and
-  `kdos-addons` run at build time and `kdos theme <accent>` runs on the running system, and runs
-  it once itself to install the editor themes into `/usr/share/org.kde.syntax-highlighting/themes`.
+  `kdos-sddm-theme` run at build time and `kdos theme --audit` runs on the running system to compare
+  the installed schemes with the palette, and runs it once itself to install the editor themes into
+  `/usr/share/org.kde.syntax-highlighting/themes`. An accent switch, `kdos theme <accent>`, does not run
+  `kdos-theme`. It picks among the Plasma files these packages installed and writes only the
+  terminal programs' files in the home itself.
 - `kdos-sddm-theme`: copies the Breeze SDDM theme that `plasma-desktop` installs and applies
   `kdos-sddm.patch` to it, so it is built in `50_desktop`, after that theme exists.
 - `kdos-sounds`: renders its sounds with `kdos-sfx render` at build time; no recorded audio is in
@@ -5742,7 +5764,8 @@ Notes:
 - Every daemon here links only the `libk*` libraries its `build.sh` names, and basu where it is on
   the system bus: each is code running as root.
 - `kdos-powerd`: libkcolor is linked so the `accent` verb matches its argument against the
-  compiled-in scheme list; that match is the verb's whole authorisation check.
+  compiled-in scheme list; that match is the whole check on the argument, which therefore can name
+  no path. Who may call the verb is decided separately, by the caller's credentials and polkit.
 
 ## The application-developer platform
 

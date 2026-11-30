@@ -15,9 +15,11 @@ by default; Kalk is installed beside it.
 ## Patches
 
 `desktop-name.patch` names the desktop entry `Kalk`, with `Calculator` as its generic name, where
-upstream calls it `Calculator`. That name belongs to [numbat](#port-numbat)'s entry already, and
-two visible entries that share a name cannot be told apart in the launcher; `testing/preflight.sh`
-refuses the pair.
+upstream calls it `Calculator`. The image carries several calculators, [kcalc](#port-kcalc),
+[numbat](#port-numbat) and [Qalculate](#port-qalculate-qt) among them, and each visible entry has
+a name of its own so the launcher can tell them apart; a bare `Calculator` says nothing about
+which program it starts.
+`testing/preflight.sh` refuses two visible entries that share a name.
 
 ## Notes
 

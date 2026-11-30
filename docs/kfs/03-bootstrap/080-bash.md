@@ -5,6 +5,8 @@ configure scripts run under `/bin/sh`, which on KDOS is bash too. `080_bash.sh` 
 from the [bash](#port-bash) port's source tarball, links it against the [readline](070-readline.md)
 and [ncurses](040-ncurses.md) already in `build/fs`, and makes `sh` a link to it.
 
+**Source:** the archive of the [bash](#port-bash) port, without its patch series\
+**Installs into:** `build/fs/usr`\
 **Approximate build time:** 0.5 SBU
 
 ## Installation of bash

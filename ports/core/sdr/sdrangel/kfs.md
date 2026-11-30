@@ -83,5 +83,5 @@ features, and the ATV modulator), so losing the library behind one of those fail
 instead of dropping its plugin in silence.
 
 Upstream's desktop entry has no `StartupWMClass`. With no organisation domain set, Qt's Wayland
-app id is the executable's name, `sdrangel`, which the entry `build.sh` writes names. The panel
-reads PNG icons only, so the SVG icon is rasterised from 48 to 512 pixels.
+app id is the executable's name, `sdrangel`, which the entry `build.sh` writes names. The SVG
+icon is also rasterised to PNGs from 48 to 512 pixels.

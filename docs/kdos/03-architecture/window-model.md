@@ -18,8 +18,8 @@ and why windows float rather than tile by default is in
 
 | What | File | Read by |
 |---|---|---|
-| Four virtual desktops in one row, one window switcher entry per application, the input method, the auto-tiler's switch | `/usr/share/kdos/xdg/kwinrc` | KWin |
-| Centred placement, the thumbnail-grid window switcher, the Breeze decoration with no side or bottom border | Each global theme's `contents/defaults` | Plasma, which writes them into the account's defaults when the theme is applied |
+| Four virtual desktops in one row, one window switcher entry per application, the zoom following the text cursor, the input method, the auto-tiler's switch | `/usr/share/kdos/xdg/kwinrc` | KWin |
+| Centred placement, the thumbnail-grid window switcher, the Breeze decoration | Each global theme's `contents/defaults` | Plasma, which writes them into the account's defaults when the theme is applied |
 | Square corners, the accent outline, the title alignment | `/usr/share/kdos/xdg/breezerc` | The Breeze decoration, through the two options the `breeze` port's patch adds |
 | The shortcuts KDOS adds or moves | `/usr/share/kdos/xdg/kglobalshortcutsrc` | `plasma-workspace/env/kdos-shortcuts.sh`, which seeds them into the account's own file at login |
 | The colour of each box's title bars | `~/.config/kwinrulesrc`, groups `kdos-box-<box>` | KWin's window rules |
@@ -47,22 +47,30 @@ client cannot choose its own position, so on KDOS where a window first appears i
 decision, or the window memory's below.
 
 KWin places a window once, at its first size, and a program's later resize keeps the top-left
-corner. A window whose first size is a placeholder — a 1x1 X11 window, a Wayland surface whose first
-commit is tiny — would keep its top-left at the centre of the screen and grow off the bottom right,
-under the panel. The window memory script centres such a window again when it takes its real size,
-inside the usable area, within two seconds of opening and only while nobody has moved it. A window
-with no record that a program sizes larger than the usable area — Chromium's first window is taller
-than the screen — is moved and shrunk into the area in the same two seconds. A KXmlGui program
-with no saved size opens its first window at its widgets' minimum (Kate about 640x510, Dolphin
-760x580, with labels cut off), so a resizable top-level window with no record whose first real size
-is under half the usable area in either direction is grown to at least 60% of its width and 70% of
-its height, never past it, and centred on the screen it opened on. Dialogs, windows that cannot be
-resized, borderless windows (a splash, a frameless notice, a program drawing its own title bar) and
-the programs whose small window is their design (KCalc, Kalk, Qalculate, KColorChooser,
-KCharSelect, KTeaTime, KTimer) keep their own size. A splash that does carry a border is grown on
-the launch that has no record, the one case where nothing yet tells it from the window after it.
-The grown rectangle is recorded when the window closes like any other, so once the person resizes
-it their size wins.
+corner. Three kinds of first window would come out wrong under that rule, and the
+[window memory](#window-memory) script corrects each of them in the first two seconds after the
+window opens. The first two apply to any window the script does not move to a recorded place; the
+third only to a window it has no record of:
+
+- **A placeholder size.** A window whose first size is a placeholder (a 1x1 X11 window, or a
+  Wayland surface whose first commit is tiny) would keep its top-left corner at the centre of the
+  screen and grow off the bottom right, under the panel. The script centres it again, inside the
+  usable area, when it takes its real size, as long as nobody has moved it.
+- **Too large for the screen.** A window its program sizes larger than the usable area
+  (Chromium's first window is taller than the screen) is moved and shrunk into the area.
+- **Too small to use.** For a window with no record: a KXmlGui program with no saved size opens
+  its first window at its widgets' minimum (Kate at about 640x510, Dolphin at 760x580, with labels
+  cut off). A resizable top-level window whose first real size is under half the usable area in
+  either direction is grown to at least 60% of the area's width and 70% of its height, never past
+  the area, and centred on the screen it opened on.
+
+Dialogs, windows that cannot be resized, borderless windows (a splash, a frameless notice, a
+program drawing its own title bar) and the programs whose small window is their design (KCalc,
+Kalk, Qalculate, KColorChooser, KCharSelect, KTeaTime, KTimer) keep their own size. A splash that
+does carry a border is grown on any launch the script has no record for (normally the first), the
+one case where nothing yet tells it apart from the window that follows it. The grown rectangle is
+recorded when the window closes, like any other, so once the person resizes the window their size
+wins.
 
 ## Window memory
 
@@ -153,10 +161,10 @@ Krohnkite's own default shortcuts collide with keys KDE and KDOS already use, so
 `kglobalshortcutsrc` leaves eight of them unbound: Focus Next (Meta+., the emoji picker), Focus
 Right (Meta+L, the lock), Decrease (Meta+D, Show Desktop), Increase (Meta+I, System Settings),
 Rotate and Rotate Part (Meta+R and Meta+Shift+R, Spectacle's recording), Set Master (Meta+Return,
-Konsole) and Select Layout – Tile (Meta+T, the tile editor). Each can be bound on the Shortcuts
-page. The key card leaves out
-Krohnkite's rows while the script is off, because kglobalaccel goes on listing a script's keys after
-it is unloaded.
+Konsole) and Select Layout – Tile (Meta+T, the tile editor). Each can be bound on System
+Settings' Shortcuts page. The key card leaves out Krohnkite's rows while the script is off,
+because kglobalaccel, KDE's global-shortcut service, goes on listing a script's keys after the
+script is unloaded.
 
 ## Virtual desktops
 
@@ -201,10 +209,9 @@ window the key opened runs `konsole --hold -p tabtitle=<program> -e <program>`, 
 any other way carries Konsole's own tab title `<directory> : <program>`; both are matched.
 `--hold` keeps the window, and whatever the program printed, after it exits, so a program that
 cannot start leaves its error readable; the held window keeps its caption and the key raises it
-until it is closed. A KWin
-script cannot start a program, so each program has a desktop entry under `/usr/share/kglobalaccel`
-that the script invokes over D-Bus to open a window. The keys are KWin actions and can be changed on
-the Shortcuts page.
+until it is closed. A KWin script cannot start a program, so each program has a desktop entry under
+`/usr/share/kglobalaccel` that the script invokes over D-Bus to open a window. The keys are KWin
+actions and can be changed on the Shortcuts page.
 
 ## The shortcuts KDOS changes
 
@@ -249,10 +256,11 @@ writes one KWin window rule per box into `~/.config/kwinrulesrc`, in a group nam
 box's profile (`accent =` in `~/.config/kdos/boxes/<box>.conf`), or `KDOSBox` for a box with none,
 whose grey title bar is lighter than any accent's.
 
-The rule is per box and not per application because of how KWin names a sandboxed window: it
-replaces the window's own application id with the security context's app id, which `kdos-boxsock`
-sets to the box's launcher id (`<box>` for a box with one launcher, `<box>.<stem>` for each of a box
-with several), and takes the window's class and desktop-file name from it. A rule keyed on the
+The rule is per box and not per application because of how KWin names a sandboxed window: unless
+the window's own application id already starts with the security context's app id, KWin replaces
+it with that app id, which `kdos-boxsock` sets to the box's launcher id (`<box>` for a box with one
+launcher, `<box>.<stem>` for each launcher of a box with several), and takes the window's class
+and desktop-file name from it. A rule keyed on the
 application's upstream class would therefore match no boxed window; one keyed on
 `^<box>(\.[^.]+)?$` matches every window of every launcher in the box and nothing else.
 
@@ -270,10 +278,10 @@ Screens are arranged by KScreen, on System Settings' Display Configuration page,
 layout per set of connected screens and restores it when the same set returns. A new window opens on
 the screen that has the focus. The window memory moves a remembered window onto the nearest screen
 that exists, and at its remembered size only when that screen has the pixel ratio it was remembered
-at. The `kdos-addons` set carries `org.kdos.activescreen`, a KWin script, off until it is
-enabled on the KWin Scripts page, that opens each new window on the screen under the pointer
-instead, and `org.kdos.pinpip`, which keeps a browser's picture-in-picture video above every window
-on every desktop.
+at. The `kdos-addons` package carries two more KWin scripts, both off until they are enabled on
+System Settings' KWin Scripts page: `org.kdos.activescreen`, which opens each new window on the
+screen under the pointer instead, and `org.kdos.pinpip`, which keeps a browser's
+picture-in-picture video above every window and on every desktop.
 
 ## X11 windows
 

@@ -26,8 +26,8 @@ alone, without upstream's Maven build.
   name at run time, so `-implicit:class` alone would miss them: `build.sh` hands `javac` every
   XStream source file except those that import a library this system does not carry (CGLIB,
   dom4j, JDOM, XOM, kXML2, XPP3, Jettison and the other `org.codehaus` packages, Joda, Woodstox,
-  BEA's StAX, JavaBeans Activation and JAXB, the `_opt` pattern). XStream probes for those
-  drivers and converters and skips the ones that are missing.
+  BEA's StAX, JavaBeans Activation and JAXB; the list is the `_opt` pattern in `build.sh`).
+  XStream probes for those drivers and converters and skips the ones that are missing.
 - **The jar is reproducible.** The class and resource files go into `Digital.jar` sorted by
   name, one quoted name per line because some resource names contain spaces, with every entry
   dated `SOURCE_DATE_EPOCH`. The manifest's `Build-Time` is the same date.

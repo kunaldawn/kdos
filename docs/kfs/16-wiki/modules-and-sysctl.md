@@ -1,10 +1,12 @@
 # Modules and sysctl
 
-This page covers the two ways of changing the running kernel without rebuilding it: loading
-[kernel modules]{.idx term="kernel module"} and passing them options, and setting kernel parameters through
-[sysctl]{.idx}. It says which files KDOS reads for each at boot, how to make a change for this boot
-only or for every boot, and how to find out why a driver did not load. Building a different kernel
-is in [The kernel](../14-kernel/intro.md). Every command on this page runs on a running KDOS machine.
+This page is for anyone who needs a driver the machine does not load on its own, wants to pass a
+driver an option, or wants to change a kernel setting. It covers the two ways of changing the
+running kernel without rebuilding it: loading [kernel modules]{.idx term="kernel module"} (drivers
+and other kernel parts kept in separate files) and passing them options, and setting kernel
+parameters through [sysctl]{.idx}. It says which files KDOS reads for each at boot, how to make a
+change for this boot only or for every boot, and how to find out why a driver did not load.
+Building a different kernel is in [The kernel](../14-kernel/intro.md). Every command on this page runs on a running KDOS machine.
 
 ## Installation
 
@@ -79,8 +81,13 @@ drivers for the hardware the machine boots with:
 
 ### /etc/sysctl.conf
 
-`10_sysctl.sh` applies [`/etc/sysctl.conf`]{.idx} with `sysctl -p` at boot, and reads no [`/etc/sysctl.d`]{.idx}.
-The file, with the reason for each setting:
+`10_sysctl.sh` runs `sysctl --system` at boot. That applies every drop-in file under
+[`/etc/sysctl.d`]{.idx}, `/run/sysctl.d`, `/usr/local/lib/sysctl.d` and `/usr/lib/sysctl.d`, in
+file-name order, and then [`/etc/sysctl.conf`]{.idx} last, so a key set in `/etc/sysctl.conf` wins
+over the same key in a drop-in. A program that raises a limit for good writes a drop-in: System
+Settings' inotify page, for one, writes
+`/etc/sysctl.d/50-kde-inotify-survey-max_user_{watches,instances}.conf`. The image ships no
+drop-in. `/etc/sysctl.conf`, with the reason for each setting:
 
 <!-- kfs:include fs/etc/sysctl.conf -->
 
@@ -193,14 +200,23 @@ boot, is on
    sudo sysctl -w vm.swappiness=20
    ```
 
-3. Set it at every boot: add the line `vm.swappiness = 20` to `/etc/sysctl.conf`, then apply the
-   file:
+3. Set it at every boot: add the line `vm.swappiness = 20` to `/etc/sysctl.conf`, or put it in
+   a file of its own such as `/etc/sysctl.d/60-local.conf`. Then apply the file you wrote, either
 
    ```bash
    sudo sysctl -p /etc/sysctl.conf
    ```
 
-   `sudo service start sysctl` runs the same command.
+   or
+
+   ```bash
+   sudo sysctl -p /etc/sysctl.d/60-local.conf
+   ```
+
+   A key set in `/etc/sysctl.conf` overrides the same key in a drop-in, because the boot reads
+   `/etc/sysctl.conf` last.
+
+   `sudo service start sysctl` applies every file the boot applies, with `sysctl --system`.
 
 ## Tips
 
@@ -245,7 +261,8 @@ A plain `udevadm trigger` replays them as `change`, and the rule that loads driv
 **A module refuses an option.** The kernel log says which parameter it did not know:
 `sudo dmesg | grep <module>`. `modinfo -p <module>` lists the parameters it takes.
 
-**A setting in `/etc/sysctl.conf` is not in effect after boot.** Read what `sysctl -p` printed:
+**A setting in `/etc/sysctl.conf` is not in effect after boot.** Read what `sysctl --system`
+printed:
 
 ```bash
 cat /run/kdos-init.sysctl.log

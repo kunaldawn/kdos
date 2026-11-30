@@ -4,8 +4,8 @@
 shortcut the session holds, grouped into Windows, Desktops, Launch, KDOS, Accessibility and System.
 Meta+F1 and Meta+/ open it, the same keys close it, and Esc clears the search and then closes it.
 Tab, Down and Up walk from the search field through the rows, each spoken to a screen reader as its
-action and keys, and a search announces how many shortcuts it leaves.
-Plasma has no overview of its shortcuts; this is one.
+action and keys, and a search announces how many shortcuts it leaves. Plasma itself has no
+overview of its shortcuts outside System Settings; the card is that overview.
 
 It is a KWin effect written in QML, a KWin/Effect package installed to
 `/usr/share/kwin/effects/kdos_keys/`. Each time it opens it asks kglobalacceld, over D-Bus, for every
@@ -26,7 +26,7 @@ the table, not the card, is what to edit when a group is wrong.
 ## Notes
 
 The effect's own key is Meta+F1, which KWin also binds to "Switch to Desktop 1" beside Ctrl+F1. The
-shipped `kglobalshortcutsrc` takes Meta+F1 off desktop 1 and gives the card's action Meta+/ as its
+shipped `/usr/share/kdos/xdg/kglobalshortcutsrc` takes Meta+F1 off desktop 1 and gives the card's action Meta+/ as its
 second key; a `ShortcutHandler` registers one key, and one action with two keys is one row on the
 Shortcuts page. Without the shipped entry (a person's own file holding its own value), Meta+F1 stays
 desktop 1's and the card has no key until one is bound.
@@ -45,8 +45,8 @@ script with the prefix of its actions, the card asks KWin's `isScriptLoaded()` a
 opens, and leaves out the rows of one that is off; the Krohnkite rows appear after `kdos tiling on`.
 
 Key names are Qt's own: `keynames.js` holds the text `QKeySequence::toString(PortableText)` gives
-each named key of Qt 6, measured from Qt 6.11, so a chord reads on the card as it reads on the
-Shortcuts page. kglobalacceld sends only the first key of a multi-key sequence over D-Bus, so a
+each named key of Qt 6, so a chord reads on the card as it reads on the Shortcuts page. A Qt
+release that renames a key needs the table updated to match. kglobalacceld sends only the first key of a multi-key sequence over D-Bus, so a
 sequence such as Meta+K, Meta+L shows as Meta+K.
 
 A QML effect is loaded whatever the renderer, unlike a JavaScript one, so the card also opens under

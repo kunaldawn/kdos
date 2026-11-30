@@ -1,9 +1,10 @@
 # The build host and the os-dev container
 
 Every phase of the KDOS build runs inside one [container]{.idx term="build container"} image, `os-dev`, built from the
-repository's own `Dockerfile`. This chapter shows that file, explains what each package in it is
-for, goes through the `docker run` line `make build` starts it with, switch by switch, and shows
-how to open a shell in the same container by hand.
+repository's own `Dockerfile`. Read this chapter before your first build, or when you need to look
+inside a build by hand. It shows that file, explains what each package in it is for, goes through
+the `docker run` line `make build` starts it with, switch by switch, and shows how to open a shell
+in the same container yourself.
 
 ## Why a container, and no other host
 
@@ -105,13 +106,18 @@ The four `case` lines
     passes.
 
 The three tag lines
-:   Work out the release this image is. `KDOS_GIT_TAG`, empty by default, takes the one release
-    tag on `HEAD`, a tag named `v<digit>…` (`git tag --points-at HEAD --list 'v[0-9]*'`,
-    lightweight or annotated); the archive tags `sources-N`, `src-*` and `packs-*` never name a
-    release, and `HEAD` with no release tag gives an empty name, as does `KDOS_GIT_TAG=none`. The
-    build stops before anything runs when `HEAD` carries several release tags and no
-    `KDOS_GIT_TAG` names one, when the name is not a release tag on `HEAD`, or when it is not a
-    name `ports/publish --release` accepts; each message is in
+:   Work out which release this image is. A release tag is a git tag named `v` followed by a
+    digit, such as `v0.2`, lightweight or annotated; the archive tags `sources-N`, `src-*` and
+    `packs-*` never name a release.
+
+    - With `KDOS_GIT_TAG` empty, the default, the release is the one release tag on `HEAD`
+      (`git tag --points-at HEAD --list 'v[0-9]*'`). A `HEAD` with no release tag gives no
+      release name, and so does `KDOS_GIT_TAG=none`.
+    - With `KDOS_GIT_TAG=<tag>`, the release is that tag.
+
+    The build stops before anything runs when `HEAD` carries several release tags and
+    `KDOS_GIT_TAG` names none of them, when the name is not a release tag on `HEAD`, or when it is
+    not a name `ports/publish --release` accepts. Each error message is listed in
     [The release tag](../../kdos/05-developer/build-system.md#the-release-tag).
 
 `--network none`
@@ -140,11 +146,12 @@ The three tag lines
 
 `-e HOST_UID`, `-e HOST_GID`
 :   Your user and group. The build runs as the container's root, and when it ends,
-    `script/kdosbuild.sh` gives every entry of `build/` back to you, except `build/fs`, which must
-    stay root's because it is the root filesystem of the system being built, and the image stage's
-    `build/image-upper`, `build/image-work` and `build/image-root`, which are layers of that root.
-    See
-    [kdosbuild](kdosbuild.md).
+    `script/kdosbuild.sh` gives every entry of `build/` back to you, with these exceptions:
+    `build/fs`, which must stay root's because it is the root filesystem of the system being
+    built; the image stage's `build/image-upper`, `build/image-work` and `build/image-root`, which
+    are layers of that root; and `build/podman`, if one exists: no step creates it, but a podman
+    container store there must keep its owner, because podman refuses a store owned by anyone
+    other than the user running it. See [kdosbuild](kdosbuild.md).
 
 `-e KDOS_JOBS`
 :   The job count every phase uses for make, `cmake --build`, ninja and cargo. Empty, it is computed
@@ -177,8 +184,8 @@ The three tag lines
 
 `-v ...:ro` for `src`, `fs`, `script`, `ports`, `docs`, `testing`, the `Makefile` and the `Dockerfile`
 :   The rest of the repository, read-only, so that a build cannot change its own sources. `docs` is
-    there for the two ports that render the KDOS book and this one, and `testing` for the checks the
-    image phase runs. The `Makefile` and the `Dockerfile` are there so that this book, rendered
+    there for the two ports that render the books, `kdos-doc` for the KDOS book and `kdos-kfs` for
+    this one, and `testing` for the checks the image phase runs. The `Makefile` and the `Dockerfile` are there so that this book, rendered
     inside the build, can show the listings of this chapter, and so that a developer medium made
     with `KDOS_ISO_SOURCES=1` carries both. Nothing else of the repository is mounted: the container
     has no `.git` and none of the other files at the top of the checkout.

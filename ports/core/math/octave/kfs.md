@@ -53,8 +53,8 @@ is installed as it is; `build.sh` checks that `octave.info` and the `octave-gui`
 installed. It removes the test files under `/usr/share/octave/<version>/etc/tests`.
 
 The desktop entry is KDOS's own, written over upstream's for `StartupWMClass=org.octave.Octave`,
-and the file is named after it, which is the only name KWin looks a window's icon up by. Octave
-sets that desktop file name, and so every window's Wayland app id, in its main window's
-constructor, after the first-run welcome wizard has been shown under the executable's name,
-`octave-gui`; `app-id.patch` sets it when the application object is made, before any window. The
-patch is to be offered upstream.
+and the file is named after it, which is the only name KWin looks a window's icon up by. That
+desktop file name is also every Octave window's Wayland app id. Upstream sets it in the main
+window's constructor, after the first-run welcome wizard has already opened under the executable's
+name, `octave-gui`, so the wizard's window would match no entry and show no icon; `app-id.patch`
+sets it when the application object is made, before any window exists.

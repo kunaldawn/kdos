@@ -3,7 +3,8 @@
 KMix is KDE's sound mixer: a window of per-channel volume sliders for every card and stream, a
 tray icon with a volume popup, and handling of the volume and mute keys through
 [kglobalaccel](#port-kglobalaccel). On KDOS it is an alternative to the Plasma volume applet,
-not a second one: it starts only when the person asks for it (see Patches).
+not a second one: it starts at login only once its "Start KMix on desktop startup" setting is
+ticked (see Patches).
 
 ## Flags
 
@@ -22,13 +23,15 @@ not a second one: it starts only when the person asks for it (see Patches).
 
 ## Patches
 
-The patch changes two defaults that must move together. The autostart entry's condition reads
-the `AutoStart` key and falls back to its own default when the key is absent, while the settings
-dialog reads the same key with the default in `settings.kcfg`, and KConfig writes nothing when a
-value equals its default. With only the entry changed, ticking "Start KMix on desktop startup"
-would store nothing and KMix would still not start. `settings.kcfg` is compiled into the program
-by `kconfig_compiler`, and upstream has no build option for either default. The patch is KDOS's
-own; Alpine builds KMix with both defaults on.
+The patch keeps the Plasma volume applet the one volume control in the tray. It turns off two
+defaults that must move together: the `AutoStart` default in `core/settings.kcfg`, and the
+fallback in the `X-KDE-autostart-condition` of `desktop/kmix_autostart.desktop`. The autostart
+entry's condition reads the `AutoStart` key and falls back to its own default when the key is
+absent, while the settings dialog reads the same key with the default in `settings.kcfg`, and
+KConfig writes nothing when a value equals its default. With only the entry changed, ticking
+"Start KMix on desktop startup" would store nothing and KMix would still not start.
+`settings.kcfg` is compiled into the program by `kconfig_compiler`, and upstream has no build
+option for either default. The patch is KDOS's own and is not upstream.
 
 ## Notes
 

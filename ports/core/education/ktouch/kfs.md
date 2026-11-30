@@ -29,5 +29,6 @@ on Xwayland, and the XKB layout detection above asks Xwayland, which KWin gives 
 keyboard layout.
 
 The desktop entry is KDOS's own, written over upstream's. Its `StartupWMClass` is
-`org.kde.ktouch`, the desktop file name KAboutData sets, which KWin matches against the X11
-window's class, so the task manager can match the window to its entry.
+`org.kde.ktouch`, the desktop file name KAboutData sets. Qt puts that name on the X11 window as
+its `_KDE_NET_WM_DESKTOP_FILE` property, which is how KWin and the task manager match the window
+to this entry; the window's `WM_CLASS` is the executable's name, `ktouch`.

@@ -1,16 +1,27 @@
 # Seeding the theme
 
-A new account on KDOS starts themed: Plasma, Konsole, Qt 5 applications and the terminal programs
-are all in the default [accent]{.idx} before anything has been configured. The Plasma half is
-already on disk: the colour schemes, global themes, Konsole profiles and qt5ct palettes are
-installed under `/usr/share` by [kdos-plasma-look](#port-kdos-plasma-look) and
-[kdos-theme](#port-kdos-theme). What a home carries is the accent's name and the files of the programs
-that read only a home; the global theme the first login applies comes from `/etc/xdg/kdeglobals`.
+This page explains why a new account on KDOS looks right from its first login, before anyone has
+opened a settings page. Read it if you change the default accent, or if a new home or the login
+screen comes up in the wrong colours.
+
+An [accent]{.idx} is one of KDOS's named colour sets; every KDOS colour scheme, terminal palette and
+boot theme is generated from it. A new account starts with Plasma, Konsole, Qt 5 applications and
+the terminal programs all in the default accent.
+
+Most of that is already on disk: the colour schemes, global themes, Konsole profiles and qt5ct
+palettes are installed under `/usr/share` by [kdos-plasma-look](#port-kdos-plasma-look) and
+[kdos-theme](#port-kdos-theme), and the global theme the first login applies comes from
+`/etc/xdg/kdeglobals`. What a home must carry itself is the accent's name and the files of the
+programs that read only a home.
+
 `script/phases/70_image/050_theme.sh` writes those into `/etc/skel`, from which
-[070_user.sh](070-user.md) makes every home. It first checks that the accent it seeds is the one
-compiled into libkcolor, checks what it wrote and the contrast of every installed scheme, and
-seeds the login screen's look into the `sddm` account's home, and afterwards rebuilds two shared
-indexes that `fs/` feeds.
+[070_user.sh](070-user.md) makes every home. In order, the step:
+
+1. checks that the accent it seeds is the one compiled into libkcolor;
+2. writes the theme into `/etc/skel`, and checks what it wrote and the contrast of every installed
+   colour scheme;
+3. seeds the login screen's look into the `sddm` account's home;
+4. rebuilds two shared indexes that `fs/` feeds.
 
 ## The accent check
 
@@ -59,18 +70,25 @@ order:
 
 <!-- kfs:include script/phases/70_image/050_theme.sh lines=70-96 pin=1bd98d0d94a8 -->
 
-The SDDM greeter runs as the `sddm` account, and the KDOS greeter theme takes its look from that
-account's home: the colour scheme, Plasma style and cursor from `~/.config/kdeglobals`, `plasmarc`
-and `kcminputrc`, and its background from `~/kdos-background.png`. One set per accent is built into
-`/usr/share/kdos/greeter/<accent>/` by [kdos-plasma-look](#port-kdos-plasma-look). On an
-installed machine the installer copies the installed accent's set, and `kdos theme` replaces it
-through `kdos-powerd`; on the live medium nothing chooses an accent, so the step copies the default
-accent's set into `/var/lib/sddm` here. A set missing a file stops the phase, as `kdos-powerd`
-refuses a half set. The home and everything in it are handed to the account, whose greeter KWin
-writes its output configuration into `~/.config`. The step then writes the default accent's name to
-`/etc/kdos/accent`, the machine's record of the accent the splash and the login screen wear, which
-`kdos-powerd` and the installer rewrite later; the Look and About pages read it to say what the
-screens before login wear.
+The SDDM greeter (the login screen) runs as the `sddm` account, and the KDOS greeter theme takes
+its look from that account's home:
+
+- the colour scheme, Plasma style and cursor from `~/.config/kdeglobals`, `plasmarc` and
+  `kcminputrc`;
+- its background from `~/kdos-background.png`.
+
+[kdos-plasma-look](#port-kdos-plasma-look) builds one such set per accent into
+`/usr/share/kdos/greeter/<accent>/`. On an installed machine, the installer copies the installed
+accent's set, and `kdos theme` later replaces it through `kdos-powerd`. On the live medium nothing
+chooses an accent, so this step copies the default accent's set into `/var/lib/sddm`. A set missing
+a file stops the phase, just as `kdos-powerd` refuses a half set.
+
+The home and everything in it are handed to the `sddm` account, because the greeter's KWin writes
+its output configuration into `~/.config`.
+
+Finally the step writes the default accent's name to `/etc/kdos/accent`. That file is the machine's
+record of the accent the splash and the login screen wear; `kdos-powerd` and the installer rewrite
+it later, and the Look and About pages read it to say what the screens before login wear.
 
 ## The two shared indexes
 

@@ -1,10 +1,11 @@
 # Virtual machines
 
-This page covers running [virtual machines]{.idx term="virtual machine"} on a KDOS machine: checking that the processor's
-virtualisation reaches QEMU, starting a guest with `qemu-system-x86_64` from a prompt, managing
-guests through libvirt and Virtual Machine Manager, giving a guest UEFI firmware, a [TPM]{.idx} and a
-shared folder, and what changes when KDOS itself is the guest. How the services start is explained
-in [rcS and the service scripts](../../kdos/03-architecture/boot-and-init.md#rcs-and-the-service-scripts)
+This page is for anyone who wants to run [virtual machines]{.idx term="virtual machine"} on KDOS,
+or to run KDOS itself inside one. It covers checking that the processor's virtualisation reaches
+QEMU, starting a guest with `qemu-system-x86_64` from a prompt, managing guests through libvirt and
+Virtual Machine Manager, giving a guest UEFI firmware, a [TPM]{.idx} (Trusted Platform Module) and a
+shared folder, and what changes when KDOS is the guest. How the services start is explained in
+[rcS and the service scripts](../../kdos/03-architecture/boot-and-init.md#rcs-and-the-service-scripts),
 and who may ask polkit for what in the
 [security model](../../kdos/03-architecture/security-model.md); this page gives the procedures.
 
@@ -48,16 +49,16 @@ The libvirt package brings its two service scripts with it, and the image ships 
 the package is installed. Removing the package removes the scripts. `kpkg info libvirt` says
 whether it is installed; with it installed, `service status` shows both `[ OK ]`.
 
-The command-line procedures on this page have been run on a live medium that carries every
-package (`KDOS_IMAGE=full`), inside a KVM guest
-with nested virtualisation: the KVM checks, a UEFI guest started with `qemu-system-x86_64`, passt,
-`virsh` against `qemu:///system` as a member of `wheel`, the `default` network and its firewall
-fragment. The Virtual Machine Manager window opens from its Start row on the live medium; using it
-to create or run a guest, an emulated TPM and a virtio-fs share are written from the recipes and
-from upstream's documentation, and have not been done on a KDOS image (see
-[Known gaps](#known-gaps)). A
-guest's disk image written on a live session is on the boot overlay and is gone at power-off
-unless it is written to a mounted disk.
+The KVM checks, a UEFI guest started with `qemu-system-x86_64`, passt, the `default` network and
+its firewall fragment are confirmed on KDOS with these packages installed, inside a virtual
+machine with nested virtualisation, and Virtual Machine Manager opens from the application menu.
+The password request when connecting to `qemu:///system`, the Virtual Machine Manager steps for
+creating and running a guest, an emulated TPM and a virtio-fs share follow polkit's rules, the
+recipes and upstream's documentation and are not yet confirmed on KDOS; see
+[Known gaps](#known-gaps).
+
+On the live medium, a guest's disk image is written to the overlay in RAM and is gone at
+power-off, unless you put it on a mounted disk.
 
 ## Configuration
 
@@ -75,15 +76,25 @@ service script for upstream's per-driver daemons.
 
 ### Who may manage system guests
 
-A connection to `qemu:///system` asks polkit for `org.libvirt.unix.manage`. The KDOS rules file
-answers a member of `wheel` at the machine with one password per agent session rather than one
-per connection:
+A connection to `qemu:///system` asks polkit for `org.libvirt.unix.manage`. For a member of
+`wheel` at the machine, the KDOS rules file answers it with a request for that member's own
+password, and keeps the answer for a few minutes, so one password covers the connections Virtual
+Machine Manager makes in that time:
 
 <!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=126-140 pin=a187d717353f -->
 
-libvirt installs its own rule, `/usr/share/polkit-1/rules.d/50-libvirt.rules`, which grants the
-same action to members of the [`libvirt`]{.idx} group. The package creates that group and the [`qemu`]{.idx}
-account its guests run as, a member of `kvm`:
+Every other request falls through to the rules after it. libvirt installs its own,
+`/usr/share/polkit-1/rules.d/50-libvirt.rules`, which grants the action to members of the
+[`libvirt`]{.idx} group with no password. polkit reads the rules files of `/etc` and `/usr/share`
+together in name order, and `50-kdos.rules` sorts before `50-libvirt.rules`, so:
+
+- a `wheel` member at the machine is always asked for a password, whatever groups they are in;
+- an account outside `wheel`, or any account over SSH, is let in with no password if it is in
+  `libvirt` (`sudo usermod -aG libvirt <name>`, then log in again), and otherwise gets polkit's
+  default, an administrator's password.
+
+The group has no member until you add one. The package creates it and the [`qemu`]{.idx} account
+its guests run as, a member of `kvm`:
 
 <!-- kfs:include ports/core/virt/libvirt/postinstall.sh lines=12-15 pin=134700f1675e -->
 
@@ -227,12 +238,10 @@ the display back ends built: `none`, `gtk`, `sdl`, `egl-headless`, `curses`, `sp
    ```
 
 2. Open **Virtual Machine Manager** from the application menu, or run `virt-manager`. On its first run
-   it connects to `qemu:///system`. A member of `wheel` is let in by the rule above with no password prompt; any
-   other account must be in `libvirt`:
-
-   ```bash
-   sudo usermod -aG libvirt alice
-   ```
+   it connects to `qemu:///system`, and the authentication dialog asks for an administrator's
+   password. A member of `wheel` types their own; any other account needs a `wheel` member to type
+   theirs, unless it is in the `libvirt` group, which connects with no password. To avoid the system connection altogether, use the per-user `qemu:///session` (see
+   [Tips](#tips)).
 
 3. Create a guest with **File → New Virtual Machine**. Its console opens in VNC unless you choose
    SPICE under the guest's display settings.
@@ -245,8 +254,8 @@ virsh -c qemu:///system start <guest>
 virsh -c qemu:///system shutdown <guest>
 ```
 
-Run as the first account, a member of `wheel`, `virsh -c qemu:///system list --all` answers with
-the empty table and no prompt on a fresh machine.
+On a fresh machine `virsh -c qemu:///system list --all` answers with an empty table, once the
+administrator's password has been given.
 
 ### The default NAT network
 
@@ -417,7 +426,10 @@ needs nested virtualisation from its host.
    The supervisor keeps the daemon's output in that file, readable by root only, and in the
    system log; `service start` itself prints only the script's own lines.
 
-2. If it is up, check your groups with `id`: the account needs `wheel` or `libvirt`.
+2. If it is up, the connection was refused at the password: it needs the password of a member
+   of `wheel`, or an account outside `wheel` in the `libvirt` group (`id <name>` lists an
+   account's groups). Cancelling the authentication dialog
+   refuses the connection.
 
 **A guest has no network.** Check that `default` is active
 (`virsh -c qemu:///system net-list --all`; without `-c`, `virsh` run as an ordinary account

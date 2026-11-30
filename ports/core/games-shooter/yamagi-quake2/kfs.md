@@ -34,9 +34,12 @@ The Makefile has no install target, so `build.sh` installs by hand. The engine l
 libraries (`ref_gl1.so`, `ref_gl3.so`, `ref_gles3.so`, `ref_soft.so`) from the directory its
 executable is in and from nowhere else, and finds `baseq2/game.so` through the same search path as
 the game data, which includes that directory. So the whole `release/` tree is kept together in
-`/usr/lib/yamagi-quake2`, and `/usr/bin` holds symbolic links to `quake2` and `q2ded`. Upstream's `yq2.cfg` goes into the system-wide `baseq2`.
+`/usr/lib/yamagi-quake2`. The engine finds that directory by reading `/proc/self/exe`, which
+names the real file rather than the path it was started by, so `/usr/bin` can hold plain symbolic
+links to `quake2` and `q2ded`. Upstream's `yq2.cfg` goes into the system-wide `baseq2`.
 
 The window's Wayland app id is the executable's name, `quake2`, which is what the entry's
-`StartupWMClass` names. The entry is `NoDisplay=true`: without the data the engine exits on
-`Couldn't load pics/colormap.pcx` and opens no window and no dialog, so the game is started as
-`quake2` once the data is in place.
+`StartupWMClass` names. The entry is `NoDisplay=true`, so the game is not in the application
+menu: without the data the engine exits on `Couldn't load pics/colormap.pcx` and opens no window
+and no dialog, which from a menu would look like nothing happening. Once the data is in place, the
+player starts the game by running `quake2`.

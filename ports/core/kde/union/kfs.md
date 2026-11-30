@@ -12,7 +12,7 @@ through KDE Frameworks. Its styles are installed under `/usr/share/union`; the o
 and leaves the widget style on Breeze: Union is marked "In Development", its theme entry is hidden
 from the Application Style page, and its style format changes between Plasma releases, so no KDOS
 style is written for it yet (see
-[Known gaps](../../../../docs/kdos/06-reference/known-gaps.md)).
+[There is no KDOS widget style](../../../../docs/kdos/06-reference/known-gaps.md#there-is-no-kdos-widget-style)).
 
 ## Flags
 

@@ -386,7 +386,7 @@ The port is a directory, `ports/core/cli/pv/`, holding two files git tracks and 
 ```ini
 name        = pv
 version     = 1.12.0
-release     = 1
+release     = 2
 source      = https://codeberg.org/ivarch/pv/releases/download/v$version/$name-$version.tar.gz
 sha256      = 31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8  pv-1.12.0.tar.gz
 description = Pipe viewer — progress, throughput and ETA for any stream
@@ -395,12 +395,14 @@ license     = GPL-3.0-or-later
 depends     = ncurses
 ```
 
-and its `build.sh`, less the banner, is three lines:
+and its `build.sh`, less the banner, is four lines: configure, compile, install into the staging
+directory, and install the licence text beside it:
 
 ```sh
 ./configure --prefix=/usr --disable-static --with-ncurses --disable-nls
 make
 make DESTDIR=$PKG install
+install -Dm644 docs/COPYING "$PKG/usr/share/licenses/$name/COPYING"
 ```
 
 The `kpkgbuild` is parsed, never executed: `kpkg` reads it as keys and values, expanding `$name`
@@ -423,7 +425,7 @@ and `$version` itself. Only `build.sh` is bash. This is what installing it invol
    staging directory, `/var/cache/kpkg/work/pv/pkg`. `make DESTDIR=$PKG install` installs into the
    staging directory, not into the live tree. Everything the build prints is the step's log,
    `build/logs/41_system/<N>_pv.install.log`.
-5. **Packaging.** `kpkg` rolls the staging directory into `pv-1.12.0-1.tar.xz`, with sorted names,
+5. **Packaging.** `kpkg` rolls the staging directory into `pv-1.12.0-2.tar.xz`, with sorted names,
    owner 0, a pinned timestamp and a pinned multi-threaded `xz`, so that the same recipe on the same
    tree produces the same bytes. A package the step deletes after installing it is compressed with
    `xz -0`; with `KDOS_MAKE_BINHOST=1` every package is kept and gets `xz -9`.
@@ -493,9 +495,8 @@ as a package for the first time and adopts the files that phase left.
 `31_compilers` names 22 ports and installs all 22: LLVM, clang, lld, compiler-rt, libunwind and
 openmp, with the pinned 21 series some ports build against; Rust, cargo-c, bindgen and cbindgen; Go; GHC and
 cabal-install; Zig; Node.js; Ruby; pandoc and asciidoctor; and `ccache-manual`, ccache's manual page, which needs
-asciidoctor. On the last measured build
-these 22 took about 7.6 of the 8.7 hours the two phases spend, which is why they are a phase of
-their own: in a run that writes snapshots, a failure among them restores `30_foundation` and loses
+asciidoctor. Measured on one machine, these 22 take about 7.6 of the 8.7 hours the two phases
+spend, which is why they are a phase of their own: in a run that writes snapshots, a failure among them restores `30_foundation` and loses
 minutes, not the hour of foundation work before them.
 
 The environment every chroot phase shares, `script/env/chroot.env`, names the compiler outright
@@ -506,22 +507,22 @@ depending on which ports happened to be installed.
 
 ## The userland: `40_lang` to `44_apps`
 
-The bulk of the system is five phases, 2,172 ports between them, split by what each port's
+The bulk of the system is five phases, 2,188 ports between them, split by what each port's
 dependencies reach. Every port's dependencies are in its own phase or an earlier one:
 
 | Phase | Installs | Holds | Largest shelves |
 |---|---|---|---|
-| `40_lang` | 184 | Language modules and developer tools whose dependencies need nothing past the compilers: the `python3-*` and `perl-*` modules, build, documentation and debugging tools, version control | `python-libs`, `python-net`, `devtools`, `python` |
-| `41_system` | 1,035 | Everything with no graphics and no toolkit among its dependencies: services, networking, storage, the command line, codecs, firmware, fonts, science and hardware libraries, and data-only KDE ports such as the sound themes | `image-libs`, `devlibs`, `formats`, `net-libs`, `embedded` |
-| `42_graphics` | 187 | What reaches Wayland, the X11 libraries, Mesa, cairo, pango, GStreamer, FFmpeg or PipeWire but no toolkit: the graphics and media stacks, Xwayland | `x11`, `gpu`, `game-libs`, `graphics-libs`, `3d` |
-| `43_toolkits` | 344 | GTK, Qt 5 and 6, KDE Frameworks, wxWidgets, FLTK and WebKitGTK, the Plasma libraries KDE Gear applications link, the Gear libraries, and the services built on them | `kf6`, `qt6`, `qt-extra`, `pim`, `kde` |
+| `40_lang` | 186 | Language modules and developer tools whose dependencies need nothing past the compilers: the `python3-*` and `perl-*` modules, build, documentation and debugging tools, version control | `python-libs`, `python-net`, `devtools`, `python` |
+| `41_system` | 1,047 | Everything with no graphics and no toolkit among its dependencies: services, networking, storage, the command line, codecs, firmware, fonts, science and hardware libraries, and the two KDE build pieces with no toolkit below them | `image-libs`, `devlibs`, `formats`, `net-libs`, `embedded` |
+| `42_graphics` | 189 | What reaches Wayland, the X11 libraries, Mesa, cairo, pango, GStreamer, FFmpeg or PipeWire but no toolkit: the graphics and media stacks, Xwayland | `x11`, `gpu`, `game-libs`, `graphics-libs`, `3d` |
+| `43_toolkits` | 344 | GTK, Qt 5 and 6, KDE Frameworks, wxWidgets, FLTK and WebKitGTK, the Plasma libraries KDE Gear applications link, the Gear libraries, KDE's data ports, and the services built on them | `kf6`, `qt6`, `qt-extra`, `kde`, `pim` |
 | `44_apps` | 422 | The natively ported graphical applications, KDE Gear's among them on their subject shelves | `games-board`, `graphics`, `education`, `pim`, `emulators` |
 
 Their environment adds `src/system` and `src/art` to the repositories `kpkg` searches, so KDOS's
 own tools, identity generators, icon marks, wallpapers, sounds, splash, pack tools, box launcher
 and `kdos-bb` are built here as ordinary ports alongside upstream software, each in the phase its
-dependencies put it in: `kdos-tools` in `42_graphics`, because the tools' keyboard support
-reaches Wayland; `kdos-sounds` in `43_toolkits`, because it inherits Plasma's Ocean sound theme,
+dependencies put it in: `kdos-tools` in `42_graphics`, because two of its dependencies, `kbd`
+and `wl-clipboard`, are `42_graphics` ports; `kdos-sounds` in `43_toolkits`, because it inherits Plasma's Ocean sound theme,
 whose ECM configure needs Qt's `qtpaths`; and `kdos-appbox` in `43_toolkits`, because it depends
 on `podman`. The
 dependency graph also puts `podman`, `distrobox` and `qemu` in `43_toolkits`: `podman` and
@@ -531,9 +532,9 @@ dependency graph also puts `podman`, `distrobox` and `qemu` in `43_toolkits`: `p
 KDE arrives in three releases, each built as one set: KDE Frameworks 6.31 on the `kf6` shelf, the
 Plasma 6.8.2 modules, and KDE Gear 26.08.2. Preflight refuses a tree holding two releases of one
 of them, so a bump moves a whole family at once. The Frameworks and every library a Gear
-application links are `43_toolkits`; the KDE ports with no toolkit below them
-(`extra-cmake-modules`, `cxx-rust-cssparser`, `kdeedu-data`, Plasma's sound themes and
-wallpapers) are `41_system`; a Gear application nothing else depends on is `44_apps`, on
+application links are `43_toolkits`, and so are KDE's data ports (`kdeedu-data`, Plasma's sound
+themes and wallpapers), whose ECM configure needs Qt; the two KDE ports with no toolkit below
+them, `extra-cmake-modules` and `cxx-rust-cssparser`, are `41_system`; a Gear application nothing else depends on is `44_apps`, on
 the shelf of its subject (`games-board`, `education`, `pim`), not on a KDE shelf. A Plasma module
 that is part of the session is `50_desktop`, below.
 
@@ -562,7 +563,7 @@ family when its source is not on KDE's own release directories; see
 
 ## The desktop: `50_desktop`
 
-`50_desktop` names and installs 90 ports. Its environment adds `src/desktop` and `src/daemons` to
+`50_desktop` names and installs 92 ports. Its environment adds `src/desktop` and `src/daemons` to
 the repositories, because that is where KDOS's Plasma code and its root daemons live: the code
 links `libplasma`, KWin and `libdiscover`, which this phase installs, so no earlier phase can
 build it. The list holds:
@@ -578,7 +579,8 @@ build it. The list holds:
 - **KDOS's own Plasma code** from `src/desktop` and its login theme and add-ons from `src/art`: the
   KDOS Modern look and its desks, the System Settings pages for boxes, slots, the firewall, the
   look and Health, the tray widgets, the KWin effects and scripts, the Discover backend, the KRunner
-  plugin, the notices, the `library:/` folder and the graphical installer, `kdos-installer-gui`.
+  plugin, the notices, the `library:/` folder, the Transcribe action in Dolphin's menu and the
+  graphical installer, `kdos-installer-gui`.
 - **The root daemons**: `kdos-powerd`, `kdos-energyd`, `kdos-oomd`, `kdos-packd`,
   `kdos-settingsd` (the hostname, time and locale services System Settings and the greeter ask)
   and `kdos-sysupdated` (the system-update service Discover drives), and `kdos-mdnsd`, which
@@ -687,7 +689,7 @@ overlay over `build/fs` (below):
 |---|---|
 | `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, copies the packages this build made into a signed binhost under `build/binhost/`, every name flat, with its AppStream catalogue and its signed release index `kdos-update.idx`; otherwise does nothing |
 | `015_pkgstore.sh` | With the package store on, evicts `build/pkgstore` down to `KDOS_PKG_STORE_MAX`, least recently used first; otherwise does nothing |
-| `017_stage.sh` | Trims the image stage to the base: `kpkg remove`s every installed package outside the closure of `ports/base` (`script/lib/imageset.py`), refusing to run unless `/` is the stage's overlay, then writes `build/image-stage.ok`; under `KDOS_IMAGE=full` does nothing |
+| `017_stage.sh` | Trims the image stage to the base: `kpkg remove`s every installed package outside the closure of `ports/base` (`script/lib/imageset.py`), refusing to run unless `/` is the stage's overlay; records the build's compilers and flags in `/etc/kdos/chroot.env` (with the autoconf site file and build wrappers under `/usr/share/kdos/build`), so `kdos update` on an installed machine builds and matches prebuilt packages as the binhost did; strips every package's development and documentation facets with `kpkg facets --strip` and sets `FACETS=run` in `/etc/kpkg.conf`; then writes `build/image-stage.ok`. Under `KDOS_IMAGE=full` it records the environment and does nothing else |
 | `020_cleanup.sh` | Removes build-only files: the build user's caches, the kpkg work and package caches, podman's stores, and Python bytecode no package owns, then fails if a packaged Python module has no bytecode (each package carries its own, compiled by `kpkg` as hash-checked bytecode); removes the translations and HTML manuals no package owns, which the packages themselves never carry; resets `/root` to what `fs/root` holds, mode 0700 |
 | `030_launchers.sh` | Reconciles the generated application launchers in `/etc/skel` with the packs the image carries; with none, it removes every one |
 | `040_orphans.sh` | Removes every installed package that has no recipe in the tree, or whose port `ports/unbuilt` lists |
@@ -702,7 +704,7 @@ overlay over `build/fs` (below):
 | `088_ledger.sh` | Writes the image ledger, `build/image-ledger`: every package the finished tree holds, largest first, with its bytes and the dependency path from a `ports/base` seed that put it there (`script/lib/imageset.py --ledger`), and prints its top twenty and total |
 | `090_initramfs.sh` | Builds the initramfs, `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store's directories; with `KDOS_PACK_KDOS=1`, also packs the system as the base pack `kdos` |
-| `105_ports.sh` | Stages the recipe-only ports tree for `/ports` in `build/image-ports` with its `TREE` stamp (which names the release on a clean checkout of a tagged commit) and the release notes `RELEASE`, puts the release key's public half in `/etc/kdos/keys/tree`, and writes the source offer `/usr/share/kdos/SOURCES` |
+| `105_ports.sh` | Stages the recipe-only ports tree for `/ports` in `build/image-ports` with its `TREE` stamp (which names the release on a clean checkout of a tagged commit) and the release notes `RELEASE`, puts the release key's public half in `/etc/kdos/keys/tree` and the binhost and release keys in `/etc/kdos/keys`, and writes the source offer `/usr/share/kdos/SOURCES` |
 | `110_iso.sh` | Assembles the ISO tree, appending the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso`, and fails a base ISO larger than 1,900 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
 
 The order carries dependencies: the binhost and the package store run on `build/fs` before the
@@ -739,7 +741,9 @@ only, so a shipped machine can update by building from source. `105_ports.sh` st
 file in each port directory except the sources its recipe hashes (`sha256 =`) and any archive,
 `ports/shelves`, `ports/sources.idx`, `ports/groups` (the native groups), `ports/RELEASE` (the
 release notes `kdos update notes` and What's New show; the step stops when it is missing or over
-16 KiB), `src/` at `/ports/src`
+16 KiB), `ports/buildonly` (the build-only ports `kdos update`
+keeps out of a prebuilt plan), `ports/buildheaders` (the build-only ports it installs prebuilt
+anyway, because installed packages' headers include them), `src/` at `/ports/src`
 for the programs of our own, whose
 sources no archive holds, `docs/kdos`, `docs/screenshots` and `docs/kfs` under `/ports/docs`, and
 `script/book` at `/ports/script/book`. Those last are the sources of `kdos-doc` and `kdos-kfs`,
@@ -747,7 +751,7 @@ which reach them through links in their port directories; a link left dangling w
 the port's recipe hash, and the machine would take the installed book for stale. `kdos-kfs` still
 builds only in a checkout, because its renderer reads `ports/core` and `script/phases`, and `/ports`
 has neither. The tree is about 100 MB unsquashed; the fetched sources it leaves out are
-about 42 GB. `/etc/kpkg.conf`'s default `PORT_REPO` names `/ports/core` and the four areas of
+about 43 GB. `/etc/kpkg.conf`'s default `PORT_REPO` names `/ports/core` and the four areas of
 `/ports/src` that hold ports. `/ports/TREE` names the commit and its time (`kdos-tree 1`, then
 `commit` and `time` lines), which is how `kdos update fetch` tells a newer published tree from an
 older one. An image built from a clean checkout of a tagged commit also names its release there,
@@ -811,10 +815,10 @@ switches change what it carries, `KDOS_ISO_SOURCES=1` (the tree's sources under 
 `KDOS_PACK_KDOS=1` (the base pack); see [The first build](developing.md#the-first-build). How the
 medium boots is in [Boot and init](../03-architecture/boot-and-init.md).
 
-**What the medium needs.** Measured on a full build tree, the base is 900 of 2,442 packages
-and 5.5 GB of their 49.5 GB of files, and the base ISO measures about 1,700 MiB (1,699 MiB
-measured), about 200 MiB under the 1,900 MiB gate, with the 13 MB of noto-fonts-extra that
-`ports/base` also names. An image built with `KDOS_IMAGE=full` carries every package and its
+**What the medium needs.** Measured on a full build tree, the base is 906 of the 2,446
+packages a full build installs and 4,360 MiB of their 47,214 MiB of files, by the image ledger,
+and the base ISO measures about 1,700 MiB (1,698 MiB measured), about 200 MiB under the 1,900 MiB
+gate, with the 13 MB of noto-fonts-extra that `ports/base` also names. An image built with `KDOS_IMAGE=full` carries every package and its
 ISO is 20.4 GB. The full image sets four requirements, stated wherever a reader meets them ([Getting started](../02-user-guide/getting-started.md#what-you-need),
 [Installation](../02-user-guide/installation.md), [kinstall](../04-programs/kinstall.md) and the
 release notes `ports/publish --release` writes): a USB stick of 32 GB or more; a Blu-ray disc for

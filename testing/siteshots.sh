@@ -14,9 +14,10 @@
 # Boots build/iso-build/kdos.iso on the rig, takes every picture of the site's
 # gallery, and writes site/assets/shots/: each shot as a full-size WebP and a
 # 640-pixel-wide thumbnail, the kdos-bb demo as an animated WebP, and
-# shots.tsv, a title, a caption and an alt text per shot; site/home.md's
-# gallery sets the order the page shows them in. The raw frames stay in
-# build/siteshots/<run>/ for review.
+# shots.tsv, a title, a caption and an alt text per shot. The gallery in
+# site/pages/tour.md sets the order the tour shows them in, and every shot
+# shots.tsv lists must be shown on some page of the site, or mksite.py stops.
+# The raw frames stay in build/siteshots/<run>/ for review.
 #
 # A RUN IS ONE BOOT. The runs, in the order they are taken:
 #
@@ -25,8 +26,8 @@
 #              the kernel has the serial console, long after the menu
 #   desktop    the live desktop, the Start menu, Konsole, the applications,
 #              the Overview, KRunner, System Settings and Discover
-#   accents    the desktop in every accent but the default, Phosphor mode, the
-#              dock and tiling desks, and the lock screen
+#   accents    the desktop in every accent, Phosphor mode, the dock and tiling
+#              desks, and the lock screen
 #   installer  the graphical installer's pages, with a blank disk attached
 #   console    the text console's login banner and the kdos-bb demo
 #   installed  the SDDM greeter, on an installed disk
@@ -82,11 +83,11 @@ python3 -c 'from PIL import features; assert features.check("webp")' 2>/dev/null
     exit 1
 }
 
-# The accents, from libkcolor's table: every name but the default's, in the
-# table's order. A new accent is photographed without this file changing.
+# The accents, from libkcolor's table: every name, the default's too, in the
+# table's order, since the site's hero cycles through all of them. A new
+# accent is photographed without this file changing.
 DEFAULT_ACCENT=$(sed -n 's/^#define KCOL_DEFAULT_ID \([a-z]*\)$/\1/p' src/libs/libkcolor/kcolor.h)
-mapfile -t ACCENTS < <(sed -n 's/^[[:space:]]*X(\([a-z][a-z]*\), ".*/\1/p' src/libs/libkcolor/kcolor.h |
-                       grep -vx "$DEFAULT_ACCENT")
+mapfile -t ACCENTS < <(sed -n 's/^[[:space:]]*X(\([a-z][a-z]*\), ".*/\1/p' src/libs/libkcolor/kcolor.h)
 
 # ── the rig ─────────────────────────────────────────────────────────────
 #
@@ -401,15 +402,14 @@ raw, out = sys.argv[1], sys.argv[2]
 FULL_Q, THUMB_W = 80, 640
 
 head = open("src/libs/libkcolor/kcolor.h").read()
-default = re.search(r"^#define KCOL_DEFAULT_ID (\w+)$", head, re.M).group(1)
-accents = [m.group(1) for m in re.finditer(r'^\s*X\((\w+), "', head, re.M)
-           if m.group(1) != default]
+accents = [m.group(1) for m in re.finditer(r'^\s*X\((\w+), "', head, re.M)]
 # Each accent's character, in the words of theming.md's table; an accent not
 # named here is still photographed and captioned by its name alone.
 LOOK = {
     "phosphor": ("green on near-black", ", like an early monochrome monitor"),
     "amber": ("amber on warm black", ", the other classic monochrome monitor"),
     "ice": ("cyan and pale blue on blue-black", ""),
+    "bone": ("bone white on black", ", the default"),
     "norton": ("yellow and cyan on deep blue", ", after the Norton Commander file manager"),
     "borland": ("cyan and yellow on dark teal", ", after the Borland text-mode IDEs"),
     "perfect": ("white on blue", ", after the WordPerfect editing screen"),

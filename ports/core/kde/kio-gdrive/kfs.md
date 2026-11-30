@@ -8,10 +8,11 @@ properties page with Drive's own metadata.
 ## Flags
 
 - `-D CMAKE_DISABLE_FIND_PACKAGE_KAccounts6=ON` — Keep accounts in the worker's own store rather
-  than in KAccounts. With KAccounts found, the worker takes Google credentials only from System
-  Settings' Online Accounts, which needs the whole Accounts-SSO stack (signond, libaccounts-qt,
-  kaccounts-integration) and signon-ui, which is not a port, to add an account at all. Without it
-  the configure requires QtKeychain: the worker signs in through Google's page in the web browser,
+  than in KAccounts. Built against [kaccounts-integration](#port-kaccounts-integration), which is
+  on the image, the worker offers no sign-in of its own: it lists only the Google accounts added
+  in System Settings → Online Accounts, through [signond](#port-signond) and
+  [signon-ui](#port-signon-ui), and a user who has added none sees an empty `gdrive:/`. Without
+  it the configure requires QtKeychain: the worker signs in through Google's page in the web browser,
   which libkgapi's `AuthJob` opens, and stores the token through [qtkeychain](#port-qtkeychain),
   built here against libsecret, so it lands in the Secret Service that ksecretd provides in the
   Plasma session.

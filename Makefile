@@ -316,7 +316,7 @@ clean: ## wipe build/ except keys and binhost-key
 # The checks that stand in for a build. check runs the thirteen that need no
 # built tree (atspi-selftest is the AT-SPI gate on its fixtures, no ISO;
 # aboutcheck is the About-page check's proof, since the check itself reads a
-# booted tree; sitecheck is README.md against site/home.md);
+# booted tree; sitecheck is README.md against the pages under site/);
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
 # which is root's, so they are run from a container or as root. SELFTEST_CC is
 # the compiler selftest-asan uses. docscheck, anchorcheck and booknav cover
@@ -428,19 +428,20 @@ book-data: ## rewrite docs/kfs/data from BUILDFS's package database and timings
 book-stamp: ## rewrite docs/kfs/data/recipes.stamp alone, from the checkout; no built tree
 	python3 script/book/make_data.py --stamp-only
 
-# kdos.dev's homepage and README.md, one source: site/home.md, dressed by
+# kdos.dev and README.md, one source: the pages under site/ (home.md,
+# pages/*.md, news/*.md) and the menu, site/menu.md, dressed by
 # site/template.html, site/style.css and site/site.js, with the pictures in
-# site/assets. `site` writes README.md and the homepage into SITE_OUT;
+# site/assets. `site` writes README.md and every page into SITE_OUT;
 # `sitecheck` writes nothing and exits 1, printing the difference, when
 # README.md is not what `site` would write. Both need only Python 3. The
-# deployed site adds the two books beside the homepage: see
-# .github/workflows/books.yml.
+# deployed site adds the two books beside the pages, each wearing the
+# site's bar: see .github/workflows/books.yml.
 SITE_OUT ?= build/site
 
-site: ## write README.md and kdos.dev's homepage (SITE_OUT, build/site) from site/home.md
+site: ## write README.md and kdos.dev's pages (SITE_OUT, build/site) from site/
 	python3 script/site/mksite.py --out "$(SITE_OUT)"
 
-sitecheck: ## README.md is what site/home.md makes
+sitecheck: ## README.md is what site/ makes
 	python3 script/site/mksite.py --check
 
 # The fast loop and the images it and the rig run in. QUICK names the ports

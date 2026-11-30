@@ -6,7 +6,7 @@ one on [libarchive](#port-libarchive) for tar and its compressed forms, one on
 `7z`, `zip` and `unzip` programs those plugins run are in `depends` ([7zip](#port-7zip),
 [zip](#port-zip), [unzip](#port-unzip)); `unrar` and `rar`, `lsar` and `unar`, and `arj` are not
 ports, so the RAR, unarchiver and ARJ plugins find nothing to run. RAR archives are read by the
-read-only libarchive plugin instead (see Patches).
+read-only libarchive plugin instead (see Notes).
 
 ## Flags
 
@@ -25,10 +25,16 @@ read-only libarchive plugin instead (see Patches).
 
 ## Notes
 
-Upstream lists RAR only for the `unrar` and `unarchiver` plugins, and a plugin is used only when
-its programs are found, so without `rar-libarchive.patch` Ark would claim RAR, fail with "No
-suitable plugin found" and leave `ark --batch` waiting with nothing to extract. libarchive reads
-RAR 4 and RAR 5 itself; with `application/vnd.rar` in the read-only libarchive plugin's types
-Ark opens, browses and extracts RAR, read-only, and an encrypted RAR is not opened. The unrar
-plugin's higher priority keeps it first wherever `unrar` is installed. The patch is to be offered
-upstream to Ark.
+`app-id.patch` sets `StartupWMClass` in Ark's desktop entry to `org.kde.ark`, its desktop id.
+Plasma's task manager matches a window to its desktop entry by the Wayland app id, which
+KAboutData sets to the desktop file name, `org.kde.ark`, and by `StartupWMClass`; upstream's
+`StartupWMClass=ark` names neither, so the two lookups disagree.
+
+`rar-libarchive.patch` adds `application/vnd.rar` to the types of the read-only libarchive
+plugin. Upstream lists RAR only for the `unrar` and `unarchiver` plugins, and a plugin is used only
+when its programs are found, so without the patch Ark would claim RAR, fail with "No suitable
+plugin found" and leave `ark --batch` waiting with nothing to extract. libarchive reads RAR 4 and
+RAR 5 itself; with the patch Ark opens, browses and extracts RAR, read-only, and an encrypted RAR
+is not opened. The unrar plugin's higher priority keeps it first wherever `unrar` is installed.
+
+Neither patch is merged upstream in Ark.

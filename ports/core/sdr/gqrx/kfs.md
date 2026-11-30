@@ -35,6 +35,5 @@ Upstream's manual page `resources/gqrx.1` is not installed by its build, so `bui
 it. Upstream installs a `dk.gqrx.gqrx.desktop`, and the recipe writes its own over it. gqrx sets
 no desktop file name, so Qt's Wayland plugin makes the app id from the reversed organisation
 domain (`gqrx.dk`) and the executable's name: `dk.gqrx.gqrx`, which the entry repeats in
-`StartupWMClass`. The panel reads only PNG icons from hicolor, never an SVG (see
-[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
-so the SVG icon is rasterised to PNGs from 32 to 256 pixels.
+`StartupWMClass`. The SVG icon is also rasterised to PNGs from 32 to 256 pixels (see
+[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)).

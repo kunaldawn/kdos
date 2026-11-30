@@ -1,14 +1,19 @@
 # Applications
 
-This chapter is for anyone who wants graphical software on a KDOS machine: a browser, an office
-suite, an image editor, a CAD package. It describes the three ways software arrives, how a native
-port is installed prebuilt or built on the machine, one at a time or as a group, the applications
-KDOS compiles natively, arranged by what you want to do, which application opens which kind of file,
-and Discover, where software is found, installed and updated. Then it covers the software KDOS does
-not compile: how to find, install, launch, update and remove it, how to carry a set of it to another
-machine without a network, how files and links reach it, and how to manage the *boxes* it runs in.
-Read [The desktop](desktop.md) first if you have not used Kickoff, the Start menu; for the file
-format and the machinery underneath boxed software, see [Packs and
+This chapter is for anyone who wants software on a KDOS machine: a browser, an office suite, an
+image editor, a CAD package. It covers:
+
+- the three ways software arrives, and which to choose;
+- **native applications**, which KDOS compiles itself: installing them prebuilt or built on your
+  machine, one at a time or as a group, and removing them; then the applications themselves,
+  arranged by what you want to do, and which one opens which kind of file;
+- **Discover**, the software centre, where all of it is found, installed and updated;
+- **boxed applications**, which KDOS does not compile and runs in containers called *boxes*:
+  finding, installing, launching, updating and removing them, carrying them to a machine with no
+  network, and managing their boxes.
+
+Read [The desktop](desktop.md) first if you have not used Kickoff, the Start menu. The file format
+and the machinery underneath boxed software are in [Packs and
 boxes](../03-architecture/packs-and-boxes.md) and [kdos-appbox](../04-programs/kdos-appbox.md).
 
 ## Where applications come from
@@ -29,8 +34,7 @@ Skanpage, Filelight, KFind, KCharSelect, KClock and KWalletManager, VLC, which E
 through, Firefox ESR, Discover, the Orca screen reader and BRLTTY for braille, networking,
 printing and the box stack. It carries no compiler: a build on the machine starts by installing
 the `build-tools` group, after which `cc` compiles against the C library's and the kernel's
-headers. The rest of the about
-2,400 native ports, from LibreOffice, GIMP, Krita, Blender and the rest of KDE Gear to Thunderbird,
+headers. The rest of the about 2,400 native ports, from LibreOffice, GIMP, Krita, Blender and the rest of KDE Gear to Thunderbird,
 Chromium, KiCad, FreeCAD, QGIS, Wine and TeX Live, is one download away, one port at a time or as
 a [group](#native-groups). Both native routes need a network, the built one for the port's sources
 and for every dependency it downloads.
@@ -111,8 +115,8 @@ password every time; a prebuilt install's password is kept for a while. The live
 
 ### Native groups
 
-A group installs a whole set of ports in one step. The groups are named in `/ports/groups`, and
-the installer offers the same ones (see [Installation](installation.md#8-applications)):
+A group installs a whole set of ports in one step. The groups are defined in `/ports/groups` on a KDOS
+machine (`ports/groups` in the source tree), and the installer offers the same ones (see [Installation](installation.md#8-applications)):
 
 | Group | What it installs |
 |---|---|
@@ -160,36 +164,42 @@ sudo kdos update remove --dry-run kdenlive   # what the removal takes, changing 
 sudo kdos update remove kdenlive
 ```
 
-`kdos update remove` takes out a port somebody installed, one that has a line in the world set
-(`/var/lib/kdos/world`) and that no installed package depends on; Discover's Remove button for host
-software runs the same command, and shows the button only for such a port. A port of the image is
-part of the system and refused, world line or not, and `kdos update install` of a port the image
-already carries writes no world line; one an installed package needs is refused with the name of that package. The removal runs `kpkg
-remove`, which uninstalls the port and takes it out of the world set and the origin record, so the
-next update does not bring it back. The packages the port brought go with it: each package an
-install added (one with a line in `/var/lib/kdos/origin`) that is not in the world set, is not a
-package of the running image and that nothing installed but what is being removed depends on,
-packages that depend on each other in a cycle included; the dry run lists every package it takes,
-one `remove <package>` line each, and Discover's question counts them. "Depends on" is what a
-prebuilt install follows: a package's need of a build-only port (one `ports/buildonly` lists, such
-as boost) counts only where its binhost stanza's `N:` line names that port, or where that stanza
-is for another version or release than the one installed, so an image package
-that only compiled against boost's headers does not keep the boost, numpy and OpenBLAS an
-application brought. A package of the image is
-one with no origin line, or one the image record the system slot was written from
-(`/var/lib/kdos/image/MANIFEST`) holds: a package an install brought keeps its origin line when a
-newer release adds it to the base, and stays. Then the downloaded package file, signature, cut
-download and delta of every package that is not installed leave the binhost cache
-(`/var/lib/kdos/binhost`), those of the packages just removed and any an install that stopped part
-way or an earlier removal left, so the space they used comes back; while an update acquired for the
-other slot waits to be set for the next boot, only the files of the packages just removed go, since
-that update's packages are not installed here. `kdos update removable` lists apart, under `left by
-removals:`, an added package that nothing installed needs and no removal took, such as one left by
-an install that stopped part way, and `kdos update remove` takes it by name. `sudo kpkg remove
-<port>` removes the one package alone, without the refusals and without touching the cache. Either acts on the
-system that is running. When an update has already been written into the other system slot, that
-slot keeps its own copy of the package and, once the update is set for the next boot, of the world
-set too; run the removal again after restarting into it.
+**What can be removed.** `kdos update remove` takes out a port somebody installed on purpose: one
+with a line in the *world set*, `/var/lib/kdos/world`, that no installed package depends on.
+Discover's **Remove** button for host software runs the same command, and appears only for such a
+port. Two kinds of port are refused:
+
+- **A port of the image**, which is part of the system whatever the world set says. Installing a
+  port the image already carries writes no world line. A package counts as the image's when it has
+  no line in `/var/lib/kdos/origin`, or when the record of the image the system slot was written
+  from (`/var/lib/kdos/image/MANIFEST`) holds it; a package you installed that a newer release then
+  adds to the base keeps its origin line and stays.
+- **A port an installed package needs**; the refusal names that package.
+
+**What goes with it.** The removal runs `kpkg remove`, which uninstalls the port and takes it out of
+the world set and the origin record, so the next update does not bring it back. The packages the
+port brought go with it: each one an install added that is not in the world set, is not the
+image's, and that nothing else installed depends on (packages that depend on each other in a cycle
+included). The dry run lists each with a `remove <package>` line, and Discover's question counts
+them. A dependency here is one a prebuilt install would follow: a package that needed boost only
+to compile does not keep boost, or the numpy and OpenBLAS an application brought with it, from
+being removed. The exact rule is under [`kdos update`](../04-programs/kdos-command.md#kdos-update).
+
+**The download cache.** Afterwards, the package files, signatures, partial downloads and deltas of
+every package that is not installed leave the cache in `/var/lib/kdos/binhost`, so their space
+comes back. While an update has been downloaded into the other slot but not yet set for the next
+boot, only the files of the packages just removed go, since that update's packages are not
+installed here.
+
+**Leftovers.** `kdos update removable` lists, under `left by removals:`, packages an install added
+that nothing installed needs and no removal took, such as those left by an install that stopped part
+way; `kdos update remove <package>` takes each by name. `sudo kpkg remove <port>` removes one package
+alone, without the refusals and without touching the cache.
+
+**The other slot.** Every removal acts on the system that is running. When an update has already
+been written into the other system slot, that slot keeps its own copy of the package and, once the
+update is set for the next boot, of the world set too: run the removal again after restarting into
+it.
 
 ### The data a port carries
 
@@ -219,7 +229,7 @@ Motif have no Wayland backend, so their programs always run on Xwayland, describ
 | Qt 5 and Qt 6 | `QT_QPA_PLATFORM="wayland;xcb"`: the X11 (`xcb`) platform is used only when the Wayland plugin cannot start |
 | Firefox ESR, Thunderbird | `MOZ_ENABLE_WAYLAND=1` |
 | SDL | `SDL_VIDEODRIVER=wayland` |
-| Java (AWT and Swing) | Runs on Xwayland; `_JAVA_AWT_WM_NONREPARENTING=1` tells it there is no reparenting window manager |
+| Java (AWT and Swing) | OpenJDK's AWT is built for X11 alone, so a Java program always runs on Xwayland |
 
 A program with no Wayland path at all, such as Xastir (a Motif program) or a Tk or Swing program,
 runs on *Xwayland*, the X server KWin starts for the session and runs as one of its clients, on the
@@ -697,17 +707,22 @@ video rows name Haruna and then VLC, both on the installation medium, so a video
 and in VLC once Haruna is removed, with nothing else to change. A default outside the base, such as
 Thunderbird or LibreOffice, takes effect once its port is installed. Until then, and after its
 application is removed, a row falls through to another installed application that claims the type.
-No office application is on the base. OpenDocument and Office Open XML files are zip files
-underneath, and `/etc/xdg/mimeapps.list` removes Ark from those types, so until the `office` group
-is installed opening one, from Dolphin or from a GTK application, shows a note that no office
-program is installed and that LibreOffice is in the `office` group, from Discover or with
-`sudo kdos update install office`. It also removes Kate and Okular's text
-viewer from `text/calendar`, which both claim as plain text, so until a calendar program is
-installed an invitation shows the Open With chooser and the Default Applications page names no calendar. A `mailto:`
-link opens a note that no mail program is installed and that Thunderbird is in the `internet`
-group, from Discover or with `sudo kdos update install internet`; until then the Email client row
-of the Default Applications page shows that note's entry, *No Mail Program*. Once the `office` or
-`internet` group is installed, the default on this page opens them.
+
+The base carries no office suite, no mail program and no calendar, and three types behave
+accordingly until you install one:
+
+- **Office documents.** OpenDocument and Office Open XML files are zip files underneath, so
+  `/etc/xdg/mimeapps.list` keeps Ark from claiming them. Opening one, from Dolphin or from a GTK
+  application, shows a note that no office program is installed and that LibreOffice is in the
+  `office` group, installed from Discover or with `sudo kdos update install office`.
+- **Mail links.** A `mailto:` link opens a note that no mail program is installed and that
+  Thunderbird is in the `internet` group (`sudo kdos update install internet`). Until then the
+  Email client row of the Default Applications page shows that note's entry, *No Mail Program*.
+- **Calendar invitations.** The same file keeps Kate and Okular's text viewer, which both claim
+  `text/calendar` as plain text, from opening invitations, so an invitation shows the Open With
+  chooser and the Default Applications page names no calendar.
+
+Once the `office` or `internet` group is installed, the default this table names opens them.
 
 ## Discover
 
@@ -731,10 +746,13 @@ source; each source below reaches the network only when you press a button that 
 An application in a box carries a *Runs in a box* badge on its page, which opens the box's page in
 System Settings. Double-clicking a `.ktar` set or a `.kpack` pack in Dolphin opens it in Discover,
 which installs it offline, and a stick holding a set is offered in a notification when it is
-plugged in. Opening Discover and **Refresh** on the Updates page fetch the newest signed release information, at most
-once an hour, and the Refresh after a check that found no network asks again at once; on the live medium, and on a computer installed with one system slot, it fetches the
-release's signed package index instead, since there is no second slot to update. Nothing else in
-Discover touches the network until an install says so.
+plugged in.
+
+Opening Discover, and **Refresh** on its Updates page, fetch the newest signed release information
+at most once an hour; a Refresh after a check that found no network asks again at once. On the live
+medium, and on a computer installed with one system slot, they fetch the release's signed package
+index instead, since there is no second slot to update. Nothing else in Discover touches the network
+until an install says so.
 
 The update tray in the panel is Discover's: it says when a system update is ready, when one is
 installed and waiting for a restart, and how many known vulnerabilities the update closes, and it
@@ -986,8 +1004,8 @@ has no launcher, because it is a command-line tool, says so and names `kdos app 
 
 A first launch is slow, because a container has to be created or started and its first process
 has to finish setting the box up before anything runs in it. A cold launch, with no container at
-all, has been measured at about 18 seconds; a launch into a box that is already running skips all
-of that. That is why a "Starting app" notification appears while a box comes up.
+all, takes about 18 seconds; a launch into a box that is already running skips all of that. A
+"Starting app" notification shows while a box comes up.
 
 Each application a box carries gets a launcher of its own in `~/.local/share/applications`, with
 its own icon, and KWin knows the box's windows by that launcher's id. So a boxed window shows the
@@ -995,11 +1013,13 @@ application's icon in the task manager, groups with its launcher, can be pinned,
 title-bar colour. Installing or removing an application rewrites the launchers and asks Plasma to
 read them again at once.
 
-It is also why, when you log in, the session runs `kdos-appbox warmup` in the background at
-`nice` 10. The warmup reads your pinned applications from `~/.config/kdos/favorites`, where each
-line is a desktop id optionally followed by a launch code such as `code=WW`, and starts the boxes
-of up to eight of them, one at a time. It takes the first word of a line as the desktop id and
-ignores the code. A second warmup while one is running does nothing.
+To spare you that wait for the applications you use most, the session runs `kdos-appbox warmup` in
+the background at login, at `nice` 10. The warmup reads `~/.config/kdos/favorites`, where each line
+is a desktop id optionally followed by a launch code such as `code=WW`, and starts up to eight
+boxes, one at a time, in the order the list names them (a line may also name a box directly). A
+host application on the list has no box and is skipped, so the list a new account starts with,
+which names the same four applications as the panel, warms nothing until you add a boxed one. This
+list is separate from the panel's pinned applications. A second warmup while one is running does nothing.
 
 To see where a launch spent its time, read `$XDG_RUNTIME_DIR/kdos-appbox.trace`, which gets one
 timestamped line per stage.
@@ -1069,8 +1089,8 @@ running cannot print until it is created again; see
 
 ## Commands that live in boxes
 
-Not all boxed software is an application you click. Sixteen catalogue applications carry a
-program meant to be typed, twenty-five in all: `gmic`, `solve-field`, `cp2k`, `grib_ls`, `gmx`,
+Not all boxed software is an application you click. Fifteen catalogue applications carry a
+program meant to be typed, twenty-four in all: `gmic`, `solve-field`, `cp2k`, `grib_ls`, `gmx`,
 `ghdl`, `rr`, `glxgears` and the rest, listed in the catalogue as `cmd` rows. They are solvers,
 converters, toolchains and tools driven from a prompt, and they get no menu entry: a launcher for
 `gmx` with no arguments would do nothing. To see them all:
@@ -1198,20 +1218,25 @@ kdos-box start | stop | restart | remove <name>
 kdos-box gc                                        # stop boxes past their autostop now (--dry-run to preview)
 ```
 
-`kdos-box list` also shows a box that has a profile and no container yet, with the state
-`not created`, and every container the engine holds, a distrobox you made with `distrobox create`
-included. When the engine cannot be asked, `list` shows what it did get, ends with a line saying
-the list is incomplete, and exits 1. The Boxes settings page does not take that partial list:
-before it has listed the boxes once it shows that line as its error, and after a good listing it
-keeps showing the boxes as they last were, under a banner saying they could not be listed again. A distrobox with no profile is never removed for you: when your session is
-restored at login it is simply started again, with everything installed in it. `kdos-box stop`
-also ends every application running in a box through `distrobox enter` or a distrobox
-application's launcher, and whatever a box's init left behind when it died, and it returns once
-nothing of the box is left holding its storage, so the box starts again at once; plain `podman stop`
-refuses a box with such a session open. A shell opened with `kdos-box enter` is hung up as a
-closed terminal would be, so it ends at once rather than at the end of the grace period, and its
-terminal window closes. `kdos-box enter` sets `KDOS_BOX` to the box's name inside it, which a shell prompt
-can show. The full command set, including `run`, `apps`, `export` and `import`, is in
+**What `kdos-box list` shows.** Besides running and stopped boxes, it lists a box that has a profile
+and no container yet, with the state `not created`, and every container the engine holds, a
+distrobox you made with `distrobox create` included. A distrobox with no profile is never removed
+for you: when your session is restored at login it is simply started again, with everything
+installed in it.
+
+When the container engine cannot be asked, `list` shows what it did get, ends with a line saying the
+list is incomplete, and exits 1. The Boxes settings page does not take that partial list: before it
+has listed the boxes once it shows that line as its error, and after a good listing it keeps showing
+the boxes as they last were, under a banner saying they could not be listed again.
+
+**Stopping and entering.** `kdos-box stop` also ends every application running in the box through
+`distrobox enter` or a distrobox application's launcher, and whatever the box's init left behind
+when it died. It returns once nothing of the box still holds its storage, so the box can start again
+at once; plain `podman stop` refuses a box with such a session open. A shell opened with
+`kdos-box enter` is hung up as a closed terminal would be, so it ends at once and its terminal window
+closes. Inside that shell `KDOS_BOX` holds the box's name, which a shell prompt can show.
+
+The full command set, including `run`, `apps`, `export` and `import`, is in
 [kdos-appbox](../04-programs/kdos-appbox.md#kdos-box).
 
 `kdos-box export <box> <app>` puts one application of a box you made in the Start menu, as
@@ -1270,16 +1295,23 @@ A box's settings live in `~/.config/kdos/boxes/<name>.conf`, its *profile*. `kdo
 Settings, under Security & Privacy → Application Permissions, edits the same file through the same
 command, and shows beside each control what enforces it and why a value cannot be delivered. Most
 keys map onto a container flag or a namespace, and the printed profile shows each of them beside
-the flag that enforces it. An application's box, a store box or a pack box, sees a private runtime
-directory of its own as `/run/user/<uid>`, holding only its tagged Wayland socket, its filtered bus
-and its audio sockets, so `wayland = no` and `audio = no` are enforced there: nothing of the kind is
-put in it. Only a development box made from somebody else's image with `kdos-box create
-base=image:<ref>` shares the session's runtime directory, and there the printed profile adds a `!`
-line under each of the two. `persistence` is enforced on a pack box; on a store box `frozen` is
-only recorded, on a development box every value but `persistent` is, and each of those gets a `!`
-line. `export` is only recorded, `display` is kept in the file unread, and a `!` line appears when
-`devices` is shared and `audio` or `gpu` is `no`, since the device nodes then follow `devices`. See
-[kdos-appbox](../04-programs/kdos-appbox.md#box-profiles) for every key and what enforces it.
+the flag that enforces it.
+
+Not every value can be enforced on every kind of box. Where one cannot, the printed profile adds a
+line starting with `!` under that key:
+
+- **`wayland` and `audio`.** An application's box, a store box or a pack box, sees a private runtime
+  directory of its own as `/run/user/<uid>`, holding only its tagged Wayland socket, its filtered
+  session bus and its audio sockets, so `wayland = no` and `audio = no` are enforced by leaving them
+  out. A development box made from somebody else's image with `kdos-box create base=image:<ref>`
+  shares the session's runtime directory, so there both get a `!` line.
+- **`persistence`.** Enforced on a pack box. On a store box `frozen` is only recorded, and on a
+  development box every value but `persistent` is; each of those gets a `!` line.
+- **`export` and `display`.** `export` is only recorded, and `display` is kept in the file unread.
+- **`devices`.** When `devices` is shared and `audio` or `gpu` is `no`, a `!` line says so, since the
+  device nodes then follow `devices`.
+
+[kdos-appbox](../04-programs/kdos-appbox.md#box-profiles) lists every key and what enforces it.
 
 ### Profile changes and re-creating a box
 

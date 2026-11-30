@@ -2,8 +2,8 @@
 
 SoundTouch changes the [tempo and pitch]{.idx} of an audio stream independently of each other, or
 both together as a playback-rate change, in real time. It installs `libSoundTouch` and
-`soundstretch`, a command that applies the same processing to a WAV file. In KDOS, `tenacity`
-links it for its change-tempo and change-pitch effects.
+`soundstretch`, a command that applies the same processing to a WAV file. In KDOS,
+[tenacity](#port-tenacity) links it for its change-tempo and change-pitch effects.
 
 ## Flags
 

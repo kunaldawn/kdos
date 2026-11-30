@@ -3,9 +3,9 @@
 A KDOS machine swaps first to [zram]{.idx}, a compressed block device held in RAM, and then to any
 [swap]{.idx} partition or swap file listed in [`/etc/fstab`]{.idx}. This page shows where each is set up, how to
 see what is in use, how to resize or turn off zram, and how to add or remove a swap file on an
-installed system. What zram does to zswap and to swap read-ahead, and why, is in the KDOS book's
-[Storage](../../kdos/02-user-guide/administration.md#storage) section; this page does not repeat
-it.
+installed system. It is for anyone whose machine runs short of memory, or who wants to change how
+much swap it has. Why zram turns zswap and swap read-ahead off is explained in the KDOS book's
+[Storage](../../kdos/02-user-guide/administration.md#storage) section.
 
 ## Installation
 

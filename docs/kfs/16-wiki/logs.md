@@ -1,10 +1,14 @@
 # Logs
 
-KDOS's [system log]{.idx} is written by [`syslogd`]{.idx}, from sysklogd, into files under `/var/log`.
-Beside it, a few files under `/run` keep what the system log cannot: what each [service script]{.idx}
-printed at boot, each supervised daemon's recent output, and the boot-time filesystem check. This
-page lists where each kind of message goes, how to read and follow it, how to change the routing,
-and what to read for a given failure. Every command on this page runs on a running KDOS machine.
+When something on a KDOS machine fails, the reason is usually written down in a log. This page is
+for anyone tracking down such a failure: it lists where each kind of message goes, how to read and
+follow it, how to change where messages go, and which file to read for a given failure. Every
+command on this page runs on a running KDOS machine.
+
+KDOS's [system log]{.idx} is written by [`syslogd`]{.idx}, from sysklogd, into files under
+`/var/log`. Beside it, a few files under `/run` keep what the system log cannot: what each
+[service script]{.idx} (one of the `/etc/init.d` scripts that start the system's services) printed
+at boot, each supervised daemon's recent output, and the boot-time filesystem check.
 
 ## Installation
 

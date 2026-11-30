@@ -1,11 +1,12 @@
 # Anatomy of a kpkg install
 
 From `20_selfhost` on, every package of KDOS is built and installed by one command run in the
-chroot, `kpkg install <port>`, about two thousand times over. This chapter follows that command
-once, from start to finish, with a real port: [pv](#port-pv), a small tool that shows the progress
-of data through a pipe. It shows the port's two files, what kpkg decides before it builds anything,
-each of the steps that turn the source into a package, how kpkgadd installs that package, and the
-entry the package database is left with. Every package page in the book stands for these steps.
+chroot, `kpkg install <port>`, once for every port, a few thousand times over. This chapter
+follows that command once, from start to finish, with a real port: [pv](#port-pv), a small tool
+that shows the progress of data through a pipe. It shows the port's two files, what kpkg decides
+before it builds anything, each of the steps that turn the source into a package, how kpkgadd
+installs that package, and the entry the package database is left with. Every package page in the
+book stands for these steps.
 
 ## The port
 
@@ -38,7 +39,7 @@ install pv`, run as root in `/kdos` inside the chroot, with the `41_system` envi
 
 Before the detail, the outline. These are the lines kpkg itself prints for `pv`, each starting
 `==>`, in the order a serial `kpkg install pv` prints them; the build's own output, the configure
-checks and compiler lines, falls between `Building pv-1.12.0-1...` and `Creating package...` and
+checks and compiler lines, falls between `Building pv-1.12.0-2...` and `Creating package...` and
 is left out here:
 
 ```text
@@ -48,24 +49,16 @@ is left out here:
 ==> Preparing...
 ==> Extracting pv-1.12.0.tar.gz with stripping...
 ==> Refreshed 2 config.guess/config.sub from automake (2026-05-17)
-==> Building pv-1.12.0-1...
+==> Building pv-1.12.0-2...
 ==> Creating package...
 ==> Checking the staged tree...
-==> Packaged pv: 0 MB in 0.0 s
+==> Packaged pv: 0 MB in 0.1 s
 ==> Cleaning up...
-==> Package created: /var/cache/kpkg/packages/pv-1.12.0-1.tar.xz
-==> Installing pv-1.12.0-1
-==> Installing usr/bin/pv -> //usr/bin/pv
-==> Installing usr/share/doc/pv/ACKNOWLEDGEMENTS.md -> //usr/share/doc/pv/ACKNOWLEDGEMENTS.md
-==> Installing usr/share/doc/pv/COPYING -> //usr/share/doc/pv/COPYING
-==> Installing usr/share/doc/pv/DEVELOPERS.md -> //usr/share/doc/pv/DEVELOPERS.md
-==> Installing usr/share/doc/pv/INSTALL -> //usr/share/doc/pv/INSTALL
-==> Installing usr/share/doc/pv/NEWS.md -> //usr/share/doc/pv/NEWS.md
-==> Installing usr/share/doc/pv/README.md -> //usr/share/doc/pv/README.md
-==> Installing usr/share/man/man1/pv.1 -> //usr/share/man/man1/pv.1
+==> Package created: /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz
+==> Installing pv-1.12.0-2
 ==> index skipped: man
 ==> Package 'pv' installed successfully
-==> Removing cached package /var/cache/kpkg/packages/pv-1.12.0-1.tar.xz...
+==> Removing cached package /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz...
 ```
 
 All of it goes to the step's log, `build/logs/41_system/<NNNN>_pv.install.log`, in the order it
@@ -164,7 +157,7 @@ copies. `pv`'s tarball carried two older ones.
 
 ### Build
 
-`Building pv-1.12.0-1...` runs `build.sh`. kpkg hands bash a short script of its own, which sets
+`Building pv-1.12.0-2...` runs `build.sh`. kpkg hands bash a short script of its own, which sets
 the recipe's values as shell variables and then sources `build.sh` in a subshell under `set -e`.
 For `pv` that script is:
 
@@ -172,10 +165,10 @@ For `pv` that script is:
 [ -f "$KPKG_CONF" ] && . "$KPKG_CONF" || true
 name='pv'
 version='1.12.0'
-release='1'
+release='2'
 source='https://codeberg.org/ivarch/pv/releases/download/v1.12.0/pv-1.12.0.tar.gz'
 sha256='31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8  pv-1.12.0.tar.gz'
-PKGNAME=pv-1.12.0-1.tar.xz
+PKGNAME=pv-1.12.0-2.tar.xz
 PORT_SRC=/ports/core/cli/pv
 SRC_ROOT=/var/cache/kpkg/work/pv
 SRC=/var/cache/kpkg/work/pv/pv-1.12.0
@@ -195,7 +188,8 @@ variables, not exported ones, so the programs the build runs do not see them.
 `set -u`: a failure in the middle of a pipeline is not caught, and an unset variable is empty. See
 [build.sh](../../kdos/05-developer/writing-ports.md#buildsh).
 
-`pv`'s own `build.sh` is the ordinary three steps of an autotools package. The environment the
+`pv`'s own `build.sh` is the ordinary three steps of an autotools package, configure, make and
+make install, and one line that installs the licence. The environment the
 phase loaded supplies the compiler (`CC=gcc`), the release flags in `CFLAGS` and `LDFLAGS`, and the
 job count in `MAKEFLAGS`, so none of them appears in the recipe.
 
@@ -222,6 +216,10 @@ job count in `MAKEFLAGS`, so none of them appears in the recipe.
 :   Install into the staging directory rather than into the live root. Nothing a build does touches
     the root itself; the files reach it only when kpkgadd installs the package.
 
+`install -Dm644 docs/COPYING "$PKG/usr/share/licenses/$name/COPYING"`
+:   Put the licence text where every package's licence goes. kpkg copies licence files only from
+    the top of the source tree, and `pv` keeps its `COPYING` under `docs/`.
+
 ### Package
 
 `Creating package...` turns the staging directory into a package. For every port, kpkg first does
@@ -234,7 +232,8 @@ the same tidying, so that no recipe has to:
   target or an index over every package's files, which kpkgadd rebuilds from what is installed.
 - It copies the licence files from the top of the source tree (`LICENSE`, `COPYING`, `NOTICE` and
   the like) into `usr/share/licenses/<name>/`. `pv` keeps its `COPYING` under `docs/`, not at the
-  top, so it gets no such directory; its own `make install` puts the file in `usr/share/doc/pv/`.
+  top, so kpkg finds none there; the last line of `pv`'s `build.sh` installs it into
+  `usr/share/licenses/pv/` itself, and `make install` puts a second copy in `usr/share/doc/pv/`.
   A recipe with no source whose licence names MIT is KDOS's own, and its package gets
   `usr/share/licenses/<name>/LICENSE` as a link to KDOS's text, `../kdos/LICENSE`.
 - It removes HTML and PDF manuals and every non-English message catalogue, handbook and manual page;
@@ -255,7 +254,7 @@ same bytes on any machine:
 tar --sort=name --format=gnu --numeric-owner --owner=0 --group=0 \
     --mtime=@$SOURCE_DATE_EPOCH \
     --use-compress-program='xz -0 -T0 --block-size=8MiB --no-adjust' \
-    -cf /var/cache/kpkg/packages/pv-1.12.0-1.tar.xz.part -C /var/cache/kpkg/work/pv/pkg .
+    -cf /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz.part -C /var/cache/kpkg/work/pv/pkg .
 ```
 
 `--sort=name` fixes the order of the entries, which a directory listing does not. `--owner=0`,
@@ -269,7 +268,7 @@ is written to a `.part` file and renamed only when tar succeeds, so a package un
 is always complete. See
 [Reproducible packages](../../kdos/03-architecture/packaging.md#reproducible-packages).
 
-`Packaged pv: 0 MB in 0.0 s` reports the staged size and the time the roll took; `pv` stages less
+`Packaged pv: 0 MB in 0.1 s` reports the staged size and the time the roll took; `pv` stages less
 than a megabyte. `Cleaning up...` removes `/var/cache/kpkg/work/pv` again.
 
 ## Adopting: kpkgadd
@@ -279,16 +278,20 @@ kpkg hands the package to kpkgadd, the part of kpkg that installs a built packag
 1. Checks the package's signature when a `.sig` file lies beside it. A locally built package has
    none, which is allowed; a signature that does not verify stops the install.
 2. Reads the name, version and release back from the file name, and prints
-   `Installing pv-1.12.0-1`, or `Upgrading` with both versions when an older `pv` is installed.
+   `Installing pv-1.12.0-2`, or `Upgrading pv (<old> => <new>)` with both versions when an older `pv` is installed.
 3. Unpacks the package into a staging directory under `/var/tmp`, on the root's own filesystem so
    that placing a file is a rename, with `tar -xp`, so that every mode, setuid and setgid bits
-   included, comes out as packed.
+   included, comes out as packed. xz decodes with one thread, which keeps a large package
+   installable on a machine with little memory.
 4. Takes the package database's lock, `/var/lib/kpkg/db/.lock`, and checks every path in the
    package against every other package's: a path another package owns is refused, with
    `File conflict detected`, unless the recipe names that package in `replaces =`. See
    [Who owns a file](../../kdos/03-architecture/packaging.md#who-owns-a-file).
-5. Places every file, printing one `Installing <path> -> <destination>` line each, and on an upgrade
-   removes the files the old version had and the new one does not.
+5. Places every file by renaming it into the root, without a line per file. When the version and
+   release going in are the ones already installed, as in a forced reinstall, a file whose size,
+   mode, owner and bytes already match is left where it is, so programs that have it open keep a
+   live file, and the install says `Keeping <n> unchanged files in place`. On an upgrade it removes
+   the files the old version had and the new one does not.
 6. Writes the database entry, the package file's hash, and after any `.POSTINSTALL` hook has run,
    the record of each placed file's hash and mode and the record of what the files need at run
    time.
@@ -312,7 +315,7 @@ cat /var/lib/kpkg/db/pv
 ```
 
 ```text
-1.12.0 1
+1.12.0 2
 ./
 ./usr/
 ./usr/bin/
@@ -326,6 +329,9 @@ cat /var/lib/kpkg/db/pv
 ./usr/share/doc/pv/INSTALL
 ./usr/share/doc/pv/NEWS.md
 ./usr/share/doc/pv/README.md
+./usr/share/licenses/
+./usr/share/licenses/pv/
+./usr/share/licenses/pv/COPYING
 ./usr/share/man/
 ./usr/share/man/man1/
 ./usr/share/man/man1/pv.1
@@ -333,7 +339,7 @@ cat /var/lib/kpkg/db/pv
 
 The first line is the installed version and release; every line after it is a path the package
 contains, directories with a trailing `/`. This is the file kpkg reads to know that `pv` is
-installed and what it owns, and `kpkg info pv` counts its sixteen paths as `Files: 16`.
+installed and what it owns, and `kpkg info pv` counts its nineteen paths as `Files: 19`.
 
 The chroot's `kpkg.conf` says `FACETS=all`, so the manifest lists every file the package holds,
 the manual under `usr/share/doc/pv/` among them, and there is no `.facets/pv`. The image's says
@@ -349,17 +355,17 @@ c9ecd94f5c0b0689776babee0ec2748093d983be77f2ff0d9d1dfe39728ea146 0755 ./usr/bin/
 e3389c24af07398e6a79a3f210743abf4dc74fc21d72340be9b7b947ecab3529 0644 ./usr/share/man/man1/pv.1
 ```
 
-(three of its eight lines). `/var/lib/kpkg/db/.recipe/pv` holds the recipe hash the package was
+(three of its nine lines). `/var/lib/kpkg/db/.recipe/pv` holds the recipe hash the package was
 built from, the value the next build compares the port against:
 
 ```text
-621123df9c942d44aa50a89dc543033a5d8f4aa21d023f5fc035d69e299eb903
+fc98806476427af57451f6bd6e6bb2f7bdcd5fff710b9a3b0691e3219ca3d50a
 ```
 
-`/var/lib/kpkg/db/.pkgsha/pv` the SHA-256 of the package file itself, which the package store
-keys every port that depends on `pv` with, and `/var/lib/kpkg/db/.needs/pv` what the package's
-files need at run time, found in them rather than declared: `pv` is one program, and it links
-the C library and ncurses:
+`/var/lib/kpkg/db/.pkgsha/pv` holds the SHA-256 of the package file itself, which goes into the
+package-store key of every port that depends on `pv`. `/var/lib/kpkg/db/.needs/pv` holds what the
+package's files need at run time, found in the files rather than declared: `pv` is one program,
+and it links the C library and ncurses:
 
 ```text
 so libc.so

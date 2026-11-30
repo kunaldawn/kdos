@@ -18,14 +18,16 @@ player can write new ones in the game's own editor.
 
 The word lists are not in this package. Kanagram reads the shared ones that
 [kdeedu-data](#port-kdeedu-data) installs under `/usr/share/apps/kvtml/<language>`, and starts
-with no vocabulary without it, so that port is in `depends` for run time. More lists come
-through [knewstuff](#port-knewstuff) when the player asks for them.
+with no vocabulary without it, so that port is in `depends` for run time. The vocabulary settings
+page's button for downloading more lists is [knewstuff](#port-knewstuff)'s, which hides itself on KDOS, where
+KNewStuff is switched off (`[KDE Action Restrictions][$i] ghns=false` in
+`/usr/share/kdos/xdg/kdeglobals`); the lists kdeedu-data installs are the ones the game offers.
 
 The game screen is QML that imports `QtMultimedia` for its sounds; CMake does not check for it,
 so [qt6-qtmultimedia](#port-qt6-qtmultimedia) is named in `depends`.
 
 Upstream's `CMakeLists.txt` sets `CMAKE_CXX_FLAGS_RELEASE` to `-Wall -Wno-switch -O2`, replacing
-ECM's `-O3 -DNDEBUG` for the Release build. The tree's `CXXFLAGS` still come first, so Kanagram
+CMake's default `-O3 -DNDEBUG` for the Release build. The tree's `CXXFLAGS` still come first, so Kanagram
 builds at `-O2` with `assert()` compiled in. A plain `set()` in the project overrides a cache
 value given with `-D`, so no flag changes this.
 

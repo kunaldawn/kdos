@@ -13,13 +13,19 @@ the KDOS firewall refuses by design.
 The port is KDOS's own code with no upstream source. It builds three things with one CMake
 project against KF6 KCMUtils: the KCM plugin `kcm_kdos_firewall`, whose page is QML in `ui/`; the
 C program `/usr/libexec/kdos/kdos-fwask`, compiled with `libkbase` from `src/libs` and linked to
-basu only; and that program's autostart entry. `kdos-fwask` asks kdos-powerd every ten seconds
-how many packets each closed service's counter has turned away
-(`ListFirewallKnocks`). When a count rose for KDE Connect, krdp, krfb or kiwix-serve, the
-program behind it is running as the session's user, and that user has not been asked about it
-on the current NetworkManager connection, it posts one notification offering Allow and Not on
-This Network. The answers are kept in `$XDG_STATE_HOME/kdos/fwask`, one line per network and
-service. Both follow the daemon's `FirewallServicesChanged` signal: the page reloads its list
+basu only; and that program's autostart entry.
+
+`kdos-fwask` asks kdos-powerd every ten seconds how many packets each closed service's counter
+has turned away (`ListFirewallKnocks`). It posts one notification offering Allow and Not on This
+Network when all three hold:
+
+- a count rose for KDE Connect, krdp, krfb or kiwix-serve;
+- the program behind it is running as the session's user;
+- that user has not been asked about it on the current NetworkManager connection.
+
+The answers are kept in `$XDG_STATE_HOME/kdos/fwask`, one line per network and service.
+
+Both the page and `kdos-fwask` follow the daemon's `FirewallServicesChanged` signal: the page reloads its list
 when it holds no unapplied change, and `kdos-fwask` asks for the list again and withdraws a
 prompt whose service was opened elsewhere while it was up, remembering that as its answer.
 

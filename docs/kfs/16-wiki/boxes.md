@@ -1,40 +1,51 @@
 # Boxes
 
-A [box]{.idx} is the rootless Podman container one graphical application, or one working
-environment, runs in. The applications KDOS does not compile, the ones the catalogue lists, each
-run in a box of their own named after them, and look native: a [launcher]{.idx} in the menu, a command on
-the `PATH`, files opening in them. This page covers installing and removing a catalogue
-application, launching it, managing its box, changing what a box may share with the host, taking
-and restoring snapshots, and making a box of your own to work in. Carrying applications to another
-machine is [Packs](packs.md); Podman and distrobox used directly are [Containers](containers.md).
+This page is for anyone who installs applications from the KDOS catalogue or wants a separate
+working environment on their machine.
+
+A [box]{.idx} is a rootless Podman container (one your own account runs, with no root daemon)
+that one graphical application, or one working environment, runs in. Applications KDOS does not
+compile itself are listed in a catalogue, and each one runs in a box of its own, named after it. A boxed application still looks native: it has a
+[launcher]{.idx} in the menu, a command on the `PATH`, and files open in it.
+
+This page covers installing and removing a catalogue application, launching it, managing its box,
+changing what a box may share with the host, taking and restoring snapshots, and making a box of
+your own to work in. Carrying applications to another machine is [Packs](packs.md); using Podman
+and distrobox directly is [Containers](containers.md).
 
 ## Installation
 
 - [kdos-appbox](#port-kdos-appbox) installs `/usr/local/bin/kdos-appbox` and, as links to it,
   `kdos-box` and `xdg-open`, and the catalogue, [`/usr/share/kdos/appstore/catalogue`]{.idx}. It depends
   on [podman](#port-podman), [distrobox](#port-distrobox),
-  [shared-mime-info](#port-shared-mime-info) and [xdg-utils](#port-xdg-utils).
+  [xdg-dbus-proxy](#port-xdg-dbus-proxy), [kdos-boxsock](#port-kdos-boxsock),
+  [kdos-boxinit](#port-kdos-boxinit), [shared-mime-info](#port-shared-mime-info) and
+  [xdg-utils](#port-xdg-utils).
 - `kdos app`, the everyday command, is in [kdos-tools](#port-kdos-tools); every verb of it that
   builds, removes, exports or imports runs `kdos-appbox`.
-- [kdos-boxinit](#port-kdos-boxinit) is process 1 inside a box made from packs, and
-  [kdos-boxsock](#port-kdos-boxsock) holds each box's own tagged Wayland socket.
+- [kdos-boxinit](#port-kdos-boxinit) is process 1 (the init) inside a box made from packs, and
+  [kdos-boxsock](#port-kdos-boxsock) holds each box's own Wayland socket, tagged so that KWin
+  knows which box a window comes from.
 - [kdos-packd](#port-kdos-packd), the service `packd`, mounts and composes the packs a pack box is
   made of; see [Packs](packs.md).
-- The session wrapper starts the boxes behind your pinned launchers at login, from
-  `/usr/local/lib/kdos/session-common.sh`, and the user service `timers` stops, every ten minutes,
-  any box that has run past its profile's `autostop` time with no window open.
+- At login, the session wrapper (`/usr/local/lib/kdos/session-common.sh`) starts the boxes
+  behind your favourite launchers in advance, so their first launch is fast. Every ten minutes the
+  user service `timers` stops any box that has run past its profile's `autostop` time with no
+  window open.
 - [kcm-kdos-boxes](#port-kcm-kdos-boxes) is the **Boxes** page of System Settings, and
   [kdos-discover](#port-kdos-discover) lists and installs boxed applications in Discover.
 
-The image carries the catalogue and no application: each one is built on the machine that asks for
-it, which needs the network. Boxes need no service of their own.
+The KDOS image carries the catalogue but no boxed application: each one is built on the machine
+that asks for it, which needs the network. A box built from a container image needs no system
+service; a box made from packs needs `packd`.
 
 ## Configuration
 
 ### The catalogue
 
-`/usr/share/kdos/appstore/catalogue` lists every application KDOS knows how to build, as a row
-naming its parent row and the Debian packages it adds. `kdos app`, Discover's KDOS backend and the
+`/usr/share/kdos/appstore/catalogue` lists every application KDOS knows how to build. Each
+application is a row that names its parent row (the runtime it is built on) and the Debian
+packages it adds. `kdos app`, Discover's KDOS backend and the
 installer all read this one file. Its `snapshot` line pins the Debian archive date the packages
 come from:
 
@@ -52,11 +63,17 @@ The format of every line kind is in
 
 ### Box profiles
 
-A box's settings are `~/.config/kdos/boxes/<name>.conf`, flat `key = value` lines. None is shipped:
-`kdos-box create` and `kdos-box profile <name> key=value` write one with every key spelled out,
-and a box with no file behaves as one with the defaults. The keys say what the box shares with the
-host (`home`, `network`, `ipc`, `devices`, `processes`), what it may use (`gpu`, `render`,
-`memory`, `cpus`, `pids`, `grant`) and how it is presented (`accent`, `autostop`). Every key, its
+A box's settings, its *profile*, are in `~/.config/kdos/boxes/<name>.conf`, as flat
+`key = value` lines. KDOS ships none: `kdos-box create` and `kdos-box profile <name> key=value`
+write one with every key spelled out, and a box with no file behaves as one with the defaults.
+The main keys say:
+
+- what the box shares with the host: `home`, `network`, `ipc`, `devices`, `processes`;
+- what it may reach: `wayland`, `x11`, `audio`, `gpu`, `render`, `grant`;
+- what it may use: `memory`, `cpus`, `pids`;
+- how it runs and is presented: `persistence`, `init`, `export`, `accent`, `autostop`.
+
+Every key, its
 default and what enforces it are in
 [Box profiles](../../kdos/04-programs/kdos-appbox.md#box-profiles) and
 [the box profile file](../../kdos/06-reference/configuration.md#configkdosboxesnameconf).
@@ -64,22 +81,31 @@ KWin reads the same file for the box's `grant` line.
 
 ### What the session starts
 
-The session wrapper's `kdos_session_boxes`, in `fs/usr/local/lib/kdos/session-common.sh`, starts
-the warmup in the background, once at every login:
+The session wrapper's `kdos_session_boxes` function, in `/usr/local/lib/kdos/session-common.sh`,
+starts the *warmup* (pre-starting your favourite boxes) in the background, once at every login:
 
 <!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=149-152 pin=c05799d7b245 -->
 
-The idle sweep is a row of the per-user timers, run under the user service `timers` from the
-user's first login to the last, from `fs/etc/kdos/user-services/timers.d/40-box-gc.timer`:
+The idle sweep is a row of the per-user timers, `/etc/kdos/user-services/timers.d/40-box-gc.timer`,
+run by the user service `timers` from your first login to your last logout:
 
 <!-- kfs:include fs/etc/kdos/user-services/timers.d/40-box-gc.timer -->
 
-At the end of each Plasma session, `plasma-workspace/shutdown/kdos-boxes.sh` runs the same sweep
-once more with `--session-end`, and every container of the user's stops at the user's last
-logout, with the user's services.
+At the end of each Plasma session, Plasma runs the scripts under
+`/usr/share/kdos/xdg/plasma-workspace/shutdown/` in name order. Two of them concern boxes, and
+run in this order:
+
+1. `kdos-boxes.sh` records the running boxes and the boxed applications that were open, before the
+   sweep below stops any box, so that when Plasma is set to restore the previous session, the next
+   login starts them again.
+2. `kdos.sh` runs the sweep once more as `kdos-box gc --session-end`, stopping every box past its
+   `autostop` time.
+
+Every container of yours stops at your last logout, together with your user services, unless
+your account lingers (`loginctl enable-linger`).
 
 The warmup starts up to eight boxes, the ones behind the entries of
-`~/.config/kdos/favorites`, in order. Its skeleton, `fs/etc/skel/.config/kdos/favorites`, describes
+`~/.config/kdos/favorites`, in the order listed. Its skeleton, `fs/etc/skel/.config/kdos/favorites`, describes
 the format:
 
 <!-- kfs:include fs/etc/skel/.config/kdos/favorites lines=11-20 pin=7470f264d707 -->
@@ -114,27 +140,28 @@ compiles, some with the same ids, are a separate list, `kdos update groups`; see
 
 `kdos app list --all` prints a table of id, category, state, estimated size and tagline, one row
 per application and data pack. `kdos app info app.hugin` names the runtime row the application is
-`built on` (`rt-gtk`). On a fresh machine `kdos app list` answers
+`built on` (here `rt-gtk`, the GTK runtime). On a fresh machine `kdos app list` answers
 ``nothing installed — `kdos app list --all` ``.
 
 ### Installing an application
 
-1. Preview what would be built. It prints the `Containerfile` of each image in the stack, under
-   `--- kdos/base`, `--- kdos/rt-gtk` and `--- kdos/app.hugin`, and builds nothing:
+1. Preview what would be built. This prints the `Containerfile` (the image recipe) of each image
+   in the stack, under `--- kdos/base`, `--- kdos/rt-gtk` and `--- kdos/app.hugin`, and builds
+   nothing:
 
    ```bash
    kdos app install app.hugin --dry-run
    ```
 
-   With the catalogue's `snapshot = auto`, the date is read by running `debian:trixie-slim`, which
-   pulls that image first when it is not in your image store. When that run fails (no network, or
-   podman cannot start a container) or the image's sources file carries no snapshot line, the dry
-   run and the install both warn
+   With the catalogue's `snapshot = auto`, the Debian archive date is read by running
+   `debian:trixie-slim`, which is pulled first when it is not in your image store. When that run
+   fails (no network, or podman cannot start a container), or the image's sources file carries no
+   snapshot line, the dry run and the install both warn
    `could not read the snapshot date out of debian:trixie-slim — building against the live archive,
    which is not reproducible` and build unpinned.
 
-2. Install it, by id or by group. It builds a stack of images on this machine, one per catalogue
-   row, `kdos/base`, then the runtime, then the application; an image already built is skipped:
+2. Install it, by id or by group. This builds a stack of images on this machine, one per catalogue
+   row: `kdos/base`, then the runtime, then the application. An image already built is skipped:
 
    ```bash
    kdos app install app.hugin
@@ -143,17 +170,17 @@ per application and data pack. `kdos app info app.hugin` names the runtime row t
 3. Read the result. Progress is one line per step (`==> building kdos/app.hugin`); the exit status
    is the number of applications that failed.
 
-The step after the images creates the box with `kdos-box create <id> base=image:kdos/<id>`. The
-image is already in your image store, so the create uses it without asking a registry, and the
-install then writes the application's launchers. When the create fails, the install prints
-`<id>: the image built and the box did not`, no launcher is made, and the images stay built.
-Running `kdos app install <id>` again skips those images and tries the box again;
-`kdos-box remove <id>` deletes the profile the failed create left. See
+Once the images are built, the install creates the box with
+`kdos-box create <id> base=image:kdos/<id>`, using the image already in your store without asking
+a registry, and then writes the application's launchers.
+
+If creating the box fails, the install prints `<id>: the image built and the box did not`, makes
+no launcher, and keeps the images. Running `kdos app install <id>` again skips those images and
+tries the box again; `kdos-box remove <id>` deletes the profile the failed attempt left. See
 [install and uninstall](../../kdos/04-programs/kdos-appbox.md#install-and-uninstall).
 
-`kdos app export` packs only built images, so the pack route can take over from a built image as
-well: export the application to a set and import the set, as [Packs](packs.md) shows, and the
-import creates a box on the packs.
+An installed application can also be turned into packs: `kdos app export` packs built images
+into a set, and importing that set, as [Packs](packs.md) shows, creates a box on the packs.
 
 ### Launching
 
@@ -166,7 +193,8 @@ kdos-appbox run hugin shots.pto        # the launch path itself
 kdos-appbox open report.pdf            # whatever handles the file, boxed or native
 ```
 
-A launch starts the box if it is stopped, and composes a pack box's root first.
+A launch starts the box if it is stopped; for a pack box it first assembles the box's root
+filesystem from its packs.
 
 ### Managing boxes
 
@@ -179,58 +207,75 @@ kdos-box start app.hugin
 kdos-box remove app.hugin              # the profile and ~/.local/share/kdos/boxes/<name> stay
 ```
 
-`kdos-box list` prints one row per box under `BOX BASE STATE PERSIST DISK ACCENT`; a box whose
-profile exists and whose container does not is `not created`, and a box with no accent shows
-`none`. `kdos-box stop` does not use `podman stop`, which in a box that shares the host's process
-table and has no cgroup of its own, as every store box does, signals the box's init and its
-descendants and leaves its applications running: it signals the applications the box's launches
-started, every launch still waiting for the box, and the box's init itself, and an application
-that ignores SIGTERM is killed after ten seconds. The box's exec shells (a `kdos-box enter`, a
-`distrobox enter`) are hung up first, so they end at once rather than at the end of the grace
-period, and whatever a dead init left under the container's main conmon is ended too. The stop
-returns once nothing of the box holds its storage, so the box starts again at once. See
+`kdos-box list` prints one row per box under `BOX BASE STATE PERSIST DISK ACCENT`. A box whose
+profile exists but whose container does not is shown as `not created`; a box with no accent shows
+`none`.
+
+#### Stopping a box
+
+`kdos-box stop` does not use `podman stop`. A store box shares the host's process table and has
+no control group of its own, so `podman stop` would signal only the box's init and leave its
+applications running. `kdos-box stop` instead:
+
+1. hangs up the box's shells (a `kdos-box enter` or `distrobox enter`), so they end at once;
+2. sends SIGTERM to the applications the box's launches started, to every launch still waiting
+   for the box, and to the box's init;
+3. sends SIGKILL to anything still running after ten seconds, including whatever a dead init left
+   behind.
+
+It returns once nothing of the box holds its storage, so the box can be started again at once. See
 [kdos-box](../../kdos/04-programs/kdos-appbox.md#kdos-box).
 
-`remove` runs `podman rm` without `-f`, which refuses a running box. On success it prints
-`<name> removed — its profile is kept in ~/.config/kdos/boxes/<name>.conf`, followed by
-`and its writable layer, snapshots and home in ~/.local/share/kdos/boxes/<name>` when that
-directory exists, and exits 0. A store box has no such directory: its writes were inside its
-container and go with it. When podman refuses, one line is printed,
-`<name> was not removed: <podman's reason>`, with any container id in podman's reason replaced by
-the box's name, which without `--force` goes on to say that a running box needs `kdos-box stop`
-first, and `kdos-box remove` exits with podman's status;
-the box and its stack are left as they were. Stop the box first with `kdos-box stop`, then remove
-it. `--force` (`kdos-box remove app.hugin --force`) runs `kdos-box stop`'s sequence first and adds
-`-f` to `podman rm`, so a running box goes with it. `--purge` deletes the profile too, and runs
-`podman rmi` on an `image:` base no other box's profile names, saying whether the image was
-released or why it was kept. A
-profile a remove kept carries that remove's mark, and a later remove that finds no container keeps
-it and answers ``<name> has no container; its profile is kept in …; `kdos-box remove <name>
---purge` deletes it``, exit 0. A box with no container and an unmarked profile, such as one whose
-`create` failed, has its profile deleted
-and any composed stack released, answers `<name> had no container — its profile is removed` and
-exits 0; a name with neither a container nor a profile answers `there is no box named <name>`
-and exits 1, after releasing any composed stack the same way.
+#### Removing a box
 
-`kdos-box enter` with no command, typed at a shell in a terminal, opens a new Konsole window in the
-box's accent profile; run as a terminal's own program (`konsole -e kdos-box enter <box>`) it runs in
-that terminal and titles its tab `<box> — KDOS box`; with `KDOS_BOX_NOTERM` set to anything it runs
-in the current terminal. The window opens at once. Until the box's init has finished this start,
-the shell that runs in place waits up to 120 seconds (`KDOS_BOX_SETUP_WAIT=<seconds>` changes it),
-silently for the first 3; a restart of a box set up before, after a reboot too, is ready well
-within them, in about half a second. A box still not ready then prints one line: `kdos-box:
-setting up <box> for its first use; this can take a minute` when its log holds no
-`container_setup_done` from any start, `kdos-box: waiting for <box> to start` when it does
-(`/.containersetupdone` in the box answers only for a log podman cannot read back). A wait
-that runs out names `podman logs <box>` and, in the box's own window, waits for Enter before the
-window closes, and a
-`kdos-box stop <box>` meanwhile ends it with `kdos-box: <box> was stopped before it was ready` and
-exit status 1. When the wait ran in the box's own window, the `kdos-box enter` that opened it
-prints the same line in the shell you typed it in and exits 1 once the window closes. The box is
-ready when its log since the end of its previous run holds `container_setup_done`, so an earlier
-run's marker does not count; how the check bounds the start is in
+`kdos-box remove <name>` runs `podman rm` without `-f`, so it refuses a running box: stop the box
+first. What it prints tells you what happened:
+
+| Situation | Output | Exit status |
+|---|---|---|
+| Removed | `<name> removed — its profile is kept in ~/.config/kdos/boxes/<name>.conf`, then `and its writable layer, snapshots and home in ~/.local/share/kdos/boxes/<name>` when that directory exists | 0 |
+| Podman refused, such as a running box | `<name> was not removed: <podman's reason>`, with any container id replaced by the box's name, and, without `--force`, a reminder that a running box needs `kdos-box stop` first; nothing is changed | podman's |
+| No container, profile kept by an earlier remove | ``<name> has no container; its profile is kept in …; `kdos-box remove <name> --purge` deletes it`` | 0 |
+| No container, profile never kept (such as after a failed `create`) | `<name> had no container — its profile is removed` | 0 |
+| No container and no profile | `there is no box named <name>` | 1 |
+
+Only a pack box has a directory under `~/.local/share/kdos/boxes/`; a store box's writes were
+inside its container and go with it. Once the container is gone, a remove also deletes the menu
+entries `kdos-box export` made for the box and releases any packs composed for it.
+
+Two options change what it does:
+
+- `--force` (`kdos-box remove app.hugin --force`) runs the stop sequence first and adds `-f` to
+  `podman rm`, so a running box is removed too.
+- `--purge` deletes the profile as well, and runs `podman rmi` on an `image:` base that no other
+  box's profile names, saying whether the image was released or why it was kept.
+
+#### Entering a box
+
+How `kdos-box enter <box>` with no command behaves depends on where you run it:
+
+- typed at a shell in a terminal, it opens a new Konsole window in the box's accent colours;
+- run as a terminal's own program (`konsole -e kdos-box enter <box>`), it runs in that terminal
+  and titles its tab `<box> — KDOS box`;
+- with `KDOS_BOX_NOTERM` set to anything, it runs in the current terminal.
+
+The window opens at once, and the shell in it waits for the box to finish starting, for up to 120
+seconds (`KDOS_BOX_SETUP_WAIT=<seconds>` changes this). A box that was set up before, including
+after a reboot, is ready in about half a second. If the box is still not ready after 3 seconds,
+one line says why:
+
+- `kdos-box: setting up <box> for its first use; this can take a minute` for a box starting for
+  the first time;
+- `kdos-box: waiting for <box> to start` for one that has started before.
+
+If the wait runs out, the message names `podman logs <box>`, and the box's own window waits for
+Enter before it closes. A `kdos-box stop <box>` during the wait ends it with
+`kdos-box: <box> was stopped before it was ready` and exit status 1; the `kdos-box enter` you
+typed prints the same line and exits 1 once the window closes. The box counts as ready when its
+log since its last start holds `container_setup_done`; the details are in
 [the launch path](../../kdos/04-programs/kdos-appbox.md#the-launch-path), step 8.
-Inside, `KDOS_BOX` holds the box's name.
+
+Inside a box, the variable `KDOS_BOX` holds the box's name.
 
 ### Changing what a box may share
 
@@ -275,30 +320,47 @@ See [Box profiles](../../kdos/04-programs/kdos-appbox.md#box-profiles) and
 
 ### Granting a box more of the desktop
 
-A box's clients reach KWin through a socket tagged with the box's security context, and KWin
-refuses them the window list, input injection, screen capture, clipboard managers, layer-shell
-surfaces, output management and power, and the Plasma shell surface unless the profile grants
-them by name:
+A box's programs reach KWin, the compositor, through a socket tagged with the box's security
+context. KWin refuses them anything that would let them watch or control the rest of the desktop
+(the window list, typing into other windows, screen capture, clipboard managers, panels and
+overlays, screen configuration and power, and the Plasma shell surface) unless the profile grants
+it by name:
 
 ```bash
 kdos-box profile app.hugin grant=screencast
 ```
 
-The names are `window-list`, `fake-input`, `screencast`, `data-control`, `layer-shell`,
-`output-management`, `dpms` and `plasma-shell`; `input-method` is accepted and opens nothing,
-because KWin keeps the input-method globals for the input method it starts. KWin reads a box's
-profile once per client, so the box's next client sees the change, and a running one keeps what
-it bound. A screen capture through the portal needs no grant: the portal asks the person. See
+| Grant | What the box may then do |
+|---|---|
+| `window-list` | List and act on every window |
+| `fake-input` | Type and click into other windows |
+| `screencast` | Record the screen without asking |
+| `data-control` | Read and set the clipboard at any time |
+| `layer-shell` | Draw panels and overlays |
+| `output-management` | Change the screens' modes and layout |
+| `dpms` | Switch the screens off and on |
+| `plasma-shell` | Place its windows as the Plasma shell does |
+| `input-method` | Accepted, but opens nothing: KWin keeps the input-method interfaces for the input method it starts |
+| `secrets` | Reach the password store (`org.freedesktop.secrets`) on the box's bus |
+
+Several grants are separated by commas or spaces. KWin reads a box's profile once per program
+that connects, so a change reaches the box's next program, and one already running keeps what it
+had. `secrets` is enforced by the box's D-Bus proxy instead, which reads it when it starts, at
+the box's first launch, so a change to it reaches the box after its next stop and start. A screen
+capture through the desktop portal needs no grant: the portal asks you. See
 [Granting a box past the allowlist](../../kdos/03-architecture/security-model.md#granting-a-box-past-the-allowlist).
 
 ### Snapshots, clones and rollback
 
-These work on a pack box's writable layer, under `~/.local/share/kdos/boxes/<name>/`; the example
-is a box imported from a set, which is named after its pack. A box built from a container image,
-such as a store box, keeps its writes inside the engine's store, where they do not reach: on it,
-`snapshot` refuses, and `clone` makes the new box on the same image without copying any work. A
-pack box on the live medium keeps its writes on a temporary filesystem instead, and `snapshot`
-refuses there too.
+Snapshots let you save a box's state before a risky change and go back to it. They work on a
+pack box's writable layer, under `~/.local/share/kdos/boxes/<name>/`; the example below is a box
+imported from a set, which is named after its pack.
+
+- A box built from a container image, such as a store box, keeps its writes inside Podman's own
+  store, which snapshots cannot reach: `snapshot` refuses, and `clone` makes the new box on the
+  same image without copying any work.
+- A pack box on the live medium keeps its writes on a temporary filesystem, and `snapshot`
+  refuses there too.
 
 ```bash
 kdos-box snapshot app.scribus before-plugin    # a full copy of the writable layer, tagged
@@ -308,11 +370,13 @@ kdos-box rollback app.scribus before-plugin    # refused while the box runs
 kdos-box clone app.scribus scribus-test        # a new box on the same base, the work copied
 ```
 
-A snapshot costs as much disk as the box has written. Without a tag it is named by the UTC time.
+A snapshot takes as much disk space as the box has written. Without a tag it is named by the UTC
+time.
 
 ### A box of your own
 
-A box made from a container image is a working environment, not tied to an application:
+A box made from a container image can be a general working environment, not tied to one
+application, for example a different distribution to build or test software in:
 
 1. Create it. An `image:` base not yet in your image store is pulled from a registry over the
    network, with a line saying the content is unsigned; one already stored is used as it is:
@@ -338,27 +402,34 @@ A box made from a container image is a working environment, not tied to an appli
    kdos-box export scratch <desktop-id>
    ```
 
-   `kdos-box apps` lists the desktop ids in the box's `/usr/share/applications`, and prints
-   nothing for an image, such as Alpine's, that has none. `export` starts the box and reads the
-   entry's `Exec`, `Name`, `Icon` and `StartupWMClass`, so an id that is not itself a program,
-   such as `org.gnome.TextEditor`, runs the program its entry names; a word that names no entry
-   is taken as the command itself, refused when the box has no such command, and exported as a
-   terminal launcher with the terminal's icon. It writes
-   `~/.local/share/applications/<desktop-id>.scratch.desktop`, whose command is
-   `kdos-box run scratch` followed by the entry's command, and a shim
-   `~/.local/bin/<command>@scratch`, named after the program in that command, which splits its
-   own name at the last `@` and runs what `kdos-box run scratch <command>` runs, with its own
-   arguments appended. `kdos-box unexport scratch <desktop-id>` removes both.
+   `kdos-box apps` lists the desktop ids (the names of the menu entries) in the box's
+   `/usr/share/applications`. It prints nothing for an image, such as Alpine's, that has none.
 
-A box on a pack base (`base=pack:<id>`) needs no network, and its pack was verified when it was
-installed. `base=box:<name>` makes a box on the other box's own base, read from its profile and
-saved in the new one, with an empty writable layer; `kdos-box clone` copies the other box's work
-as well.
+   `export` starts the box and reads the entry's `Exec`, `Name`, `Icon` and `StartupWMClass`, so
+   an id that is not itself a program name, such as `org.gnome.TextEditor`, runs the program its
+   entry names. A word that names no entry is taken as a command: it is refused when the box has
+   no such command, and otherwise exported as a terminal launcher with the terminal's icon.
+
+   The export writes two files:
+
+   - `~/.local/share/applications/<desktop-id>.scratch.desktop`, the menu entry, whose command is
+     `kdos-box run scratch` followed by the entry's command;
+   - `~/.local/bin/<command>@scratch`, a command you can type, which runs the same thing with its
+     own arguments appended.
+
+   `kdos-box unexport scratch <desktop-id>` removes both.
+
+Two other bases are available:
+
+- `base=pack:<id>` makes a box on an installed pack. It needs no network, and the pack was
+  verified when it was installed.
+- `base=box:<name>` makes a box on another box's base, read from that box's profile and saved in
+  the new one, with an empty writable layer. `kdos-box clone` copies the other box's work as well.
 
 ### Stopping idle boxes
 
-A box warmed at login keeps running until the machine shuts down, past Log Out and past the end of
-the login, unless its profile sets `autostop`:
+A box started at login keeps running past Log Out until your last login session ends, unless its
+profile sets `autostop`:
 
 ```bash
 kdos-box profile app.hugin autostop=30m
@@ -367,9 +438,10 @@ kdos-box gc --dry-run                  # what the next sweep would stop
 
 With nothing past its time, `gc --dry-run` prints `nothing to stop`.
 
-The user service `timers` runs `kdos-box gc` every ten minutes, from the user's first login to the
-last. It stops a box that has run longer than its `autostop` time, counted from when it started,
-and only after the desktop says the box has no window open.
+The user service `timers` runs `kdos-box gc` every ten minutes, from your first login to your last
+logout. It stops a box that has run longer than its `autostop` time, counted from when it started,
+and only once the desktop confirms that the box has no window open. When the desktop cannot be
+asked, it stops nothing.
 
 ### Removing an application
 
@@ -377,13 +449,16 @@ and only after the desktop says the box has no window open.
 kdos app remove app.hugin
 ```
 
-It removes the box, the application's image, and each runtime image above the base that no
-remaining box's chain names, then regenerates the launchers. The base image is never removed, and
-neither is the box's profile. Removing the last box over the base, a `deb:` one too, says it was
-kept, with the image it is built on, their size and the `podman rmi kdos/base debian:trixie-slim`
-that gives it back. The box is removed with `kdos-box remove`, which refuses a running box: the
-remove then prints `kdos-appbox: app.hugin was not uninstalled` and touches no image, so stop the
-box first with `kdos-box stop app.hugin`.
+This removes the box, the application's image, and each runtime image above the base that no
+remaining box is built on, then regenerates the launchers. The base image is never removed, and
+neither is the box's profile. When you remove the last box built on the base, including a box
+made from Debian packages (a `deb:` base), the command says
+the base was kept, names the image it is built on and their size, and gives the
+`podman rmi kdos/base debian:trixie-slim` that frees the space.
+
+The box is removed with `kdos-box remove`, which refuses a running box. In that case the command
+prints `kdos-appbox: app.hugin was not uninstalled` and touches no image; stop the box first with
+`kdos-box stop app.hugin`.
 
 ### Updating an application
 
@@ -394,11 +469,12 @@ see [Updating](updating.md#updating-boxed-applications).
 ### On the live medium and on an installed system
 
 On the live medium the home directory is on the boot overlay, and the kernel will not stack a box's
-writable layer on it. A pack box's writes then go to a tmpfs under `/run/user/<uid>/kdos/boxes/`
-and end with the session, `kdos-appbox status` marks the box `ephemeral`, and `kdos doctor` warns. The
-container engine's own store uses `fuse-overlayfs` there; on an installed system the first run
-switches your store to the kernel's overlay driver (see [Containers](containers.md)). Everything
-built on the live medium is in RAM unless the medium has a persistence store.
+writable layer on it. A pack box's writes then go to a tmpfs (a filesystem in memory) under
+`/run/user/<uid>/kdos/boxes/` and end with the session; `kdos-appbox status` marks the box
+`ephemeral`, and `kdos doctor` warns. Podman's own store uses `fuse-overlayfs` there; on an
+installed system the first run switches your store to the kernel's overlay driver (see
+[Containers](containers.md)). Everything built on the live medium is in RAM unless the medium has
+a persistence store.
 
 ## Tips
 
@@ -440,9 +516,9 @@ home can hold a box's writable layer; its Containers and Desktop sections check 
 
 `<id>: not enough room`
 : The images still to build need about twice what the catalogue says they add, and that is more
-  than is free where podman keeps them. On a live session with no persistent store that is the
+  than is free where podman keeps them. On a live session with no persistence store that is the
   memory overlay, which a large application overruns: VSCodium's first install needs about
-  2.7G there and a 2 GB overlay refuses it. Install it on an installed system, on a live session with a persistent store
+  2.7G there and a 2 GB overlay refuses it. Install it on an installed system, on a live session with a persistence store
   ([`kdos persist`](../../kdos/04-programs/kdos-command.md#kdos-persist)), or on a machine with
   more memory. See
   [install and uninstall](../../kdos/04-programs/kdos-appbox.md#install-and-uninstall).

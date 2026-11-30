@@ -1,7 +1,7 @@
 ## About
 [Discount]{.idx} is a Markdown implementation in C: `libmarkdown`, a library that turns Markdown
-into HTML, and the `markdown` command built on it. [okular](#port-okular)'s Markdown generator
-and [labplot](#port-labplot) link the library.
+into HTML, and the `markdown` command built on it. [okular](#port-okular)'s Markdown generator,
+[labplot](#port-labplot) and [kdepim-addons](#port-kdepim-addons) link the library.
 
 ## Flags
 - `--shared` — Build `libmarkdown` as a shared library. The script's default is a static one.

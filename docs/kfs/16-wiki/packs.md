@@ -177,8 +177,11 @@ install it by file name; the daemon checks the pack's payload hash and its signa
    kdos app import apps.ktar app.hugin app.scribus
    ```
 
-2. Read the last line, which counts what imported and what failed; the exit status is 1 if any
-   failed. A pack the daemon refuses is named and skipped, and the rest still import.
+2. Read the last line, which counts what imported and what failed (`==> 2 imported, 0 failed`),
+   and how many were already installed when there were any; the exit status is 1 if any failed.
+   A pack the daemon refuses is named and skipped, and the rest still import. An id whose box
+   already exists is counted as already installed and left alone; to move that box onto the
+   set's pack, run `kdos-box remove <id>` and import again.
 
 3. The launchers are regenerated when at least one application imported, so the applications are
    in the menu and on the command line.
@@ -332,8 +335,12 @@ installed system keeps both on disk.
 : Check the service with `service status packd`, and read its boot log,
   `/run/kdos-init.packd.log`. A `[SKIP] kdos-packd: erofs unavailable` line means the kernel has
   no EROFS (`grep erofs /proc/filesystems`). Start it with `sudo service start packd`. When the
-  service is `[ OK ]`, the daemon is refusing you: it answers `err not permitted` to anyone not
-  root or in `wheel`, and `kdos-appbox status` reports that as not answering.
+  service is `[ OK ]` and `kdos-appbox status` still cannot reach it, read the daemon's own
+  output in `/run/kdos-svc.kdos-packd.log`.
+
+`kdos-appbox status` prints `packd : not permitted`
+: The daemon is running and refuses you: it answers only root and members of `wheel`. Check
+  with `id`, and ask an administrator to add you to `wheel`.
 
 An import is refused for every pack
 : The daemon answers root and `wheel` only; check with `id` that you are in `wheel`. A daemon

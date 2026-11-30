@@ -2,7 +2,8 @@
 
 The KDOS [firewall]{.idx} is one nftables ruleset, loaded at boot before the network starts. It
 drops what arrives unasked, apart from the few things a workstation has to receive: ICMP, mDNS,
-DHCPv6, NetBIOS name replies, and a [hotspot]{.idx}'s DHCP and DNS requests. It forwards nothing
+DHCPv6, NetBIOS name replies, WS-Discovery replies from the local network, and a
+[hotspot]{.idx}'s DHCP and DNS requests. It forwards nothing
 but the traffic of a hotspot, rootful containers and libvirt guests, and lets everything out. This
 page covers the files that make up the ruleset, opening a named service from the desktop or the
 command line, adding rules of your own, checking what is loaded, and what to do when the ruleset
@@ -100,14 +101,19 @@ to `/run/nftables-fallback.nft`. Either way the script reports `[FAIL]`. `stop` 
 ### Opening a named service
 
 The names, and the ports each one opens, are compiled into `kdos-powerd`; the table is in
-[firewall](../../kdos/04-programs/daemons.md#firewall). Turning one on or off needs `wheel`, or
-the person at the machine if polkit allows it; the shipped policy allows nobody outside `wheel`.
+[firewall](../../kdos/04-programs/daemons.md#firewall). Who may turn one on or off depends on
+the route:
+
+- **System Settings** asks polkit. The person in the active session at the machine is asked for
+  an administrator's password, which is then remembered for a few minutes; an SSH login or a
+  session switched away from is refused.
+- **`kdos-power` on the command line** works for root and for members of `wheel` with no
+  password, and is refused for every other account.
 
 1. With the desktop: System Settings → **Firewall**. Turn the service's switch on or off and
-   **Apply**; the page asks polkit, and the session's agent asks for an administrator's password
-   when the policy says so.
+   **Apply**, and type an administrator's password when asked.
 
-2. From a shell:
+2. From a shell, as a member of `wheel`:
 
    ```bash
    kdos-power firewall https on

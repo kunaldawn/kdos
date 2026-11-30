@@ -2,9 +2,9 @@
 
 Xwayland is an X server that runs as a client of a Wayland compositor, drawing each X11 window as
 a Wayland surface of its own. In KDOS it is the one X server on the system: there is no Xorg
-server, no display manager and nothing X on the login path, and every program that has no Wayland
-path (Motif, Tk and Swing programs, [VLC](#port-vlc) 3, an X11-only application inside a box)
-runs on it. The compositor, [KWin](#port-kwin), starts it rootless when the first X11 client
+server and nothing X on the login path (the SDDM greeter runs on `kwin_wayland`), and every
+program that has no Wayland path (Motif, Tk and Swing programs, [VLC](#port-vlc) 3, an X11-only
+application inside a box) runs on it. The compositor, [KWin](#port-kwin), starts it rootless when the first X11 client
 connects, and is the only port that depends on this one: KWin's Xwayland support is optional at
 configure time, so the dependency is what keeps it built in.
 What the carve-out allows and what it keeps out is in

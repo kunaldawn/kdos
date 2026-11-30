@@ -21,9 +21,10 @@ Raising a limit goes through a KAuth helper, `kded-inotify-helper`, which [kauth
 starts as root over the system bus after polkit allows the action (`auth_admin` for an active
 session). The helper writes `/etc/sysctl.d/50-kde-inotify-survey-max_user_watches.conf` or
 `…-max_user_instances.conf` and runs `/usr/sbin/sysctl --system`, the `--system` form that
-[procps-ng](#port-procps-ng)'s `sysctl` understands. A boot that applies only `/etc/sysctl.conf`
-loses the raised value at the next start, so the boot's sysctl step must read `/etc/sysctl.d` as
-well.
+[procps-ng](#port-procps-ng)'s `sysctl` understands. The raised value survives a restart because
+the boot script `/etc/init.d/10_sysctl.sh` runs the same `sysctl --system`, which reads
+`/etc/sysctl.d` before `/etc/sysctl.conf`; a boot that applied `/etc/sysctl.conf` alone would lose
+it.
 
 The module runs inside `kded6` from [kded](#port-kded), which the Plasma session starts, so
 nothing is watched outside a session.

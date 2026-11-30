@@ -71,7 +71,8 @@ receives a PipeWire stream and no access to the rest of the screen.
 ### Sharing the whole desktop over VNC or RDP
 
 1. Start **Krfb** (VNC) or turn on System Settings → **Remote Desktop** (RDP, krdp), and set a
-   password.
+   password. krdp is in the base the ISO carries; Krfb is not, and
+   `sudo kdos update install krfb` adds it.
 2. Open the port in the firewall:
 
    ```bash

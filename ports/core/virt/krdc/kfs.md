@@ -32,15 +32,17 @@ passwords go to the Secret Service through [qtkeychain](#port-qtkeychain).
 
 ## Patches
 
-`app-id.patch` is KDOS's own, the change the tree makes to the entries of
-[dolphin](#port-dolphin), [ark](#port-ark) and the other KDE applications whose class is not their
-app_id. Plasma's task manager matches a window to its entry by the app_id as well as
-by `StartupWMClass`, so the launcher and the running window agree either way; the class matters to
-anything that reads `StartupWMClass` alone.
+`app-id.patch` is KDOS's own and changes the desktop entry's `StartupWMClass` from `krdc` to
+`org.kde.krdc`, the Wayland app_id KAboutData gives KRDC's window from the entry's own desktop
+file name. [dolphin](#port-dolphin), [ark](#port-ark) and other KDE applications whose class is
+not their app_id carry the same change. Plasma's task manager matches a window to its entry by
+the app_id as well as by `StartupWMClass`, so the launcher and the running window agree either
+way; the class matters to anything that reads `StartupWMClass` alone.
 
 ## Notes
 
 Network discovery needs avahi-daemon running; without it the browser lists nothing and
 connections by address still work. The entry claims `x-scheme-handler/vnc` and
-`x-scheme-handler/rdp`, which Remmina claims too; the desktop's `mimeapps.list` decides which one
-opens a link.
+`x-scheme-handler/rdp`, which Remmina claims too; the desktop's mimeapps table,
+`/usr/share/kdos/xdg/kde-mimeapps.list`, opens both kinds of link in Remmina, so KRDC is started
+from its menu entry or with an address on its command line.

@@ -1,11 +1,17 @@
 # Local rebuilds and kdos march
 
-A KDOS machine carries its own recipes and the compilers that build them, so any package can be
-built again on the machine itself. This page covers three sizes of that: rebuilding one port as
-it ships, or from a recipe you changed; measuring whether building a port for this processor's
-instruction-set level makes it faster, with `kdos march`; and running the whole KDOS build from a
-developer medium with `kdos rebuild`. Updating to newer recipes is [Updating](updating.md), and
-the commands of [`kpkg`]{.idx} itself are on [kpkg](kpkg.md).
+A KDOS machine carries its own build recipes (*ports*, one directory per package under `/ports`)
+and can be given the compilers that build them, so any package can be built again on the machine
+itself. This page is for an administrator who wants to change how a package is built, check that
+a build is reproducible, or tune a package for their own processor. It covers three sizes of job:
+
+- rebuilding one port as it ships, or from a recipe you changed;
+- measuring whether building a port for this processor's instruction-set level makes it faster,
+  with `kdos march`;
+- running the whole KDOS build from a developer medium, with `kdos rebuild`.
+
+Updating to newer recipes is [Updating](updating.md), and the commands of [`kpkg`]{.idx} itself
+are on [kpkg](kpkg.md).
 
 ## Installation
 
@@ -14,10 +20,11 @@ the commands of [`kpkg`]{.idx} itself are on [kpkg](kpkg.md).
 - `kpkg`, [`kpkgbuild`]{.idx} and `kpkgdepends` are installed by the bootstrap; see
   [kpkg](../03-bootstrap/120-kpkg.md).
 - A port builds with the compilers and tools the machine has. `kdos rebuild` refuses to start
-  without `cc`, `make`, `bash`, `tar` and `xz`, and names the first of `mksquashfs`
-  ([squashfs-tools](#port-squashfs-tools)), `xorriso` ([libisoburn](#port-libisoburn)) and
-  `mkfs.fat` ([dosfstools](#port-dosfstools)) that is missing, because without all three no ISO
-  comes out. The base the ISO carries has those three and no toolchain: `sudo kdos update install
+  without `cc`, `make`, `bash`, `tar` and `xz`. When `mksquashfs`
+  ([squashfs-tools](#port-squashfs-tools)), `xorriso` ([libisoburn](#port-libisoburn)) or
+  `mkfs.fat` ([dosfstools](#port-dosfstools)) is missing it names the first one in a `note` line
+  and goes on: the packages still build, but no ISO comes out. The base the ISO carries has those
+  three and no toolchain: `sudo kdos update install
   build-tools` adds the assembler, the linker, `make`, the build systems and
   [fortify-headers](#port-fortify-headers) (the `/usr/include/fortify` the build's flags include),
   and restores the
@@ -29,8 +36,8 @@ the commands of [`kpkg`]{.idx} itself are on [kpkg](kpkg.md).
   [Installing software](updating.md#installing-software)).
 - `kdos rebuild` needs a medium built with `make build KDOS_ISO_SOURCES=1`, which carries the
   source tree under `/mnt/iso/sources`, or a checkout of the repository on the machine. The
-  ordinary image carries neither: its medium holds only `EFI`, `boot`, `boot.catalog` and
-  `system.sfs`, and `/ports` is recipes, not a tree `kdos rebuild` accepts.
+  ordinary image carries neither: its medium has no `sources` directory, and `/ports` is
+  recipes, not a tree `kdos rebuild` accepts.
 
 None of these is a service.
 
@@ -134,7 +141,8 @@ that tree does not find them; change those in a checkout of the repository inste
        kpkg install -f pv
    ```
 
-   With `release = 2` in the copy, `kpkg info pv` then reports `Version: 1.12.0-2`, and the
+   With `release = 3` in the copy (the shipped recipe has `release = 2`), `kpkg info pv` then
+   reports `Version: 1.12.0-3`, and the
    package file is deleted from `/var/cache/kpkg/packages` once it is installed.
 
 4. To see whether a change alters the package, before or instead of installing it, keep the
@@ -157,7 +165,7 @@ that tree does not find them; change those in a checkout of the repository inste
 
 A package installed from your own recipe is replaced by the next `kdos update apply` whose tree
 pins a newer version or release than the one installed. Until then `kdos update check` does not
-count it as behind: with `pv` at `1.12.0-2` against a tree's `1.12.0-1`, it reports `0 behind`.
+count it as behind: with `pv` at `1.12.0-3` against a tree's `1.12.0-2`, it reports `0 behind`.
 
 ### Building with the tree's flags
 

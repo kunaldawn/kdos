@@ -3,8 +3,8 @@
 (`std.zig.Ast`), and a tagged ZLS release names the Zig release of the same number as both its
 minimum build and its minimum run-time version (`minimum_zig_version` in `build.zig.zon`,
 `minimum_runtime_zig_version` in `build.zig`). It is built with the installed [zig](#port-zig),
-so the recipe's version and the zig port's move together; the phase list's comment says
-that a mismatch reports syntax errors in correct code.
+so the recipe's version and the zig port's move together: a ZLS parsing with another release's
+syntax tree reports syntax errors in correct code.
 
 ## Flags
 - `ZIG_GLOBAL_CACHE_DIR` — Zig's global cache, which holds compiled artifacts and, under `p/`,

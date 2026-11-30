@@ -1,15 +1,22 @@
 # Backups
 
-KDOS backs up with [restic]{.idx}: deduplicated, encrypted [snapshots]{.idx term="snapshot (restic)"}
-in a repository on a local path or a remote one. There are two ways to drive it. **Kup**, the
-**Backups** page of System Settings, is the [backup]{.idx} a person sets up with the mouse: plans
-that run on a timer, after a set amount of use or when a drive is plugged in, with notifications
-and a tray applet. **`kdos backup run`** is the backup written in a file, which a
-[timer line]{.idx} can run nightly. Both may share one repository. This page shows the ports
-involved, the files and the timer line, and the tasks: setting a repository up, backing up to a
-USB disk, restoring, pruning, backing up the system's own files as root, and imaging a whole
-filesystem. The KDOS book's [Backups](../../kdos/02-user-guide/administration.md#backups) is the
-user guide's account; this page gives the procedures around it.
+This page is for keeping a copy of your files that survives a lost or broken disk, and for getting
+files back from it. Nothing is backed up until you set it up.
+
+KDOS backs up with [restic]{.idx}, which stores deduplicated, encrypted
+[snapshots]{.idx term="snapshot (restic)"} in a **repository**: a directory on another disk, or
+remote storage. There are two ways to drive it, and both may share one repository:
+
+- **Kup**, the **Backups** page of System Settings, is the [backup]{.idx} you set up with the
+  mouse: plans that run on a schedule, after a set amount of use or when a drive is plugged in,
+  with notifications and a tray applet.
+- **`kdos backup run`** is a backup described in a file, which a [timer line]{.idx} can run every
+  night.
+
+The sections below cover setting up a repository, backing up to a USB disk, restoring, pruning old
+snapshots, backing up the system's own files as root, and imaging a whole filesystem. The KDOS
+book's [Backups](../../kdos/02-user-guide/administration.md#backups) describes the same tools from
+the desktop.
 
 ## Installation
 
@@ -20,7 +27,8 @@ user guide's account; this page gives the procedures around it.
 - `kdos backup run`, from [kdos-tools](#port-kdos-tools), makes one snapshot as
   `~/.config/kdos/backup.conf` says. It does nothing restic does not.
 
-Nothing backs up on the image as shipped. No service script is involved: Kup runs in the session,
+restic, Kup and `kdos backup run` are all in the base the ISO carries. Nothing backs up on the
+image as shipped. No service script is involved: Kup runs in the session,
 and the nightly line is in your own timer table, run under your user services from your first
 login to your last, and commented out in the copy every new home receives; see
 [Timers](timers.md).
@@ -144,10 +152,12 @@ so a nightly job to a USB disk needs the disk mounted before the slot.
 Your timers run under your user services, from your first login to your last, so a nightly job
 runs only while you have a login, unless you linger (`loginctl enable-linger`). The job's
 standard error goes to `$XDG_RUNTIME_DIR/ksvc/kdos-svc.timers.log` and syslog. Check the date of
-the newest snapshot from time to time, or run `kdos backup run` by hand to read restic's message. `snooze -n -H 3 -M 40 true` prints
-the next times the line would run, one a line, such as
-`2026-10-22T03:40:00+0000 Thu  0d  7h 26m 51s`. A backup that must run whether or not anyone is logged in
-belongs in the system's table; see [Backing up the system's own files](#backing-up-the-systems-own-files).
+the newest snapshot from time to time, or run `kdos backup run` by hand to read restic's message.
+
+`snooze -n -H 3 -M 40 true` prints the next times the line would run, one per line, such as
+`2026-10-22T03:40:00+0000 Thu  0d  7h 26m 51s`. A backup that must run whether or not anyone is
+logged in belongs in the system's table; see
+[Backing up the system's own files](#backing-up-the-systems-own-files).
 
 ### Restoring a file or folder
 
@@ -234,8 +244,9 @@ missing or empty; copy it back from `/etc/skel/.config/kdos/backup.conf`.
 **`kdos backup: … names no repo`.** `repo` is still commented out in `~/.config/kdos/backup.conf`.
 Uncomment it.
 
-**`kdos backup: … names no include path`.** No `include` line is uncommented. The password file is
-checked first, so this message appears only once the password file is right.
+**`kdos backup: … names no include path`.** No `include` line is uncommented. The configuration
+is checked before the password file, so fix this first; a problem with the password file is
+reported on the next run.
 
 **`no password file`, or `… is mode 0644 — it must be 0600`.** The password file is missing, or
 carries a group or other permission bit. Create it, or run `chmod 600 ~/.config/kdos/backup.pass`,

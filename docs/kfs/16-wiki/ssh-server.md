@@ -25,8 +25,8 @@ at boot:
 | Passwords | `kdos` and `root` both have the password `kdos` | The ones given to the installer; root is locked unless one was set |
 | Host keys | Made when `sshd` first starts in a session, and kept only in a [persistence]{.idx term="persistence store"} store | Made at the first start on the installed disk. The installer does not copy the live session's keys |
 
-The live column is what a booted live medium shows. The installed column is what the installer's
-Configure step writes; an installed disk has not been booted to check it.
+The live column is what a booted live medium does. The installed column is what the installer's
+Configure step writes to the new disk; it has not yet been confirmed on a booted installed disk.
 
 [mosh](#port-mosh) works over an SSH login. It is not in the base the ISO carries;
 `sudo kdos update install mosh` adds it (see [Installing software](updating.md#installing-software)).
@@ -223,7 +223,7 @@ logs:
 
 ```bash
 cat /run/kdos-init.sshd.log      # what 70_sshd.sh printed at boot
-cat /run/kdos-svc.sshd.log       # the supervisor and sshd's own output
+sudo cat /run/kdos-svc.sshd.log  # the supervisor and sshd's own output; root only
 ```
 
 The first exists only when `sshd` was started at boot; a `service start` or a firewall toggle

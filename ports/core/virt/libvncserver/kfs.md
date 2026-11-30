@@ -1,8 +1,10 @@
 ## About
 
 LibVNCServer is the pair of C libraries for the VNC remote-framebuffer protocol: `libvncserver`
-for writing a VNC server and `libvncclient` for writing a viewer. In KDOS
-[Remmina](#port-remmina)'s VNC plugin links `libvncclient`. Only the libraries are built.
+for writing a VNC server and `libvncclient` for writing a viewer. In KDOS [krfb](#port-krfb)
+serves the desktop over VNC with `libvncserver`, and [krdc](#port-krdc) and
+[Remmina](#port-remmina)'s VNC plugin connect to other machines with `libvncclient`. Only the
+libraries are built.
 
 ## Flags
 
@@ -24,7 +26,7 @@ for writing a VNC server and `libvncclient` for writing a viewer. In KDOS
   24-bit pixel formats. All three are upstream's defaults.
 - `-DWITH_SYSTEMD=OFF` — No systemd socket activation, which would link libsystemd; KDOS has no
   systemd (see
-  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+  [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 - `-DWITH_SDL=OFF`, `-DWITH_GTK=OFF`, `-DWITH_QT=OFF`, `-DWITH_XCB=OFF`, `-DWITH_FFMPEG=OFF`,
   `-DWITH_LIBSSHTUNNEL=OFF` — The libraries that only upstream's example programs use: the SDL,
   GTK and Qt example viewers, the `x11` example server (XCB with its XTest and keysyms libraries),

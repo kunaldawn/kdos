@@ -58,8 +58,8 @@ request.
 
 Only one program can own `org.freedesktop.secrets`. [keepassxc](#port-keepassxc) offers the same
 name when its own Secret Service integration is turned on, and the program that starts second does
-not get it; its clients then talk to the other one's store. KeePassXC's integration stays off for
-ksecretd to keep the name.
+not get it; its clients then talk to the other one's store. KeePassXC's integration is off until
+the user turns it on in KeePassXC's own settings, so out of the box ksecretd keeps the name.
 
 With an automatic login no password passes through PAM, so kwallet-pam has nothing to open the
 wallet with, and the first program that needs a secret brings up ksecretd's password prompt (or,

@@ -18,5 +18,7 @@ covers through [kdegraphics-mobipocket](#port-kdegraphics-mobipocket).
 `DISABLE_MOBIPOCKET` is left at its default, off, under which upstream requires QMobipocket6, so
 a missing [kdegraphics-mobipocket](#port-kdegraphics-mobipocket) stops the configure. The
 PostScript thumbnailer runs `gs` at run time, and for a DVI file first converts it with
-`dvips`. The tarball has no translations, so `build.sh`
-passes no translation switch.
+`dvips`.
+
+The tarball has no `po/` directory, so the recipe does without the `KF_SKIP_PO_PROCESSING`
+switch the other KDE recipes pass.

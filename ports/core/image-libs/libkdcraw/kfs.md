@@ -6,4 +6,5 @@ draws raw thumbnails through it and [gwenview](#port-gwenview) opens raw files w
 
 ## Notes
 
-The tarball has no translations, so `build.sh` passes only the release flags.
+The build is upstream's CMake build with its tests off. The tarball has no `po/` directory, so
+the recipe does without the `KF_SKIP_PO_PROCESSING` switch the other KDE recipes pass.

@@ -1,6 +1,6 @@
 ## About
-`cabal`, the command that solves, builds and installs Haskell packages. In KDOS it is the build
-tool of the Haskell ports that come after it, [pandoc](#port-pandoc) and
+cabal-install provides `cabal`, the command that solves, builds and installs Haskell packages. In
+KDOS it is the build tool of the Haskell ports that come after it, [pandoc](#port-pandoc) and
 [shellcheck](#port-shellcheck), which their recipes run as `cabal v2-install` against a local
 repository made from their vendor bundles (see
 [The Haskell bundle](../../../../docs/kdos/05-developer/writing-ports.md#the-haskell-bundle)).

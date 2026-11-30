@@ -36,7 +36,7 @@ AppStream file.
   or image manifest no trusted key signed, a package the binhost does not cover, or a slot that
   cannot be mounted reaches the person as the call's error, and only an update that can go ahead
   becomes a job.
-- **A `CheckNew` polkit does not allow answers from the document.** The offer is the update
+- **A `CheckNew` that polkit does not allow is answered from the document on disk.** The offer is the update
   document's, which every account reads, so `org.freedesktop.sysupdate1.check` guards only the
   fetch: a caller it denies or challenges is answered without one, never with an error Discover
   would raise as "Update Issue".

@@ -152,7 +152,7 @@ or the profile slider in the battery and brightness applet. Each switch runs `tl
    +++ TLP Status
    tlp            = enabled, last run: 19:08:32, 108 sec(s) ago
    tlp-rdw        = enabled
-   tlp-pd         = not installed
+   tlp-pd         = installed, running
    TLP profile    = performance/AC
    Power source   = unknown
    ```
