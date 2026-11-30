@@ -82,7 +82,7 @@ KDOS 0.2 is an early release by one person, tested in virtual machines: [Status 
 
 ## Latest release
 
-**[KDOS 0.2](https://kdos.dev/news/v0.2/)**, 29 November 2026. The first release with the KDE Plasma desktop: a live ISO that installs to disk, every package available prebuilt from a signed server, and, on an install that erases a large enough disk, updates you can undo.
+**[KDOS 0.2](https://kdos.dev/news/v0.2/)**, 30 November 2026. The first release with the KDE Plasma desktop: a live ISO that installs to disk, every package available prebuilt from a signed server, and, on an install that erases a large enough disk, updates you can undo.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 
