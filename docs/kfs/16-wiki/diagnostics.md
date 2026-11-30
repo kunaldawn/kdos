@@ -1,12 +1,18 @@
 # Diagnostics
 
-KDOS ships its own diagnostic commands beside the usual process and log tools. This page covers
-them: `kdos doctor`, which checks the faults KDOS is known to have; `kdos why` and `kdos explain`,
-which say what owns a file and why it is the way it is; `kdos restarts`, `kdos cve`, `kdos hey`
-and `kdos appid`; `kpkg check`, which compares the root with what was installed; KWin's own
-report; and System Monitor. Where each kind of log is written, and how to read it, is a separate page:
-[Logs](logs.md). Each command is described in full in
-[The kdos command](../../kdos/04-programs/kdos-command.md).
+This page is for finding out what is wrong with a KDOS machine, or simply what it is running.
+KDOS ships its own diagnostic commands beside the usual process and log tools:
+
+- `kdos doctor` checks for the faults KDOS is known to have;
+- `kdos why` and `kdos explain` say what owns a file and why it is the way it is;
+- `kdos restarts` lists programs still running old code after an upgrade;
+- `kdos cve` compares the installed packages with a database of known vulnerabilities;
+- `kdos hey` and `kdos appid` ask KWin about the open windows;
+- `kpkg check` compares the installed files with what the packages installed;
+- KWin's own report and System Monitor show the desktop and the processes.
+
+Where each kind of log is written, and how to read it, is a separate page: [Logs](logs.md). Each
+command is described in full in [The kdos command](../../kdos/04-programs/kdos-command.md).
 
 ## Installation
 
@@ -23,17 +29,19 @@ report; and System Monitor. Where each kind of log is written, and how to read i
 `kpkg check` is part of `kpkg` itself, which is not a port: the bootstrap step that builds it is
 described in [kpkg](../03-bootstrap/120-kpkg.md), and the command in [kpkg](kpkg.md).
 
-Every port above is in the base the ISO carries except btop, bottom, procs, iotop, nvtop and
-strace, which `sudo kdos update install <port>` adds (see [Installing software](updating.md#installing-software)); the `development` group
-installs strace with the debuggers. No service runs for any of them. `kdos` is installed as
-`/usr/local/bin/kdos`, one of the names of `/usr/sbin/ksvc`.
+Every port above is on the installation image except btop, bottom, procs, iotop, nvtop and
+strace, which `sudo kdos update install <port>` adds (see
+[Installing software](updating.md#installing-software)); the `development` group installs strace
+with the debuggers. No service runs for any of them. `kdos` is installed as `/usr/local/bin/kdos`,
+a link to `/usr/sbin/ksvc`, the program that also answers as `service` and several other
+`kdos-*` commands.
 
 ## Configuration
 
 ### /usr/share/kdos/reasons
 
-`kdos why`, `kdos explain` and `kdos oracle` read a corpus of short documents, each stating one
-constraint in the system and its consequence. The [kdos-tools](#port-kdos-tools) port installs it,
+`kdos why`, `kdos explain` and `kdos oracle` read a collection of short documents, the *reasons*,
+each stating one rule of the system and what breaks if it changes. The [kdos-tools](#port-kdos-tools) port installs it,
 with the vulnerability database, from `src/system/kdos-tools/build.sh`:
 
 <!-- kfs:include src/system/kdos-tools/build.sh lines=53-57 pin=9fb84a77f3e2 -->
@@ -63,9 +71,6 @@ plugin; they are listed in [System Monitor](../../kdos/04-programs/plasma-shell.
 
 ## Usage
 
-The self-test runs `doctor` and `cve` against fixtures; the commands that ask KWin have not been
-run on a booted Plasma image.
-
 ### A first look at a machine
 
 1. Say what the machine is and what it runs:
@@ -81,16 +86,21 @@ run on a booted Plasma image.
    kdos doctor
    ```
 
-   The lines are grouped under `Kernel`, `Hardware`, `Boxes`, `Session`, `Containers` and
-   `Desktop`. Each is `[ ok ]`, `[warn]` with the fix where there is one, or `[skip]` with the
-   reason the check could not answer here. The exit status is 1 when anything warned, which on
-   the live medium is always: its Boxes section warns that `$HOME is on overlayfs (a live
-   session), so a persistent box cannot exist`.
+   The lines are grouped under `Kernel`, `Hardware`, `Boxes`, `Boot`, `Session`, `Services`,
+   `Containers` and `Desktop`. Each line is one of:
 
-3. Run it as root as well, for the checks only root can make: the Security section, which says
+   - `[ ok ]`: the check passed;
+   - `[warn]`: something is wrong, followed by the fix where there is one;
+   - `[skip]`: the check could not answer here, with the reason.
+
+   The exit status is 1 when anything warned. On the live medium that is always the case: its
+   Boxes section warns that `$HOME is on overlayfs (a live session), so a persistent box cannot
+   exist`.
+
+3. Run it as root as well, for the checks only root can make. The Security section, which says
    whether the `kdos` password is still the shipped one, appears only when `/etc/shadow` is
-   readable. The Containers section warns under root, because [boxes]{.idx term="box"} are meant to run as the
-   desktop account.
+   readable. The Containers section warns under root, because [boxes]{.idx term="box"} are meant
+   to run as the desktop account, so ignore those warnings in a root run.
 
    ```bash
    sudo kdos doctor
@@ -118,9 +128,10 @@ kdos doctor >/dev/null || echo "kdos doctor found something"
    ```
 
    It prints the package, its version and its recipe, then every reason that names the path or a
-   directory above it. `none — provided by fs/ or 10_bootstrap, or not installed` means the file
-   came from the base filesystem tree, is `kpkg` or `kinstall` (which `10_bootstrap` compiles
-   outside any package), or came from no package at all.
+   directory above it. `none — provided by fs/ or 10_bootstrap, or not installed` means one of
+   three things: the file came from the base filesystem tree, it is `kpkg` or `kinstall` (which
+   the first build phase, `10_bootstrap`, compiles outside any package), or no package installed
+   it at all.
 
 2. Ask about a port by name:
 
@@ -146,13 +157,14 @@ kdos doctor >/dev/null || echo "kdos doctor found something"
 kdos restarts
 ```
 
-It lists each running process that still maps a library or program an upgrade replaced, with the
-packages concerned. Restart each one, or log out and back in for the desktop's own. A process
-still running a program that was removed, not replaced, is listed with `removed, no newer
-version`: closing it is all there is to do. Exit 0, with
-`Nothing is running deleted code.`, means nothing is running old code, and exit 1 means something
-is. A process whose memory map the caller cannot read is skipped, so run `sudo kdos restarts` to
-cover the daemons and every other account's processes.
+It lists each running process that still uses a library or program an upgrade replaced, with the
+packages concerned. Restart each one, or log out and back in for the desktop's own programs. A
+process still running a program that was removed, not replaced, is listed with
+`removed, no newer version`: closing it is all there is to do.
+
+Exit status 0, with `Nothing is running deleted code.`, means nothing is running old code; exit
+status 1 means something is. A process whose memory map you cannot read is skipped, so run
+`sudo kdos restarts` to cover the system services and every other account's processes.
 
 ### Checking the installed files
 
@@ -163,11 +175,16 @@ sudo kpkg check --all
 
 Each finding is a line such as `pipewire: changed <path>`, and the last line counts them:
 `1 package checked: 0 missing, 0 changed, 0 mode, 0 config`. The exit status is 1 when anything
-is missing, changed or has the wrong mode, and 2 for a package that is not installed. `config`
-lines are edited files under `/etc` and do not count as faults; `unowned` lines, from `--all`, are files under `/usr` or `/opt`
-that no package claims, such as `unowned ./usr/share/xdg-desktop-portal/kdos-portals.conf` for a
-file of the base filesystem. `--all` reads every installed file, about ten minutes on the live
-medium. The format is in
+is missing, changed or has the wrong mode, and 2 for a package that is not installed.
+
+Two kinds of line are not faults:
+
+- `config` lines are files under `/etc` that someone edited;
+- `unowned` lines, printed by `--all`, are files under `/usr` or `/opt` that no package claims,
+  such as `unowned ./usr/share/xdg-desktop-portal/kdos-portals.conf` for a file of the base
+  filesystem.
+
+`--all` reads every installed file, which takes about ten minutes on the live medium. The format is in
 [Checking an installed root](../../kdos/03-architecture/packaging.md#checking-an-installed-root).
 
 ### Known vulnerabilities
@@ -178,12 +195,15 @@ kdos cve openssl
 kdos doctor --cve
 ```
 
-The comparison is offline, against the database shipped with the image. The report's first line
-gives the database's date and age, as in `Alpine secdb of 2026-08-12 (<n> days old)`, and a
-warning under the summary flags a database more than 180 days old. A package the database does not
-carry is reported as unknown, never as clean, and the summary line counts each kind:
-`<n> checked, <n> not in the database, <n> behind a recorded fix`. `kdos doctor --cve` prints the
-same report as `kdos cve`. The exit status is 1 when any package is behind a recorded fix.
+The comparison is offline, against the database shipped with the image (Alpine's security
+database). The report's first line gives the database's date and age, as in
+`Alpine secdb of 2026-08-12 (<n> days old)`, and a warning under the summary flags a database more
+than 180 days old.
+
+A package the database does not carry is reported as unknown, never as clean, and the summary line
+counts each kind: `<n> checked, <n> not in the database, <n> behind a recorded fix`.
+`kdos doctor --cve` prints the same report as `kdos cve`. The exit status is 1 when any package is
+behind a recorded fix.
 
 ### A desktop that hiccups
 
@@ -200,12 +220,19 @@ kdos hey outputs
 kdos appid
 ```
 
-`kdos hey list` gives each window's application id, box and title, asked of KWin; `kdos hey boxes`
-the boxes with a window open; `kdos hey outputs` each screen's name, size, scale and position;
-`kdos hey run <action> <id>` closes, activates, minimises or maximises one window. `kdos appid`
-asks KWin for every window open now and prints `<app id> TAB OK|MISMATCH TAB <title>`: a window
-whose application id names no installed desktop entry shows in the Task Manager as a second,
-unnamed icon beside the launcher it came from. Both exit 2 when there is no session to ask.
+Each of these asks KWin:
+
+| Command | Prints or does |
+|---|---|
+| `kdos hey list` | Each window's application id, box and title |
+| `kdos hey boxes` | The boxes that have a window open |
+| `kdos hey outputs` | Each screen's name, size, scale and position |
+| `kdos hey run <action> <id>` | Closes, activates, minimises, maximises or otherwise acts on one window |
+| `kdos appid` | Every open window: its application id, `OK` or `MISMATCH`, and its title, separated by tabs |
+
+A `MISMATCH` from `kdos appid` is a window whose application id names no installed desktop entry;
+the Task Manager shows it as a second, unnamed icon beside the launcher it came from. Both
+commands exit 2 when there is no session to ask.
 
 ### Processes and resources
 
@@ -225,9 +252,9 @@ the disk.
   says so in its section of [The kdos command](../../kdos/04-programs/kdos-command.md).
 - `kdos oracle` prints one reason and its citation. It stays the same all day and changes after a
   reboot.
-- `kdos doctor` checks the setuid bit on the helpers that need one. A lost bit fails silently
-  elsewhere: the lock screen refuses every password (`unix_chkpwd`), or no box starts
-  (`newuidmap`). It names the repair.
+- `kdos doctor` checks the setuid bit on the helpers that need one, and names the repair. A lost
+  bit fails silently everywhere else: the lock screen refuses every password (`unix_chkpwd`), or
+  no box starts (`newuidmap`).
 - `kdos status --bar` prints one line of running boxes and exported applications, for a script or
   a status bar.
 - A skip from `kdos doctor` says the check could not answer, not that it passed.
@@ -263,6 +290,8 @@ Those columns are filled for root only; run `sudo lsblk -f`.
 
 ## Known gaps
 
+- `kdos hey` and `kdos appid` have been tested only against a simulated session bus, not on a
+  running Plasma desktop; see [Status](../../kdos/06-reference/status.md).
 - [kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [lsblk shows a filesystem's type, label and UUID to root only](../../kdos/06-reference/known-gaps.md#lsblk-shows-a-filesystems-type-label-and-uuid-to-root-only)
 - [btop's GPU panel is empty on Intel graphics unless btop runs as root](../../kdos/06-reference/known-gaps.md#btops-gpu-panel-is-empty-on-intel-graphics-unless-btop-runs-as-root)

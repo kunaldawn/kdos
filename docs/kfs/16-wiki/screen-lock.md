@@ -35,13 +35,18 @@ minutes and turns off at 15 on mains power, which is PowerDevil's, from
 
 <!-- kfs:include fs/usr/share/kdos/xdg/powerdevilrc lines=17-19 pin=cfea8a5afb15 -->
 
-In a virtual machine and on the live medium an overlay directory goes first in
-`XDG_CONFIG_DIRS` and turns the timed lock off, because over a viewer a desktop that locked
-itself looks like one that stopped, and the live session logs in by itself, so nobody trying the
-system has typed the live account's password, `kdos`; `Meta+L` and the lock on resume still lock,
-and `kdos` unlocks them. The zero timeout is what makes System Settings → **Screen Locking**
-read "Never" there, rather than the 10 minutes the overlay would otherwise inherit. From
-`fs/usr/share/kdos/xdg-vm/kscreenlockerrc`:
+In a virtual machine and on the live medium the screen does not lock on a timer. The session puts
+an extra settings directory first in `XDG_CONFIG_DIRS` there (`/usr/share/kdos/xdg-vm` in a
+virtual machine, `/usr/share/kdos/xdg-live` on the live medium), for two reasons:
+
+- seen through a virtual machine's viewer, a desktop that locked itself looks like one that
+  stopped;
+- the live session logs in by itself, so nobody trying the system has typed the live account's
+  password, `kdos`.
+
+`Meta+L` and the lock on resume still lock there, and `kdos` unlocks them. The timeout of 0 is
+what makes System Settings → **Screen Locking** read "Never", rather than the 10 minutes it would
+otherwise inherit. From `fs/usr/share/kdos/xdg-vm/kscreenlockerrc`:
 
 <!-- kfs:include fs/usr/share/kdos/xdg-vm/kscreenlockerrc lines=20-22 pin=327a7209a464 -->
 

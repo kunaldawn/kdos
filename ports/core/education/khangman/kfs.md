@@ -19,8 +19,10 @@ lists are KVTML documents read through [libkeduvocdocument](#port-libkeduvocdocu
 The word lists are [kdeedu-data](#port-kdeedu-data)'s, read from
 `/usr/share/apps/kvtml/<language>`; upstream's `README_packagers` requires shipping at least its
 English set, so that port is in `depends`. The per-language files this package installs under
-`/usr/share/khangman` are each alphabet's special characters, data the language rule keeps. More
-lists come through [knewstuff](#port-knewstuff).
+`/usr/share/khangman` are each alphabet's special characters, data the language rule keeps. The
+game's download action for more lists is shown only when KNewStuff is allowed, and KDOS switches
+KNewStuff off (`[KDE Action Restrictions][$i] ghns=false` in `/usr/share/kdos/xdg/kdeglobals`),
+so the kdeedu-data lists are the ones the game offers.
 
 The interface is QML that imports `org.kde.kirigami`, the kirigami-addons components, delegates
 and formcard modules, `org.kde.newstuff` and `QtMultimedia`. CMake checks for none of them, so

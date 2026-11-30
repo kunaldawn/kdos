@@ -28,6 +28,7 @@ Signed and encrypted invitations go through GpgME: the configure requires
 `kalendarac` installs an XDG autostart entry, `org.kde.kalendarac.desktop`, which Plasma starts at
 login unless `kalendaracrc` sets `[General] Autostart=false`. It does not start the Akonadi server
 on its own: until Akonadi has been set up, which happens the first time a PIM program runs, it
-only waits for somebody else to start the server, so the default session, whose calendar is
-Thunderbird, runs no Akonadi. Its D-Bus service file lets the Digital Clock and the PIM programs
-start it on demand as well.
+only waits for somebody else to start the server, so a session in which no PIM program has run
+starts no Akonadi. On KDOS the default mail and calendar program is Thunderbird, which uses no
+Akonadi, so by default no session starts one. Its D-Bus service file lets the Digital Clock and
+the PIM programs start it on demand as well.

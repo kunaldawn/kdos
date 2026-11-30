@@ -17,10 +17,9 @@ it.
 - `-D BUILD_STANDALONE_APP=OFF` — No `kosmindoormap-app`, the demonstration and test viewer.
   Upstream's default is the same; the switch is pinned so the package never ships it.
 - `-D CMAKE_DISABLE_FIND_PACKAGE_recastnavigation=ON` — No indoor routing. Recast Navigation is
-  not a port; it is one of the optional enrichments KDOS defers, and pinning it off keeps a later
-  port of it from changing this build without notice. Without it `KOSMIndoorRouting` is
-  built with `HAVE_RECAST=0`, has no navigation mesh, and the map offers no route between two
-  points.
+  not a port, and turning the search off means a copy of it that turns up in the build root
+  cannot change what this port builds. Without it `KOSMIndoorRouting` is built with
+  `HAVE_RECAST=0`, has no navigation mesh, and the map offers no route between two points.
 - `-D CMAKE_DISABLE_FIND_PACKAGE_Protobuf=ON` — No OSM PBF reader. Upstream builds it as a static
   plugin that only the uninstalled command-line tools and the demonstration app link.
 - `-D CMAKE_DISABLE_FIND_PACKAGE_OsmTools=ON` — No `osmconvert` or `osmfilter` search. They only
@@ -38,8 +37,9 @@ configure requires both. It also requires [kopeninghours](#port-kopeninghours),
 
 The "edit in OSM editor" action looks up JOSM's desktop entry through KService. Upstream finds
 KService and KCoreAddons with `OPTIONAL_COMPONENTS`, which no switch can turn into a requirement,
-so [kservice](#port-kservice) and [kcoreaddons](#port-kcoreaddons) are in `depends` and the
-configure output is checked for both.
+so [kservice](#port-kservice) and [kcoreaddons](#port-kcoreaddons) are in `depends`, which
+puts both in the build root before this port configures. Nothing in `build.sh` checks that they
+were found.
 
 Map data comes from `maps.kde.org` tile servers at run time, fetched only when an application
 shows a map. The QML views import Kirigami, Kirigami Addons, `org.kde.kpublictransport` and

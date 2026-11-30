@@ -33,10 +33,10 @@ directly.
 - `--disable-tests` — run none of the regression tests in `make check`.
 
 ## Notes
-`import-ecdh-key.patch` is upstream's own fix (it carries its header). Without it, importing an
-unprotected ECDH key builds its private key from the wrong public parameter, so a Curve25519
-encryption subkey is stored under a keygrip nothing asks for, and every decryption with that subkey
-fails with "No secret key".
+`import-ecdh-key.patch` is upstream's own fix, taken from GnuPG's repository with its commit
+header. Without it, importing an unprotected ECDH key builds its private key from the wrong public
+parameter, so a Curve25519 encryption subkey is stored under a keygrip nothing asks for, and every
+decryption with that subkey fails with "No secret key".
 
 pinentry's dialog is Qt, so `gnupg` builds in `43_toolkits`, and so does everything that reaches
 it through `gpgme`; see

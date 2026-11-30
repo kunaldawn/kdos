@@ -6,7 +6,12 @@
 	:root { --bg: #f6fbf4; --fg: #0d2a12; --dim: #3d6b44; --accent: #146b0a; --rule: #c9dcc6; }
 }
 body { background: var(--bg); color: var(--fg); margin: 0 auto; max-width: 52rem;
-       padding: 1.5rem 1rem 4rem; font: 16px/1.55 "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+       padding: 1.5rem 1rem 4rem; font: 16px/1.55 "JetBrains Mono", "DejaVu Sans Mono", monospace;
+       overflow-wrap: break-word; }
+/* A path or a key in running text breaks where it must rather than widen the
+ * page past a phone's screen, and a table, which scrolls on its own, keeps
+ * its columns' words whole; a code block keeps its lines and scrolls. */
+pre { overflow-wrap: normal; }
 a { color: var(--accent); }
 h1, h2, h3, h4 { color: var(--accent); line-height: 1.25; }
 h1 { border-bottom: 1px solid var(--rule); padding-bottom: .3em; }
@@ -16,8 +21,6 @@ table { border-collapse: collapse; display: block; overflow-x: auto; }
 th, td { border: 1px solid var(--rule); padding: .3em .6em; vertical-align: top; text-align: left; }
 img { max-width: 100%; }
 blockquote { border-left: 3px solid var(--dim); margin-left: 0; padding-left: 1em; color: var(--dim); }
-/* The published book's line back to kdos.dev, above each page (mkbook.py --site). */
-.site-line { font-size: .875rem; color: var(--dim); padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
 
 /* In the Help Center. KHelpCenter adds KDE's handbook stylesheet to every
  * page it shows, as a <style id="default"> appended to the head, and its

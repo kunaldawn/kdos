@@ -14,8 +14,9 @@ program's accessibility.
 
 ## Notes
 
-The tree comes from [libqaccessibilityclient](#port-libqaccessibilityclient), required as
-`QAccessibilityClient6` 0.6.0 or later. It reads the accessibility bus that
+The inspector reads the accessibility tree through
+[libqaccessibilityclient](#port-libqaccessibilityclient), which its CMake configuration looks for
+as `QAccessibilityClient6` 0.6.0 or later. That library talks to the accessibility bus that
 [at-spi2-core](#port-at-spi2-core) runs, so the inspector shows nothing until that bus is up and a
 program has registered on it.
 

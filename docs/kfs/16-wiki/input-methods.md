@@ -22,8 +22,18 @@ application are wired together is in
 | [kwin](#port-kwin) | Starts fcitx5 for the session and relays it to applications over `text-input` |
 | [plasma-keyboard](#port-plasma-keyboard) | The on-screen keyboard, the other input method KWin can start |
 
-All of them are installed by `50_desktop` and are in the base the ISO carries, so every image has
-them, live and installed. There is
+All of them are built by `50_desktop`. The base the ISO carries holds the framework and its
+pieces, fcitx5, fcitx5-qt, fcitx5-configtool, kwin and plasma-keyboard, but no language engine:
+each engine comes with its language group, which also brings fcitx5-gtk and the fonts the
+language needs:
+
+| Group | Engine | Install |
+|:--|:--|:--|
+| `lang-zh` | fcitx5-chinese-addons | `sudo kdos update install lang-zh` |
+| `lang-ja` | fcitx5-anthy | `sudo kdos update install lang-ja` |
+| `lang-ko` | fcitx5-hangul | `sudo kdos update install lang-ko` |
+
+Installing a group is in [Groups](updating.md#groups). There is
 no service script and no autostart entry: KWin starts fcitx5 as the session's input method and
 restarts it if it dies, from `fs/usr/share/kdos/xdg/kwinrc`:
 
@@ -42,7 +52,8 @@ Which engines a key can reach. `/etc/skel` carries none: the session writes it a
 login, before KWin starts fcitx5, from the system keyboard layout in `/etc/kdos/xkb.conf`. It is
 one group, `Default`, whose `Default Layout` is the first layout of `XKBLAYOUT` with the first
 variant of `XKBVARIANT` after a dash (`de-nodeadkeys`), and whose items are `keyboard-<layout>`,
-then `pinyin`, `anthy` and `hangul`, the engines the image installs. With no layout in `xkb.conf`
+then `pinyin`, `anthy` and `hangul`, the engines of the three language groups; an engine whose
+group is not installed is in the list but cannot be reached. With no layout in `xkb.conf`
 it takes the one locale1 serves, which follows the console keymap, and `us` when that names none
 either. A profile that exists is never rewritten. From `fs/usr/local/lib/kdos/session-common.sh`,
 which `kdos-session-wrapper` and the Plasma environment script both call:
@@ -122,12 +133,15 @@ for it (`src/system/kdos-appbox/main.c`):
 
 ### Typing in another language
 
-1. Click into a text field of an application, host or boxed.
-2. Press `Ctrl+Space` to turn the input method on. fcitx5 switches from the layout item (`keyboard-de` on a German
-   machine) to the engine used last; the first time, that is the one after it in the profile, `pinyin`.
-3. Type. The text being composed is shown in the field, and the numbered candidates appear in
+1. Install the language's group, if you have not: `sudo kdos update install lang-zh` (or
+   `lang-ja`, `lang-ko`), then log out and in again so fcitx5 loads the new engine.
+2. Click into a text field of an application, host or boxed.
+3. Press `Ctrl+Space` to turn the input method on. fcitx5 switches from the layout item (`keyboard-de` on a German
+   machine) to the engine used last; the first time, that is the first installed engine after it
+   in the profile (`pinyin`, then `anthy`, then `hangul`).
+4. Type. The text being composed is shown in the field, and the numbered candidates appear in
    fcitx5's candidate window beside it; choose a candidate with its number key.
-4. Press `Ctrl+Space` again to go back to plain typing.
+5. Press `Ctrl+Space` again to go back to plain typing.
 
 To reach another engine, press `Ctrl+Space` and keep `Ctrl` held: the second `Space` turns the
 input method off again, and each `Space` after it steps to the next engine in the group. While an engine is on, the left `Shift` on its own switches to plain
@@ -188,7 +202,8 @@ memory, so a changed profile lasts until power-off unless a persistence store ex
   of that toolkit, boxed ones included, where the D-Bus route does not exist.
 - `fcitx5-gtk3-immodule-probing` and `fcitx5-gtk4-immodule-probing`, run in Konsole, print the
   module a GTK 3 or GTK 4 program started there would use: `fcitx` for fcitx5-gtk's, `wayland` for
-  KWin's `text-input`.
+  KWin's `text-input`. Both commands come with fcitx5-gtk, so they exist only once a language
+  group is installed.
 
 ## Troubleshooting
 
@@ -198,7 +213,10 @@ memory, so a changed profile lasts until power-off unless a persistence store ex
    the Virtual Keyboard page, and `grep -A1 Wayland ~/.config/kwinrc` for an `InputMethod` of your
    own that names something else.
 2. `fcitx5-remote -n` while the field has the focus. The layout item, such as `keyboard-us`, after
-   `Ctrl+Space` means the group holds nothing else: add an engine as above.
+   `Ctrl+Space` means no engine is installed: the input method profile names pinyin, anthy and
+   hangul, but each comes only with its language group. `kdos update groups` shows which groups
+   are installed; install the one you need with `sudo kdos update install lang-zh` (or `lang-ja`,
+   `lang-ko`), then log out and back in.
 3. Check the application in another program: if it works in another GTK or Qt program and not in
    this one, the toolkit is the cause.
 
@@ -210,6 +228,8 @@ backend answers `org.gnome.desktop.interface`, which [xdg-desktop-portal-gtk](#p
 serves. GTK 3 reads the same portal under `GTK_USE_PORTAL=1` and still prints `wayland`: it sets
 that value itself whenever KWin offers `text-input-v3`, above the portal's empty one. Under Xwayland, `grep fcitx5 /usr/lib/gtk-3.0/3.0.0/immodules.cache` must print the
 module's lines: without them GTK 3 never loads fcitx5-gtk's module and falls back to plain typing.
+fcitx5-gtk comes with a language group, so with no group installed the cache has no fcitx5 lines
+and a GTK program under Xwayland has no input method.
 
 **The keyboard layout goes back to another one at every login.** `grep -E 'LayoutList|Use'
 ~/.config/kxkbrc` printing a `LayoutList` you did not choose means something wrote it for you.

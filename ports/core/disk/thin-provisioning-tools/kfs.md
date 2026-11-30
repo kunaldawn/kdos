@@ -29,5 +29,7 @@ root on such a volume. It is a Rust program built from a vendored crate bundle.
   rule builds the program with a plain `cargo build --release`, without the recipe's features and
   offline flags.
 - **Built after lvm2.** `thin_migrate` talks to device-mapper through the `devicemapper` crate,
-  which links lvm2's `libdevmapper`, found through pkg-config, so [lvm2](#port-lvm2) is in `depends`
-  and lvm2 cannot ask these tools for their version when it is configured.
+  which links lvm2's `libdevmapper`, found through pkg-config, so [lvm2](#port-lvm2) is in `depends`.
+  lvm2 is therefore configured before these tools exist, and cannot run `thin_check -V` or
+  `cache_check -V` to learn their versions; the lvm2 recipe names each tool's path and the
+  `--clear-needs-check-flag` support outright instead.

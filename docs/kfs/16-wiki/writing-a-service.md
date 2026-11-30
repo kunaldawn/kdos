@@ -1,7 +1,10 @@
 # Writing a service
 
-This page adds a service of your own: a script in [`/etc/init.d`]{.idx} that `rcS` starts at boot and that
-`service` manages, with its daemon kept alive by `ksvc`. It covers the two places such a script can
+This page is for an administrator who wants a program of their own to start at boot and be
+restarted when it dies, and for a developer adding a service to KDOS. KDOS has no systemd units:
+a service is a script in [`/etc/init.d`]{.idx} that `rcS` (the boot sequence) starts at boot and
+that the `service` command manages, with its daemon kept alive by the supervisor `ksvc`. It covers
+the two places such a script can
 live. On one running machine, you write it into `/etc/init.d` by hand. In the KDOS tree, it goes
 into `fs/etc/init.d/` when it belongs to the base system, or into a port's `build.sh` when it
 belongs to that port's package. Managing a service once it exists is on [Services](services.md).
@@ -244,7 +247,7 @@ bare name is looked up in `PATH`.
 background and the supervisor saw the parent exit: the log repeats
 `[KDOS] (<name>) Exited with code 0. Restarting in 5s...`, a clean exit, after each `Starting:`
 line. Add the daemon's foreground switch. Otherwise read its own complaint in
-`/run/kdos-svc.<name>.log`.
+`/run/kdos-svc.<name>.log` (`sudo less`; the file is root's, mode 0640).
 
 **`service stop` reports `Stopped`, but a process of the daemon keeps running.** A child of the
 daemon left the supervisor's process group (one that calls `setsid` itself does): `stop` signals

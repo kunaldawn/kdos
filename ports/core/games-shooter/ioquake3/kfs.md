@@ -4,11 +4,14 @@
 with SDL, OpenAL, VoIP, HTTP downloads and current renderers. It installs the client `ioquake3`,
 the dedicated server `ioq3ded`, both renderers and the game modules. The port builds from a commit
 of upstream's repository rather than a release, named by the `_commit` helper, and its version is
-the last release number followed by a date. The game data is not free and is not shipped: a
-player puts `pak0.pk3` and the point-release paks under `baseq3` in the engine's data directory,
-`${XDG_DATA_HOME:-~/.local/share}/Quake3`. The desktop entry's comment names `~/.q3a/baseq3`, the
-engine's older location: when `~/.q3a` exists and `~/.config/Quake3` does not, the engine offers once to copy it to the XDG
-directories and, if the player declines, keeps using it.
+the last release number followed by a date.
+
+The game data is not free and is not shipped. A player copies `pak0.pk3` and the point-release
+paks from their own Quake III Arena into `baseq3` under the engine's data directory,
+`${XDG_DATA_HOME:-~/.local/share}/Quake3/baseq3`. The desktop entry's comment names
+`~/.q3a/baseq3`, the engine's older location, which still works: when `~/.q3a` exists and
+`~/.config/Quake3` does not, the engine offers once to copy its contents into the XDG directories,
+and keeps using `~/.q3a` if the player declines.
 
 ## Flags
 
@@ -55,7 +58,7 @@ Because the engine finds its renderers and modules beside the path it was starte
 `/usr/bin/ioquake3` and `/usr/bin/ioq3ded` are small scripts that start the programs by their full
 paths under `/usr/lib/ioquake3`; a symbolic link would leave the engine looking in `/usr/bin`.
 
-Upstream installs no icon and no desktop entry. The desktop's icon lookup reads PNGs only (see
+Upstream installs no icon and no desktop entry (see
 [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
 so `build.sh` renders a 256-pixel PNG from upstream's `misc/quake3.svg` with `rsvg-convert` from
 [librsvg](#port-librsvg) and writes the desktop entry; the window's Wayland app id is the

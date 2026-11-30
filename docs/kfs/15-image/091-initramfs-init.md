@@ -1,11 +1,20 @@
 # The initramfs init
 
+This chapter is for anyone who needs to know what happens between the boot menu and the login
+screen: to debug a machine that drops to the rescue shell, or to change how KDOS finds its root.
+
 `init` is the first program the kernel runs, as process 1, out of the initramfs
 [the previous chapter](090-initramfs.md) builds. It is a bash script that `090_initramfs.sh` writes
-from a here-document, and this chapter walks through it in the order it runs: the early mounts, the
-splash, the [rescue shell]{.idx} every failure ends in, the device manager, [RAID]{.idx}, the [kernel command line]{.idx},
-the [A/B slot]{.idx term="A/B slots"}, LVM and the unlock, and then the two ways to a root, an installed disk or the live
-medium. For each stage it says what the script does when the stage fails.
+from a here-document. This chapter walks through it in the order it runs:
+
+1. the early mounts and the splash;
+2. the [rescue shell]{.idx} every failure ends in;
+3. the device manager, [RAID]{.idx} and the filesystem modules;
+4. the [kernel command line]{.idx};
+5. the [A/B slot]{.idx term="A/B slots"}, LVM and the unlock;
+6. one of the two ways to a root: an installed disk, or the live medium.
+
+For each stage it says what the script does when the stage fails.
 
 Why the stages are in this order, and what each protects against, is in
 [Boot and init](../../kdos/03-architecture/boot-and-init.md), from
@@ -20,11 +29,12 @@ and every backquote as `` \` ``; [The init script](090-initramfs.md#the-init-scr
 Read `\$ROOT_UUID` as `$ROOT_UUID`. After a build, `build/initramfs/init` holds the script as the
 kernel runs it.
 
-`testing/selftest.sh` extracts the here-document the same way, undoing the escapes, checks it with
-`bash -n`, and runs four of its functions, `unlock_root`, `activate_lvm`, `find_persist` and
-`persist_dev`, against stub programs. The variables `PASS_TTY`, `CRYPT_MAPPER_DIR`, `LVM_BIN` and
-`USB_DEVICES` below exist so that it can; `persist_dev` has none, and the test points its copy at a
-fake `/sys/class/block`.
+`testing/selftest.sh` extracts the here-document the same way, undoing the escapes, and checks it
+with `bash -n`. It then runs six of its functions against stub programs: `esp_keymap`,
+`unlock_root`, `activate_lvm`, `find_persist` (with the `uptime_cs` and `usb_scan` it calls),
+`persist_dev` and `rescue`. The variables `PASS_TTY`, `CRYPT_MAPPER_DIR`, `LVM_BIN` and
+`USB_DEVICES` below exist so that it can; `persist_dev` and `rescue` have none, and the test points
+its copies of them at a fake `/sys` and fake terminals.
 
 ## The stages at a glance
 
@@ -90,33 +100,46 @@ print on the serial line and leave the splash alone.
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=589-674 pin=89a4a9e20983 -->
 
-`rescue MESSAGE [HINT]` is the end of every path that cannot boot. It shows the message on the
-splash as a detail line, holds it there for `RESCUE_HOLD`, four seconds, on a quiet boot so it can
-be read before the fade, and quits the splash, which hands the screen back. It runs `sync`, since a
-failure after the root was mounted leaves a disk mounted read-write and `Ctrl+Alt+Del`, which the
-kernel answers with an immediate restart until init takes it over, syncs nothing. It then reads the
-active consoles from `/sys/class/tty/console/active`; the last name there is the one
-`/dev/console` is.
+`rescue MESSAGE [HINT]` is the end of every path that cannot boot. It first does three things:
 
-- When that is a virtual terminal (`tty0`, `tty1` and so on), there is one screen, and the message
-  is printed on it once. The message, the hint when one is given, a line saying this is a rescue
-  shell and `RESCUE_RESTART`, `Ctrl+Alt+Del restarts at once; run sync first if you changed a
-  disk.`, are printed, and the script opens an interactive shell on that terminal with
-  `setsid -c -w`, which makes the terminal the shell's controlling terminal (`/dev/console` can
-  never be one, and a shell there has no job control), and waits for it, in a loop, so an `exit`
-  opens a fresh shell; every shell, whatever its exit status, is followed by a second's wait
-  before the next, so one that cannot start, or one that reads end-of-file at once from a hung-up
-  line, does not spin the loop.
-- Otherwise `/dev/console` is a serial line. The message and the hint are printed there, and go to
-  `tty1` as well with the rescue-shell line, `RESCUE_VERBOSE` (`The boot menu's '(verbose)' entry
-  shows the boot log on this screen.`) and the same restart line, with `Devices tried:` and
-  `RESCUE_TRIED` under the hint when a failed medium scan set it. `setsid -f` detaches a process
-  that runs `setsid -c -w /bin/sh -i` on `tty1` in a loop, so each shell there is a session with
-  `tty1` as its controlling terminal and an `exit` opens a fresh one. It is not a background job of
-  the init's shell, which has no job control: bash would start the job with SIGINT ignored, and
-  Ctrl+C on `tty1` would reach nothing. The script itself runs a shell on `/dev/console` in the
-  same kind of loop, so an `exit` on the serial line, or an input that ends the shell, opens a
-  fresh one.
+1. It shows the message on the splash as a detail line and, on a quiet boot, holds it there for
+   `RESCUE_HOLD`, four seconds, so it can be read before the fade. Then it quits the splash, which
+   hands the screen back.
+2. It runs `sync`. A failure after the root was mounted leaves a disk mounted read-write, and
+   `Ctrl+Alt+Del`, which the kernel answers with an immediate restart until init takes it over,
+   syncs nothing.
+3. It reads the active consoles from `/sys/class/tty/console/active`; the last name there is the
+   one `/dev/console` is.
+
+What follows depends on that console.
+
+**When `/dev/console` is a virtual terminal** (`tty0`, `tty1` and so on), there is one screen, and
+the message is printed on it once, followed by:
+
+- the hint, when one is given;
+- a line saying this is a rescue shell;
+- `RESCUE_RESTART`: `Ctrl+Alt+Del restarts at once; run sync first if you changed a disk.`
+
+The script then opens an interactive shell on that terminal with `setsid -c -w`, which makes the
+terminal the shell's controlling terminal (`/dev/console` can never be one, and a shell there has
+no job control), and waits for it. It does so in a loop, so an `exit` opens a fresh shell. Every
+shell, whatever its exit status, is followed by a second's wait before the next, so a shell that
+cannot start, or one that reads end-of-file at once from a hung-up line, does not spin the loop.
+
+**When `/dev/console` is a serial line**, the message and the hint are printed there. They also go
+to `tty1`, with:
+
+- the rescue-shell line;
+- `RESCUE_VERBOSE`: `The boot menu's '(verbose)' entry shows the boot log on this screen.`;
+- the same restart line;
+- `Devices tried:` and `RESCUE_TRIED` under the hint, when a failed medium scan set it.
+
+`setsid -f` detaches a process that runs `setsid -c -w /bin/sh -i` on `tty1` in a loop, so each
+shell there is a session with `tty1` as its controlling terminal, and an `exit` opens a fresh one.
+It is not a background job of the init's shell, which has no job control: bash would start such a
+job with SIGINT ignored, and Ctrl+C on `tty1` would reach nothing. The script itself runs a shell
+on `/dev/console` in the same kind of loop, so an `exit` on the serial line, or an input that ends
+the shell, opens a fresh one.
 
 Every fixed line and every hint is 80 columns or fewer: they are printed before fbcon's deferred
 takeover has widened the console, and a longer line wraps.
@@ -139,7 +162,7 @@ disk the kernel has found, and the modules udev loads for the hardware are in.
 `udev_release` is the end of this `udevd`, called on every path just before `/dev` moves into the
 new root: `udevadm settle` drains what is still queued and `udevadm control --exit` stops the
 daemon. One left running survives `switch_root` with its program and libraries deleted under it,
-the root's `01_udev` starts a second beside it, and `kdos restarts` names it on every boot as a
+the root's `/etc/init.d/01_udev.sh` starts a second beside it, and `kdos restarts` names it on every boot as a
 process running replaced code.
 
 ## RAID

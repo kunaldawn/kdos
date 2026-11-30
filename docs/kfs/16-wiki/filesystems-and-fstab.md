@@ -1,13 +1,17 @@
 # Filesystems and fstab
 
-This page covers the [filesystems]{.idx term="filesystem"} a KDOS machine can make, mount and check, and [`/etc/fstab`]{.idx}, the
-table of what the boot mounts. It shows which port provides each filesystem's tools, what the
-image's own `fstab` holds and what the installer adds to it, how the boot checks and mounts the
-table, and the tasks of an installed system: adding a disk, checking a filesystem by hand,
-labelling one and trimming an SSD. When the root itself is checked, and why only [ext4]{.idx} gets a boot
-check, is in the KDOS book's
-[Checking the root](../../kdos/03-architecture/boot-and-init.md#checking-the-root); this page does
-not repeat it. Swap lines are on [zram and swap](zram-and-swap.md).
+This page is for anyone adding a disk to a KDOS machine, or checking, labelling or trimming one.
+
+It covers the [filesystems]{.idx term="filesystem"} a KDOS machine can make, mount and check, and
+[`/etc/fstab`]{.idx}, the table of what the boot mounts. It shows which port provides each
+filesystem's tools, what the image's own `fstab` holds and what the installer adds to it, how the
+boot checks and mounts the table, and the tasks of an installed system: adding a disk, checking a
+filesystem by hand, labelling one and trimming an SSD.
+
+When the root itself is checked, and why only [ext4]{.idx} gets a check at boot, is explained in
+the KDOS book's
+[Checking the root](../../kdos/03-architecture/boot-and-init.md#checking-the-root). Swap lines are
+on [zram and swap](zram-and-swap.md).
 
 ## Installation
 
@@ -32,29 +36,35 @@ Each filesystem's own tools come from its port:
 | EROFS | [erofs-utils](#port-erofs-utils) | module |
 | HFS+, JFS, NILFS2 | [hfsprogs](#port-hfsprogs), [jfsutils](#port-jfsutils), [nilfs-utils](#port-nilfs-utils) | modules |
 
-Every port in the table is in the base the ISO carries except hfsprogs, which
+Every port in the table is on the installation image except hfsprogs, which
 `sudo kdos update install hfsprogs` adds (see [Installing software](updating.md#installing-software)).
 
-The kernel column is read from `ports/core/boot/linux/kdos.config`, where each driver is `=y`
-(built in) or `=m` (a module). [fuse](#port-fuse) provides `fusermount3`, setuid root, which the
-FUSE filesystems mount through: e2fsprogs' `fuse2fs`, [sshfs](#port-sshfs) and
+The kernel column is read from the kernel's configuration, `ports/core/boot/linux/kdos.config`,
+where each driver is `=y` (built in) or `=m` (a module).
+
+[fuse](#port-fuse) provides `fusermount3`, setuid root, through which the FUSE filesystems
+(filesystems run as ordinary programs) are mounted: e2fsprogs' `fuse2fs`, [sshfs](#port-sshfs) and
 [gocryptfs](#port-gocryptfs). `ntfs-3g` is built `--with-fuse=internal`, with its own copy of the
-FUSE library, so it does not use `fusermount3` and mounts as root. The four filesystems the
-installer offers for the root, ext4, btrfs, xfs and f2fs, are the ones the initramfs can mount; see
+FUSE library, so it does not use `fusermount3` and mounts as root.
+
+The four filesystems the installer offers for the root, ext4, btrfs, xfs and f2fs, are the ones the
+initramfs can mount; see
 [The root filesystem](../../kdos/02-user-guide/installation.md#the-root-filesystem).
 
-Nothing is started for a filesystem except at boot. `rcS` checks and mounts `/etc/fstab`;
-`03_lvm` does the same again for entries on the volume groups it activates (see
-[LVM and RAID](lvm-and-raid.md)); `53_xfs_healer` watches each XFS filesystem mounted at boot (see
-[Disk health](disk-health.md)); and a periodic job runs `fstrim -a` daily. All are enabled on the
-image.
+Nothing is started for a filesystem except at boot, and all of these are enabled on the image:
+
+- `rcS` checks and mounts `/etc/fstab`;
+- `03_lvm` does the same again for entries on the volume groups it activates (see
+  [LVM and RAID](lvm-and-raid.md));
+- `53_xfs_healer` watches each XFS filesystem mounted at boot (see [Disk health](disk-health.md));
+- a timer runs `fstrim -a` daily.
 
 ## Configuration
 
-**`/etc/fstab`**, from `fs/etc/fstab`. The image's own table mounts only the kernel's
-pseudo-filesystems and the two temporary ones. Four of the pseudo-filesystems are ones the kernel
-does not mount by itself: tracefs, debugfs, securityfs, which is where `/sys/kernel/security/lsm`
-and `lockdown` are read, and bpffs:
+**`/etc/fstab`**, from the base filesystem. The image's own table mounts only the kernel's
+pseudo-filesystems (such as `/proc` and `/sys`) and the two temporary ones. Four of the
+pseudo-filesystems are ones the kernel does not mount by itself: tracefs, debugfs, securityfs
+(where `/sys/kernel/security/lsm` and `lockdown` are read) and bpffs:
 
 <!-- kfs:include fs/etc/fstab -->
 
@@ -67,30 +77,42 @@ image's, keeping every shipped one, from `src/system/kinstall-core/install.c`:
 
 <!-- kfs:include src/system/kinstall-core/install.c lines=2939-2973 pin=3700d7bc6497 -->
 
-So an installed `fstab` begins with the root by its filesystem UUID and the EFI system partition
-at `/boot/efi` with `umask=0077` and pass 2. On the A/B layout, which an erased disk under LVM gets
-when it has room for two root slots, the `home` volume follows at `/home`, and a bind mount puts
-`/home/.kdos/packs` on `/var/lib/kdos/packs`, so the packs and boxes live on the volume both slots
-share (see [A/B slots and rollback](ab-slots-and-rollback.md)). Any [swap]{.idx} partition or volume
-comes last; a swap file is offered only on a single-root layout, because a file inside one slot's
-root would not be there after a switch. The swap file is made before the table is written, and its
+So an installed `fstab` holds, in order:
+
+1. the root, by its filesystem UUID;
+2. the EFI system partition at `/boot/efi`, with `umask=0077` and pass 2;
+3. on the A/B layout (which an erased disk under LVM gets when it has room for two root slots),
+   the `home` volume at `/home`, and a bind mount of `/home/.kdos/packs` on `/var/lib/kdos/packs`,
+   so the packs and boxes live on the volume both slots share (see
+   [A/B slots and rollback](ab-slots-and-rollback.md));
+4. any [swap]{.idx} partition, volume or file.
+
+A swap file is offered only on a single-root layout, because a file inside one slot's root would
+not be there after a switch. The swap file is made before the table is written, and its
 `/swapfile` line is written only when the file was made whole: a file that could not be made is
-deleted, the install warns that the machine has no swap, and the table names none. The root's type, options and pass number come from one
-table, from `src/system/kinstall-core/conf.c`:
+deleted, the install warns that the machine has no swap, and the table names none.
+
+The root's type, options and pass number come from one table, in
+`src/system/kinstall-core/conf.c`:
 
 <!-- kfs:include src/system/kinstall-core/conf.c lines=45-63 pin=2664f1a53985 -->
 
 Only ext4 has pass 1; btrfs, xfs and f2fs have 0. See
 [The filesystem table](../../kdos/04-programs/kinstall.md#the-filesystem-table).
 
-**The boot's check and mount**, from `fs/etc/init.d/rcS`. `fsck -A -R -T -a` checks every entry with
-a non-zero pass except the root, `mount -a` mounts every entry, and a remount gives the root the
-options its line names, such as `noatime`, which the initramfs's bare mount and `mount -a` both
-leave out; the live medium's overlay root has no line and is left as it is:
+**The boot's check and mount**, from `/etc/init.d/rcS`, in three steps:
+
+1. `fsck -A -R -T -a` checks every entry with a non-zero pass except the root;
+2. `mount -a` mounts every entry;
+3. a remount gives the root the options its line names, such as `noatime`, which the initramfs's
+   bare mount and `mount -a` both leave out. The live medium's overlay root has no line and is
+   left as it is.
+
 
 <!-- kfs:include fs/etc/init.d/rcS lines=98-129 pin=fca23847e6c1 -->
 
-**The daily trim**, [`/etc/kdos/timers.d/20-fstrim.timer`]{.idx}, from `fs/etc/kdos/timers.d/20-fstrim.timer`:
+**The daily trim**, [`/etc/kdos/timers.d/20-fstrim.timer`]{.idx}, which tells an SSD which blocks
+are free:
 
 <!-- kfs:include fs/etc/kdos/timers.d/20-fstrim.timer -->
 
@@ -180,8 +202,8 @@ Then run its checker:
 | exFAT | `sudo fsck.exfat /dev/sdb1` | |
 | NTFS | `sudo ntfsfix /dev/sdb1` | Repairs a few common faults and marks the volume for Windows to check (`Volume is scheduled for check`). The kernel's `ntfs3` then refuses to mount it until Windows has checked it (`volume is dirty and "force" flag is not set!` in `dmesg`); `ntfs-3g` still mounts it |
 
-The root cannot be unmounted on the running system. An ext2, ext3 or ext4 root is checked by the initramfs at
-every boot; to check any root by hand, boot the live medium and check it there, as
+The root cannot be unmounted on the running system. An ext2, ext3 or ext4 root is checked by the
+initramfs at every boot; to check any root by hand, boot the live medium and check it there, as
 [Encrypted root](encrypted-root.md#opening-the-root-from-the-live-medium) does for an encrypted one.
 
 ### Labelling a filesystem

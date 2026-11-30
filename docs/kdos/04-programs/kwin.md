@@ -1,13 +1,19 @@
 # KWin
 
-KWin is the compositor and window manager of the KDOS desktop. It takes the display and the input
-devices, places, decorates and draws every window, runs the effects and the window switcher, holds
-the global shortcuts and draws the lock screen. KDOS does not fork it: the `kwin` port builds
-Plasma's own release, and what makes it KDOS's is a set of shipped defaults, three carried patches,
-four KWin effects and two KWin scripts of KDOS's own, and the window rules `kdos-appbox` writes for
-boxes. This chapter is the reference for all of that. It is written for anyone who wants to know
-why a window behaves as it does on KDOS, who is changing a KDOS default or one of the patches, or
-who is debugging the compositor. Using windows day to day is in
+KWin is the compositor and window manager of the KDOS desktop. It owns the display and the input
+devices; it places, decorates and draws every window; and it runs the effects, the window switcher,
+the global shortcuts and the lock screen. KDOS does not fork it. The `kwin` port builds Plasma's own
+release, and what makes it KDOS's is:
+
+- a set of shipped defaults;
+- three patches carried against the release;
+- four KWin effects and two KWin scripts of KDOS's own;
+- the window rules `kdos-appbox` writes for boxes (a *box* is the container a sandboxed application
+  runs in; see the [glossary](../06-reference/glossary.md)).
+
+This chapter is the reference for all of that. Read it to find out why a window behaves as it does
+on KDOS, before changing a KDOS default or one of the patches, or when debugging the compositor.
+Using windows day to day is in
 [The desktop](../02-user-guide/desktop.md) and the rules KWin is configured to follow are in
 [The window model](../03-architecture/window-model.md); everything KWin does that is not
 mentioned here is upstream's and is documented by KDE.
@@ -39,23 +45,26 @@ on the greeter's session bus, the one user service the `sddm` account gets (see
 [Session](../03-architecture/session.md#the-users-services)).
 
 The session's copy runs under `kwin_wayland_wrapper`, which holds the Wayland socket. When KWin
-exits with anything but a clean shutdown, the wrapper starts it again, up to ten crashes in a row,
-and the session's clients reconnect to the new compositor instead of dying with it. plasmashell is
-the exception: it exits when its compositor goes away, and the KDOS kded module starts it again a
-few seconds later (see
-[how plasmashell is kept running](plasma-shell.md#how-plasmashell-is-kept-running)). Past ten,
-the session ends and SDDM's login screen comes back. There is no crash dialog: KDOS builds no
-crash handler, and the core-file limit is the kernel's default of zero, so a KWin crash leaves a
-line in the session log and the kernel's `potentially unexpected fatal signal` line in
-`/var/log/messages`, and no core. A core is collected by starting the program from a shell that
-has run `ulimit -c unlimited`.
+exits with anything but a clean shutdown, the wrapper starts it again, and the session's clients
+reconnect to the new compositor instead of dying with it. After its eleventh crash in a session the
+wrapper gives up, the session ends and SDDM's login screen comes back. The count does not reset with
+time, however far apart the crashes come; only a restart KWin asks for itself resets it.
 
-KWin asks for `SCHED_RR` at the lowest real-time priority for the threads that read input and
-commit frames, so a busy machine does not stall the pointer. It gets it from the `rtprio 1` limit
-in `/etc/security/limits.d/30-kdos.conf`, which `pam_limits` applies at every login. The file
-capability upstream's install puts on the binary does not survive the package archive, so that
-limit is the only route; without it KWin logs `Failed to gain real time thread priority` and
-composites at normal priority.
+plasmashell is the exception to reconnecting: it exits when its compositor goes away, and the KDOS
+kded module starts it again a few seconds later (see
+[How plasmashell is kept running](plasma-shell.md#how-plasmashell-is-kept-running)).
+
+There is no crash dialog. KDOS builds no crash handler, and the core-file limit is the kernel's
+default of zero, so a KWin crash leaves a line in the session log and the kernel's
+`potentially unexpected fatal signal` line in `/var/log/messages`, and no core file. To collect a
+core, start the program from a shell that has run `ulimit -c unlimited`.
+
+KWin asks for real-time scheduling (`SCHED_RR`, at the lowest real-time priority) for the threads
+that read input and commit frames, so a busy machine does not stall the pointer. It is allowed to
+by the `rtprio 1` limit in `/etc/security/limits.d/30-kdos.conf`, which `pam_limits` applies at
+every login. Upstream's install grants the same right through a file capability on the binary,
+which does not survive KDOS's package archive, so the limit is the only route. Without it KWin
+logs `Failed to gain real time thread priority` and composites at normal priority.
 
 ## What the port builds
 
@@ -68,10 +77,11 @@ flag, and the reason for it, is in the port's own note,
 [`ports/core/kde/kwin/kfs.md`](../../../ports/core/kde/kwin/kfs.md), which *KDOS from Scratch*
 renders as the port's page; the note is the authority, and this chapter does not repeat it.
 
-KWin's installed systemd user unit is removed from the package. KWin is not linked to a session
-library: it looks for `libsystemd.pc`, which elogind does not install, so the systemd watchdog and
-the systemd sandbox check are compiled out and only the security-context tag described under
-[Boxes at the compositor](#boxes-at-the-compositor) marks a client as sandboxed.
+KWin's systemd user unit is removed from the package, since KDOS runs no systemd. KWin is not
+linked to a session library either: its build looks for `libsystemd.pc`, which elogind does not
+install, so the systemd watchdog and the systemd sandbox check are compiled out. The only thing
+that marks a client as sandboxed is the security-context tag described under
+[Boxes at the compositor](#boxes-at-the-compositor).
 
 The port carries three patches, applied in this order. Each opens with a `Subject:` line, and the
 port's note describes each in full.
@@ -127,24 +137,33 @@ Every global theme KDOS ships, one per accent, adds the rest of KWin's look thro
 | `[Windows]` | `Placement=Centered` |
 
 So a window opens centred on the screen and Alt+Tab shows a grid of thumbnails. The title-bar
-buttons are KWin's own defaults, which no KDOS file sets: the window menu on the left and
-minimise, maximise and close on the right. Applying a global theme writes those defaults,
-`ButtonsOnLeft=M` and `ButtonsOnRight=IAX`, into `~/.config/kdedefaults/kwinrc` beside the keys above. The global themes are
-described in [Theming](../02-user-guide/theming.md).
+buttons are KWin's own arrangement: the window menu on the left, and minimise, maximise and close
+on the right. Each global theme's layout defaults (`contents/layouts/defaults` in the theme
+package) name that arrangement as `ButtonsOnLeft=M` and `ButtonsOnRight=IAX`, so applying a global
+theme writes them into `~/.config/kdedefaults/kwinrc` beside the keys above, and a person's own
+button layout in `~/.config/kwinrc` still wins. The global themes are described in
+[Theming](../02-user-guide/theming.md).
 
 ### The title bar
 
-The decoration is Breeze's, configured by `/usr/share/kdos/xdg/breezerc`: every corner square, the
-active window's one-pixel outline in the accent, no gradient, and the title on the left. Square
-corners and the accent outline are `SquareCorners` and `OutlineHighlight`, two keys the
-`breeze` port's `square-corners.patch` adds; an inactive window's outline is Breeze's
-mix of the frame and text colours. The title bar takes its colours from the `[Colors:Header]` set
-of the colour scheme in force, which KWin uses over `[WM]` whenever a scheme has one, and the
-outline from the window palette's link colour, which every KDOS scheme holds at the accent itself
-(the selection is darker on a dark accent), so both follow all eight accents with nothing
-regenerated, and a window rule that forces a colour scheme on a window (a
-box's colour, [below](#the-box-colour)) tints its title bar the same way. When Breeze cannot be
-loaded KWin falls back to Aurorae, so a window keeps a frame.
+The decoration is Breeze's, configured by `/usr/share/kdos/xdg/breezerc`:
+
+- every corner square;
+- a one-pixel outline round the active window, in the accent;
+- no gradient on the title bar;
+- the title on the left.
+
+Square corners and the accent outline are `SquareCorners` and `OutlineHighlight`, two keys the
+`breeze` port's `square-corners.patch` adds. An inactive window's outline is Breeze's usual mix of
+the frame and text colours.
+
+The title bar takes its colours from the `[Colors:Header]` set of the colour scheme in force,
+which KWin uses in place of `[WM]` whenever a scheme has one. The outline takes the window
+palette's link colour, which every KDOS scheme holds at the accent itself (the selection colour is
+darker on a dark accent, so it cannot serve). Both therefore follow all eight accents with nothing
+regenerated, and a window rule that forces a colour scheme on one window (a box's colour,
+[below](#the-box-colour)) tints that window's title bar the same way. When Breeze cannot be loaded
+KWin falls back to Aurorae, so a window keeps a frame.
 
 ### Animation speed
 
@@ -154,8 +173,8 @@ Animation speed slider in System Settings writes the same key to `~/.config/kdeg
 
 ## Shortcuts
 
-KDE's defaults keep the window-management chords. KDOS changes two of them and adds chords KDE
-leaves free:
+KDOS keeps KDE's default chords, gives three of them a different job, and adds chords KDE leaves
+free:
 
 | Chord | Does | KDE's default |
 |---|---|---|
@@ -199,32 +218,43 @@ off but named under `[Plugins]` in a KDOS `kwinrc`, as the auto-tiler is, counts
 it would take from a binding already in force fails the check until the shipped
 `kglobalshortcutsrc` unbinds it.
 
-A new account's first login runs every upgrade step KDE ships for `kconf_update`, while KWin and
-plasmashell are already up. Two of them undo what that login sets up. KWin's
-`kwin-6.1-remove-gridview-expose-shortcuts` deletes the Present Windows actions to drop Plasma 5's
-keys, and run then it deletes the ones the Window View effect has just registered, so Meta+F9,
-Meta+F10 and Meta+F7 would do nothing until the next login. plasma-workspace's
-`migrate-calendar-plugins` empties and rewrites the panels file in the same second as the desk's
-first layout, and plasmashell can save over it, leaving the panels without the settings the desk
-wrote (see [How a desk is laid out](plasma-shell.md#how-a-desk-is-laid-out)).
-`/usr/share/kdos/xdg/kconf_updaterc` records both steps as done; `kconf_update` reads its record
-along `XDG_CONFIG_DIRS`, so no account runs them. A new account has nothing either step would
-migrate. fcitx5's own
-group-switch key is moved off Meta+Space by `/etc/xdg/fcitx5/config` for the same reason: KWin
-sees a chord first, so fcitx5's switch would otherwise stop working without a word.
+A new account's first login runs every upgrade step KDE ships for `kconf_update`, KDE's
+configuration-migration tool, while KWin and plasmashell are already running. Two of those steps
+would undo what that same login sets up:
+
+- KWin's `kwin-6.1-remove-gridview-expose-shortcuts` deletes the Present Windows actions to drop
+  Plasma 5's keys. Run at a first login, it deletes the actions the Window View effect has just
+  registered, so Meta+F9, Meta+F10 and Meta+F7 would do nothing until the next login.
+- plasma-workspace's `migrate-calendar-plugins` empties and rewrites the panels file in the same
+  second as the desk's first layout, and plasmashell can save over it, leaving the panels without
+  the settings the desk wrote (see [How a desk is laid out](plasma-shell.md#how-a-desk-is-laid-out)).
+
+`/usr/share/kdos/xdg/kconf_updaterc` records both steps as already done. `kconf_update` reads its
+record along `XDG_CONFIG_DIRS`, so no account runs them, and a new account has nothing either step
+would migrate.
+
+fcitx5, the input-method framework, would otherwise switch input-method groups on Meta+Space, the
+KRunner chord. `/etc/xdg/fcitx5/config` moves that switch to Meta+Alt+Space (and
+Meta+Alt+Shift+Space backwards). KWin sees a chord before any application does, so without the move
+fcitx5's switch would stop working with no message.
 
 ### The key card
 
 The key card is a full-screen, searchable list of every global shortcut the session holds,
-grouped into Windows, Desktops, Launch, KDOS, Accessibility and System. Meta+F1 or Meta+/ opens
-it, the same keys close it, and Esc clears the search and then closes it. Tab, Down and Up walk
-from the search field through the rows with a visible focus frame, scrolling the list to keep the
-row in sight, and a screen reader speaks each row as "<action>: <keys>"; after a search it
-announces how many shortcuts are left. A chord too long for its column wraps inside its chip
-rather than being cut short. An action with several keys lists them in one order in every
-session: its default keys first, then the chord with fewer modifier keys (Meta, Ctrl, Alt, Shift,
-Num; the Plus key is a key, so Meta++ has one modifier), then plain text order, which does not
-depend on the locale. The spoken "<action>: <key> or <key>" follows the same order. It is
+grouped into Windows, Desktops, Launch, KDOS, Accessibility and System.
+
+- Meta+F1 or Meta+/ opens it, and the same keys close it. Esc clears the search when there is
+  one, and otherwise closes the card.
+- Tab, Down and Up walk from the search field through the rows with a visible focus frame,
+  scrolling the list to keep the row in sight.
+- A screen reader speaks each row as "<action>: <keys>", and after a search announces how many
+  shortcuts are left.
+- A chord too long for its column wraps inside its chip rather than being cut short.
+
+An action with several keys lists them in the same order in every session: its default keys
+first, then the chord with fewer modifier keys (Meta, Ctrl, Alt, Shift, Num; the Plus key is a
+key, so Meta++ has one modifier), then plain text order, which does not depend on the language.
+The spoken "<action>: <key> or <key>" follows the same order. The card is
 `kwin-effect-kdos-keys`, a KWin effect written in QML and installed to
 `/usr/share/kwin/effects/kdos_keys/`.
 
@@ -258,17 +288,19 @@ windows, it moves to the next.
 | Meta+Shift+G | `iamb`, chat |
 | Meta+Shift+W | `micro`, the editor |
 
-Konsole gives every window the one application id `org.kde.konsole`, so a program's window is
-found by its caption: the script opens one with
-`konsole --hold -p tabtitle=<program> -e <program>`, and also matches Konsole's own
-`<dir> : <program>` title for a window opened any other way. `--hold` keeps the window open after
-the program exits, so a program that cannot start (`rmpc` with no MPD running, `iamb` with no
-configuration) leaves its error on screen; a window held after a normal quit keeps its caption, and
-the key raises it until it is closed. A KWin
-script cannot start a program, so each program has a key-less desktop entry in
-`/usr/share/kglobalaccel/`, and the script opens a window by invoking that entry's `_launch`
-action. The entries are listed on the Shortcuts page as "<program> in a New Window", and the
-actions as "Raise or Open <program> (<what>)", such as "Raise or Open mc (files)".
+Konsole gives every window the same application id, `org.kde.konsole`, so the script finds a
+program's window by its caption instead. It opens a window with
+`konsole --hold -p tabtitle=<program> -e <program>`, and it also matches Konsole's own
+`<dir> : <program>` title, so a window opened some other way is found too.
+
+`--hold` keeps the window open after the program exits. A program that cannot start (`rmpc` with no
+MPD music server running, `iamb` with no configuration) therefore leaves its error on screen. A
+window held after a normal quit keeps its caption, and the key raises it until it is closed.
+
+A KWin script cannot start a program, so each program has a desktop entry with no key of its own
+in `/usr/share/kglobalaccel/`, and the script opens a window by invoking that entry's `_launch`
+action. On System Settings' Shortcuts page the entries are listed as "<program> in a New Window"
+and the script's actions as "Raise or Open <program> (<what>)", such as "Raise or Open mc (files)".
 
 Only `lynx` is on the installation medium. The other six install with
 `sudo kdos update install mc aerc rmpc khal iamb micro`; `ikhal` comes with `khal`. Until a program
@@ -282,29 +314,48 @@ makes a program's window open where its last one closed, at the same size, and m
 closed maximised. It keeps one place per application id, at most 200, in
 `$XDG_STATE_HOME/kdos/window-memory`, written through a temporary file and a rename.
 
-It reads a window's maximised and full-screen state after the commit that carries it, since KWin
-reports the new frame first; what it records is the rectangle the window floats at. It leaves alone
-a window that opens maximised, full screen or tiled, whose first restore then goes to the remembered
-rectangle; a dialog, a panel, a window that cannot be resized, or any window that is not a
-program's ordinary top-level window; a splash or first-run notice, a window its process closes within
-three seconds before or after opening the next, whose rectangle is not recorded and which, on the
-program's next launch, is left where KWin places it while the window after it is restored; a window
-that would land exactly on an open window of the same program; and the programs in its exclusion
-list. A window rule that forces a position wins.
+What it records is the rectangle the window floats at. It reads a window's maximised and
+full-screen state only after the commit that carries it, because KWin reports the new frame
+before it updates that state.
 
-A remembered place is moved and shrunk into the screen nearest it, so a window remembered on a
-screen that is gone opens whole on one that is there; the shrink is not recorded until the window
-is resized. A place remembered at another device pixel ratio is restored without its size, which
-the program picks for the ratio it is on. A window with no record that KWin centred while its size
-was a placeholder is centred again, inside the usable area, when it takes its real size within two
-seconds of opening, and one that opens larger than the usable area is moved and shrunk into it in
-the same two seconds. A resizable window with no record whose first real size is under half the
-usable area in either direction — the widgets' minimum a KXmlGui program with no saved size opens
-at — is grown to at least 60% by 70% of the area and centred on its screen. A borderless window (a
-splash, a frameless notice, a program drawing its own title bar) is not, nor KCalc, Kalk,
-Qalculate, KColorChooser, KCharSelect, KTeaTime or KTimer, whose small window is their design; a
-splash with a border is grown on a launch with no record. What it closes at is recorded, so a size
-the person picks wins from the next launch on.
+It leaves these windows alone:
+
+- a window that opens maximised, full screen or tiled; its first restore then goes to the
+  remembered rectangle;
+- a dialog, a panel, a window that cannot be resized, and any other window that is not a program's
+  ordinary top-level window;
+- a splash screen or first-run notice, meaning a window its process closes within three seconds
+  before or after opening the next one. Its rectangle is not recorded, and on the program's next
+  launch it is left where KWin places it while the window after it is restored;
+- a window that would land exactly on an open window of the same program;
+- the programs in its exclusion list (Plasma's own shell and KRunner, Spectacle, Yakuake, the
+  password and wallet prompts, Welcome Center and the Xwayland video bridge, unless `Exclude`
+  replaces the list).
+
+A window rule that forces a position always wins.
+
+When it restores a window:
+
+- A remembered place is moved and shrunk into the screen nearest it, so a window remembered on a
+  screen that has gone opens whole on one that is there. The shrink is not recorded until the
+  window is resized.
+- A place remembered at another device pixel ratio (display scale) is restored without its size,
+  which the program picks for the ratio it is on.
+
+For a window it has no record of:
+
+- If KWin centred it while its size was still a placeholder, it is centred again inside the usable
+  area when it takes its real size within two seconds of opening. One that opens larger than the
+  usable area is moved and shrunk into it in the same two seconds.
+- If it is resizable and its first real size is under half the usable area in either direction,
+  the widgets' minimum size a KXmlGui program (most KDE applications) opens at when it has no
+  saved size, it is grown to at least 60% by
+  70% of the area and centred on its screen. A borderless window (a splash, a frameless notice, a
+  program drawing its own title bar) is not grown, nor are KCalc, Kalk, Qalculate, KColorChooser,
+  KCharSelect, KTeaTime and KTimer, whose small window is their design. A splash with a border is
+  grown on a launch with no record.
+
+The size a window closes at is recorded, so a size the person picks wins from the next launch on.
 
 | `kwinrc [Script-kdos_window_memory]` | Default | Effect |
 |---|---|---|
@@ -337,8 +388,14 @@ runtime directory, `$XDG_RUNTIME_DIR/kdos/box/<box>/`, and registers it with KWi
 `wp_security_context_v1` protocol: the launcher's id as the application id, the box as the
 instance id, and the engine `io.kdos.appbox+private` or `io.kdos.appbox+tagged`. Every client that
 connects on that socket is tagged by KWin itself and never sees the tag, so it cannot drop or
-forge it. The box's own runtime directory holds no session socket (`wayland-1`), so the tagged
-socket is the only one a boxed program can reach. `kdos-boxsock` is described in
+forge it.
+
+The engine's suffix records which boundary held for the launch. `+private` is a confined box: its
+private runtime directory holds no session Wayland socket (`wayland-1`), no unfiltered session bus
+(the box gets a filtered proxy of it instead) and no X11 display, so the tagged socket is the only Wayland socket the boxed program can reach. `+tagged` is a box
+whose windows carry the tag but which has some other way past it. A launch that cannot get the
+tagged socket at all is refused with the reason rather than started untagged. `kdos-boxsock` is
+described in
 [The daemons](daemons.md#kdos-boxsock) and the launch path in
 [kdos-appbox](kdos-appbox.md).
 
@@ -383,9 +440,16 @@ profile file and the rest of its keys are in [kdos-appbox](kdos-appbox.md), and 
 `sandbox-badge.patch` gives each window three constant properties read from its client's security
 context, `sandboxEngine`, `sandboxAppId` and `sandboxInstanceId`, and hands them to the decoration.
 Breeze, with its own patch, draws a small box before the caption of a sandboxed window, in the
-caption's colour: solid when the box's private runtime directory held (`+private`), dashed when only
-the tag held (`+tagged`), and a warning triangle when neither did (`+unconfined`). An X11 window
-reads as unsandboxed, because its surface belongs to Xwayland. The Task Manager's tooltip names the
+caption's colour:
+
+| Engine suffix | Badge |
+|---|---|
+| `+private` | A solid box: the box's private runtime directory held |
+| `+tagged` | A dashed box: only the tag held |
+| `+unconfined` | A warning triangle, drawn for any engine ending `+unconfined`. Nothing on KDOS registers one: `kdos-appbox` refuses a launch it cannot tag |
+
+A window with no security context has no badge. An X11 window always reads as unsandboxed,
+because its surface belongs to Xwayland. The Task Manager's tooltip names the
 box as well ("In box: www"), from the `plasma-workspace` and `plasma-desktop` patches of the same
 name, which read the launcher's `X-KDOS-Box` key.
 
@@ -395,12 +459,16 @@ A box's colour is its security domain. For each box, `kdos-appbox` writes one wi
 rule into `~/.config/kwinrulesrc`, a group named `kdos-box-<box>`, which matches every window whose
 application id is `<box>` or `<box>.<stem>` and forces `decocolor` to the colour scheme
 `KDOS<Accent>` of the box's colour, or `KDOSBox` for a box with none. The title bar of a
-server-side-decorated window then wears that colour. `KDOSBox` is grey, and its title bars are
-lighter than any accent's (36% of the way from its ground to its text when active, 28% when
-inactive, where an accent's sits at 7% and on its ground): the default accent is itself nearly
-grey, so a neutral box at an accent's own mix would match a host window. `kdos-theme` refuses a
-`KDOSBox` whose title bars measure under 1.5:1 against any accent's. A program that draws its own title bar takes
-no decoration colour, and KWin 6.8 has no rule that outlines such a window instead.
+window KWin decorates (a *server-side-decorated* window) then wears that colour.
+
+`KDOSBox` is grey, with title bars lighter than any accent's: 36% of the way from its background
+to its text when active and 28% when inactive, where an accent's sit at 7% and at its deep shade.
+The default accent is itself nearly grey, so a neutral box at an accent's own mix would look like a
+host window. `kdos-theme` refuses to write a `KDOSBox` whose title bars measure under 1.5:1 contrast
+against any accent's.
+
+A program that draws its own title bar (a *client-side-decorated* window) takes no decoration
+colour, and KWin 6.8 has no rule that outlines such a window instead.
 
 Only the `kdos-box-*` groups are `kdos-appbox`'s: every other rule in the file, including the
 person's own, is kept as it was, and KDOS's rules are listed after the person's. A new account's
@@ -586,7 +654,7 @@ server is in [Principles](../01-philosophy/principles.md#no-xorg-server-and-one-
 | A loaded KWin script | `qdbus6 org.kde.KWin /Scripting isScriptLoaded <id>` |
 | Restart the compositor without logging out | `kwin_wayland --replace` from a terminal in the session, or `qdbus6 org.kde.KWin /KWin replace`; the wrapper keeps the socket and every window reconnects |
 
-A KWin that keeps crashing ends the session after ten restarts; the session log and the kernel's
+A KWin that keeps crashing ends the session at its eleventh crash; the session log and the kernel's
 `fatal signal` lines in `/var/log/messages` are the record. Whether the session renders on the GPU is in `supportInformation`'s compositing
 section, and it decides whether Phosphor mode can run.
 

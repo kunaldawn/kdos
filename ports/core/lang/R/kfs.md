@@ -49,6 +49,8 @@ as a plain C library that other programs link without embedding R; the static `l
 install may copy is deleted.
 
 The `test -e` and `test -d` lines at the end turn a silently dropped feature into a failed build.
-configure turns Tcl/Tk support off with only a warning when it cannot use tcl or tk, so a build
-without `tcltk.so` otherwise installs cleanly; `libR.so`, `R_X11.so` and the six recommended
-packages they name are checked with it, so the package never ships without any of them.
+They check for `libR.so`, `R_X11.so`, `tcltk.so` and the six recommended packages Matrix, MASS,
+lattice, survival, nlme and mgcv. The configure turns Tcl/Tk support off with only a warning when
+it cannot use tcl or tk, so without these checks a build with no `tcltk.so` would install cleanly
+and the package would ship without it; with them, none of the other checked libraries or packages
+can go missing without the build failing either.

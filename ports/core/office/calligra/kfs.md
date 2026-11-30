@@ -91,4 +91,5 @@ The PDF import filter follows Poppler's internal API, which changes without noti
 releases; a Poppler bump can break this port's build while every other Poppler consumer still
 builds.
 
-The tarball is the largest Gear source, and this is the longest Gear build in the tree.
+The source tarball, about 58 MB, is the largest of the KDE Gear sources in the tree; expect its
+build to take correspondingly long.

@@ -6,9 +6,9 @@ file format, with its `fastjsonschema` validator, `nbclient`, which runs a noteb
 `mistune`, `bleach` and `pandocfilters` for the Markdown and HTML it writes.
 
 ## Flags
-- `nbclient` — The six PyPI packages named before `.` on the `pip3 install` line (`nbclient`,
-  `nbformat`, `fastjsonschema`, `mistune`, `bleach`, `pandocfilters`) are the recipe's pinned
-  `pypackages`, installed from its
+- `nbclient` — `nbclient` is the first of the six PyPI packages named before `.` on the
+  `pip3 install` line (`nbclient`, `nbformat`, `fastjsonschema`, `mistune`, `bleach`,
+  `pandocfilters`); all six are the recipe's pinned `pypackages`, installed from its
   [Python vendor bundle](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys)
   into this package. Modules other programs import as well, such as `jsonschema`, Beautiful Soup
   and `defusedxml`, are `python3-*` ports in `depends` instead, because two packages cannot own

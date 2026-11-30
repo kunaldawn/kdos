@@ -1,8 +1,9 @@
 ## About
 
-rclone copies and synchronises files between local directories and remote storage. The phase list
-names it for `rclone check`, which compares two directory trees by content and reports every file
-that differs or is missing, so it answers whether a copy to a second disk is complete.
+rclone copies and synchronises files between local directories and remote storage. KDOS carries
+it above all for `rclone check`, which compares two directory trees by content and reports every
+file that differs or is missing, so it answers whether a copy to a second disk is complete.
+[deja-dup](#port-deja-dup) also runs it to reach its cloud locations.
 `rclone mount` serves a tree through FUSE, running fuse's setuid `fusermount3`, so
 [fuse](#port-fuse) is in `depends`.
 

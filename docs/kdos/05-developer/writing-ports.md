@@ -75,18 +75,26 @@ shelves are a closed list, `ports/shelves`, one line per shelf giving its id, th
 volume that keeps its files, and what belongs on it;
 [Choosing a shelf](#choosing-a-shelf) is how a new port is placed, and
 [Decisions](../01-philosophy/decisions.md#ports-are-shelved-by-subject-identity-is-the-bare-name)
-says why the tree is shelved this way. A port's identity is its bare
-name, never its shelf. `name =` equals the directory's name, one name is one port across every
-shelf and every `src/` area, and nothing that names a port (a `depends` line, a package list,
-`kpkg`, `ports/fetch`, `ports/publish`) spells the shelf. Moving a port to another shelf is one
-`git mv ports/core/<old>/<name> ports/core/<new>/`: the recipe hash covers the port's files and not
-their path, and the installed database, the binary host and `ports/sources.idx` are keyed by name or
-by hash; the port's archived sources stay where they are, under the old shelf's name and in its
-volume, where the index still finds them, until `ports/publish --rehome` moves them. The one exception is a `.gitignore` pattern for files generated inside one port's
-directory, which spells the shelf (`/ports/core/graphics/digikam/*.jpeg`); moving such a port means
-editing that line too, and `testing/preflight.sh` fails with "names a port directory that holds no
-port" until it is. For the same reason, prose, comments and notes
-name a port by its name, not by a `ports/core/<shelf>/<name>` path that goes stale at the next move.
+says why the tree is shelved this way.
+
+A port's identity is its bare name, never its shelf:
+
+- `name =` equals the directory's name.
+- One name is one port across every shelf and every `src/` area.
+- Nothing that names a port (a `depends` line, a package list, `kpkg`, `ports/fetch`,
+  `ports/publish`) spells the shelf.
+
+Moving a port to another shelf is therefore one `git mv ports/core/<old>/<name> ports/core/<new>/`.
+The recipe hash covers the port's files and not their path, and the installed database, the binary
+host and `ports/sources.idx` are keyed by name or by hash. The port's archived sources stay where
+they are, under the old shelf's name and in its volume, where the index still finds them, until
+`ports/publish --rehome` moves them.
+
+The one exception is a `.gitignore` pattern for files generated inside one port's directory, which
+spells the shelf (`/ports/core/graphics/digikam/*.jpeg`). Moving such a port means editing that line
+too, and `testing/preflight.sh` fails with "names a port directory that holds no port" until it is.
+For the same reason, prose, comments and notes name a port by its name, not by a
+`ports/core/<shelf>/<name>` path that goes stale at the next move.
 
 `kpkg` finds a port by name through `PORT_REPO`, a space-separated list of at most eight
 repositories searched in order. In each repository it tries `<repo>/<name>/` and then
@@ -121,14 +129,15 @@ source there is nothing to fetch or hash, `$SRC` is created empty, and `build.sh
 name        = kdos-theme
 version     = 2.0.0
 release     = 1
-description = KDOS identity generators — KDE colour schemes, Konsole, qt5ct, wallpapers, greeter palette
+description = KDOS identity generators — KDE colour schemes, editor themes, Konsole, qt5ct, wallpapers, greeter palette
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT
 depends     = libpng
 ```
 
-and its `build.sh` compiles the program together with the two shared libraries it uses, straight
-from `src/libs`, and links the one external library it needs itself:
+Its `build.sh` compiles the program together with the two KDOS libraries it uses, straight from
+`src/libs`, links the external libraries it needs (`libpng` and the maths library), installs the
+program, and then runs it once to write the syntax-highlighting themes into the package:
 
 ```bash
 LIBS="$PORT_SRC/../../libs"
@@ -137,9 +146,10 @@ gcc $CFLAGS -O2 -std=gnu11 -D_GNU_SOURCE -Wall -Wextra \
 	-I"$LIBS/libkbase" -I"$LIBS/libkcolor" -I"$PORT_SRC" \
 	-o kdos-theme \
 	"$PORT_SRC"/*.c \
-	"$LIBS"/libkbase/*.c "$LIBS"/libkcolor/*.c -lpng $LDFLAGS
+	"$LIBS"/libkbase/*.c "$LIBS"/libkcolor/*.c -lpng -lm $LDFLAGS
 
 install -Dm755 kdos-theme "$PKG/usr/bin/kdos-theme"
+./kdos-theme syntax-themes "$PKG/usr/share/org.kde.syntax-highlighting/themes"
 ```
 
 A Qt piece under `src/desktop` has the same two files with a CMake `build.sh` configured from
@@ -204,6 +214,7 @@ source      = $name-$version.tar.gz::https://gitlab.com/DavidGriffith/frotz/-/ar
 sha256      = a8c4c4d7…  frotz-2.55.tar.gz
 description = Z-machine interpreter — Infocom-era interactive fiction in a terminal
 homepage    = https://661.org/proj/if/frotz/
+license     = GPL-2.0-or-later
 depends     = ncurses pkgconf
 ```
 
@@ -214,7 +225,7 @@ missing`.
 
 ### Keys the package manager reads
 
-`kpkg`'s parser recognises fifteen names. Everything else on a `key = value` line becomes a
+`kpkg`'s parser recognises the seventeen names below. Everything else on a `key = value` line becomes a
 recipe helper (see [Recipe helpers](#recipe-helpers)).
 
 | Key | Required | Repeats | Means |
@@ -403,31 +414,41 @@ shell sources first:
 | `$PKG` | `$SRC_ROOT/pkg`, the staging tree: install here, never into `/` |
 | `$SOURCE_DIR`, `$WORK_DIR`, `$PACKAGE_DIR`, `$PORT_REPO`, `$PKGDB_DIR` | From `/etc/kpkg.conf`: kpkg's source directory, work area, package output, ports tree and package database. Each takes the environment's value when one is set |
 
-The compiler flags (`CFLAGS`, `CXXFLAGS`, `LDFLAGS`), the job count (`KDOS_JOBS`, exported as
-`MAKEFLAGS=-j$KDOS_JOBS`, `CMAKE_BUILD_PARALLEL_LEVEL` and `CARGO_BUILD_JOBS`), `CC=gcc` and `CXX=g++` from
-`30_foundation` on, and the reproducibility settings (`SOURCE_DATE_EPOCH`, `TZ=UTC`, `LC_ALL`,
-`-ffile-prefix-map` and `--build-id=sha1`) come from the phase's environment and are exported. The
-`script/phases/<phase>/phase.env` of every chroot phase sources `script/env/chroot.env`, which
+The rest of the environment comes from the phase and is exported, so child processes see it:
+
+- the compiler flags (`CFLAGS`, `CXXFLAGS`, `LDFLAGS`);
+- the job count, `KDOS_JOBS`, also exported as `MAKEFLAGS=-j$KDOS_JOBS`,
+  `CMAKE_BUILD_PARALLEL_LEVEL` and `CARGO_BUILD_JOBS`;
+- `CC=gcc` and `CXX=g++`, from `30_foundation` on;
+- the reproducibility settings: `SOURCE_DATE_EPOCH`, `TZ=UTC`, `LC_ALL`, `-ffile-prefix-map` and
+  `--build-id=sha1`.
+
+The `script/phases/<phase>/phase.env` of every chroot phase sources `script/env/chroot.env`, which
 holds the compilers, the release flags and `PKG_CONFIG_PATH`, and sources `script/env/common.env` in
 turn: the reproducibility settings, the job count and `KPKG_STRICT_RECIPE=1`. `20_selfhost` unsets
 `CC` and `CXX` again, and a phase.env adds only what is its own, such as `PORT_REPO`. The flags
 from `20_selfhost` on are listed in [The release flags](#the-release-flags), and no phase adds
-`-Werror`. Extend the flags rather than replace them: `export CFLAGS="$CFLAGS -Wno-error"`. Ninja
-takes the job count without being told: once ninja is installed, `chroot.env` puts `script/bin`
-first on `PATH`, and its `ninja` adds `-j$KDOS_JOBS` to every `ninja` call that names no job count
-before running `/usr/bin/ninja`, so a bare `ninja`, `meson compile`, `meson install` and a CMake
-Ninja build all follow `KDOS_JOBS`; a call that passes its own `-j`, a tool (`-t`) or `--version`
-goes through unchanged. The same directory holds a `meson` wrapper, described under
-[meson](#meson). A recipe that has to pass a job count explicitly, to a build
-system of its own, reads `$KDOS_JOBS`, never `nproc` and never a parse of `MAKEFLAGS`: `nproc`
-ignores both a lowered `KDOS_JOBS` and the memory clamp. Under `kdosbuild --port-jobs` the port
-also has `KDOS_JOBSERVER`, the FIFO make, ninja and cargo take their job slots from (see
-[Building a package phase by level](build-system.md#building-a-package-phase-by-level)), and
-`KDOS_JOBS` is its share. A recipe that lowers `KDOS_JOBS` to save memory unsets
-`KDOS_JOBSERVER`, `GNUMAKEFLAGS` and `CARGO_MAKEFLAGS` on the same line, as `orcaslicer`'s does, or
-those tools keep taking slots from the whole build's count. A recipe that runs a `make` serially
-by clearing `MAKEFLAGS` clears `GNUMAKEFLAGS` with it, as `qemu`'s firmware build does, or the
-jobserver still makes it parallel.
+`-Werror`. Extend the flags rather than replace them: `export CFLAGS="$CFLAGS -Wno-error"`.
+
+**The job count.** Ninja takes it without being told. Once ninja is installed, `chroot.env` puts
+`script/bin` first on `PATH`, and its `ninja` adds `-j$KDOS_JOBS` to every `ninja` call that names
+no job count before running `/usr/bin/ninja`. A bare `ninja`, `meson compile`, `meson install` and
+a CMake Ninja build therefore all follow `KDOS_JOBS`; a call that passes its own `-j`, a tool
+(`-t`) or `--version` goes through unchanged. The same directory holds a `meson` wrapper, described
+under [meson](#meson).
+
+- A recipe that has to pass a job count explicitly, to a build system of its own, reads
+  `$KDOS_JOBS`, never `nproc` and never a parse of `MAKEFLAGS`: `nproc` ignores both a lowered
+  `KDOS_JOBS` and the memory clamp (`common.env` caps the count at one job per 2 GiB of memory).
+- Under `kdosbuild --port-jobs` the port also has `KDOS_JOBSERVER`, the FIFO that make, ninja and
+  cargo take their job slots from (see
+  [Building a package phase by level](build-system.md#building-a-package-phase-by-level)), and
+  `KDOS_JOBS` is its share.
+- A recipe that lowers `KDOS_JOBS` to save memory unsets `KDOS_JOBSERVER`, `GNUMAKEFLAGS` and
+  `CARGO_MAKEFLAGS` on the same line, as `orcaslicer`'s does, or those tools keep taking slots from
+  the whole build's count.
+- A recipe that runs a `make` serially by clearing `MAKEFLAGS` clears `GNUMAKEFLAGS` with it, as
+  `qemu`'s firmware build does, or the jobserver still makes it parallel.
 
 The minimal autotools recipe is three lines:
 
@@ -508,27 +529,33 @@ A recipe therefore does not delete `.la` files, write an info `dir`, compile Pyt
 a top-level licence, remove manuals or translations, or pack anything itself.
 
 Apart from the symbol table of the largest objects, `kpkg` strips nothing: a package carries what
-the port's flags compiled. No port ships DWARF, so a recipe overrides every upstream default that adds `-g` by flag, never by editing
-the source: meson's `--buildtype=release`, CMake's `-DCMAKE_BUILD_TYPE=Release`, Go's
-`-ldflags "-s -w"`, and the build system's own variable where it has one (GCC's
-`CFLAGS_FOR_TARGET` and `CXXFLAGS_FOR_TARGET` for the libraries it builds for its target, and
-`LIBGCC2_DEBUG_CFLAGS=-g0` on both `make` lines, because libgcc adds its own `-g` after them;
-CPython's `OPT`, and its `ac_cv_prog_cc_g=no`, without which `--with-lto` adds `-g` to the LTO
-compile and link flags). A `-g` that a build puts ahead of `$CFLAGS` is cancelled by `-g0` at the end of `CFLAGS`
-or `CXXFLAGS` (`newsboat`, `aubio`, `valgrind`, and `ocaml`'s C runtime); one in a make variable of
-its own is cancelled or left out through that variable (`linuxcnc`'s `EXTRA_DEBUG=-g0` and
-`ULFLAGS`, `luajit`'s empty `CCDEBUG` with `TARGET_STRIP=:` so its symbols stay); one in a
-configure script's own bootstrap, which reads none of the tree's flags, is followed by
-`strip --strip-debug` on the installed program (Qt 5's qmake, whose bootstrap makefile puts `-g`
-after every compile flag and takes its link flags only from the mkspec); one a makefile or CMake project
-appends after them, one in compile rules that never read them, or one carried in from a linked
-archive (the OCaml runtime `kalzium` links), is dropped at the link by `-Wl,--strip-debug` in
-`LDFLAGS` (`frotz`, `nextpnr`, `darktable`), or left out by a command-line `CFLAGS` that replaces
-the makefile's own line (`stfl`, `hfsprogs`, `routino`, `bcc`'s libbpf-tools). A compiler that
-writes DWARF itself and has no switch for it is followed by `strip --strip-debug` on the installed
-executables, which keeps `.symtab` (`zls`, and the native tools `ocaml` builds with its own
-`-g`). `make debuginfo` lists what a built tree still carries, by package, and fails above
-1 MiB; see
+the port's flags compiled. No port ships DWARF debug information, so a recipe overrides every
+upstream default that adds `-g`, by flag and never by editing the source:
+
+- **The build system's release mode:** meson's `--buildtype=release`, CMake's
+  `-DCMAKE_BUILD_TYPE=Release`, Go's `-ldflags "-s -w"`.
+- **The build system's own variable, where it has one:** GCC's `CFLAGS_FOR_TARGET` and
+  `CXXFLAGS_FOR_TARGET` for the libraries it builds for its target, and `LIBGCC2_DEBUG_CFLAGS=-g0`
+  on both `make` lines, because libgcc adds its own `-g` after them; CPython's `OPT`, and its
+  `ac_cv_prog_cc_g=no`, without which `--with-lto` adds `-g` to the LTO compile and link flags.
+- **A `-g` the build puts ahead of `$CFLAGS`** is cancelled by `-g0` at the end of `CFLAGS` or
+  `CXXFLAGS` (`newsboat`, `aubio`, `valgrind`, and `ocaml`'s C runtime).
+- **A `-g` in a make variable of its own** is cancelled or left out through that variable
+  (`linuxcnc`'s `EXTRA_DEBUG=-g0` and `ULFLAGS`, `luajit`'s empty `CCDEBUG` with `TARGET_STRIP=:`
+  so its symbols stay).
+- **A `-g` in a configure script's own bootstrap**, which reads none of the tree's flags, is
+  followed by `strip --strip-debug` on the installed program (Qt 5's qmake, whose bootstrap
+  makefile puts `-g` after every compile flag and takes its link flags only from the mkspec).
+- **A `-g` appended after the exported flags** by a makefile or CMake project, one in compile rules
+  that never read them, or one carried in from a linked archive (the OCaml runtime `kalzium`
+  links), is dropped at the link by `-Wl,--strip-debug` in `LDFLAGS` (`frotz`, `nextpnr`,
+  `darktable`), or left out by a command-line `CFLAGS` that replaces the makefile's own line
+  (`stfl`, `hfsprogs`, `routino`, `bcc`'s libbpf-tools).
+- **A compiler that writes DWARF itself and has no switch for it** is followed by
+  `strip --strip-debug` on the installed executables, which keeps `.symtab` (`zls`, and the native
+  tools `ocaml` builds with its own `-g`).
+
+`make debuginfo` lists what a built tree still carries, by package, and fails above 1 MiB; see
 [Testing](testing.md#debug-information-in-the-built-tree).
 
 ## Canonical build shapes
@@ -1239,11 +1266,21 @@ Every module other than `qt6-qtbase` inherits its install layout from `qt6-qtbas
 - **Off:** journald (no systemd), libproxy and the GTK 3 platform theme (the session themes Qt
   through `QT_QPA_PLATFORMTHEME=kde`), and every SQL driver but SQLite and PostgreSQL. The
   PostgreSQL driver is Qt 6 only: `libpq` links OpenSSL 4, and a Qt 5 program links OpenSSL 3.
-- **Patches.** musl has no `*64` file calls and no `res_n*` resolver, so two patches point Qt at
-  the plain names. A third pairs a prepared Wayland read with a cancel on shutdown; without it a
-  second reader thread waits forever. A fourth installs `Qt6BuildInternals` with an empty
-  `QT_SOURCE_TREE`, which would otherwise record the build directory under `/var/cache/kpkg` in
-  the package; the recipe fails if any file under `/usr/lib/cmake` still names that directory.
+- **Patches.** `qt6-qtbase` carries six:
+  - `musl-lfs64.patch` and `musl-dns-resolver.patch`: musl has no `*64` file calls and no `res_n*`
+    resolver, so these point Qt at the plain names.
+  - `wayland-cancel-read.patch` pairs a prepared Wayland read with a cancel on shutdown; without
+    it a second reader thread waits forever.
+  - `no-source-tree.patch` installs `Qt6BuildInternals` with an empty `QT_SOURCE_TREE`, which
+    would otherwise record the build directory under `/var/cache/kpkg` in the package; the recipe
+    fails if any file under `/usr/lib/cmake` still names that directory.
+  - `openurl-local-file.patch` opens a local `file:` URL that carries a fragment or a query (a
+    page of this book at a section) outside a sandbox through `xdg-open`, fragment included,
+    rather than through the desktop portal's OpenURI, which refuses `file:` URIs; inside a
+    Flatpak or Snap sandbox it goes to the portal's OpenFile, which drops the fragment.
+  - `print-default-filename.patch` gives the print dialog's Print to File a default file name.
+
+  The port's `kfs.md` and each patch's own header say more about why.
 
 Qt WebEngine is released on its own schedule, after the rest of a Qt release or under a version
 of its own, so `qt6-qtwebengine` holds the newest stable Qt WebEngine release and is built against
@@ -1645,7 +1682,7 @@ font.
 
 A patch is the last resort after a build flag, and it is a file, never an edit made in place: a
 unified diff kept beside the recipe as `<topic>.patch`, where it can be read and reviewed. About
-670 of them sit in port directories under `ports/core`; those carried on KDE modules follow the
+780 of them sit in port directories under `ports/core`; those carried on KDE modules follow the
 rules in [KDE Frameworks, Plasma and Gear](#kde-frameworks-plasma-and-gear). `kpkg` does not apply them. `build.sh` does, from
 the unpacked source it starts in, normally before it configures:
 
@@ -1807,25 +1844,29 @@ into `$PKG/usr/share/applications/`. A package owns its entry, so installing the
 row to the application launcher and removing the port takes it away; the same file under `fs/` is
 owned by nothing and outlives the program it names.
 
-The four entries under `fs/usr/share/applications/` are all `NoDisplay=true`.
-`kdos-openarchive.desktop` is a handler that exists for its `MimeType=` line and names a script
-that is itself under `fs/` (`fs/usr/local/bin/kdos-openarchive`), so entry and program have the
-same lifetime. The other three break that rule: each names a program a port installs, and without
-that port it names a program that is not there. `kdos-doc.desktop` names `kdos-doc`, the book
-viewer the `kdos-doc` port installs. `kdos-nomail.desktop` claims `mailto:` so that a mail link on
-the base, where no mail program is installed, opens a `kdialog` note naming the `internet` group.
-`kdos-nooffice.desktop` claims every OpenDocument and Office Open XML type that
-`/etc/xdg/mimeapps.list` removes Ark from, so that an office document opens a `kdialog` note naming
-the `office` group: GLib honours a removed association only for the type it names and walks on to
-the parent `application/zip`, which Ark claims, while a claim on the type itself outranks that
-parent claim in GLib and KService alike. No mimeapps list names it as a default, and
-`kde-mimeapps.list` names a LibreOffice default for every type it claims, so LibreOffice opens
-them once the `office` group is installed: GLib ignores `InitialPreference`, and a type with no
-named default could still open the note beside LibreOffice. A type added to the removed rows is
-added to its `MimeType=` and given a LibreOffice default too; `testing/selftest.sh` fails on either
-one missing. `kdialog` is a port on the base, and with it
-removed a mail link or an office document with neither program installed starts nothing. Each
-note passes `--icon` with its entry's `Icon=`, from which `kdialog` takes its window and task
+The four entries under `fs/usr/share/applications/` are all `NoDisplay=true`:
+
+| Entry | What it is for |
+|---|---|
+| `kdos-openarchive.desktop` | A handler that exists for its `MimeType=` line. It names a script that is itself under `fs/` (`fs/usr/local/bin/kdos-openarchive`), so entry and program have the same lifetime |
+| `kdos-doc.desktop` | Names `kdos-doc`, the book viewer the `kdos-doc` port installs |
+| `kdos-nomail.desktop` | Claims `mailto:`, so that a mail link on the base, where no mail program is installed, opens a `kdialog` note naming the `internet` group |
+| `kdos-nooffice.desktop` | Claims every OpenDocument and Office Open XML type that `/etc/xdg/mimeapps.list` removes Ark from, so that an office document opens a `kdialog` note naming the `office` group |
+
+The last three break the rule that an entry under `fs/` names only a program under `fs/`: each names a program a port installs, and without that port
+it names a program that is not there. `kdialog` is a port on the base, and with it removed a mail
+link or an office document with neither program installed starts nothing.
+
+The office entry is needed because GLib honours a removed association only for the type it names
+and walks on to the parent type `application/zip`, which Ark claims, while a claim on the type
+itself outranks that parent claim in GLib and KService alike. No mimeapps list names the entry as a
+default, and `kde-mimeapps.list` names a LibreOffice default for every type it claims, so
+LibreOffice opens those documents once the `office` group is installed: GLib ignores
+`InitialPreference`, so a type with no named default could still open the note beside LibreOffice.
+A type added to the removed rows is added to the entry's `MimeType=` and given a LibreOffice default
+too; `testing/selftest.sh` fails on either one missing.
+
+Each note passes `--icon` with its entry's `Icon=`, from which `kdialog` takes its window and task
 icon, and `--desktopfile` with its entry's name, which becomes the window's application id. The
 mail entry passes the link as `%u`, without which KIO hands it to `kioexec`, which reads it as a
 file; the office entry passes the file as `%f`.
@@ -2307,17 +2348,17 @@ name, plus their build requirements. Three keys narrow that.
 convention with no defined meaning, and projects often use it for the *optional* list: `visidata`'s
 reaches pandas, scipy and a Fortran compiler, for a program whose actual dependency is a single date
 library. With the key set, the source distribution's own metadata is vendored instead, and the
-fetch prints that it skipped the file. 30 ports set it.
+fetch prints that it skipped the file. 31 ports set it.
 
 `pypackages` is an explicit closure: space-separated PyPI names, each optionally pinned as
 `name:version` (`pypackages = svgelements:1.9.6 shxparser:0.0.2`). It is downloaded without resolving
 dependencies, because that key *is* the closure the recipe wants. Letting the tool resolve from
 there drags in every dependency that is already a port and builds each one's metadata to find that
-out. 30 ports set it.
+out. 31 ports set it.
 
 `pyruntime = no` says the runtime dependencies are all ports already, so only what the *build*
 needs is vendored. Without it, downloading a runtime dependency such as `numpy` can drag in that
-package's own build chain. It has no effect alongside `pypackages`. 26 ports set it.
+package's own build chain. It has no effect alongside `pypackages`. 27 ports set it.
 
 What a bundle installs into `site-packages` is named, and installed `--no-deps`: a resolving
 install packages whatever the build root lacks, which follows build order. A module that more than
@@ -3091,7 +3132,7 @@ with `--all`, every recipe under `ports/core`; and with neither, every hash a re
 upstream is the branch's `@{upstream}`, or every `refs/remotes/*` tip when it has none; without a
 remote every hash is wanted. A hash the upstream already names was let through by its pre-push
 hook only once archived, so a plain run checks only the handful a change adds, in seconds, and
-`--all` is the full sweep, about two and a half minutes over some 2,500 files. A port is named by its
+`--all` is the full sweep, about two and a half minutes over some 2,900 files. A port is named by its
 bare name, on whatever shelf it sits, and a named port that does not exist fails the run, with
 `--check` as without it. A path git tracks as a Git LFS pointer is not carried: the pointer names
 the file and is not the file. The bytes come from the port directory, the cache, or the local LFS
@@ -3310,7 +3351,7 @@ Subject: keep the default LDFLAGS when the build sets its own
 
 The book check runs `testing/docscheck.sh` and `testing/kfscheck.py` over the working copy, not
 the pushed commit, so push from a checkout of what you push. Its refusal prints both checks'
-reports and `pre-push: the books do not match the tree`; a change to a recipe, a `kfs.md`, a phase
+reports and `pre-push: the books or README.md do not match the tree (testing/docscheck.sh, testing/kfscheck.py, script/site/mksite.py --check)`; a change to a recipe, a `kfs.md`, a phase
 list or a file the book includes needs `make book-stamp` (or `make book-data` after a build) first,
 because `kfscheck.py` fails while `docs/kfs/data/recipes.stamp` is stale (see
 [kfscheck.py](testing.md#kfscheckpy)). `KDOS_SKIP_BOOK_CHECK=1 git push …` bypasses it.

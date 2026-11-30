@@ -5,6 +5,8 @@ GNU patch applies a diff to a tree of files. The bootstrap root needs it because
 `build/fs` with nothing but this root's tools. `067_patch.sh` cross-compiles patch from the same
 source tarball as the [patch](#port-patch) port and installs it into `build/fs`.
 
+**Source:** the archive of the [patch](#port-patch) port\
+**Installs into:** `build/fs/usr`\
 **Approximate build time:** 0.2 SBU
 
 ## Installation of patch

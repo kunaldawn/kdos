@@ -2,7 +2,8 @@
 
 libkcddb is KDE's CD database client: it identifies an audio CD from its table of contents and
 fetches the album, artist and track names from a freedb-style CDDB server or from MusicBrainz,
-with a local cache. [k3b](#port-k3b) names the tracks it rips through it. It also builds the CDDB
+with a local cache. [k3b](#port-k3b), [audex](#port-audex) and the `audiocd:/` worker of
+[audiocd-kio](#port-audiocd-kio) name the tracks they rip through it. It also builds the CDDB
 Retrieval page of System Settings, where the servers and the cache are set.
 
 ## Flags

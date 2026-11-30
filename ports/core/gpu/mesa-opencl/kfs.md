@@ -7,8 +7,8 @@ source (see
 [A second build of the same source](../../../../docs/kdos/05-developer/writing-ports.md#a-second-build-of-the-same-source)):
 `mesa` is built without OpenCL, because rusticl links `libclang-cpp` and reads
 [libclc](#port-libclc)'s kernels at run time, and [clang](#port-clang) is more than a gigabyte
-the installation medium does not carry for the few programs that compute on a GPU. Installed
-by name, `kdos update install mesa-opencl`, it brings clang, libclc and
+the installation medium does not carry for the few programs that compute on a GPU. Install it
+by name with `sudo kdos update install mesa-opencl`; it brings clang, libclc and
 [spirv-llvm-translator](#port-spirv-llvm-translator) with it.
 
 ## Flags

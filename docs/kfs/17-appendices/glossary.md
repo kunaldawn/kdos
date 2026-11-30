@@ -1,10 +1,13 @@
 # Glossary
 
 This glossary lists the KDOS terms a reader of this book meets, in alphabetical order, each with the
-sense this book uses it in and a link to the entry or chapter that defines it fully. Most of them
-are defined at length in [the KDOS book's glossary](../../kdos/06-reference/glossary.md), which is
-the authority; a term that belongs to this book alone, such as *tier* or *SBU*, links to the
-chapter of this book that defines it. A linked word in *italics* inside an entry has an entry of its own.
+sense this book uses it in and a link to the entry or chapter that defines it fully. Look a word up
+here when a chapter uses it without explaining it.
+
+Most of the terms are defined at length in
+[the KDOS book's glossary](../../kdos/06-reference/glossary.md), which is the authority; a term
+that belongs to this book alone, such as *tier* or *SBU*, links to the chapter of this book that
+defines it. A linked word in *italics* inside an entry has an entry of its own.
 
 ## Terms
 
@@ -123,8 +126,9 @@ the book keeps the figure of the last run that built it. See
 ### phase
 
 One stage of the build, a directory under `script/phases/` such as `41_system`, run in name order
-by kdosbuild. Three phases are numbered step scripts; the others are each a [*package list*](#package-list). Every
-phase has a part of this book to itself. See
+by kdosbuild, the build orchestrator. Three phases, `00_cross`, `10_bootstrap` and `70_image`,
+are a series of numbered step scripts; each of the others installs a
+[*package list*](#package-list). Every phase has a part of this book to itself. See
 [phase in the KDOS glossary](../../kdos/06-reference/glossary.md#phase) and
 [kdosbuild](../01-preparing/kdosbuild.md#phases).
 

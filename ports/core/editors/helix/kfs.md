@@ -1,9 +1,10 @@
 ## About
 [helix]{.idx}, the `hx` command, is a modal text editor for the terminal, in the line of vi and
 Kakoune. It highlights and selects by syntax with tree-sitter grammars and talks to language
-servers, both with no plugins to install. KDOS ships it on the host beside micro and neovim, and
-the theme generators write `~/.config/helix/themes/kdos.toml` for it; helix uses that theme only
-once `theme = "kdos"` is set in its `config.toml` (see
+servers, both with no plugins to install. KDOS builds it as a host program, beside micro and
+neovim; it is not on the installation image, and `sudo kdos update install helix` adds it. The
+theme generators (`kdos theme`) write `~/.config/helix/themes/kdos.toml` for it; helix uses
+that theme only once `theme = "kdos"` is set in its `config.toml` (see
 [Theming](../../../../docs/kdos/02-user-guide/theming.md)).
 
 It is a Rust program built with cargo from its vendor bundle, the second `sha256 =` line (see

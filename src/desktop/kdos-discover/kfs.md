@@ -2,12 +2,19 @@
 `kdos-discover` is what makes [Discover](#port-discover) KDOS's software centre. It installs
 five things:
 
-- **`kdos-backend.so`**, a Discover backend in `/usr/lib/qt6/plugins/discover/`. It lists the
-  packs in the pack store and the catalogue rows whose pack is there as `kdos-packs`, the packs and
-  `.ktar` sets on the boot medium and the rows whose pack is only there as `medium`, the rows with
-  no pack anywhere, the catalogue's sets and the Debian desktop applications the catalogue does
-  not name as `kdos-store`, boxes nothing else accounts for as `kdos-boxes`, and host software as
-  `kdos-ports`, with each binhost port not installed offered built here as `kdos-ports-source`, and it opens a `.ktar` or `.kpack` handed to Discover from a file manager. Every
+- **`kdos-backend.so`**, a Discover backend in `/usr/lib/qt6/plugins/discover/`. It lists
+  software under six origins:
+
+  | Origin | What it lists |
+  |---|---|
+  | `kdos-packs` | the packs in the pack store, and the catalogue rows whose pack is there |
+  | `medium` | the packs and `.ktar` sets on the boot medium, and the rows whose pack is only there |
+  | `kdos-store` | the rows with no pack anywhere, the catalogue's sets, and the Debian desktop applications the catalogue does not name |
+  | `kdos-boxes` | boxes nothing else accounts for |
+  | `kdos-ports` | host software |
+  | `kdos-ports-source` | each binhost port not installed, offered built on this computer |
+
+  It also opens a `.ktar` or `.kpack` handed to Discover from a file manager. Every
   answer comes from the tool that owns it: `kdos-appbox catalogue` says what is installed,
   `kdos-box list` what each box is made of, [kdos-packd](#port-kdos-packd)'s socket what the pack
   store and the medium hold, `kpkg list` which ports are installed, `kdos-box profile` what a box
@@ -89,21 +96,26 @@ together is in [Discover](../../../docs/kdos/04-programs/discover.md).
   `io.kdos.ports.remove`. Once `kdos update fetch` has put the release's signed binhost index and
   its catalogue in `/var/lib/kdos/binhost`, a port that catalogue lists can be installed, prebuilt
   or built here.
+
   A port the binhost holds is two resources with one AppStream id, `kdos-ports` and
   `kdos-ports-source`, installed or not, so Discover lists one application with two origins in its
   source picker; Discover's application page keeps the most sources it has seen while it is open,
   and a twin that came and went with the install would leave it after a removal with no picker.
   Which of two resources with one id a Discover list keeps is its sort's, not the backend's, so a
   list carries only the one `install =` in `/etc/kdos/update.conf` prefers, the `kdos-ports` one
-  once the port is installed, and a link answers both, that one first. Before `pkexec`, the plan runs the install's `--dry-run` as the user and asks
-  through `Transaction::proceedRequest`, so the counts come before the password.
-  `kdos-ports-helper` checks the name, clears the environment pkexec handed it and runs `kdos
+  once the port is installed, and a link answers both, that one first.
+
+  Before `pkexec`, the plan runs the install's `--dry-run` as the user and asks through
+  `Transaction::proceedRequest`, so the counts come before the password. `kdos-ports-helper`
+  checks the name, clears the environment pkexec handed it and runs `kdos
   update install --prebuilt <port>`; `kdos-ports-builder` does the same with `--source`, passing
   `--build-deps=` only when given one, so `build-deps =` in `/etc/kdos/update.conf` decides
   otherwise. Both set `KDOS_UPDATE_FRONT=discover`, so a cut download's words name the Install
   button, and the builder copies the run's output into `/var/log/kdos-build/<port>.log`, kept
   on a failure and named under `KDOS_UPDATE_LOG` at the end of the failed build's line, since a
-  failed build's work directory is removed. `kdos update install` owns the route: the binhost download and its checks, the
+  failed build's work directory is removed.
+
+  `kdos update install` owns the route: the binhost download and its checks, the
   build under `/etc/kdos/chroot.env`'s environment, the origin file and the world set. Then the
   helper writes the catalogue again. The helpers are separate programs because pkexec's grant
   names a program and at most its first argument: granting `/usr/bin/kdos` would grant every
@@ -116,7 +128,9 @@ together is in [Discover](../../../docs/kdos/04-programs/discover.md).
   end of file or a hang-up on stdin (or SIGTERM, SIGINT, SIGHUP to itself) sends SIGTERM to that
   group, SIGKILL after 60 seconds, waits for the group to be gone, writes no catalogue and exits
   130 with `==> <port>: cancelled`. The transaction ends Cancelled only on the process's exit, so
-  the backend's refresh never meets a run still holding the package lock. Before the helper's
+  the backend's refresh never meets a run still holding the package lock.
+
+  Before the helper's
   first line pkexec itself may end the step: 126 for a dismissed password dialog, which ends the
   transaction Cancelled, and 127 with "Error executing command as another user: Not authorized",
   which ends it Cancelled with a passive message: KDE's agent answers Cancel with that line, and so
@@ -154,8 +168,8 @@ together is in [Discover](../../../docs/kdos/04-programs/discover.md).
   from a bare desktop entry carries the custom value `KDOS::BareEntry=1` and no other component
   carries the key, and in a catalogue with any such value the backend tells a suite's face,
   LibreOffice's start centre, by that mark alone, never by a missing licence, which no component
-  with a recipe lacks. A catalogue with no mark anywhere, as the published v0.2 binhost's that a
-  fresh machine reads until its own release's is fetched, is read by what a desktop entry lacks:
+  with a recipe lacks. A catalogue with no mark anywhere, which is what the published binhost's is and
+  what a freshly installed machine reads until `kdos update fetch` brings its own release's, is read by what a desktop entry lacks:
   a desktop application with a `.desktop` id and no description, which the desktop-entry reader
   never writes, is a bare entry; read by the mark alone, it would list LibreOffice as Base. The
   developer is copied only from a metainfo file the package installs, never made up; Discover says

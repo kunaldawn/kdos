@@ -76,9 +76,9 @@ gets it too. Without the key the two take the mode from `UMASK 022` and every ot
 read the new home. `UMASK` is left at `022`: `pam_umask` applies the same key to every login,
 and `077` there would make every file a user writes unreadable to the groups they share.
 
-The same file sets `GROUPS=audio`, which `useradd` adds to every account it makes without `-r`, so
-an account made by System Settings, AccountsService or Plasma Setup gets PipeWire's real-time
-limits like the installer's. `useradd -G` replaces that list instead of adding to it, which is why
+The `/etc/default/useradd` that ships in the base file system sets `GROUPS=audio`, which
+`useradd` adds to every account it makes without `-r`, so an account made by System Settings,
+AccountsService or Plasma Setup gets PipeWire's real-time limits like the installer's. `useradd -G` replaces that list instead of adding to it, which is why
 [accountsservice](#port-accountsservice) is patched to add an administrator's `wheel` with `usermod
 -a` after the account exists.
 

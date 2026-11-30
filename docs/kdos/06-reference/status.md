@@ -17,26 +17,33 @@ The companion chapter [Known gaps](known-gaps.md) lists what does not exist at a
 
 ## Release line
 
-KDOS is at **v0.2**. The book states the version only here and in the
-[repository README](../../../README.md); the system reads it from `fs/etc/os-release`
-(`VERSION="0.2"`), and a release build and `ports/publish --release` refuse a tag that is not
-its `VERSION_ID` with a `v` before it.
+KDOS is at **v0.2**, the version the [repository README](../../../README.md) also names. The system reads its
+version from `fs/etc/os-release` (`VERSION="0.2"`), and a release build and
+`ports/publish --release` both refuse a tag that is not that file's `VERSION_ID` with a `v` before
+it.
 
-The v0.2 line is a desktop built on KDE Plasma 6.8, KDE Frameworks and KDE Gear (all but five modules that cannot run here), with KDOS's
-own packaging, boxes, updates, daemons and identity around it, and its interfaces are stable enough
-to describe, which is what this book does. It comes with no support commitment, no migration
-guarantee between lines and no tested hardware matrix: whoever runs it is the integrator. See
-[Why KDOS](../01-philosophy/why-kdos.md#the-trade).
+The v0.2 line is a desktop built on KDE Plasma 6.8, KDE Frameworks and KDE Gear (all but five
+Gear modules, which cannot run here), with KDOS's own packaging, boxes, updates, daemons and
+identity around it. Its interfaces are stable enough to describe, which is what this book does. It
+comes with no support commitment, no migration guarantee between lines and no tested hardware list:
+whoever runs it is the integrator. See [Why KDOS](../01-philosophy/why-kdos.md#the-trade).
 
-The `v0.2` release on `kunaldawn/kdos`, marked **Latest**, carries the live ISO, cut into parts
-where it exceeds one GitHub asset, its signed `SHA256SUMS`, the release key and *KDOS from Scratch*.
+The `v0.2` release on GitHub (`kunaldawn/kdos`, marked **Latest**) carries:
+
+- the live ISO, cut into parts where it exceeds the size of one GitHub file;
+- its signed `SHA256SUMS` and the release key;
+- *KDOS from Scratch*, as a PDF and as HTML.
+
 The ISO holds the [base](../03-architecture/packaging.md#the-base-image), the closure of
-`ports/base`. Beside it, the `binhost-v0.2-<NN>` pre-releases carry every package the release built,
-and `image-v0.2` its signed slot image; a machine finds both through the release's signed index. The
-numbered `sources-<N>` pre-releases are the source archive described under [Host and
-packaging](#host-and-packaging) and carry no image. `v0.1` carries the v0.1 image. Downloading and
-installing the release is in [Getting started](../02-user-guide/getting-started.md); how a release
-is made is in [Developing](../05-developer/developing.md#cutting-a-release).
+`ports/base`. Beside the release, the `binhost-v0.2-<NN>` pre-releases carry every package the
+release built, and `image-v0.2` its signed slot image (a whole system image for an A/B update); a
+machine finds both through the release's signed index. The numbered `sources-<N>` pre-releases are
+the source archive described under [Host and packaging](#host-and-packaging) and carry no image.
+`v0.1` carries the v0.1 image.
+
+Downloading and installing the release is in
+[Getting started](../02-user-guide/getting-started.md); how a release is made is in
+[Developing](../05-developer/developing.md#cutting-a-release).
 
 ## Reading the verdicts
 
@@ -57,16 +64,24 @@ produced by it. Its least exercised piece is the source archive: its index names
 files, and its scripts and index are checked for soundness, but no harness publishes to it or
 fetches from it end to end.
 
-The desktop is the least proved part. Plasma, KWin, the Frameworks and the Gear applications are
-upstream's, unforked, at the versions their recipes pin, and KDOS's own parts of it, the settings
-pages, widgets, KWin effects and scripts, the Discover backend, the runner, the graphical installer
-and the root daemons behind them, each carry a test suite run in the development image. The ISO
-built from this tree boots under QEMU, with UEFI and software rendering, to the live account's
-Plasma session, where the shell, KWin, Dolphin, Konsole, Discover and System Settings with the
-KDOS Look and Boxes pages start and draw. On the rig's GL display, which gives the guest a virgl
-GPU, Phosphor mode runs and an installed disk boots to the greeter; `testing/siteshots.sh`
-photographs both for kdos.dev. The password login through the greeter and the update tray are
-described from their code and their tests, not from a running machine. The rows below say which.
+The desktop is the least proved part.
+
+- Plasma, KWin, the Frameworks and the Gear applications are upstream's, unforked, at the versions
+  their recipes pin.
+- KDOS's own parts of the desktop (the settings pages, widgets, KWin effects and scripts, the
+  Discover backend, the runner, the graphical installer) and the root daemons behind them each carry
+  a test suite run in the development image.
+- The ISO built from this tree boots under QEMU, with UEFI and software rendering, to the live
+  account's Plasma session, where the shell, KWin, Dolphin, Konsole, Discover and System Settings
+  with the KDOS Look and Boxes pages start and draw. The login flows in `testing/flows/` that run on
+  the ISO (automatic login, locking and unlocking with the password, a refused suspend, switching
+  to a text console and back, and no keystroke reaching a console) pass.
+- On the rig's GL display, which gives the guest a virgl GPU, Phosphor mode runs and an installed
+  disk boots to the greeter; `testing/siteshots.sh` photographs both for kdos.dev.
+- The password login through the greeter, logging out to it, and the update tray are described from
+  their code and their tests, not from a running machine.
+
+The rows below say which applies to each part.
 
 The [pack lane](glossary.md#lane), from an installed pack to a composed box, works
 end to end on a booted machine that holds packs, exercised by a harness that reports each skip with
@@ -76,11 +91,14 @@ The natively ported applications are mostly unproved. The lists of the userland 
 `40_lang` to `44_apps`, name 2,188 recipes for the languages, the system, the graphical stacks,
 the toolkits and the applications, every source fetched and hashed. On the live ISO under QEMU,
 Dolphin, Konsole, Kate, Okular, Discover, System Settings, KRunner, Welcome Center and the
-graphical installer start and draw, each photographed for kdos.dev; no other graphical application
-has been started on an image, and none has been installed from a published binhost under a harness. A package in the build tree is current when its recipe's `kp_recipe_hash`
-equals the one recorded under `/var/lib/kpkg/db/.recipe/`, and the next build rebuilds every package
-that is not. See [Applications and boxes](#applications-and-boxes) below. KDOS builds for x86_64
-only.
+graphical installer start and draw, each photographed for kdos.dev. Every other application with
+an entry in the application menu has been started once from that entry on an image; none has been
+used beyond starting, and none has been installed from a published binhost under a harness (see
+[Known gaps](known-gaps.md#the-native-applications-have-been-opened-not-used)).
+
+A package in the build tree is current when its recipe's `kp_recipe_hash` equals the one recorded
+under `/var/lib/kpkg/db/.recipe/`, and the next build rebuilds every package that is not. See
+[Applications and boxes](#applications-and-boxes) below. KDOS builds for x86_64 only.
 
 ## Host and packaging
 
@@ -155,8 +173,8 @@ See [Boot and init](../03-architecture/boot-and-init.md) and [kinstall](../04-pr
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| Boot and init | Stable | Boots from the ISO to a console. Preflight checks that the ISO script builds every boot path: BIOS and UEFI, from a disc (El Torito) and from a written stick (the partition table); and that every program `fs/etc/inittab` names is on the image. The self-test draws both splash motions and checks that the command line picks one |
-| The login | Experimental | `kdos-dm` runs SDDM's Wayland greeter, which SDDM calls experimental, and falls back to a console prompt; `kdos-session-wrapper` starts Plasma on the one session bus. elogind, turnstile and the user services are new to the image: the self-test runs the turnstile backend's start and stop order and the per-user timers, and the live image's automatic login reaches a Plasma session; a password login through the greeter has not run on a booted image. See [Known gaps](known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental) |
+| Boot and init | Stable | The ISO boots under QEMU to the live Plasma session. Preflight checks that the ISO script builds every boot path: BIOS and UEFI, from a disc (El Torito) and from a written stick (the partition table); and that every program `fs/etc/inittab` names is on the image. The self-test draws both splash motions and checks that the command line picks one |
+| The login | Experimental | `kdos-dm` runs SDDM's Wayland greeter, which SDDM calls experimental, and falls back to a console prompt; `kdos-session-wrapper` starts Plasma on the one session bus. elogind, turnstile and the user services are new to the image: the self-test runs the turnstile backend's start and stop order and the per-user timers. On the live ISO the login flows of `testing/flows/` pass: the automatic login opens an active Wayland session whose Plasma probe passes, and the lock screen, a console switch and a refused suspend each return to it. A password login through the greeter and a logout back to it (flows 02 and 03, which need an installed disk) have not run. See [Known gaps](known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental) |
 | A/B root slots | In progress | The state machine is complete and asserted on the build host: each slot boots its own kernel, the menu follows the state, a bad update led by the menu rolls itself back after three boots, and on UEFI a candidate gets one boot through `BootNext`. A trial is kept only when both halves of its bless are in, the end of `rcS` and a Plasma session that stayed up, which `kdos-notice`'s and `kdos-sysupdated`'s self-tests assert. The installer makes and fills slot B on an LVM erase install. On an installed virtual machine with UEFI firmware, slot B's own kernel booted through `BootNext`, a menu-led trial confirmed, and a hung trial rolled back to the confirmed slot; no physical firmware has run a trial; see [Known gaps](known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only) |
 | Encrypted root | In progress | The initramfs unlock path is exercised against stub tools, with no encrypted volume and without root privileges. The initramfs unlocks the chosen slot's own container, and rolling from slot B back to A is asserted to hand back A's container. A second encrypted slot has never been booted |
 | kinstall, the installer | In progress | The terminal wizard installs, exercised on a disk by `testing/install-to-disk.sh`. `kinstall --dump probe` and `--dump plan` print what it sees and what it would run without installing anything; the self-test asserts the plan against saved answers, the event stream the graphical installer reads, the Plasma files it writes for the new machine and the A/B layout. Preflight checks that every filesystem it offers can be mounted by the initramfs. The graphical installer, `kdos-installer-gui`, has its QtTest suite and has not been run on a booted image |
@@ -168,7 +186,7 @@ See [The session](../03-architecture/session.md) and the chapters of
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.2, Frameworks 6.31 and Gear 26.08.2, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running; its cost and wholeness are unmeasured, and `testing/plasma-probe.sh` and `testing/session-cost.sh` are the harnesses that say whether the session is whole and what it costs |
+| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.2, Frameworks 6.31 and Gear 26.08.2, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running, and `testing/plasma-probe.sh`, which checks that the session is whole, passes in the automatic-login flow. What the session costs in start-up time and memory is unmeasured; `testing/session-cost.sh` is the harness that measures it |
 | KDOS's settings pages | In progress | Boxes, Firewall, Health, KDOS Look and System Versions each have a QtTest suite in `make plasmatest`, run against fake daemons that serve the same bus names. The root daemons behind them are asserted by the self-test |
 | The Plasma integration | In progress | `kded-kdos`, the KDOS runner, `kdos-notice`, the library worker, the System Monitor plugin, the privacy and checklist widgets, Transcribe, the key card and the KWin scripts each have their tests: QtTest where they are Qt, the self-test where they are C (`kdos-runner` and `kdos-notice` are). `testing/defaultscheck.py` and `testing/xdgcheck.sh` read every KDOS default for a KDE program back, `testing/lnfcheck.py` holds the global themes and desks to what Plasma reads, and `testing/chordcheck.py` finds a chord bound twice |
 | Discover and system updates | In progress | `kdos-discover`'s backend and notifier have QtTest suites over fixture catalogues and a fake `io.kdos.Slots1`. `kdos-sysupdated` answers a stock Discover's calls over fixture slots in the self-test. Discover starts on the live image and shows the catalogue, and opens with an "Update Issue" dialog there. No update has reached Discover on a booted image |
@@ -187,7 +205,7 @@ See [Packs and boxes](../03-architecture/packs-and-boxes.md) and
 | kdos-packd | Beta | The self-test runs `kdos-packd --fixture`, which solves and composes without mounting: it asserts the lowerdir order (application, runtime, base), signature verification, the refusal to compose a data pack into a box root, and that a store holding `<id>.kpack` and a kept `<id>-<version>.kpack` lists the installed one alone. On a booted machine that already holds packs, `testing/packlane.sh` installs a pack, mounts it read-only, composes a box and reports each skip with its reason. The image carries no packs, so they must be imported before that harness can pass. Rollback is not exercised by any harness |
 | Boxes | Stable | One box per application. The self-test asserts that a box profile prints the podman flag behind every key, reports an unknown key by name, and says which keys it cannot enforce rather than reporting success; that a launch hands a box only its own sockets or does not start; and that a throwaway box gets one file, no network and nothing of the host |
 | kdos-appbox | Stable | Every boxed launcher goes through it. The self-test asserts launcher generation from an image's desktop entries, that a boxed launcher is named with the app id KWin gives its windows, that a second box's launcher cannot collide with the default's, and that `kdos-appbox open` resolves a path to the program that opens it |
-| Native applications | Experimental | 762 recipes in `43_toolkits` and `44_apps`, with their dependencies in `40_lang` to `42_graphics`, from the X11 client libraries, GTK, Qt 6 and 5, QtWebEngine, KDE Frameworks 6, WebKitGTK and wxWidgets up to the browsers, office suites, KDE Gear, creative, science, radio and CAD applications, games and emulators, each named in the list of the userland phase that builds it, `40_lang` to `44_apps`, in the file of its shelf. Every source is fetched and its hash recorded. Each is installed by the phase whose list names it, and each with a Start row has been opened from it on an image; using them has not been measured. See [Known gaps](known-gaps.md#the-native-applications-have-been-opened-not-used) |
+| Native applications | Experimental | 766 recipes in `43_toolkits` and `44_apps`, with their dependencies in `40_lang` to `42_graphics`, from the X11 client libraries, GTK, Qt 6 and 5, QtWebEngine, KDE Frameworks 6, WebKitGTK and wxWidgets up to the browsers, office suites, KDE Gear, creative, science, radio and CAD applications, games and emulators, each named in the list of the userland phase that builds it, `40_lang` to `44_apps`, in the file of its shelf. Every source is fetched and its hash recorded. Each is installed by the phase whose list names it, and each with an entry in the application menu has been started from that entry on an image; using them has not been measured. See [Known gaps](known-gaps.md#the-native-applications-have-been-opened-not-used) |
 | kdos-boxsock | In progress | Every boxed client is tagged through it with the `security-context-v1` protocol (which marks a Wayland connection as coming from a sandbox), and KWin, through KDOS's `sandbox-policy.patch`, grants a box a global only when its profile names it. The self-test compiles it against the protocol; the patched KWin has not refused a box on a booted image |
 
 ## Daemons
@@ -200,6 +218,7 @@ See [The daemons](../04-programs/daemons.md).
 | kdos-settingsd | In progress | The self-test keeps `hostname1`, `timedate1` and `locale1` in the files KDOS reads, over a fixture tree, with every consumer's call checked against the KDE 6.8.2 sources; the bus half runs only where sd-bus headers exist |
 | kdos-sysupdated | In progress | See *Discover and system updates* above |
 | kdos-energyd | In progress | Asserted against four recorded power and process trees: nested RAPL domains (the processor's energy counters, where one counter can include another) are not double-counted, a wrapped counter is handled, a boxed application's processes roll up to it, and exited processes are accounted separately. Its report reaches `kdos-energy` and System Monitor's KDOS sensors, and the readings are relative by design |
+| kdos-mdnsd | In progress | Not a root daemon: it answers `.local` names for NetworkManager's dnsmasq, as `nobody`. The self-test (`testing/fixtures/mdnsd/drive.py`) runs its parser, answer builder and event loop against crafted packets (good ones and broken ones a resolver must refuse) and a fake avahi-daemon that answers, holds or hangs up, and also under the sanitizers when `CC` asks for them. It has not answered a lookup on a booted image under a harness; see [kdos-mdnsd](../04-programs/daemons.md#kdos-mdnsd) |
 | kdos-oomd | Beta | Victim selection is asserted against three recorded trees, one arranged so that only the memory budget can produce the right answer, and one of them replayed with a `meminfo` at 80% available, where no process is chosen. It has fired on a real machine: `testing/oomd-fire.sh` on a 4 GB guest took `full` memory pressure (the kernel's PSI measure of time during which every task stalled) to 158 ms against a 150 ms trigger, and the socket went from `kills 0` to `kills 1, last: python3 (pid 1615, 3644 MB)`. No run has had to choose between several large processes, and the Plasma processes it protects have not been in a run |
 
 ## Libraries, tooling and documentation
@@ -207,21 +226,23 @@ See [The daemons](../04-programs/daemons.md).
 | Subsystem | Status | Evidence |
 |---|---|---|
 | The C libraries | Stable | 9 libraries, compiled with warnings as errors, with one shared assertion program (`src/libs/selftest.c`) and a check that every consumer still compiles against them. The suite can be run under the address and undefined-behaviour sanitizers with `CC="cc -fsanitize=address,undefined -g" testing/selftest.sh`; see [The C libraries](../05-developer/c-libraries.md) |
-| The test harness | In progress | 74 preflight checks, 92 self-test blocks, the Qt suite in `make plasmatest`, 30 recorded fixture sets. The rig's Plasma harnesses (`make session-probe`, `make shots`, `make atspi`) have not been run against an image of this desktop |
+| The test harness | In progress | 76 preflight checks, 135 self-test blocks, the Qt suite in `make plasmatest`, 33 recorded fixture sets, and seven login flows, five of which pass on the live ISO. The rig's Plasma harnesses (`make session-probe`, `make shots`, `make atspi`) have not been run against an image of this desktop |
 | The QEMU rig | Stable | Drives a real session, photographs it, and runs scripts inside the guest |
 | The documentation | In progress | This book. Structural facts are taken from the tree; some measurements, such as the `kdos-oomd` run above, are quoted rather than re-taken. See [Known gaps](known-gaps.md#documentation) |
 
 Four shipped programs carry no verdict here, because no harness exercises their behaviour: the box
 init `kdos-boxinit`; the boot splash `kdos-splash` as it runs at boot, which the self-test replaces
 with `true` when it runs the initramfs; the terminal demo `kdos-bb`, described in
-[kdos-bb](../04-programs/kdos-bb.md); and the Welcome Center pages. The icons, wallpapers, sounds,
+[kdos-bb](../04-programs/kdos-bb.md); and the Welcome Center pages, of which only the rules of the
+Make It Yours page's group list have a test. The icons, wallpapers, sounds,
 login theme and add-ons (`kdos-icons`, `kdos-wallpapers`, `kdos-sounds`, `kdos-sddm-theme`,
 `kdos-addons`) are artwork and carry no verdict.
 
 ## Scale
 
-Each row below gives the command or source location that produced it. Run the command at the top of
-a clean checkout and you should get the same number.
+These are the sizes of the tree, for anyone checking a claim elsewhere in the book. Each row gives
+the command or source location that produced it: run the command at the top of a clean checkout
+and you should get the same number.
 
 | Measurement | Value | Command |
 |---|---|---|
@@ -242,7 +263,7 @@ a clean checkout and you should get the same number.
 | Catalogue groups | 7 | `awk '$1=="group"{print $2}' src/system/kdos-appbox/catalogue \| sort -u \| wc -l` |
 | Kernel | 7.2.11 | `grep '^version' ports/core/*/linux/kpkgbuild` |
 | C libraries written here | 9 | `ls -d src/libs/*/ \| wc -l` |
-| `kdos` subcommands | 44 | the dispatch in `kdos_main()`, `src/system/kdos-tools/kdos.c`, counting `help` |
+| `kdos` subcommands | 44 | the verbs `kdos_dispatch()` in `src/system/kdos-tools/kdos.c` answers, counting `help` and each spelling once |
 | Names `kdos-tools` answers to | 12 | the `TOOLS[]` table in `src/system/kdos-tools/main.c` |
 | Names `kpkg` answers to | 5 | the `TOOLS[]` table in `src/system/kdos-kpkg/main.c` |
 | KDOS settings pages | 5 | `ls -d src/desktop/kcm-kdos-*/ \| wc -l` |
@@ -250,9 +271,9 @@ a clean checkout and you should get the same number.
 | Accents | 8 | the `KCOL_SCHEMES` macro in `src/libs/libkcolor/kcolor.h` |
 | Build phases | 13 | `ls -d script/phases/*/ \| wc -l` |
 | Preflight checks | 76 | `grep -c '==>' testing/preflight.sh`, less the one that builds `kpkg` |
-| Self-test blocks | 134 | `grep -c '^echo "==>' testing/selftest.sh` |
+| Self-test blocks | 135 | `grep -c '^echo "==>' testing/selftest.sh` |
 | Recorded fixture sets | 33 | `ls -d testing/fixtures/*/ \| wc -l` |
-| Distinct `KDOS_*` variables read | 209 | the command below |
+| Distinct `KDOS_*` variables read | 210 | the command below |
 
 The variable count is the union of `getenv("KDOS_*")` calls under `src/` and `$KDOS_*` references in
 the build scripts, the sources, the root filesystem, the harnesses, the source-archive scripts and

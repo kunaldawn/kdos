@@ -75,12 +75,12 @@ and lets a box open named sets of them again through the `grant` key of its prof
 `~/.config/kdos/boxes/<box>.conf`: `window-list`, `fake-input`, `screencast`, `data-control`,
 `layer-shell`, `output-management`, `dpms` and `plasma-shell` (`input-method` is accepted and opens
 nothing, because KWin keeps the input-method globals for the input method it starts). The box is
-the context's instance id, which `kdos-boxsock` sets; only the engine `io.kdos.appbox` is read, a
-profile is read once per client, and `wp_security_context_manager_v1` and
-`kde_lockscreen_overlay_v1` are never granted. The path is `$HOME/.config`, not
-`$XDG_CONFIG_HOME`, because `kdos-appbox` writes it there and the two must never disagree. It keeps
-the context's sandbox engine and instance id on the client connection, which a grant source needs
-and which upstream drops; that half is to be proposed upstream, the KDOS profile reader is not.
+the context's instance id, which `kdos-boxsock` sets. A profile is read only for the engine
+`io.kdos.appbox` or an engine beginning `io.kdos.appbox+`, and only once per client.
+`wp_security_context_manager_v1` and `kde_lockscreen_overlay_v1` are never granted. The path is
+`$HOME/.config`, not `$XDG_CONFIG_HOME`, because `kdos-appbox` writes it there and the two must
+never disagree. It keeps the context's sandbox engine and instance id on the client connection,
+which a grant source needs and which upstream drops; that half is to be proposed upstream, the KDOS profile reader is not.
 
 `sandbox-badge.patch` gives a window three constant properties, `sandboxEngine`, `sandboxAppId`
 and `sandboxInstanceId`, read from its client's security context, and passes them to the
@@ -116,7 +116,7 @@ The effect's settings are `kwinrc [Effect-kdos_crt]`: `Strength` (0–100, 55), 
 the scene is composited on every frame of every output it draws on, the hardware cursor plane and
 direct scanout are given up and the pointer is drawn into the picture, so it curves with it. The
 power-down is also exported as `io.kdos.Crt1` (`Collapse`, `Unfold`, `Degauss`, property `Phase`)
-at `/io/kdos/Crt1` on `org.kde.KWin`, and `qdbus org.kde.KWin /Effects debug kdos_crt` prints its
+at `/io/kdos/Crt1` on `org.kde.KWin`, and `qdbus6 org.kde.KWin /Effects debug kdos_crt` prints its
 state and each output's verdict. `KWIN_KDOS_CRT_DUMP=<prefix>` in KWin's environment writes the
 pass's input and output once as `<prefix>-in.png` and `<prefix>-out.png`
 (`KWIN_KDOS_CRT_DUMP_FRAME=<n>` waits for the n-th passed frame); it is read only from KWin's own
@@ -175,9 +175,10 @@ heap and the tile editor, `org.kde.milou` from [milou](#port-milou) for Overview
 rules page, and `org.kde.quickcharts` from [kquickcharts](#port-kquickcharts) in the Show FPS
 effect.
 
-When Xwayland starts, KWin runs every file in `/etc/xdg/Xwayland-session.d` with `DISPLAY` set to
-it, in name order, and then plasma-workspace's `/usr/lib/libexec/plasma-setup-xwayland`; it takes
-the X11 window-manager selections only once all have finished.
+When Xwayland starts, KWin starts every file in `/etc/xdg/Xwayland-session.d` with `DISPLAY` set to
+it, in name order and without waiting for one before the next, and then plasma-workspace's
+`/usr/lib/libexec/plasma-setup-xwayland`; it takes the X11 window-manager selections only once all
+of them have finished or failed to start.
 
 The decoration, effects and scripts pages carry "Get New…" buttons from
 [knewstuff](#port-knewstuff), which is required whenever the settings pages are built. The `ghns`

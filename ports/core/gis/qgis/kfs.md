@@ -73,13 +73,21 @@ geometry work underneath it.
 
 ## Patches
 
-- `10-libspatialindex_2_1.patch` — Removes the configure error QGIS raises for libspatialindex 2.1 or later, so QGIS builds against the tree's [libspatialindex](#port-libspatialindex) 2.1.0. The error stands for [libspatialindex issue 276](https://github.com/libspatialindex/libspatialindex/issues/276): an unpatched 2.1 nearest-neighbour search measures each leaf entry through the bounding-box form of `getMinimumDistance()`, never the data form that `src/core/qgsspatialindex.cpp` overrides to measure a feature's stored geometry and apply the maximum distance, so `QgsSpatialIndex::nearestNeighbor()` would rank features by their bounding boxes and drop none beyond the maximum distance. The libspatialindex port carries the fix, and the refusal may go only while it does.
+- `10-libspatialindex_2_1.patch` — Removes the configure error QGIS raises for libspatialindex 2.1 or later, so QGIS builds against the tree's [libspatialindex](#port-libspatialindex) 2.1.0. The error stands for [libspatialindex issue 276](https://github.com/libspatialindex/libspatialindex/issues/276): an unpatched 2.1 nearest-neighbour search measures each leaf entry through the bounding-box form of `getMinimumDistance()`, never the data form that `src/core/qgsspatialindex.cpp` overrides to measure a feature's stored geometry and apply the maximum distance, so `QgsSpatialIndex::nearestNeighbor()` would rank features by their bounding boxes and test the maximum distance against the box rather than the feature. The libspatialindex port carries the fix, and the refusal may be removed only while it does.
 - `50-qstring.patch` — Casts the snapping layer's type to `int` in `QgsSnappingUtils::dump()` before it is passed to `QString::arg()`, which with the tree's Qt does not accept the enum.
 - `offline-defaults.patch` — Changes the global defaults in `resources/qgis_global_settings.ini` so that a machine with no network is not contacted at every start: the version check is off and its checkbox is hidden from the options dialog, the welcome page's news feed from `feed.qgis.org` is disabled, and the plugin manager does not check the online repository for updates at start. Plugins can still be installed from a ZIP file.
 - `sip-movable.patch` — Gives the PyQt6 bindings a second `std::unique_ptr` mapped type marked Movable, chosen by the `MOVABLE_MAPPED_TYPE` feature that `python/CMakeLists.txt` turns off only for a sip too old to parse the annotation. The tree's sip refuses to return a `NoRelease` mapped type by value unless it is Movable, and every binding module stops at code generation without it.
 - `system-meshoptimizer.patch` — Includes the system `<meshoptimizer.h>` in `src/core/mesh/qgstriangularmesh.cpp` and passes the extra arguments its `meshopt_simplifySloppy()` takes: no vertex lock, no error target and no error result.
 
 ## Notes
+
+`20-qgstyle-infinite-loop.patch` makes each of the six places in `QgsStyle::importXml()` that
+skips an entry already present (a symbol, a colour ramp, a text format, label settings, a legend
+patch shape or a 3D symbol) move to the next sibling element before `continue`. In this release
+each of those six is a `for` loop that already moves to the next sibling in its increment, so with
+the patch a skipped entry also skips the entry after it. The skip runs only when QGIS updates a
+style it already holds, such as its default style after an upgrade: there, the entry that follows
+each one the style already has is not added.
 
 The `grep` after configure checks that the OpenCL C++ header was found in `/usr/include`, from
 [opencl-clhpp](#port-opencl-clhpp). Without it QGIS falls back to the `cl2.hpp` it carries in

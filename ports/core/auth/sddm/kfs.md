@@ -63,21 +63,27 @@ from any other Wayland one. Upstream guards the line with `HAVE_SYSTEMD` alone; 
 offered upstream.
 
 `sddm-switch-user-greeter.patch` makes Switch User show a greeter on a VT of its own, and a password
-typed there return to the account's running session. Three defects stand in the way. SDDM autologins
-every new display while `[Autologin] Relogin=true`, including the one `SeatManager::switchToGreeter`
-makes for Switch User, so that display logs the account whose session already holds the seat in
-again; the patch gives `Display` a greeter-only flag that only `switchToGreeter` sets (an X11-user
-fallback of such a display keeps it), and a greeter-only display skips the autologin. And
-`fetchAvailableVt()` asks elogind whether `ttySDDM_INITIAL_VT` is in use: `SDDM_INITIAL_VT` is a
-`static const int` in `config.h`, which `STRINGIFY` turns into its own name, so the initial VT
-always looks free and the second display takes VT 1 from the running session, where `sddm-helper`
-cannot take control of `/dev/tty1`, exits 5 and the display is removed. The patch builds the name at
-run time, and the second display gets a free VT. Last, with `ReuseSession` (on by default) a login
-at that greeter goes back to the account's session only when the session's PAM service is `sddm`; a
-session that began as an autologin is `sddm-autologin`, so it is not found and the login starts a
-second Plasma session for the same account. The patch matches both services. The live medium ships
-`Relogin=true`, and so does an installed machine whose Login Screen page has "log in again after
-logging off" ticked. The patch is to be offered upstream.
+typed there return to the account's running session. Upstream SDDM gets three things wrong here,
+and the patch changes each:
+
+1. **The Switch User display autologins.** SDDM autologins every new display while
+   `[Autologin] Relogin=true`, including the one `SeatManager::switchToGreeter` makes for Switch
+   User, so that display logs the account whose session already holds the seat in again. The
+   patch gives `Display` a greeter-only flag that only `switchToGreeter` sets (an X11-user
+   fallback of such a display keeps it), and a greeter-only display skips the autologin.
+2. **The second display takes VT 1.** `fetchAvailableVt()` asks elogind whether
+   `ttySDDM_INITIAL_VT` is in use: `SDDM_INITIAL_VT` is a `static const int` in `config.h`, which
+   `STRINGIFY` turns into its own name, so the initial VT always looks free. The second display
+   then takes VT 1 from the running session, where `sddm-helper` cannot take control of
+   `/dev/tty1`, exits 5, and the display is removed. The patch builds the name at run time, and
+   the second display gets a free VT.
+3. **A login does not find an autologin session.** With `ReuseSession` (on by default) a login at
+   that greeter goes back to the account's session only when the session's PAM service is
+   `sddm`; a session that began as an autologin is `sddm-autologin`, so it is not found and the
+   login starts a second Plasma session for the same account. The patch matches both services.
+
+The live medium ships `Relogin=true`, and so does an installed machine whose Login Screen page has
+"log in again after logging off" ticked. The patch is to be offered upstream.
 
 `sddm-restart-greeter.patch` keeps the login screen through a trip to a text console. The
 greeter's KWin can drop every output across a VT switch, and the greeter quits with its last

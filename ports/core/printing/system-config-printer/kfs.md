@@ -22,8 +22,12 @@ module it is built on. The desktop entry calls it Print Settings.
 
 ## Notes
 
-The source is configured from `configure.ac`: `gettext-1.0.patch` changes it, and `autoreconf -fi`
-regenerates the build files after both patches.
+The build files are regenerated from `configure.ac` and `Makefile.am`: `build.sh` applies both
+patches and then runs `autoreconf -fi`. The first, `gettext-1.0.patch`, is upstream's own fix
+to `configure.ac`: it drops the `AX_REQUIRE_DEFINED([AM_GNU_GETTEXT])` check,
+which fails under gettext 1.0's macros because `AM_GNU_GETTEXT` may no longer be used without
+arguments, and adds `AC_CONFIG_MACRO_DIR([m4])` so the gettext macros are
+found.
 
 `build.sh` removes `/etc/xdg/autostart/print-applet.desktop`. The print applet is a
 `GtkStatusIcon`, which draws only on an X11 tray; started in every session, it would run with no

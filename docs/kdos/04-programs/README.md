@@ -34,9 +34,9 @@ levels down, in one of five directories chosen by what the program is:
 | Directory | Holds | Built by |
 |---|---|---|
 | `src/desktop/` | KDOS's additions to the Plasma desktop: the System Settings pages, the tray applets, the KRunner runner, the notifier, the Discover backend, the KWin effects and scripts, the kded module, the System Monitor plugin, the `library:/` worker, the file-manager action, the welcome tour, the look-and-feel packages and the graphical installer | The `50_desktop` phase, the only phase whose [port search path](../05-developer/build-system.md#where-kpkg-looks-for-a-port) includes this directory, because these ports link KWin, libplasma or libdiscover, which that phase builds |
-| `src/daemons/` | The six root daemons | The `50_desktop` phase, the only other phase that searches here |
+| `src/daemons/` | The six root daemons, and `kdos-mdnsd`, which resolves `.local` names and runs as `nobody` | The `50_desktop` phase, the only other phase that searches here |
 | `src/system/` | The package manager, the `kdos` command and its services, the pack tool, the box manager, the box init and the per-box Wayland socket, the installer and its backend, and the two ports that render this book and *KDOS from Scratch* onto the image | The userland phases: `kdos-pack`, `kdos-boxinit`, `kdos-doc`, `kdos-kfs` and `kdos-installer` (`kinstall`) in `41_system`, `kdos-tools` and `kdos-boxsock` in `42_graphics`, `kdos-appbox` in `43_toolkits`. `kdos-kpkg` (`kpkg`) is compiled by the `120_kpkg.sh` step of `10_bootstrap` and appears in no package list; `130_kinstall.sh` compiles `kinstall` there too, for the trees before `41_system`, whose package then owns the file. `kinstall-core`, the installer's backend, is compiled into `kinstall`, which the graphical installer runs |
-| `src/art/` | The identity generators, the icon themes, wallpapers and sounds, the boot splash, the login screen's theme, the curated add-ons and the demo | The `41_system` and `42_graphics` phases; `kdos-sddm-theme` and `kdos-addons`, which build on Plasma, in `50_desktop` |
+| `src/art/` | The identity generators, the icon themes, wallpapers and sounds, the boot splash, the login screen's theme, the curated add-ons and the demo | The `41_system` phase; `kdos-sounds`, whose build reaches Qt, in `43_toolkits`; `kdos-sddm-theme` and `kdos-addons`, which build on Plasma, in `50_desktop` |
 | `src/devtools/` | The build orchestrator `kdosbuild` and the upstream version checker `kdos-portup`, neither installed on the target | `kdosbuild` by `script/kdosbuild.sh`, on the build host, at the start of every `make build`; `kdos-portup` by `ports/update`, on the build host, on demand |
 
 `src/libs/`, the sixth directory, holds the nine `libk*` C libraries the C programs here compile
@@ -48,8 +48,10 @@ order they run in [How KDOS is built](../05-developer/how-kdos-is-built.md); the
 A program under `src/` is an ordinary port: a directory holding a `kpkgbuild` and a `build.sh`, with
 no `source =` to fetch because the code is in the tree. The ports under `src/desktop/` are Qt 6 and
 KDE Frameworks code built with CMake and extra-cmake-modules, or Plasma and KWin packages in QML and
-JavaScript, except `kdos-runner` and `kdos-notice`, which are C on basu with no Qt. Everything under
-`src/daemons/` and `src/system/` is C and links no toolkit. The two directories with no recipe files
+JavaScript, except `kdos-runner` and `kdos-notice`, which are C on basu with no Qt. Every program
+under `src/daemons/` and `src/system/` is C and links no toolkit; `kdos-doc` and `kdos-kfs` also
+render the two books at build time, with Python, and for *KDOS from Scratch* pandoc and typst. The
+two directories with no recipe files
 are `src/system/kdos-kpkg/`, because the package manager has to exist before anything can be built
 with it, so `120_kpkg.sh` compiles it straight into the sysroot, and `src/system/kinstall-core/`,
 whose sources `kinstall` compiles in. How to write a new desktop component is in
@@ -107,7 +109,7 @@ message claims. All six are documented in [The daemons](daemons.md).
 |---|---|---|
 | `kdos-settingsd` | `43_settingsd.sh` | `org.freedesktop.hostname1`, `timedate1` and `locale1` on the system bus: the machine's name, clock, time zone, language and keyboards, for KDE's pages. See also [KDOS settings pages](kdos-settings.md#kdos-settingsd) |
 | `kdos-sysupdated` | `46_sysupdated.sh` | `org.freedesktop.sysupdate1` and `io.kdos.Slots1` on the system bus: system updates for Discover, the slots for System Versions, and confirming a booted slot. See also [Discover](discover.md#kdos-sysupdated) |
-| `kdos-powerd` | `55_powerd.sh` | The firewall's named services and the look of the machine before a login, on `/run/kdos-powerd.sock` and as `io.kdos.Power1` on the system bus |
+| `kdos-powerd` | `55_powerd.sh` | The firewall's named services and the look of the machine before a login, on `/run/kdos-powerd.sock` and as `io.kdos.Power1` on the system bus; the bus face also starts Samba once an account can share folders |
 | `kdos-energyd` | `56_energyd.sh` | The CPU energy counter (RAPL), sampled and attributed per application and box, on `/run/kdos-energyd.sock` |
 | `kdos-oomd` | `57_oomd.sh` | Killing a process when memory pressure, as the kernel's pressure-stall information (PSI) reports it, would otherwise leave the desktop unresponsive; `/run/kdos-oomd.sock` |
 | `kdos-packd` | `59_packd.sh` | Mounting, installing and composing application packs, and verifying their signatures; `/run/kdos-packd.sock` |
@@ -122,15 +124,23 @@ dispatched on its basename, so the socket path and the command words exist in on
 
 ## Programs that run as root on request
 
-KDOS installs no setuid program of its own. Two of its programs run as root when somebody asks, each
-through `pkexec`, whose polkit action names the program and never its arguments, so each takes a
-fixed, checked set of words. The image's setuid inventory, all of it upstream's, is in
+KDOS installs no setuid program of its own. Three of its programs run as root when somebody asks,
+each through `pkexec`. A polkit action names the program, and at most its first argument, so each
+program checks the rest of its arguments itself and accepts only a fixed set of words. The image's
+setuid inventory, all of it upstream's, is in
 [The security model](../03-architecture/security-model.md#setuid-binaries).
 
 | Program | Run by | Does |
 |---|---|---|
-| `/usr/libexec/kdos-discover/kdos-ports-helper` | Discover, under `io.kdos.ports.install` to install host software and `io.kdos.ports.remove` to remove a port installed on request | `kdos update install <port>` from the signed binary host, or `kdos update remove <port>`. See [Discover](discover.md#host-software) |
-| `/usr/bin/kinstall` | The graphical installer | The install, as `kinstall --unattended --events json`. See [kinstall](kinstall.md) |
+| `/usr/libexec/kdos-discover/kdos-ports-helper` | Discover and the welcome tour's Make It Yours page, under `io.kdos.ports.install` to install host software and `io.kdos.ports.remove` to remove a port installed on request | `kdos update install --prebuilt <port>` from the signed binary host, or `kdos update remove <port>`. See [Discover](discover.md#host-software) |
+| `/usr/libexec/kdos-discover/kdos-ports-builder` | Discover, under `io.kdos.ports.build`, which asks for an administrator's password every time | `kdos update install --source <port>`: builds the port on this computer. See [Discover](discover.md#host-software) |
+| `/usr/bin/kinstall` | The graphical installer, under `io.kdos.installer.run` | The install, as `kinstall --config - --unattended --events json`, reading the answers on its standard input. See [kinstall](kinstall.md) |
+
+On the live medium one polkit rule lets the person at the machine run three things with no
+password: the installer, Partition Manager, and the command line
+`kdos persist create [/dev/<name>] --yes`, which the welcome tour uses to add a persistent store.
+That rule, and why the live account needs no password, is in
+[The security model](../03-architecture/security-model.md#who-asks-polkit).
 
 ## Packaging and boxes
 
@@ -158,7 +168,7 @@ fixed, checked set of words. The image's setuid inventory, all of it upstream's,
 | `kdos-bootctl` | Chooses and confirms which of the two root filesystem slots, A or B, boots, and writes the console palette for the accent | [Boot and init](../03-architecture/boot-and-init.md#kdos-bootctl) |
 | `kdos-splash` | The boot splash, drawn straight to the framebuffer | [Boot and init](../03-architecture/boot-and-init.md#the-splash) |
 | `kdos-banner` | The login banner | [Boot and init](../03-architecture/boot-and-init.md#the-login-banner) |
-| `kdos-doc` | Opens this book at a page, in the Help Center, the browser, or `lynx` on a console | [The kdos command](kdos-command.md#manual-pages-and-the-book) |
+| `kdos-doc` | Opens this book at a page: in the Help Center or the browser in a session, in `lynx` or `w3m` on a console, and prints the page's file path when it has no terminal or no viewer to open it in | [The kdos command](kdos-command.md#manual-pages-and-the-book) |
 | `kdos-shot` | Screenshots, through Spectacle | [The kdos command](kdos-command.md#kdos-shot) |
 | `kdos-theme` | The build-time generators of KDOS's identity: the KDE colour schemes, the Konsole schemes, the qt5ct palettes, the wallpapers and the login screen's palette, and the contrast check over them. The picker is `kdos theme` | [Theming](../02-user-guide/theming.md#how-the-theme-is-generated) |
 | `kdos-mpctl` | Music player control, over mpd's protocol or MPRIS: what a media key runs | [The kdos command](kdos-command.md#kdos-mpctl) |
@@ -181,7 +191,7 @@ These run on a build host and never ship on the target.
 | `ports/update` | The front end to the version checker | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `ports/fetch` | Fetches every source a recipe names, from the cache, the source archive or upstream, and generates missing vendor bundles. `make fetch` runs it | [Developing](../05-developer/developing.md#where-sources-come-from) |
 | `ports/publish` | Uploads sources the archive lacks into the numbered volumes `ports/shelves` maps each shelf to, plans volumes for new shelves, moves files when a port changes shelf, lists and prunes files no recipe names, freezes a release's source list, and puts a system release on GitHub | [Writing ports](../05-developer/writing-ports.md#publishing-sources) |
-| `script/hooks/pre-push` | Refuses a push that breaks the ports layout (every recipe at `ports/core/<shelf>/<name>/` on a listed shelf, every port name used once across `ports/core` and `src/`), that adds or changes a patch with no `Subject:` line, whose working copy fails `testing/docscheck.sh` or `testing/kfscheck.py`, or whose recipes name a source the archive does not hold. Enabled with `git config core.hooksPath script/hooks` | [Developing](../05-developer/developing.md#the-pre-push-check) |
+| `script/hooks/pre-push` | Refuses a push that breaks the ports layout (every recipe at `ports/core/<shelf>/<name>/` on a listed shelf, every port name used once across `ports/core` and `src/`), that adds or changes a patch with no `Subject:` line, whose working copy fails `testing/docscheck.sh` or `testing/kfscheck.py` or has a `README.md` that differs from the one `site/home.md` generates, or whose recipes name a source the archive does not hold. Enabled with `git config core.hooksPath script/hooks` | [Developing](../05-developer/developing.md#the-pre-push-check) |
 | `testing/*` | The test harnesses: `selftest.sh` for the C, `plasmatest.sh` for the Qt and QML code in the development container, and the rig, which boots the ISO in QEMU and photographs it over VNC | [Testing](../05-developer/testing.md) |
 
 ## Binaries that answer to several names

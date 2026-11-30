@@ -262,6 +262,7 @@ archive, records every path the package owns, removes files an upgrade drops, an
 dependencies from the `depends` lines. There are about 2,400 recipes under `ports/core` for
 upstream software and a few dozen under `src/` for KDOS's own, and all of them use the same
 format.
+
 The upstream recipes are filed on 102 subject shelves, `ports/core/<shelf>/<name>/`, much as T2
 SDE files its packages by repository, while a port is still named by its bare name everywhere.
 [The ports catalogue](../06-reference/ports-catalogue.md) lists every one of them by shelf, and
@@ -507,14 +508,16 @@ The mainstream distributions support several processor architectures, test on a 
 machines, and in some cases offer commercial support and certified hardware. Alpine, Void and
 Arch have community support and broad hardware coverage from the same upstream kernel and firmware.
 
-KDOS builds for x86-64 alone. Its kernel is built from source with one configuration, and the
+KDOS builds for x86-64 alone. Its kernel is built from source with one configuration. The
 `linux-firmware` tree ships everything an x86 driver can load, which covers a great deal of
-hardware, split by vendor so that the installation medium carries the common four and
-`kdos firmware sync` installs the rest a machine asks for, but nothing is tested against a wide
-range of devices and broad hardware enablement is not a goal. The boot
-loader is Limine, which is unsigned, so Secure Boot has to be turned off in the firmware. There is
-no vendor, no support commitment, no migration guarantee between release lines and no tested
-hardware matrix. See [Known gaps](../06-reference/known-gaps.md#hardware-and-platform) and
+hardware, split into packages by vendor: the installation medium carries the four most machines
+need (Intel, AMD, Realtek and MediaTek), and `kdos firmware sync` installs whichever others a
+machine's drivers ask for. Nothing is tested against a wide range of devices, and broad hardware
+enablement is not a goal.
+
+The boot loader is Limine, which is unsigned, so Secure Boot has to be turned off in the firmware
+before KDOS will start. There is no vendor, no support commitment, no migration guarantee between
+release lines and no tested hardware matrix. See [Known gaps](../06-reference/known-gaps.md#hardware-and-platform) and
 [Status](../06-reference/status.md).
 
 ## What you give up

@@ -101,9 +101,11 @@ the call, that nothing takes down. The patch connects the signal, for `LocaleGen
 generator that generates. musl needs no generation step: it takes any locale name. It is to be
 offered upstream.
 
-`kdos-bootctl-entry.patch` is KDOS's own. The program it runs instead of `bootctl` is
-`kdos-bootctl` from [kdos-tools](#port-kdos-tools), whose `list --json=short` prints the slots in
-the JSON shape the logout screen parses; see
+`kdos-bootctl-entry.patch` is KDOS's own. The logout screen names the boot entry the next restart
+switches to, and looks its title up in the output of `bootctl list --json=short`; KDOS has no
+`bootctl`, so the patch runs `kdos-bootctl` from [kdos-tools](#port-kdos-tools) instead, whose
+`list --json=short` prints the A/B slots in the same JSON shape. Without it the screen shows no
+entry. See
 [Counting and confirming](../../../../docs/kdos/03-architecture/boot-and-init.md#counting-and-confirming).
 
 `sandbox-badge.patch` adds the task roles `SandboxEngine` and `SandboxName`, at the end of

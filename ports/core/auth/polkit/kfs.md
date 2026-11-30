@@ -55,6 +55,12 @@ ModemManager and NetworkManager, and never by D-Bus activation; see
 
 ## Notes
 
+**A process the session bus started is answered for the desktop session.** Programs the bus
+starts, such as `plasma-shutdown`, KRunner and `ksystemstats`, run in the seatless session
+[turnstile](#port-turnstile) opens for each user's services, where polkit would allow them only
+what any remote session gets and could ask no password. `turnstile-session.patch`, described in
+the patch list above, answers them for the user's display session instead.
+
 The recipe deletes `/usr/lib/systemd`, `/usr/lib/sysusers.d` and `/usr/lib/tmpfiles.d` after the
 install. With no systemd to find, polkit's build still installs its unit, account and tmpfiles
 fragments at fixed default paths, and none of them is read on KDOS. The account they describe is

@@ -22,9 +22,9 @@ fire in a session where Calindori has run. A user who wants them at every login 
 from the source's `calindac/` directory into `~/.config/autostart`.
 
 To wake a suspended machine for a reminder, `calindac` asks `org.kde.Solid.PowerManagement` on
-the session bus, which PowerDevil serves. PowerDevil is part of the Plasma session, and a 44_apps
-port does not name a session port in `depends`, so it comes from the session's own meta port;
-without it reminders still fire while the machine is awake.
+the session bus, which PowerDevil serves. PowerDevil is installed with the Plasma session, so this
+application port does not name it in `depends`. Without it, reminders still fire while the machine
+is awake but cannot wake it.
 
 Attendees are picked from [kpeople](#port-kpeople). The entry claims `text/calendar`; which
 program opens a calendar file is set in `mimeapps.list`, where KDOS names Thunderbird.

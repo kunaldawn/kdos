@@ -23,9 +23,9 @@ everything it depends on.
 
 A page is numbered by its chapter and its place in it, as in `36.1`, and has a fixed anchor,
 `port-<name>`, so a link to a package from anywhere in the book reaches its page whatever its
-number. A recipe no phase list names would go in a chapter of the appendices, "Ports no phase
+number. A recipe no phase list names goes in a chapter of the appendices, "Ports no phase
 builds": one kept on purpose in `ports/unbuilt`, or a program of KDOS's own that only a step script
-compiles, without kpkg. The tree holds neither, so the book has no such chapter.
+compiles, without kpkg. The chapter appears only when the tree holds such a recipe.
 
 ## The three tiers
 
@@ -33,8 +33,10 @@ Every port gets one of three kinds of page, decided by the recipe and by a short
 book:
 
 **Tier A** is a full page, for the ports named in `docs/kfs/data/tier-a.txt`: the sources the
-bootstrap scripts build, everything the first three package phases install, the desktop, every
-program of KDOS's own, and the ports the rest of the system is built around. A Tier A page draws
+bootstrap scripts build, everything the first three package phases install, the core of the
+desktop session (the login screen, the input method and the session itself), every program of
+KDOS's own, and the ports the rest of the system is built around: the kernel, boot, init, devices,
+storage, networking, audio, display and boxes. A Tier A page draws
 its *About*, its flag explanations and its *Notes* from a hand-written note beside the recipe.
 
 **Tier B** is a full page too, for a port that has something unusual about it: its recipe carries a
@@ -80,11 +82,15 @@ A table of facts follows:
 
 A port that builds from the same source before kpkg exists, in a script of `00_cross` or
 `10_bootstrap`, has a box further down headed *Differs from the bootstrap build*. It links to the
-chapter on that script and lists the switches only the bootstrap build hands to its configure,
-cmake or meson or sets in a `*FLAGS` variable, and those only the port's `build.sh` does. gcc, binutils, musl, linux, and the
-userland the bootstrap compiles (ncurses, xz, readline, bash, make and the GNU tools) have one,
-because the bootstrap builds them first with the cross compiler and the package phases build them
-again as ports. gcc has three, for the cross compiler, libstdc++ and the native compiler.
+chapter on that script and lists two sets of switches: those only the bootstrap build hands to its
+configure, cmake or meson or sets in a `*FLAGS` variable, and those only the port's `build.sh`
+does.
+
+gcc, binutils, musl, linux, and the userland the bootstrap compiles (ncurses, xz, readline, bash,
+make and the GNU tools) have such a box, because the bootstrap builds them first with the cross
+compiler and the package phases build them again as ports. A port built by more than one script
+has one box per script: gcc has three, for the cross compiler, libstdc++ and the native compiler,
+and binutils two, for the cross binutils and the native one.
 
 ## About, and why it is in KDOS
 
@@ -117,8 +123,8 @@ after what it needs.
 feature whose library is itself a port in this tree, such as a `--without-` or `-DENABLE_...=OFF`
 for something KDOS builds, as found by `testing/optdeps.py`. The page cannot say whether each one
 is deliberate, or a feature switched off when the port was written because its dependency did not
-exist yet; it shows them so that someone can find out. A switch the note's *Flags* section explains
-is marked as explained with the switches below.
+exist yet; it shows them so that someone can find out. A switch that the note's *Flags* section
+already explains is marked *explained with the switches below*, and its reason is in that section.
 
 ## Patches
 
@@ -130,8 +136,8 @@ by a `patch` command in `build.sh`, so the commands further down show where.
 
 ## Installation, and what kpkg does
 
-*Installation* gives the single command that installs the port, the one kdosbuild runs for it,
-from the top of the repository inside the build container:
+*Installation* gives the single command that installs the port, the one kdosbuild runs for it in
+an ordinary build, typed from the top of the repository inside the build container:
 
 ```bash
 script/chroot/exec.sh bash -c 'source script/phases/20_selfhost/phase.env && kpkg install zlib'
@@ -188,7 +194,8 @@ contents.
 ## Notes
 
 The last section of a full page is the sidecar note's *Notes*: what breaks if a line of the recipe
-changes, an ordering constraint with another port, a trap someone has already fallen into.
+changes, an ordering constraint with another port, a part of the build that fails in a way that
+does not point at its cause.
 
 ## A card
 

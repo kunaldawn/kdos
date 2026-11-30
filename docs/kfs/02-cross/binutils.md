@@ -10,8 +10,8 @@ and compares it with the two later builds of the same source.
 
 **Source:** the archive of the [binutils](#port-binutils) port\
 **Installs into:** `build/cross`\
-**Approximate build time:** 1 SBU, by definition; 43 seconds on the machine that took this book's
-snapshot
+**Approximate build time:** 1 SBU, by definition; 43 seconds on the machine that measured this
+book's build times
 
 ## Installation of cross binutils
 
@@ -114,9 +114,13 @@ the chroot with no triplet, and it adds what a system's binutils needs: shared `
 `--enable-lto`), deterministic archives (`--enable-deterministic-archives`), 64-bit BFD on every
 host (`--enable-64-bit-bfd`), and the system zlib and xxHash (`--with-system-zlib`, `--with-xxhash`).
 It leaves out `--disable-multilib`, `--enable-new-dtags`, `--enable-gprofng=no` and
-`--enable-default-hash-style=gnu`. The last has a visible effect: what the shipped linker links carries both `.hash` and `.gnu.hash`,
-where everything linked by the bootstrap toolchain carries only `.gnu.hash`. In the snapshot's
-tree, `/usr/bin/ls` has both and `/usr/bin/kpkg` only the GNU table.
+`--enable-default-hash-style=gnu`.
+
+The last of these has a visible effect. A program linked by the shipped linker carries both `.hash`
+and `.gnu.hash`; one linked by the bootstrap toolchain carries only `.gnu.hash`.
+In a built root, `build/fs/usr/bin/ls`, built by a port, has both tables, and
+`build/fs/usr/bin/kpkg`, which is always compiled by the cross toolchain, has only the GNU one.
+`readelf -S` lists a file's sections and shows which tables it has.
 
 ## See also
 

@@ -10,8 +10,9 @@ built with `--with-cap-ng`, by [openvpn](#port-openvpn), which requires it, and 
 
 ## Flags
 - `--without-python` — Build no Python bindings. They are made with SWIG, and by default configure
-  builds them whenever it finds `swig`, a Python 3 interpreter and its headers; this phase installs
-  all three, so without the switch the package's contents would depend on build order.
+  builds them whenever it finds `swig`, a Python 3 interpreter and its headers; `30_foundation`,
+  the phase this port builds in, installs all three, so without the switch the package's contents
+  would depend on build order.
   `--without-python3` names the same setting a second time.
 - `--disable-cap-audit` — Do not build `cap-audit`, which traces a program with eBPF and reports the
   capabilities it uses. It needs clang, `llvm-strip`, `bpftool`, libbpf and libaudit; libaudit has

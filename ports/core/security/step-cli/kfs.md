@@ -31,4 +31,5 @@ the recipe, so a regenerated bundle that resolves differently is refused; see
 [Vendoring](../../../../docs/kdos/05-developer/writing-ports.md#vendoring).
 
 The bash and zsh completions are installed from upstream's `autocomplete/` directory, under the
-command's name.
+command's name. `command-name.patch` binds them to `step-cli` instead of `step`; bound to `step`,
+they would complete the physics simulator's command and never this one.

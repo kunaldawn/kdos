@@ -8,6 +8,8 @@ cannot be a port, because building a port needs kpkg. `120_kpkg.sh` therefore co
 with the cross compiler, straight from the tree's own C sources, and installs it into `build/fs`
 under its five names.
 
+**Source:** `src/system/kdos-kpkg` and `src/libs` in this repository\
+**Installs into:** `build/fs/usr/bin` and `build/fs/etc`\
 **Approximate build time:** 0.2 SBU
 
 ## What it is built from

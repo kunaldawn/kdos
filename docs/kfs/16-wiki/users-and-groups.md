@@ -61,10 +61,12 @@ in. The two files are the same:
 
 <!-- kfs:include fs/etc/shells -->
 
-**`/etc/login.defs`** is shadow's own file. It sets the ranges `useradd` picks ids from and the
-hash `passwd` writes; its `ENCRYPT_METHOD` line is commented out, so passwords are hashed with
-SHA-512, and the port comments out its `MAIL_DIR` line, so no account keeps a mailbox. See the
-[shadow](#port-shadow) page.
+**`/etc/login.defs`** is shadow's own file. It sets the id ranges `useradd` picks from
+(ordinary ids from 1000, subordinate ids from 100000), and the hash `passwd` writes: its `ENCRYPT_METHOD` line is
+commented out, so passwords are hashed with SHA-512, shadow's default. The port comments out its
+`MAIL_DIR` line, so no account keeps a mailbox. It sets `HOME_MODE 0700`, so the home
+`useradd -m` creates is readable by its owner alone, as the installer makes the first account's;
+`UMASK` stays `022`. See the [shadow](#port-shadow) page.
 
 **`/etc/default/useradd`**, from `fs/etc/default/useradd`, holds the defaults `useradd` gives a
 new account. It sets two: `GROUPS=audio`, so every ordinary account joins the group that carries
@@ -77,10 +79,6 @@ an administrator's `wheel` after `useradd` for the same reason (see
 `useradd -D` prints them all:
 
 <!-- kfs:include fs/etc/default/useradd -->
-
-**`/etc/login.defs`**, from [shadow](#port-shadow), sets `HOME_MODE 0700`, so the home `useradd -m`
-creates is readable by its owner alone, as the installer makes the first account's. `UMASK` stays
-`022`.
 
 **`/etc/skel`**, from `fs/etc/skel`, is copied into each new home by `useradd -m`: the shell
 profiles, the pinned applications and the terminal programs' starting configuration. Plasma's own
@@ -138,8 +136,9 @@ still has it.
    `~/.local/share`; none of them creates its directory:
 
    ```bash
-   sudo -u alice mkdir -p /home/alice/{Desktop,Downloads,Documents,Music,Videos,Public,Templates} \
-       /home/alice/{Mail,Pictures/Screenshots,.local/bin,.local/share/calendars/personal,.local/share/addressbooks/personal}
+   sudo -u alice mkdir -p /home/alice/{Desktop,Downloads,Documents,Music,Videos,Public,Templates,Projects} \
+       /home/alice/{Mail,Pictures/Screenshots,.local/bin,.local/share/applications} \
+       /home/alice/.local/share/{calendars,addressbooks}/personal
    ```
 
 5. Log in as the account at the greeter, which lists it at once. Its runtime directory and

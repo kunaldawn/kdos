@@ -15,8 +15,8 @@ every component offered on Linux, so the set it asks for is explicit.
   QtTest are found, so the lookup is turned off.
 - `-D BUILD_WERROR=OFF` — no `-Werror`. It is upstream's default, named.
 - `-D ENABLE_ALSA=ON` — this switch and the other `ENABLE_` switches set `ON`: ALSA and PulseAudio
-  output, D-Bus and the MPRIS2 interface, global shortcuts registered over D-Bus with KDE's
-  `kglobalacceld` (a service no port provides, so they have no effect on KDOS), device discovery
+  output, D-Bus and the MPRIS2 interface, global shortcuts registered over D-Bus with
+  [kglobalacceld](#port-kglobalacceld), the shortcut service of the Plasma session, device discovery
   through [udisks2](#port-udisks2) and GIO, audio CDs through [libcdio](#port-libcdio), MTP
   through [libmtp](#port-libmtp), the moodbar and its FFTW spectrum, the waveform seek bar,
   EBU R 128 loudness normalisation through [libebur128](#port-libebur128), Qt's private native interface, the stream tag reader on

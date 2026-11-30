@@ -3,10 +3,9 @@
 `kdos-appbox` is the program that runs containerised applications on KDOS: it builds them from the
 catalogue, creates and starts the containers they run in, writes the launchers that make them look
 native, confines each box under KWin, and opens files and links in whatever handles them. This
-chapter is its reference. It is
-written for anyone who wants to know exactly what happens between a click and a window, who runs a
-development box, who administers a machine with boxed software on it, or who is changing the launch
-path. If you only want to install and use applications, read
+chapter is its reference. It is written for anyone who wants to know exactly what happens between
+a click and a window, who runs a development box, who administers a machine with boxed software on
+it, or who is changing the launch path. If you only want to install and use applications, read
 [Applications](../02-user-guide/applications.md) first: it covers the everyday commands, and this
 chapter is the detail behind them. The pack format and the pack daemon are described in
 [Packs and boxes](../03-architecture/packs-and-boxes.md), which is worth reading before the sections
@@ -62,8 +61,8 @@ kdos-appbox open [--print] [--choose] <path|uri>...
 kdos-appbox throwaway [--pack <id>] <file>
 kdos-appbox session save | restore
 kdos-appbox catalogue [--groups | --chain | --selftest]
-kdos-appbox install <id|group>... [--dry-run]
-kdos-appbox uninstall <id|group>...
+kdos-appbox install <id|group|deb:package>... [--dry-run]
+kdos-appbox uninstall <id|group|deb:package>...
 kdos-appbox export <file.ktar> <id|group>...
 kdos-appbox import <file.ktar> [<id>...]
 kdos-appbox list | apps | warmup | status
@@ -88,7 +87,7 @@ kdos-box snapshot <name> [tag]
 kdos-box snapshots <name>
 kdos-box rollback <name> <tag>
 kdos-box start | stop | restart <name>
-kdos-box remove <name> [--force]
+kdos-box remove <name> [--force] [--purge]
 kdos-box profile <name> [key=value ...]
 kdos-box gc [--dry-run] [--session-end]
 
@@ -172,7 +171,7 @@ Tab completion for both names comes from the base system's files
 `/usr/share/bash-completion/completions/kdos-appbox` and `kdos-box`, shipped from `fs/`: the
 commands and options, the commands `kdos-appbox apps` lists after `run`, store ids and groups after
 `install`, and box names wherever a box is named
-([what each completes](kdos-command.md#finding-a-subcommand)).
+([what each completes](kdos-command.md#tab-completion)).
 
 ## Commands
 
@@ -267,13 +266,21 @@ The shipped catalogue carries 69 `app` rows and 2 `data` rows, built on 2 base r
 ### install and uninstall
 
 ```sh
-kdos-appbox install <id|group>... [--dry-run]
-kdos-appbox uninstall <id|group>...
+kdos-appbox install <id|group|deb:package>... [--dry-run]
+kdos-appbox uninstall <id|group|deb:package>...
 ```
 
 An argument is a catalogue id (`app.hugin`) or a group name (`creative`); a group expands to its
 members and duplicates are dropped. An argument that is neither, or that names a base or runtime
 row, stops the command before anything is built.
+
+An argument `deb:<package>` names one Debian package that no catalogue row describes; it is the
+lane Discover uses for Debian's own packages. The image and the box are both named
+`deb.<package>`, with each `+` of the package name written as `_`, since a box name cannot hold
+`+`: it builds the image `kdos/deb.<package>` under that spelling, the catalogue's `base` row with
+that package installed on top, and the box over it. A name outside Debian's own package-name rule
+(a lower-case letter or digit first, then lower-case letters, digits, `.`, `+` and `-`, at most 63
+characters) is refused before anything is built.
 
 Install builds each application's chain bottom-up as a stack of images, one per catalogue row, each
 `FROM` the one below: `kdos/base`, then `kdos/rt-gtk`, then `kdos/app.hugin`. A second GTK
@@ -293,36 +300,51 @@ shipped catalogue has no `needs` row. `--dry-run` prints the generated Container
 building. It tracks what the same run has already covered, so a preview of two GTK applications
 shows the runtime once, as a real install would build it.
 
-Before it builds anything, install asks whether the build fits. Every row of the chain still to
-build counts: twice its `meta` size (the downloaded packages sit beside the unpacked ones, and the
-commit writes a copy of the layer) plus 128 MiB for what the packages' maintainer scripts write
-and the caches the layer copies up from its parent, or 384 MiB for a row that carries no size. A row's size is what its image adds on disk over its
-parent's, and for a base its whole image. The base and runtime sizes were measured with `du` of each
-built image on trixie; the application and data sizes are the summed `Installed-Size` of every
-package the row's chain installs and its parent's chain does not, as `apt-get install -s
---no-install-recommends` resolves them at the catalogue's snapshot, and for the `deb` row the
-package's own `Installed-Size` as well. `testing/catsizes.py` computes them and, with `--write`,
-rewrites the application and data rows' `meta` lines. When that is more than the free space
-where podman keeps its images (`$XDG_DATA_HOME/containers/storage`, or the nearest directory of it
-that exists), install builds nothing for that application and prints `<id>: not enough room — the
-build needs about <N> and <M> is free where podman keeps its images`; on a live session, where that
-is the memory overlay, the sentence adds that everything the session writes shares it, and to
-install it on an installed system, on a live session with a persistent store (`kdos persist`), or
-on a machine with more memory. A
-`deb:<package>` install asks the same of its base row.
+#### Is there room?
 
-The check is an estimate from sizes measured on one day's snapshot, so a build can still run out of
-room, most often on a live session. Each row's build writes both of the container engine's output
-streams to `~/.cache/kdos-appbox/build-<id>.log` (under `$XDG_CACHE_HOME` when that is set),
-replaced by the next build of that row: the steps and every `RUN`'s output from standard output, and
-podman's final `Error:` line, which names the reason, from standard error. When a build fails,
-install prints `the build's last lines (all of it: <log>)` and the last eight lines of the log on
-standard error, which hold apt's or podman's own reason, such as a package with no installation
-candidate or `no space left on device`, before `<id>: <row> did not build`. A line longer than 300
-characters is printed as its first 100 and its last 180, joined by `…`: podman's `Error:` line
-repeats the whole `RUN` and puts its reason at the end. Under `-v` the build draws on the terminal
-as it runs instead, and no log is written. When the log cannot be created, install says so, with
-the reason, and runs the build on the terminal the same way.
+Before it builds anything, install estimates the disk space the build needs and compares it with
+the free space where podman keeps its images (`$XDG_DATA_HOME/containers/storage`, or the nearest
+directory of it that exists). Every row of the chain that is not yet built counts:
+
+- a row with a size counts twice its `meta` size, because the downloaded packages sit beside the
+  unpacked ones and the commit writes a copy of the layer, plus 128 MiB for what the packages'
+  maintainer scripts write and the caches the layer copies up from its parent;
+- a row that carries no size counts 384 MiB.
+
+A row's size is what its image adds on disk over its parent's, and for a base its whole image. The
+base and runtime sizes are `du` of each built image on Debian trixie. The application and data
+sizes are the summed `Installed-Size` of every package the row's chain installs and its parent's
+chain does not, as `apt-get install -s --no-install-recommends` resolves them at the catalogue's
+snapshot, plus, for the `deb` row, the package's own `Installed-Size`. `testing/catsizes.py`
+computes them and, with `--write`, rewrites the application and data rows' `meta` lines.
+
+When the estimate is more than the free space, install builds nothing for that application and
+prints `<id>: not enough room — the build needs about <N> and <M> is free where podman keeps its
+images`. On a live session, where that space is the memory overlay, the sentence adds that
+everything the session writes shares it, and suggests installing on an installed system, on a live
+session with a persistent store (`kdos persist`), or on a machine with more memory. A
+`deb:<package>` install makes the same check for its base row.
+
+#### When a build fails
+
+The room check is an estimate from sizes measured on one day's snapshot, so a build can still run
+out of space, most often on a live session. Each row's build writes both of the container engine's
+output streams to `~/.cache/kdos-appbox/build-<id>.log` (under `$XDG_CACHE_HOME` when that is set),
+replaced by the next build of that row: the steps and every `RUN`'s output from standard output,
+and podman's final `Error:` line, which names the reason, from standard error.
+
+When a build fails, install prints, on standard error:
+
+1. `the build's last lines (all of it: <log>)`;
+2. the last eight lines of the log, which hold apt's or podman's own reason, such as a package with
+   no installation candidate or `no space left on device`. A line longer than 300 characters is
+   shortened to its first 100 and its last 180 characters, joined by `…`, because podman's
+   `Error:` line repeats the whole `RUN` and puts its reason at the end;
+3. `<id>: <row> did not build`.
+
+Under `-v` the build draws on the terminal as it runs instead, and no log is written. When the log
+cannot be created, install says so, with the reason, and runs the build on the terminal the same
+way.
 
 Nothing rolls back. Six applications where the fourth fails to build leaves the other five's images
 built and names the fourth: what one application built is not harmed by a later one failing, and
@@ -334,52 +356,72 @@ runs cannot carry it: the supervisor sends a supervised program's output to sysl
 `/run/kdos-svc.<name>.log`, never to whoever started the service (see
 [Supervision and logging](daemons.md#supervision-and-logging)).
 
+#### Creating the box and the launchers
+
 When the images are built, install creates the box with `kdos-box create <id>
 base=image:kdos/<id>`. The image is the one just built, `localhost/kdos/<id>` in your own image
 store, and an `image:` create uses a stored image as it is, without asking a registry (see
 [kdos-box](#kdos-box)). The box is created by `podman create` over that image with the flag set
-described under [What a box is created with](#what-a-pack-box-is-created-with). When the create fails, install prints `<id>: the image built and the box
-did not: <reason>`, the last line `kdos-box create` printed, counts the application as failed and does not regenerate the launchers for it; the images
-stay built, and `kdos-box remove <id>` deletes the profile the failed create wrote. Where a box is
-created, install regenerates your launchers before the command returns. Every regeneration
-(after `install`, `uninstall` and `import`, and `genlaunchers --packs --user`) writes your tree from
-two sources together, because each run writes the whole set and either source alone would delete
-the other's launchers. The first is the store boxes: for every container whose name is a catalogue
-`app` row and whose profile names no base other than `image:kdos/<id>`, it extracts `usr/share/applications`, `usr/share/icons/hicolor` and `usr/share/pixmaps`
-from the image `kdos/<id>`, so a store box's icons are exported under its launcher id as a pack's
-are, and takes the row's
-catalogue `cmd` rows, which become shims and table rows like any command; a store box with either
-counts. The second is every installed app pack, read as `--packs` reads them. The extraction reads
-the image, not the container, so a pack box whose application was never built here yields nothing
-from it and is covered by the pack walk instead. With no catalogue, or no answer from podman, the
-regeneration is the pack walk alone. The exit status is the number of applications that failed.
+described under [What a box is created with](#what-a-pack-box-is-created-with).
+
+When the create fails, install prints `<id>: the image built and the box did not: <reason>`, where
+the reason is the last line `kdos-box create` printed. It counts the application as failed and does
+not regenerate the launchers for it. The images stay built, and `kdos-box remove <id>` deletes the
+profile the failed create wrote.
+
+Where a box is created, install regenerates your launchers before the command returns. Every
+regeneration (after `install`, `uninstall` and `import`, and `genlaunchers --packs --user`) writes
+your tree from two sources together, because each run writes the whole set and either source alone
+would delete the other's launchers:
+
+- **The store boxes.** For every container whose name is a catalogue `app` row and whose profile
+  names no base other than `image:kdos/<id>`, it extracts `usr/share/applications`,
+  `usr/share/icons/hicolor` and `usr/share/pixmaps` from the image `kdos/<id>`, so a store box's
+  icons are exported under its launcher id as a pack's are. It also takes the row's catalogue `cmd`
+  rows, which become shims and table rows like any command. A store box with either counts.
+- **The installed app packs**, read as `--packs` reads them. The extraction above reads the image,
+  not the container, so a pack box whose application was never built here yields nothing from it
+  and is covered by this pack walk instead.
+
+With no catalogue, or no answer from podman, the regeneration is the pack walk alone. The exit
+status of `install` is the number of applications that failed.
+
+#### What uninstall removes
 
 `uninstall` of an id with no container and no `kdos/<id>` image prints `==> <id> is not
-installed` and counts no failure, so it exits 0, and a group's uninstalled members are skipped the
-same way. A profile does not make an id installed: the first uninstall keeps it, so a second
-uninstall of the same id says `not installed` and leaves that profile where it is. A
+installed`, counts no failure and so exits 0; a group's uninstalled members are skipped the same
+way. A profile alone does not make an id installed: the first uninstall keeps the profile, so a
+second uninstall of the same id says `not installed` and leaves that profile where it is. A
 `deb:<package>` uninstall follows the same rule over its box `deb.<package>` and its image
-`kdos/deb.<package>`, printing `==> deb:<package> is not installed`. Otherwise `uninstall` removes the box first. A box with a container is stopped with the
-[`kdos-box stop`](#kdos-box) sequence, since a box outlives its application's last window, and then
-removed with `kdos-box remove`; as after any `kdos-box remove`, its profile and
-`~/.local/share/kdos/boxes/<id>` stay. A box installed and never started has a profile and no
-container, and `kdos-box remove` deletes that profile, which takes the box out of `kdos-box list`.
-When the stop leaves the box up or the remove refuses, the uninstall stops there, printing
-`<id> was not uninstalled` and counting a failure. A podman that cannot say whether the box has a container
-(`podman container exists` exits neither 0 nor 1) stops the uninstall the same way, before any
-image is touched. Then it removes the application's own image, then each
-runtime above the base, top down, stopping at the first one that a remaining container's chain still
-names. It then regenerates the launchers from what remains. The base image is never removed: it is
-every chain's floor, and the next install would build it again. When no remaining box stands on it
-(a `deb.<package>` box counts, being built on the `base` row), the uninstall, a `deb:<package>`
-one too, which removes the box and `kdos/deb.<package>`, says so in one line,
-``kept kdos/base and the debian:trixie-slim it is built on (about <size> together), the floor of
-every store application; `podman rmi kdos/base debian:trixie-slim` gives the space back``,
-naming the image the catalogue's `base` row is built `FROM` and the size podman gives the base
-image, which counts the layers below it; the size is left out when podman cannot say. Which
-runtimes are still wanted is asked of the catalogue rather than of the engine, because a
-dangling-image sweep cannot tell a runtime nothing uses from one whose only application is
-mid-install.
+`kdos/deb.<package>`, printing `==> deb:<package> is not installed`.
+
+Otherwise `uninstall` works in this order:
+
+1. **The box.** A box with a container is stopped with the [`kdos-box stop`](#how-stop-ends-a-box) sequence,
+   since a box outlives its application's last window, and then removed with `kdos-box remove`. As
+   after any `kdos-box remove`, its profile and `~/.local/share/kdos/boxes/<id>` stay. A box
+   installed and never started has a profile and no container, and `kdos-box remove` deletes that
+   profile, which takes the box out of `kdos-box list`. When the stop leaves the box up or the
+   remove refuses, the uninstall stops here, printing `<id> was not uninstalled` and counting a
+   failure. A podman that cannot say whether the box has a container (`podman container exists`
+   exits neither 0 nor 1) stops the uninstall the same way, before any image is touched.
+2. **The images.** It removes the application's own image, then each runtime above the base, top
+   down, stopping at the first one that a remaining container's chain still names. Which runtimes
+   are still wanted is asked of the catalogue rather than of the engine, because a dangling-image
+   sweep cannot tell a runtime nothing uses from one whose only application is mid-install.
+3. **The launchers**, regenerated from what remains.
+
+The base image is never removed: it is every chain's floor, and the next install would build it
+again. When no remaining box stands on it (a `deb.<package>` box counts, being built on the `base`
+row), the uninstall, a `deb:<package>` one included, says so in one line:
+
+```text
+kept kdos/base and the debian:trixie-slim it is built on (about <size> together), the floor of every store application; `podman rmi kdos/base debian:trixie-slim` gives the space back
+```
+
+The line names the image the catalogue's `base` row is built `FROM`, and the size podman gives the
+base image, which counts the layers below it, in MB or, from 1 GB up, in GB; the size is left out
+when podman cannot say.
 
 #### The Debian snapshot
 
@@ -503,7 +545,20 @@ and counts it as a failure.
 | `list` | Every container, its image, its state, and `custom` or `default` depending on whether a profile file exists |
 | `apps` | Every row of both name-to-command tables: the name, `baked` (the system table) or `user`, then the command and, when the row has one, the pack it runs in |
 | `warmup` | Composes and starts the boxes your favourites file names, each with its keeper. See [Warmup and collection](#warmup-and-collection) |
-| `status` | What the pack daemon reports, then the state of the box named with `-b` as `box   : created (<state>)` or `box   : not created (first launch will) (absent)`, and the `state :` lines of the boundary its last launch recorded (see [Confinement](#confinement)). With no `-b` it lists every box made from a store image instead, one `store : <box> (<state>)` line each, or `store : none`, followed by the box line only when the placeholder box `kdos-apps` exists; when podman cannot be asked it prints the placeholder's line as with `-b`. When the daemon refuses, the first line is its reason, `packd : <reason>`: a user who is neither root nor in `wheel` sees `packd : not permitted`, and a refusal with no reason prints `packd : refused`. `packd : not answering` means only that no daemon answered on the socket, or its reply could not be read |
+| `status` | What the pack daemon reports, then the state of one box or of every store box. See below |
+
+`status` prints, in order:
+
+1. **The pack daemon's report.** When the daemon refuses, the first line is its reason,
+   `packd : <reason>`: a user who is neither root nor in `wheel` sees `packd : not permitted`, and
+   a refusal with no reason prints `packd : refused`. `packd : not answering` means only that no
+   daemon answered on the socket, or its reply could not be read.
+2. **The boxes.** With `-b <box>`, the state of that box, as `box   : created (<state>)` or
+   `box   : not created (first launch will) (absent)`, then the `state :` lines of the boundary its
+   last launch recorded (see [Confinement](#confinement)). With no `-b`, every box made from a store
+   image, one `store : <box> (<state>)` line each, or `store : none`, followed by the box line only
+   when the placeholder box `kdos-apps` exists. When podman cannot be asked, it prints the
+   placeholder's line as with `-b`.
 
 ### store --selftest
 
@@ -566,7 +621,7 @@ In order, because every launcher on the system and the login warmup depend on th
    app", sent in the background so it can never hold up the launch.
 5. **Recover a stuck box.** A box left *stopping* is not startable: a `podman stop` from outside
    KDOS that times out on a box sharing the host's PID namespace (see
-   [kdos-box stop](#kdos-box)) leaves it there, and asking the engine to start it then fails with
+   [kdos-box stop](#how-stop-ends-a-box)) leaves it there, and asking the engine to start it then fails with
    "container state improper", which names nothing a person can act on. An application hung in
    uninterruptible I/O can leave a box there for good. The recovery runs the stop sequence with a
    three-second grace, and reaches the box's applications and its init but not the other launches
@@ -608,26 +663,31 @@ In order, because every launcher on the system and the login warmup depend on th
    exists: `kdos-boxinit` in a pack box or a store box, distrobox's init in a development box. If
    that line is not yet in the container's log, the launch waits for it, for at most 30 seconds.
    Running a program in a box before that point runs it with no user. A box that is not running is
-   not ready. The check reads the log of this start only: `podman logs --since` the later of the
-   container's `FinishedAt`, the end of its previous run, and two seconds before its `StartedAt`,
-   both from `podman inspect`. `StartedAt` alone would be too late: podman takes it after the
-   runtime's start returns, when the init is already running, and conmon stamps each line as it
-   reads it, so `kdos-boxinit`'s marker, printed within milliseconds, can carry an earlier stamp
-   and be dropped. `FinishedAt` keeps a marker an earlier run wrote from answering for a restart
-   whose init is still running; podman sets it only when a run exits, so after a reboot, whose
-   last run never reached one, the two seconds below `StartedAt` do that. The log is read whole,
-   since a box stopped during its setup and started again holds two inits' output and passes
-   64 KiB before its marker, and searched as bytes, so a NUL in a line hides nothing after it.
-   `--tail` is not used: podman's `k8s-file` tail reader gives up at the first line it cannot
-   parse, such as the NULs an unclean shutdown leaves in the log file, where the forward reader
-   skips the line and goes on. A marker in the output counts whatever podman's exit status. When
-   `podman logs` fails with no marker in its output, the check asks whether `/.containersetupdone`
-   exists in the box. Only distrobox's init creates that file, once its first package install is
-   done, and it never removes it, so for a development box it proves an earlier init got that far,
-   not that this start's init has finished; `kdos-boxinit` creates none, so a pack box or a store
-   box whose log podman cannot read is never reported ready. While it waits the launch
-   holds a mark, `$XDG_RUNTIME_DIR/kdos/boxes/<box>.wait.<pid>` holding its start time, by which
-   [`kdos-box stop`](#kdos-box) finds and ends it; `kdos-box enter` waits the same way.
+   not ready.
+
+   - *Only this start's log counts.* The check runs `podman logs --since` the later of the
+     container's `FinishedAt`, the end of its previous run, and two seconds before its `StartedAt`,
+     both from `podman inspect`. `StartedAt` alone would be too late: podman takes it after the
+     runtime's start returns, when the init is already running, and conmon stamps each line as it
+     reads it, so `kdos-boxinit`'s marker, printed within milliseconds, can carry an earlier stamp
+     and be dropped. `FinishedAt` stops a marker an earlier run wrote from answering for a restart
+     whose init is still running; podman sets it only when a run exits, so after a reboot, whose
+     last run never reached one, the two seconds below `StartedAt` do that job.
+   - *The log is read whole and as bytes.* A box stopped during its setup and started again holds
+     two inits' output and can pass 64 KiB before its marker, and a NUL in a line must hide nothing
+     after it. `--tail` is not used: podman's `k8s-file` tail reader gives up at the first line it
+     cannot parse, such as the NULs an unclean shutdown leaves in the log file, where the forward
+     reader skips the line and goes on. A marker in the output counts whatever podman's exit status.
+   - *When the log cannot be read.* If `podman logs` fails with no marker in its output, the check
+     asks whether `/.containersetupdone` exists in the box. Only distrobox's init creates that
+     file, once its first package install is done, and it never removes it, so for a development
+     box it proves an earlier init got that far, not that this start's init has finished.
+     `kdos-boxinit` creates none, so a pack box or a store box whose log podman cannot read is
+     never reported ready.
+
+   While it waits, the launch holds a mark, `$XDG_RUNTIME_DIR/kdos/boxes/<box>.wait.<pid>` holding
+   its start time, by which [`kdos-box stop`](#how-stop-ends-a-box) finds and ends it; `kdos-box enter` waits
+   the same way.
 9. **Prepare the boundary.** See [Confinement](#confinement). The box's private runtime directory
    is refreshed, the [keeper](#the-keeper) is started if none runs and the launch waits for its
    filtered bus, and then `kdos-boxsock` is asked for the launcher's tagged socket and given five
@@ -641,23 +701,27 @@ In order, because every launcher on the system and the login warmup depend on th
     therefore gives an interactive prompt at a shell and a plain execution from a launcher. A
     background job, such as `zathura report.pdf &`, takes neither `--interactive` nor `--tty`, and
     its input is `/dev/null`: podman sets a terminal it is handed to raw mode, and a process outside
-    the foreground group that does so is stopped by `SIGTTOU` before its window opens. A foreground
-    launch whose output is a terminal too titles it `<program> — KDOS box` with Konsole's OSC 30
-    and with OSC 0, as `kdos-box enter` does (see [enter and the terminal
-    window](#enter-and-the-terminal-window)), runs `podman` as its child with `SIGINT` and `SIGQUIT`
-    ignored while it waits, since they are the application's, and `SIGTERM` and `SIGHUP` passed on
-    to `podman`, and writes Konsole's default tab format `%d : %n` back when it ends; OSC 30
-    replaces the tab's title format, which would otherwise outlive the program. A terminal cannot
-    be asked for its format, so a Konsole profile with a tab title format of its own shows
-    Konsole's default in that tab after a boxed terminal program has run there. The launch writes its pid and launcher into the box's launch
-    ledger, `$XDG_RUNTIME_DIR/kdos/boxes/<box>.apps`, and an untitled launch replaces itself with
+    the foreground group that does so is stopped by `SIGTTOU` before its window opens.
+
+    A foreground launch whose output is also a terminal titles that terminal `<program> — KDOS
+    box`, with Konsole's OSC 30 and with OSC 0, as `kdos-box enter` does (see [enter and the
+    terminal window](#enter-and-the-terminal-window)). It then runs `podman` as its child, ignoring
+    `SIGINT` and `SIGQUIT` while it waits, since they are the application's, and passing `SIGTERM`
+    and `SIGHUP` on to `podman`. When the program ends it writes Konsole's default tab format
+    `%d : %n` back, because OSC 30 replaces the tab's title format, which would otherwise outlive
+    the program. A terminal cannot be asked for its format, so a Konsole profile with a tab title
+    format of its own shows Konsole's default in that tab after a boxed terminal program has run
+    there.
+
+    The launch writes its pid and launcher into the box's launch ledger,
+    `$XDG_RUNTIME_DIR/kdos/boxes/<box>.apps`, and a launch that set no title replaces itself with
     `podman`.
 
 Stage timings are appended to `$XDG_RUNTIME_DIR/kdos-appbox.trace`, one line per stage with a
 seconds-and-microseconds timestamp; `open` writes its decisions there too, so the trace is where to
 read how long a launch takes on a given machine. A cold launch, with no container at all, pays for
-composing, creating, the box's init and the program's own start, which the program's source records
-as about 18 seconds; a launch into a running box skips all of that.
+composing, creating, the box's init and the program's own start, measured at about 18 seconds; a
+launch into a running box skips all of that.
 
 None of those stages is visible to KWin. What a person sees during a cold start is the "Starting
 app" notification and then nothing until the application connects, because there is no window to
@@ -1057,9 +1121,13 @@ and `X-KDOS-Upstream=<upstream desktop id>`.
   program a command line runs (it skips an `env` prefix and looks inside an `sh -c` wrapper). A
   reverse-DNS entry therefore gets a shim named after the real program. The `RENAME` table wins
   where upstream's name is not the one people use, matched against the desktop id and then against
-  the program, and a reserved name, a name a host program in
-  `/usr/bin` already answers to, or one with characters outside `A-Z a-z 0-9 . _ + -`, falls back to
-  the lower-cased desktop id.
+  the program. A program name that is empty, reserved, or has characters outside
+  `A-Z a-z 0-9 . _ + -`, falls back to the lower-cased desktop id.
+- Whatever name is chosen, a shim never takes one the host already answers to. A name in
+  `RESERVED`, or one a host program in `/usr/bin` carries, gets no shim at all, with a warning: a
+  shim in `/usr/local/bin` or `~/.local/bin` would come ahead of `/usr/bin` on the `PATH` and send
+  the native program's name into a box. The boxed copy keeps its launcher, and [`kdos-box export`](#kdos-box-export) can
+  still give it a `<command>@<box>` shim.
 - A terminal entry stays one. The generated launcher keeps upstream's `Terminal=` flag, and the
   opener wraps such an entry in a terminal. Written as false, such a program would start with a
   pipe for input and exit on a usage error, with no window and no message.
@@ -1381,8 +1449,9 @@ render      = software    LIBGL_ALWAYS_SOFTWARE=1 (advisory) — <why>
 render      = auto        LIBGL_ALWAYS_SOFTWARE=1 (advisory) — <why>
 ```
 
-`<why>` is `the profile refuses the card` after `software`, and after `auto` either `no render
-node on this machine` or `no /dev/dri inside this box`.
+`<why>` is `no /dev/dri inside this box` for a box with `devices = private` and `gpu = no`,
+whatever `render` says. Otherwise it is `the profile refuses the card` when a render node opens but
+`render` is `software`, and `no render node on this machine` when none opens.
 
 ### Memory and grants
 
@@ -1429,8 +1498,8 @@ in KWin's carried `sandbox-policy.patch`, described in
 ## kdos-box
 
 `kdos-box` is the same binary under a second name, managing boxes directly. A box name, and a
-snapshot tag, is 1 to 63 characters from `A-Z a-z 0-9 . _ -` and starts with a letter or a digit;
-any other name is refused with that rule in one line. `kdos-box --help` (or `-h`, or `help`)
+snapshot tag, is 1 to 63 characters from `A-Z a-z 0-9 . _ -` and does not start with `.` or `-`;
+any other name is refused with a one-line message stating the rule. `kdos-box --help` (or `-h`, or `help`)
 prints the usage on standard output and exits 0, and so does `kdos-box <verb> --help` (or `-h`)
 whatever the first word, a verb or not, since no box name starts with `-`; no verb, or an unknown
 one without `--help` or `-h` after it, prints it on standard error and exits 2. A verb of the launch path given a name that is no box (`enter`, `run`,
@@ -1439,9 +1508,9 @@ anything is written, so a typo leaves no profile behind.
 
 | Command | Does |
 |---|---|
-| `list`, `ls` | Every box with its base, state, persistence, disk use and accent. The disk use is what `~/.local/share/kdos/boxes/<name>` holds (a pack box's writable layer, snapshots and private home) plus, for a box whose base is not `pack:`, what the container itself has written, read from one `podman ps --all --size` per listing (`{{.ListContainer.Size.RwSize}}`), which is where a store box and a development box keep what they install. A pack box is a `--rootfs` container, whose figure podman takes by walking the whole composed stack, so its row counts only its directory, where its writable layer is; a podman that cannot say leaves the directory's figure. Any option but `--json` is a usage error (exit 2). The accent reads `none` for a box with none (`--json` carries the stored token, `session`), and the list includes boxes that have a profile but no container (state `not created`). `--json` prints the same as one JSON document, each box also carrying `confinement` (what its last launch recorded) and `manager` (the container's `manager` label, `distrobox` for any container distrobox made), and a store box (base `image:kdos/<id>`) also carrying `image`, `present` when its image is in the local store and `absent` when its application's uninstall released it, read from one `podman images --format {{.Repository}}` per listing and left out of every row when that call fails. The Boxes settings page and Discover's KDOS backend read these fields. The containers come from one `podman ps --all` whose format reads the label with `{{.Label "manager"}}`: `podman ps` formats a row through a reporter whose `Labels` is one comma-joined string, so `index .Labels` fails the template. When `podman ps` fails, the whole rows it printed before the failure are still listed and the row it stopped inside is not, podman's error goes to stderr, a last line says the list is incomplete (a box with no profile is missing and a state may be wrong), and the exit is 1. The Boxes settings page reads a non-zero exit as an error and does not use its rows: with no listing yet it shows that last line as the error, and after a good listing it keeps the last one on screen under an error banner that names that line |
-| `create <name> [key=value ...]` | Writes the profile and creates the box, then prints `<name> created — enter it with: kdos-box enter <name>` and the profile; distrobox's own closing instruction is not printed. A base is required: `base=pack:<id>`, `base=image:<ref>` or `base=box:<name>` (see [create with a box base](#create-with-a-box-base)). Fails if a container of that name exists. Nothing is written until the command line is known good: a word with no `=`, an unknown key, a value its key does not take (see [Box profiles](#box-profiles)), no base, a base that is not one word, `base=image:` with no reference, `base=pack:` with no id and `base=box:` of a box with no pack or image base are each refused with one line ending `nothing was written`, before podman is asked anything. A store base, `base=image:kdos/<id>`, whose image is not in the local store is refused the same way after one `podman image exists`. When `<name>` is `<id>`, the application's own box, the line is `<name>: its application is not installed — \`kdos app install <id>\` builds its image and makes the box — nothing was written`; for a box of any other name it is `<name>: its image kdos/<id> is not installed — \`kdos app install <id>\` builds it, then this create can run — nothing was written`, since the install makes only `<id>` and the named box is created afterwards from the image it built (`deb:<package>` for a `deb.` box, each `_` of its name written back as the package's `+`); a `podman image exists` that fails rather than answering absent is refused with `podman could not look for kdos/<id> in the local store (exit <n>)` instead. A `kdos/` image is only ever built on the machine by that install, so no registry is asked and nothing reaches the network. A create that fails after the profile is written puts the profile back as it found it, deleted, or the text of a profile `remove` kept, so neither a refusal nor a failure leaves a `not created` box behind. A create that succeeds labels the container with its create-time keys (see [How the profile reports itself](#how-the-profile-reports-itself)) and writes the boxes' [window rules](#window-rules) again |
-| `enter <name> [command ...]` | Starts the box and runs a login shell (`/bin/bash -l`) or the command inside it. `--window` opens the Konsole window even with no terminal, which is how KRunner opens a box's shell. When `enter` opens a window it does so at once, and the wait for a box not yet set up happens inside it; run in place, `enter` titles the terminal (as a terminal's own program) and waits up to 120 seconds for the box's init, silently for the first 3 seconds, well within which a restart of a box set up before is ready (about half a second); past them it prints, on standard error, `kdos-box: setting up <name> for its first use; this can take a minute` when no start of the box ever finished a setup and `kdos-box: waiting for <name> to start` when one did. A window `enter` waits for its window to close, and when the wait inside it was stopped or ran out it prints that line too and exits 1. See below for when it opens a window and how the wait ends |
+| `list`, `ls` | Every box with its base, state, persistence, disk use and accent; `--json` for programs. See [What list shows](#what-list-shows) |
+| `create <name> [key=value ...]` | Writes the profile and creates the box. A base is required: `base=pack:<id>`, `base=image:<ref>` or `base=box:<name>`. See [What create checks](#what-create-checks) |
+| `enter <name> [command ...]` | Starts the box and runs a login shell (`/bin/bash -l`) or the command inside it, in a new Konsole window or in the terminal it was typed in. `--window` opens the window even with no terminal, which is how KRunner opens a box's shell. See [enter and the terminal window](#enter-and-the-terminal-window) |
 | `run [-l <launcher-id>] <name> <app> [args ...]` | The launch path, in this box, with its windows under the launcher id `-l` names. A name that is neither a container, a profile nor an installed pack's id is refused with `there is no box named <name>` before the launch path composes, creates or records anything |
 | `apps <name>` | Refuses a name that is no box, as `export` does (`there is no box named <name>`, exit 1, nothing started); otherwise starts the box and lists the desktop ids in its `/usr/share/applications` |
 | `export <name> <app>` | Refuses a name that is neither a container, a profile nor an installed pack's id, the names `run` accepts (`there is no box named <name>`, exit 1, nothing written), and an `<app>` the box has no entry or command for. A launcher `$XDG_DATA_HOME/applications/<name>.<stem>.desktop` (`~/.local/share/applications` when the variable is unset) whose command is `kdos-box run -l <name>.<stem> <name> <command> %U`, and a shim `~/.local/bin/<command>@<name>`. `<app>` is a desktop id that `kdos-box apps` lists, or a command. See [kdos-box export](#kdos-box-export) |
@@ -1452,24 +1521,251 @@ anything is written, so a typo leaves no profile behind.
 | `snapshot <name> [tag]` | Copies the writable layer to `snapshots/<tag>`. The default tag is the UTC time, `YYYYMMDD-HHMMSS`; an existing tag is refused |
 | `snapshots <name>` | Lists them with their sizes |
 | `rollback <name> <tag>` | Replaces the writable layer with a snapshot. Refused while the box is running |
-| `start`, `restart <name>` | Start recovers a stuck box, creates again a pack box or store box whose container that recovery removed, and composes a pack box first, as the launch path does; it exits 1 for a removed box whose profile records no base. A box with no profile at all, such as a distrobox made with `distrobox create`, is never removed, recreated or composed: it is given a plain `podman start`. A start that fails prints `<name>: <reason>` and exits 1, and the Boxes settings page shows that line after "did not start:". The reason is podman's last line, or for a box that has no container yet `it has no container yet: its application's first launch, or kdos-box create <name>, makes it`. Restart is stop, then start, and does not start a box that would not stop |
-| `stop <name> ...` | Never `podman stop`: a box that shares the host's PID namespace and has no cgroup of its own (every store box, and a pack box in a login with no delegated subtree) sits in the login's cgroup, where podman's stop reaches the box's init and the init's descendants (crun's `kill-all-without-cgroup.patch`, which finds them through the parent links in `/proc`) and leaves running every application the box's launches started, each a `podman exec` that descends from its own `conmon` and outlives the init. A `conmon` is the container's when its comm is `conmon` and its command line carries the container's full ID after `-c` or `--cid`; with `-e` or `--exec` it serves an exec session, and without it is the container's main conmon. Stop sends SIGTERM to every application the box's launches started (each process in the init's mount namespace, or with the box's `KDOS_BOX` once the init is gone); to every process of any of the container's exec sessions, whoever started it (each process whose parent chain reaches an exec `conmon`: a `distrobox enter`, or a distrobox application's exported launcher, carries no `KDOS_BOX` and under `--pid host` is no descendant of the init), each sent SIGHUP first, which is what a closed terminal sends and what ends an interactive shell such as `kdos-box enter`'s, which ignores SIGTERM; to every process under the main conmon but the init, which is how the processes a dead init left behind are reached (the main conmon is the container's subreaper, so distrobox's `sleep 15` becomes its child), except the conmon's own exit command and OCI runtime (argv[0] its `--exit-command` or its first `-r`; a value given to an option, such as each `--exit-command-arg`, is never read as an option); to every launch of the user's still waiting for the box to be ready — a `kdos-box run <name>`, a launcher's `kdos-appbox -b <name> … run` or a `kdos-box enter <name>`, found by the wait mark it holds (`$XDG_RUNTIME_DIR/kdos/boxes/<name>.wait.<pid>`, whose start time must still name the process), so it does not go on to launch into the box after the next start; a waiting `kdos-box enter` catches the SIGTERM, prints `kdos-box: <name> was stopped before it was ready` and exits 1, so the calling shell reports an exit status rather than `Terminated`, and when that `enter` is a window's re-entry the `enter` that opened the window prints the line again in the shell that typed it and exits 1 as the window closes — and, with `podman kill`, to its init. It waits up to 10 seconds by the clock for the box to be down and its applications, waiting launches, exec `conmon`s and main conmon gone; then SIGKILL to what is left, the exec sessions' `conmon`s included, and 3 seconds more. The init leaves its orphans under the main conmon as it dies, after the pass that sent it SIGTERM: distrobox's `sleep 15`, or a setup command of an entrypoint stopped within seconds of its start. So every check of the wait, one each 200 ms or so, sends the wait's own signal again (SIGTERM through the 10 seconds, SIGKILL in the 3 after) to each process under the main conmon whose parent chain does not go through the living init, and such an orphan is ended at the next check rather than waited out. The stop asks podman for the container's ID and its init once, as it starts, and tells afterwards from `/proc` whether that init lives (its pid and start time); each check reads `/proc` first and runs `podman inspect` for the box's state only when nothing of the box is alive there, since every `podman inspect` and `podman kill` takes the container's lock, which the exit command holds while it cleans the box. No conmon is matched by its mount namespace or its environment, and the main conmon is never signalled. As soon as the init has exited it runs podman's exit command, `podman container cleanup`, then waits for that command and for every child it still has, the dead init's orphans among them, before it exits; the box's storage stays busy while any process in the container's mount namespace is alive, so the stop ends the orphans and returns only once the main conmon is gone, and a SIGKILLed main conmon runs no cleanup at all. The main conmon stops being a subreaper as it starts its exit command, so a process whose parent was one of the orphans and has died is reparented past it; while the init is gone, the stop therefore remembers the mount namespace of every process it found under the box's conmons (never its own, nor the one podman runs its conmons in) for its whole length, and ends every process in one of them in each later pass. A box left `stopped` with nothing of it alive is one whose conmon died without that cleanup, and the stop runs `podman container cleanup <name>` itself; a box whose cleanup ran is `exited` and is not given one. A box left with an exec session, or with its storage still mounted, makes the next `podman start` fail with "device or resource busy"; `podman stop` itself refuses a box with an exec session ("has active exec sessions"), which is podman's own behaviour. Several boxes are stopped together, in one grace period. Exit 0 when every box is down; otherwise each box still up is named with its state and the exit is 1. A box with a profile and no container is down already; a name with neither is refused with `there is no box named <name>` and makes the exit 1. The box's keeper ends with it |
-| `remove <name> [--force] [--purge]` | Removes the container and releases its composed stack. The profile (`~/.config/kdos/boxes/<name>.conf`) is kept unless `--purge` is given, and so is `~/.local/share/kdos/boxes/<name>`: a pack box's writable layer, its snapshots and a private home. A store box's writes are inside its container and go with it. Every launcher, icon and shim [`export`](#kdos-box-export) wrote for the box goes with it: each `<name>.*.desktop` entry marked `X-KDOS-Export=true` whose `X-KDOS-Box` is the box with the icons named after its launcher id, and each `~/.local/bin/*@<name>` linked to `kdos-appbox`, after which `kbuildsycoca6` rebuilds the menu's cache; another box's exports stay. The confirmation names the profile's path, names the directory on a second line only when it exists, and ends with `<name>: N exported launchers and commands removed` (`1 exported launcher or command`) when there were any. Under `--force`, and for a box that is not running, it runs the stop sequence first, so no application a stopped box still runs holds an exec session that `podman rm` would refuse over; then `podman rm`, with `-f` under `--force`. Nothing podman prints reaches the terminal. When podman refuses, it prints one line, `<name> was not removed: <podman's last line>`, with every container or image id in podman's line replaced by the box's name and, without `--force`, `` — a running box needs `kdos-box stop` first, or --force`` after it, releases nothing and exits with podman's status: a running box is refused without `--force`. A remove that keeps the profile marks it with a first line, `# kept by kdos-box remove; remove --purge deletes it`, which changes no setting; a `kdos-box create` of the name drops the mark, as does a launch that makes the box again (`kdos-box run`, `start`, or a launcher), which writes the profile once its create has succeeded, and `kdos-box profile` keeps it on a box with no container. `--purge` deletes the profile as well and prints `<name> removed, and its profile <path> deleted`, and releases the box's image when its base is `image:<ref>` (a development box's distribution image, or a store box's `kdos/<id>`): when no other profile names the same base it runs `podman rmi <ref>` and prints `  and its image <ref>, which no other box uses, is released`; when another profile does it prints `  its image <ref> is kept: the box <other> is made of it too`; and when podman refuses, because a container made outside `kdos-box` or a running one still uses the image, it prints `  its image <ref> is kept: <podman's reason>`, ids replaced by `another container`. A store application's runtime images are released by its uninstall, `kdos app remove`. A remove that took anything writes the boxes' [window rules](#window-rules) again, so the removed box's rule leaves `kwinrulesrc`. A box with no container whose profile carries the mark keeps it, deletes its exports, releases any composed stack, prints ``<name> has no container; its profile is kept in <path>; `kdos-box remove <name> --purge` deletes it`` and exits 0, so repeating a remove never deletes what the first said it kept. A box with no container and an unmarked profile, such as the one a store install whose create failed leaves, or any box under `--purge`, has its profile and its exports deleted and any composed stack released, prints `<name> had no container — its profile is removed` and exits 0, releasing its image as well under `--purge`; a name with neither a container nor a profile releases any composed stack and deletes any exports the same way, and exits 0 when there were exports and otherwise prints `there is no box named <name>` and exits 1. When `podman container exists` cannot tell (status 125), it releases nothing and exits with that status. Stop the box before removing it |
+| `start`, `restart <name>` | Start the box as the launch path would, recovering it first if it is stuck. Restart is stop, then start. See [start and restart](#start-and-restart) |
+| `stop <name> ...` | Ends every application in the box, then the box: SIGTERM, up to 10 seconds, then SIGKILL. Never `podman stop`. See [How stop ends a box](#how-stop-ends-a-box) |
+| `remove <name> [--force] [--purge]` | Removes the container and releases its composed stack. Keeps the box's directory always, and the profile unless `--purge` is given. See [What remove keeps and deletes](#what-remove-keeps-and-deletes) |
 | `profile <name> [key=value ...]` | Prints the profile, or sets keys and then prints it |
 | `gc [--dry-run] [--session-end]` | Stops boxes past their `autostop` with no window open. See [Warmup and collection](#warmup-and-collection) |
 
-`create` lets the container engine print its errors, since its message is the diagnosis. `enter`
-and `apps` print the start's `<name>: <reason>` line and then `could not start <name>`. A pack-lane create that fails reports the engine's exit status, or, when your
-home is on overlayfs, says that a box's writable layer has nowhere to go and that a persistent box
-needs an installed system.
+`enter` and `apps` print the start's `<name>: <reason>` line and then `could not start <name>`.
 
-A `create` with an `image:` base first asks `podman image exists <ref>`. An image already in your
-image store, such as one `kdos app install` built, is used as it is, with no network. Otherwise the
-create prints that it reaches the network and fetches unsigned content, runs `podman pull <ref>`,
-and stops if the pull fails. It then creates the box: with `podman create` for a store image
-(`kdos/<id>`), and with `distrobox create` for any other. `KDOS_REQUIRE_SIG`,
-the pack daemon's strict signature setting, does not cover an `image:` base; `pack:` is the
-offline, verified base.
+### What list shows
+
+`kdos-box list` prints one row per box: its base, state, persistence, disk use and accent. Boxes
+that have a profile but no container are listed too, with the state `not created`. The accent
+reads `none` for a box with none. Any option but `--json` is a usage error (exit 2).
+
+The disk use is what `~/.local/share/kdos/boxes/<name>` holds (a pack box's writable layer,
+snapshots and private home), plus, for a box whose base is not `pack:`, what the container itself
+has written, which is where a store box and a development box keep what they install. That second
+figure comes from one `podman ps --all --size` per listing (`{{.ListContainer.Size.RwSize}}`). A
+pack box is a `--rootfs` container, whose figure podman takes by walking the whole composed stack,
+so its row counts only its directory, where its writable layer is. When podman cannot give a
+figure, the directory's figure stands alone.
+
+`--json` prints the same as one JSON document, for the Boxes settings page and Discover's KDOS
+backend. Each box also carries:
+
+- `confinement`: what its last launch recorded (see [Confinement](#confinement));
+- `manager`: the container's `manager` label, `distrobox` for any container distrobox made;
+- for a store box (base `image:kdos/<id>`), `image`: `present` when its image is in the local
+  store and `absent` when its application's uninstall released it. This comes from one `podman
+  images --format {{.Repository}}` per listing and is left out of every row when that call fails.
+
+The accent in `--json` is the stored token, `session`, for a box with none. The containers come
+from one `podman ps --all` whose format reads the label with `{{.Label "manager"}}`; `index
+.Labels` cannot be used, because `podman ps` formats a row through a reporter whose `Labels` is one
+comma-joined string.
+
+When `podman ps` fails, the complete rows it printed before the failure are still listed and the
+row it stopped inside is not. podman's error goes to standard error, a last line says the list is
+incomplete (a box with no profile is missing and a state may be wrong), and the exit is 1. The Boxes
+settings page treats a non-zero exit as an error and does not use the rows: with no earlier listing
+it shows that last line as the error, and after a good listing it keeps the last good one on screen
+under an error banner naming that line.
+
+### What create checks
+
+`kdos-box create <name> base=… [key=value ...]` writes the profile, creates the box, then prints
+`<name> created — enter it with: kdos-box enter <name>` and the profile. distrobox's own closing
+instruction is not printed. It fails if a container of that name exists.
+
+**Nothing is written until the command line is known good.** Each of these is refused with one line
+ending `nothing was written`, before podman is asked anything:
+
+- a word with no `=`, an unknown key, or a value its key does not take (see
+  [Box profiles](#box-profiles));
+- no base, a base that is not one word, `base=image:` with no reference, `base=pack:` with no id,
+  or `base=box:` naming a box with no pack or image base.
+
+**A store base must already be built.** A store base, `base=image:kdos/<id>`, whose image is not in
+the local store is refused the same way after one `podman image exists`:
+
+- when `<name>` is `<id>`, the application's own box: ``<name>: its application is not installed —
+  `kdos app install <id>` builds its image and makes the box — nothing was written``;
+- for a box of any other name: ``<name>: its image kdos/<id> is not installed — `kdos app install
+  <id>` builds it, then this create can run — nothing was written``, since the install makes only
+  the box `<id>` and the named box is created afterwards from the image it built. For a `deb.` box
+  the command named is `kdos app install deb:<package>`, each `_` of the box name written back as
+  the package's `+`;
+- a `podman image exists` that fails rather than answering "absent" is refused with `podman could
+  not look for kdos/<id> in the local store (exit <n>)` instead.
+
+A `kdos/` image is only ever built on the machine by that install, so no registry is asked and
+nothing reaches the network.
+
+**Any other `image:` base may be fetched.** A `create` with an `image:` base first asks `podman
+image exists <ref>`. An image already in your image store is used as it is, with no network.
+Otherwise the create prints that it reaches the network and fetches unsigned content, runs `podman
+pull <ref>`, and stops if the pull fails. It then creates the box: with `podman create` for a store
+image (`kdos/<id>`), and with `distrobox create` for any other. `KDOS_REQUIRE_SIG`, the pack
+daemon's strict signature setting, does not cover an `image:` base; `pack:` is the offline,
+verified base.
+
+**A failed create leaves nothing behind.** `create` lets the container engine print its errors,
+since its message is the diagnosis. A pack-lane create that fails reports the engine's exit status,
+or, when your home is on overlayfs, says that a box's writable layer has nowhere to go and that a
+persistent box needs an installed system. A create that fails after the profile is written puts the
+profile back as it found it: deleted, or the text of a profile `remove` kept. So neither a refusal
+nor a failure leaves a `not created` box behind.
+
+A create that succeeds labels the container with its create-time keys (see
+[How the profile reports itself](#how-the-profile-reports-itself)) and writes the boxes'
+[window rules](#window-rules) again.
+
+### start and restart
+
+`kdos-box start <name>` does what the launch path does before it runs a program: it recovers a
+stuck box, creates again a pack box or store box whose container that recovery removed, and
+composes a pack box first. It exits 1 for a removed box whose profile records no base. A box with
+no profile at all, such as a distrobox made with `distrobox create`, is never removed, recreated or
+composed: it is given a plain `podman start`.
+
+A name with no container is refused before anything starts, with ``there is no box named <name> —
+`kdos-box create <name> base=...` makes one``, even when the box has a profile.
+
+A start that fails prints `<name>: <reason>` and exits 1, and the Boxes settings page shows that
+line after "did not start:". The reason is podman's last line, or, when the box has no container
+yet (as `restart` of a profile-only box finds), ``it has no container yet: its application's first
+launch, or `kdos-box create <name>`, makes it``.
+
+`restart` is stop, then start, and does not start a box that would not stop.
+
+### How stop ends a box
+
+`kdos-box stop <name> ...` never runs `podman stop`. A box that shares the host's PID namespace and
+has no cgroup of its own (every store box, and a pack box in a login with no delegated subtree) sits
+in the login's cgroup. There podman's stop reaches the box's init and the init's descendants
+(crun's `kill-all-without-cgroup.patch` finds them through the parent links in `/proc`), and leaves
+running every application the box's launches started: each is a `podman exec` that descends from
+its own `conmon` and outlives the init.
+
+A *conmon* is the small monitor process podman keeps beside each container and each exec session.
+One is the container's when its process name is `conmon` and its command line carries the
+container's full ID after `-c` or `--cid`; with `-e` or `--exec` it serves an exec session, and
+without it is the container's main conmon.
+
+**What is signalled.** Stop sends SIGTERM to:
+
+- every application the box's launches started: each process in the init's mount namespace, or
+  with the box's `KDOS_BOX` once the init is gone;
+- every process of any of the container's exec sessions, whoever started it: each process whose
+  parent chain reaches an exec conmon. A `distrobox enter`, or a distrobox application's exported
+  launcher, carries no `KDOS_BOX` and under `--pid host` is no descendant of the init. Every such
+  process is sent SIGHUP first, which is what a closed terminal sends and what ends an interactive shell such as
+  `kdos-box enter`'s, which ignores SIGTERM;
+- every process under the main conmon but the init, which is how the processes a dead init left
+  behind are reached (the main conmon is the container's subreaper, so distrobox's `sleep 15`
+  becomes its child). The conmon's own exit command and OCI runtime are spared: the program named
+  by its `--exit-command` or its first `-r`, a value given to an option, such as each
+  `--exit-command-arg`, never being read as an option;
+- every launch of yours still waiting for the box to be ready (a `kdos-box run <name>`, a
+  launcher's `kdos-appbox -b <name> … run` or a `kdos-box enter <name>`), found by the wait mark it
+  holds, `$XDG_RUNTIME_DIR/kdos/boxes/<name>.wait.<pid>`, whose start time must still name the
+  process. So it does not go on to launch into the box after the next start. A waiting `kdos-box
+  enter` catches the SIGTERM, prints `kdos-box: <name> was stopped before it was ready` and exits
+  1, so the calling shell reports an exit status rather than `Terminated`; when that `enter` is a
+  window's re-entry, the `enter` that opened the window prints the line again in the shell that
+  typed it and exits 1 as the window closes;
+- and, with `podman kill`, the box's init.
+
+**The wait.** Stop waits up to 10 seconds by the clock for the box to be down and its applications,
+waiting launches, exec conmons and main conmon gone. Then it sends SIGKILL to what is left, the exec
+sessions' conmons included, and waits 3 seconds more. The init leaves orphans under the main conmon
+as it dies, after the pass that sent it SIGTERM: distrobox's `sleep 15`, or a setup command of an
+entrypoint stopped within seconds of its start. So every check of the wait, one each 200 ms or so,
+sends the wait's own signal again (SIGTERM through the 10 seconds, SIGKILL in the 3 after) to each
+process under the main conmon whose parent chain does not go through the living init, and such an
+orphan is ended at the next check rather than waited out.
+
+**Why it watches `/proc`, not podman.** The stop asks podman for the container's ID and its init
+once, as it starts, and afterwards tells from `/proc` whether that init lives (its pid and start
+time). Each check reads `/proc` first and runs `podman inspect` for the box's state only when
+nothing of the box is alive there, since every `podman inspect` and `podman kill` takes the
+container's lock, which the exit command holds while it cleans the box. No conmon is matched by its
+mount namespace or its environment, and the main conmon is never signalled.
+
+**The main conmon's cleanup.** As soon as the init has exited, the main conmon runs podman's exit
+command, `podman container cleanup`, then waits for that command and for every child it still has,
+the dead init's orphans among them, before it exits. The box's storage stays busy while any process
+in the container's mount namespace is alive, so the stop ends the orphans and returns only once the
+main conmon is gone; a SIGKILLed main conmon would run no cleanup at all. The main conmon stops
+being a subreaper as it starts its exit command, so a process whose parent was one of the orphans
+and has died is reparented past it. While the init is gone, the stop therefore remembers the mount
+namespace of every process it found under the box's conmons (never its own, nor the one podman runs
+its conmons in) for its whole length, and ends every process in one of them in each later pass.
+
+A box left `stopped` with nothing of it alive is one whose conmon died without that cleanup, and the
+stop runs `podman container cleanup <name>` itself; a box whose cleanup ran is `exited` and is not
+given one. A box left with an exec session, or with its storage still mounted, makes the next
+`podman start` fail with "device or resource busy"; `podman stop` itself refuses a box with an exec
+session ("has active exec sessions"), which is podman's own behaviour.
+
+**The result.** Several boxes named together are stopped in one grace period. The exit is 0 when
+every box is down; otherwise each box still up is named with its state and the exit is 1. A box
+with a profile and no container is down already; a name with neither is refused with `there is no
+box named <name>` and makes the exit 1. The box's keeper ends with it.
+
+### What remove keeps and deletes
+
+`kdos-box remove <name>` removes the container and releases its composed stack.
+
+**What stays.** The profile, `~/.config/kdos/boxes/<name>.conf`, is kept unless `--purge` is given.
+`~/.local/share/kdos/boxes/<name>`, which holds a pack box's writable layer, its snapshots and a
+private home, is kept in every case. A store box's writes are inside its container and go with it.
+Without `--purge` the confirmation is `<name> removed — its profile is kept in <path>`; with or
+without it, a second line, `  and its writable layer, snapshots and home in <dir>`, follows when
+that directory exists.
+
+**What goes.** Every launcher, icon and shim [`export`](#kdos-box-export) wrote for the box: each
+`<name>.*.desktop` entry marked `X-KDOS-Export=true` whose `X-KDOS-Box` is the box, the icons named
+after its launcher id, and each `~/.local/bin/*@<name>` linked to `kdos-appbox`; `kbuildsycoca6`
+then rebuilds the menu's cache. Another box's exports stay. The confirmation ends with `<name>: N
+exported launchers and commands removed` (`1 exported launcher or command`) when there were any. A
+remove that took anything writes the boxes' [window rules](#window-rules) again, so the removed
+box's rule leaves `kwinrulesrc`.
+
+**A running box.** Under `--force`, and for a box that is not running, remove runs the stop
+sequence first, so no application a stopped box still runs holds an exec session that `podman rm`
+would refuse over. Then it runs `podman rm`, with `-f` under `--force`. Nothing podman prints
+reaches the terminal. When podman refuses, remove prints one line, `<name> was not removed:
+<podman's last line>`, with every container or image id in podman's line replaced by the box's
+name, and, without `--force`, ``— a running box needs `kdos-box stop` first, or --force`` after it;
+it then releases nothing and exits with podman's status. A running box is therefore refused without
+`--force`. When `podman container exists` cannot tell (status 125), remove releases nothing and
+exits with that status. Stop the box before removing it.
+
+**The kept mark.** A remove that keeps the profile marks it with a first line, `# kept by kdos-box
+remove; remove --purge deletes it`, which changes no setting. A `kdos-box create` of the name drops
+the mark, as does a launch that makes the box again (`kdos-box run`, `start`, or a launcher), which
+writes the profile once its create has succeeded; `kdos-box profile` keeps the mark on a box with no
+container.
+
+**`--purge`** deletes the profile as well and prints `<name> removed, and its profile <path>
+deleted`. It also releases the box's image when its base is `image:<ref>` (a development box's
+distribution image, or a store box's `kdos/<id>`):
+
+| Case | What it does and prints |
+|---|---|
+| No other profile names the same base | Runs `podman rmi <ref>`: `  and its image <ref>, which no other box uses, is released` |
+| Another profile does | `  its image <ref> is kept: the box <other> is made of it too` |
+| podman refuses, because a container made outside `kdos-box`, or a running one, still uses the image | `  its image <ref> is kept: <podman's reason>`, ids replaced by `another container` |
+
+A store application's runtime images are released by its uninstall, `kdos app remove`.
+
+**A box with no container.**
+
+- With a profile carrying the kept mark: it keeps the profile, deletes the exports, releases any
+  composed stack, prints ``<name> has no container; its profile is kept in <path>; `kdos-box remove
+  <name> --purge` deletes it`` and exits 0, so repeating a remove never deletes what the first said
+  it kept.
+- With an unmarked profile, such as the one a store install whose create failed leaves, or any box
+  under `--purge`: the profile and the exports are deleted and any composed stack released; it
+  prints `<name> had no container — its profile is removed` and exits 0, releasing the image as well
+  under `--purge`.
+- With neither a container nor a profile: any composed stack is released and any exports deleted
+  the same way; it exits 0 when there were exports, and otherwise prints `there is no box named
+  <name>` and exits 1.
 
 ### enter and the terminal window
 

@@ -1,11 +1,21 @@
 # The application launchers
 
-A boxed application reaches the desktop through generated files: a [desktop entry]{.idx} for the Start
-menu, a [MIME]{.idx term="MIME type"} cache for Open With, a table that maps each command name to its box, and a shim in
-`/usr/local/bin` so the application is a command. `kdos-appbox genlaunchers` writes all four from
-the applications in a set of packs. `script/phases/70_image/030_launchers.sh` runs it against the
-packs the image carries, so the launchers on the medium match its packs exactly. The medium
-carries no application packs, so on a standard build this step removes every generated [launcher]{.idx}.
+This page explains how the image makes sure its Start menu offers only applications it can
+actually run. Read it if you add application packs to a medium, or if a launcher appears for an
+application the machine does not have.
+
+A boxed application, one that runs inside its own container (a box), reaches the desktop through
+four generated files:
+
+- a [desktop entry]{.idx} for the Start menu;
+- a [MIME]{.idx term="MIME type"} cache for Open With;
+- a table that maps each command name to its box;
+- a shim in `/usr/local/bin`, so the application can be started as a command.
+
+`kdos-appbox genlaunchers` writes all four from the applications in a set of packs.
+`script/phases/70_image/030_launchers.sh` runs it against the packs the image carries, so the
+launchers on the medium match its packs exactly. The standard medium carries no application packs,
+so on a standard build this step removes every generated [launcher]{.idx}.
 
 ## The step
 
@@ -23,12 +33,17 @@ always the default. Once `kdos-appbox` is found, the step creates the directory 
 missing and removes it again at the end if it is still empty; `genlaunchers` reads a missing
 directory as no packs and still sweeps. No step of the phase extracts a pack into it, so on a standard build it is empty.
 
-`genlaunchers` reconciles rather than appends. It removes every desktop entry carrying
-`X-KDOS-Alien=true` and every `/usr/local/bin` link it recognises as its own shim (a symbolic
-link with a relative target or the target `/usr/local/bin/kdos-appbox`, except under a name it
-reserves, such as `kdos-box` and `xdg-open`), and rewrites the table and the MIME cache whole,
-from the packs it found. Against an empty source that is the clean-out; against one holding packs
-it is the population. Run against the image, it also writes the skeleton's KWin window rules,
+`genlaunchers` reconciles rather than appends:
+
+1. It removes every desktop entry carrying `X-KDOS-Alien=true`.
+2. It removes every `/usr/local/bin` link it recognises as its own shim: a symbolic link with a
+   relative target or the target `/usr/local/bin/kdos-appbox`, except under a name it reserves,
+   such as `kdos-box` and `xdg-open`.
+3. It rewrites the table and the MIME cache whole, from the packs it found.
+
+Against an empty source that is the clean-out; against one holding packs it is the population.
+
+Run against the image, it also writes the skeleton's KWin window rules,
 `/etc/skel/.config/kwinrulesrc`: one rule per pack box the image ships, in the neutral box colour
 scheme, because no box has a profile yet. Run by a user, the same command writes that user's rules
 with each box's accent and runs `kbuildsycoca6`, so the application menu and KRunner see the

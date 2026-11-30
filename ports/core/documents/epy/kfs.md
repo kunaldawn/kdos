@@ -21,6 +21,6 @@ from the desktop can open in epy in a terminal.
   in
   [The three Python keys](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys).
 - **The desktop entry is a handler.** `epy.desktop` claims the EPUB, MOBI and FictionBook types,
-  runs `epy %f` with `Terminal=true`, and is `NoDisplay=true`, so it is not listed in Start or the
-  launcher; see
+  runs `epy %f` with `Terminal=true`, and is `NoDisplay=true`, so it is not listed in the Start menu or
+  the launcher; see
   [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port).

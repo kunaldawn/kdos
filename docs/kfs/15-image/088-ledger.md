@@ -1,11 +1,16 @@
 # The image ledger
 
+This page explains the account the build keeps of what the image spends its bytes on. Read it when
+the ISO is too large, or when you want to know why a particular package is on the medium.
+
 A release ISO is one release asset of at most 1,900 MiB, and [110_iso.sh](110-iso.md#the-size-gate)
-fails a base image that passes it. A build that stops there has to say what the image spends its
-bytes on, and why each of those packages is on it at all. `script/phases/70_image/088_ledger.sh`
-writes that account, the [image ledger]{.idx}: every package the finished tree holds, its size, and
-the dependency path from a `ports/base` seed that put it there. This page shows the step, the
-format of the ledger, and how to ask the same question of one port by hand.
+fails a base image larger than that. A build that stops there has to say what the image spends its
+bytes on, and why each of those packages is on it at all.
+
+`script/phases/70_image/088_ledger.sh` writes that account, the [image ledger]{.idx}: every package
+the finished tree holds, its size, and the dependency path from a `ports/base` seed that put it
+there. This page shows the step, the format of the ledger, and how to ask the same question of one
+port by hand.
 
 **Runs in:** the stage, `build/image-root`, under `KDOS_IMAGE=base`; `build/fs` under
 `KDOS_IMAGE=full`\
@@ -25,17 +30,17 @@ its total into the step's log.
 ## The ledger
 
 [`script/lib/imageset.py`]{.idx} `--ledger` reads every package in the root's database and every
-file its [manifest]{.idx} names, and prints one row per package, largest first. The base of a
-full build tree begins and ends:
+file its [manifest]{.idx} names, and prints one row per package, largest first. The ledger of a
+base image begins and ends like this:
 
 ```text
 # bytes          MiB  package                         why
-  2092154343    1995.2  clang                           firefox-esr > clang
-   596766065     569.1  linux-firmware                  linux-firmware
-   339313897     323.6  gcc                             gcc
-   309126794     294.8  plasma-workspace-wallpapers     kde-plasma > plasma-workspace-wallpapers
+   284173981     271.0  firefox-esr                     firefox-esr
+   249649753     238.1  llvm                            firefox-esr > llvm
+   237850183     226.8  qt6-qtwebengine                 skanpage > qt6-qtwebengine
+   207178225     197.6  linux                           linux
    ...
-total 9535467742 bytes, 9093.7 MiB, in 1004 packages
+total 4571458713 bytes, 4359.7 MiB, in 906 packages
 ```
 
 The bytes are the files' sizes, each inode counted once: a file two packages share by hard link is
@@ -65,10 +70,11 @@ python3 script/lib/imageset.py --why kio-extras
 plasma-workspace > kio-extras
 ```
 
-It exits 1 and prints `<port>: not in the base` for a port no path reaches. `--ledger --root
-build/fs` prints a ledger of the whole build tree, where every package outside the base has `-`;
-`build/fs` belongs to root, so a file whose mode keeps you out is skipped, and the run needs root
-for an exact total.
+It exits 1 and prints `<port>: not in the base` for a port no path reaches.
+
+`--ledger --root build/fs` prints a ledger of the whole build tree, where every package outside the
+base has `-`. `build/fs` belongs to root, so a file whose mode keeps you out is skipped; run it as
+root for an exact total.
 
 ## See also
 

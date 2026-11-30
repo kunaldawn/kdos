@@ -17,6 +17,11 @@ packages are made reproducible, the signed binary host, binary deltas, the signe
 whole root slot, updating a running machine, installing more software on it, and vulnerability
 tracking.
 
+If you administer a KDOS machine and do not build it, the sections you need most are
+[Updating a machine](#updating-a-machine), [Installing more software](#installing-more-software),
+[Groups](#groups), [Checking an installed root](#checking-an-installed-root) and
+[Vulnerability tracking](#vulnerability-tracking); the rest explains the machinery behind them.
+
 The natively ported graphical applications, Chromium and LibreOffice among them, are ports like any
 other and are packaged this way, and so is the whole desktop: KDE Frameworks, Plasma and every KDE
 Gear application are ports built from KDE's release tarballs. The applications in the box catalogue are not: they ship as
@@ -121,13 +126,26 @@ environment files, `script/phases/<phase>/phase.env`:
 Building KDOS's own programs is therefore not a special case anywhere in the build system: they
 are ports like any other, found on a longer search path.
 
-Beside `ports/core`, the `ports/` directory holds the shelf list `shelves` and the tools that
-operate on the tree rather than recipes: `fetch` and `publish` for sources, `srclib.sh` (the
-library both share), `releaselib.sh` (the [release index](#the-release-index)'s writer, shared by
-`publish` and the image phase), `update` for upstream version checks, `hackage-vendor` for Haskell vendor
-bundles, `Containerfile.fetch` for the container that generates vendor bundles, the source
-index `sources.idx`, and `unbuilt`, the recipes no phase builds on purpose (see
-[Phases, package lists and shelves](#phases-package-lists-and-shelves)). Each of these tools names a port by its bare name and finds it on any shelf.
+Beside `ports/core`, the `ports/` directory holds files that describe the tree as a whole, and the
+tools that operate on it rather than on one recipe:
+
+| File | What it is |
+|---|---|
+| `shelves` | The closed list of shelves |
+| `base`, `buildonly`, `groups` | What the installation medium carries, which ports only a build needs, and the named sets of applications a machine installs in one step (see [The base image](#the-base-image)) |
+| `buildheaders` | The build-only ports whose headers other packages' headers include, which a build on an installed machine installs first (see [Building here](#building-here)) |
+| `unbuilt` | The recipes no phase builds on purpose (see [Phases, package lists and shelves](#phases-package-lists-and-shelves)) |
+| `RELEASE` | The release notes the image carries as `/ports/RELEASE` (see [Updating a machine](#updating-a-machine)) |
+| `sources.idx` | The source index (see [Where sources come from](#where-sources-come-from)) |
+| `fetch`, `publish` | Fetching sources, and publishing them and releases |
+| `srclib.sh` | The library `fetch` and `publish` share |
+| `releaselib.sh` | The [release index](#the-release-index)'s writer, shared by `publish` and the image phase |
+| `update` | The upstream version checker |
+| `hackage-vendor` | Writes Haskell vendor bundles |
+| `fwupd-snapshot` | Packs a signature-checked snapshot of the LVFS firmware metadata as the `fwupd-snapshot` port's source |
+| `Containerfile.fetch` | The container that generates vendor bundles |
+
+Each of these tools names a port by its bare name and finds it on any shelf.
 
 ### The recipes under src/
 
@@ -158,7 +176,7 @@ Three directories under `src/system` are special:
   database.
 - `kdos-installer` is compiled twice from the same sources: by the bootstrap step
   `130_kinstall.sh`, for the trees before any package phase, and as a package by `41_system`,
-  whose list names it last. The package adopts the `/usr/bin/kinstall` the step left unowned (see
+  whose `src-system.txt` names it last. The package adopts the `/usr/bin/kinstall` the step left unowned (see
   [Who owns a file](#who-owns-a-file)), so the image and the binhost carry the package.
 - `kinstall-core` is the installer's one backend, with no recipe of its own: `kdos-installer`
   compiles it into the terminal installer, and the graphical installer in `src/desktop` runs that
@@ -276,8 +294,9 @@ phase that installs it.
 
 ### The group key
 
-A recipe may also carry a `group =` key, and that is a different kind of group. It is read only by
-the upstream version checker, `ports/update`, never by `kpkg` or the build. The checker offers
+A recipe may also carry a `group =` key, and that is a different kind of group. `kpkg` and the
+build never read it. Two programs do: the upstream version checker, `ports/update`, and
+`testing/preflight.sh`, which uses it for the shelf rule and the KDE release sets below. The checker offers
 related version bumps together: two ports in the same group are offered as one bump, and only when
 every member has the same newer version available upstream. Anything short of that is not offered
 as a group: each member that has a newer version is then reviewed on its own, like a port with no
@@ -286,15 +305,20 @@ group, and keeping a set of ports that must move in step together is left to the
 Most ports need no key. Without one, the checker derives a group from the first `source =` URL: two
 ports whose sources come from the same organisation on GitHub, Codeberg, sr.ht or a GitLab
 instance, at the same version, fall into one group. The key overrides that derivation. In
-`ports/core`, 137 recipes carry it, naming twenty groups between them. Most are pairs taken from
-one upstream release: `glib` and `glib-introspection` carry `group = glib`, `python3` and
-`python3-tkinter` carry `group = python3`, `webkitgtk` and `webkitgtk6` carry `group = webkitgtk`,
-and the same holds for `gcc-arm-none-eabi`, `gcc-riscv64-unknown-elf`, `limesuite`, `mgba`, `nmap`,
-`qca`, `qscintilla`, `qwt`, `stlink`, `supertuxkart`, `texlive`, `tlp`, `util-linux` and
-`v4l-utils`. The other three are families released together mostly from a host the derivation does
-not read: the Qt modules and PySide, fetched from `download.qt.io` except `qt6-qtmqtt`, which comes
-from GitHub, carry `group = qt6` (32 recipes) or `group = qt5` (11), and 60 Plasma modules carry
-`group = plasma`.
+`ports/core`, 149 recipes carry it, naming 22 groups between them.
+
+- **Eighteen are pairs** taken from one upstream release: `glib` and `glib-introspection` carry
+  `group = glib`, `python3` and `python3-tkinter` carry `group = python3`, `mesa` and
+  `mesa-opencl` carry `group = mesa`, `webkitgtk` and `webkitgtk6` carry `group = webkitgtk`, and
+  the same holds for `gcc-arm-none-eabi`, `gcc-riscv64-unknown-elf`, `limesuite`, `mgba`, `nmap`,
+  `qca`, `qscintilla`, `qwt`, `stlink`, `supertuxkart`, `texlive`, `tlp`, `util-linux` and
+  `v4l-utils`.
+- **`group = linux-firmware`** joins the ten firmware ports cut from one `linux-firmware`
+  release: the `linux-firmware` meta, its eight vendor ports and `firmware-map`.
+- **Three are families** released together mostly from a host the derivation does not read: the
+  Qt modules and PySide, fetched from `download.qt.io` except `qt6-qtmqtt`, which comes from
+  GitHub, carry `group = qt6` (32 recipes) or `group = qt5` (11), and 60 Plasma modules carry
+  `group = plasma`.
 [Writing ports](../05-developer/writing-ports.md#steering-the-checker-from-a-recipe) covers the key
 and the review it feeds.
 
@@ -368,10 +392,71 @@ decide the set:
 
 | File | What it says |
 |---|---|
-| `ports/base` | The seeds. Each line names ports (any number to a line), `phase <dir>` (every port that phase's list names) or `src <area>` (every recipe under `src/<area>`). It names the run time the system's scripts need (`musl`, `gcc` for `libstdc++` and `libgcc_s`, `python3`, `perl`), KDOS's own ports by name in `src/system` but `kdos-kfs`, and the `art`, `desktop` and `daemons` areas whole; the Plasma session, which is `kde-plasma`'s list without the KDE wallpaper and Oxygen collections, the Chinese, Japanese and Korean input engines and `fcitx5-gtk`; the applications every desk pins and the KIO workers, Dolphin plugins and thumbnailers they use, and ISO Image Writer (`isoimagewriter`), which an `.iso` file and the menu's burn route open; the everyday programs beside them, `haruna`, the default video player, `kolourpaint`, `skanpage`, `filelight`, `kfind`, `kcharselect`, `kclock` and `kwalletmanager`; `firefox-esr` (the desks pin it); the accessibility ports, the Orca screen reader, BRLTTY and `liblouis`'s braille tables, which Meta+Alt+S and the welcome tour start (BRLTTY's service skips until `/etc/brltty.conf` names a display); the kernel and firmware, the base userland with `plocate`, whose `locate` index `kdos-updatedb` rebuilds at every login and nightly; the login, networking, disks and filesystems, the box stack, the hardware plumbing with `adwaita-icon-theme` (Adwaita is in both KDOS icon themes' `Inherits`, and is seeded here rather than by a `depends =` of `kdos-icons`, which builds in `41_system`, a phase before the `44_apps` that GTK puts Adwaita in), PipeWire, printing and scanning, the archivers, the tools `70_image` runs on the stage (`squashfs-tools`, `erofs-utils`, `libisoburn`) and the fonts. Ports reach the base through `depends =` too: `kdos-tools` depends on `wl-clipboard`, whose `wl-copy` and `wl-paste` `kdos-shot` and `kdos-share` reach the clipboard with |
-| `ports/buildonly` | Ports the closure does not follow a `depends =` edge into unless `ports/base` names them: the compilers and their bootstraps, among them `clang`, `libclc` and `spirv-llvm-translator`, which Mesa compiles its Intel and NVIDIA kernels with and does not load, `compiler-rt`, `crubit`, `esbuild` and `typescript-go`, which Chromium builds with and does not run, and `binutils`; the build systems and generators (`cmake`, `meson`, `ninja`, `make`, `autoconf`, `automake`, `pkgconf`, `bison`, `flex` and the rest); the headers, protocol files and shader compilers a build reads (`vulkan-headers`, `spirv-tools`, `shaderc`, `boost` and others; not `glslang`, whose library `libplacebo` links); the Python build backends; the font builders; and the documentation generators (`doxygen`, `python3-sphinx`, `asciidoctor` with `ruby`, `pandoc`, `typst`). `llvm` is not listed, because Mesa loads `libLLVM`, nor `gcc`, whose package carries `libstdc++` and `libgcc_s`, nor `libtool`, which carries `libltdl` |
+| `ports/base` | The seeds of the set, listed below |
+| `ports/buildonly` | The ports a build needs and a running system does not; the closure does not follow a `depends =` edge into one unless `ports/base` names it |
 | `ports/groups` | Not part of the set: the named sets of applications a machine installs in one step (see [Groups](#groups)) |
-| `script/lib/imageset.py` | The closure of the seeds over each recipe's first `depends =` line, not followed into `ports/buildonly`. `--keep` and `--drop` print the installed packages a root's database holds inside and outside it, `--sizes` their counts and bytes, `--why <port>` the shortest dependency path from a seed to a port (or "not in the base"), `--ledger` every installed package with its bytes and that path, largest first, which `70_image/088_ledger.sh` writes to `build/image-ledger` and `110_iso.sh`'s size gate prints, `--check` refuses a name in any of the three files that is not a port, a phase or area that does not exist, and a group id that is a port's name; preflight runs `--check` as "the installation medium's base names ports that exist". `--verify` fails a kept package whose [run-time needs](#run-time-needs) only a package outside the base provides; `087_gates.sh` runs it on the stage |
+| `script/lib/imageset.py` | Works the set out from the three files, and reports on it |
+
+**`ports/base`** names the seeds. Each line names ports (any number to a line), `phase <dir>`
+(every port that phase's list names) or `src <area>` (every recipe under `src/<area>`). It names:
+
+- the run time the system's scripts need: `musl`, `gcc` (for `libstdc++` and `libgcc_s`),
+  `python3` and `perl`;
+- KDOS's own ports: those of `src/system` by name, all but `kdos-kfs`, and the `art`, `desktop`
+  and `daemons` areas whole;
+- the Plasma session, which is `kde-plasma`'s list without the KDE wallpaper and Oxygen
+  collections, the Chinese, Japanese and Korean input engines and `fcitx5-gtk`;
+- the applications every desk pins, with the KIO workers, Dolphin plugins and thumbnailers they
+  use, and ISO Image Writer (`isoimagewriter`), which opening an `.iso` file or the menu's burn
+  route starts;
+- the everyday programs beside them: `haruna` (the default video player), `kolourpaint`,
+  `skanpage`, `filelight`, `kfind`, `kcharselect`, `kclock` and `kwalletmanager`, and
+  `firefox-esr`, which the desks pin;
+- the accessibility ports: the Orca screen reader, BRLTTY and `liblouis`'s braille tables, which
+  Meta+Alt+S and the welcome tour start (BRLTTY's service does nothing until `/etc/brltty.conf`
+  names a display);
+- the kernel and firmware, and the base userland with `plocate`, whose `locate` index
+  `kdos-updatedb` rebuilds at every login and nightly;
+- the login, networking, disks and filesystems, and the box stack;
+- the hardware plumbing, with `adwaita-icon-theme`: Adwaita is in both KDOS icon themes'
+  `Inherits`, and it is seeded here rather than by a `depends =` of `kdos-icons`, because
+  `kdos-icons` builds in `41_system`, a phase before the `44_apps` that GTK puts Adwaita in;
+- PipeWire, printing and scanning, and the archivers;
+- the tools `70_image` runs on the stage: `squashfs-tools`, `erofs-utils`, `libisoburn`, and
+  `tk`, whose `wish` runs `libisoburn`'s `xorriso-tcltk`;
+- the fonts.
+
+Ports reach the base through `depends =` too: `kdos-tools` depends on `wl-clipboard`, whose
+`wl-copy` and `wl-paste` are how `kdos-shot` and `kdos-share` reach the clipboard.
+
+**`ports/buildonly`** lists:
+
+- the compilers and their bootstraps, among them `clang`, `libclc` and `spirv-llvm-translator`,
+  which Mesa compiles its Intel and NVIDIA kernels with and does not load; `compiler-rt`,
+  `crubit`, `esbuild` and `typescript-go`, which Chromium builds with and does not run; and
+  `binutils`;
+- the build systems and generators: `cmake`, `meson`, `ninja`, `make`, `autoconf`, `automake`,
+  `pkgconf`, `bison`, `flex` and the rest;
+- the headers, protocol files and shader compilers a build reads: `vulkan-headers`,
+  `spirv-tools`, `shaderc`, `boost` and others;
+- the Python build backends, the font builders, and the documentation generators (`doxygen`,
+  `python3-sphinx`, `asciidoctor` with `ruby`, `pandoc`, `typst`).
+
+What it leaves out matters as much: `llvm` is not listed, because Mesa loads `libLLVM`; nor is
+`gcc`, whose package carries `libstdc++` and `libgcc_s`; nor `libtool`, which carries `libltdl`;
+nor `glslang`, whose library `libplacebo` links.
+
+**`script/lib/imageset.py`** computes the closure of the seeds over each recipe's first
+`depends =` line, not followed into `ports/buildonly`. Its modes:
+
+| Mode | Prints or does |
+|---|---|
+| `--keep`, `--drop` | The installed packages a root's database holds inside and outside the set |
+| `--sizes` | Their counts and bytes |
+| `--why <port>` | The shortest dependency path from a seed to a port, or "not in the base" |
+| `--ledger` | Every installed package with its bytes and that path, largest first; `70_image/088_ledger.sh` writes it to `build/image-ledger`, and `110_iso.sh`'s size gate prints it |
+| `--check` | Refuses a name in any of the three files that is not a port, a phase or area that does not exist, and a group id that is a port's name; preflight runs it as "the installation medium's base names ports that exist" |
+| `--verify` | Fails a kept package whose [run-time needs](#run-time-needs) only a package outside the base provides; `087_gates.sh` runs it on the stage |
 
 `depends =` names a port's build and run-time needs alike (see
 [What a port holds](#what-a-port-holds)), so without `ports/buildonly` the closure would follow
@@ -382,22 +467,23 @@ and `imageset.py --verify --full /kdos/build/fs` fails it when a kept package's 
 [run-time needs](#run-time-needs) (its sonames, interpreters, QML and Python imports and
 `runtime =` words) are met only by a package of `build/fs` the stage dropped. That is the one
 check that sees a QML module or a Python import. A package installed before needs were recorded
-has no record and is reported as unmeasured, not failed, so on a tree built before the records
-existed the proof is `kpkg needs --scan` over `build/fs` and `--verify --needs`. Measured that
-way on the current build tree, every QML import and every Python import of the base's
-packages is met inside the base; the edges it found outside are `libplacebo`'s `libglslang`
-(so `glslang` left the list), `xorriso-tcltk`'s `#!/usr/bin/wish` in `libisoburn` (Tk is not in
-the base) and three left by builds older than their recipes (Mesa's `libclang-cpp`,
-`kdeplasma-addons`' two Qt WebEngine libraries).
+has no record and is reported as unmeasured, not failed; for such a tree the proof is
+`kpkg needs --scan` over `build/fs` followed by `--verify --needs` (the commands are under
+[Run-time needs](#run-time-needs)). Measured that way on the build tree, every recorded need of
+the base's packages, every QML and Python import among them, is met inside the base or by nothing
+at all (the modules a host program registers in-process). This is why `glslang` is not on the list, since `libplacebo`
+links `libglslang`, and why `ports/base` names `tk`, since `xorriso-tcltk` in `libisoburn` starts
+with `#!/usr/bin/wish`.
 
-Measured on a full build tree, the base is 899 of 2,440 packages and 5.5 GB of their 48.9 GB of
-files, about 4.5 GB once the development and documentation facets are left out. The largest are
-`linux-firmware` (0.6 GB), Firefox ESR, `gcc` (0.34 GB, of which the run-time libraries every
-C++ program loads are 15 MB and the compiler, its drivers and its static libraries the rest),
-`llvm`, the kernel and Mesa. Those figures count the whole of `linux-firmware`; the base names
-four of its eight vendor ports, `firmware-intel`, `firmware-amd`, `firmware-mediatek` and
-`firmware-realtek`, 262 MB of its 596 MB of files, so a tree built with the split carries
-334 MB less (the bytes of each are in
+Measured on the build tree (`imageset.py --sizes` and `--ledger`), the base is 906 of 2,446
+packages and 5.5 GB of their 49.5 GB of files, and about 4.6 GB once the development and
+documentation facets are left out, which is what the ISO's root holds before compression. With every facet counted, the
+largest are `gcc` (0.34 GB, of which the run-time libraries every C++ program loads are about
+10 MB and the compiler, its drivers and its static libraries the rest), `llvm`, Firefox ESR, Qt
+WebEngine, the kernel, Qt Declarative, `firmware-intel` and Mesa. The base takes four of
+`linux-firmware`'s eight vendor ports, `firmware-intel`, `firmware-amd`, `firmware-mediatek` and
+`firmware-realtek`, about a quarter of a gigabyte between them, and leaves the rest to
+`kdos firmware sync` (the bytes of each are in
 [linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)).
 
 What the base leaves out is one install away, prebuilt from the binhost:
@@ -412,10 +498,10 @@ What the base leaves out is one install away, prebuilt from the binhost:
 | OpenCL | `kdos update install mesa-opencl`, Mesa's rusticl with clang |
 | Firmware for NVIDIA GPUs, Qualcomm, Atheros and Broadcom Wi-Fi and Bluetooth, the Cirrus and TI sound amplifiers and the less common hardware | `sudo kdos firmware sync`, which installs the vendor ports this machine's devices and kernel log ask for; `--all` installs all of them, and `kdos update install linux-firmware` is the same |
 
-Qt WebEngine is in none of the base's packages: the Help Center needs it, and
-`kdeplasma-addons` is built without the two widgets that would, the dictionary and the web
-browser. The base keeps Samba's client libraries, because `kio-extras`' `smb:` worker links
-`libsmbclient`.
+Qt WebEngine is in the base because Skanpage, the scanning application, depends on it. The Help
+Center, which also needs it, is left to the `kde-system` group, and `kdeplasma-addons` is built
+without the two widgets that would need it, the dictionary and the web browser. The base keeps
+Samba's client libraries, because `kio-extras`' `smb:` worker links `libsmbclient`.
 
 **The base is made from a stage, never from `build/fs`.** Under `KDOS_IMAGE=base`, the default,
 every `70_image` step from `017_stage.sh` on runs chrooted in an overlay whose lower layer is
@@ -487,8 +573,9 @@ split file needs about twice its size free: 10 GB for the 4.96 GB TeX Live tree.
 
 The committed index `ports/sources.idx` starts with the line `# kdos-sources-index 2` and has one
 line per file, `<hash> <tag> <asset> <port>/<file>`, with `parts=<N>:<h1>,…` after it for a split
-file. A `<tag>` is `sources-<N>`, or `src-<shelf>` for a file still in the older layout of one
-release per shelf, which fetches the same way until `ports/publish --rehome` moves it. An index
+file. A `<tag>` is `sources-<N>`, or `src-<shelf>` for a file in the archive's older layout of
+one release per shelf, which fetches the same way until `ports/publish --rehome` moves it into a
+volume; the committed index holds no such line. An index
 without that first line is not read at all, and every file then comes from upstream.
 Whatever the name or the release, a file is used only once it hashes to the recipe's `sha256 =`.
 
@@ -588,7 +675,7 @@ The front end's commands:
 | `remove <pkg>…` (`r`) | Remove packages |
 | `list [--root <path>] [--json]` (`l`) | List installed packages |
 | `info [--root <path>] [--json] <pkg>` | For an installed package, its version, release, licence (the recipe's `license =`) and file count; for one that is not installed, the recipe's description, licence and `depends =` list |
-| `check [--root <path>] <pkg>…` or `check [--root <path>] --all` | Compare the root with what was installed; see [Checking an installed root](#checking-an-installed-root) |
+| `check [--root <path>] [--brief] [--log <file>] <pkg>…` or `check … --all` | Compare the root with what was installed; see [Checking an installed root](#checking-an-installed-root) |
 | `facets --strip [--root <path>] [<pkg>…]` | Remove installed packages' development and documentation files, every package's when none is named; see [Facets](#facets) |
 | `facets --list [--root <path>] <pkg>` | Print what a package was installed without, or `<pkg>: every facet installed` |
 | `needs [--resolve \| --scan] [--root <path>] <pkg>` | Print what a package needs at run time as its install recorded it; `--resolve` names the installed package providing each edge and exits 1 when nothing provides one, `--scan` measures it from the installed files without writing; see [Run-time needs](#run-time-needs) |
@@ -607,7 +694,8 @@ The front end's commands:
 | `store gc <dir> <max-size>` | Shrink a [package store](#the-package-store) to a size such as `60G`; see [Eviction](#eviction) |
 | `help` | Print usage |
 
-`kpkg help`, `--help` and `-h` print the usage and exit 0; a bare `kpkg` prints it and exits 1. An
+`kpkg help`, `--help` and `-h` print the usage and exit 0, `-V` and `--version` print
+`kpkg <version>` and exit 0, and a bare `kpkg` prints the usage and exits 1. An
 unknown command prints `kpkg: unknown command '<word>' — try: kpkg help` on standard error, with no
 usage text, and exits 1. The options may also come before the command word, as `kpkg [--root
 <path>] [-f] <command> …`: a `-` word there that the usage does not list under Options prints `kpkg:
@@ -983,19 +1071,19 @@ and the binhost index are the same either way.
 
 | Facet | Files | Bytes in the base |
 |---|---|---|
-| `dev` | everything under `usr/include/` | 248 MB |
-| `dev` | a `.a` archive under `usr/lib/` (static libraries, gcc's `libgcc.a` among them); one elsewhere is run time, as libclc's bitcode under `usr/share/clc/` is for Mesa's OpenCL | 244 MB |
-| `dev` | `usr/lib/cmake/`, and `usr/share/cmake/` except CMake's own `Help/`, `Modules/`, `Templates/` and `include/`, which `cmake` reads every time it runs | 16 MB |
+| `dev` | everything under `usr/include/` | 252 MB |
+| `dev` | a `.a` archive under `usr/lib/` (static libraries, gcc's `libgcc.a` among them); one elsewhere is run time, as libclc's bitcode under `usr/share/clc/` is for Mesa's OpenCL | 254 MB |
+| `dev` | `usr/lib/cmake/`, and `usr/share/cmake/` except CMake's own `Help/`, `Modules/`, `Templates/` and `include/`, which `cmake` reads every time it runs | 17 MB |
 | `dev` | `usr/lib/pkgconfig/`, `usr/share/pkgconfig/` and `usr/share/aclocal/` | 1 MB |
 | `dev` | `usr/share/gir-1.0/` (GObject introspection's XML; the compiled typelibs under `usr/lib` are run time) and `usr/share/vala*/vapi/` | 73 MB |
-| `dev` | man sections 0, 2 and 3: the POSIX headers, the system calls and the library functions | 42 MB |
+| `dev` | man sections 0, 2 and 3: the POSIX headers, the system calls and the library functions | 45 MB |
 | `dev` | a symbolic link `usr/lib/lib<x>.so` whose target is that name plus a version (`libz.so -> libz.so.1.3.1`), the link `-lz` resolves through. A real file named `lib<x>.so` is run time, since most plugins and every library built without a version are one, and so is a link to anything else, unless it points into its own package's `dev` facet (below) | 0 |
 | `doc` | `usr/share/doc/` except `HTML/` (KDE's handbooks, which `help:/` and every Help menu open) and `kdos/` and `kfs/` (the KDOS book, and *KDOS from Scratch* once `kdos-kfs` is installed, which the desktop links into) | 20 MB |
 | `doc` | `usr/share/info/`, and `usr/share/gtk-doc/html/`, the generated API references; the rest of `usr/share/gtk-doc/` is gtk-doc's own `python/` and `data/` (the stylesheets `gtkdoc-mkhtml` reads and the `gtk-doc.make` files `gtkdocize` copies), which are run time | 35 MB |
 | `run` | everything else, man sections 1 and 4 to 8 among it | |
 
-The figures are measured over the 853 packages of the [base](#the-base-image) on a full build
-tree, hard links counted once: 679 MB of its 5.46 GB by these rules, and 949 MB with gcc's
+The figures are measured over the packages of the [base](#the-base-image) on a full build tree,
+hard links counted once: about 0.7 GB of its 5.5 GB by these rules, and about 0.95 GB with gcc's
 `facet_dev =` line below.
 
 **A link goes with its target.** A symbolic link the rules call run time whose target is a path of
@@ -1256,7 +1344,7 @@ are read with the merged-`/usr` aliases folded, so `bin/x` is checked as `usr/bi
 
 | Rule | Fails | Allowed |
 |---|---|---|
-| Layout | A payload path outside `bin`, `boot`, `etc`, `lib`, `sbin`, `usr` and `var`; or under `usr/lib64`, `lib64`, `usr/etc`, `usr/var`, `usr/doc`, `usr/com`, `usr/lib/systemd`, `lib/systemd`, `etc/grub.d` or `etc/bash_completion.d` | `etc/X11`, `usr/local`, `run` and `var/run` in a `kdos-*` package only |
+| Layout | A payload path outside `bin`, `boot`, `etc`, `lib`, `sbin`, `usr` and `var`; or under `usr/lib64`, `lib64`, `usr/etc`, `usr/var`, `usr/doc`, `usr/com`, `usr/lib/systemd`, `lib/systemd`, `etc/X11`, `etc/grub.d` or `etc/bash_completion.d` | `usr/local`, `run` and `var/run` in a `kdos-*` package only |
 | Readable | A regular file without `o+r` that is neither setuid nor setgid | `etc/shadow*`, `etc/gshadow*`, `etc/sudoers`, `etc/sudoers.dist`, `etc/sudoers.d/*`, `etc/ppp/*-secrets`, `etc/cups/*.conf*`, `usr/lib/cups/backend/*`, `etc/freeipmi/*.conf`, `etc/fwupd/fwupd.conf`, `etc/mumble/mumble-server.ini`, `etc/skel/.msmtprc`, `etc/skel/.mbsyncrc` |
 | Executable | A regular file under `usr/bin` or `usr/sbin` with no `x` bit | Modules and data upstream installs beside its programs: icestorm's `icebox.py` and `iceboxdb.py`, gmsh's `onelab.py`, brltty's `brltty-prologue.*` and `brltty-config.sh`, sdcc's `sdcdb*.el`, wsjtx's `ALLCALL7.TXT` and `sounds/` |
 | World-writable | A path with `o+w` and no sticky bit | `var/games/tetris-bsd.scores`, 0666: the game is not setgid, so a score file it cannot write as any player saves no score |
@@ -1520,7 +1608,7 @@ The other half is five settings in `script/env/common.env`, which every phase's 
 
 | Line | Purpose |
 |---|---|
-| `SOURCE_DATE_EPOCH=1735689600` | A pinned epoch, not the current date and not derived from git: the build container mounts `build`, `src`, `fs`, `script`, `ports`, `docs`, `testing`, the `Makefile` and the `Dockerfile`, never the repository's `.git` |
+| `SOURCE_DATE_EPOCH=1735689600` | A pinned epoch, not the current date and not derived from git: the build container mounts `build`, `src`, `fs`, `script`, `ports`, `docs`, `testing`, the `Makefile`, the `Dockerfile` and `LICENSE`, never the repository's `.git` |
 | `TZ=UTC` | Dates formatted during the build do not depend on the builder's zone |
 | `LC_ALL=C` | Sorting and formatting do not depend on the builder's locale. The chroot phases replace it with `C.UTF-8` in `script/env/chroot.env`; musl collates every locale byte by byte and formats dates in `C.UTF-8` as in `C`, so the output is the same |
 | `-ffile-prefix-map=/var/cache/kpkg/work=/build`, on `CFLAGS` and `CXXFLAGS`, and on `FFLAGS` and `FCFLAGS` where the phase sets them | Rewrites the build directory out of `__FILE__` and debug paths |
@@ -1812,9 +1900,10 @@ squashed from, with this checkout's own `kdos-tools`, and verifies the result ag
 public half before it ends. It always works in a mount namespace of its own, over a read-only
 overlay whose top layer is the run's own: `/mnt` and `/media` (0755, root's), as `110_iso.sh` adds
 them, an empty `/boot/efi` (0755, root's), and whiteouts over `/kdos` and `/build`, which the ISO
-excludes. The image names `/boot/efi` for a machine still running v0.2: that release's apply
-deletes every path the manifest does not name and makes no fstab mount points, so without it the
-slot would boot with no ESP mounted and roll back. With `--upper` the layers
+excludes. The image must name `/boot/efi` because a machine running KDOS 0.2 applies it with that
+release's `kdos update`, which deletes every path the manifest does not name and creates no fstab
+mount points; without the entry the slot would boot with no EFI system partition mounted and roll
+back. With `--upper` the layers
 below are the image stage's upper layer and `build/fs`, and the top layer also holds a copy of the
 recipe tree `105_ports.sh` staged (`build/image-ports`, or `--ports`), owned by root as the ISO's
 `/ports` is, since `build/image-ports` belongs to the builder. That is what the ISO carries: its
@@ -1923,7 +2012,10 @@ filesystems, one running and one receiving updates; see
 | `kdos update fetch` | Replace `/ports` with the newest signed tree, and fetch the release's signed [release index](#the-release-index) and, through it, the binhost index and slot-image manifest; `--binhost-only` fetches only the release index and binhost index of the tree in place |
 | `kdos update apply` | Write the newer release into the inactive slot, as its slot image or from its binhost, and arm the slot to be tried; `--source` builds it on the machine instead |
 | `kdos update install <port\|group>` | Install one port or [group](#groups), and every package it lacks, into the running root, prebuilt from the release binhost or built here; see [Installing more software](#installing-more-software) |
+| `kdos update remove <port>` | Remove one port somebody installed and nothing installed needs, with what it brought that nothing else needs, and their cached packages; `--dry-run` lists what it would remove |
+| `kdos update removable` | List the installed ports `remove` takes, and those left behind by earlier removals; `--json` for a program |
 | `kdos update groups` | List every group, whether it is installed, and what installing it would add |
+| `kdos update notes` | Print the release notes of the running slot, from the `/ports/RELEASE` its tree carries; `--json` for a program; exit 1 when the slot carries none |
 | `kdos update theme` | Re-apply the accent to the home directory after an update |
 
 New versions arrive with the ports tree, because a recipe pins its version. Every image carries
@@ -1935,46 +2027,58 @@ the release key as `kdos-ports.tar.xz.sig`.
 
 **The image's own tree names its release when the build was a release build.** `105_ports.sh`
 writes `/ports/TREE` with `kdos-tree 1`, `commit` and `time`, and adds `version <tag>` only when
-`KDOS_GIT_RELEASE` is set: `script/chroot/exec.sh` sets it to the one release tag on `HEAD`
-(`KDOS_GIT_TAG`, from `git tag --points-at HEAD --list 'v[0-9]*'`, so an archive tag such as
-`sources-N` never names a release; named by hand when `HEAD` carries several, and `none` for no
-release) when the checkout is clean, untracked files included, and leaves it empty otherwise. The build's
-log says `/ports/TREE names release <tag>`, or why it does not. An image built that way finds its
-release's binhost with no `update.conf`. Any other image names only its commit, and until it takes
-a published tree its prebuilt installs need `binhost =` in `/etc/kdos/update.conf` or
-`$KDOS_UPDATE_BINHOST`. A fetch repairs an unnamed tree: when the published tree is the same commit
-and names a release, it replaces the installed one, which names no release, and the next fetch
-reports `the ports tree is current (<commit>)`. `/ports/RELEASE` holds the release's notes,
-copied from `ports/RELEASE`, which `kdos update notes` and What's New read; the build fails without
-it, or with one over 16 KiB. `kdos update fetch` downloads both, from the latest release unless
-`--from`, `KDOS_UPDATE_TREE` or `tree =` in `/etc/kdos/update.conf` names another place, verifies
-the signature against `/etc/kdos/keys/tree`, which holds the public half of the release key the
-image was built with, and only then unpacks the tree and exchanges it with `/ports`. A tree older
-than the installed one is refused. The same fetch takes the release's
-[release index](#the-release-index) and, through it alone, the binhost index (`PACKAGES` and
-`PACKAGES.sig`) into `/var/lib/kdos/binhost` and the slot-image manifest into
-`/var/lib/kdos/image/offer`. The binhost's index is read from `binhost =` in `update.conf`,
-`KDOS_UPDATE_BINHOST`, or the release `<version>` that the tree's `TREE` names, and when the tree
-names a release the release index must be for that version (a `build/binhost` carries the build's
-`KDOS_GIT_RELEASE` as its index version on a clean tagged build, and otherwise the commit cut to
-twelve characters, so it serves the tree the same build wrote, named or not); the image's from `image =`,
-`KDOS_UPDATE_IMAGE`, or the latest release. `fetch --binhost-only` exits 1 when no binhost is
-found, with ``kdos update: no binhost is named: <root>/TREE names no release and
-/etc/kdos/update.conf has no `binhost =` line; `sudo kdos update fetch` takes a published tree
-that names its release``, or `kdos update: no binhost is published at <base>`; a full fetch prints
-the same line and keeps its own exit status. When the last fetch refused the published tree as
-older than this machine's, which a build newer than the release is, that fetch would only refuse
-it again, so the line is ``kdos update: no binhost is named: <root>/TREE names no release, and
-the published tree is older than this machine's; name one with `binhost =` in
-/etc/kdos/update.conf``, and `check`'s `binhost:` line says the same. When `binhost =` or `$KDOS_UPDATE_BINHOST` names a
-binhost the last fetch did not see, the refusals and hints say ``<base> names a binhost the last
-fetch did not see; `sudo kdos update fetch --binhost-only` takes its signed index``. Each index
-is verified against `/etc/kdos/keys`, each file it names is kept only with the size and hash it
-gives, and the binhost index and manifest are verified by their own signatures too; everything
-lands under a `new/` directory first and replaces the cached set only once all of it holds. Every
-download is HTTPS or a local path, with no
-redirect to plain HTTP: everything is verified by a signature or a signed hash anyway, but a
-fetch an observer can read says which release a machine is taking.
+`KDOS_GIT_RELEASE` is set. `script/chroot/exec.sh` sets it, when the checkout is clean (untracked
+files included), to the one release tag on `HEAD`: `KDOS_GIT_TAG`, which the `Makefile` takes from
+`git tag --points-at HEAD --list 'v[0-9]*'`, so an archive tag such as `sources-N` never names a
+release. When `HEAD` carries several release tags the build stops until one is named with
+`make build KDOS_GIT_TAG=<tag>`, and `KDOS_GIT_TAG=none` builds with no release. On any other
+checkout `KDOS_GIT_RELEASE` is empty. The build's log says
+`/ports/TREE names release <tag>`, or why it does not.
+
+- An image built from a release tag finds its release's binhost with no `update.conf`.
+- Any other image names only its commit. Until it takes a published tree, its prebuilt installs
+  need `binhost =` in `/etc/kdos/update.conf` or `$KDOS_UPDATE_BINHOST`.
+- A fetch repairs an unnamed tree: when the published tree is the same commit and names a
+  release, it replaces the installed one, and the next fetch reports
+  `the ports tree is current (<commit>)`.
+
+`/ports/RELEASE` holds the release's notes, copied from `ports/RELEASE`, which
+`kdos update notes` and What's New read; the build fails without it, or with one over 16 KiB.
+
+**What `kdos update fetch` does:**
+
+1. It downloads the tree and its signature from the latest release, unless `--from`,
+   `KDOS_UPDATE_TREE` or `tree =` in `/etc/kdos/update.conf` names another place.
+2. It verifies the signature against `/etc/kdos/keys/tree`, which holds the public half of the
+   release key the image was built with, and only then unpacks the tree and exchanges it with
+   `/ports`. A tree older than the installed one is refused.
+3. It takes the release's [release index](#the-release-index) and, through it alone, the binhost
+   index (`PACKAGES` and `PACKAGES.sig`) into `/var/lib/kdos/binhost` and the slot-image manifest
+   into `/var/lib/kdos/image/offer`.
+
+The binhost's index is read from `binhost =` in `update.conf`, `KDOS_UPDATE_BINHOST`, or the
+release `<version>` that the tree's `TREE` names. When the tree names a release, the release
+index must be for that version. A `build/binhost` carries the build's `KDOS_GIT_RELEASE` as its
+index version on a clean tagged build, and otherwise the commit cut to twelve characters, so it
+serves the tree the same build wrote, named or not. The image's manifest is read from `image =`,
+`KDOS_UPDATE_IMAGE`, or the latest release.
+
+When no binhost can be found, `fetch --binhost-only` exits 1 and a full fetch prints the same line
+and keeps its own exit status. The line says why:
+
+| Situation | Message |
+|---|---|
+| The tree names no release and nothing else names a binhost | ``kdos update: no binhost is named: <root>/TREE names no release and /etc/kdos/update.conf has no `binhost =` line; `sudo kdos update fetch` takes a published tree that names its release`` |
+| The last fetch refused the published tree as older than this machine's, as it does for a build newer than the release, so fetching again would not help | ``kdos update: no binhost is named: <root>/TREE names no release, and the published tree is older than this machine's; name one with `binhost =` in /etc/kdos/update.conf``; `check`'s `binhost:` line says the same |
+| The named place publishes no binhost | `kdos update: no binhost is published at <base>` |
+| `binhost =` or `$KDOS_UPDATE_BINHOST` names a binhost the last fetch did not see (in the refusals and hints of other commands) | ``<base> names a binhost the last fetch did not see; `sudo kdos update fetch --binhost-only` takes its signed index`` |
+
+Each index is verified against `/etc/kdos/keys`, each file it names is kept only with the size and
+hash it gives, and the binhost index and manifest are verified by their own signatures too.
+Everything lands under a `new/` directory first and replaces the cached set only once all of it
+holds. Every download is HTTPS or a local path, with no redirect to plain HTTP: everything is
+verified by a signature or a signed hash anyway, but a fetch an observer can read says which
+release a machine is taking.
 
 A package is **behind** when its installed version, or at an equal version its release, is older
 than what its recipe pins. A recipe changed without a `version =` or `release =` bump is not an
@@ -2409,29 +2513,33 @@ The database's age is printed with every run, with a warning once it is more tha
 ### Bundled copies
 
 A library compiled into a program from a vendored crate has a version of its own that no package
-records. The case in the tree is AWS-LC, the TLS library under rustls' default crypto provider,
-which `aws-lc-sys` builds into the binary. A port whose crate offers a TLS backend on the system
+records. Two libraries are compiled in this way in the tree. The first is AWS-LC, the TLS library
+under rustls' default crypto provider, which `aws-lc-sys` builds into the binary. The second is
+hidapi's hidraw backend, which the `hidapi` crate compiles into a helper of `kdeplasma-addons`
+rather than linking the `hidapi` port (see
+[kdeplasma-addons' note](../../../ports/core/kde/kdeplasma-addons/kfs.md)). A port whose crate offers a TLS backend on the system
 OpenSSL takes it instead: `xh` builds with `native-tls`, and its `build.sh` stops unless the binary
 NEEDs `libssl.so`. The rest offer no such feature, and switching would mean patching their manifests
 and regenerating their vendor bundles, so their copies are listed in an inventory instead:
 `src/system/kdos-tools/secdb/bundled.txt`, installed as `/usr/share/kdos/bundled.txt`, one row
 `<port> <crate> <component> <version>` per copy.
 
-| Port | Crate | AWS-LC |
-|---|---|---|
-| `iamb` | `aws-lc-sys` 0.45.0 | 5.7.0 |
-| `termusic` | `aws-lc-sys` 0.38.0 | 1.69.0 |
-| `chess-tui` | `aws-lc-sys` 0.40.0 | 1.72.0 |
-| `mqttui` | `aws-lc-sys` 0.44.0 | 5.5.0 |
-| `surfer` | `aws-lc-sys` 0.39.0 | 1.71.0 |
-| `sniffnet` | `aws-lc-sys` 0.43.0 | 5.2.0 |
+| Port | Crate | Component | Version |
+|---|---|---|---|
+| `iamb` | `aws-lc-sys` 0.45.0 | AWS-LC | 5.7.0 |
+| `termusic` | `aws-lc-sys` 0.38.0 | AWS-LC | 1.69.0 |
+| `chess-tui` | `aws-lc-sys` 0.40.0 | AWS-LC | 1.72.0 |
+| `mqttui` | `aws-lc-sys` 0.44.0 | AWS-LC | 5.5.0 |
+| `surfer` | `aws-lc-sys` 0.39.0 | AWS-LC | 1.71.0 |
+| `sniffnet` | `aws-lc-sys` 0.43.0 | AWS-LC | 5.2.0 |
+| `kdeplasma-addons` | `hidapi` 2.6.7 | hidapi | 0.15.0 |
 
 `kdos cve` checks each row whose port it checks under the component's name, reports a version
 behind a recorded fix as `<port>/<component>`, and lists every row under *bundled copies*. The
-version is the one the vendored `aws-lc/include/openssl/base.h` states
-(`AWSLC_VERSION_NUMBER_STRING`), so a bump that regenerates a port's vendor bundle rewrites its row
-in the same change; a stale row reports the old copy's version. Alpine carries no `aws-lc` package,
-so every row is listed as not in the database.
+version is the one the vendored sources state (for AWS-LC, `AWSLC_VERSION_NUMBER_STRING` in
+`aws-lc/include/openssl/base.h`), so a bump that regenerates a port's vendor bundle rewrites its
+row in the same change; a stale row reports the old copy's version. Alpine's database carries
+neither an `aws-lc` nor a `hidapi` package, so every row is listed as not in the database.
 
 `ports/update --cve` is the online cross-check: it asks repology (repology.org, a service that
 tracks package versions across distributions) whether each pinned version is flagged vulnerable,

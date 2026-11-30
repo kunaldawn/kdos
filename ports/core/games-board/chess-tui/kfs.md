@@ -7,9 +7,9 @@ pairs it with [stockfish](#port-stockfish): the desktop entry the recipe writes 
 computer with none configured stops at "Chess engine path not configured". A path given with
 `-e` is also written into the player's `~/.config/chess-tui/config.toml`.
 
-The build is the plain Rust shape of
-[writing-ports.md](../../../../docs/kdos/05-developer/writing-ports.md#rust), with every switch
-canonical, and the crates come from the vendor bundle described below.
+The build is the standard Rust recipe described in
+[writing-ports.md](../../../../docs/kdos/05-developer/writing-ports.md#rust), with no switch of its
+own, and the crates come from the vendor bundle described below.
 
 ## Notes
 

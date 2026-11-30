@@ -5,7 +5,8 @@ The Plasma SDK is the set of tools for writing Plasma themes, widgets and global
 `lookandfeelexplorer` edits a global theme's metadata and previews, `plasmathemeexplorer` shows
 every element of a Plasma style, `iconexplorer` searches the installed icon themes,
 `plasmaengineexplorer` browses Plasma 5 Support's data engines, and `kqml` runs a QML file with
-KDE's QML engine set up. KDOS uses them for its own theme work; nothing depends on the package.
+KDE's QML engine set up. The [kde-gear-devtools](#port-kde-gear-devtools) collection installs
+the package with the other developer tools; no port builds against it.
 
 ## Flags
 

@@ -2,18 +2,27 @@
 
 This chapter is for anyone putting KDOS onto a disk. The installer copies the running live system
 onto a target disk, configures the copy for its new machine and makes it bootable on both UEFI and
-legacy BIOS firmware. It has two faces over one engine. **Install KDOS** is a window on the live
-desktop, and is what most people use. `kinstall` is the same installer full-screen on a bare text
-console, a terminal window or a serial line, and it installs a machine unattended from an answer
-file. Read [Getting started](getting-started.md) first if you do not yet have a booted live image.
-Terms this chapter does not define are in the [Glossary](../06-reference/glossary.md).
+legacy BIOS firmware.
 
-The chapter follows the order in which you meet things. [Before you start](#before-you-start) lists
-what to decide and what the installer needs; [Installing from the desktop](#installing-from-the-desktop)
-walks through the window, and [The pages](#the-pages) through `kinstall`, screen by screen. The
-sections after that are reference: the filesystem choices, encryption, the A/B root slots, answer
-files for unattended installs, the inspection modes, and every file the installer writes. How the
-installer is built inside is in [kinstall](../04-programs/kinstall.md).
+The installer has two front ends over one engine:
+
+- **Install KDOS** is a window on the live desktop. Most people use this one.
+- `kinstall` is the same installer full-screen in text: on a bare console, in a terminal window or
+  over a serial line. It also installs a machine unattended from an answer file.
+
+Read [Getting started](getting-started.md) first if you do not yet have a booted live image. Terms
+this chapter does not define are in the [Glossary](../06-reference/glossary.md).
+
+The chapter follows the order in which you meet things:
+
+1. [Before you start](#before-you-start): what to decide, and what the installer needs.
+2. [Installing from the desktop](#installing-from-the-desktop): the window, page by page.
+3. [Running the installer](#running-the-installer) and [The pages](#the-pages): `kinstall`,
+   screen by screen.
+
+The sections after that are reference: the filesystem choices, encryption, the A/B root slots,
+answer files for unattended installs, the inspection modes, and every file the installer writes.
+How the installer works inside is in [kinstall](../04-programs/kinstall.md).
 
 ## Before you start
 
@@ -41,26 +50,29 @@ You need:
 - administrator rights: the live account is an administrator, and the window asks nothing more on
   the live medium; `kinstall` runs with `sudo`;
 - a target disk that is not the medium you booted from;
-- a disk large enough. The Welcome page reports the *install size*, how much the install copies:
-  the base the medium carries, the figure the copy's progress line counts to. A live session that
-  holds a container store adds it, and the page then gives the split, such as `6.5 GiB — 4.6 GiB
-  system and 1.9 GiB boxed-app store`; the system alone is copied when the store is left out. The
-  disk rule is figured on the *payload*, the live tree as walked, which counts every name of a
-  hard-linked file and so comes to more than the install size the page shows (the probe's
-  `need_bytes`, below, is the figure). A disk smaller than the payload plus 768 MiB plus 2 GiB is
-  refused, and the refusal gives both figures in whole MiB: the 768 MiB holds the boot partitions
-  and the copy's metadata, and the 2 GiB is what the system keeps free after the install, for the
-  filesystem's own reserve, its journal, the logs and the first logins. The default layout keeps two copies of the system, each
-  at least 8 GiB, half again the install, or 30% of the disk past the swap, whichever is largest,
-  beside the swap and a home of at least 4 GiB: about 24.5 GiB of disk with the default 4 GiB swap,
-  20.5 GiB with none. Native groups chosen on the Applications page, and every program installed
-  later, are written into the system slot and use its room to grow, so a machine meant to carry
-  much of the native catalogue wants a larger disk than the minimum. A disk that holds only one
-  copy is installed with one, and loses the ability to undo an update (see
-  [A/B root slots](#ab-root-slots)). The window's Disk page says which beside the disk, and
-  `kinstall --dump probe` prints the figures for this medium. On a disk that gets one copy, the
-  swap must fit beside the install too: a swap too large is refused before anything is written,
-  and the refusal names the largest size that fits (see [Swap](#swap));
+- a disk large enough. Two sizes matter:
+  - **The least the installer accepts** is the payload plus 768 MiB plus 2 GiB. The *payload* is
+    the live tree as the installer walks it. It counts every name of a hard-linked file, so it is
+    somewhat more than the *install size* the Welcome page shows, which is what the copy actually
+    writes. (A live session that holds a container store adds it to the install size, and the page
+    gives the split, such as `6.5 GiB — 4.6 GiB system and 1.9 GiB boxed-app store`; the system
+    alone is copied when the store is left out.) The 768 MiB
+    holds the boot partitions and the copy's metadata; the 2 GiB stays free after the install, for
+    the filesystem's reserve, its journal, the logs and the first logins. A smaller disk is
+    refused, and the refusal gives both figures in MiB.
+  - **The least for two copies of the system**, the default layout that lets an update be undone
+    (see [A/B root slots](#ab-root-slots)), is about 24.5 GiB with the default 4 GiB swap and
+    20.5 GiB with none. Each copy is at least 8 GiB, half again the install, or 30% of the disk
+    past the swap, whichever is largest, and a home of at least 4 GiB sits beside them. A disk
+    smaller than that is installed with one copy and cannot undo an update. The window's Disk page
+    says beside each disk which it gets, and `kinstall --dump probe` prints both figures for the
+    medium in hand (with `--json`, as `need_bytes` and `ab_need_bytes`).
+
+  Native groups chosen on the Applications page, and every program installed later, are written
+  into the system copy and use its room to grow, so a machine meant to carry much of the native
+  catalogue wants a larger disk than the minimum. On a disk that gets one copy the swap must fit
+  beside the install too: a swap too large is refused before anything is written, and the refusal
+  names the largest size that fits (see [Swap](#swap));
 - Secure Boot off in the firmware. With it on, the firmware refuses the medium itself, with a
   message such as `Access Denied`, `Secure Boot Violation` or `Invalid signature`, and nothing of
   KDOS appears (see [Known gaps](../06-reference/known-gaps.md#secure-boot-is-not-supported));
@@ -76,55 +88,193 @@ VirtualBox's type, graphics controller and disk controller included.
 
 The base, with the core KDE applications and Firefox ESR, is always copied. Everything else is
 optional, chosen as groups on the Applications page (see [8. Applications](#8-applications)):
-native groups are downloaded prebuilt from the release's binary host into the new system while it
-installs, or, on a medium that names no binary host or with no network, only recorded for
-`sudo kdos update install --pending` (`su -c 'kdos update install --pending'` from an account that
-is not an administrator) to install once a binary host answers, and the catalogue's boxed
-groups are recorded on the new disk for your first login to build.
+
+- **Native groups** are downloaded prebuilt from the release's *binary host* (the server that holds
+  the release's packages, ready-built) into the new system while it installs. On a medium that
+  names no binary host, or with no network, they are only recorded, and
+  `sudo kdos update install --pending` installs them once a binary host answers
+  (`su -c 'kdos update install --pending'` from an account that is not an administrator).
+- **Boxed groups**, from the application catalogue, are recorded on the new disk and built after
+  the first login.
 
 ## Installing from the desktop
 
-**Install KDOS** is on the live desktop as an icon, on the Welcome tour's live page and in Kickoff
-under System. It is a Kirigami window and a front end only: it asks `kinstall` what this machine
-holds (`kinstall --dump probe|look|apps|plan --json`), and when you confirm it runs
-`pkexec /usr/bin/kinstall --config - --unattended --events json`, writing your answers, passwords
-among them, to the installer's standard input and reading its progress back one event at a time.
-So the window and `kinstall` cannot disagree about what an install does, and the Summary page shows
-`kinstall`'s own plan for your answers. On the live medium a polkit rule lets the live session at
-the machine start the installer and Partition Manager without a password; the rule is written onto
-the medium's overlay at every live boot and never copied to an installed system.
+**Install KDOS** is on the live desktop as an icon, on the Welcome tour's live page, and in the
+application menu (Kickoff) under System. On the live medium it starts, and can open Partition
+Manager, without asking for a password: a permission rule for the live session allows it. That
+rule is written onto the live medium at every boot and is never copied to an installed system.
 
-The pages, in order, listed down the window's side; a page already answered can be returned to by
-clicking it:
+The window is a front end only. It asks `kinstall` what this machine holds, and when you confirm it
+runs `kinstall` as root, handing it your answers (passwords among them) on its standard input and
+reading its progress back. The window and `kinstall` therefore cannot disagree about what an
+install does, and the Summary page shows `kinstall`'s own plan for your answers. The exact commands
+are in [kinstall](../04-programs/kinstall.md).
 
-| Page | Asks |
-|---|---|
-| Welcome | Which release goes on the disk, `This installs KDOS 0.2.`, in the form `kdos version` and the splash give. The time zone, from tzdata's list of zones with UTC first; type part of a name to narrow it (a single match is chosen) and the local time there is shown. A filter that matches nothing keeps the chosen zone, shown as `<zone> (no zone matches the filter)`. Beside it, what the installer measured about this machine: processor, memory, firmware, how many of the disks it found can take the install, and the install size. With Secure Boot on, which reaches the installer only past a boot manager that skips the firmware's verification, the firmware line ends `, Secure Boot on`, and a warning says the installed computer will not start until Secure Boot is turned off in the firmware setup. **Next** waits until a disk can take the install: when none can, as on a laptop whose only disk in sight is the stick you started from, the page says why, such as `No disk here can take the install: /dev/sda is the medium this runs from.` |
-| Keyboard | The keyboard layout, found with a search field by its English name (a search that matches none says *No layout matches*, and `Alt` with a letter types nothing there), and its variant, in a form of one fixed width that does not move as the layout changes. The console keymap nearest it is chosen for the text consoles. The choice also switches the live session to that layout at once, with US kept second (System Settings > Keyboard lists it first), so the name and the passwords you type on the later pages hold the same characters the same keys type at the installed machine's login screen; a **Test** field under the form, *Type here to try the layout*, is for trying the keys and keeps nothing. `Tab` into the list frames its current row in the focus colour, and the arrow keys choose as they move |
-| Disk | The disk. Each row names the disk's model, size and device, and under it what the disk holds (`Holds:` and its partitions by type, label and size; for a disk with no partitions what is written on the whole of it, such as `LVM physical volume (volume group kdos)`; for a written KDOS or other ISO stick the image it holds, such as `ISO 9660 image “KDOS_0_2” on the whole disk, 1.7 GiB`, while a stick repartitioned since it was written lists its partitions; on a Ventoy stick its small boot partition as `Ventoy's boot partition 32.0 MiB`, as in `Holds: exfat “Ventoy” 8.0 GiB, Ventoy's boot partition 32.0 MiB`; or `Empty`), so two disks of one size can be told apart. `Tab` reaches the rows, the focused row framed in the focus colour round both its lines, and `Space` chooses one; choosing a disk with no partitions turns the layout to **Erase the disk and install KDOS**. When only one disk can take the install it is chosen on arrival. A partition that is an LVM physical volume is named by its group, `LVM physical volume (volume group kdos)`, as a whole disk is. Erasing a disk that holds partitions adds a warning naming each one by type, label and size (`Erasing this disk destroys: ntfs “Windows” 18.0 GiB, ext4 “linuxhome” 11.0 GiB.`), and erasing a disk that is an LVM physical volume a warning that its group's volumes are destroyed. A SATA disk's model is udev's full name, which the kernel's own model cuts at 16 characters. A disk that is the boot medium, a copy of it, read-only or too small cannot be chosen and says why on its row; a disk too small gives its size and the least the install needs, and a second copy of the medium you started from, such as the same image written to another disk, is refused because the two cannot be told apart: its row says `holds a copy of the medium this runs from`, even on a disk also too small for the install. **Look Again** looks for disks again after you attach one; on the live medium it looks as root, which also activates the LVM volume groups of a disk attached after the boot, as the first look does. Then the layout: **Erase the disk and install KDOS**, with **Two system slots** ticked and a line saying this disk holds two, or a warning that it gets one and an update cannot be undone, and that the box left ticked still puts the system on an LVM volume group, so a second slot can be added later; **Use partitions that already exist**, where you choose the EFI system partition (a disk's only one is chosen for you when it is typed as an EFI system partition; a lone FAT partition that is not, which may hold data, waits for you to choose it), whether to format it, and the root, which is formatted, each partition listed by device, size, type and label; a disk with no EFI system partition says `This disk has no EFI system partition: make one with Partition Manager, or erase the disk.` and its list is disabled, and a disk with nothing a root can go on says so (or, for LVM volumes that are not active, that Look Again activates them); or **Partition Manager…**, which opens Partition Manager. When it closes after running, the disks are looked at again, and the page turns to the existing partitions if the chosen disk then holds partitions, and keeps erasing it if it holds none; if Partition Manager cannot be started, the page says so and the layout is left as it was. Last the filesystem (ext4, btrfs, xfs or f2fs) and the swap: none, a file or a partition, and its size; the existing-partitions layout offers none or a file, and a disk that gets two system slots none or a volume, since both slots share one swap volume. A swap too large to fit beside the install on a disk that gets one system is refused under the size, with the largest that fits, and **Next** waits until it is changed; after each change of the swap, Next waits the moment the check takes |
-| Encryption | Whether to encrypt, and the passphrase twice, with a strength hint on one line. The page says the boot prompt types with the console keymap nearest the Keyboard page's layout (see [Encrypting the root](#encrypting-the-root)). `Tab` from the passphrase goes to the second field; `Shift+Tab` from the second field reaches the eye button that shows the passphrase, and `Space` there shows or hides it. On an erased disk everything KDOS writes is inside the container; on partitions you made, the root is |
-| Account | Either your full name, user name and password (twice, with a strength hint; `Tab` and `Shift+Tab` move between the two fields and the first one's eye button as on the Encryption page), whether you are an administrator, and, on an encrypted machine, whether to log in automatically after the disk passphrase; or **let the first person to start it set it up**, which makes no account (see [Preparing a machine for someone else](#preparing-a-machine-for-someone-else)). Then the computer's name, and whether root is locked or has a password of its own, with the same strength hint. The user name is lowercase letters, digits, `-` and `_`, and starts with a letter or `_`; the computer's name is letters a–z (no accented letters such as `ü`), digits and dashes, and does not start or end with a dash, and an empty one is asked for with "Give the computer a name." A user name the system already uses, such as `root`, is refused here |
-| Look | The accent, each a card drawn in its own colours, and the desk, each shown by a small drawing of its screen and named with a line saying how it lays out the panels. The accent cards are one radio group: `Tab` lands on the chosen card, the arrow keys move between the cards and `Space` or `Enter` chooses one; `Tab` reaches every desk row and `Space` chooses one. The focused card or row is framed in the focus colour apart from the chosen one's highlight |
-| Applications | Two lists of groups (see [8. Applications](#8-applications)): **KDOS applications**, the native groups, each with how many ports it installs, downloaded prebuilt into the new system during the install, or, when the medium names no binary host or there is no network, only recorded, which the line above the list says (with no network, "No network was found", and that they install after the first boot once there is a network) with the command on a line of its own, to install once a binary host answers: `sudo kdos update install --pending` for an administrator or an OEM install, `su -c 'kdos update install --pending'` otherwise; and **Boxed applications**, the catalogue's groups, recorded for the first login. `Tab` reaches every group of both lists, the focused row framed in the focus colour and scrolled into view, and `Space` ticks or unticks it. Then whether to keep the live session's box images |
-| Summary | Everything above as the installer plans to carry it out, the disk named by model, size and device, with what is erased in the warning colour (on the erase plan, `Everything on <model>, <size> (<device>) is erased when the install starts:` and the disk's partitions by type, label and size; on the existing-partitions plan, the root and, when it is to be formatted, the EFI system partition, each by device, type, label and size, as the partitions formatted while the others are kept), the swap with the kind the plan makes (`4096 MiB, a file in the root`, `a partition` or `a volume in the group`), the native groups by their titles ("downloaded during the install" when the medium names a binary host and there is a network, "recorded; installed after the first boot once there is a network" when it names one and there is none, and otherwise "recorded; this installs it once a binary host answers:" with the command on a line of its own, `sudo kdos update install --pending` for an administrator or an OEM install, `su -c 'kdos update install --pending'` otherwise), the steps that will run (the Packs step's line says whether the native groups are downloaded and installed or recorded, and on a medium with no binary host that the first login says how to install what was recorded), a warning when the disk gets one system slot, a warning when one system will have less than 4 GiB free after the install, and the button that starts the install; its confirmation names the disk by model, size and device and what is on it, or the partitions it formats, as the banner does. Answers the installer would refuse are refused here with the reason: among them a reused root too small for the install, a swap that does not fit beside a one-slot install, and a volume group named `kdos` already on another disk, active or not, which on the live medium the Summary sees by asking as root |
+The pages are listed down the window's side, in order. Click a page you have already answered to
+go back to it.
 
-Alt+Left and Alt+Right move back and on, as **Back** and **Next** do; neither starts the install,
-which only the **Install…** button and its confirmation do; the confirmation opens with **Cancel** focused, so `Space` or `Escape` closes it and **Install** is one deliberate `Tab` away. **Quit** closes the window; once any page past Welcome has been reached, the answers given would be lost, so it asks first (*Leave the installer?*), Back on Welcome included, opening on **Keep Going**, so `Space` or `Escape` keeps the window and **Quit** is one deliberate `Tab` away. Quit has no `Alt+Q`, which would fire from inside a text field. While a page is incomplete the line beside Quit says why; a screen reader announces it once it has stayed the same for a moment, you have paused typing in the field you are in, and no disk scan is running, never the same reason twice in a row on one page and never two within a second and a half of each other, and reads it as the description of **Quit** and of the disabled **Next**. The install
-page shows each step and its progress, the copy as `364 MiB of 4.1 GiB, 25 MiB/s, about 0:03:15
-left` (`estimating time left` for its first seconds), under a bar over the whole install in which each step counts for the time it takes and the
-copies move with their time left; the warnings are listed as they arrive, as the last page lists
-them. The last page says how it ended, lists the warnings one bullet each, a repeated one once,
-each starting with a capital and with the commands in them set as code, and offers to restart. On an encrypted machine with automatic
-login it says the session starts after the disk passphrase, locked behind your password when you
-chose *Start the session locked*. When the install failed it shows `kinstall`'s reason and the end
-of the log when `kinstall` sent one. Whenever `kinstall` ran, **Open the Log** opens
-`/var/log/kinstall.log` in the text editor, with no application to choose (the live account, an
-administrator, may read it). Cancelling the permission prompt ends with "Permission to install
-was not given." and no log, because nothing ran. Closing the window while the install waits for
-permission cancels it; once the install has started, the window cannot be closed until the install
-ends, and closing it says so, with the log's path. Only one installer window opens: starting it again brings the open one forward. Everything
-the window does not ask for takes `kinstall`'s default, and the services of [Services](#services)
-stay at their defaults. Use `kinstall` for any other choice.
+Every page works from the keyboard alone: `Tab` and `Shift+Tab` move between controls, `Space`
+chooses a row or ticks a box, and the arrow keys move between the accent cards on the Look page.
+The focused row or card is framed in the focus colour. Each page's keys are in
+[kinstall](../04-programs/kinstall.md#the-graphical-installer).
+
+**Welcome**
+
+- Which release goes on the disk, such as `This installs KDOS 0.2.`, in the form `kdos version`
+  and the boot splash use.
+- The time zone, from tzdata's list with UTC first. Type part of a name to narrow the list; a
+  single match is chosen, and the local time there is shown. A filter that matches nothing keeps
+  the zone already chosen, shown as `<zone> (no zone matches the filter)`.
+- What the installer measured about this machine: processor, memory, firmware, how many of the
+  disks it found can take the install, and the install size.
+- With Secure Boot on (which reaches the installer only through a boot manager that skips the
+  firmware's check), the firmware line ends `, Secure Boot on`, and a warning says the installed
+  computer will not start until Secure Boot is turned off in the firmware setup.
+- **Next** waits until some disk can take the install. When none can, as on a laptop whose only
+  disk in sight is the stick you started from, the page says why, such as
+  `No disk here can take the install: /dev/sda is the medium this runs from.`
+
+**Keyboard**
+
+- The keyboard layout, found with a search field by its English name, and its variant. A search
+  that matches nothing says *No layout matches*.
+- The console keymap nearest the layout is chosen for the text consoles.
+- The choice switches the live session to that layout at once, with US kept second. So the names
+  and passwords you type on the later pages hold the same characters the same keys will type at
+  the installed machine's login screen. The **Test** field, *Type here to try the layout*, is for
+  trying the keys and keeps nothing.
+
+**Disk**
+
+- Every disk, by model, size and device, and under it what the disk holds, so two disks of one
+  size can be told apart: its partitions by type, label and size; what covers the whole disk, such
+  as `LVM physical volume (volume group kdos)` (a partition that is an LVM physical volume is
+  named by its group the same way) or, on a written KDOS stick,
+  `ISO 9660 image “KDOS_0_2” on the whole disk, 1.7 GiB`; a Ventoy stick's small boot partition,
+  as in `Holds: exfat “Ventoy” 8.0 GiB, Ventoy's boot partition 32.0 MiB`; or `Empty`.
+- A disk that cannot be chosen says why on its row: it is the medium you started from, it holds a
+  copy of that medium (`holds a copy of the medium this runs from`: the two cannot be told apart),
+  it is read-only, or it is too small (its size and the least the install needs).
+- When only one disk can take the install it is chosen for you. **Look Again** looks for disks
+  again after you attach one. On the live medium it looks as root, which also activates the LVM
+  volume groups of a disk attached after the boot.
+- Then the layout, one of three:
+  - **Erase the disk and install KDOS**, with **Two system slots** ticked. A line says whether this
+    disk holds two; when it holds only one, a warning says an update cannot be undone. Left ticked,
+    the box still puts the system on an LVM volume group, so a second slot can be added later.
+    Erasing a disk that holds partitions adds a warning naming each one
+    (`Erasing this disk destroys: ntfs “Windows” 18.0 GiB, ext4 “linuxhome” 11.0 GiB.`), and
+    erasing a disk that is itself an LVM physical volume warns that its volume group's volumes
+    are destroyed.
+    Choosing a disk with no partitions selects this layout.
+  - **Use partitions that already exist**: choose the EFI system partition, whether to format it,
+    and the root, which is always formatted. A disk's only EFI system partition is chosen for you;
+    a lone FAT partition that is not typed as one, which may hold data, waits for you to choose it.
+    A disk with no EFI system partition says
+    `This disk has no EFI system partition: make one with Partition Manager, or erase the disk.`
+    and its list is disabled. A disk with nothing a root can go on says so; when its LVM volumes
+    are not active yet, it says that Look Again activates them.
+  - **Partition Manager…** opens KDE Partition Manager. When it closes, the disks are looked at
+    again, and the page turns to the existing partitions if the chosen disk now holds some, or
+  stays on erasing it if it still holds none. If Partition Manager cannot be started, the page says
+  so and the layout is left as it was.
+- Last, the root filesystem (ext4, btrfs, xfs or f2fs) and the swap: none, a file or a partition,
+  and its size. The existing-partitions layout offers none or a file; two system slots offer none
+  or a volume, since both slots share one swap volume. A swap too large for a one-slot disk is
+  refused under the size field, with the largest size that fits. After each change to the swap,
+  **Next** waits for the moment the check takes.
+
+**Encryption**
+
+- Whether to encrypt, and the passphrase twice, with a strength hint. The eye button beside the
+  first field shows or hides it.
+- The page says that the passphrase prompt at boot types with the console keymap nearest the
+  Keyboard page's layout (see [Encrypting the root](#encrypting-the-root)).
+- On an erased disk everything KDOS writes is inside the encrypted container; on partitions you
+  made, the root is.
+
+**Account**
+
+- Either your full name, user name and password (twice, with a strength hint), whether you are an
+  administrator, and, on an encrypted machine, whether to log in automatically after the disk
+  passphrase; or **Let the first person to start it set it up (OEM)**, which makes no account (see
+  [Preparing a machine for someone else](#preparing-a-machine-for-someone-else)).
+- The computer's name, and whether root is locked or has a password of its own.
+- The user name is lowercase letters, digits, `-` and `_`, and starts with a letter or `_`. A name
+  the system already uses, such as `root`, is refused. The computer's name is letters a–z (no
+  accented letters such as `ü`), digits and dashes, and does not start or end with a dash; left
+  empty, the page asks "Give the computer a name." A root password gets the same strength hint as
+  yours.
+
+**Look**
+
+- The accent, each a card drawn in its own colours, and the desk, each shown by a small drawing of
+  its screen with a line saying how it lays out the panels.
+
+**Applications**
+
+- **KDOS applications**, the native groups, each with how many ports it installs. They are
+  downloaded into the new system during the install. When the medium names no binary host, or
+  there is no network ("No network was found"), the line above the list says they are only
+  recorded, and gives the command that installs them later: `sudo kdos update install --pending`
+  for an administrator or an OEM install, `su -c 'kdos update install --pending'` otherwise.
+- **Boxed applications**, the catalogue's groups, recorded for after the first login.
+- Whether to keep the live session's box images.
+
+See [8. Applications](#8-applications) for both lists.
+
+**Summary**
+
+- Everything above as the installer plans to carry it out. The disk is named by model, size and
+  device, and what will be erased is in the warning colour: on the erase plan,
+  `Everything on <model>, <size> (<device>) is erased when the install starts:` and the disk's
+  partitions; on the existing-partitions plan, the root and, when it is to be formatted, the EFI
+  system partition.
+- The swap and its kind (`4096 MiB, a file in the root`, `a partition` or `a volume in the group`).
+- The native groups by title, each with how it arrives: "downloaded during the install",
+  "recorded; installed after the first boot once there is a network", or, on a medium with no
+  binary host, "recorded; this installs it once a binary host answers:" and the command.
+- The steps that will run.
+- A warning when the disk gets one system slot, and one when the system will have less than
+  4 GiB free after the install.
+- The **Install…** button. Its confirmation names the disk and what is on it, or the partitions it
+  formats.
+
+Answers the installer would refuse are refused on the Summary with the reason: among them a reused
+root too small for the install, a swap that does not fit beside a one-slot install, and a volume
+group named `kdos` already on another disk.
+
+Moving through the window:
+
+- `Alt+Left` and `Alt+Right` move back and on, as **Back** and **Next** do. Neither starts the
+  install; only **Install…** and its confirmation do. The confirmation opens with **Cancel**
+  focused, so `Space` or `Escape` closes it and **Install** is one deliberate `Tab` away.
+- **Quit** closes the window. Once you have gone past Welcome it asks first (*Leave the
+  installer?*), with **Keep Going** focused. Quit has no `Alt+Q` shortcut, because one would fire
+  from inside a text field.
+- While a page is incomplete, the line beside **Quit** says why. A screen reader reads that
+  reason as the description of **Quit** and of the disabled **Next**, once you pause typing.
+
+While the install runs, the install page shows each step and its progress, the copy as
+`364 MiB of 4.1 GiB, 25 MiB/s, about 0:03:15 left` (`estimating time left` for its first
+seconds), under one bar for the whole install. Warnings are listed as they arrive.
+
+The last page says how the install ended, lists the warnings, and offers to restart:
+
+- On an encrypted machine with automatic login it says the session starts after the disk
+  passphrase, locked behind your password if you chose *Start the session locked*.
+- When the install failed it shows `kinstall`'s reason and the end of the log.
+- **Open the Log** opens `/var/log/kinstall.log` in the text editor.
+- Cancelling the permission prompt ends with "Permission to install was not given." and no log,
+  because nothing ran.
+
+Closing the window while the install still waits for permission asks first, then cancels the
+install; nothing has been written. Once the install has started, the window cannot be closed until
+it ends; trying says so, and gives the log's path. Only one installer window opens at a time: starting it again brings the open
+one forward.
+
+Everything the window does not ask for takes `kinstall`'s default, and the services of
+[Services](#services) stay at their defaults. Use `kinstall` for any other choice.
 
 ## Running the installer
 
@@ -199,6 +349,7 @@ page-forward keystroke nor a doubled `Enter` can erase a disk.
 | `--dump apps` | Print the application groups, ticked as the answers have them, and exit |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
 | `--json` | Print `--dump` output as JSON |
+| `--payload-kb N`, `--appbox-kb N` | With `--dump` only: take `N` KiB as the size of the tree an install copies, and of the box store within it, instead of measuring. The desktop window passes the figures it has already measured |
 | `--theme NAME` | Draw the installer in this accent and preselect it for the installed system: `phosphor`, `amber`, `ice`, `bone`, `norton`, `borland`, `perfect` or `paper` |
 | `--no-mouse` | Keyboard only |
 | `--ascii` | Draw boxes with `-`, `\|` and `+`, for terminals that cannot show line-drawing characters |
@@ -236,16 +387,22 @@ what it costs:
 | mkfs.ext4 and mkfs.vfat present | mkfs.ext4 or mkfs.vfat missing — the target cannot be formatted |
 | Limine payload present | no Limine payload (BOOTX64.EFI, limine-bios.sys) in /usr/share/limine — the disk would not start |
 
-The first two stop you on this page. The Summary checks every line again: while any fails it shows
-that line in red above `BEGIN INSTALL`, the button cannot be pressed, and the bottom line reads
-"fix the marked Welcome line first", which is also what **Next** says there (`REHEARSE INSTALL`,
-which writes nothing, still runs). The disk
-line counts only disks the installer can write, so a machine whose only disks are read-only stops
-here; the number of disks shown above it counts every disk found, read-only ones included. The
-install's first step checks `mount`, `umount`, `mkfs.vfat`, `rsync`, the chosen filesystem's
-`mkfs` and the Limine payload (`BOOTX64.EFI` and `limine-bios.sys` in `/usr/share/limine`) again, and refuses before anything is
-written, so an unattended or graphical install, which has no Welcome page, stops there too; on a
-machine that booted in legacy BIOS mode it also checks for the `limine` program.
+**Next** on this page refuses when the installer is not running as root (`must run as root — try:
+sudo kinstall`) or when it found no disk at all. The disk line counts only disks the installer can
+write, while the disk count above it counts every disk found, read-only ones included; a machine
+whose only disks are read-only shows the failing disk line here and is stopped on the Disk page,
+which refuses a read-only disk.
+
+The Summary checks every line again. While any fails, it shows that line in red above
+`BEGIN INSTALL`, the button cannot be pressed, and the bottom line reads "fix the marked Welcome
+line first", which is also what **Next** says there. A `--dry-run` rehearsal, which writes
+nothing, still runs.
+
+The install's first step checks `mount`, `umount`, `mkfs.vfat`, `rsync`, the chosen filesystem's
+`mkfs` and the Limine payload (`BOOTX64.EFI` and `limine-bios.sys` in `/usr/share/limine`) again,
+and refuses before anything is written, so an unattended or graphical install, which has no
+Welcome page, stops there too. On a machine that booted in legacy BIOS mode it also checks for the
+`limine` program.
 
 The disk count leaves out loop, RAM, optical, zram, device-mapper, software RAID, floppy and network
 block devices.
@@ -308,14 +465,11 @@ A zone with no country, such as `UTC`, writes nothing.
 Which disk, and nothing else. Each row shows the device, its size, its connection type and its
 model. The first disk that is neither the boot medium, a copy of it, nor read-only is selected
 when you arrive.
-Below the list, the disk's current partitions are drawn as a proportional bar and listed with their
-size, type, label and mount point, so you can see what is about to go. Each segment of the bar
-carries the number its partition's name ends in, as listed below it; a segment narrower than its
-number carries none. The ESP's segment is drawn in the warning colour and the others alternate
-between two fills, so no two neighbouring partitions share one and each one's end shows, the
-1-cell BIOS boot partition's too. A partition that ends within half a cell of the disk's end
-reaches the end of the bar, so only free space of half a cell or more shows as shade. Under that
-are the disk's capacity and what this install needs.
+
+Below the list, the disk's current partitions are drawn as a bar in proportion to their sizes and
+listed with their size, type, label and mount point, so you can see what is about to go. Each
+segment of the bar carries the number of its partition; the ESP is drawn in the warning colour,
+and free space shows as shade. Under that are the disk's capacity and what this install needs.
 
 The medium you booted from is marked `[boot medium]` and refused, because installing onto it would
 pull the running system out from under the installer. Another disk holding a copy of that medium is
@@ -342,16 +496,11 @@ it before writing anything.
 #### The erase plan
 
 On the erase plan the page offers swap, the two slots and encryption, and draws what will be
-written: the partitions and volumes by name and size, as a bar and as a list. The ESP is always
-partition 1, the BIOS boot partition 2, a swap partition 3 when there is one, and the rest the last.
-The bar draws them in that order, numbered as the Disk page's bar is: the ESP in the warning
-colour, the partitions between it and the last in alternating fills, with the 1 MiB BIOS boot
-partition one cell wide, and the last partition in the accent colour. With two slots the last
-partition splits into slot A in the accent colour, slot B shaded, the swap volume and the shared
-home, in the proportions the list gives them. Whatever stands beside the accent, on either
-side, takes the one of the two fills that differs more from the accent in the chosen colour
-scheme, so the accent's edges show in every scheme. Each row of the list is drawn in the colour of its
-part of the bar; the LVM partition's row, which spans several parts, is in the label colour.
+written: the partitions and volumes by name and size, as a bar and as a list in matching colours.
+The ESP is always partition 1, the BIOS boot partition 2, a swap partition 3 when there is one, and
+the rest the last. The last partition is drawn in the accent colour; with two slots it splits into
+slot A in the accent colour, slot B shaded, the swap volume and the shared home.
+
 The BIOS boot partition holds no filesystem: it is the raw space Limine's legacy-BIOS stage is
 written into, and it is what lets the disk start on both firmwares.
 
@@ -361,20 +510,23 @@ Swap is a file on the root filesystem, a partition of its own, or none. The size
 4096 MiB, and the page shows how much RAM the machine has beside it. With the two slots, the swap
 is a volume of its own that both slots use, whichever of file or partition you picked.
 
-Beside one root the swap takes room the install needs, so on the erase plan without two slots the
+Beside one root the swap takes room the install needs. On the erase plan without two slots the
 disk must hold the payload, 768 MiB, the 2 GiB the system keeps free, the swap, and 32 MiB more on
-LVM or with encryption. A swap that does not fit is refused before anything is written, with the
-largest size that does, rounded down to a multiple of 256 MiB, which still leaves the system
-2 GiB free: `a 4096 MiB swap does not fit beside the install on /dev/sda: make it at most 2048 MiB,
-or none` (for example, a 10 GiB disk and a 5,347,738 KiB payload, with LVM; the largest size moves
-with the payload of the medium). With less than 256 MiB of room, the smallest size the graphical
-installer's field takes, it reads `…: choose no swap`, as it does on an 8 GiB disk with the same
-payload. When one system will have
-less than 4 GiB free after the install and its swap file, the Summary warns `The system will have
-<N> free after the install: too little for application groups or boxed apps`; the install still
-goes ahead. The swap file is made
-before `fstab` names it; when it cannot be made whole the partial file is deleted, the install goes
-on with a warning that the machine has no swap, and `fstab` has no swap line.
+LVM or with encryption.
+
+- A swap that does not fit is refused before anything is written, with the largest size that
+  does, rounded down to a multiple of 256 MiB:
+  `a 4096 MiB swap does not fit beside the install on /dev/sda: make it at most 2048 MiB, or none`.
+  (That example is a 10 GiB disk on LVM with a payload of 5,347,738 KiB; the largest size moves
+  with the payload of the medium.)
+- With less than 256 MiB of room, the smallest size the graphical installer's field takes, the
+  message ends `…: choose no swap` instead, as it does on an 8 GiB disk with the same payload.
+- When the system will have less than 4 GiB free after the install and its swap file, the Summary
+  warns `The system will have <N> free after the install: too little for application groups or
+  boxed apps`. The install still goes ahead.
+- The swap file is made before `fstab` names it. When it cannot be made whole, the partial file is
+  deleted, the install goes on with a warning that the machine has no swap, and `fstab` has no
+  swap line.
 
 #### LVM
 
@@ -389,32 +541,40 @@ single physical volume of a volume group named `kdos` and lays it out for A/B up
 | `kdos/home` | Everything left: `/home` for both slots, with the pack store beside the homes |
 
 Each slot is half as large again as the install or 30% of the disk the swap leaves, whichever is
-larger, rounded up to a whole GiB and never under 8 GiB, so a release that grows still fits. The
-programs you install go into the slot as well, with their downloaded packages kept beside it for
-the next update's deltas, and the slot is not sized for every native group at once. A 30 GiB disk
-gets two 9 GiB slots, and the fresh system leaves about 3.7 GiB free in the running one.
-Prebuilt, the 22 native groups, measured over the release's binary host, are from 4 MiB to
-2.3 GiB to download and from 12 MiB to 3.3 GiB unpacked as packaged, 6.6 GiB and 17.8 GiB all
-together. With its downloads kept beside it, `games` takes 5.4 GiB of the slot and `science`
-4.3 GiB, so on that disk neither fits beside the system; every other group takes 2.6 GiB or
-less, and they fit one or a few at a time. With the default 4 GiB swap, a 40 GiB disk gets two
-11 GiB slots and a 13.5 GiB home, and a 256 GiB disk two 76 GiB slots and a 99 GiB home. On a disk
-where two slots, the swap and a 4 GiB home (plus the live container store, when it is copied) do
-not fit, `root_a` takes the whole group with the home on it, there is no second slot, and the page
-and the Summary say so in a warning. See
-[A/B root slots](#ab-root-slots) for what the layout does.
+larger, rounded up to a whole GiB and never under 8 GiB, so a release that grows still fits. With
+the default 4 GiB swap:
+
+| Disk | Each slot | Home |
+|---|---|---|
+| 40 GiB | 11 GiB | 13.5 GiB |
+| 256 GiB | 76 GiB | 99 GiB |
+
+The programs you install go into the slot as well, with their downloaded packages kept beside it
+for the next update's deltas, so the slot is not sized for every native group at once. A 30 GiB
+disk gets two 9 GiB slots, and the fresh system leaves about 3.7 GiB free in the running one.
+Prebuilt, the 22 native groups are from 4 MiB to 2.3 GiB to download and from 12 MiB to 3.3 GiB
+unpacked, 6.6 GiB and 17.8 GiB all together. With its downloads kept beside it, `games` takes
+5.4 GiB of the slot and `science` 4.3 GiB, so on that 30 GiB disk neither fits beside the system;
+every other group takes 2.6 GiB or less, and they fit one or a few at a time.
+
+On a disk where two slots, the swap and a 4 GiB home (plus the live container store, when it is
+copied) do not fit, `root_a` takes the whole group with the home on it, there is no second slot,
+and the page and the Summary say so in a warning. See [A/B root slots](#ab-root-slots) for what
+the layout does.
 
 With encryption on as well, the volume group sits inside the encrypted container, so one passphrase
-opens both slots, the home and the swap. The page refuses LVM on an image without the `lvm` tool,
-and refuses when a volume group named `kdos` already has any part of itself on another disk,
-because creating the new group would then fail after this disk had been erased: `a volume group
-named kdos is already on another disk — rename it with vgrename, or untick Two system slots`. The
-window's Summary refuses it too, before the install starts. Rename the old group with `vgrename` or
-untick the slots. When an install on the erase plan finishes, the new disk's group is deactivated
-and its encrypted container closed, so the disk can be unplugged or looked at again. Unticked, the
-erase plan makes one plain root partition. How the installed machine finds a root on a logical
-volume at boot is in [Activating volume
-groups](../03-architecture/boot-and-init.md#activating-volume-groups).
+opens both slots, the home and the swap.
+
+The page refuses LVM on an image without the `lvm` tool. It also refuses when a volume group named
+`kdos` already has any part of itself on another disk, because creating the new group would then
+fail after this disk had been erased: `a volume group named kdos is already on another disk —
+rename it with vgrename, or untick Two system slots`. The window's Summary refuses it too. Rename
+the old group with `vgrename`, or untick the slots.
+
+When an install on the erase plan finishes, the new disk's group is deactivated and its encrypted
+container closed, so the disk can be unplugged or looked at again. Unticked, the erase plan makes
+one plain root partition. How the installed machine finds a root on a logical volume at boot is in
+[Activating volume groups](../03-architecture/boot-and-init.md#activating-volume-groups).
 
 #### Encryption
 
@@ -683,37 +843,45 @@ disk. Building needs the container engine and a network on the installed machine
 installer's own `kdos-appbox` would write into the live session's pack store and container
 storage, which end with the live medium.
 
-Your first desktop login shows a notification offering to build the recorded groups;
-`kdos app install --pending` builds them from a terminal. The offer is made once per user, marked
-by `~/.config/kdos/apps-offered`; delete that file and the offer returns at the next login.
-Building takes minutes per application, which is why this waits for you rather than starting a
-build unannounced at first boot. An exported set (a `.ktar` file) is imported on the installed
-machine with `kdos-appbox import`; see [Applications](applications.md#carrying-a-set-to-another-machine).
+After your first desktop login a notification, *Software chosen during install is not installed
+yet*, says how many selections are waiting. Discover lists them under **Selected during install**
+and installs them from there; `kdos app install --pending` builds them from a terminal. The
+notification stays until you dismiss it, is not repeated while the waiting set stays the same, and
+goes once nothing is left waiting. Building takes minutes per application, which is why this waits
+for you rather than starting a build unannounced at first boot. An exported set (a `.ktar` file)
+is imported on the installed machine with `kdos-appbox import`; see
+[Applications](applications.md#carrying-a-set-to-another-machine).
 
 On a medium with no groups file and no catalogue the page says so and there is nothing to choose;
 install applications later from Discover.
 
 ### 9. Summary
 
-Your answers on one screen: keymap, time zone, hostname, the user or the OEM choice, the login, root
-account, accent, desk, whether the alien app library is copied, the native groups, the boxed
-application groups and their route, the enabled services, the target disk, the plan, the root and
-ESP on the reuse plan, the slot layout when there is one (`slots A and B of N each, /home shared`,
-or `one slot` in the warning colour), which firmwares the disk will start on (`UEFI and legacy
-BIOS`, or `UEFI only` for a reused GPT disk with no BIOS boot partition), and swap (on the
-two-slot layout a `swap volume` row, `shared by both slots`, as the Layout page calls it), and,
-when one system will have less than 4 GiB free after the install, a `root space` row in the warning
-colour saying so. Encryption is
-part of the LVM line when there is one; otherwise, whenever encryption is on, on either plan, an
-`encryption` line reads `root inside LUKS2`. The target disk is named by model, size and device.
+Your answers on one screen, before anything is written:
+
+- keymap, time zone, hostname, the user or the OEM choice, the login and the root account;
+- accent, desk, whether the alien app library is copied, the native groups, the boxed application
+  groups and how they arrive, and the enabled services;
+- the target disk, named by model, size and device, the plan, and on the reuse plan the root and
+  the ESP;
+- the slot layout (`slots A and B of N each, /home shared`, or `one slot` in the warning colour);
+- which firmwares the disk will start on: `UEFI and legacy BIOS`, or `UEFI only` for a reused GPT
+  disk with no BIOS boot partition;
+- the swap (on the two-slot layout a `swap volume` row, `shared by both slots`);
+- encryption, as part of the LVM line when there is one, and otherwise as an `encryption` line
+  reading `root inside LUKS2`;
+- a `root space` row in the warning colour when the system will have less than 4 GiB free after
+  the install.
+
 The destructive parts are in the error colour, and a rule across the page reads `EVERYTHING ABOVE
 THIS LINE IS STILL REVERSIBLE`. Under it, on the erase plan, the page names what the install
-destroys: each partition by type, label and size (`ntfs “Windows” 18G, ext4 “linuxhome” 11G`), an
-LVM physical volume by its group. Two buttons sit under it:
+destroys: each partition by type, label and size (`ntfs “Windows” 18G, ext4 “linuxhome” 11G`), and
+an LVM physical volume by its group. Two buttons sit under it:
 
 - `BEGIN INSTALL`: asks *Erase the disk?*, naming the disk by model, size and device and what is
   on it (on the existing-partitions plan, *Format <root>?*, naming the partitions it formats), and
-  starts writing to the disk on **Erase and install**. The question opens on **Back**. Under
+  starts writing to the disk on **Erase and install** (**Format and install** on the
+  existing-partitions plan). The question opens on **Back**. Under
   `--dry-run` the button reads `REHEARSE INSTALL` and starts the rehearsal at once.
 - `Save answer file`: writes your answers to `/tmp/kinstall.conf` and installs nothing.
 
@@ -730,17 +898,16 @@ The page an install runs on, interactive or unattended (see [Installing
 unattended](#installing-unattended)): the work, with an overall progress bar, one line per step and
 the tail of the log. The install runs in a separate process, so the screen stays responsive during
 a multi-gigabyte copy. Each step is marked as it starts, finishes, is skipped (`not needed`) or
-fails; the two copy steps show the amount copied out of the whole, the rate and the time left, both
-worked out by the installer from the copy so far (the rate reads `--` in the first second, and
-the time left reads `estimating time left` until its estimate has settled, as a rule before a
-fifth of the copy). The time left counts a directory or a link at a fraction of a file's cost and weighs the
-last seconds of the copy most, so it follows the slow tail of small files and links, though at
-the very end it can sit at `0:00:01` for several seconds while the last small files go. It counts
-down while the copy moves, at least one second in every two even between rsync's lines, and once
-shown never goes up; it stands only when the copy has stopped moving, and reads `0:00:00` only on
-the copy's last line. The step's percentage is of the copy's time. `L`
-switches to the full log, where `PgUp` and `PgDn` scroll. The window's install page shows the same
-steps.
+fails.
+
+The two copy steps show the amount copied out of the whole, the rate and the time left. The rate
+reads `--` in the first second, and the time left reads `estimating time left` until its estimate
+has settled, usually before a fifth of the copy. Once shown, the time left only counts down; it
+stands still only while the copy has stopped moving, and near the very end it can sit at
+`0:00:01` for several seconds while the last small files go.
+
+`L` switches to the full log, where `PgUp` and `PgDn` scroll. The window's install page shows the
+same steps.
 
 | Step | What it does | Skipped when |
 |---|---|---|
@@ -768,20 +935,29 @@ ends by itself after five seconds. While the Prepare step runs, the bottom line 
 nothing written yet"; from the next step on it reads "writing to disk", then "finished" or
 "stopped".
 
-A warning is something the installed system will lack while the install carries on: no
-`BOOTIA32.EFI` for 32-bit UEFI, no BIOS boot code (on a UEFI machine: a reused GPT disk with no BIOS
-boot partition, no `limine` program, or a failed `limine bios-install`), no partition number for the
-firmware boot entry, an ESP too small for a second slot's kernel, a release binary host index that could
-not be fetched, a medium that names no binary host at all, or a native group that did not install
-(each recorded for `sudo kdos update install --pending`), firmware that could not be looked for or
-installed (run `sudo kdos firmware sync` after the first boot), a swap file that could not be made,
-or a choice of applications that could not be recorded. A failed fetch's warnings name
-`/var/log/kinstall.log`, which says why it failed; with no network they begin "no network was
-found, so the release's binary host index could not be fetched", and a medium that names no binary
-host says "this image names no binary host" instead, since nothing was fetched. For an account that is not an
-administrator, these warnings and the `groups-pending` file's header name each command as
-`su -c '<command>'` with root's password, since `sudo` refuses it. Each is listed under `WARNINGS` as it
-arrives and written to the log with a `warning:` prefix.
+A *warning* names something the installed system will lack, while the install carries on. Each is
+listed under `WARNINGS` as it arrives and written to the log with a `warning:` prefix. The
+warnings are:
+
+- no `BOOTIA32.EFI`, so the disk will not start on 32-bit UEFI;
+- no BIOS boot code, on a UEFI machine: a reused GPT disk with no BIOS boot partition, no `limine`
+  program, or a failed `limine bios-install`;
+- no partition number for the firmware boot entry;
+- an ESP too small for a second slot's kernel;
+- native groups not installed, each recorded for `sudo kdos update install --pending`: the
+  release's binary host index could not be fetched, the medium names no binary host at all, or a
+  group did not install;
+- firmware that could not be looked for or installed (run `sudo kdos firmware sync` after the first
+  boot);
+- a swap file that could not be made;
+- a choice of applications that could not be recorded.
+
+A failed fetch's warnings name `/var/log/kinstall.log`, which says why it failed. With no network
+they begin "no network was found, so the release's binary host index could not be fetched"; a
+medium that names no binary host says "this image names no binary host" instead, since nothing was
+fetched. For an account that is not an administrator, these warnings and the `groups-pending`
+file's header give each command as `su -c '<command>'` with root's password, since `sudo` refuses
+that account.
 
 ### 11. Done
 
@@ -799,18 +975,27 @@ this page.
 *Let the first person to start it set it up*, or `oem = 1` in an answer file, installs a machine
 with no account. The live account is removed, root stays locked unless you gave it a password on
 the Account page (or `root_password` in an answer file), and `/etc/plasma-setup-done` is
-left absent. At every boot while that file is absent, the boot step `62_plasma-setup` arms Plasma's
-first-start wizard, plasma-setup: the login screen logs its own account in, and the wizard greets
-the person who switched the machine on with *Welcome to KDOS* on a panel over the Bone wallpaper. Its pages
-are Keyboard (the layouts in alphabetical order, and a search lists the best match first; then the layout's variants, the plain layout first; it replaces the layout chosen
-on the installer's Keyboard page, for the console, the login screen, the session and the lock
-screen alike), Account (their name, user name
-and password, beside their initials in the accent colour; the account is an administrator), the computer's name while it is still the
-default, Time (the time zone; a machine installed in UTC opens it with no zone chosen) and, on a machine with Wi-Fi, the network, then a last page that
-finishes. There is no language page, since the image ships one language, and no theme page, since
-its one control applies the Breeze or Breeze Dark global theme in place of the KDOS accent. It then writes `/etc/plasma-setup-done`, and from the next boot the
-machine shows the ordinary login screen. Every install that makes an account writes the file, so the
-wizard never appears there.
+left absent.
+
+At every boot while that file is absent, the boot step `62_plasma-setup` arms Plasma's first-start
+wizard, plasma-setup. The login screen logs the wizard's own account in, and the wizard greets the
+person who switched the machine on with *Welcome to KDOS* on a panel over the Bone wallpaper. Its
+pages are:
+
+1. **Keyboard**: the layouts in alphabetical order (a search lists the best match first), then the
+   layout's variants, the plain layout first. This replaces the layout chosen on the installer's
+   Keyboard page, for the console, the login screen, the session and the lock screen alike.
+2. **Account**: their name, user name and password, beside their initials in the accent colour.
+   The account is an administrator.
+3. The computer's name, while it is still the default.
+4. **Time**: the time zone. A machine installed in UTC opens this page with no zone chosen.
+5. On a machine with Wi-Fi, the network.
+6. A last page that finishes.
+
+There is no language page, since the image ships one language, and no theme page, since its one
+control would apply the Breeze or Breeze Dark global theme in place of the KDOS accent. The wizard
+then writes `/etc/plasma-setup-done`, and from the next boot the machine shows the ordinary login
+screen. Every install that makes an account writes that file, so the wizard never appears there.
 
 ## The root filesystem
 
@@ -968,8 +1153,8 @@ desktop's installer hands them over.
 
 Every key the installer reads is below. [kinstall](../04-programs/kinstall.md#answer-files) gives
 the same keys with what each one writes and which plan honours it. A key not in this table is
-named on standard error (`unknown key '…' ignored`) and has no effect, so a misspelt key installs
-that setting's default.
+named on standard error (`kinstall: <file>: unknown key '…' ignored`) and has no effect, so a
+misspelt key installs that setting's default.
 
 | Key | Value | Default |
 |---|---|---|
@@ -988,12 +1173,12 @@ that setting's default.
 | `lvm` | `1` for the two-slot layout on LVM, `0` for one plain root; honoured on the `wipe` plan only | `1` |
 | `luks_passphrase` | The encryption passphrase, in plain text | none |
 | `hostname` | The machine's name | `kdos` |
-| `oem` | `yes` or `1` to make no account and let the first person to start the machine set it up | off |
+| `oem` | `yes`, `true` or `1` to make no account and let the first person to start the machine set it up | off |
 | `username`, `fullname` | The account | `kdos`, `KDOS User` |
 | `password` | The user's password, in plain text | none |
-| `admin` | `yes` or `1` for an administrator (in `wheel`); anything else for an account outside it | `yes` |
-| `autologin` | `yes` or `1` for automatic login after the disk passphrase. Refused without `luks = 1`, and with `oem` | off |
-| `autologin_lock` | With `autologin`: `yes` or `1` to start the session behind the lock screen | `yes` |
+| `admin` | `yes`, `true` or `1` for an administrator (in `wheel`); anything else for an account outside it | `yes` |
+| `autologin` | `yes`, `true` or `1` for automatic login after the disk passphrase. Refused without `luks = 1`, and with `oem` | off |
+| `autologin_lock` | With `autologin`: `yes`, `true` or `1` to start the session behind the lock screen | `yes` |
 | `root_locked` | `1` to lock root, `0` to set `root_password`. `0` with no `root_password` is refused | `1` |
 | `root_password` | The root password, in plain text | none |
 | `theme` | An accent name, such as `bone` | `bone` |
@@ -1145,11 +1330,12 @@ machine when the rehearsal finishes.
 
 The copy leaves out the contents of `/dev`, `/proc`, `/sys`, `/tmp`, `/run`, `/mnt` and `/media`
 (the directories themselves are created, `/tmp` with mode 1777), `/lost+found`, and the live
-container store when you unticked it. The live session stays on the medium too: every file under
-`/var/log` and `/var/cache` (the directories are kept), the installer's own log among them, so the
-installed system's log and `last` start at its first boot; root's shell and atuin history and its
-caches; and the whole live home, `/home/kdos`, apart from the container store when it is copied and
-the `bat` cache the image ships. The live home holds the desktop that ran the install: its panels,
+container store when you unticked it or chose an OEM install, which removes the live account. The
+live session stays on the medium too: every file under `/var/log` and `/var/cache` (the directories
+are kept), the installer's own log among them, so the installed system's log and `last` start at
+its first boot; root's shell and atuin history and its caches; and the whole live home,
+`/home/kdos`, apart from the container store when it is copied and the `bat` cache the image
+ships. The live home holds the desktop that ran the install: its panels,
 its wallet, its file index, the Welcome tour marked as seen. Carried over, the installed account
 would find the desk already laid out and the tour already shown, so the Accounts step fills the new
 home from `/etc/skel` instead. The **Install KDOS** entry and the live session's installer polkit
@@ -1184,8 +1370,9 @@ both firmwares: `limine bios-install <disk> 2` puts Limine's second stage into t
 boot partition, and Limine then finds `limine-bios.sys` and `limine.conf` at the root of the ESP.
 On a machine that booted in legacy BIOS mode a failure here stops the install, because that machine
 has no other way in; on UEFI it is a warning on the Install and Done pages, and Limine's own
-`error:` lines are in `kinstall.log`. A whole system installed this way boots on SeaBIOS in the
-rig to the greeter and a session, from slot A and from slot B picked in the menu.
+`error:` lines are in `kinstall.log`. A system installed this way has been booted on SeaBIOS (a
+legacy BIOS) in a virtual machine to the login screen and a session, from slot A and from slot B
+picked in the menu.
 
 On the reuse plan, the ESP's `EFI/BOOT/BOOTX64.EFI` and `EFI/BOOT/BOOTIA32.EFI` are replaced with
 Limine's, as is the disk's BIOS boot code where the disk has room for it (a BIOS boot partition, or

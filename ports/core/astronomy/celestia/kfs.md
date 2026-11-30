@@ -33,12 +33,12 @@ textures and models it draws come from [celestia-content](#port-celestia-content
 
 ## Notes
 
-`app-id.patch` gives every window the Wayland app id of the entry it is started from,
+`app-id.patch` gives every window the Wayland app id of the desktop entry it is started from:
 `space.celestiaproject.celestia_qt6` for the Qt interface, set before the splash screen, and
 `space.celestiaproject.celestia_sdl` for the SDL one, through the `SDL_APP_ID` hint. KWin finds a
 Wayland window's icon only in the entry whose file name is its app id, and these are the file
-names upstream's entries and metainfo launchables use; upstream sets `celestia-qt6` after the
-splash, and SDL otherwise takes the executable's name. The patch is to be offered upstream.
+names upstream's entries and metainfo launchables use. Unpatched, the Qt interface sets
+`celestia-qt6` only after the splash, and SDL takes the executable's name.
 
 GitHub's archive of a commit carries no git submodules, and `thirdparty/imgui` and
 `thirdparty/miniaudio` are submodules. The recipe fetches each at the commit in `_imgui` and

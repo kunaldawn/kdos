@@ -19,9 +19,9 @@ Wayland and X11 backends.
   The build itself is the canonical [Rust shape](../../../../docs/kdos/05-developer/writing-ports.md#rust),
   with `-p surfer -p surver` selecting the two binaries.
 - **zstd is the system's.** The tree's build environment sets `ZSTD_SYS_USE_PKG_CONFIG=1` in
-  every phase after the compilers, so `zstd-sys` links [zstd](#port-zstd) instead of compiling its
+  every phase from `40_lang` on, so `zstd-sys` links [zstd](#port-zstd) instead of compiling its
   own copy. The `readelf` line after `cargo build` makes that a condition of the build: `surfer`
-  must NEED `libzstd.so.1`.
+  must name `libzstd.so.1` among the shared libraries it needs.
 - **The menu entry is KDOS's own.** Surfer sets its window's app_id to
   `org.surfer-project.surfer` in `main.rs`, which the entry names as `StartupWMClass` and is
   named after, `org.surfer-project.surfer.desktop`: KWin finds a Wayland window's icon only in the

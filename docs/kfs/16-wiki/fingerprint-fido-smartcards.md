@@ -118,7 +118,8 @@ Not verified on real hardware: no reader has been through these steps on this sy
    `Impossible to enroll: GDBus.Error:net.reactivated.Fprint.Error.NoSuchDevice: No devices available`.
 
 2. Enrol, from System Settings → **Users** → **Configure Fingerprint Authentication**, or from
-   Konsole in the session, which fprintd's polkit actions allow for the active session:
+   Konsole in the session. fprintd's polkit action lets the person in the active session at the
+   machine enrol after typing their own password once:
 
    ```bash
    fprintd-enroll
@@ -188,9 +189,9 @@ Not verified on real hardware: no card has been used in a reader on this system.
    ```
 
    With no reader attached, `opensc-tool` prints `No smart card readers found.` and
-   `pkcs11-tool` prints `No slots.`. An account outside `wheel` is refused by `pcscd` and gets the
-   same two answers; the refusal is only in the service's log (see
-   [Troubleshooting](#troubleshooting)).
+   `pkcs11-tool` prints `No slots.`. A login that is not the active session at the machine, such
+   as an SSH login or a session switched away from, is refused by `pcscd` and gets the same two
+   answers; the refusal is only in the service's log (see [Troubleshooting](#troubleshooting)).
 
 3. Use it. For SSH, name the PKCS#11 module:
 
@@ -271,9 +272,10 @@ nothing for a device whose HID descriptor does not declare FIDO. Every other HID
 a virtual machine's tablet, has such a node.
 
 **`pkcs11-tool --list-slots` reports no slots, or access is denied.**
-Run `service status pcscd`; start it with `sudo service start pcscd`. Check that the account is in
-`wheel`, since polkit refuses everyone else: `pkcheck --action-id org.debian.pcsc-lite.access_pcsc
---process $$` answers `Not authorized.` outside it, and `/run/kdos-svc.pcscd.log` shows
+Run `service status pcscd`; start it with `sudo service start pcscd`. Check that the command runs
+in the active session at the machine, since polkit refuses an SSH login and a session switched
+away from: `pkcheck --action-id org.debian.pcsc-lite.access_pcsc --process $$` answers
+`Not authorized.` from either, and `/run/kdos-svc.pcscd.log` shows
 `Process <pid> (user: <uid>) is NOT authorized for action: access_pcsc` and
 `Rejected unauthorized PC/SC client` for every attempt. Check that `pcscd` sees the reader: `opensc-tool
 --list-readers`.

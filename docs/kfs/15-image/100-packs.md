@@ -1,11 +1,21 @@
 # The pack store and the base pack
 
-A [pack]{.idx} is a single file holding a read-only EROFS image and its metadata, which
-[`kdos-packd`]{.idx} installs into the pack store under [`/var/lib/kdos/packs`]{.idx}, and a box can be composed
-from packs. The medium carries no application packs: an application is built into container
-images on the machine that asks for it, or imported as packs exported on another machine. `script/phases/70_image/100_packs.sh` therefore bakes nothing by default. It
-creates the two directories the pack daemon needs, and with `KDOS_PACK_KDOS=1` it packs the root
-itself as the base pack `kdos`, a clean KDOS to build and test ports in from inside a running one.
+This step prepares the shipped system to receive packs, and can optionally put a copy of KDOS
+itself on the medium as one. Read it if you use `KDOS_PACK_KDOS=1`, or want to know why a fresh
+image's pack store looks the way it does.
+
+A [pack]{.idx} is a single file holding a read-only EROFS image (a compressed, read-only
+filesystem) and its metadata. The root daemon [`kdos-packd`]{.idx} installs packs into the pack
+store under [`/var/lib/kdos/packs`]{.idx}, and a box, KDOS's name for a container an application
+runs in, can be composed from packs. The medium carries no application packs: an application is
+built into container images on the machine that asks for it, or imported as packs exported on
+another machine.
+
+So `script/phases/70_image/100_packs.sh` bakes nothing by default. It:
+
+- creates the two directories the pack daemon needs;
+- with `KDOS_PACK_KDOS=1`, packs the root itself as the base pack `kdos`: a clean KDOS inside a
+  running one, to build and test ports in.
 
 Unlike every other step of the phase, this one does not source [`phase.env`]{.idx}. It runs with only the
 variables `script/chroot/exec.sh` passes, and the two it reads beyond those have defaults in the
@@ -19,8 +29,8 @@ script, noted below.
 mounts, one `mnt/<id>` per pack, read-only, `nosuid` and `nodev`. Staging is mode 01777,
 world-writable with the sticky bit, because it is the one place an unprivileged write may land, and
 the only argument `kdos-packd`'s `install` accepts is a file name inside it. The daemon also sets
-that mode when it starts; a first boot whose staging were 0755 would refuse an import until the
-daemon had run once.
+that mode when it starts, but the image ships it already set: a first boot whose staging were
+0755 would refuse an import until the daemon had run once.
 
 ## Removing an old base pack
 
@@ -28,15 +38,16 @@ daemon had run once.
 
 `build/` survives from build to build, and the flag does not. So `build/kdos-base/` is deleted on
 every run, before the step decides whether to make a pack, and the only base pack `110_iso.sh` can
-find is one this run made. A pack left by an earlier run with the flag on goes whether the flag is
-now off or a tool the pack needs is missing.
+find is one this run made. A pack left by an earlier run with the flag on is removed both when the
+flag is now off and when a tool the pack needs is missing.
 
 ## The base pack
 
-`kdos-box create ports base=pack:kdos` makes a box whose root is this image's root, so a port can
-be built and tested on a running KDOS without touching the machine itself. It is opt-in because it
-is a second compression of the whole root on every build, for a base most machines never use. On
-your machine:
+On a machine booted from a medium that carries it, `kdos-box create ports base=pack:kdos` makes
+a box named `ports` whose root is this image's root, so a port can be built and tested on a
+running KDOS without touching the machine itself. The pack is opt-in because it costs a second
+compression of the whole root on every build, for a base most machines never use. To make one, on
+the machine you build on:
 
 ```bash
 make build KDOS_PACK_KDOS=1 BUILD_ARGS="--phases 70_image"

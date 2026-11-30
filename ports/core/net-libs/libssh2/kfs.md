@@ -7,7 +7,7 @@ own; the `ssh` command on KDOS is OpenSSH's.
 [curl](#port-curl), in the same phase, `30_foundation`, links it for its `scp://` and `sftp://`
 URLs. [libgit2](#port-libgit2) uses it for SSH remotes, and through libgit2 and their own
 `-sys` crates [rust](#port-rust) and [cargo-c](#port-cargo-c) do too; [vlc](#port-vlc),
-[mc](#port-mc), [nmap](#port-nmap), [libvirt](#port-libvirt), [imhex](#port-imhex) and
+[mc](#port-mc), [nmap](#port-nmap), [aria2](#port-aria2), [libvirt](#port-libvirt), [imhex](#port-imhex) and
 [gst-plugins-bad](#port-gst-plugins-bad) depend on it as well. The `libssh2-sys` crate asks `pkg-config` for
 this library only when `LIBSSH2_SYS_USE_PKG_CONFIG=1` is set, which both of those `build.sh` files
 export, and compiles a copy of its own in silence when it finds none; see

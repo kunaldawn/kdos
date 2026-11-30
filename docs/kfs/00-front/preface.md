@@ -8,8 +8,9 @@ source tree a copy of it describes.
 
 KDOS is a Linux distribution that builds itself from source. A build starts from a container with a
 stock compiler in it, makes a cross compiler, uses that to make a minimal root filesystem, and then
-compiles about two and a half thousand packages one at a time inside that root, KDE Plasma and
-KDE Gear among them, ending in a bootable image.
+compiles about two and a half thousand packages inside that root, one at a time unless asked to run
+several side by side, each after everything it depends on, KDE Plasma and KDE Gear among them,
+ending in a bootable image.
 This book follows the build in the order it happens. It starts with the container every phase runs
 in and the sources the build needs. It shows the two cross-toolchain scripts and the twenty-two
 bootstrap scripts command by command. It explains how the new root is entered as a chroot and what
@@ -26,8 +27,9 @@ command does, check a step against the tree, and run a step again by hand when i
 After the package phases, the kernel and the image each have a part: how the kernel is
 configured, built and installed, and what every step of the last phase does to turn the built root
 into an ISO. *System administration* then turns from building the system to running it, with one
-task page per subject in the manner of a wiki: services, boot, storage, security, networking,
-hardware, packages, the desktop and recovery. The appendices collect the switches that recur across
+task page per subject in the manner of a wiki, grouped as the system and its services, boot,
+storage, security, networking, hardware, packages and applications, the desktop, and
+troubleshooting. The appendices collect the switches that recur across
 the recipes, the build shapes they share, the build times, the licences and a glossary.
 
 ## Who it is for
@@ -42,7 +44,8 @@ itself. A KDOS term is explained where it first appears, or linked to the
 [glossary](../17-appendices/glossary.md).
 
 To follow along you need a clone of the repository and a machine that runs Docker, with about
-42 GB of free disk for the sources and tens of gigabytes more for the build; the full list is in
+43 GB of free disk for the upstream sources and about 70 GB more for a complete build; the full
+list is in
 [What a development machine needs](../../kdos/05-developer/developing.md#what-a-development-machine-needs).
 There is no supported way to build KDOS with your own machine's compilers and tools. The chapter on
 [the os-dev container](../01-preparing/host-container.md) says what the container gives the build
@@ -82,17 +85,21 @@ and package, in `html/`; the whole book as one PDF, `kfs.pdf`; and the HTML edit
 both are the copies KDOS builds for itself, run out of the built tree that `BUILDFS` names
 (`build/fs` unless you say otherwise). When that tree has a package database, the HTML edition also
 lists every file each package installed; the PDF leaves the lists out. The edition published on the
-project's pages is rendered without a built tree, so its package pages carry the snapshot's summary
-of programs, libraries and directories and no full file lists.
+project's website, kdos.dev, is rendered without a built tree, so its package pages carry the
+snapshot's summary of programs, libraries and directories and no full file lists.
 
 ## Editions
 
 A copy of this book describes one commit of the source tree: the one it was rendered from. Every
-HTML page carries an edition line in its header, and the PDF's title page carries the same, giving
-the KDOS version (read from `fs/etc/os-release`), the commit, and that commit's date. The title page
-also describes the snapshot in `docs/kfs/data/`: the commit the checkout stood at when it was taken,
-and the date of the newest package in that built tree. Both can be older than the commit the book
-describes.
+HTML page carries an edition line in its header giving the KDOS version (the `VERSION` of
+`fs/etc/os-release`), the commit, and that commit's date. The PDF's title page carries the same
+three, and adds two more:
+
+- whether the copy is a **release edition**, rendered from a commit that carries a `v` release tag
+  and named by that tag, or a **development edition**, rendered from any other commit;
+- the snapshot in `docs/kfs/data/`: the commit the checkout stood at when it was taken, and the
+  date of the newest package in that built tree. Both can be older than the commit the book
+  describes.
 
 Check the edition line against the tree you are building. A recipe, a script or a flag shown here
 belongs to that commit. If your checkout is at another one, render the book again from it with

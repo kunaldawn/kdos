@@ -39,7 +39,7 @@ of the modules that load only when their node is opened, `/dev/uhid`, `/dev/uinp
 The service is named `udev`. It leaves no supervised process: `udevd` runs on its own once the
 script has started it (`/usr/sbin/udevd --daemon`), and `service status udev` reports whether it is
 running, as `[ OK ] udev is running`. What the script printed at boot is in
-`/run/kdos-init.udev.log`: `Starting udev...`, then `udev ready`.
+`/run/kdos-init.udev.log`: `[KDOS] Starting udev...`, then `[KDOS] udev ready`.
 
 ### The groups
 
@@ -57,12 +57,14 @@ What each hardware group makes usable, and what removing it stops, is in
 
 ### /etc/udev/rules.d
 
-KDOS's rules are the `70-kdos-*.rules` files here, one per family of device. Each grants a
+KDOS's rules are the `70-kdos-*.rules` files here, one per family of device. Each family's rule grants a
 device node to a group with mode 0660; some also tag it `uaccess`, which elogind turns into an
 access-control entry for the user of the active session on the seat, moved at every session
-switch, so a device the person at the machine uses needs no group. One more file, `99-qemu-tablet.rules`, grants nothing: it marks QEMU's emulated USB tablet as a pointer. The
-GPS receivers' rule, `70-kdos-gpsd.rules`, comes with the gpsd package and is in
-`/lib/udev/rules.d`. The serial rule is the shape of most of them:
+switch, so a device the person at the machine uses needs no group. Two files grant nothing:
+`70-kdos-live-medium.rules` hides the medium the live session runs from, so udisks2 and the
+desktop never list it or offer to unmount or format it, and `99-qemu-tablet.rules` marks QEMU's
+emulated USB tablet as a pointer. The GPS receivers' rule, `70-kdos-gpsd.rules`, comes with the
+gpsd package and is in `/lib/udev/rules.d`. The serial rule is the shape of most of them:
 
 <!-- kfs:include fs/etc/udev/rules.d/70-kdos-serial.rules -->
 

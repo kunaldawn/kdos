@@ -10,4 +10,5 @@ show it as the file's preview.
 
 ## Notes
 
-The tarball has no translations, so `build.sh` passes no translation switch.
+The tarball has no `po/` directory, so the recipe does without the `KF_SKIP_PO_PROCESSING`
+switch the other KDE recipes pass.

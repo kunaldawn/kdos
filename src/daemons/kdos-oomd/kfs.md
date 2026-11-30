@@ -1,14 +1,22 @@
 ## About
 
 `kdos-oomd` kills the process that is starving the machine of memory before the desktop freezes.
-It writes a trigger into the kernel's memory-pressure file, `/proc/pressure/memory`, sleeps until
-the kernel reports a stall, and then, when `MemAvailable` is also at most a tenth of `MemTotal`,
-or at most a quarter with swap exhausted (`SwapFree` at most 2% of `SwapTotal`), kills one process: the largest in a box over its declared memory budget first, otherwise
+The kernel's own out-of-memory killer fires only when an allocation fails, which on a machine with
+swap can be long after the session stopped responding.
+
+It writes a trigger into the kernel's memory-pressure file (Pressure Stall Information,
+[PSI](../../../docs/kdos/06-reference/glossary.md#psi)), `/proc/pressure/memory`, and
+sleeps until the kernel reports a stall. A stall alone kills nothing; memory must also be short:
+
+- `MemAvailable` at most a tenth of `MemTotal`, or
+- `MemAvailable` at most a quarter of `MemTotal` with swap exhausted (`SwapFree` at most 2% of
+  `SwapTotal`).
+
+It then kills one process: the largest in a box over its declared memory budget first, otherwise
 preferably a boxed one, and never KWin, plasmashell, the login, the audio session or the other
-programs the session is made of. It frees the victim's memory at once
-with `process_mrelease()`. It scans for a victim at most once every ten seconds, counted from a firing that finds memory short. The kernel's own out-of-memory
-killer fires only when an allocation fails, which on a machine with swap can be long after the
-session stopped responding. How it chooses, and its socket, are in
+programs the session is made of. It frees the victim's memory at once with `process_mrelease()`.
+It scans for a victim at most once every ten seconds, counted from a firing that finds memory
+short. How it chooses, and its socket, are in
 [kdos-oomd](../../../docs/kdos/04-programs/daemons.md#kdos-oomd).
 
 The port is KDOS's own C, with no upstream source. `build.sh` compiles `main.c` with the sources

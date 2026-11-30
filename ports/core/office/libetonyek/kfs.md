@@ -24,7 +24,9 @@ filter is its consumer, writing ODF through [libodfgen](#port-libodfgen)
 
 ## Patches
 
-The patch carries a `Subject:` line. It is Alpine's `mdds3.patch`.
+The patch comes from Alpine's libetonyek package. mdds 3's `flat_segment_tree` has
+`valid_tree()` and no `is_tree_valid()`, which `src/lib/IWORKTable.cpp` calls, so without the
+patch that file does not compile against [mdds](#port-mdds) 3.
 
 ## Notes
 

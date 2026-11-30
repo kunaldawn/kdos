@@ -13,7 +13,8 @@ framebuffer configurations. Games and emulators written against GLEW link it.
   for EGL under the same soname, so one build serves one of them; this is the GLX build the
   programs that use GLEW are written against. Function lookup goes through libglvnd's dispatch and
   resolves under an EGL context too, but `glewInit()` returns `GLEW_ERROR_NO_GLX_DISPLAY` when no
-  GLX display is current, so a program that treats that as fatal runs under Xwayland.
+  GLX display is current, so a program that treats that error as fatal has to run as an X11
+  client under Xwayland.
 - `-DGLEW_OSMESA=OFF`, `-DGLEW_REGAL=OFF` — Builds neither the OSMesa (off-screen Mesa) nor the
   Regal variant; both are upstream's defaults, named here.
 - `-DOpenGL_GL_PREFERENCE=GLVND` — Tells CMake's `FindOpenGL` to take the

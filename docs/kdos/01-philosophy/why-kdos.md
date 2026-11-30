@@ -80,25 +80,31 @@ software and a few dozen under `src/` for the tools, the daemons and the Plasma 
 for KDOS, and from two scripts: one builds `kpkg` itself, which has no recipe, and the other builds
 the installer, `kinstall`, for the trees before its recipe's phase, `41_system`.
 
-The build runs in thirteen phases, numbered in bands of ten from `00_cross` to `70_image`. It starts
-with a cross toolchain (`00_cross`), builds a base userland on musl (`10_bootstrap`), rebuilds that
-userland's toolchain with itself (`20_selfhost`), adds the build systems and base libraries
-(`30_foundation`) and then the large compilers (`31_compilers`), builds the rest of the userland in
-five layers, from language modules through the system, the graphics stack and the toolkits to the
-applications (`40_lang` to `44_apps`), then the desktop (`50_desktop`), then the kernel
-(`60_kernel`), and finally packs the result into an ISO (`70_image`). The two scripts run in
-`10_bootstrap`: `120_kpkg.sh` compiles `kpkg` from `src/system/kdos-kpkg`, and `130_kinstall.sh`
-compiles `kinstall` from `src/system/kdos-installer`. `kpkg` is built this way because nothing can
-be installed as a package until it exists, and `kinstall` because it links nothing but the C
-library, so it can be cross-compiled that early and is on every tree from the first bootable one;
-the `kdos-installer` package `41_system` builds from the same sources then owns the file.
+The build runs in thirteen phases, numbered in bands of ten from `00_cross` to `70_image`:
+
+- `00_cross` builds a cross toolchain;
+- `10_bootstrap` builds a base userland on musl with it;
+- `20_selfhost` rebuilds that userland's toolchain with itself;
+- `30_foundation` adds the build systems and base libraries, and `31_compilers` the large
+  compilers;
+- `40_lang` to `44_apps` build the rest of the userland in five layers: language modules, the
+  system, the graphics stack, the toolkits and the applications;
+- `50_desktop` builds the desktop, and `60_kernel` the kernel;
+- `70_image` packs the result into an ISO.
+
+The two scripts run in `10_bootstrap`: `120_kpkg.sh` compiles `kpkg` from
+`src/system/kdos-kpkg`, and `130_kinstall.sh` compiles `kinstall` from `src/system/kdos-installer`.
+`kpkg` is built this way because nothing can be installed as a package until it exists, and
+`kinstall` because it links nothing but the C library, so it can be cross-compiled that early and
+is on every tree from the first bootable one; the `kdos-installer` package `41_system` builds from
+the same sources then owns the file.
 The finished system stands on no other distribution's packages: the container the build runs
 in, an Alpine 3.23 image with a host compiler, supplies the tools that build the cross toolchain
 and the first userland, and nothing from it is installed. Every recipe that a phase list
 (`script/phases/*/packages.txt` or `packages.d/`) names is built and installed into the build
 tree, together with everything those recipes depend on, and that reaches every upstream recipe.
 The ISO carries part of what the build made, the *base*: the ports
-[`ports/base`](../../../ports/base) names and their dependencies, about 900 of the build's about 2,440 packages, with the session, the core KDE
+[`ports/base`](../../../ports/base) names and their dependencies, about 900 of the build's about 2,450 packages, with the session, the core KDE
 applications, Firefox ESR, networking, printing and the box stack among them, and no compiler. Every
 package the build made, the base's included, goes into the release's signed package host, the
 *binhost*, from which a machine installs the rest. A *phase* is
@@ -153,8 +159,9 @@ differs](how-kdos-differs.md#self-hosting) compares this with other distribution
 A full rebuild, every phase from the cross toolchain to the ISO, is driven by [`kdos
 rebuild`](../04-programs/kdos-command.md#kdos-rebuild) from a booted medium, with no network at any
 point. It runs the same orchestrator and phase scripts as `make build`, in a work directory that
-must be on a real disk with at least 25 GB free. No rebuild from a medium has been run through
-every phase:
+must be on a real disk, not the live session's memory, with at least 25 GB free. A rebuild from a
+medium has not yet been carried through every phase, so treat a full run as untested and expect to
+read build logs:
 
 ```sh
 kdos rebuild /mnt/disk/rebuild             # every phase
@@ -234,7 +241,7 @@ toolkit reads it, and can be started from a terminal by name. A Qt application f
 too, through the platform theme its runtime declares in the catalogue; see
 [Theming](../02-user-guide/theming.md).
 
-Some catalogue entries are commands rather than windows. Twenty-five `cmd` rows across 16
+Some catalogue entries are commands rather than windows. Twenty-four `cmd` rows across 15
 applications expose solvers, converters, emulators and toolchains to be run from a prompt. They
 get no launcher entry, because a program with no window has nothing for a launcher to open.
 
@@ -249,10 +256,11 @@ a network, except for what the base already carries.
 ## Who should run KDOS
 
 KDOS assumes a reader who is comfortable with a build log, a package recipe, and the C and Qt code
-that join KDOS to Plasma. The image ships one user account, `kdos` (the installer lets you rename
-it), no telemetry, and no configuration generated from a declaration: every setting is a file you
-can open, yours under `~/.config`, the machine owner's under `/etc`, and KDOS's defaults under
-`/usr/share/kdos/xdg` beneath both.
+that join KDOS to Plasma. The live image runs as one account, `kdos`; the installer creates your
+own account, named `kdos` unless you choose another name, or leaves it to a setup wizard on first
+boot for a machine installed for somebody else. There is no telemetry and no configuration
+generated from a declaration: every setting is a file you can open, yours under `~/.config`, the
+machine owner's under `/etc`, and KDOS's defaults under `/usr/share/kdos/xdg` beneath both.
 
 It suits you if:
 

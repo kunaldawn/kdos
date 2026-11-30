@@ -7,4 +7,5 @@ XMP metadata of pictures and the previews embedded in them. The thumbnailers in
 
 ## Notes
 
-The tarball has no translations, so `build.sh` passes only the release flags.
+The build is upstream's CMake build with its tests off. The tarball has no `po/` directory, so
+the recipe does without the `KF_SKIP_PO_PROCESSING` switch the other KDE recipes pass.

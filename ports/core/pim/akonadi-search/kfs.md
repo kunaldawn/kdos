@@ -35,7 +35,7 @@ akonadiconsole opens.
 
 The HTML parser is the `htmlparser` crate under `agent/rs/htmlparser`, a static library that
 Corrosion builds with [rust](#port-rust) and links into `akonadi_html_to_text` through `cxx`. Its
-64 crates come from the port's vendor bundle, `akonadi-search-vendor-<version>.tar.xz`, made by
+63 dependency crates come from the port's vendor bundle, `akonadi-search-vendor-<version>.tar.xz`, made by
 `ports/fetch` from the crate's `Cargo.lock` with `vendordir = agent/rs/htmlparser`; `build.sh`
 unpacks it into the same directory, where cargo finds the bundle's `.cargo/config.toml` (see
 [Where the bundle goes](../../../../docs/kdos/05-developer/writing-ports.md#where-the-bundle-goes)).

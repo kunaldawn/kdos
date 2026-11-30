@@ -358,7 +358,6 @@ sudo grep polkitd /var/log/auth.log
 polkitd[880]: Error compiling script /etc/polkit-1/rules.d/61-bad.rules: SyntaxError: unterminated statement (line 1)
 ```
 
-
 ## Known gaps
 
 - [Security](../../kdos/06-reference/known-gaps.md#security): membership of `wheel` is effectively root

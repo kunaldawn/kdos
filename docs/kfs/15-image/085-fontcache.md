@@ -1,18 +1,23 @@
 # The font cache
 
+This page explains how the image ships a font cache that every program accepts. Read it if text
+is slow to appear the first time a program starts, or if the image phase stops in this step.
+
 A fontconfig client that finds no valid cache for a font directory scans every face in it before
-it can draw text. `script/phases/70_image/085_fontcache.sh` writes the system cache over the
-finished tree into [`/usr/lib/fontconfig/cache`]{.idx}, the directory the [fontconfig](#port-fontconfig)
-port is configured with, and checks that fontconfig accepts what it wrote. Without a valid cache
-the first fontconfig program of every user scans every font on the system, and on the live medium,
-which starts from the same root at every boot, that is every boot.
+it can draw text. Without a valid system cache, the first fontconfig program of every user scans
+every font on the system; on the live medium, which starts from the same root at every boot, that
+happens at every boot.
+
+`script/phases/70_image/085_fontcache.sh` writes the system cache over the finished tree into
+[`/usr/lib/fontconfig/cache`]{.idx}, the directory the [fontconfig](#port-fontconfig) port is
+configured with, and checks that fontconfig accepts what it wrote.
 
 ## Clamping the directory times
 
 <!-- kfs:include script/phases/70_image/085_fontcache.sh lines=32-46 pin=17cbe9a4f430 -->
 
-Without [`fc-cache`]{.idx} the step says so and exits 0. A tree with no [`/usr/share/fonts`]{.idx} has had no font
-installed, and stops the phase.
+Without [`fc-cache`]{.idx} the step says so and exits 0. A tree with no [`/usr/share/fonts`]{.idx}
+has had no font installed, and stops the phase; so does an unset `SOURCE_DATE_EPOCH`.
 
 fontconfig judges a cache by the modification time of the directory it describes. Under
 `SOURCE_DATE_EPOCH`, which every chroot phase sets, `fc-cache` records the epoch as each

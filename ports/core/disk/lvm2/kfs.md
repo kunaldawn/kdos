@@ -73,4 +73,4 @@ root on a logical volume needs before that.
   does it in `03_lvm.sh`, and by hand it is `vgchange -aay`.
 - **Thin and cached volumes need [thin-provisioning-tools](#port-thin-provisioning-tools).** LVM
   refuses to activate a thin pool or a cached volume when `thin_check` or `cache_check` cannot be
-  run, and that port is in the phase list for that reason.
+  run, which is why that port is built and installed beside this one.

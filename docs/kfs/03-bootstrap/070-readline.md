@@ -6,6 +6,8 @@ history list, completion. The [bootstrap]{.idx} builds it for one consumer, the 
 `070_readline.sh` cross-compiles the shared libraries from the [readline](#port-readline) port's
 source tarball against the ncurses that [`040_ncurses.sh`](040-ncurses.md) installed.
 
+**Source:** the archive of the [readline](#port-readline) port, without its patch series\
+**Installs into:** `build/fs/usr`\
 **Approximate build time:** 0.1 SBU
 
 ## Installation of readline

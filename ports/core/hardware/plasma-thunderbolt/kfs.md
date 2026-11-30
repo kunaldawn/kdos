@@ -17,10 +17,14 @@ device is plugged in and offers to authorise it. Both talk to `boltd` over
 [bolt](#port-bolt) and [kded](#port-kded) are in `depends` for run time. `boltd` is started by the
 system bus on the first call, through the `Exec=/usr/libexec/boltd` line of its service file;
 bolt's boot script makes that call at start-up on a machine with a Thunderbolt controller, and
-bolt's udev rule makes it when a controller appears later. bolt's
-polkit rule lets a member of `wheel` in the active local session enrol, authorise and manage
-devices without a password; anyone else is asked for an administrator's. The kded module is a
-plugin that `kded6` loads at login; without it nothing announces a new device.
+bolt's udev rule makes it when a controller appears later.
+
+Enrolling, authorising and managing a device always asks for an administrator's password, even
+for a member of `wheel` at the machine: KDOS's `/etc/polkit-1/rules.d/50-kdos.rules` answers the
+three bolt actions before bolt's own rule, which would grant them to `wheel` without one (see
+[What `50-kdos.rules` changes](../../../../docs/kdos/03-architecture/security-model.md#what-50-kdosrules-changes)).
+The kded module is a plugin that `kded6` loads at login; without it nothing announces a new
+device.
 
 `FindBolt.cmake` looks for `boltd` under `/usr/lib/bolt` and on the program search path, not in
 `/usr/libexec`, so the configure reports bolt as missing even with it installed. The check is a

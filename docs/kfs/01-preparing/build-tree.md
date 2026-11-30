@@ -1,8 +1,9 @@
 # The build tree
 
 Everything a build makes goes under one directory, `build/` at the top of the repository, which is
-the only part of the repository the build container may write. This chapter goes through what is
-in it: the root being built, the cross toolchain, the markers and logs, the [snapshots]{.idx term="snapshot"} and caches,
+the only part of the repository the build container may write. Read this chapter when you need to
+find a log, free disk space or start a build again from nothing. It goes through what is in
+`build/`: the root being built, the cross toolchain, the markers and logs, the [snapshots]{.idx term="snapshot"} and caches,
 and the keys. It ends with what the two clean targets remove and how to start again from nothing.
 
 ## The layout
@@ -97,8 +98,12 @@ script, less the number in front, and a package step after its port with `.insta
 ```text
 build/logs/00_cross/0000_binutils.sh.log
 build/logs/10_bootstrap/0000_file_system.sh.log
-build/logs/41_system/0145_pv.install.log
+build/logs/41_system/0437_pv.install.log
 ```
+
+A port's number is its step's position in the phase's resolved order, which counts every step
+before it, the level commit steps of `--port-jobs` included, so it changes whenever ports are added
+to or removed from the phase.
 
 When `--port-jobs` builds a phase level by level, each level's install step has a log of its own,
 `<NNNN>_L<level>.commit.log`. A few files are not step logs. Directly under `build/logs/` sit

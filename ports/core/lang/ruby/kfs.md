@@ -1,7 +1,7 @@
 ## About
 
-The Ruby interpreter, `ruby`, with `gem`, `irb`, `erb`, `rdoc`, `bundler` and the standard
-library. In KDOS it is mostly a build tool: `asciidoctor`, which many ports generate their manual
+This port is the Ruby interpreter, `ruby`, with `gem`, `irb`, `erb`, `rdoc`, `bundler` and the
+standard library. In KDOS it is mostly a build tool: `asciidoctor`, which many ports generate their manual
 pages with, is a Ruby program, and `mkvtoolnix` builds with Ruby's `rake` (its `drake` wrapper).
 `weechat` embeds it for Ruby scripts, and `webkitgtk`, `webkitgtk6` and `ocl-icd` name it in
 `depends`. It is built in `31_compilers`, after `rust`, which it needs for YJIT.

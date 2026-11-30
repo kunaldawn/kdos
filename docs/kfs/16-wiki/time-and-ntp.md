@@ -209,8 +209,8 @@ with it.
 [Setting the time zone](#setting-the-time-zone).
 
 **The Date & Time page cannot save.** kdos-settingsd is not running: `service status settingsd`,
-and its log `/run/kdos-svc.kdos-settingsd.log`. A refusal names the zone it could not find under
-`/usr/share/zoneinfo`.
+and its log, `sudo cat /run/kdos-svc.kdos-settingsd.log`. A refusal names the zone it could not
+find under `/usr/share/zoneinfo`.
 
 **`date` and the desktop's clock disagree.** One of them was started before a zone change. Log out
 and in again.

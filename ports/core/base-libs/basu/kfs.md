@@ -3,8 +3,10 @@
 basu is [sd-bus]{.idx}, systemd's D-Bus client library, cut out of the systemd tree so that it
 builds and runs without systemd. It installs the sd-bus headers under `<basu/…>`, such as
 `<basu/sd-bus.h>`, and programs link it as `libbasu` through `basu.pc`; in KDOS that is
-`kdos-tools`, the KDOS daemons (`kdos-powerd`, `kdos-settingsd`, `kdos-sysupdated`), the KRunner
-runner and notifier of `src/desktop`, `fprintd`, `libei` and `cmus`. KDOS has [no systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd),
+`kdos-tools`, the KDOS daemons (`kdos-powerd`, `kdos-settingsd`, `kdos-sysupdated`), three
+programs of `src/desktop` (the KRunner runner `kdos-runner`, the notifier `kdos-notice` and the
+firewall settings page `kcm-kdos-firewall`), `fprintd`, `libei` and `cmus`. KDOS has
+[no systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager),
 so this is the sd-bus every one of them gets.
 
 ## Flags

@@ -36,7 +36,7 @@ The online plugins (Last.fm and ListenBrainz scrobbling, Magnatune, internet rad
 lyrics, cover search) have no build switch. Offline each finds nothing, and the scrobblers send
 nothing until an account is signed in.
 
-Upstream ships the application icon as SVG only, and the panel draws only PNG icons, so `build.sh`
+Upstream ships the application icon as SVG only; `build.sh` also
 renders `org.gnome.Rhythmbox3.svg` at 48, 64 and 128 pixels with `rsvg-convert` from
 [librsvg](#port-librsvg).
 

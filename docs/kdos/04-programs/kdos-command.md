@@ -102,26 +102,29 @@ rules, and the settings page that shows the value would show something else.
 The other names on the binary (the service supervisor, the boot-slot tool, the screenshot tool
 and the rest) are covered in [The other names on this binary](#the-other-names-on-this-binary).
 
-Tab completion in bash comes from `/usr/share/bash-completion/completions/kdos`. For the first word
-it offers all 44 subcommands: `help`, `theme`, `phosphor`, `desk`, `tiling`, `status`, `doctor`,
-`version`, `app`, `share`, `remind`, `notify`, `toggle`, `settings`, `menu`, `panel`, `places`,
-`trash`, `thumb`, `verify`, `hey`, `appid`, `privacy`, `checklist`, `backup`, `speech`,
-`timezone`, `hostname`, `locale`, `keymap`, `in-vm`, `update`, `image`, `firmware`, `cve`, `why`,
-`explain`, `persist`, `restarts`, `sandbox`, `march`, `rebuild`, `clone` and `oracle`. After the
-first word it completes each one's verbs and options: the accents after `theme`, the presets after
-`phosphor preset`, the desks after `desk`, the toggles, the window actions after `hey run`, the
-checklist items after `checklist dismiss`, the zone names under `/usr/share/zoneinfo` after
-`timezone`, and the page words after `settings`; `check`, `fetch`, `apply`, `install`, `groups`,
-`notes` and `theme` after `update`; `list`, `search`, `info`, `groups`, `install`, `launch`,
-`remove`, `export`, `import` and `tui` after `app`, with `--all` after `app list`, `--dry-run` and
-`--pending` after `app install`, `add`, `rm` and `ls` after `app tui`, and file names after `app
-export` and `app import`; `make`, `verify`, `unpack` and `carry` after `image`, then
-directories; and after `why`, the installed packages (the files of `/var/lib/kpkg/db`), or absolute
-paths once the word starts with `/`, since `kdos why` looks any other word up as a port. The same file completes the first word of
-[`kdos-shot`](#kdos-shot) from its five modes and completes `kdos-share` with file names plus its
-`--clipboard` flag. `bash-completion` loads a completion file on demand, by the name of the command
-being completed, and there is no file named `kdos-shot` or `kdos-share`: those two complete only
-after `kdos` has been completed once in the same shell.
+### Tab completion
+
+Press `Tab` after `kdos` in bash and it offers the 44 subcommands in the table above. The
+completion file is `/usr/share/bash-completion/completions/kdos`. After the first word it
+completes what each subcommand takes:
+
+- the accents after `theme`, the presets after `phosphor preset`, the desks after `desk`, the
+  four switches after `toggle`, the window actions after `hey run`, the checklist items after
+  `checklist dismiss`, the page words after `settings`, and the zone names under
+  `/usr/share/zoneinfo` after `timezone`;
+- `check`, `fetch`, `apply`, `install`, `groups`, `notes` and `theme` after `update`;
+- `list`, `search`, `info`, `groups`, `install`, `launch`, `remove`, `export`, `import` and `tui`
+  after `app`, with `--all` after `app list`, `--dry-run` and `--pending` after `app install`,
+  `add`, `rm` and `ls` after `app tui`, and file names after `app export` and `app import`;
+- `make`, `verify`, `unpack` and `carry` after `image`, then directories;
+- after `why`, the installed packages (the files of `/var/lib/kpkg/db`), or absolute paths once
+  the word starts with `/`. Relative file names are never offered, because `kdos why` looks up any
+  word that does not start with `/` as a port.
+
+The same file completes [`kdos-shot`](#kdos-shot)'s five modes and gives `kdos-share` file names
+plus its `--clipboard` flag. bash-completion loads a completion file on demand, by the name of the
+command being completed, and there is no file named `kdos-shot` or `kdos-share`: those two
+complete only after `kdos` has been completed once in the same shell.
 
 The other KDOS commands have a file each beside it, every one completing the verbs and options of
 the program's own usage text and then the names a verb takes:
@@ -135,16 +138,24 @@ the program's own usage text and then the names a verb takes:
 | `kdos-bootctl` | The commands; `a` and `b` after `select`, `set-slot`, `try`, `unfill` and `deploy <root>`; `short`, `pretty` and `off` after `list --json=`; the accents after `palette` and `theme`; `phosphor` and `modern` after `splash` |
 | `kinstall` | Its options; `probe`, `plan`, `apps` and `look` after `--dump`, the accents after `--theme`, files after `--config` and `--save` |
 
-`bash_completion` defines its own `service` completion as it loads, a SysV one that takes the name
-before the verb and skips every `*.sh` script, so the startup file
-`/usr/share/bash-completion/startup/ksvc.bash`, which bash_completion runs after its own
-completions, sources the `ksvc` file and `service` gets KDOS's verbs and names; the others load on demand by name.
+bash-completion ships its own `service` completion, written for SysV init: it expects the name
+before the verb and skips every `*.sh` script, so it would offer nothing useful on KDOS. The
+startup file `/usr/share/bash-completion/startup/ksvc.bash`, which bash-completion runs after
+loading its own completions, therefore sources the `ksvc` file, and `service` gets KDOS's verbs
+and names. The other files load on demand by name.
 
-Keys reach these commands through kglobalaccel like every other shortcut on the desktop. KDOS's own
-is `Meta+Shift+T`, which runs `kdos tiling toggle` from
-`/usr/share/kglobalaccel/org.kdos.tiling.desktop`; the screenshot keys belong to Spectacle, and
-the media keys to Plasma's media controls, which reach mpd through
-[`kdos-mpctl mpris`](#kdos-mpctl). Every chord, and how to change it, is in
+### Keyboard shortcuts
+
+Keys reach these commands through kglobalaccel, KDE's global-shortcut service, like every other
+shortcut on the desktop. KDOS adds two of its own:
+
+| Key | Runs | Declared in |
+|---|---|---|
+| `Meta+Shift+T` | `kdos tiling toggle` | `/usr/share/kglobalaccel/org.kdos.tiling.desktop` |
+| `Meta+Ctrl+Shift+N` | `kdos toggle night-light` | `/usr/share/kglobalaccel/org.kdos.nightlight.desktop` |
+
+The screenshot keys belong to Spectacle, and the media keys to Plasma's media controls, which
+reach mpd through [`kdos-mpctl mpris`](#kdos-mpctl). Every chord, and how to change it, is in
 [KWin](kwin.md#shortcuts).
 
 ---
@@ -170,24 +181,29 @@ The sheet has three blocks:
   other programs (`kdos-power`, `kdos-energy`, `kdos-doc`, and `sudo kinstall` on the live
   medium only, whose root is an overlay; an installed machine has no live image to install).
   Every line fits 80 columns.
-- **KEYS** lists the global shortcuts, read from the files kglobalaccel reads:
-  `kglobalshortcutsrc` along the configuration cascade, where every component that ever
-  registered left its actions with the chord in force, and the desktop entries under
-  `kglobalaccel/` along `$XDG_DATA_DIRS`, which declare a program's launch key before anything has
-  run. A shortcut you rebound in System Settings is in your own file and wins, so the sheet says
-  what the keyboard does on this login. An action's several keys print joined by ` / `; a list
-  wider than the 28-column key field takes its line alone, with the description on the next line
-  under the description column. A program's launch key reads `Start <Name>` (`Print`, `Start
-  Spectacle`); a launch key bound in System Settings for a program with no `kglobalaccel/` entry
-  takes its Name from the program's entry under `applications/`, or else its desktop id without
-  `.desktop`. KDOS's own entries read as the action they take (`Toggle Auto-Tiling`). Only a key,
-  other than a launch key, that the table places in no group names its component in brackets,
-  under `other`. A
-  `$`-named subgroup such as `[kwin][$InverseAction]`, which pairs an action with its opposite and
-  holds no keys, is skipped. The keys are grouped by the key card's own table,
-  `/usr/share/kdos/keycard-groups.conf`, so `Meta+F1` and this sheet put each key under the same
-  heading. On a machine where no Plasma session has run yet, the block says that kglobalaccel
-  writes the shortcuts at the first login.
+- **KEYS** lists the global shortcuts as the keyboard has them on this login. They are read from
+  the same files kglobalaccel reads: `kglobalshortcutsrc` along the configuration cascade, where
+  every program that ever registered a shortcut left its actions with the chord in force, and the
+  desktop entries under `kglobalaccel/` along `$XDG_DATA_DIRS`, which declare a program's launch
+  key before it has ever run. A shortcut you rebound in System Settings is in your own file and
+  wins.
+
+  How the block reads:
+
+  - The keys are grouped by the key card's own table, `/usr/share/kdos/keycard-groups.conf`, so
+    `Meta+F1` and this sheet put each key under the same heading. A key the table places in no
+    group is listed under `other`; unless it is a launch key, its component follows in
+    parentheses, `(kwin)`, to say whose shortcut it is.
+  - An action with several keys prints them joined by ` / `. A list wider than the 28-column key
+    field takes a line of its own, with the description on the next line.
+  - A program's launch key reads `Start <Name>` (`Print`, `Start Spectacle`). For a launch key you
+    bound in System Settings to a program with no `kglobalaccel/` entry, the name comes from the
+    program's entry under `applications/`, or else its desktop id without `.desktop`. KDOS's own
+    entries read as the action they take (`Toggle Auto-Tiling`).
+  - A `$`-named subgroup such as `[kwin][$InverseAction]`, which pairs an action with its opposite
+    and holds no keys, is skipped.
+  - On a machine where no Plasma session has run yet, the block says that kglobalaccel writes the
+    shortcuts at the first login.
 
 `--keys` prints the KEYS block alone. Nothing in it needs a session: the sheet is most useful where
 none is running, at a console or over ssh.
@@ -209,27 +225,36 @@ kdos-doc 04-programs/kdos-command           # a chapter
 kdos-doc 04-programs/kdos-command#kdos-theme
 ```
 
-A page is named as the book's own links name it, with or without `.md` or `.html`. `kdos-doc`
-hands KHelpCenter that page's file URL where it is installed; without it, as on the base image, it opens the desktop's browser through `xdg-open`. On a text console it opens the page in `lynx`, or
-`w3m` where `lynx` is absent, at the anchor's heading, and it prints the file's path only when its
-output is not a terminal or no text browser is installed, so `kdos-doc page | cat` and a script
-get the path. The Help Center and the browser are tried only in a graphical session
-(`WAYLAND_DISPLAY` or `DISPLAY` set). The name is checked before it is used, letters, digits and `._-/` for the page
-and the anchor and no `..`, so it can only name a page under the book's directory. It exits 1 when
-the page is not in the book, 2 on bad usage, and otherwise with the viewer's status.
+A page is named as the book's own links name it, with or without `.md` or `.html`. Where it opens
+depends on where you are:
+
+| Where | Opens in |
+|---|---|
+| A graphical session (`WAYLAND_DISPLAY` or `DISPLAY` set) | KHelpCenter where it is installed; otherwise, as on the base image, the desktop's browser through `xdg-open` |
+| No graphical session, with standard input and output both a terminal (a text console, ssh) | `lynx`, or `w3m` where `lynx` is absent, at the anchor's heading |
+| Anything else, or no viewer installed | Nothing: the page's file path is printed, so `kdos-doc page \| cat` at a console, and a script, get the path |
+
+The name may hold only letters, digits and `._-/`, in the page and the anchor alike, and no `..`,
+so it can only name a page under the book's directory. It exits 1 when the page is not in the
+book, 2 on bad usage, 0 when it printed the path, and otherwise with the viewer's status.
 
 `man 7 kdos` says where the book is and lists its chapters. Every `kdos-*` command has a manual
 page, `man kdos-appbox` for example, and so do the commands of ours without the prefix: `kpkg` and
-its four other names, `ksvc` and `service` (section 8), `kinstall` and `xdg-terminal-exec`. Each
-page's description is the section of the book that documents the command, so the page and the book
-cannot disagree, and its one-line summary, which `whatis` and `apropos` print, is the description
-cell of the command's row in the [command index](../06-reference/command-index.md), as plain ASCII
-with `--json` and `$XDG_RUNTIME_DIR` as typed, ended at a clause within the 150 bytes of roff that
-`makewhatis` stores, so `apropos` prints it whole ([A page's one-line
-description](../../kfs/15-image/080-whatis.md#a-pages-one-line-description)); `apropos kdos` lists the `kdos-*` pages. A link
-in the section to another page of the book reads, in the manual page, as its text and the command
-that opens that page, `Installation (kdos-doc 02-user-guide/installation)`. The
-`kdos-doc` port writes all of it from `docs/kdos` at build time; see
+its four other names, `ksvc` and `service` (section 8), `kinstall` and `xdg-terminal-exec`.
+`apropos kdos` lists the `kdos-*` pages.
+
+The manual pages are generated from this book, so a page and the book cannot disagree:
+
+- A page's description is the section of the book that documents the command.
+- Its one-line summary, the line `whatis` and `apropos` print, is the command's description in the
+  [command index](../06-reference/command-index.md), as plain ASCII, with `--json` and
+  `$XDG_RUNTIME_DIR` kept as typed, cut at a clause boundary within the 150 bytes of roff that
+  `makewhatis` stores, so `apropos` prints it whole
+  ([A page's one-line description](../../kfs/15-image/080-whatis.md#a-pages-one-line-description)).
+- A link to another page of the book reads as its text followed by the command that opens that
+  page: `Installation (kdos-doc 02-user-guide/installation)`.
+
+The `kdos-doc` port writes all of it from `docs/kdos` at build time; see
 [Developing](../05-developer/developing.md#rebuilding-one-thing).
 
 The second book, *KDOS from Scratch*, which builds KDOS phase by phase and package by package, is
@@ -311,7 +336,7 @@ Each check reports one of three levels:
 | Kernel | The Landlock ABI level (and whether Landlock is compiled out or merely disabled), and whether the initramfs carries microcode for this processor's vendor |
 | Hardware | The wireless regulatory database, its signature and the regulatory domain; SOF audio firmware and topologies; NVIDIA GSP firmware when `nouveau` is bound, naming `sudo kdos firmware sync` when it is absent; whether the calling user can open each attached serial, camera and instrument device (`/dev/ttyUSB*`, `/dev/ttyACM*`, `/dev/video*`, `/dev/usbtmc*`), naming the owning group of any it cannot; and, on a live session, whether the boot medium is reachable at `/mnt/iso` |
 | Boxes | Whether erofs is available to the kernel, whether `kdos-packd` answers and by which mount route, whether the user is uid 1000 (packs are built for it), whether the home directory's filesystem can hold a container's writable layer, whether every mounted pack still has a file behind it; then the box plumbing (`kdos-boxsock`, `kdos-boxinit`, `xdg-dbus-proxy`) and each box's confinement as its last launch recorded it |
-| Boot | Whether `rcS` finished, whether this boot is confirmed or still a trial nobody blessed, and whether SDDM has been restarting (three restarts after the first start and `kdos-dm` gives tty1 to a console login instead) |
+| Boot | Whether `rcS` finished, whether this boot is confirmed or still a trial nobody blessed, and whether SDDM has been restarting (after three exits within a minute, `kdos-dm` gives tty1 to a console password prompt instead, and the warning in text mode is followed by the last ten lines of `/var/log/sddm.log`) |
 | Session | Whether the Wayland socket exists (not only whether `WAYLAND_DISPLAY` is set), `XDG_RUNTIME_DIR`, turnstile and the supervised session bus, whether `DBUS_SESSION_BUS_ADDRESS` names its socket `$XDG_RUNTIME_DIR/bus` (only the `unix:path=` value is compared, so the `,guid=…` dbus-daemon appends for the services it activates, KRunner among them, is the same bus), elogind and whether this session is the active one on its seat, and whether `kwin_wayland`, `plasmashell` and the polkit agent are running and the KDE portal, the session manager (`ksmserver`) and the secret service own their bus names; a wallet switched off (`kwalletrc` `[Wallet] Enabled=false`, as the live medium ships it) makes the secret-service line a skip |
 | Services | `kdos-powerd`'s socket and `io.kdos.Power1`, `kdos-settingsd`, udisks2, `tlp-pd` when it is installed, `kdos-sysupdated` and the last update check's problem, `kdos-energyd` (a `skip` on a machine with no RAPL energy counter, most virtual machines among them), `kdos-oomd` and the protected names it lists that are not running |
 | Containers | That the mount-namespace root is `/`, the `/etc/subuid` and `/etc/subgid` entries rootless containers need, and, when podman is installed, that `podman info` opens this account's store: `ok` with the store's path, or a warning with podman's own first line of complaint; run as root, a warning instead |
@@ -412,32 +437,38 @@ this order:
 
 Every step leaves alone what you chose yourself: a wallpaper, a Konsole profile, a dark-theme
 pairing or a qt5ct palette is moved only while it still names a KDOS file. An accent switch that
-took your own wallpaper with it would be a switch nobody could use twice. Outside a Plasma session
-(at a console, over ssh, or the installer's `--account` run into a new home) step 2 and the
-desktop's half of step 3 become one write of `LookAndFeelPackage` to `~/.config/kdeglobals`, which
-startplasma applies at the next login, and the command says so; the lock screen's wallpaper is
-written as in a session, since the global theme the login applies does not carry it, except where
-no configuration directory gives it a picture at all. That is a cascade without
-`/usr/share/kdos/xdg` on it, the image build's run into `/etc/skel`, and a write there would give
-every new home a copy of the key that shadows the shipped `kscreenlockerrc`.
-KConfig writes no key whose value `/etc/xdg/kdeglobals` already gives, so the accent the machine
-already names leaves that file without the key, and startplasma reads the machine's.
+took your own wallpaper with it would be a switch nobody could use twice.
+
+**Outside a Plasma session** (at a console, over ssh, or the installer's `--account` run into a
+new home) there is no running desktop to change:
+
+- Step 2 and the desktop's half of step 3 become one write of `LookAndFeelPackage` to
+  `~/.config/kdeglobals`, which startplasma applies at the next login, and the command says so.
+  KConfig writes no key whose value `/etc/xdg/kdeglobals` already gives, so when you pick the
+  accent the machine already names, the key is left out and startplasma reads the machine's.
+- The lock screen's wallpaper is written as in a session, because the global theme the login
+  applies does not carry it. The one exception is a configuration cascade in which
+  no directory gives the lock screen a picture at all, which is a cascade without
+  `/usr/share/kdos/xdg` on it, as in the image build's run into `/etc/skel`: a write there
+  would give every new home a copy of the key that shadows the shipped `kscreenlockerrc`.
 
 The command prints `<accent> (<theme name>)` and, from step 8, a line when the machine's half was
 not reached. It exits 0 when the session wears the accent, even when the machine's half was refused,
 and 1 when a session step failed, with the reason as the last line.
 
-`--from-plasma <accent>` is what `kded-kdos` runs after the Global Theme page applied a KDOS theme:
-every step but the second, which Plasma has just done. `--account` also leaves out step 8 and says
-nothing of it: `kded-kdos` passes it on an account's first login (no
-`$XDG_STATE_HOME/kdos/accent-synced` yet), so a new account's default
-scheme brings that account into step and leaves `/etc/kdos/accent`, the greeter, the boot menu and
-the splash on the machine's accent.
+Two options run part of the sequence, for the programs that call `kdos theme` themselves:
 
-`--account <accent>` is `kdos theme <accent>` without step 8: the home's half alone. The installer
-runs it, with a cleared environment and the home's `HOME` and XDG directories, into the target's
-`/etc/skel` and the new account's home, so a text console or an SSH login before any Plasma login
-already wears the chosen accent ([kinstall](kinstall.md)).
+- `--account <accent>` is `kdos theme <accent>` without step 8: your home's half alone, leaving
+  `/etc/kdos/accent`, the greeter, the boot menu and the splash on the machine's accent. The
+  installer runs it, with a cleared environment and the new home's `HOME` and XDG directories,
+  into the target's `/etc/skel` and the new account's home, so a text console or an ssh login
+  before any Plasma login already wears the chosen accent ([kinstall](kinstall.md)).
+- `--from-plasma <accent>` is what `kded-kdos`, the KDOS module of KDE's background service, runs
+  after the Global Theme page has applied a KDOS theme: every step but the second, which Plasma
+  has just done. On an account's first login (no `$XDG_STATE_HOME/kdos/accent-synced` yet) it
+  passes `--from-plasma --account`, which also leaves out step 8 without mentioning it, so a new
+  account's default scheme brings the account's own files into step and leaves the machine's
+  accent as it is.
 
 #### Style files
 
@@ -472,9 +503,12 @@ nobody told.
 - **The accent's installed files are all there**, found the way KDE finds them, along
   `$XDG_DATA_DIRS`. A global theme whose colour scheme is missing applies Breeze's colours under the
   KDOS name, which looks like a broken accent rather than a missing file.
-- **Your generated files are what the palette makes.** It runs the same generators with `$HOME` and
-  the XDG directories pointed at a temporary directory and compares the result with your files
-  byte for byte. Anything that differs, differs from what this machine's palette produces now.
+- **Your terminal programs' generated files are what the palette makes.** It runs the same
+  generators with `$HOME` and the XDG directories pointed at a temporary directory, copying in
+  your `starship.toml` and `mc/ini` first because those two are merged rather than written whole,
+  and compares each terminal program's file (bat, micro, Helix, Neovim, delta, Newsboat, aerc,
+  fzf, tmux, btop, Starship, `LS_COLORS`, Midnight Commander and Yazi) with yours byte for byte. Anything that differs, differs from what
+  this machine's palette produces now. The Plasma, Konsole and qt5ct files are not compared.
 
 Give it an accent (`kdos theme --audit amber`) to see what would change if you switched to that
 accent, before you switch.
@@ -1173,8 +1207,8 @@ explaining.
 in full each reason that mentions the topic anywhere, ignoring case, so `kdos explain musl` finds
 the reasons that mention musl in passing. Exit 1 when no reasons are installed.
 
-`testing/preflight.sh` fails when a reason's `path:` or `port:` names something the tree does not
-have, so a reason cannot describe a file or a port that has gone.
+A reason cannot describe a file or a port that has gone: the tree's checks (`testing/preflight.sh`)
+fail when a reason's `path:` or `port:` names something the tree does not have.
 
 ### kdos oracle
 
@@ -1354,11 +1388,18 @@ kdos update notes [--json]
 kdos update theme
 ```
 
-Updates the system. A recipe pins its version, so what is newer arrives with the **ports tree** and
-nowhere else: every image carries the recipe-only tree at `/ports` (each recipe, patch and program
-of our own, `shelves`, `sources.idx`, `groups` (the groups `kdos update install` and the installer
-offer), the two books under `docs/` and their renderer under `script/book`, the stamp `TREE` and the release notes `RELEASE`, and no source tarball). An update
-is two steps:
+Updates the system, and installs host software outside the image. A recipe pins its version, so
+what is newer arrives with the **ports tree** and nowhere else. Every image carries the tree at
+`/ports`, recipes only, with no source tarball:
+
+- every recipe and patch, and the programs of our own under `src/`;
+- `shelves`, `sources.idx`, `buildonly`, `buildheaders` and `groups` (the groups `kdos update
+  install` and the installer offer);
+- the two books under `docs/` and their renderer under `script/book`;
+- the stamp `TREE`, which names the commit and, for a release, its tag, and the release notes
+  `RELEASE`.
+
+An update is two steps:
 
 - **`fetch`**: a newer tree arrives as one signed tarball, is verified against `/etc/kdos/keys/tree`
   and replaces `/ports` whole. The release's signed
@@ -1393,39 +1434,393 @@ counts.
 
 | Verb | Does |
 |---|---|
-| `check` (the default when no argument is given; name it to pass an option) | Lists each installed package whose version, then release, is older than its recipe's and whether the binary host covers it, counts packages with no recipe here, names the tree (`tree <commit> (<version>), <date> at <root>` for a tree that names its release, `tree <commit>, <date> at <root>` for one that does not), says what is offered and from which lane, and reports the recorded problem. `check` asks no server and reads what the last fetch left, so with no `fetch` line in `update.state`, as on a machine that has never fetched, it says so before the counts: ``no fetch is recorded yet: `sudo kdos update fetch` (or `sudo kdos update check --fetch`) asks the release server``. With no binary-host index on the machine its `binhost:` line says what to do: `kdos update apply --source` builds what is behind, when something is and this is not the live medium, after the keys step below when the keys are why there is no index; otherwise, when `update.conf` or `$KDOS_UPDATE_BINHOST` names an `http://` binhost, ``` `binhost =` in /etc/kdos/update.conf or $KDOS_UPDATE_BINHOST names an http:// URL, which kdos update refuses (curl --proto =https,file); name an https:// URL or a directory ```, because the fetch would be refused the same way; otherwise, when the last fetch of the base named now found no binhost there, ``the last fetch found no binhost published at <base>; publish one there or name another with `binhost =` in /etc/kdos/update.conf``, because the fetch would find none again; otherwise, when the keys are why there is no index (`/etc/kdos/keys` holds no key, the last fetch of the base named now was refused over a signature, or the index in place does not verify against the ring; a `no-key` refusal once the ring holds keys again is left to the fetch), ``the keys in /etc/kdos/keys verify no signed index of this release; put this release's public keys there (kdos-release.pub, on the release page, and kdos-binhost.pub; /etc/kdos/keys on its ISO holds both), then `sudo kdos update fetch --binhost-only` ``, because the fetch alone would be refused the same way; otherwise `sudo kdos update fetch --binhost-only` takes the release's signed index, when `update.conf`, `$KDOS_UPDATE_BINHOST` or the tree names a binhost; otherwise the tree names no release and `sudo kdos update fetch` takes a published tree that does, unless the last fetch refused the published tree as older than this machine's, when the line names only `binhost =` in `update.conf`. A recorded problem that is a refusal over the keys ends with the same step: a tree fetch refused for want of a key or over its signature with ``the keys in /etc/kdos/keys/tree verify no tree of this release; put this release's public key there (kdos-release.pub, on the release page and in /etc/kdos/keys/tree on its ISO), then `sudo kdos update fetch` ``, and a `binhost-no-key` or `binhost-unverified` one over a signature, when an index is in place and the `binhost:` line has not named it, with the binary-host keys step above, or with `sudo kdos update fetch --binhost-only` when the ring now holds keys and the refusal was `no-key`. With an index in place that another base gave (its `ORIGIN` is not the base named now, as after `binhost =` changes and the fetch of the new base found nothing), a warning line says so: `binhost: the index in place is from <origin>, not <base> that <update.conf, $KDOS_UPDATE_BINHOST or this tree's release> names; the last fetch of <base>: <detail>; installs still read the index in place` (`the last fetch of <base> found no binhost there` when that fetch found none, `no fetch of <base> is recorded` when none is). The index is kept and `install` and `apply` keep reading it: it is signed by a trusted key, and each package is still checked against this tree's recipe hashes. A package newer than its recipe, such as a local rebuild with a higher release, is not listed. `--json` prints the same as one document; `--out PATH` writes that document atomically to `PATH` and implies `--json`; `--fetch` runs `fetch` first. A machine with no inactive slot is offered no image: its `image:` line reads `slot image <version> is on offer, but this machine has one slot` (`but this is the live medium` on the live medium), and the document's `offer`, `lane` and `image` describe the binary host alone. Exit 0 up to date, 1 something behind or an image offered to this machine, 2 nothing could be surveyed |
-| `fetch` | Downloads the newest published tree, checks its signature, installs it as `/ports`, and fetches the release index and, through it, the binary-host index and the slot image manifest. `--binhost-only` fetches only the release index and binary-host index of the tree in place, neither a newer tree nor the image manifest, because a newer tree's packages are built against a newer base than this one runs; the live medium and the installer fetch this way. When no binary host is named, or none is published at the address, `--binhost-only` exits 1 and says why on standard error: ``kdos update: no binhost is named: <root>/TREE names no release and /etc/kdos/update.conf has no `binhost =` line; `sudo kdos update fetch` takes a published tree that names its release``, or `kdos update: no binhost is published at <base>`; when the published tree was just refused as older than this machine's, the fetch would be refused again, and the line is ``kdos update: no binhost is named: <root>/TREE names no release, and the published tree is older than this machine's; name one with `binhost =` in /etc/kdos/update.conf``. A full `fetch` prints the same line, with its own exit status. A release index or binary-host index that cannot be taken exits 1 and says why on standard error as it happens, with the same text `check` reports on its `binhost-<code>` line: `kdos update: the release index at <base> could not be downloaded` (`fetch-failed`), `kdos update: the server at <host:port> did not answer` (`fetch-failed`: the connection was refused or timed out on a machine with a default route), `kdos update: the download from <host:port> stalled: less than 1024 bytes a second arrived for 60 seconds` (`fetch-failed`: the server sent its answer and then stopped; every download of `kdos update` ends a transfer that slow, and curl's `--retry 2` starts it again before this is said), `kdos update: the network could not be reached for the release index at <base>` (`no-network`: a name that did not resolve, or a refusal or timeout with no default route in `/proc/net/route` or `/proc/net/ipv6_route`), the reason followed by ` — it was not kept` for an index that does not verify (`unverified`), and `kdos update: no trusted key in /etc/kdos/keys can verify a release index` (`no-key`). An `http://` base is refused by curl before any connection, because curl runs with `--proto =https,file`, and is followed by `kdos update: binhost takes an https:// URL or a directory; curl runs with --proto =https,file`; the state line `check` reports carries the reason followed by `; binhost takes an https:// URL or a directory`, the reason cut short where the two would pass 255 bytes. The slot image manifest's outcome is printed last: `slot image: <version>, signed by key <id>`; `slot image: none published; updates come from the binary host` when the release publishes none, which is not a failure; or, on standard error, `kdos update: slot image: <reason>` for a manifest that could not be fetched, was offline or had no key, with ` — it was not kept` after one that does not verify. Each part checks its key before the network: with no key in `/etc/kdos/keys/tree` the tree is not downloaded and `fetch` records `no-key`, and with none in `/etc/kdos/keys` neither the binary-host index nor the image manifest is, and each records `no-key` on its own line. Exit 0 installed or already current, 1 refused or failed, 2 not attempted (not root, another update running, or `/ports` inside a git checkout) |
-| `apply` | Fills the inactive slot (the acquire) and makes it the next boot's candidate (the arm). A prebuilt apply (the binhost lane, and the world step after a slot image) carries what the world packages run with, not what they were built with: their dependencies are cut by the index's `N:` lines from every package it installs at once, as a prebuilt `install` cuts one port's, keeping every edge of a package built here; `--source` keeps every edge. See below |
-| `install <port\|group>` | One port and every package it lacks into the running root, by one of two routes. `--prebuilt` takes them from the release binary host `fetch` keeps; a machine that has no index yet, a fresh install or the live medium, fetches its release's first, as `fetch --binhost-only` does, and a dry run, which changes nothing, names that command instead. With still no index the install is refused with `kdos update: no signed binhost index is on this machine` and a second line: the no-binhost-named line above when the last fetch found none named or fetched from another base and none is named now, ``<base> names a binhost the last fetch did not see; `sudo kdos update fetch --binhost-only` takes its signed index`` when `update.conf` or `$KDOS_UPDATE_BINHOST` has named one since or names another than the last fetch's, and otherwise ``kdos update: `sudo kdos update fetch --binhost-only` fetches the release's signed index``. For an `http://` binhost each of the last two names the `https://` rule `check`'s `binhost:` line does in place of the fetch. The last is left out when the install's own fetch of the index was just refused, since that fetch has said why on the line before and running it again would meet the same refusal. When the keys are why there is no index, as for `check`'s `binhost:` line, the second line is `kdos update: ` and the keys step that line names instead, whether or not the install fetched. A package the signed index does not cover refuses the whole install, naming `kdos update install --source <port>`. The prebuilt route can leave out the build-only ports a package was only built with: when the tree carries `buildonly` (`/ports/buildonly`), an edge into a port it lists is followed only where that package's whole-package stanza in the index names the port on an `N:` line, an empty `N:` line drops every such edge, and a stanza with no `N:` line keeps them all; the port asked for always stays. `--source` cuts its order the same way except that the port and every package the run builds follow every edge, so a prebuilt `extra-cmake-modules` comes without Sphinx or the Python build backends, and a build first installs, prebuilt, each port of `/ports/buildheaders` (`xorgproto`, `xcb-proto`, `wayland-protocols`, …) that a package it compiles against names and that is not installed ([Building here](../03-architecture/packaging.md#building-here)). The image's tree and every published tree carry `buildonly` and `buildheaders`, and the published index an `N:` line per package, so a prebuilt `wesnoth` takes `boost`, which its line names, and a prebuilt `kcharselect`, whose line is empty, takes no CMake, Sphinx or pip. Before the first download the bytes to fetch are compared with the free space where the cache is, and an install that does not fit is refused with `kdos update: the packages to download take <size> and <cache> has <size> free; nothing was downloaded`, exit 1; `--dry-run` prints its plan and then the same line without `; nothing was downloaded`, and exits 1 too. The packages are also measured against the root they go into (`--root DIR`, or `/`): the sum of their index stanzas' installed sizes (`I:`, [the index](../03-architecture/packaging.md#the-binary-host)), those of the build tools and other packages a run that builds installs prebuilt first among them, while the development files it restores to packages already installed count only as downloads, plus the downloads when the cache is on the same filesystem, plus 128 MiB kept free, against what an ordinary user may still write there, the blocks reserved for root left out. An install that does not fit is refused before the first download with `kdos update: the packages take <size> once installed and <root> has <size> free; nothing was downloaded`, or `… once installed and their downloads <size> more in <cache>, and <root> has <size> free; …` when the cache shares the root, exit 1; `--dry-run` prints the same line without the tail and exits 1. A group is measured whole, its members' run-time closure less what is installed, before its first member, and one that does not fit is refused once with the same line ending `; nothing in <group> was downloaded` (`; <group> does not fit` under `--dry-run`), so members that each fit cannot fill the root between them. A stanza without `I:`, as an index written before the line has, adds nothing, and an index without any is checked for its downloads alone. A run that builds compares, before its first build, an estimate of the room its builds need in `kpkg`'s work directory (six times the source archives of its largest build, plus each other distinct archive once, plus 512 MiB once a run, an archive not on the machine yet counted at the size `kpkg fetch --size` reads where it would be downloaded; see [Building here](../03-architecture/packaging.md#building-here)) with the free space there, once before anything is fetched and again once every source is, and refuses one that does not fit with `kdos update: building <ports> needs about <size> in /var/cache/kpkg/work and the root has <size> free; nothing was downloaded` (`; nothing was built` at the second check), exit 1; `--dry-run` prints the estimate as `build-space <bytes>` after its total, and the same refusal without the tail; an archive no server gave a size for counts nothing there, and the dry run names it on stderr with `kdos update: the size of <n> source archive(s) (<files>) is not known until they are downloaded; the space is checked again after the download`. Every build it starts runs under `KPKG_CLEAN_FAILED=1`, so a failed one removes its work directory, and the failure line says why: `kdos update: <port> did not install: the root filled up while building it (<size> left), and its work directory was removed` when the work directory's filesystem had 64 MiB or less, or under 1%, left as the build failed (`while building <dep>, which it needs (<size> left), and the work directory of <dep> was removed` when a dependency's build did), `kdos update: <port> did not install: its build failed; the log is above` for another failed build, and `kdos update: <port> did not install; the log is above`, or `: the root is full (<size> left); the log is above` when it is, when the build succeeded and the install after it failed; with `KDOS_UPDATE_LOG` set, as `kdos-ports-builder` sets it to the file it keeps the run's output in, each `the log is above` reads `the build's log is in <file>`. The line is about that port only: what the run installed before it stays installed. A build stopped or killed removes nothing, and `/var/cache/kpkg/work/<port>` stays until it is deleted or the port is built again. On the live medium each package file and its `.sig` are deleted from the cache once the package is installed, because the cache is in the same RAM overlay as the root it was unpacked into. `--source` builds the port here (below). Every package download ends when less than 1024 bytes a second arrive for 60 seconds, so a connection that stalls once made fails the install rather than holding it, and Discover's transaction, for ever: curl retries it twice, and a package that still stalls part way is kept as a cut download, `kdos update: <file> stalled at <n> of <size> bytes: less than 1024 bytes a second arrived for 60 seconds; nothing was installed — run the same command again to continue the download` (`pressing Install again continues the download` under Discover), which the next run continues. An install never rebuilds an installed package, and a port installed by the other route is installed again, alone, by the one asked for. A dependency already installed and older than its recipe refuses the install, because the new package is built against the newer one and the system update comes first. A port already installed is recorded in the world set all the same unless it is a package of the image, as `remove` reads it: that install prints `<port> is already installed` and writes no world line, and one installed again by the other route writes none either, so the package stays the image's and leaves with the system version; a group name installs each of its members in turn as the port it is and records only the members it adds (when its dependencies come prebuilt, once the index is in place; with none the group is refused once, [below](#install-routes-and-groups)), and `build-tools` ends by restoring the development files a compiler needs ([below](#install-routes-and-groups)). `--root DIR` installs into a root that is not running, prebuilt only. `--pending` installs what the installer recorded and could not install; when dependencies come prebuilt, a refused index fetch, or one that finds no index to take, stops it after the first group and leaves the rest pending ([below](#install-routes-and-groups)). `--dev` installs installed ports again whole, bringing back the development and documentation files the image's `FACETS=run` left out, and `--dev --deps` those of what a build against them compiles against too ([below](#development-files)). Discover's ports helpers run it through `pkexec`. Exit 0 installed or already was, 1 refused or failed, 2 usage |
-| `remove <port>` | One port somebody installed out of the running root, with the packages it brought, each by `kpkg remove`, which also takes it off the world set and the origin record so the next update does not install it again. A package it brought is one with a line in `/var/lib/kdos/origin` (which an install writes), outside the world set, not of the running image, that a package being removed depends on, or one it brought does, and that only packages being removed depend on; the set is the largest that holds, so packages an install brought that depend on each other in a cycle go together when nothing else needs them, and each package is removed before what it depends on. A package of the image is one with no origin line or one whose database entry the root's image record `/var/lib/kdos/image/MANIFEST` names, so a package that keeps an install's origin line after a newer image ships it stays; a slot written by packages has no image record, and its origin lines decide. Refused, before anything changes and with exit 1, for a port that is not installed (`kdos update: refused: <port> is not installed`), one that is a package of the image, whether or not it has a line in `/var/lib/kdos/world` (`… is part of the system: it came with this version of KDOS or with a package that needs it, and leaves with the system version`), and one an installed package depends on (`… is needed by <pkg>, which is installed`); "depends on" is as for `removable` below. After the removals, the package file, `.sig`, cut download and delta of every package that is not installed leave the binhost cache `/var/lib/kdos/binhost`, the removed packages' and any an install cut short or an earlier removal left, except a file the current index names as the base of a delta to an installed package; while `update.state` records a slot acquired by `apply --acquire` and not yet armed, only the files of the packages this removal took go, since that slot's packages are not installed here. `--dry-run` prints `remove <pkg>` for each package the removal takes, the port first, and changes nothing; without it the removal needs root, takes the update lock and decides what it takes again under it. Discover's `kdos-ports-helper remove` runs it through `pkexec`. Exit 0 removed (or would be), 1 refused or failed, 2 usage |
-| `removable` | The installed world packages that are not of the image, as `remove` reads it, and that no installed package depends on, one a line: what `remove` takes. Then, after a `kept, needed by an installed package:` line printed only when there are any, each other installed world package not of the image as `<pkg> (needed by <an installed package that depends on it>)`; a package built here keeps its recipe's build dependencies, so after `install --source kcolorchooser` the `cmake` and `ninja` it brought are there as `(needed by kcolorchooser)`. Then, after a `left by removals:` line printed only when there are any, the packages left by removals: each with an origin line, outside the world set and not of the image, that nothing installed outside that list depends on, such as what an install that stopped part way added; `remove` takes each by name, with what it brought. kpkg's database records no dependency edges, so each installed package's recipe in the tree in place gives them, read as the solver reads them and cut as a prebuilt install cuts them: an edge into a port `ports/buildonly` lists is kept only when the package's stanza in the verified binhost index names that port on its `N:` line, carries no `N:` line, or is for another version or release than the one installed, so a package that only compiled against a build-only port does not hold it; a package built here (origin `source`) keeps every edge of its own recipe, since an update builds it here again, so the build dependencies it names stay with it and go with its removal; with no verified index, or a tree without `ports/buildonly`, every recipe edge holds. `--json` prints `{"removable":[...],"needed":{"<pkg>":"<an installed package that depends on it>"},"left":[...]}`, `needed` holding the installed world packages not of the image that are not removable and `left` the packages left by removals; Discover's backend reads it at each refresh. Exit 0 |
-| `groups` | Every group of the tree's `groups` file: whether all of it is installed, how many of its members are not, how many packages installing it would add, and, with the signed binary-host index in place and every one of those packages prebuilt, their download size. With no index it first prints `no binhost index here, so no sizes:` and the step `check` names. `--json` prints an array of `{"id", "title", "ports", "installed", "missing", "packages", "binhost", "size"}`, `size` `null` when no size can be given, and `binhost` `false` when no index is in place, nothing names a binary host for the tree (no `binhost =` in `update.conf`, no `$KDOS_UPDATE_BINHOST`, no release-named `TREE`) and no refresh can name one: the `binhost` line of `update.state` says `no binhost is named for this tree`, its `fetch` line says the published tree is older than this machine's, or `kdos-bootctl` says this machine has no second slot (a refresh there is `fetch --binhost-only`, which takes no tree). It is `true` otherwise, a tree a refresh may yet give a name included. Exit 0 |
-| `notes` | The release notes of the slot this boot runs, `/ports/RELEASE`. Every image carries it, copied from `ports/RELEASE` of the checkout it was built from, and every published tree (`kdos-ports.tar.xz`) carries the tag's; the image build and `ports/publish --release` both refuse a missing one or one over 16 KiB, the most `notes` reads. `--json` prints `{"version", "previous", "went_back", "live", "notes"}`: the version running; the version the other slot holds when this boot came from it or went back from it, and `""` when it is neither, which is a fresh install (the installer records both slots alike, so the other slot holds this version or tree), the live medium, and an other slot `armed`, `incomplete` or `empty`; `went_back` `true` when this slot is the older one, because the other slot's last trial ended unconfirmed (`kdos-bootctl status` reports it `failed`, which counts even when its tree is this slot's, as for a release rebuilt from the same commit) or its tree is later than this one's, a newer version left by picking this one by hand; `live` `true` on the live medium, which has no slots; and the notes as Markdown. The plain output's first line is `KDOS <version>`, followed by `, updated from <previous>` or `, went back from <previous>` in those two cases and by nothing on a fresh install. Exit 1 with no document when the slot carries no notes. The welcome tour's What's New page reads it |
-| `theme` | Applies the accent in force again, exactly as `kdos theme <accent>` does, so the copies under `$HOME` are regenerated from artwork an update replaced |
+| `check` | What is behind, what is offered and what went wrong; the default verb, read from what the last fetch left |
+| `fetch` | Takes the newest signed ports tree, the binary-host index and the slot image manifest from the network |
+| `apply` | Fills the inactive slot and makes it the next boot's candidate ([Applying](#applying)) |
+| `install` | Puts one port, or a group, and what it lacks into the running root |
+| `remove` | Takes out a port somebody installed, with the packages it brought |
+| `removable` | Lists what `remove` would take, and what it would keep and why |
+| `groups` | Lists the tree's groups and what installing each would add |
+| `notes` | Prints the release notes of the version running |
+| `theme` | Applies the accent in force again |
 
-**Where a tree comes from.** `fetch` reads `kdos-ports.tar.xz` and `kdos-ports.tar.xz.sig` from
-`--from`, else `$KDOS_UPDATE_TREE`, else `tree =` in `/etc/kdos/update.conf`, else the latest KDOS
-release on GitHub (`https://github.com/kunaldawn/kdos/releases/latest/download`). A value with no
-scheme is a directory holding the two files, such as a USB stick. Only HTTPS or a local path is
-read, and no redirect to plain HTTP is followed. A download of either file that gets no answer in 30 seconds, or
-in which less than 1024 bytes a second arrive for 60 seconds, is tried twice more and then fails as
-`kdos update: <url> timed out: the server did not answer in 30 seconds, or less than 1024 bytes a
-second arrived for 60 seconds` (`fetch-failed`); on a machine with no default route it is
-`no-network`. `ports/publish --release` makes both files and signs
-the tree with the release key; the image trusts that key because the build put its public half in
-`/etc/kdos/keys/tree`. An image built without a release key has none there, and on it `fetch` stops
-before the network with `no trusted tree key in /etc/kdos/keys/tree: this image can verify no
-published tree; `kdos update apply --source` builds from /ports`: the tree the image carries is
-the only one it can use. An image with no key in `/etc/kdos/keys` fetches no release index either,
-so `fetch` there reaches no network at all. Nothing is unpacked before the signature verifies. A tree whose `TREE` stamp is older
-than the installed tree's is refused, and the same commit is reported as current
-(`the ports tree is current (<commit>)`) unless the installed one names no release and the
-published one does (below). The signature is downloaded first, and one byte for byte the installed
-tree's (kept as `/var/lib/kdos/update.state.sig`) is reported as current without downloading the
-tree, again only once the installed tree names a release. The old tree
-and the new one change places in one rename. On the live ISO `/ports` lies in the overlay's
-read-only lower layer, which cannot be renamed, so there the old entries are removed and the new
-ones moved in one at a time.
+**`check`** is the default when no argument is given; name it to pass an option. It prints:
+
+- each installed package whose version, then release, is older than its recipe's, and whether the
+  binary host covers it (a package newer than its recipe, such as a local rebuild with a higher
+  release, is not listed);
+- a count of installed packages with no recipe here;
+- the tree in place: `tree <commit> (<version>), <date> at <root>` for a tree that names its
+  release, `tree <commit>, <date> at <root>` for one that does not;
+- what is offered, and from which lane;
+- the recorded problem, if any.
+
+`check` asks no server: it reads what the last fetch left. With no `fetch` line in `update.state`,
+as on a machine that has never fetched, it says so before the counts: ``no fetch is recorded yet:
+`sudo kdos update fetch` (or `sudo kdos update check --fetch`) asks the release server``.
+
+With no binary-host index on the machine, the `binhost:` line names the one step that would get
+one, taking the first of these that applies:
+
+1. Something is behind and this is not the live medium: `kdos update apply --source` builds it,
+   after the keys step of case 4 when the keys are why there is no index.
+2. `update.conf` or `$KDOS_UPDATE_BINHOST` names an `http://` binhost: ``` `binhost =` in
+   /etc/kdos/update.conf or $KDOS_UPDATE_BINHOST names an http:// URL, which kdos update refuses
+   (curl --proto =https,file); name an https:// URL or a directory ```, because the fetch would be
+   refused the same way.
+3. The last fetch of the base named now found no binhost there: ``the last fetch found no binhost
+   published at <base>; publish one there or name another with `binhost =` in
+   /etc/kdos/update.conf``, because the fetch would find none again.
+4. The keys are why there is no index: `/etc/kdos/keys` holds no key, the last fetch of the base
+   named now was refused over a signature, or the index in place does not verify against the ring
+   (a `no-key` refusal once the ring holds keys again is left to the fetch). The line reads ``the
+   keys in /etc/kdos/keys verify no signed index of this release; put this release's public keys
+   there (kdos-release.pub, on the release page, and kdos-binhost.pub; /etc/kdos/keys on its ISO
+   holds both), then `sudo kdos update fetch --binhost-only` ``, because the fetch alone would be
+   refused the same way.
+5. `update.conf`, `$KDOS_UPDATE_BINHOST` or the tree names a binhost: `sudo kdos update fetch
+   --binhost-only` takes the release's signed index.
+6. Otherwise the tree names no release, and `sudo kdos update fetch` takes a published tree that
+   does. When the last fetch refused the published tree as older than this machine's, the line
+   names only `binhost =` in `update.conf` instead.
+
+A recorded problem that is a refusal over the keys ends with the same kind of step. A tree fetch
+refused for want of a key, or over its signature, ends with ``the keys in /etc/kdos/keys/tree verify
+no tree of this release; put this release's public key there (kdos-release.pub, on the release
+page and in /etc/kdos/keys/tree on its ISO), then `sudo kdos update fetch` ``. A `binhost-no-key`
+or `binhost-unverified` problem over a signature, when an index is in place and the `binhost:` line
+has not named the step, ends with the binary-host keys step of case 4, or with `sudo kdos update
+fetch --binhost-only` when the ring now holds keys and the refusal was `no-key`.
+
+When the index in place came from another base (its `ORIGIN` is not the base named now, as after
+`binhost =` changes and the fetch of the new base found nothing), a warning line says so:
+`binhost: the index in place is from <origin>, not <base> that <update.conf, $KDOS_UPDATE_BINHOST or
+this tree's release> names; the last fetch of <base>: <detail>; installs still read the index in
+place`, where the detail is `the last fetch of <base> found no binhost there` or `no fetch of <base>
+is recorded`. The index is kept, and `install` and `apply` keep reading it: it is signed by a
+trusted key, and each package is still checked against this tree's recipe hashes.
+
+A machine with no inactive slot is offered no image: its `image:` line reads `slot image <version>
+is on offer, but this machine has one slot` (`but this is the live medium` on the live medium), and
+the document's `offer`, `lane` and `image` describe the binary host alone.
+
+| Option | Does |
+|---|---|
+| `--json` | Prints the same as one document, the update document below |
+| `--out PATH` | Writes that document atomically to `PATH`; implies `--json` |
+| `--fetch` | Runs `fetch` first |
+
+Exit 0 up to date, 1 something behind or an image offered to this machine, 2 nothing could be
+surveyed.
+
+**`fetch`** downloads the newest published tree, checks its signature and installs it as
+`/ports`, then fetches the release index and, through it, the binary-host index and the slot image
+manifest. `--binhost-only` fetches only the release index and the binary-host index of the tree in
+place, neither a newer tree nor the image manifest, because a newer tree's packages are built
+against a newer base than this one runs; the live medium and the installer fetch this way.
+
+Each part checks its key before it touches the network. With no key in `/etc/kdos/keys/tree` the
+tree is not downloaded and `fetch` records `no-key`; with none in `/etc/kdos/keys` neither the
+binary-host index nor the image manifest is downloaded, and each records `no-key` on its own line.
+
+When no binary host is named, or none is published at the address, `--binhost-only` exits 1 and
+says why on standard error, and a full `fetch` prints the same line with its own exit status:
+
+- ``kdos update: no binhost is named: <root>/TREE names no release and /etc/kdos/update.conf has no
+  `binhost =` line; `sudo kdos update fetch` takes a published tree that names its release``;
+- ``kdos update: no binhost is named: <root>/TREE names no release, and the published tree is older
+  than this machine's; name one with `binhost =` in /etc/kdos/update.conf``, when the published
+  tree was just refused as older, so a full fetch would be refused again;
+- `kdos update: no binhost is published at <base>`.
+
+A release index or binary-host index that cannot be taken exits 1 and says why on standard error as
+it happens. The text is the one `check` later reports on its `binhost-<code>` line:
+
+| Message | Code | Means |
+|---|---|---|
+| `kdos update: the release index at <base> could not be downloaded` | `fetch-failed` | The download failed |
+| `kdos update: the server at <host:port> did not answer` | `fetch-failed` | The connection was refused or timed out, on a machine with a default route |
+| `kdos update: the download from <host:port> stalled: less than 1024 bytes a second arrived for 60 seconds` | `fetch-failed` | The server answered and then stopped. Every download of `kdos update` ends a transfer that slow, after curl's `--retry 2` has started it again twice |
+| `kdos update: the network could not be reached for the release index at <base>` | `no-network` | A name that did not resolve, or a refusal or timeout with no default route in `/proc/net/route` or `/proc/net/ipv6_route` |
+| the reason, followed by ` — it was not kept` | `unverified` | The index does not verify |
+| `kdos update: no trusted key in /etc/kdos/keys can verify a release index` | `no-key` | No key to check it with |
+
+An `http://` base is refused by curl before any connection, because curl runs with `--proto
+=https,file`, and the refusal is followed by `kdos update: binhost takes an https:// URL or a
+directory; curl runs with --proto =https,file`. The state line `check` reports carries the reason
+followed by `; binhost takes an https:// URL or a directory`, the reason cut short where the two
+would pass 255 bytes.
+
+The slot image manifest's outcome is printed last: `slot image: <version>, signed by key <id>`;
+`slot image: none published; updates come from the binary host` when the release publishes none,
+which is not a failure; or, on standard error, `kdos update: slot image: <reason>` for a manifest
+that could not be fetched, was offline or had no key, with ` — it was not kept` after one that does
+not verify.
+
+Exit 0 installed or already current, 1 refused or failed, 2 not attempted (not root, another
+update running, or `/ports` inside a git checkout).
+
+**`apply`** fills the inactive slot (the acquire) and makes it the next boot's candidate (the arm);
+[Applying](#applying) below describes it in full. A prebuilt apply (the binhost lane, and the world
+step after a slot image) carries what the world packages run with, not what they were built with:
+their dependencies are cut by the index's `N:` lines from every package it installs at once, as a
+prebuilt `install` cuts one port's, keeping every edge of a package built here. `--source` keeps
+every edge.
+
+**`install <port|group>`** puts one port and every package it lacks into the running root, by one
+of two routes, `--prebuilt` or `--source`; [Install routes and groups](#install-routes-and-groups)
+says which is the default and what each records. Discover's ports helpers run it through `pkexec`.
+Exit 0 installed or already was, 1 refused or failed, 2 usage.
+
+*The prebuilt route and its index.* `--prebuilt` takes the packages from the release binary host
+that `fetch` keeps. A machine that has no index yet, such as a fresh install or the live medium,
+fetches its release's index first, as `fetch --binhost-only` does; a dry run, which changes
+nothing, names that command instead. With still no index the install is refused with `kdos
+update: no signed binhost index is on this machine` and a second line:
+
+- the no-binhost-named line of `fetch` above, when the last fetch found none named, or fetched
+  from another base, and none is named now;
+- ``<base> names a binhost the last fetch did not see; `sudo kdos update fetch --binhost-only`
+  takes its signed index``, when `update.conf` or `$KDOS_UPDATE_BINHOST` has named one since, or
+  names another than the last fetch's;
+- otherwise ``kdos update: `sudo kdos update fetch --binhost-only` fetches the release's signed
+  index``. This line is left out when the install's own fetch of the index was just refused, since
+  that fetch has said why on the line before and running it again would meet the same refusal.
+
+For an `http://` binhost each of the last two names the `https://` rule of `check`'s `binhost:`
+line in place of the fetch. When the keys are why there is no index, as in case 4 of `check`, the
+second line is `kdos update: ` and that keys step instead, whether or not the install fetched.
+
+A package the signed index does not cover refuses the whole install, naming `kdos update install
+--source <port>`.
+
+*Build-only ports are left out.* The prebuilt route can leave out the ports a package was only
+built with. When the tree carries `/ports/buildonly`, an edge into a port it lists is followed only
+where that package's whole-package stanza in the index names the port on an `N:` line; an empty
+`N:` line drops every such edge, and a stanza with no `N:` line keeps them all. The port asked for
+always stays. The image's tree and every published tree carry `buildonly`, and the published index
+an `N:` line per package, so a prebuilt `wesnoth` takes `boost`, which its line names, and a
+prebuilt `kcharselect`, whose line is empty, takes no CMake, Sphinx or pip.
+
+`--source` cuts its order the same way, except that the port and every package the run builds
+follow every edge, so a prebuilt `extra-cmake-modules` comes without Sphinx or the Python build
+backends. A build first installs, prebuilt, each port of `/ports/buildheaders` (`xorgproto`,
+`xcb-proto`, `wayland-protocols`, …) that a package it compiles against names and that is not
+installed ([Building here](../03-architecture/packaging.md#building-here)).
+
+*Space is checked before anything is downloaded.* Three measurements are made, and an install that
+fails any of them is refused with exit 1. `--dry-run` prints its plan, then the same line without
+its tail (`; nothing was downloaded` and the like), and exits 1 too.
+
+1. **The download cache.** The bytes to fetch are compared with the free space where the cache is:
+   `kdos update: the packages to download take <size> and <cache> has <size> free; nothing was
+   downloaded`.
+2. **The root the packages go into** (`--root DIR`, or `/`). The sum of the packages' installed
+   sizes, from their index stanzas' `I:` lines ([the index](../03-architecture/packaging.md#the-binary-host)),
+   counting the build tools and other packages a building run installs prebuilt first; plus the
+   downloads when the cache is on the same filesystem; plus 128 MiB kept free. That is compared
+   with what an ordinary user may still write there, the blocks reserved for root left out.
+   Development files restored to packages already installed count only as downloads. The refusal
+   is `kdos update: the packages take <size> once installed and <root> has <size> free; nothing was
+   downloaded`, or `… once installed and their downloads <size> more in <cache>, and <root> has
+   <size> free; …` when the cache shares the root. A group is measured whole before its first
+   member (its members' run-time closure less what is installed), and one that does not fit is
+   refused once, with the line ending `; nothing in <group> was downloaded` (`; <group> does not
+   fit` under `--dry-run`), so members that each fit cannot fill the root between them. A stanza
+   without `I:` adds nothing, and an index without any is checked for its downloads alone.
+3. **The build directory**, for a run that builds. An estimate of the room its builds need in
+   `kpkg`'s work directory is compared with the free space there, once before anything is fetched
+   and again once every source is. The estimate is six times the source archives of the largest
+   build, plus each other distinct archive once, plus 512 MiB once a run; an archive not yet on the
+   machine counts at the size `kpkg fetch --size` reads where it would be downloaded (see
+   [Building here](../03-architecture/packaging.md#building-here)). The refusal is `kdos update:
+   building <ports> needs about <size> in /var/cache/kpkg/work and the root has <size> free;
+   nothing was downloaded` (`; nothing was built` at the second check). `--dry-run` prints the
+   estimate as `build-space <bytes>` after its total. An archive no server gave a size for counts
+   nothing, and the dry run names it on standard error: `kdos update: the size of <n> source
+   archive(s) (<files>) is not known until they are downloaded; the space is checked again after the
+   download`.
+
+*When a build fails.* Every build it starts runs under `KPKG_CLEAN_FAILED=1`, so a failed one
+removes its work directory, and the failure line says why:
+
+| Line | When |
+|---|---|
+| `kdos update: <port> did not install: the root filled up while building it (<size> left), and its work directory was removed` | The work directory's filesystem had 64 MiB or less, or under 1%, left as the build failed. When a dependency's build did, the line reads `while building <dep>, which it needs (<size> left), and the work directory of <dep> was removed` |
+| `kdos update: <port> did not install: its build failed; the log is above` | Any other failed build |
+| `kdos update: <port> did not install; the log is above` | The build succeeded and the install after it failed; `: the root is full (<size> left); the log is above` when the root is full |
+
+With `KDOS_UPDATE_LOG` set, as `kdos-ports-builder` sets it to the file it keeps the run's output
+in, each `the log is above` reads `the build's log is in <file>`. The line is about that port only:
+what the run installed before it stays installed. A build that is stopped or killed removes
+nothing, and `/var/cache/kpkg/work/<port>` stays until it is deleted or the port is built again.
+
+*Downloads.* Every package download ends when less than 1024 bytes a second arrive for 60 seconds,
+so a connection that stalls fails the install rather than holding it, and Discover's transaction,
+for ever. curl retries twice, and a package that still stalls part way is kept as a cut download,
+which the next run continues: `kdos update: <file> stalled at <n> of <size> bytes: less than 1024
+bytes a second arrived for 60 seconds; nothing was installed — run the same command again to
+continue the download` (`pressing Install again continues the download` under Discover). On the
+live medium each package file and its `.sig` are deleted from the cache once the package is
+installed, because the cache is in the same RAM overlay as the root it was unpacked into.
+
+*What is installed, and what is recorded.*
+
+- An install never rebuilds an installed package. A port installed by the other route is
+  installed again, alone, by the route asked for.
+- A dependency already installed and older than its recipe refuses the install, because the new
+  package is built against the newer one and the system update comes first.
+- A port already installed is still recorded in the world set, unless it is a package of the
+  image as `remove` reads it: that install prints `<port> is already installed` and writes no
+  world line, and one installed again by the other route writes none either, so the package stays
+  the image's and leaves with the system version.
+- A group name installs each of its members in turn as the port it is, and records only the
+  members it adds ([below](#install-routes-and-groups)). When its dependencies come prebuilt it
+  needs the index in place first, and with none the group is refused once. `build-tools` ends by
+  restoring the development files a compiler needs.
+
+| Option | Does |
+|---|---|
+| `--prebuilt`, `--source` | Pick the route; `--source` builds the port here ([below](#install-routes-and-groups)) |
+| `--build-deps=prebuilt\|source` | For a source install, whether the dependencies the machine lacks are downloaded or built |
+| `--root DIR` | Install into a root that is not running; prebuilt only |
+| `--pending` | Install what the installer recorded and could not install. When dependencies come prebuilt, a refused index fetch, or one that finds no index to take, stops it after the first group and leaves the rest pending ([below](#install-routes-and-groups)) |
+| `--dev` | Install installed ports again whole, bringing back the development and documentation files the image's `FACETS=run` left out ([Development files](#development-files)) |
+| `--dev --deps` | The same, and for what a build against them compiles against too |
+| `--dry-run` | Decide everything, change nothing, print the plan |
+
+**`remove <port>`** takes a port somebody installed out of the running root, with the packages it
+brought, each by `kpkg remove`, which also takes it off the world set and the origin record so the
+next update does not install it again. Discover's `kdos-ports-helper remove` runs it through
+`pkexec`.
+
+- *What it brought.* A package the port brought is one with a line in `/var/lib/kdos/origin`
+  (which an install writes), outside the world set and not of the running image, that a package
+  being removed depends on, or that one it brought does, and that only packages being removed
+  depend on. The set is the largest that holds, so packages an install brought that depend on each
+  other in a cycle go together when nothing else needs them. Each package is removed before what
+  it depends on.
+- *What is the image's.* A package of the image is one with no origin line, or one whose database
+  entry the root's image record `/var/lib/kdos/image/MANIFEST` names, so a package that keeps an
+  install's origin line after a newer image ships it stays. A slot written by packages has no
+  image record, and its origin lines decide.
+- *Refusals.* Before anything changes, and with exit 1, it refuses a port that is not installed
+  (`kdos update: refused: <port> is not installed`); a package of the image, whether or not it has
+  a line in `/var/lib/kdos/world` (`… is part of the system: it came with this version of KDOS or
+  with a package that needs it, and leaves with the system version`); and a port an installed
+  package depends on (`… is needed by <pkg>, which is installed`). "Depends on" is read as for
+  `removable` below.
+- *The cache.* After the removals, the package file, `.sig`, cut download and delta of every
+  package that is not installed leave the binhost cache `/var/lib/kdos/binhost`: the removed
+  packages', and any an interrupted install or an earlier removal left. A file the current index
+  names as the base of a delta to an installed package stays. While `update.state` records a slot
+  acquired by `apply --acquire` and not yet armed, only the files of the packages this removal took
+  go, since that slot's packages are not installed here.
+
+`--dry-run` prints `remove <pkg>` for each package the removal would take, the port first, and
+changes nothing. Without it the removal needs root, takes the update lock and decides again under
+it. Exit 0 removed (or would be), 1 refused or failed, 2 usage.
+
+**`removable`** prints, one a line, the installed world packages that are not of the image and that
+no installed package depends on: what `remove` takes. Then come two lists, each under its heading
+line and each printed only when it is not empty:
+
+- `kept, needed by an installed package:` each other installed world package not of the image, as
+  `<pkg> (needed by <an installed package that depends on it>)`. A package built here keeps its
+  recipe's build dependencies, so after `install --source kcolorchooser` the `cmake` and `ninja` it
+  brought are listed as `(needed by kcolorchooser)`.
+- `left by removals:` each package with an origin line, outside the world set and not of the
+  image, that nothing installed outside that list depends on, such as what an install that stopped
+  part way added. `remove` takes each by name, with what it brought.
+
+kpkg's database records no dependency edges, so each installed package's recipe in the tree in
+place gives them, read as the solver reads them and cut as a prebuilt install cuts them. An edge
+into a port `ports/buildonly` lists is kept only when the package's stanza in the verified binhost
+index names that port on its `N:` line, carries no `N:` line, or is for another version or release
+than the one installed, so a package that only compiled against a build-only port does not hold
+it. A package built here (origin `source`) keeps every edge of its own recipe, since an update
+builds it here again, so the build dependencies it names stay with it and go with its removal. With
+no verified index, or a tree without `ports/buildonly`, every recipe edge holds.
+
+`--json` prints `{"removable":[...],"needed":{"<pkg>":"<an installed package that depends on
+it>"},"left":[...]}`, `needed` holding the installed world packages not of the image that are not
+removable and `left` the packages left by removals; Discover's backend reads it at each refresh.
+Exit 0.
+
+**`groups`** lists every group of the tree's `groups` file: whether all of it is installed, how many
+of its members are not, how many packages installing it would add, and, with the signed
+binary-host index in place and every one of those packages prebuilt, their download size. With no
+index it first prints `no binhost index here, so no sizes:` and the step `check` names.
+
+`--json` prints an array of `{"id", "title", "ports", "installed", "missing", "packages",
+"binhost", "size"}`. `size` is `null` when no size can be given. `binhost` is `false` when no index
+is in place, nothing names a binary host for the tree (no `binhost =` in `update.conf`, no
+`$KDOS_UPDATE_BINHOST`, no release-named `TREE`) and no refresh can name one: the `binhost` line of
+`update.state` says `no binhost is named for this tree`, its `fetch` line says the published tree
+is older than this machine's, or `kdos-bootctl` says this machine has no second slot (a refresh
+there is `fetch --binhost-only`, which takes no tree). It is `true` otherwise, including a tree a
+refresh may yet give a name. Exit 0.
+
+**`notes`** prints the release notes of the slot this boot runs, `/ports/RELEASE`. Every image
+carries it, copied from `ports/RELEASE` of the checkout it was built from, and every published tree
+(`kdos-ports.tar.xz`) carries the tag's; the image build and `ports/publish --release` both refuse a
+missing one or one over 16 KiB, the most `notes` reads. The welcome tour's What's New page reads it.
+
+The plain output's first line is `KDOS <version>`, followed by `, updated from <previous>` or `,
+went back from <previous>` in the two cases below, and by nothing on a fresh install. `--json`
+prints `{"version", "previous", "went_back", "live", "notes"}`:
+
+| Key | Holds |
+|---|---|
+| `version` | The version running |
+| `previous` | The version the other slot holds, when this boot came from it or went back from it; `""` when it is neither: a fresh install (the installer records both slots alike, so the other slot holds this version or tree), the live medium, and an other slot that is `armed`, `incomplete` or `empty` |
+| `went_back` | `true` when this slot is the older one: the other slot's last trial ended unconfirmed (`kdos-bootctl status` reports it `failed`, which counts even when its tree is this slot's, as for a release rebuilt from the same commit), or its tree is later than this one's, a newer version left by picking this one by hand |
+| `live` | `true` on the live medium, which has no slots |
+| `notes` | The notes, as Markdown |
+
+Exit 1 with no document when the slot carries no notes.
+
+**`theme`** applies the accent in force again, exactly as `kdos theme <accent>` does, so the
+copies under `$HOME` are regenerated from artwork an update replaced.
+
+**Where a tree comes from.** `fetch` reads `kdos-ports.tar.xz` and `kdos-ports.tar.xz.sig` from the
+first of these that is set:
+
+1. `--from URL|DIR`;
+2. `$KDOS_UPDATE_TREE`;
+3. `tree =` in `/etc/kdos/update.conf`;
+4. the latest KDOS release on GitHub, `https://github.com/kunaldawn/kdos/releases/latest/download`.
+
+A value with no scheme is a directory holding the two files, such as a USB stick. Only HTTPS or a
+local path is read, and no redirect to plain HTTP is followed. A download of either file that gets
+no answer in 30 seconds, or in which less than 1024 bytes a second arrive for 60 seconds, is tried
+twice more and then fails as `kdos update: <url> timed out: the server did not answer in 30
+seconds, or less than 1024 bytes a second arrived for 60 seconds` (`fetch-failed`); on a machine
+with no default route it is `no-network`.
+
+The tree is trusted by its signature:
+
+- `ports/publish --release` makes both files and signs the tree with the release key, and the
+  image trusts that key because the build put its public half in `/etc/kdos/keys/tree`.
+- An image built without a release key has none there, and on it `fetch` stops before the network
+  with ``no trusted tree key in /etc/kdos/keys/tree: this image can verify no published tree;
+  `kdos update apply --source` builds from /ports``: the tree the image carries is the only one it
+  can use. An image with no key in `/etc/kdos/keys` fetches no release index either, so `fetch`
+  there reaches no network at all.
+- Nothing is unpacked before the signature verifies.
+
+Which tree is taken:
+
+- A tree whose `TREE` stamp is older than the installed tree's is refused.
+- The same commit is reported as current (`the ports tree is current (<commit>)`), unless the
+  installed one names no release and the published one does (next paragraph).
+- The signature is downloaded first, and one byte for byte the installed tree's (kept as
+  `/var/lib/kdos/update.state.sig`) is reported as current without downloading the tree, again only
+  once the installed tree names a release.
+
+The old tree and the new one change places in one rename. On the live medium `/ports` lies in the
+overlay's read-only lower layer, which cannot be renamed, so there the old entries are removed and
+the new ones moved in one at a time.
 
 **Where the binary host comes from.** The binary-host index and its packages are read from
 `binhost =` in `/etc/kdos/update.conf`, else `$KDOS_UPDATE_BINHOST`, else the release the tree
@@ -1463,24 +1858,33 @@ half from the binary host and half from a compiler is a slot nobody tested. `che
 tests against the cached index, so what it offers is exactly what `apply` will take.
 
 **What went wrong is recorded.** `fetch` and `apply` write their outcome to
-`/var/lib/kdos/update.state`, and `check` reports the first problem of, worst first: `no-tree`;
-the last fetch's `no-key`, `no-network` or `fetch-failed`, which covers a release index that no key
-in `/etc/kdos/keys` could verify (`no-key`), that did not verify, or a file other than the one the
-release index names; the binary host's `binhost-no-key`, `binhost-no-network`,
-`binhost-fetch-failed` or `binhost-unverified`, and `binhost-absent` for a binary host that
-`update.conf` or `$KDOS_UPDATE_BINHOST` names, or that the tree's release names while the index in
-place came from another base, and the last fetch found none published at; the slot image's
-`image-no-key`, `image-no-network`, `image-fetch-failed` or `image-unverified`; the last apply's
-`no-network`, `fetch-failed` or `build-failed`; and last the fetch's `fetch-failed` that refused the
-published tree as older than this machine's. That refusal is no cut-off: the machine is ahead of
-the release, so it ranks below every other problem and never hides a binary-host one. Each
-binary-host result is kept with the base it was fetched from (the `binhost-at` line of
-`update.state`), and one for a base other than the one `update.conf`, `$KDOS_UPDATE_BINHOST` or
-the tree names is not reported, so no problem line names an address that is not configured. A machine with a tree
-and no package database reports `no-database` and exits 2. The nightly timer
+`/var/lib/kdos/update.state`, and `check` reports the first problem it finds, in this order, worst
+first:
+
+1. `no-tree`.
+2. The last fetch's `no-key`, `no-network` or `fetch-failed`. These cover the release index too:
+   one no key in `/etc/kdos/keys` could verify (`no-key`), one that did not verify, or a file other
+   than the one the release index names.
+3. The binary host's `binhost-no-key`, `binhost-no-network`, `binhost-fetch-failed` or
+   `binhost-unverified`; and `binhost-absent` when the last fetch found no binary host published at
+   the base that `update.conf` or `$KDOS_UPDATE_BINHOST` names, or that the tree's release names
+   while the index in place came from another base.
+4. The slot image's `image-no-key`, `image-no-network`, `image-fetch-failed` or
+   `image-unverified`.
+5. The last apply's `no-network`, `fetch-failed` or `build-failed`.
+6. Last, the fetch's `fetch-failed` that refused the published tree as older than this machine's.
+   That refusal is no cut-off: the machine is ahead of the release, so it ranks below every other
+   problem and never hides a binary-host one.
+
+Each binary-host result is kept with the base it was fetched from (the `binhost-at` line of
+`update.state`), and one for a base other than the one `update.conf`, `$KDOS_UPDATE_BINHOST` or the
+tree names is not reported, so no problem line names an address that is not configured. A machine
+with a tree and no package database reports `no-database` and exits 2.
+
+The document is kept fresh without anyone asking. The nightly timer
 (`/etc/kdos/timers.d/10-update-check.timer`) runs `kdos update check --out
 /var/lib/kdos/update.json`, which reads only what is already on the machine and fetches nothing;
-`kdos-sysupdated`'s `CheckNew` fetches at most once an hour, and `fetch` and `apply` rewrite the
+`kdos-sysupdated`'s `CheckNew` fetches at most once an hour; and `fetch` and `apply` rewrite the
 document when they finish.
 
 #### Applying
@@ -1531,8 +1935,8 @@ version running is made complete again without a trial`, and the refusal without
 the inactive slot is the confirmed one, the way back, and nothing is written into it. On the live
 medium, which `kdos-bootctl status --json` reports as `"live": true`, `apply` is refused with
 `this is the live medium: what an update installs here is gone at the next restart unless a
-persistence store keeps it`, because its root is an overlay in RAM; `--in-place` updates the
-session anyway.
+persistence store keeps it. Install KDOS to update it, or pass --in-place to update this session
+anyway`, because its root is an overlay in RAM; `--in-place` updates the session anyway.
 
 | Lane | What `apply` does |
 |---|---|
@@ -1563,42 +1967,59 @@ Every package `apply` builds, in any lane, is built under `KPKG_CLEAN_FAILED=1`,
 | `acquired <slot> <version>` | The slot is filled and checked |
 | `armed <slot> <version>` | The slot is the next boot's candidate |
 
-`SIGTERM` stops an apply between packages, or partway through writing the slot from a slot image,
-which is what `kdos-sysupdated`'s `Job.Cancel` sends; a `SIGINT` or `SIGHUP` sent to the apply alone
-stops it the same way. The message and `update.state` say where it stopped: `stopped between
-packages`, `stopped while writing the slot from the image`, `stopped before anything was
-written`, or `stopped after the slot was written, before it was armed` for a stop that comes after
-the fill: it is read once `kpkg check` returns, before the configuration merge, before and after the
-kernel deploy, and when `kdos-bootctl try` fails during a stop. A stop that arrives during the merge
-or the release write is acted on before the deploy runs; one that arrives during the deploy, once
-the deploy has run, and the run marks the slot `incomplete` again, since the deploy cleared that
-mark. `kdos-bootctl try` is the point of no return: a stop that comes once the slot is the
-candidate cannot be honoured, so the run says `the stop came after slot <x> was armed; the update
-stands`, exits 0, and `update.state`'s `apply ok` line adds `a stop came after it was armed`. A
-group signal that kills the try itself is judged by the boot state: if it names the slot as the
-candidate the run ends that way, and otherwise as `cancelled`. Ctrl-C, a closed terminal and `timeout -s INT` signal the whole process group: during a
-package run the install in flight dies with them and the run ends as a failed install; while the
-slot is written from an image, or before anything was written, the run sees the stop and ends as
-`cancelled` with the matching message. A stopped run unmounts the slot `--mount` mounted and leaves the
-slot `incomplete` once its first byte was written, so it is never tried; an `--in-place` run
-stopped by a group signal leaves the running root with part of the package that was in flight.
-An `apply` that finds nothing behind in the slot while the running root is behind it takes that
-slot as the candidate: it prints `slot <x> already holds every package of <version>`, then checks
-and arms it as any filled slot; `--dry-run` prints that line and stops.
-An `apply` that finds nothing behind, in the slot or the running root, while the boot state marks
-the slot `unfilled` finishes that slot rather than saying `nothing to take`: it prints `slot <x>
-holds every package of <version> but was left incomplete; finishing it`, checks the slot, carries
-the configuration, records the version and runs `kdos-bootctl deploy`, which clears the mark and
-gives the slot its boot menu entry back, then prints `slot <x> is complete again and holds
-<version>, the version running; nothing is tried`, records `apply ok … slot <x> written again`
-and exits 0 with nothing on trial, `--acquire` included. In both lines `<version>` is the version
-the slot records, the name System Versions and `kdos-bootctl status` show
-(`0.2+<commit>-dirty` for a slot of the running root's own unnamed tree), while the progress
-line and `update.state` keep the tree's version. On a mounted slot `--dry-run` prints the first
-line and stops; on an unmounted one `--dry-run --mount` prints the `stopped while writing it`
-line above. A fetched slot image the run does not take is named on the way to the binhost lane:
-`the fetched image <version> (tree <commit>) is not newer than this machine's tree <commit>, so
-apply looks for packages`.
+**Stopping an apply.** `SIGTERM` stops an apply between packages, or partway through writing the
+slot from a slot image; it is what `kdos-sysupdated`'s `Job.Cancel` sends. A `SIGINT` or `SIGHUP`
+sent to the apply alone stops it the same way. The message and `update.state` say where it
+stopped:
+
+- `stopped between packages`;
+- `stopped while writing the slot from the image`;
+- `stopped before anything was written`;
+- `stopped after the slot was written, before it was armed`, for a stop that comes after the fill.
+  That stop is looked for once `kpkg check` returns, before the configuration merge, before and
+  after the kernel deploy, and when `kdos-bootctl try` fails during a stop. A stop that arrives
+  during the merge or the release write is acted on before the deploy runs; one that arrives during
+  the deploy is acted on once the deploy has run, and the run marks the slot `incomplete` again,
+  since the deploy cleared that mark.
+
+`kdos-bootctl try` is the point of no return. A stop that comes once the slot is the candidate
+cannot be honoured, so the run says `the stop came after slot <x> was armed; the update stands`,
+exits 0, and `update.state`'s `apply ok` line adds `a stop came after it was armed`. A group signal
+that kills the try itself is judged by the boot state: if it names the slot as the candidate the
+run ends that way, and otherwise as `cancelled`.
+
+Ctrl-C, a closed terminal and `timeout -s INT` signal the whole process group. During a package run
+the install in flight dies with them and the run ends as a failed install; while the slot is
+written from an image, or before anything was written, the run sees the stop and ends as
+`cancelled` with the matching message.
+
+A stopped run unmounts the slot `--mount` mounted, and leaves the slot `incomplete` once its first
+byte was written, so it is never tried. An `--in-place` run stopped by a group signal leaves the
+running root with part of the package that was in flight.
+
+**When nothing is behind.** Two cases arm or repair a slot without installing anything:
+
+- Nothing is behind in the slot while the running root is behind it: `apply` takes that slot as
+  the candidate. It prints `slot <x> already holds every package of <version>`, then checks and
+  arms it as any filled slot; `--dry-run` prints that line and stops.
+- Nothing is behind in the slot or the running root, while the boot state marks the slot
+  `unfilled`: `apply` finishes that slot rather than saying `nothing to take`. It prints `slot <x>
+  holds every package of <version> but was left incomplete; finishing it`, checks the slot,
+  carries the configuration, records the version and runs `kdos-bootctl deploy`, which clears the
+  mark and gives the slot its boot menu entry back. It then prints `slot <x> is complete again and
+  holds <version>, the version running; nothing is tried`, records `apply ok … slot <x> written
+  again` and exits 0 with nothing on trial, `--acquire` included. On a mounted slot `--dry-run`
+  prints the first line and stops; on an unmounted one `--dry-run --mount` prints the `stopped while
+  writing it` line above.
+
+In both cases `<version>` is the version the slot records, the name System Versions and
+`kdos-bootctl status` show (`0.2+<commit>-dirty` for a slot of the running root's own unnamed
+tree), while the progress line and `update.state` keep the tree's version.
+
+A fetched slot image the run does not take is named on the way to the binhost lane: `the fetched
+image <version> (tree <commit>) is not newer than this machine's tree <commit>, so apply looks for
+packages`.
+
 `fetch` and `apply` need root and take one lock, so a tree is never replaced under an install. On an
 installed machine without A/B slots `apply` updates the running root, and a package that fails leaves the
 ones that installed in place. See
@@ -2117,8 +2538,9 @@ A developer medium, one that carries the sources, is made and used in four steps
 
 `KDOS_ISO_SOURCES=1` makes `script/phases/70_image/110_iso.sh` copy `ports/`, `src/`, `script/`
 and `fs/` onto the medium's ISO 9660 filesystem beside the system image, under `/sources`,
-together with the `Makefile`, `Dockerfile` and `CLAUDE.md` when they are present, and with the
-binary host at `/sources/binhost` when the same build wrote one (`KDOS_MAKE_BINHOST=1`). The sources
+together with the top-level `Makefile`, `Dockerfile` and `CLAUDE.md` (the repository's briefing
+for contributors) when the build can see them, and with the binary host at `/sources/binhost` when the same build wrote one
+(`KDOS_MAKE_BINHOST=1`). The sources
 cost the installed system nothing and are readable at `/mnt/iso/sources` as soon as the live
 system is up. The option is off by default because a medium that carried `ports/` would roughly
 double in size: `ports/` is about 40 GiB of archives that are already compressed (`du -sh
@@ -2131,8 +2553,7 @@ Inside the chroot, `/kdos` is a non-recursive bind of the build container's `/wo
 `script/chroot/exec.sh` binds `script/`, `src/`, `fs/`, the `Makefile` and the `Dockerfile` back
 over it and binds `ports/` at `/ports`; the step reads each from there. The build container mounts
 the `Makefile` and the `Dockerfile` beside the directories, and not `CLAUDE.md`, so a medium made by
-`make build` carries the first two and not the third. `kdos
-rebuild` names its copy of the tree in `KDOS_WORKSPACE`, and the host environment
+`make build` carries the first two and not the third. `kdos rebuild` names its copy of the tree in `KDOS_WORKSPACE`, and the host environment
 (`script/env/host.env`) takes `WORKSPACE` from that variable, so the bootstrap phase's file-system
 step copies the overlay from the copy's `fs/` rather than from `/workspace/fs`. No rebuild from a
 medium has been run through every phase; see
@@ -2431,11 +2852,20 @@ the tool, so `kdos-tools service list` works before the links exist.
 | `kdos-mpctl` | `/usr/local/bin` | Music control, and the bridge that puts mpd on MPRIS |
 | `kdos-share` | `/usr/local/bin` | [`kdos share`](#kdos-share), under the name KRunner's routes and `mc` run |
 
-The package also installs the **KDOS Help** menu entry, the reasons corpus under
-`/usr/share/kdos/reasons`, the vulnerability database at `/usr/share/kdos/secdb.txt` with
-`bundled.txt` beside it, the `Meta+Shift+T` tiling shortcut under `/usr/share/kglobalaccel`, and
-two autostart entries, `kdos-mpris.desktop` and `kdos-speech-sync.desktop`. `kdos-doc` is its own
-port, `src/system/kdos-doc`.
+The package also installs:
+
+- the **KDOS Help** menu entry, `/usr/share/applications/kdos-help.desktop`;
+- the reasons corpus under `/usr/share/kdos/reasons`;
+- the vulnerability database at `/usr/share/kdos/secdb.txt`, with `bundled.txt` beside it;
+- the two shortcuts under `/usr/share/kglobalaccel`, `Meta+Shift+T` for tiling and
+  `Meta+Ctrl+Shift+N` for Night Light ([Keyboard shortcuts](#keyboard-shortcuts));
+- Dolphin's **Send with a Code Word** and **Verify** actions, `kdos-share.desktop` and
+  `kdos-verify.desktop` under `/usr/share/kio/servicemenus`;
+- the notification settings `/usr/share/knotifications6/kdos.notifyrc` ([kdos notify](#kdos-notify));
+- two autostart entries under `/etc/xdg/autostart`, `kdos-mpris.desktop` and
+  `kdos-speech-sync.desktop`, which every login runs.
+
+`kdos-doc` is its own port, `src/system/kdos-doc`.
 
 ### ksvc and service
 
@@ -2464,7 +2894,7 @@ service with that marker (see
 after the argument exactly as typed, while the boot scripts look for the script's own name, so
 give `enable` and `disable` the full name `service list` prints; `service <Tab>` offers the verbs,
 and `service start <Tab>` (or any verb that takes a name) those full names, from
-[its completion file](#finding-a-subcommand). A name that is not a plain name
+[its completion file](#tab-completion). A name that is not a plain name
 (letters, digits, `_`, `-` and `.`, at most 64 characters) is refused, because a name placed into
 a file pattern could match anything.
 
@@ -2530,6 +2960,8 @@ seconds. `--restart-with dbus` is passed by the scripts of the daemons that own 
 system bus and do not exit when the bus goes: elogind, NetworkManager, `kdos-settingsd`,
 accounts-daemon, `kdos-sysupdated`, iio-sensor-proxy and tlp-pd. Without it, a restarted bus
 leaves such a daemon running with no name on the new bus while `check` reports `[ OK ]`.
+`45_mdns.sh` passes `--restart-with avahi-daemon` the same way, so `kdos-mdnsd` is restarted with
+Avahi and held while Avahi is between two runs.
 
 The supervisor runs in its own session and process group, so `ksvc stop-supervised` (what a
 script's `stop` calls) signals the supervisor, the daemon and the log forwarder together. A
@@ -2676,16 +3108,25 @@ Spectacle itself; `kdos-shot` is what KRunner's `capture.*` routes run.
 ### kdos-banner and kdos-getty
 
 `kdos-banner` draws the login banner: the KDOS logo beside the output of `fastfetch --logo none`,
-revealed line by line like a CRT beam. On a terminal of known height too short for the logo, the
-fetch and a prompt row, the logo is left out and the fetch printed alone; when the fetch and a
-prompt row are still taller than the terminal, whole blank-line-separated sections are dropped from
-the fetch's end until the rest fits, or it is cut one row short of the screen when no section break
-fits, so the `user@host`, **SYSTEM** and OS lines at its top stay on screen. `--plain` prints the
-banner with no animation, so its output is the same every time and can be compared. fastfetch takes its parent process for the shell, and that parent is `kdos-banner`, so
-the banner runs it with `FFTS_IGNORE_PARENT=1`: the **Shell** row names the login shell and the
-**Terminal** row the terminal fastfetch detects past it (`konsole` in Konsole). The same plain banner is printed when standard output is not a terminal, when
+revealed line by line like a CRT beam. While it animates, any key skips the rest.
+
+On a short terminal (one whose height is known) it shrinks to fit, keeping the `user@host`,
+**SYSTEM** and OS lines at the top of the fetch on screen:
+
+1. When the logo, the fetch and a prompt row do not fit, the logo is left out and the fetch is
+   printed alone.
+2. When the fetch and a prompt row still do not fit, whole sections (the blocks between blank
+   lines) are dropped from the fetch's end until the rest fits.
+3. When no section break fits, the fetch is cut one row short of the screen.
+
+`--plain` prints the banner with no animation, so its output is the same every time and can be
+compared. The same plain banner is printed when standard output is not a terminal, when
 `KDOS_NO_ANIM` is set, when `TERM` is unset or `dumb`, or when the terminal is too short for the
-banner. While it animates, any key skips the rest.
+banner.
+
+fastfetch takes its parent process for the shell, and that parent is `kdos-banner`, so the banner
+runs it with `FFTS_IGNORE_PARENT=1`: the **Shell** row names the login shell, and the **Terminal**
+row the terminal fastfetch detects past it (`konsole` in Konsole).
 
 `kdos-getty <ttyN> <getty...>` wraps each console getty in `/etc/inittab`. It puts the console
 back into text mode first, because the splash leaves tty1 in graphics mode for the display manager,
@@ -2705,58 +3146,75 @@ sudo kdos-fetch-static <name> <url> <sha256>
 ```
 
 `kdos-fetch-app` installs an application into a distrobox container with the box's own package
-manager (`apt-get`, `dnf` or `pacman`) and exports to the host what the package installed, read
-from its file list (`dpkg-query -L`, `rpm -ql` or `pacman -Qlq`): each desktop file directly under
-`/usr/share/applications` becomes a launcher, handed to `distrobox-export` by its full path so that
-exactly that file is exported, with its `StartupWMClass` set to the file's name without `.desktop`
-when the file names none. distrobox names the export `<box>-<file>.desktop`, and KWin finds a
-window's title-bar icon by the desktop file named after its app id
-([`kdos appid`](#kdos-appid)), so when no `<file>.desktop` is in `XDG_DATA_HOME` or `XDG_DATA_DIRS`
-the export is copied to `~/.local/share/applications/<file>.desktop` with
-`X-KDOS-Fetch-Box=<box>` and the same `Exec` and `Icon`, and the export itself gets
-`NoDisplay=true`. The copy is then the one entry the menu lists, a pin names and the Task Manager
-resolves the window to, so a pinned launcher and its running window are one task; a host entry of
-that name is left to the host's application, and the export stays the visible one. Each command directly under `/usr/bin` becomes a wrapper in
-`~/.local/bin`. Arch's `neovim` is exported as `nvim`. `--box` defaults to `kdos-debian`;
-`--image` defaults to `debian:stable` and is used only when the box does not exist yet. A box it
-creates is made with `distrobox create --no-entry`, so the menu gets no launcher for the box
-itself, only the application's, and distrobox's closing `successfully created` and `To enter,
-run:` lines are not printed. An image with none of the three managers is refused with
-`kdos-fetch-app: <image> has none of apt-get, dnf or pacman` and exit 1, and a box the same run
-created for it is removed again with `distrobox rm --force`; a box that existed before is left
-alone. The first run needs the network even when the image is already in the image store: on its
-first start distrobox installs `sudo` and the rest of its dependencies into the box, and prints
-`Container Setup Complete!` even when that install failed, so that one line of the install's
-enter is not passed on: its setup steps reach the terminal as distrobox writes them. Before the
-package manager runs, the install prints `==> Running <manager> inside the box (a few minutes the
-first time)`, and the manager's own output is not shown, on an install as on a `--remove`. A box
-without `sudo` is taken for one whose first setup did not finish. Created by the same run, it is
-removed with `distrobox rm --force` and the command exits 1 with `kdos-fetch-app: the box <box>
-did not finish its first setup — the network is needed the first time; run again when online`.
-Found as `kdos-debian`, it is removed and created again once over the `--image` image before the install; if the recreated box has no `sudo` either,
-it is removed and the command exits 1 with the same sentence, and if the remove cannot take the
-old box, the command exits 1 naming `distrobox rm kdos-debian` as the repair. Found under a name
-given with `--box`, it is left alone and the command exits 1 naming `distrobox rm <box>` as the
-repair. `--remove` deletes the exports the package's file list names, and each copy that box's export
-made. `distrobox-export --delete` removes `~/.local/share/applications/<file>.desktop` along with
-the export, so whether that file is the box's copy is read before the delete: a copy the box made
-is unpinned, and any other file of that name (the user's own entry, another box's copy) is written
-back afterwards with its bytes and mode, or as the same symbolic link; one that cannot be read
-first is named in a warning, since the delete takes it. It then takes each deleted launcher (`applications:<box>-<file>.desktop`, and
-`applications:<file>.desktop` for a copy it deleted, or the `file://` URL of either) out of the
-`General/launchers` list of every Task Manager in the session through `plasmashell`'s
-`evaluateScript`, since the Task Manager keeps a pin whose desktop file is gone and draws it as a
-blank document, and uninstalls the package. A pin kept to some activities is matched on the URL
-after its `[<activities>]` prefix. With no `plasmashell` answering there is nothing to unpin and the
-step is skipped; a package that is not installed in the box is refused with `kdos-fetch-app:
-'<app>' is not installed inside '<box>'` and exit 1. `-h` and `--help` print the usage and exit 0. Its steps print as `==>`
-lines as they happen, piped or not. For example:
+manager (`apt-get`, `dnf` or `pacman`) and exports to the host what the package installed. It is
+the route for a program that exists in another distribution's archive and nowhere else. Its steps
+print as `==>` lines as they happen, piped or not, and `-h` or `--help` prints the usage and exits
+0. For example:
 
 ```sh
 kdos-fetch-app firefox-esr
 kdos-fetch-app --box arch --image archlinux:latest neovim
 kdos-fetch-app --remove firefox-esr
 ```
+
+`--box` defaults to `kdos-debian`. `--image` defaults to `debian:stable` and is used only when the
+box does not exist yet. A box it creates is made with `distrobox create --no-entry`, so the menu
+gets a launcher for the application only, not for the box itself, and distrobox's closing
+`successfully created` and `To enter, run:` lines are not printed.
+
+**What is exported.** The package's own file list (`dpkg-query -L`, `rpm -ql` or `pacman -Qlq`)
+decides:
+
+- Each desktop file directly under `/usr/share/applications` becomes a launcher. It is handed to
+  `distrobox-export` by its full path, so exactly that file is exported, and its `StartupWMClass`
+  is set to the file's name without `.desktop` when the file names none. Arch's `neovim` is
+  exported as `nvim`.
+- Each command directly under `/usr/bin` becomes a wrapper in `~/.local/bin`.
+
+distrobox names an export `<box>-<file>.desktop`, but KWin and the Task Manager find a window's
+icon by the desktop file named after its app id ([`kdos appid`](#kdos-appid)). So when no
+`<file>.desktop` exists in `XDG_DATA_HOME` or `XDG_DATA_DIRS`, the export is copied to
+`~/.local/share/applications/<file>.desktop` with `X-KDOS-Fetch-Box=<box>` and the same `Exec` and
+`Icon`, and the export itself gets `NoDisplay=true`. The copy is then the one entry the menu lists,
+a pin names and the Task Manager resolves the window to, so a pinned launcher and its running
+window are one task. A host entry of that name is left to the host's application, and the export
+stays the visible one.
+
+**The first run needs the network**, even when the image is already in the image store: on a box's
+first start distrobox installs `sudo` and the rest of its dependencies into it. Its setup steps
+reach the terminal as distrobox writes them, except its closing `Container Setup Complete!`, which
+distrobox prints even when that install failed and which is therefore dropped; the command's own
+lines report the outcome. Before the package manager runs, the command prints `==> Running
+<manager> inside the box (a few minutes the first time)`; the manager's own output is not shown,
+on an install as on a `--remove`.
+
+A box without `sudo` is taken for one whose first setup did not finish:
+
+| The box | What happens |
+|---|---|
+| Created by this run | Removed with `distrobox rm --force`; exit 1 with `kdos-fetch-app: the box <box> did not finish its first setup — the network is needed the first time; run again when online` |
+| `kdos-debian`, from before | Removed and created again once over the `--image` image before the install. If the new box has no `sudo` either, it is removed and the command exits 1 with the same sentence; if the old box cannot be removed, the command exits 1 naming `distrobox rm kdos-debian` as the repair |
+| Another name given with `--box` | Left alone; exit 1 naming `distrobox rm <box>` as the repair |
+
+An image with none of the three managers is refused with `kdos-fetch-app: <image> has none of
+apt-get, dnf or pacman` and exit 1, and a box the same run created for it is removed again with
+`distrobox rm --force`; a box that existed before is left alone.
+
+**`--remove`** deletes the exports the package's file list names, and each copy that box's export
+made, then uninstalls the package. A package that is not installed in the box is refused with
+`kdos-fetch-app: '<app>' is not installed inside '<box>'` and exit 1.
+
+- `distrobox-export --delete` removes `~/.local/share/applications/<file>.desktop` along with the
+  export, so before the delete the command reads whether that file is the box's copy. Any other
+  file of that name (your own entry, another box's copy) is written back afterwards with its bytes
+  and mode, or as the same symbolic link; one that cannot be read first is named in a warning,
+  since the delete takes it.
+- The Task Manager keeps a pin whose desktop file is gone and draws it as a blank document, so
+  each deleted launcher (`applications:<box>-<file>.desktop`, and `applications:<file>.desktop`
+  for a copy it deleted, or the `file://` URL of either) is taken out of the `General/launchers`
+  list of every Task Manager in the session through `plasmashell`'s `evaluateScript`. A pin kept
+  to some activities is matched on the URL after its `[<activities>]` prefix. With no
+  `plasmashell` answering there is nothing to unpin and the step is skipped.
 
 The application name reaches the box's package manager as a separate argument and is never
 pasted into a command string, so a name containing a quote or other shell characters is looked

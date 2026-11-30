@@ -4,7 +4,7 @@ id3lib is a C++ library for reading, writing and stripping [ID3]{.idx} v1 and v2
 files, with a C interface, and it installs the `id3tag`, `id3info`, `id3convert` and `id3cp`
 commands. The patches beside it are Alpine's set for this release: standard C++ headers, the
 `iomanip.h` check, a `bool` typedef that C23 rejects, the UTF-16 writer, a null-pointer check,
-a stack overrun and an insecure temporary file. In KDOS, `kwave` links it.
+a stack overrun and an insecure temporary file. In KDOS, [kwave](#port-kwave) links it.
 
 ## Patches
 

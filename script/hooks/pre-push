@@ -54,8 +54,8 @@
 # testing/docscheck.sh (both books' links, prose and page contract, and the
 # port counts), testing/kfscheck.py (KDOS from Scratch's sidecars, notes,
 # patches, recipe stamp, includes and a full render) and
-# script/site/mksite.py --check (README.md is what site/home.md, the source
-# of kdos.dev's homepage, makes). A stale recipe stamp fails here until `make
+# script/site/mksite.py --check (README.md is what the pages under site/,
+# the source of kdos.dev, make). A stale recipe stamp fails here until `make
 # book-stamp` (no built tree needed) or `make book-data` is run, and a stale
 # README until `make site`. KDOS_SKIP_BOOK_CHECK=1 bypasses them.
 #

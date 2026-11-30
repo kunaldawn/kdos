@@ -1,12 +1,19 @@
 # Containers
 
-KDOS ships a [rootless]{.idx term="rootless containers"} [container engine]{.idx}, Podman, with the tools around it: distrobox for
-interactive [containers]{.idx term="container"} that share your home, buildah and skopeo for building and copying images,
-and two terminal programs that show what is running. The [boxes]{.idx term="box"} the desktop's applications run in
-are Podman containers too, managed by [`kdos-box`]{.idx} ([Boxes](boxes.md)); this page is about using the
-engine directly. It covers running a container, the subordinate ids and [cgroups]{.idx term="cgroup"} a rootless
-container needs, the storage driver, building images, the Docker API socket that some tools want,
-and what to check when a container will not start.
+This page is for anyone who wants to run containers on KDOS directly: to try another
+distribution, build an image, or use a tool that expects Docker.
+
+KDOS ships a [rootless]{.idx term="rootless containers"} [container engine]{.idx}, Podman: your own
+account runs containers, with no root daemon. Around it come distrobox for interactive
+[containers]{.idx term="container"} that share your home, buildah and skopeo for building and
+copying images, and two terminal programs that show what is running. The
+[boxes]{.idx term="box"} the catalogue's applications run in are Podman containers too, managed by
+[`kdos-box`]{.idx} ([Boxes](boxes.md)); this page is about using the engine directly.
+
+It covers running a container, the subordinate ids and [cgroups]{.idx term="cgroup"} (the kernel's
+control groups, which apply resource limits) a rootless container needs, the storage driver,
+building images, the Docker API socket that some tools want, and what to check when a container
+will not start.
 
 ## Installation
 
@@ -31,11 +38,11 @@ The engine and its tools are ports on the `containers` shelf:
 come from [shadow](#port-shadow). The base filesystem supplies [`/etc/subuid`]{.idx} and [`/etc/subgid`]{.idx},
 and [elogind](#port-elogind) delegates a cgroup subtree to every login's session.
 
-Every port in the table is in the base the ISO carries except podman-tui and lazydocker, which
+Every port in the table is on the installation image except podman-tui and lazydocker, which
 `sudo kdos update install <port>` adds (see [Installing software](updating.md#installing-software)).
 
 Podman has no daemon, so there is no container service to enable. The API socket that Docker
-clients use is started on demand by `kdos-podman-api`.
+clients use is started on demand by `kdos-podman-api`, described below.
 
 ## Configuration
 
@@ -45,20 +52,26 @@ All four files are written by the [containers-common](#port-containers-common) p
 
 <!-- kfs:include ports/core/containers/containers-common/build.sh lines=14-51 pin=15f5884f2859 -->
 
-The cgroup manager is `cgroupfs`, because the other one Podman offers, `systemd`, needs systemd.
-`storage.conf` names the driver and its mount program and no store path, so root's store is the
-engine's default, `/var/lib/containers/storage`, and yours is under your home. Rootless Podman
-reads a `graphroot` or `runroot` from this file as well, and with root's paths in it every
-container an ordinary account starts fails with
-`mkdir /var/lib/containers/storage: permission denied`.
-`policy.json` accepts any image and checks no signature. A short image name such as `alpine` is
-looked up on `docker.io` alone. What each setting means is in
+What the four files set:
+
+- The cgroup manager is `cgroupfs`, because the other one Podman offers, `systemd`, needs systemd.
+- `storage.conf` names the driver and its mount program but no store path, so root's store is the
+  engine's default, `/var/lib/containers/storage`, and yours is under your home. Rootless Podman
+  reads a `graphroot` or `runroot` from this file as well: with root's paths in it, every
+  container an ordinary account starts fails with
+  `mkdir /var/lib/containers/storage: permission denied`.
+- `policy.json` accepts any image and checks no signature.
+- A short image name such as `alpine` is looked up on `docker.io` alone.
+
+What each setting means is in
 [Containers](../../kdos/06-reference/configuration.md#containers).
 
 ### /etc/subuid and /etc/subgid
 
-A rootless container maps a range of subordinate ids, and each account needs one. The base
-filesystem's files, `fs/etc/subuid` and `fs/etc/subgid`, are the same:
+Inside a rootless container there are many user ids (root, daemons, users), but outside it they
+all belong to you. Each account therefore needs a range of *subordinate ids* that the container's
+ids are mapped onto. The base filesystem ships `/etc/subuid` and `/etc/subgid` with the same
+content:
 
 <!-- kfs:include fs/etc/subuid -->
 
@@ -73,30 +86,42 @@ elogind gives every session one, from `fs/etc/elogind/logind.conf.d/50-kdos.conf
 
 <!-- kfs:include fs/etc/elogind/logind.conf.d/50-kdos.conf lines=30-35 pin=82a2bc074466 -->
 
-The controllers are enabled at the root by `/etc/init.d/15_cgroups.sh` at boot. Every PAM login
-is an elogind session, the desktop's, a console's and the greeter's alike, so a container started
-from any of them gets limits the kernel enforces. An SSH login opens no PAM session and stays
-outside, where Podman accepts a limit and nothing applies it.
+The controllers are enabled at the root by `/etc/init.d/15_cgroups.sh` at boot. Every login through
+PAM (the desktop's, a console's and the greeter's alike) is an elogind session with such a
+subtree. Do not rely on a limit taking effect, though: elogind leaves the session's
+`cgroup.procs` file owned by root, and the kernel refuses to move a process into the delegated
+subtree without write access to it. The same file is why a box's `memory`, `cpus` and `pids` are
+not enforced ([Boxes are measured by their processes, and their limits are
+unenforced](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)). An SSH login opens no PAM session and stays outside every session's cgroup,
+where Podman accepts a limit and nothing applies it.
 
 ### ~/.config/containers/storage.conf
 
-Your own store is `~/.local/share/containers/storage`, and its run directory
-`$XDG_RUNTIME_DIR/containers`; `podman info --format '{{.Store.GraphRoot}}'` prints the first.
-[`/etc/containers/storage.conf`]{.idx} mounts it through [`fuse-overlayfs`]{.idx}, which the live
-medium needs, because its home directory is on the boot
-overlay and the kernel will not stack an overlay's writable layer on an overlay. On an installed
-system, `kdos-appbox` writes `~/.config/containers/storage.conf` naming the kernel's own overlay
-driver. It checks each time it runs, and writes the file only when the file does not exist, the
-store holds no container, and your home is on ext2, ext3, ext4, btrfs, XFS or F2FS. The two drivers mark deletions
-differently, so once a container exists the driver must not change. See
+Your own store is `~/.local/share/containers/storage`, and its run directory is
+`$XDG_RUNTIME_DIR/containers`; `podman info --format '{{.Store.GraphRoot}}'` prints the store's
+path.
+
+[`/etc/containers/storage.conf`]{.idx} mounts the store through [`fuse-overlayfs`]{.idx}. The live
+medium needs that, because its home directory is on the boot overlay and the kernel will not stack
+an overlay's writable layer on another overlay. On an installed system, `kdos-appbox` writes
+`~/.config/containers/storage.conf` naming the kernel's own, faster overlay driver. It checks each
+time it runs, and writes the file only when all three hold:
+
+- the file does not exist yet;
+- the store holds no container;
+- your home is on ext2, ext3, ext4, btrfs, XFS or F2FS.
+
+The two drivers record deleted files differently, so once a container exists the driver must not
+change. See
 [Storage drivers](../../kdos/04-programs/kdos-appbox.md#storage-drivers).
 
 ### kdos-podman-api
 
-Without systemd there is no socket activation, so the [podman](#port-podman) port writes a small
-script that starts `podman system service` when nothing answers on your socket,
-`$XDG_RUNTIME_DIR/podman/podman.sock` (`/run/podman/podman.sock` for root), and runs a command
-against it. The service exits after five minutes with no client:
+Some programs expect a Docker-style API socket. Without systemd there is no socket activation to
+start one on demand, so the [podman](#port-podman) port installs a small script,
+`kdos-podman-api`. It starts `podman system service` when nothing answers on your socket,
+`$XDG_RUNTIME_DIR/podman/podman.sock` (`/run/podman/podman.sock` for root), and then runs the
+command you give it against that socket. The service exits after five minutes with no client:
 
 <!-- kfs:include ports/core/containers/podman/build.sh lines=39-97 pin=2f2d1e86bdb2 -->
 
@@ -129,9 +154,11 @@ The *Containers* menu entry runs [`podman-tui`]{.idx} through it:
    podman rmi <image>
    ```
 
-`podman ps -a` also lists the boxes. Leave those to `kdos-box`, which keeps their profiles and
-composed roots in step: removing one with `podman rm` leaves its profile and its pack mounts behind.
-A box's image is kept when the box is removed, so it can be made again offline;
+`podman ps -a` also lists the boxes. Manage those with `kdos-box`, which keeps their profiles and
+composed roots in step: removing one with `podman rm` leaves its profile and its pack mounts
+behind.
+
+A box's image is kept when the box is removed, so the box can be made again offline.
 `kdos-box remove <name> --purge` runs `podman rmi` on it when no other box names it, and
 `podman rmi <image>` releases one left behind. The `kdos/…` images belong to `kdos app`, whose
 `remove` releases them.
@@ -146,10 +173,12 @@ distrobox create --name dev --image docker.io/library/debian:stable
 distrobox enter dev
 ```
 
-The first `enter` sets the container up (`Container Setup Complete!`); inside it `$HOME` is
+The first `enter` sets the container up and prints `Container Setup Complete!`. Inside, `$HOME` is
 `/home/<you>` and `id -un` is your own name. `distrobox enter dev -- <command>` runs one command
-and returns. `distrobox rm -f dev` can wait ten seconds on a container that ignores podman's stop
-signal and then report that it could not be stopped; run it again.
+and returns.
+
+`distrobox rm -f dev` can wait ten seconds on a container that ignores podman's stop signal and
+then report that it could not be stopped; run it again.
 
 The boxes `kdos-box create <name> base=image:<ref>` makes are distrobox containers, with a profile
 and the desktop's launchers; see [Boxes](boxes.md#a-box-of-your-own).
@@ -173,14 +202,19 @@ kdos-podman-api lazydocker
 kdos-podman-api podman-tui
 ```
 
-The menu's *Containers* and *Containers (lazydocker)* entries do this. A login shell already has
-`DOCKER_HOST` naming the same socket, set by `/etc/profile.d/podman-docker.sh` from the podman
-port, but nothing listens on it unless `kdos-podman-api` has started the service and the service
-has not yet exited, so a Docker client run on its own usually finds no socket. `kdos-podman-api` gives
-`podman-tui` its connection by writing a small containers configuration that names the socket,
-`$XDG_RUNTIME_DIR/podman/kdos-api.conf`, and pointing `CONTAINERS_CONF_OVERRIDE` at it; when you have exported a `CONTAINERS_CONF_OVERRIDE` of
-your own, it leaves yours in place and sets only `DOCKER_HOST`. Any command works in their place,
-which is the quickest check that the service starts:
+The menu's *Containers* and *Containers (lazydocker)* entries do this.
+
+A login shell already has `DOCKER_HOST` naming the same socket, set by
+`/etc/profile.d/podman-docker.sh` from the podman port. Nothing listens on it, though, unless
+`kdos-podman-api` has started the service and the service has not yet exited, so a Docker client
+run on its own usually finds no socket.
+
+`kdos-podman-api` gives `podman-tui` its connection by writing a small containers configuration
+that names the socket, `$XDG_RUNTIME_DIR/podman/kdos-api.conf`, and pointing
+`CONTAINERS_CONF_OVERRIDE` at it. When you have exported a `CONTAINERS_CONF_OVERRIDE` of your own,
+it leaves yours in place and sets only `DOCKER_HOST`.
+
+Any command works in place of a client, which is the quickest check that the service starts:
 
 ```bash
 kdos-podman-api sh -c 'podman-remote --url "$DOCKER_HOST" version'
@@ -193,15 +227,19 @@ podman run --rm -it --memory 2g --cpus 2 docker.io/library/alpine:latest sh
 cat /proc/self/cgroup
 ```
 
-The limit is applied only inside a session's delegated cgroup: `cat /proc/self/cgroup` in Konsole
-names the session's cgroup, with the shell in its `session` leaf. A shell that prints `0::/` is
-in no session, and there a `--memory` container has no `memory.max` file at all.
+Podman accepts the limit, but whether the kernel applies it depends on the container landing in
+your session's delegated cgroup, which [The delegated cgroup](#the-delegated-cgroup) says not to
+rely on. Check rather than assume: `cat /proc/self/cgroup` in the container names its cgroup, and
+`cat /sys/fs/cgroup/memory.max` there prints `2147483648` only when the 2 GB limit is in force.
+A shell on the host that prints `0::/` is in no session, and a `--memory` container started from
+it has no `memory.max` file at all.
 
 ### On the live medium and on an installed system
 
 On the live medium the store is on the overlay in RAM, goes through `fuse-overlayfs`, and is gone
-at power-off unless the medium has a persistence store ([Live persistence](live-persistence.md)). On an installed system the store is on
-disk, and uses the kernel's overlay driver once `kdos-appbox` has written your `storage.conf`.
+at power-off unless the medium has a persistence store ([Live persistence](live-persistence.md)).
+On an installed system the store is on disk, and uses the kernel's overlay driver once
+`kdos-appbox` has written your `storage.conf`.
 
 ## Tips
 
@@ -262,9 +300,9 @@ A container fails to mount its root on the live medium
   Containers made under the other driver cannot be used with this one.
 
 A `--memory` or `--cpus` limit has no effect
-: The session is not in the delegated cgroup. `cat /proc/self/cgroup` prints `0::/` in the root
-  cgroup; the limits apply only from a shell inside a login session, which elogind gives a
-  delegated cgroup, and not from an SSH login.
+: Podman could not place the container in your session's delegated cgroup, so nothing enforces the
+  limit; see [The delegated cgroup](#the-delegated-cgroup). From an SSH login, or any shell where
+  `cat /proc/self/cgroup` prints `0::/`, no limit can apply at all.
 
 `podman-tui` or `lazydocker` shows nothing
 : Run it through `kdos-podman-api`, which starts the API service. When that fails it says
@@ -278,6 +316,7 @@ An image pull refuses to start
 
 - [The *Containers* menu entries have not been opened on a built image](../../kdos/06-reference/known-gaps.md#the-containers-menu-entries-have-not-been-opened-on-a-built-image)
 - [A live session cannot create a persistent box](../../kdos/06-reference/known-gaps.md#a-live-session-cannot-create-a-persistent-box)
+- [Boxes are measured by their processes, and their limits are unenforced](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)
 - [A box is not a security boundary against you](../../kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you)
 - [Some command-line programs build after Qt](../../kdos/06-reference/known-gaps.md#some-command-line-programs-build-after-qt): podman and distrobox build in `43_toolkits`, so a build that stops before it has neither.
 

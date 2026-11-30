@@ -2,9 +2,11 @@
 
 [LibreOffice]{.idx} is the office suite: Writer, Calc, Impress, Draw, Math and Base, sharing one
 runtime under `/usr/lib/libreoffice`. Like every application it is ported with the toolkits it
-is written for, and this build carries two front ends: the GTK 3 plugin and the Qt 6 plugin. It
-is built from three sources: its own, a separate help tarball, and a vendor bundle of the
-libraries it builds itself. See
+is written for, and this build carries three front ends: the GTK 3 plugin, the Qt 6 plugin and
+the KDE Frameworks 6 plugin built on it, which a Plasma session uses. Writer, Calc, Impress,
+Draw and Math are the programs the shipped file associations open office documents in. It is
+built from three sources: its own, a separate help tarball, and a vendor bundle of the libraries
+it builds itself. See
 [Applications bring their own toolkit](../../../../docs/kdos/01-philosophy/principles.md#applications-bring-their-own-toolkit).
 
 ## Flags

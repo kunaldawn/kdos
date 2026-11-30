@@ -10,8 +10,9 @@ compositor. It is an application toolkit; nothing in the desktop links it.
 Kivy's `setup.py` reads its build options from the environment: each `USE_<NAME>` variable it
 finds overrides the matching entry of its `c_options` table. Left unset, SDL2, Pango and
 GStreamer are decided by what `pkg-config` finds in the build root, OpenGL ES 2 by the
-`KIVY_GRAPHICS` variable, and X11, Wayland, EGL and MesaGL default to off. All eight are set here, so the compiled providers do not follow the
-build root.
+`KIVY_GRAPHICS` variable, and X11, Wayland, EGL and MesaGL default to off. `build.sh` sets all
+eight, so which compiled providers the package carries does not depend on what happens to be
+installed in the build root.
 
 - `USE_SDL2=1` — Build the SDL2 window, image, audio, text and clipboard providers, the only
   compiled providers this port builds.
@@ -20,7 +21,8 @@ build root.
 - `USE_WAYLAND=0` — Compile out the Wayland handles that `Window.get_window_info()` returns for a
   Wayland window (`wl_display`, `wl_surface`, `wl_shell_surface`). The window still runs on
   Wayland through SDL; only that query goes, which also keeps the build off the Wayland headers.
-- `USE_EGL=0` — EGL instead of GLX for the X11 provider, which is not built.
+- `USE_EGL=0` — Leave EGL off. The switch makes the X11 window provider use EGL instead of GLX,
+  and that provider is not built.
 - `USE_GSTREAMER=0` — Skip the GStreamer audio and video player. [gstreamer](#port-gstreamer) is a
   port but not in `depends`; sound goes through SDL's mixer.
 - `USE_PANGOFT2=0` — Skip the Pango text provider. [pango](#port-pango) is a port but not in
@@ -52,14 +54,16 @@ On Linux the clipboard is the first provider that loads of `xclip`, `xsel`, `dbu
 Klipper's `org.kde.klipper` D-Bus interface, so a Kivy program shares the desktop's clipboard.
 There is no cut buffer: middle-click pasting of a selection inside a Kivy program is X11-only.
 
-`dbusklipper-copy-bytes.patch` decodes the UTF-8 bytes `ClipboardBase._copy` passes to the Klipper
-provider's `put()` before handing them to Klipper's `setClipboardContents`, which takes a string.
-Without it every copy on a Plasma session raises `TypeError: a bytes-like object is required, not
-'str'`. `cutbuffer-needs-program.patch` keeps only the cut-buffer providers whose program, `xclip`
-or `xsel`, is on `PATH`, and probes none when neither is: Kivy reaches X11's primary selection only
-by running one of them, neither is a port, and without the patch every Kivy program logs a
-`[CRITICAL] [Cutbuffer]` line and two `FileNotFoundError` tracebacks at start. Both are to be
-offered upstream.
+Two more patches, each described by its own `Subject:` line, keep the clipboard working:
+
+- `dbusklipper-copy-bytes.patch` decodes the UTF-8 bytes `ClipboardBase._copy` passes to the
+  Klipper provider's `put()` before handing them to Klipper's `setClipboardContents`, which takes a
+  string. Without it every copy on a Plasma session raises `TypeError: a bytes-like object is
+  required, not 'str'`.
+- `cutbuffer-needs-program.patch` keeps only the cut-buffer providers whose program, `xclip` or
+  `xsel`, is on `PATH`, and probes none when neither is. Kivy reaches X11's primary selection only
+  by running one of them, and neither is a port; without the patch every Kivy program logs a
+  `[CRITICAL] [Cutbuffer]` line and two `FileNotFoundError` tracebacks at start.
 
 The one module Kivy needs that is not a port, `filetype`, comes from the vendor bundle that
 `ports/fetch` makes from `pypackages = filetype`; `pip3 install --no-index` installs it and Kivy

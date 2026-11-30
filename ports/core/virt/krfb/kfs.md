@@ -33,5 +33,7 @@ the Plasma desktop. The XTest plugin links [libXtst](#port-libXtst) unconditiona
 `depends`.
 
 The ScreenCast and RemoteDesktop portals are answered by xdg-desktop-portal-kde in the Plasma
-session; elsewhere Krfb starts and shares nothing. A machine reached over the network needs the
-firewall's VNC service opened.
+session; elsewhere Krfb starts and shares nothing. The firewall drops incoming connections, so
+a viewer on another machine reaches Krfb only once the firewall's `vnc` service (TCP 5900) is
+opened (see
+[Opening a service](../../../../docs/kdos/02-user-guide/administration.md#opening-a-service)).

@@ -5,8 +5,10 @@ monocle, three-column, spiral, quarter, stacked, columns, spread, stair, binary 
 floating), and keyboard shortcuts move, resize and swap them. The port is the maintained fork on
 Codeberg. It installs as a KWin/Script package under `/usr/share/kwin/scripts/krohnkite/`, and
 KWin loads it only while `kwinrc [Plugins] krohnkiteEnabled` is true; its metadata does not enable
-it by default, so it ships off. It is meaningful only under KWin, so the port is built in
-`50_desktop`.
+it by default, and `/usr/share/kdos/xdg/kwinrc` sets it false, so it ships off. `kdos tiling on`
+(or `Meta+Shift+T`), the Desk page of the Welcome tour and System Settings' KWin Scripts page turn
+it on (see [`kdos tiling`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-tiling)). It is
+meaningful only under KWin, so the port is built in `50_desktop`.
 
 ## Notes
 

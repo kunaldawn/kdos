@@ -5,8 +5,9 @@ and ternary charts with legends and axes, and KGantt, for Gantt diagrams with co
 tasks. KOrganizer's event views and incidence editor draw their charts with it, as do Massif
 Visualizer and Calligra. The libraries are `libKChart6` and `libKGantt6`.
 
-The recipe takes the 3.0.1 release from its own `3.0.1/` directory on KDE's download server. The
-`kdiagram-2.7.90.tar.xz` that sits at the top of the same directory is an old beta.
+The recipe takes the 3.0.1 release from its own `3.0.1/` directory under `stable/kdiagram/` on
+KDE's download server. The `kdiagram-2.7.90.tar.xz` at the top of `stable/kdiagram/` is an old
+beta, not the current release.
 
 ## Flags
 

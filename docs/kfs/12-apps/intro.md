@@ -2,14 +2,25 @@
 
 <!-- kfs:phase 44_apps -->
 
-`44_apps` is the last of the userland phases. It builds the natively ported applications, the ports
-at the top of the dependency graph that nothing else needs: browsers, office suites, the graphics,
-audio and video programs, games and emulators, the science, engineering and radio applications,
-and every application of KDE Gear, each on the subject shelf of what it does. Each is built with the toolkit its upstream uses, from
-[Part XI](../11-toolkits/intro.md). This part describes the rule that fills the phase, why some
-programs without a window of their own are built in it, how the shelves divide it, and which of its
-ports have a full page. The package pages follow, in chapters by shelf, in the shelves' own order,
-and within a shelf in the order [kpkgdepends]{.idx} builds them.
+This part covers `44_apps`, the last of the userland phases, and is for anyone building KDOS who
+wants to know what this phase builds and why a given application ended up in it.
+
+The phase builds the natively ported applications: the ports at the top of the dependency graph,
+which nothing else in the tree needs. They include:
+
+- browsers and office suites;
+- graphics, audio and video programs;
+- games and emulators;
+- science, engineering and radio applications;
+- most applications of KDE Gear.
+
+Each sits on the subject shelf of what it does, and each is built with the toolkit its upstream
+uses, from [Part XI](../11-toolkits/intro.md).
+
+The sections below give the rule that decides which ports belong to the phase, explain why some
+programs without a window of their own are built here, show how the shelves divide the phase, and
+say which of its ports have a full page. The package pages follow, in chapters by shelf, in the
+shelves' own order, and within a shelf in the order [kpkgdepends]{.idx} builds them.
 
 ## What belongs here
 
@@ -17,32 +28,38 @@ Every file of the phase's list opens with the rule:
 
 <!-- kfs:include script/phases/44_apps/packages.d/3d.txt lines=16-17 pin=5b0d56824dd0 -->
 
-Every port here is a leaf, with nothing in the tree depending on it. An application another port
-depends on is listed in an earlier phase instead: in Part XI when its closure reaches a toolkit,
-as `konsole`, `vlc` and `gpsman` (which `xastir` uses) are, and in [Part X](../10-graphics/intro.md)
-when it reaches only the graphics stack. A library an application here links sits where its own
-closure puts it: `libdovi`, which `handbrake` uses, is in Part IX. [`testing/phaseclosure.py`]{.idx term="phaseclosure.py"} refuses a port of this phase that
+Every port here is a leaf: nothing else in the tree depends on it. An application that another
+port depends on is listed in an earlier phase instead:
+
+- in Part XI when its closure reaches a toolkit, as `konsole`, `vlc`, `gpsman` (which `xastir`
+  uses), Dolphin (which `dolphin-plugins` extends) and KDevelop (which `kdev-php` and
+  `kdev-python` extend) are;
+- in [Part X](../10-graphics/intro.md) when it reaches only the graphics stack.
+
+A library that an application here links sits where its own closure puts it: `libdovi`, which
+`handbrake` uses, is in [Part IX](../09-system/intro.md). [`testing/phaseclosure.py`]{.idx term="phaseclosure.py"} refuses a port of this phase that
 something depends on or whose closure does not qualify it. The full table of phases is under
 [Which phase lists a port](../../kdos/05-developer/writing-ports.md#which-phase-lists-a-port).
 
-The rule is about the [closure]{.idx term="dependency closure"}, not about having a window. Several terminal programs are here
-because something they depend on reaches a toolkit: `buildah`, `skopeo` and the XMPP client
+The rule is about the [closure]{.idx term="dependency closure"} (a port's dependencies, their
+dependencies, and so on to the bottom of the tree), not about having a window. Several terminal
+programs are here because something they depend on reaches a toolkit: `buildah`, `skopeo` and the XMPP client
 `profanity` depend on `gpgme`, whose GnuPG asks for passphrases through a `pinentry` built against
 Qt 6; `aerc` depends on `notmuch`, `yazi` on `poppler` and `sc-im` on `gnuplot`, all three Part XI
 ports.
-The *Depends on* list of each page shows the link.
+The *Depends on* list of each package page shows the link.
 
 The reverse also holds. An application whose closure stays clear of the graphics stack is a
 [Part IX](../09-system/intro.md) port whatever its shelf, as Neovim, `nethack` and `lynx` are,
 and a port on an application shelf whose closure reaches the graphics stack but no toolkit is
-built here only because of that shelf.
+built here because of that shelf; without it, the port would be a Part X port.
 
 ## The list, by shelf
 
 The list is `script/phases/44_apps/packages.d/`, one file per shelf, read in byte order as one list,
-with no order file (see
-[Package lists](../../kdos/05-developer/build-system.md#package-lists)). Most of the chapters fall
-into a few groups:
+with no separate order file (see
+[Package lists](../../kdos/05-developer/build-system.md#package-lists)). Most of the shelves, and
+so most of the chapters, fall into a few groups:
 
 Making and viewing
 : `graphics` (GIMP, Krita, Inkscape, darktable, digiKam and the image viewers), `3d`, `cad`,
@@ -61,12 +78,13 @@ The network
   `transfer`.
 
 Work and study
-: `editors` (Kate, Qt Creator, KDevelop, JupyterLab), `education`, `math`, `astronomy`, `gis`,
+: `editors` (Kate, Qt Creator, Geany, JupyterLab and the KDevelop language plugins), `education`, `math`, `astronomy`, `gis`,
   `eda`, `sdr` and `hamradio`.
 
 The system's own tools
 : `files`, `disk`, `sysmon`, `containers`, `virt`, `security` and `printing`, where the graphical
-  front ends to Part IX's machinery are: Dolphin, GParted, virt-manager and the like.
+  front ends to Part IX's machinery are: Filelight, GParted, KDE Partition Manager, virt-manager
+  and the like.
 
 The other shelves
 : `accessibility`, `pim`, `optical`, `vcs`, `themes` and the rest hold a few ports each:
@@ -74,9 +92,9 @@ The other shelves
 
 `kde`
 : The KDE Gear pieces that belong to no subject shelf: KIO workers, thumbnailers and the other
-  integration plugins. A Gear application itself sits on the shelf of its subject, as Dolphin on
-  `files`, Kate on `editors` and the games on the `games-*` shelves; the meta ports that name them
-  all are Part XIII's.
+  integration plugins. A Gear application itself sits on the shelf of its subject, as Kate on
+  `editors`, KFind on `files` and the games on the `games-*` shelves. The meta ports that pull in
+  whole groups of Gear, such as `kde-gear-core`, are built in [Part XIII](../13-desktop/intro.md).
 
 ## What every application recipe shares
 
@@ -97,12 +115,13 @@ login profile makes Wayland the first choice, as
 
 No port of this phase is named in `docs/kfs/data/tier-a.txt`, so none is [Tier A]{.idx} (see
 [The three tiers](../00-front/reading-a-package-page.md#the-three-tiers)). The box launcher
-`kdos-appbox` is Part XI's: the Boxes settings page and the Discover backend depend on it, so it
-is not a port nothing else needs.
+`kdos-appbox`, which starts applications inside a box, is not in this phase either: the Boxes
+settings page and the Discover backend depend on it, so it is a Part XI port.
 
-A large share of the others are [Tier B]{.idx}, and here the reasons are a `build.sh` longer than the
-threshold, a patch, or a vendor bundle; none is Tier B for having many dependants, because by the
-phase's rule almost nothing depends on an application. The rest are on cards.
+A large share of the ports are [Tier B]{.idx}, which get a full page, because their `build.sh`
+is longer than 30 lines, they carry a patch, or they vendor their dependencies. None is Tier B for
+having 20 or more dependants, because by the phase's rule nothing depends on them. The rest are
+Tier C, shown as compact cards.
 
 ## See also
 

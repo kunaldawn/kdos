@@ -186,8 +186,10 @@ fault from a fault in the program.
 ## Tips
 
 - In a virtual machine with plain graphics KWin runs on software rendering and Phosphor mode is
-  unavailable. That is expected; the [rig](../../kdos/05-developer/testing.md) photographs are
-  taken that way unless it is started with `--gl`. The checks above behave differently there: `eglinfo -B` and `vulkaninfo`
+  unavailable. That is expected; give the machine a virgl display (QEMU's `-device
+  virtio-vga-gl` together with a display that has OpenGL, such as `-display gtk,gl=on` or
+  `-display egl-headless`) for hardware rendering; the full QEMU setup is in
+  [Running KDOS as a guest](virtual-machines.md#running-kdos-as-a-guest). The checks above behave differently on plain graphics: `eglinfo -B` and `vulkaninfo`
   crash with a segmentation fault in the desktop session, `vainfo` loads
   `virtio_gpu_drv_video.so` and stops at `vaInitialize failed with error code 2`, and `nvtop` says
   `No GPU to monitor.`. `LIBGL_ALWAYS_SOFTWARE=true eglinfo -B` and

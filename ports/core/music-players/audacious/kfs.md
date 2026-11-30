@@ -24,7 +24,9 @@ port the player opens no window and plays nothing.
 
 ## Notes
 `build.sh` writes its own `audacious.desktop` over upstream's. It has no `MimeType` line, so
-Audacious is not offered as the program that opens an audio file; of the music players in the
-tree, only strawberry's entry claims audio file types, and an audio file opens in that one
-program. It adds `StartupWMClass=audacious`, the `Qt` category and search keywords, replaces
-upstream's comment, and leaves out upstream's translated generic names and comments.
+Audacious is never offered as the program that opens an audio file. A music file opens in
+[elisa](#port-elisa), the default that `/usr/share/kdos/xdg/kde-mimeapps.list` names for music
+types, and files are added to Audacious's playlist from its own window or with
+`audacious <file>`. The entry adds `StartupWMClass=audacious`, the `Qt` category and search
+keywords, replaces upstream's comment, and leaves out upstream's translated generic names and
+comments.

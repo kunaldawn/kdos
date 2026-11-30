@@ -12,7 +12,7 @@ phone.
 
 | Port | Provides |
 |---|---|
-| [udisks2](#port-udisks2), with [libblockdev](#port-libblockdev) | `udisksd`, `/usr/lib/udisks2/udisksd`, and `udisksctl`. It has no service script; the system bus starts it on the first request |
+| [udisks2](#port-udisks2), with [libblockdev](#port-libblockdev) | The daemon `udisksd`, at `/usr/lib/udisks2/udisksd`, and its command-line client `udisksctl`. It has no service script; the system bus starts it on the first request |
 | [plasma-workspace](#port-plasma-workspace) | The Device Notifier in the system tray, which offers each new device and unmounts and ejects it |
 | [plasma-desktop](#port-plasma-desktop) | The device automounter, and System Settings → **Disks & Cameras** → **Device Auto-Mount** |
 | [dolphin](#port-dolphin) | The file manager, whose Places panel lists every device |

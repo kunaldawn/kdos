@@ -6,6 +6,8 @@ as [kpkg](120-kpkg.md), so that every tree from this phase onward, and every ima
 has an installer. `130_kinstall.sh` builds it from `src/system/kdos-installer` and
 `src/system/kinstall-core` with the cross compiler and installs it as `/usr/bin/kinstall`.
 
+**Source:** `src/system/kdos-installer`, `src/system/kinstall-core`, `src/system/kdos-appbox/catalogue.c` and `src/libs` in this repository\
+**Installs into:** `build/fs/usr/bin`\
 **Approximate build time:** 0.2 SBU
 
 ## What it is built from

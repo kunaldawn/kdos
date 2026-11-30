@@ -27,7 +27,7 @@ the rest of its dependencies are ports of their own, found in `site-packages` th
 `setup-kv-glob.patch` points `setup.py`'s `glob_paths()` at `sbapp/kivymd`, where the bundled
 KivyMD lives. Upstream walks a top-level `kivymd` directory that does not exist, so its
 `package_data` names no `.kv` file, pip installs none, and Sideband exits at start-up when KivyMD
-cannot load its first widget rule. It is to be offered upstream. The `test` line after the install
+cannot load its first widget rule. The `test` line after the install
 stops the build if `kivymd/uix/label/label.kv` is missing from the prefix.
 
 ## Notes

@@ -140,7 +140,7 @@ After `mach install`, `build.sh` adds what makes the package KDOS's:
   (`services.addons.mozilla.org`, `versioncheck-bg.addons.mozilla.org`) stays on so an add-on
   with a known vulnerability is updated; it runs on its own timer on a fresh profile too, with
   no add-on of the user's installed. The Welcome tour's Privacy page says that KDOS itself
-  phones home for nothing and names each of these;
+  phones home for nothing and describes each of these connections, without the host names;
 - the branding PNGs installed as `firefox-esr` icons in hicolor, and `firefox-esr.desktop`, named
   plain `Firefox`.
 

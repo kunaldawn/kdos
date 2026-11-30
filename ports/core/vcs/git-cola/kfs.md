@@ -23,8 +23,8 @@ depends on is [PyQt6](#port-python3-pyqt6).
 - **The manual pages** for `git-cola` and `git-dag` are built from the Sphinx sources in `docs/`
   with [python3-sphinx](#port-python3-sphinx). `docs/conf.py` puts `extras/` on `sys.path`,
   because the `sphinxtogithub` extension it loads lives there.
-- **The menu icon.** Upstream ships `git-cola.svg` only, and the panel reads hicolor PNGs, so
-  `build.sh` renders 48, 64, 128 and 256 pixel PNGs with `rsvg-convert`.
+- **The menu icon.** Upstream ships `git-cola.svg` only; `build.sh` also
+  renders 48, 64, 128 and 256 pixel PNGs with `rsvg-convert`.
 - **The menu entries are written by `build.sh`.** Upstream installs its `.desktop` files from its
   Makefile, not from the Python package that `pip` builds. Both programs set the desktop file
   name, and so the Wayland app_id, to `git-cola`, which is the `StartupWMClass` of both entries.

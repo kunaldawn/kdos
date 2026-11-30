@@ -1,8 +1,10 @@
 ## About
 libssh is a C library implementing the SSH protocol, client and server, with SFTP and SCP. It is
 not OpenSSH's code. [wireshark](#port-wireshark) uses it for remote capture over SSH,
-[remmina](#port-remmina) for SSH sessions and tunnels, [konsole](#port-konsole) and
-[nbdkit](#port-nbdkit) for their SSH support. Cryptography comes from [openssl](#port-openssl).
+[remmina](#port-remmina) and [krdc](#port-krdc) for SSH sessions and tunnels,
+[kio-extras](#port-kio-extras) for the `sftp:/` locations of Dolphin and the file dialogs, and
+[konsole](#port-konsole) and [nbdkit](#port-nbdkit) for their SSH support. Cryptography comes
+from [openssl](#port-openssl).
 
 ## Flags
 - `-DWITH_GSSAPI=ON` — Build GSSAPI (Kerberos) user authentication against [krb5](#port-krb5).

@@ -23,6 +23,7 @@ statement) and no Python here can run it. The other Python scripts run under
 [python3](#port-python3), the shell scripts under sh and [bash](#port-bash), and the Perl ones
 under [perl](#port-perl), all in `depends` for run time; several drive [git](#port-git).
 
-About a third of the scripts drive CVS or Subversion (`cvs*`, `svn*`, `colorsvn`), and
-`uncrustify-kf5` runs uncrustify; none of those three tools is a port, so those scripts stop with
-the tool not found. They are installed as upstream lists them.
+25 of the 63 programs the module installs drive CVS or Subversion (`cvs*`, `svn*`, `colorsvn`,
+`create_cvsignore`, `create_svnignore`, `noncvslist`, `nonsvnlist`), and `uncrustify-kf5` runs
+uncrustify; none of those three tools is a port, so those scripts stop with the tool not found.
+They are installed as upstream lists them.

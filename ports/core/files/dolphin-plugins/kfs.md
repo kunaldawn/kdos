@@ -10,8 +10,8 @@ marks an image that is mounted.
 - `-D BUILD_svn=OFF` — With `-D BUILD_hg=OFF` and `-D BUILD_bazaar=OFF`: no Subversion, Mercurial
   or Bazaar plugin. Each one runs its tool's command line (`svn`, `hg`, `bzr`) for every folder it
   marks, and none of the three is a port, so the plugins would activate in a checkout and fail on
-  every action. Subversion and Mercurial are deferred ports; when one lands, its switch is turned on
-  with the tool in `depends`.
+  every action. A switch is turned on together with its tool's port in `depends`, once that port
+  exists.
 - `-D BUILD_dropbox=OFF` — No Dropbox plugin. It talks to the proprietary Dropbox client's socket
   in `~/.dropbox`, and that client is not something this tree can build.
 - `-D KF_SKIP_PO_PROCESSING=ON` — Builds none of the interface translations in `po/`, which kpkg's
@@ -22,8 +22,9 @@ marks an image that is mounted.
 ## Notes
 
 The version-control plugins build against `DolphinVcs`, the plugin interface library
-[dolphin](#port-dolphin) installs, which the configure requires. Depending on dolphin makes it a
-build dependency of another port, so dolphin is listed in `43_toolkits` rather than `44_apps`.
+[dolphin](#port-dolphin) installs, which the configure requires. The `44_apps` phase holds only
+ports that nothing depends on, so this dependency moves dolphin, which reaches a toolkit, into
+`43_toolkits`; dolphin-plugins itself, which nothing depends on, stays in `44_apps`.
 
 The Git plugin runs [git](#port-git), which is in `depends` for run time only. The ISO action
 asks udisks2 over D-Bus to set up a loop device (`LoopSetup`) and mount it; that runs without a

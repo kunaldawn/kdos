@@ -4,7 +4,7 @@ application asks for `message-new-instant` or `bell-window-system`, and libcanbe
 in the installed theme, here [sound-theme-freedesktop](#port-sound-theme-freedesktop), and plays it.
 The port installs the library, `libcanberra-gtk3` and the GTK 3 module that plays feedback sounds
 for widgets, and `canberra-gtk-play`. Ports that use it include KDE's KNotifications framework,
-Dino, Brasero and GNOME Disks.
+KWin, the Plasma workspace and its volume applet, Dino, Brasero and GNOME Disks.
 
 ## Flags
 - `--enable-alsa` — with `--enable-pulse`, `--enable-gstreamer` and `--enable-null`: the output
@@ -24,10 +24,10 @@ Dino, Brasero and GNOME Disks.
   reference with gtk-doc.
 
 ## Notes
-`dont-assume-all-GdkDisplays-are-GdkX11Displays.patch` is upstream's (it carries its header). The
-GTK 3 module and `libcanberra-gtk3` read window properties through Xlib; the patch returns early
-on a display that is not an X11 one, so a GTK 3 application on Wayland plays its sounds instead of
-crashing in Xlib.
+`dont-assume-all-GdkDisplays-are-GdkX11Displays.patch` is upstream's commit `c0620e43`, made after
+the 0.30 release and never released in a tarball. The GTK 3 module and `libcanberra-gtk3` read
+window properties through Xlib; the patch returns early on a display that is not an X11 one, so a
+GTK 3 application on Wayland plays its sounds instead of crashing in Xlib.
 
 `make install` runs with `-j1`: libtool relinks each backend module against the library as it
 installs it, and a parallel install can relink a module before the library is in place.

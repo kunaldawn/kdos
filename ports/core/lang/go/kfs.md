@@ -1,7 +1,7 @@
 ## About
-The [Go]{.idx} toolchain: the `go` command, `gofmt`, the compiler, linker and assembler under
-`pkg/tool`, and the standard library as source. Many ports are Go programs built with it, among
-them [podman](#port-podman), [buildah](#port-buildah) and [skopeo](#port-skopeo),
+This port is the [Go]{.idx} toolchain: the `go` command, `gofmt`, the compiler, linker and assembler
+under `pkg/tool`, and the standard library as source. Many ports are Go programs built with it,
+among them [podman](#port-podman), [buildah](#port-buildah) and [skopeo](#port-skopeo),
 [syncthing](#port-syncthing), [restic](#port-restic), [rclone](#port-rclone), [gh](#port-gh),
 [git-lfs](#port-git-lfs), [fzf](#port-fzf), [caddy](#port-caddy), [esbuild](#port-esbuild) and the
 language server [gopls](#port-gopls), and [chromium](#port-chromium) needs it to build.

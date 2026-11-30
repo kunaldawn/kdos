@@ -51,7 +51,9 @@ build passes `--disable-jemalloc`), enables Rust SIMD and proxy bypass protectio
 default-browser agent at build time, sets the `release` update channel and `MOZILLA_OFFICIAL=1`,
 and points `--with-l10n-base` at its bundled translations.
 
-The policies file adds to firefox-esr's: no default bookmarks, HTTPS-only mode, no Encrypted Media
+The policies file adds to firefox-esr's: remote settings off
+(`DisableRemoteSettingsAndAcceptSecurityConsequences`, which also stops the certificate-revocation
+and add-on blocklist updates firefox-esr keeps), no default bookmarks, HTTPS-only mode, no Encrypted Media
 Extensions, content analysis off at every interception point, local network access protection on,
 with trackers blocked and a prompt, an update URL of `https://localhost`, no default-browser agent,
 language packs refused as extensions, and the new-tab top sites and highlights off. Like

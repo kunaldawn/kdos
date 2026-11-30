@@ -114,8 +114,7 @@ drives over raw USB rather than through CUPS, go to `lpadmin` instead, in
 
 ### Turning CUPS on and off (installed system)
 
-CUPS runs on an installed system by default. If printing was turned off in the installer, or a
-machine was installed from KDOS 0.2, whose installer left it off:
+CUPS runs on an installed system by default. If printing was turned off in the installer:
 
 1. Enable it for every boot, and start it; `cups-browsed` and `ipp-usb` start with it:
 
@@ -139,8 +138,9 @@ To turn printing off, `sudo service disable cups` and `sudo service stop cups`; 
 1. System Settings → **Printers** → **Add Printer**. The wizard lists the printers CUPS finds:
    network printers announced by mDNS, USB printers and IPP-over-USB devices.
 2. Select the printer. For a driverless printer, choose **IPP Everywhere** (or **driverless**) as
-   the driver; for one that needs a vendor driver, pick the make and model, whose PPD comes from
-   gutenprint, hplip, brlaser, splix or foomatic-db.
+   the driver; for one that needs a vendor driver, pick the make and model. Those models come from
+   the driver ports, gutenprint, hplip, brlaser, splix and foomatic-db, so install the one your
+   printer needs first, for example `sudo kdos update install gutenprint`.
 3. Name the queue and **Finish**. **Set as Default** and **Remove** are on the printer's row.
 
 CUPS lets a member of `lpadmin` change a queue; for anyone else the page asks for an
@@ -171,8 +171,9 @@ queue while a job prints.
    `ping printer.local` and the printer's web page at `http://printer.local` work as well.
 
    For a printer that needs a driver, find its model with `lpinfo -m` and give that name to `-m`
-   in place of `everywhere`. `lpinfo -m` lists every model the drivers on the image cover, over
-   seventeen thousand lines, so filter it: `lpinfo -m | grep -i laserjet`.
+   in place of `everywhere`. `lpinfo -m` lists every model the installed drivers cover, which
+   with the driver ports installed is many thousands of lines, so filter it:
+   `lpinfo -m | grep -i laserjet`.
 
 3. Make it the default and print a document:
 
@@ -245,7 +246,8 @@ the authority CUPS checks. Root is granted the same, so the commands work under 
    scanimage -d '<device>' > scan.pnm
    ```
 
-4. For a preview and a selection, open Skanlite from the application menu.
+4. For a preview and a selection, install Skanlite (`sudo kdos update install skanlite`) and open
+   it from the application menu.
 
 ## Tips
 
@@ -260,14 +262,15 @@ the authority CUPS checks. Root is granted the same, so the commands work under 
 - `airscan-discover` lists the eSCL and WSD scanners on the network, with the lines that would
   name them in [`/etc/sane.d/airscan.conf`]{.idx}; with none it prints only its `[devices]`
   header.
-- Programs for scanned documents: gImageReader (`gimagereader-qt6`) reads text out of a scan with
+- Programs for scanned documents, each installed with `sudo kdos update install <port>`:
+  gImageReader (port `gimagereader`, program `gimagereader-qt6`) reads text out of a scan with
   Tesseract, and `ocrmypdf` adds a text layer to a scanned PDF.
 
 ## Troubleshooting
 
-**`lpstat` says the scheduler is not running.** CUPS was unticked at install time, the machine was
-installed from KDOS 0.2, or `cupsd` is failing. `service list` shows `cups` as `[DISABLED]` for
-the first two; see [Turning CUPS on and off](#turning-cups-on-and-off-installed-system).
+**`lpstat` says the scheduler is not running.** Either CUPS was unticked at install time or `cupsd`
+is failing. `service list` shows `cups` as `[DISABLED]` for the first; see
+[Turning CUPS on and off](#turning-cups-on-and-off-installed-system).
 Otherwise:
 
 ```bash

@@ -43,9 +43,9 @@ starts:
 | 2 | The credits | The credits, then the closing text |
 | 3 | The closing text | Only the closing text |
 
-Stage 2 enters the program at the third author biography with the skip flag already raised, so the
-remaining scenes of the first block are passed over at once and the demo settles at the credits,
-where the next track is loaded.
+Stage 2 does not cut straight to the credits. It enters the program at the third author biography
+as if `s` had already been pressed, so the rest of the first block flashes past in a moment and the
+demo settles at the credits, where the second track is loaded.
 
 ### Keys
 
@@ -63,11 +63,12 @@ Left alone, the closing text turns its own pages and fades out when the scroll i
 [The closing text turns a page at a time](#the-closing-text-turns-a-page-at-a-time)), and the
 program exits.
 
-Resizing or maximising the terminal window is followed at the next scene change: the demo calls
-`aa_resize()` as each scene starts, and the KDOS build of AAlib's curses driver reads the
-terminal's size there with `TIOCGWINSZ`, resizes curses in place and repaints the whole screen
-(the port's `curses-resize.patch`). The scene already running keeps the size it started with. A
-resize is not a key press, so it neither skips nor quits.
+You can resize or maximise the terminal window while the demo runs. The picture takes the new size
+at the next scene change; the scene already running keeps the size it started with. A resize is not
+a key press, so it neither skips nor quits. (Underneath, the demo calls `aa_resize()` as each scene
+starts, and the KDOS build of AAlib's curses driver reads the terminal's size there with
+`TIOCGWINSZ`, resizes curses in place and repaints the whole screen: the `aalib` port's
+`curses-resize.patch`.)
 
 ## Synopsis
 
@@ -566,9 +567,11 @@ what the ring holds is an underrun, and libmikmod sets no software parameters, s
 on one and the driver's recovery re-prepares it from empty: a short pause in the music, repeated.
 Priority 10 is below every priority an audio server or a threaded interrupt handler takes
 (whatever drains the ring must be able to preempt the thread filling it) and above every ordinary
-thread. KDOS grants real-time priority to a console login through `kdos-getty`, which raises the
-real-time priority limit to 95 before the login starts and the session inherits it; see
-[the session](../03-architecture/session.md#starting-a-session). The request is never a requirement:
+thread. KDOS grants the limit at login through PAM's `pam_limits`: PipeWire's
+`/etc/security/limits.d/25-pw-rlimits.conf` gives the `audio` group, which every human account is
+in, a real-time priority limit of 95, and KDOS's `30-kdos.conf` gives every other login 1, which is
+below the thread's request; see [the session](../03-architecture/session.md#starting-a-session).
+An ssh login passes through no PAM stack and gets neither. The request is never a requirement:
 
 | What the system allows | What the demo does |
 |---|---|
@@ -667,10 +670,11 @@ the directory PipeWire installs its own drop-in into is not one alsa-lib reads. 
 That matters to this demo more than to most programs. libmikmod's ALSA driver opens the literal PCM
 name `default` and accepts no options, so it goes wherever that name points. A login with no user
 services (an ssh login, or root on the serial console) has no PipeWire, and `default` then fails to
-open. The same configuration file lets an environment variable choose the
-device instead. `kdos_card` is the sound card itself, reached through alsa-lib's own software chain:
-format and sample-rate conversion (`plug`), software volume (`softvol`) and software mixing of
-several streams (`dmix`), as
+open. The same configuration file lets the `KDOS_ALSA_DEFAULT` environment variable choose the
+device instead. `kdos_card` is the sound card itself: a pass-through onto `sysdefault`, alsa-lib's
+own chain for the card: format and sample-rate conversion (`plug`), software volume (`softvol`)
+and software mixing of several streams (`dmix`), so several ALSA programs can play through it at
+once, as
 [the session](../03-architecture/session.md#reaching-the-graph-from-a-plain-alsa-program-on-the-host)
 describes. To use it:
 

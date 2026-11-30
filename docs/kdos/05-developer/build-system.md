@@ -38,18 +38,28 @@ The container sees the repository at `/workspace`. `src/`, `fs/`, `script/`, `po
 and `testing/`, the `Makefile`, the `Dockerfile` and `LICENSE` are mounted read-only and only `build/` is
 writable, so a build cannot modify its own sources; nothing else of the checkout, `.git`
 included, is mounted. The
-`Makefile` passes nineteen variables in: `HOST_UID` and `HOST_GID` (see [kdosbuild](#kdosbuild)),
-`KDOS_GIT_COMMIT` and `KDOS_GIT_DIRTY` (recorded in each snapshot and stamped into
-`/etc/os-release`), `KDOS_GIT_DATE` (the commit's date, stamped beside them), `KDOS_GIT_TIME` (the
-commit's time in Unix seconds, stamped into `/ports/TREE`), `KDOS_GIT_TAG` (the release tag, `v<digit>…`, on
-`HEAD`, see [The release tag](#the-release-tag)), the job count `KDOS_JOBS`
-(empty unless the developer set it), the `system.sfs` codec `KDOS_ISO_COMP` and block size
-`KDOS_ISO_BLOCK`, the release size gate's limit `KDOS_ISO_MAX` and switch `KDOS_ISO_GATE` (any
-value but a positive number, or `0` or `1`, stops `make build`), what the ISO carries,
-`KDOS_IMAGE` (`base`, the default, or `full`; any other value stops `make build`), the compiler-cache
-switch `KDOS_CCACHE`, the package-store switch `KDOS_PKG_STORE` and its cap `KDOS_PKG_STORE_MAX`,
-and the three opt-in
-packaging flags `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS` and `KDOS_MAKE_BINHOST`. It runs the container with `--cpu-shares=256`, a weight
+`Makefile` passes nineteen variables in:
+
+- `HOST_UID` and `HOST_GID`, the owner the build's files are given back to (see [kdosbuild](#kdosbuild)).
+- The commit: `KDOS_GIT_COMMIT` and `KDOS_GIT_DIRTY`, recorded in each snapshot and stamped into
+  `/etc/os-release` and `/etc/kdos-release`; `KDOS_GIT_DATE`, the commit's date, stamped beside
+  them; `KDOS_GIT_TIME`, the commit's time in Unix seconds, stamped into `/ports/TREE` and into
+  `/etc/kdos-release` as `TREE_TIME`; and `KDOS_GIT_TAG`, the release tag (`v<digit>…`) on `HEAD`
+  (see [The release tag](#the-release-tag)).
+- The job count `KDOS_JOBS`. It is empty unless you set it, and `make build` stops when it is set
+  to anything but a positive whole number.
+- The image: the `system.sfs` codec `KDOS_ISO_COMP` and block size `KDOS_ISO_BLOCK`; the size
+  gate's limit `KDOS_ISO_MAX`, a positive number of bytes, and its switch `KDOS_ISO_GATE`, `0` or
+  `1`; and what the ISO carries, `KDOS_IMAGE`, `base` (the default) or `full`. `make build` stops
+  on any other value of the last three.
+- The caches: the compiler-cache switch `KDOS_CCACHE`, and the package-store switch
+  `KDOS_PKG_STORE` with its cap `KDOS_PKG_STORE_MAX`.
+- The three opt-in packaging flags `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS` and `KDOS_MAKE_BINHOST`.
+
+Each one's values and the step that reads it are in the table under
+[`env -i` means every variable must be named](#env--i-means-every-variable-must-be-named).
+
+It runs the container with `--cpu-shares=256`, a weight
 rather than a cap, and adds a `--cpus` cap only when `KDOS_JOBS` is set. `make build` downloads
 nothing; every source has to be in place beforehand, which is what `make fetch` does (see
 [Fetching sources in a container](#fetching-sources-in-a-container)).
@@ -83,8 +93,10 @@ share, `chroot/` the chroot wrappers, `lib/port.sh` the port reader the first tw
 `lib/imageset.py` the closure of the [base image](../03-architecture/packaging.md#the-base-image),
 `kdosbuild.sh` the host wrapper the `Makefile` runs, `bin/` the `ninja` and `meson` wrappers the
 chroot phases put first on the search path (see [The phase environment](#the-phase-environment)),
-`book/` the renderer of *KDOS from Scratch*, and `hooks/` the git
-[pre-push hook](writing-ports.md#the-pre-push-hook).
+`book/` the renderer of *KDOS from Scratch*, `site/` the generator of the kdos.dev homepage and
+`README.md`, `release-image.sh` the writer of a release's signed whole-slot image and its deltas,
+`migrate-phase-names.sh` the tool that renames the state under a `build/` keyed by an older set of
+phase names, and `hooks/` the git [pre-push hook](writing-ports.md#the-pre-push-hook).
 
 | Directory | Title | Runs in | Contents | Snapshots |
 |---|---|---|---|---|
@@ -94,13 +106,13 @@ chroot phases put first on the search path (see [The phase environment](#the-pha
 | `30_foundation` | Build Foundation | Chroot | `packages.txt`: build systems, perl and python3, base libraries, archive, TLS and documentation tooling, ccache | `fs` |
 | `31_compilers` | Compilers | Chroot | `packages.txt`: LLVM, clang, lld and their pinned 21 series, compiler-rt, libunwind, openmp, rust, cargo-c, bindgen, cbindgen, go, ghc, cabal-install, pandoc, zig, nodejs, ruby, asciidoctor, the ccache manual page | `fs` |
 | `40_lang` | Languages | Chroot | `packages.d/`: language modules, language implementations, build, documentation and developer tools, version control | `fs` |
-| `41_system` | System | Chroot | `packages.d/`: everything with no graphics and no toolkit in its dependency closure, among it services, networking, storage, command-line tools, codecs, firmware, fonts, science and hardware libraries, the KDE ports with no toolkit in their closure (`extra-cmake-modules`, `cxx-rust-cssparser`, `kdeedu-data`, Plasma's sound themes and wallpapers), and KDOS's identity generators, icon marks, wallpapers, boot splash, `kdos-bb`, the two books and the pack tools | `fs` |
+| `41_system` | System | Chroot | `packages.d/`: everything with no graphics and no toolkit in its dependency closure, among it services, networking, storage, command-line tools, codecs, firmware, fonts, science and hardware libraries, the KDE ports with no toolkit in their closure (`extra-cmake-modules` and `cxx-rust-cssparser`), and KDOS's identity generators, icon marks, wallpapers, boot splash, `kdos-bb`, the two books and the pack tools | `fs` |
 | `42_graphics` | Graphics Stack | Chroot | `packages.d/`: the Wayland and X11 libraries, Xwayland, Mesa, the media frameworks, and `kdos-tools` and `kdos-boxsock` | `fs` |
-| `43_toolkits` | Toolkits | Chroot | `packages.d/`: GTK, Qt 5 and 6, KDE Frameworks, the Plasma libraries Gear applications link (`libplasma`, `kpipewire`, `plasma-activities`, `union` and the rest), the KDE Gear libraries, `kdos-appbox` and the sound theme `kdos-sounds` | `fs` |
+| `43_toolkits` | Toolkits | Chroot | `packages.d/`: GTK, Qt 5 and 6, KDE Frameworks, the Plasma libraries Gear applications link (`libplasma`, `kpipewire`, `plasma-activities`, `union` and the rest), the KDE Gear libraries, `kdeedu-data`, Plasma's sound themes and wallpapers, `kdos-appbox` and the sound theme `kdos-sounds` | `fs` |
 | `44_apps` | Applications | Chroot | `packages.d/`: the natively ported graphical applications, KDE Gear's among them, on their subject shelves | `fs` |
-| `50_desktop` | Desktop | Chroot | `packages.txt`: the KDE Plasma session (KWin, `plasma-workspace`, `plasma-desktop`, System Settings, Discover and the other session modules), SDDM, the KDE portal, fcitx5 and its engines, KDOS's own Plasma integration from `src/art` and `src/desktop`, the six root daemons, and the eleven meta ports | `fs` |
+| `50_desktop` | Desktop | Chroot | `packages.txt`: the KDE Plasma session (KWin, `plasma-workspace`, `plasma-desktop`, System Settings, Discover and the other session modules), SDDM, the KDE portal, fcitx5 and its engines, KDOS's own Plasma integration from `src/art` and `src/desktop`, the seven daemons of `src/daemons` (six run as root; `kdos-mdnsd` runs as `nobody`), and the eleven meta ports | `fs` |
 | `60_kernel` | Kernel | Chroot | `packages.txt`: `dwarves` and `linux` | none |
-| `70_image` | Image | Chroot | 18 scripts: see [The packaging steps](#the-packaging-steps) | none |
+| `70_image` | Image | Chroot | 19 scripts: see [The packaging steps](#the-packaging-steps) | none |
 
 How many ports each list names and installs is counted in
 [The ports catalogue](../06-reference/ports-catalogue.md#the-phases).
@@ -225,7 +237,7 @@ because something there started depending on it, and a list cannot reach forward
 A new `depends =` entry that breaks the layering fails preflight, naming the port and both phases,
 instead of changing what a snapshot holds.
 
-Between them the lists hold about 2,400 names. A port already installed from the same recipe is
+Between them the lists hold about 2,450 names. A port already installed from the same recipe is
 skipped when a later list names it again, so a repeated name costs nothing unless its recipe
 changed, and then it rebuilds that port at the point the list names it. `30_foundation` uses this
 on purpose, and is the only list that does. Its pinned run opens with `fortify-headers`, then the
@@ -489,7 +501,7 @@ The file is verbatim, escape sequences included. The full-screen interface keeps
 | File | Holds |
 |---|---|
 | `snapshots.log` | Every notice the build shows (snapshots taken, skipped or failed, restores, plans, stop requests), with a time stamp, so a notice survives the interface that displayed it |
-| `chroot.log` | Warnings from `script/chroot/exec.sh`: a cgroup tree, or a `docs/`, `testing/`, `Makefile`, `Dockerfile` or `LICENSE` it could not bind read-only, an open-files limit it could not raise |
+| `chroot.log` | Lines from `script/chroot/exec.sh`: each image-stage overlay it mounts, and warnings for a cgroup tree, or a `docs/`, `testing/`, `Makefile` or `Dockerfile` it could not bind read-only, or an open-files limit it could not raise |
 | `<phase>/expansion.log` | Why a package phase could not be resolved |
 
 Reading a failed step's log is covered in [Build troubleshooting](build-troubleshooting.md).
@@ -666,8 +678,8 @@ inside it:
 | `KPKG_STORE_CHECK` | `1` for `check`, else `0` | `kpkg install`, which then builds every store hit and logs a difference to `build/logs/pkgstore-check.log` |
 | `KPKG_STORE_SALT` | Set by kdosbuild on the host when the store is on | `kpkg install`, as the store key's hash of the bootstrap phases |
 | `KDOS_PKG_STORE_MAX` | A size, default `60G` | `70_image/015_pkgstore.sh`, the cap the store is evicted down to |
-| `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE` | The short commit, `1` when the tree had unrecorded changes, and the commit's date as `YYYY-MM-DD` | `70_image/045_identity.sh`, which stamps them into `/etc/os-release` |
-| `KDOS_GIT_TIME` | The commit's time in Unix seconds | `70_image/105_ports.sh`, which stamps it with the commit into `/ports/TREE` |
+| `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE` | The commit cut to 12 characters, `1` when the tree had unrecorded changes, and the commit's date as `YYYY-MM-DD` | `70_image/045_identity.sh`, which stamps them into `/etc/os-release` and `/etc/kdos-release` |
+| `KDOS_GIT_TIME` | The commit's time in Unix seconds | `70_image/105_ports.sh`, which stamps it with the commit into `/ports/TREE`, and `70_image/045_identity.sh`, which writes it as `TREE_TIME` into `/etc/kdos-release` |
 | `KDOS_GIT_TAG` | The release tag (`v<digit>…`) on `HEAD`, or empty when it has none or `KDOS_GIT_TAG=none` was given | `70_image/105_ports.sh`, which stops the step with `FATAL: tag '<t>' cannot name a release: letters, digits and . _ + ~ - only, not first . or -, at most 40` for a tag outside `ports/publish --release`'s alphabet, and otherwise only reports why `/ports/TREE` names no release |
 | `KDOS_GIT_RELEASE` | Set by `script/chroot/exec.sh` itself: `KDOS_GIT_TAG` when `KDOS_GIT_DIRTY` is `0`, else empty | `70_image/045_identity.sh`, which stops the build when it is not `/etc/os-release`'s `VERSION_ID` with a `v` before it, and `70_image/105_ports.sh`, which writes it into `/ports/TREE` as `version <tag>` |
 
@@ -800,18 +812,21 @@ and owners that git cannot record, and the step sets them explicitly:
 service accounts long after this step runs, and a plain copy on a later sync would delete them.
 Entries from `fs/` win; accounts that exist only in the tree are appended back.
 
+The step also installs the repository's `LICENSE` as `/usr/share/licenses/kdos/LICENSE`.
+
 Home directories are created later, by `70_image/070_user.sh`, for each ordinary user (UID 1000
-to 65533) with a home directory in `/etc/passwd`. Skel wins: every file `/etc/skel` provides is
-copied over the home's copy. A copy never deletes, so the step first removes the one tree skel owns
-outright, `.local/share/applications`, where the generated box launchers live: a launcher whose
-file name changed would otherwise stay under its old name too, and the application menu would list
-it twice. It also removes the empty directories under `/etc/skel/.config`, which the `fs/`
-manifest leaves behind when it removes their last file. The same step creates the XDG user
-directories, the folders `/etc/xdg/user-dirs.defaults` lists (`Desktop`, `Documents`,
-`Downloads`, `Music`, `Pictures`, `Projects`, `Public`, `Templates` and `Videos`), so that
-Dolphin's Places shows them before the first login's `xdg-user-dirs-update` records them; it adds
-`Pictures/Screenshots`, where Spectacle saves, `~/.local/bin`, the mail, calendar and contact
-stores, and sets `.msmtprc` and `.mbsyncrc` to mode 600.
+to 65533) with a home directory in `/etc/passwd`. That home must be one directory directly under
+`/home`, or the step fails. Each home is deleted and made again from `/etc/skel`, then handed to
+its user with mode 0700. A copy over a kept home would never delete anything, so a file skel has
+since dropped, such as a box launcher whose file name changed, would stay and the application menu
+would list it twice. Before copying, the step removes the empty directories under
+`/etc/skel/.config`, which the `fs/` manifest leaves behind when it removes their last file, and
+sets skel's `.msmtprc` and `.mbsyncrc` to mode 600, since both may hold a password and msmtp
+refuses a readable one. In each home it creates the XDG user directories, the folders
+`/etc/xdg/user-dirs.defaults` lists (`Desktop`, `Documents`, `Downloads`, `Music`, `Pictures`,
+`Projects`, `Public`, `Templates` and `Videos`), so that Dolphin's Places shows them before the
+first login's `xdg-user-dirs-update` records them; it adds `Pictures/Screenshots`, where Spectacle
+saves, `~/.local/bin`, `~/.local/share/applications`, and the `Mail`, calendar and contact stores.
 
 ## Sweeping orphaned packages
 
@@ -838,33 +853,49 @@ sweeps `build/fs` itself.
 ## The packaging steps
 
 `70_image` runs these scripts in sorted order inside the chroot. The numbers are the sequencing:
-the binhost and the package store run on `build/fs` before the image stage is made, so they see
-every package; `017_stage.sh` trims the stage to the base before anything indexes it; the binhost
-moves the kept packages out of `build/fs`'s cache, the sweeps and the theme run
-before the homes are made from `/etc/skel`, `/etc/os-release` is stamped before the base pack is
-made, and the indexes are built over the finished tree before
-the initramfs and ISO carry it into the image.
+
+- the binhost and the package store run on `build/fs` before the image stage is made, so they see
+  every package, and the binhost moves the kept packages out of `build/fs`'s cache;
+- `017_stage.sh` trims the stage to the base before anything indexes it;
+- the sweeps and the theme run before the homes are made from `/etc/skel`;
+- `/etc/os-release` is stamped before the base pack is made;
+- the indexes, the software catalogue and the gates run over the finished tree before the
+  initramfs and the ISO carry it into the image.
 
 | Step | Does |
 |---|---|
-| `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, copies the packages this build made into `build/binhost/` and signs an index over them with `kpkg index --sign`, under a `PORT_REPO` of `/ports/core` and the four `src/` areas so a package of KDOS's own gets its recipe hash, making the key in `build/binhost-key/` on first use, then writes the AppStream catalogue and the directory's signed release index, `kdos-update.idx`, every name flat; without it, does nothing. The directory accumulates across runs. The index gives the `E:` recipe hash only to the file whose version and release are the recipe's; a superseded file, or one of a port the tree has no recipe for, gets an empty one, and the step moves each such file and its `.sig` to `build/binhost-superseded/` and indexes again, so `PACKAGES`, the catalogue and `kdos-update.idx` name one set of files. A current package file larger than one release asset (`KDOS_PART_SIZE`, 1,900 MiB) fails the step. A package the build kept from an earlier recipe at the same version and release is indexed as if built from the current one. A binhost of nothing but this tree's builds needs `build/binhost/` emptied by hand and then a build from nothing with the flag set: `--fresh` alone builds no port already installed in `build/fs`, so it makes no package for one (see [Building from scratch](developing.md#building-from-scratch)) |
+| `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, moves the packages this build made into `build/binhost/` and signs an index over them with `kpkg index --sign`, under a `PORT_REPO` of `/ports/core` and the four `src/` areas so a package of KDOS's own gets its recipe hash, making the key in `build/binhost-key/` on first use, then writes the AppStream catalogue and the directory's signed release index, `kdos-update.idx`, every name flat; without it, does nothing. The directory accumulates across runs. The index gives the `E:` recipe hash only to the file whose version and release are the recipe's; a superseded file, or one of a port the tree has no recipe for, gets an empty one, and the step moves each such file and its `.sig` to `build/binhost-superseded/` and indexes again, so `PACKAGES`, the catalogue and `kdos-update.idx` name one set of files. A package file larger than one release asset (1,900 MiB, `SRC_PART_SIZE` in `ports/srclib.sh`) fails the step. A package the build kept from an earlier recipe at the same version and release is indexed as if built from the current one. A binhost of nothing but this tree's builds needs `build/binhost/` emptied by hand and then a build from nothing with the flag set: `--fresh` alone builds no port already installed in `build/fs`, so it makes no package for one (see [Building from scratch](developing.md#building-from-scratch)) |
 | `015_pkgstore.sh` | With the package store on, runs `kpkg store gc` over `build/pkgstore` down to `KDOS_PKG_STORE_MAX`, least recently used entries first; with it off, does nothing |
-| `017_stage.sh` | The first step in the [image stage](#the-image-stage). Refuses to run unless `/` is an overlay, checks `ports/base`, `ports/buildonly` and `ports/groups` with `script/lib/imageset.py --check`, removes every installed package `imageset.py --drop` names in one `kpkg remove` (whose index triggers rebuild the caches once for the trimmed tree), fails if any of them is still installed, prints the kept and dropped counts and sizes, and writes `build/image-stage.ok`. Under `KDOS_IMAGE=full` it does nothing |
+| `017_stage.sh` | The first step in the [image stage](#the-image-stage), in four parts: it refuses to run unless `/` is an overlay; it trims the stage to the base (below the table); it records the build's environment in `/etc/kdos/chroot.env`; and it strips every package's `:dev` and `:doc` facets, rewrites `/etc/kpkg.conf` to `FACETS=run` and writes `build/image-stage.ok`. `build/fs` keeps every file. Under `KDOS_IMAGE=full` it records the environment and does nothing else |
 | `020_cleanup.sh` | Removes build caches, `/tmp` and `/var/tmp` contents, the `kpkg` work directory, and the built-package cache with its `.pending` records, and any podman container store left in `/home/kdos/.local/share/containers` or `/var/lib/containers/storage` (applications are built on the machine that wants them). Resets `/root` to exactly what `fs/root` holds, mode 0700, so no CMake package registry, git setting or log a build wrote there ships. Removes Python bytecode no package owns and checks that every packaged module has its own (see below). Removes every file no package owns that the [size and language policy](writing-ports.md#size-and-language-policy) prunes from a package (a non-English message catalog, a translated manual page, an HTML or PDF manual under `/usr/share/doc`) and the gawk and binutils manuals those ports leave out, so a copy `10_bootstrap` installed and its port does not adopt never ships |
 | `030_launchers.sh` | Reconciles the generated application launchers in `/etc/skel` with the packs the image carries, through `kdos-appbox genlaunchers` |
 | `040_orphans.sh` | Removes installed packages that have no recipe in the tree, or whose recipe `ports/unbuilt` lists |
-| `045_identity.sh` | Writes `BUILD_ID` (the commit, `-dirty` when the tree had unrecorded changes) and `KDOS_BUILD_DATE` (that commit's date) into `/etc/os-release`, replacing any earlier pair; with no `KDOS_GIT_COMMIT` it writes neither. The commit's date and not the clock's, so two builds of one commit stamp the same file. It runs before `100_packs.sh` so the base pack carries the stamp |
+| `045_identity.sh` | Writes `BUILD_ID` (the commit, `-dirty` when the tree had unrecorded changes) and `KDOS_BUILD_DATE` (that commit's date) into `/etc/os-release`, replacing any earlier pair; with no `KDOS_GIT_COMMIT` it writes neither. The commit's date and not the clock's, so two builds of one commit stamp the same file. It also writes the release record `/etc/kdos-release` (`VERSION`, `BUILD_ID`, `BUILD_DATE`, `TREE`, `TREE_TIME` and `INSTALLED_BY="medium"`), which `kdos update` compares slot images by; with no commit it removes any earlier record and writes none. A release build stops when the tag without its `v` is not `/etc/os-release`'s `VERSION_ID`. It runs before `100_packs.sh` so the base pack carries the stamp |
 | `050_theme.sh` | Checks that `KDOS_ACCENT` is libkcolor's compiled default, then seeds that accent into `/etc/skel` with `kdos theme`: the accent file and the files of the programs that read only a home (qt5ct's palette, btop and the other terminal programs). It checks that a new home reads the global theme `org.kdos.<accent>.desktop` through the configuration cascade and that qt5ct's configuration names a palette the image carries, fails the image when an installed KDOS colour scheme drops a role below its contrast floor (`kdos-theme contrast`), copies the accent's login-screen set (`/usr/share/kdos/greeter/<accent>/`) into the `sddm` account's home, owned by that account, and compiles the GLib schemas and the desktop-file database where their tools are installed |
 | `060_udev_hwdb.sh` | Compiles `/etc/udev/hwdb.bin` |
-| `070_user.sh` | Removes empty directories under `/etc/skel/.config`, then creates the home directory of each ordinary user (UID 1000–65533) from `/etc/skel`, first clearing the launcher tree skel owns outright (see [Syncing `fs/`](#syncing-fs)). Removes `/etc/passwd-`, `group-`, `shadow-` and `gshadow-`, the backups shadow's tools write, which carry the live accounts' password hashes |
+| `070_user.sh` | Removes empty directories under `/etc/skel/.config`, then deletes and remakes the home directory of each ordinary user (UID 1000–65533) from `/etc/skel` (see [Syncing `fs/`](#syncing-fs)). Removes `/etc/passwd-`, `group-`, `shadow-` and `gshadow-`, the backups shadow's tools write, which carry the live accounts' password hashes |
 | `080_whatis.sh` | Builds the manual-page index for `apropos` and `whatis` |
 | `085_fontcache.sh` | Clamps the font directories' times to `SOURCE_DATE_EPOCH` and writes the fontconfig cache, failing unless fontconfig accepts it (see below) |
-| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py` and `testing/entrycheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), or a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`; any other unowned file, a package with no needs record and an edge nothing provides are reports. See [Testing](testing.md#files-nothing-owns) and [Testing](testing.md#run-time-references) |
+| `086_swcatalog.sh` | Writes the AppStream catalogue of the installed ports, `/usr/share/swcatalog/xml/kdos-ports.xml`, with `kdos-discover-catalog`, and fails when it lists no application; Discover lists host software from it. Writes `kdos-debian-exclude.xml` beside it, which takes the Debian applications `/usr/share/kdos/discover/debian-exclude` names out of the AppStream pool. Skips itself when `kdos-discover-catalog` is not installed (see [Discover](../04-programs/discover.md)) |
+| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py` and `testing/entrycheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`, or, under `KDOS_MAKE_BINHOST=1`, a current package in `build/binhost/PACKAGES` has no `N:` line naming its build-only run-time needs; any other unowned file, a package with no needs record, an edge nothing provides and a package with no licence text under `/usr/share/licenses` are reports. Every check runs before the step decides, so one build prints every finding. See [Testing](testing.md#files-nothing-owns) and [Testing](testing.md#run-time-references) |
 | `088_ledger.sh` | Writes `build/image-ledger` with `script/lib/imageset.py --ledger`: every package the finished tree holds, largest first, with its bytes and its dependency path from a `ports/base` seed, and a total; prints its top twenty and the total (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)) |
 | `090_initramfs.sh` | Builds the initramfs (the small RAM filesystem the kernel boots into first) in `build/initramfs` and `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store directories, and with `KDOS_PACK_KDOS=1` the base pack `kdos` in `build/kdos-base` |
-| `105_ports.sh` | Stages the recipe-only ports tree in `build/image-ports`: every port's recipe files without the sources it hashes or any archive, `ports/shelves`, `ports/sources.idx`, `ports/groups`, `src/`, `docs/kdos`, `docs/screenshots`, `docs/kfs`, `script/book` and a `TREE` stamp; puts `build/keys/kdos-release.pub` in `/etc/kdos/keys/tree`; writes the source offer `/usr/share/kdos/SOURCES` (see [How KDOS is built](how-kdos-is-built.md#packaging-70_image)) |
+| `105_ports.sh` | Stages the recipe-only ports tree in `build/image-ports`: every port's recipe files without the sources it hashes or any archive, `ports/shelves`, `ports/sources.idx`, `ports/groups`, `ports/RELEASE` (the release notes, refused over 16 KiB), `ports/buildonly`, `ports/buildheaders`, `src/`, `docs/kdos`, `docs/screenshots`, `docs/kfs`, `script/book` and a `TREE` stamp; puts `build/keys/kdos-release.pub` in `/etc/kdos/keys/tree`, and it and `build/binhost-key/kdos-binhost.pub`, where they exist, in `/etc/kdos/keys`; writes the source offer `/usr/share/kdos/SOURCES` (see [How KDOS is built](how-kdos-is-built.md#packaging-70_image)) |
 | `110_iso.sh` | Squashes the image root (the stage, or `build/fs` under `KDOS_IMAGE=full`) into `system.sfs`, a read-only squashfs image in 1 MiB blocks (`KDOS_ISO_BLOCK`, `4K` to `1M`) compressed with zstd at level 19, or with the codec `KDOS_ISO_COMP` names (`xz`, `xz-bcj` or `zstd:<1-22>`; anything else is fatal), appends the staged ports tree as `/ports`, assembles `iso_root` with the kernel, the initramfs and Limine (the bootloader), and writes `build/iso-build/kdos.iso`, then fails a base ISO larger than `KDOS_ISO_MAX` unless `KDOS_ISO_GATE=0` (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)). With `KDOS_PACK_KDOS=1` it also copies the base pack onto the ISO9660 filesystem at `/packs/kdos.kpack`. It draws the boot menu in the console's own font, converted by `psf2limine.py`, which sits beside it in `70_image/` |
+
+`017_stage.sh` trims the stage by checking `ports/base`, `ports/buildonly` and `ports/groups`
+with `script/lib/imageset.py --check` and removing every installed package
+`imageset.py --drop` names in one `kpkg remove`, so the index triggers rebuild the caches once for
+the trimmed tree. It fails if any of those packages is still installed, and prints the kept and
+dropped counts and sizes. The environment it records in `/etc/kdos/chroot.env` is the compilers,
+the flags, the Rust, CMake, Cargo and Go settings and `KPKG_CC_ID` (the compiler and its version);
+the Autoconf site file and the `ninja` and `meson` wrappers go beside it under
+`/usr/share/kdos/build`. `kdos update` loads them, so that a machine computes the binhost's
+build-configuration hash and builds a port the way the binhost did (see `chroot.env` in
+[Filesystem and IPC](../06-reference/filesystem-and-ipc.md)). Stripping the facets with
+`kpkg facets --strip` removes every package's development and documentation files from the stage,
+and `FACETS=run` in `/etc/kpkg.conf` makes later installs leave them out too.
 
 The ISO carries no boxed applications, and of the natively built ones only those the base holds;
 every other package is in the binhost. `100_packs.sh` always creates `/var/lib/kdos/packs/staging` (mode
@@ -910,8 +941,10 @@ exit status 1, and reads no package database, so it answers on a checkout with n
 ### The codec
 
 The default, zstd at level 19 in 1 MiB blocks, is chosen by one rule: the smallest ISO whose boot to
-Plasma stays within 10% of the fastest codec's.
-Measured on the base's package files (1,004 packages, 9.54 GB, hard links once), with
+Plasma stays within 10% of the fastest codec's. The figures below are what the choice rests on, and
+how to judge another codec if the base changes size.
+
+Measured on the package files of a base of 1,004 packages (9.54 GB, hard links counted once), with
 squashfs-tools 4.7.5 on 16 threads; *read* is `unsquashfs -p 1 -pf /dev/null`, every block
 decompressed on one core from the page cache, the proxy for the kernel's reads at boot:
 
@@ -934,29 +967,33 @@ facets take (`usr/include`, `*.a`, CMake and pkg-config files, `aclocal`, `doc`,
 | `zstd:19` | 1M | 2,828 MiB | 205 s | 7.3 s |
 | `xz-bcj` | 1M | 2,646 MiB | 425 s | 52.0 s |
 
-zstd:22 buys nothing over 19, because a 1 MiB block caps zstd's window. xz-bcj is 6% smaller than
-zstd:19 and reads seven times slower; reading the whole image costs one core 53 s more, against
-1.5 s more for zstd:19 over zstd:15, so zstd:19 is within the 10% on any boot, and xz-bcj can
-be within it only on a boot that reads little of the image, which only a boot timed under QEMU
-shows; none has been timed, so the default stays zstd:19. The write times are of a shared machine and
-vary by a fifth. The headers and static libraries compress far better than what stays: the
-facet cut takes 1.86 GB of files and 278 MiB of `system.sfs`.
+What the tables show:
 
-Those tables are of a base of 1,004 packages. A base of 853 packages with the run-time facets
-alone (the rules above and gcc's `facet_dev` line), 4.51 GB of files, measured the same way:
+- zstd:22 buys nothing over 19, because a 1 MiB block caps zstd's window.
+- xz-bcj is 6% smaller than zstd:19 and reads seven times slower. Reading the whole image costs one
+  core 53 s more, against 1.5 s more for zstd:19 over zstd:15, so zstd:19 is within the 10% on any
+  boot. xz-bcj can be within it only on a boot that reads little of the image, which only a boot
+  timed under QEMU can show; no such boot has been timed, so the default is zstd:19.
+- The write times are of a shared machine and vary by a fifth.
+- The headers and static libraries compress far better than what stays: the facet cut takes
+  1.86 GB of files and only 278 MiB of `system.sfs`.
+
+A base of 853 packages with the run-time facets alone (the rules above and gcc's `facet_dev`
+line), 4.51 GB of files, measured the same way:
 
 | Codec | Block | `system.sfs` | Write | Read (one core) |
 |---|---|---|---|---|
 | `zstd:19` | 1M | 1,781 MiB | 99 s | 4.2 s |
 | `xz-bcj` | 1M | 1,680 MiB | 212 s | 29.1 s |
 
-Both base sets are larger than the one the v0.2 image was built from: its `system.sfs` is
-1,517 MiB at zstd:19 and its ISO 1,573 MiB, 327 MiB under the 1,900 MiB gate, so the kernel,
-the initramfs, the boot loader and the `/ports` append beside `system.sfs` take about 56 MiB.
-The base with Orca, BRLTTY, plocate, ISO Image Writer, Adwaita and noto-fonts-extra (Indic and
-Southeast Asian scripts, 13 MB unpacked) added measures about 1,700 MiB (1,699 MiB measured) of
-ISO, about 200 MiB under the gate. A build that lands over the gate either cuts the base further,
-which the ledger guides, or sets `KDOS_ISO_COMP=xz-bcj`, about 6% smaller.
+The bases measured above are not the one `ports/base` names now, so the tables
+compare the codecs and do not predict the shipped image. Built from `ports/base` with the run-time
+facets alone, the image holds 906 packages and 4,360 MiB of files (the total `build/image-ledger`
+gives), and at zstd:19 its `system.sfs` is 1,641 MiB, the appended `/ports` recipe tree included.
+The ISO is 1,698 MiB, about 200 MiB under the 1,900 MiB gate; the kernel, the initramfs and the
+boot loader take the other 57 MiB. A build that lands
+over the gate either cuts the base further, which the ledger guides, or sets
+`KDOS_ISO_COMP=xz-bcj`, about 6% smaller.
 
 ## Databases stamped into the image
 
@@ -1392,7 +1429,7 @@ and `src/art`, found by the same walker `kpkg` resolves names with, plus every n
 list. That last source is what puts the `src/desktop` and `src/daemons` recipes on it, since each is
 named in `50_desktop`'s list, and it keeps a listed name that has no recipe visible. A name is
 listed once, and a list entry records its phase beside it. The list holds up to 4096 names; this
-repository gives it about 2,100. A tree the walker refuses, because a name is filed twice or a recipe sits
+repository gives it about 2,450. A tree the walker refuses, because a name is filed twice or a recipe sits
 below its shelf, leaves the list empty and says why on the status line.
 
 ## kdosbuild

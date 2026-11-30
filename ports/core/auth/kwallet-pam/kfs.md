@@ -7,8 +7,9 @@ which an XDG autostart entry runs once the session's environment exists.
 
 ## Flags
 
-- `-D KF_SKIP_PO_PROCESSING=ON` — The project ships no interface translations, so this changes
-  nothing today; every KDE recipe passes it, so a catalogue added upstream is skipped as well (see
+- `-D KF_SKIP_PO_PROCESSING=ON` — The source tarball carries no interface translations, so the
+  switch changes nothing in this version; every KDE recipe passes it, so a catalogue added upstream
+  is skipped as well (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
 
 ## Notes

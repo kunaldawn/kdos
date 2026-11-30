@@ -23,9 +23,9 @@ convergent set.
   [kfilemetadata](#port-kfilemetadata) and [kio](#port-kio) are what the port's metadata extractor
   and thumbnailer plugins for travel documents are built against; each is dropped without it.
 - `-D CMAKE_DISABLE_FIND_PACKAGE_QMapLibre=ON` — Never look for QMapLibre, the vector-map
-  renderer behind the trip map view. Its library, maplibre-native-qt, is not a port, and it is on
-  the list of optional dependencies the KDE port defers, each pinned off so that porting it later
-  changes this build on purpose rather than by being installed.
+  renderer behind the trip map view. Its library, maplibre-native-qt, is not a port. Pinning the
+  search off means a copy that appears in the build root later cannot change this build; adding
+  the map view is a change to this recipe.
 - `-D KF_SKIP_PO_PROCESSING=ON` — Skips building the interface translations, which the
   package-wide English-only rule would remove anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
@@ -41,7 +41,7 @@ machine. LibIcal and the Selenium AT-SPI driver, which the configure also looks 
 only on Android and in the GUI tests, so neither changes this build.
 
 The screen-brightness control talks to PowerDevil's `org.kde.Solid.PowerManagement`, which the
-Plasma session provides; a Gear port names no session port in `depends`. Sending a ticket to a
+Plasma session provides, so it is not in `depends`. Sending a ticket to a
 phone goes through KDE Connect's D-Bus service when it is running.
 
 The desktop entry claims PDF, HTML, JSON, calendar and `geo:` links among its types, as upstream

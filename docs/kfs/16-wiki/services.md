@@ -59,10 +59,15 @@ Every supervised script sources this file. Three of its functions are thin wrapp
 <!-- kfs:include fs/etc/init.d/service_helper lines=48-58 pin=e25ef977dc8e -->
 
 The fourth, `wait_bus_name NAME`, returns once `NAME` has an owner on the system bus, or after ten
-seconds with `[WARN] NAME is not on the system bus after 10 seconds` and status 1. `40_dbus.sh`
-waits for `org.freedesktop.DBus`, `41_polkitd.sh` for `org.freedesktop.PolicyKit1` and
-`42_modemmanager.sh` for `org.freedesktop.ModemManager1`, so each daemon answers on the bus before
-the scripts after it start. A daemon `ksvc` supervises has no D-Bus activation file, so the bus
+seconds with `[WARN] NAME is not on the system bus after 10 seconds` and status 1. These scripts
+call it after `supervise`: `40_dbus.sh` waits for
+`org.freedesktop.DBus`, `40_elogind.sh` for `org.freedesktop.login1`, `41_polkitd.sh` for
+`org.freedesktop.PolicyKit1`, `42_modemmanager.sh` for `org.freedesktop.ModemManager1`, and
+`43_settingsd.sh`, `44_accounts.sh`, `46_sysupdated.sh`, `55_powerd.sh` and `56_tlppd.sh` for
+theirs. So each of those daemons answers on the bus before the scripts after it start.
+`42_networkmanager.sh`, `45_avahi.sh`, `48_iio-sensor-proxy.sh` and `60_bluetooth.sh` do not
+wait, so a script after them can start before NetworkManager, avahi, iio-sensor-proxy or
+bluetoothd has its name on the bus. A daemon `ksvc` supervises has no D-Bus activation file, so the bus
 never starts a second copy of it, and a call to its name while it is stopped is refused with
 `ServiceUnknown`; see
 [How polkit and ModemManager are started](../../kdos/03-architecture/security-model.md#how-polkit-and-modemmanager-are-started).
@@ -93,8 +98,7 @@ and supervises `dhcpcd`.
    Each row is one line: the service name, `[ENABLED]` or `[DISABLED]`, and the first line the
    script's own `status` printed, cut to the terminal's width. A script that prints more —
    `utmps` a line for each of `utmpd` and `wtmpd`, `timers` one per job, `tlp` its whole status
-   report — gets ` (+N more: service status <name>)` after that line, and `service status <name>`
-   shows the rest. A script whose `status` prints nothing shows `—`: `modules` and `userdirs`
+   report — gets ` (+N more)` after that line, and `service status <name>` shows the rest. A script whose `status` prints nothing shows `—`: `modules` and `userdirs`
    always, and `lvm` on a machine with no logical volumes.
 
 2. Ask about one service:

@@ -19,7 +19,7 @@ through the static wxWidgets it builds for itself; and GnuCash. The same source 
 - `-DENABLE_WEBDRIVER=ON` — build and install `WebKitWebDriver`. It has one installed path for
   both APIs, so only this port builds it; [webkitgtk6](#port-webkitgtk6) turns it off.
 - `-DENABLE_JOURNALD_LOG=OFF` — no logging to journald, which needs libsystemd or libelogind;
-  there is no systemd (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
+  there is no systemd (see [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd-init-units-or-service-manager)).
 - `-DENABLE_GAMEPAD=OFF` — with `-DENABLE_SPEECH_SYNTHESIS=OFF`: no Gamepad API, which needs
   libmanette, and no speech synthesis, which needs Flite or Spiel. None of the three is a port,
   and both features are on by upstream's default, with configure stopping when the library is

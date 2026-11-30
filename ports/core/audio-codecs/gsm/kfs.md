@@ -2,8 +2,8 @@
 
 `libgsm` is the TU Berlin implementation of the [GSM 06.10]{.idx} full-rate speech codec, with
 `toast`, the command that compresses a sound file with it (`untoast` and `tcat` are the same
-program under other names). In KDOS, `sox` reads and writes GSM audio through it, finding the
-header at `<gsm/gsm.h>`, and `gnuradio` links it for its vocoder blocks.
+program under other names). In KDOS, [sox](#port-sox) reads and writes GSM audio through it, finding
+the header at `<gsm/gsm.h>`, and [gnuradio](#port-gnuradio) links it for its vocoder blocks.
 
 ## Flags
 

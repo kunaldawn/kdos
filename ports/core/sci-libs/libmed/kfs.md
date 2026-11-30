@@ -2,13 +2,18 @@
 
 MED-file is the library for the MED format, the mesh and field file format of the Salome
 platform, stored inside HDF5 files. [freecad](#port-freecad) reads and writes FEM meshes through
-it, and [gmsh](#port-gmsh) imports and exports `.med` meshes. The package holds the libraries
-`libmedC`, `libmed`, `libmedfwrap` and `libmedimport`, and the tools: `mdump2`, `mdump3` and
-`mdump4`, which print the meshes and fields of a file, with `mdump` a link to `mdump4`;
-`xmdump2`, `xmdump3` and `xmdump4`, Tk front ends to them, with `xmdump` a link to `xmdump4`;
-`medconforme`, which reports whether the library can read a file's HDF5 format and MED version;
-and `medimport`, which converts a file written by an older MED version. The `xmdump` scripts run
-under `wish`, from [tk](#port-tk), which this port does not depend on.
+it, and [gmsh](#port-gmsh) imports and exports `.med` meshes.
+
+The package holds the libraries `libmedC`, `libmed`, `libmedfwrap` and `libmedimport`, and these
+tools:
+
+- `mdump2`, `mdump3` and `mdump4` print the meshes and fields of a file; `mdump` is a link to
+  `mdump4`.
+- `xmdump2`, `xmdump3` and `xmdump4` are Tk front ends to them; `xmdump` is a link to `xmdump4`.
+  They run under `wish`, from [tk](#port-tk), which this port does not depend on.
+- `medconforme` reports whether the library can read a file's HDF5 format and MED version.
+- `medimport` converts a file written by an older MED version.
+
 The source is the GitHub repository `chennes/med`, which carries MED-file's sources with both its
 autotools and its CMake build; the recipe uses CMake.
 

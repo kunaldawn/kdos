@@ -1,12 +1,12 @@
 # Canonical build shapes
 
 Almost every `build.sh` in the tree is one of a handful of shapes, one per build system, changed
-only where the project needs it. This appendix sets each shape out as the tree's own reference
-gives it, from autotools to a port that only copies files, says what a recipe of that shape can
-count on kpkg and the phase environment to have done before its first line runs, and links to the
-section of [Writing ports](../../kdos/05-developer/writing-ports.md#canonical-build-shapes) that
-explains each shape in full. The switches the shapes use are explained one by one in the
-[flag glossary](flag-glossary.md).
+only where the project needs it. This appendix is for anyone reading a recipe or writing a new
+one: it shows each shape, from autotools to a port that only copies files, and says what kpkg and
+the phase environment have already done before a recipe's first line runs. Each section links to
+the part of [Writing ports](../../kdos/05-developer/writing-ports.md#canonical-build-shapes) that
+explains the shape in full, and the [flag glossary](flag-glossary.md) explains the switches one
+by one.
 
 ## What every shape can count on
 
@@ -52,12 +52,20 @@ flags extends them, `export CFLAGS="$CFLAGS -Wno-error"`, and never assigns them
 would drop the hardening and the reproducibility flags at once; see
 [The release flags](../../kdos/05-developer/writing-ports.md#the-release-flags).
 
-After the script returns, kpkg tidies the staging tree the same way for every shape: it deletes
-libtool's `.la` files and the shared index files it rebuilds at install (the info `dir`, the MIME
-cache and each font directory's `fonts.dir`), copies the top-level licence files, removes the HTML
-and PDF manuals under `/usr/share/doc` and every non-English catalogue, takes the symbol table out
-of any program or library over 32 MiB, compiles Python bytecode,
-runs the package lint and rolls the package. No shape does any of that itself. The steps are listed in
+After the script returns, kpkg tidies the staging tree the same way for every shape, so no recipe
+does any of this itself:
+
+1. It deletes libtool's `.la` files, and the shared index files that kpkgadd rebuilds when a
+   package is installed: the info `dir`, the desktop entries' `mimeinfo.cache` and each font
+   directory's `fonts.dir`.
+2. It copies the source's top-level licence files into `/usr/share/licenses/<name>/`.
+3. It removes the HTML and PDF manuals under `/usr/share/doc`, and every message catalogue,
+   handbook and manual page in a language other than English.
+4. It takes the symbol table out of any program or library over 32 MiB.
+5. It compiles the Python bytecode.
+6. It runs the package lint, and rolls the package.
+
+The steps are explained in
 [What kpkg does around build.sh](../../kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh).
 
 ## autotools
@@ -65,7 +73,7 @@ runs the package lint and rolls the package. No shape does any of that itself. T
 A `configure` script, then make. [pv](#port-pv) and [acl](#port-acl) are built with this shape,
 each with its own switches in place of some of these:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=819-821 pin=1455cb9a0681 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=846-848 pin=1455cb9a0681 lang=bash -->
 
 configure takes the exported flags by itself. In the chroot phases it also reads the site file
 `script/env/config.site`, which `CONFIG_SITE` names, and which places `sysconfdir`,
@@ -77,7 +85,7 @@ read the site file. See [autotools](../../kdos/05-developer/writing-ports.md#aut
 
 meson configures into a build directory and ninja builds it:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=841-844 pin=f119190e4a66 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=868-871 pin=f119190e4a66 lang=bash -->
 
 Three things in it are deliberate. `--libdir=lib`, because meson picks its default library
 directory from the machine it runs on: `lib64` wherever `/usr/lib64` is a real directory, and the
@@ -97,7 +105,7 @@ no wrap mode, so a missing subproject fails by name instead of being fetched, an
 
 The reference shape uses make as CMake's generator:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=905-910 pin=d390ab3f3189 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=932-937 pin=d390ab3f3189 lang=bash -->
 
 The tree's commonest form uses Ninja instead, with CMake's own build and install commands. The KDE
 Frameworks are built this way, here [karchive](#port-karchive):
@@ -117,7 +125,7 @@ picks `lib64` by itself, apart from the tree's `GNUInstallDirs` default. See
 
 A Rust program builds from its vendor bundle, with no network:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=940-946 pin=56bff5f813e7 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=967-973 pin=56bff5f813e7 lang=bash -->
 
 The bundle, `<name>-vendor-<version>.tar.xz`, holds every crate the program needs and the cargo
 configuration that points cargo at them; [Sources and the archive](../01-preparing/sources.md#vendor-bundles)
@@ -131,7 +139,7 @@ into `$PKG` by hand, since `cargo build` installs nothing. See
 
 A Go program builds from its module vendor tree, also offline:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=998-1001 pin=945a281da9a7 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1025-1028 pin=945a281da9a7 lang=bash -->
 
 `-ldflags "-s -w"` is required, because the Go linker otherwise writes DWARF and a symbol table that
 kpkg does not strip; `testing/preflight.sh` fails a `go build` without both. `-trimpath`,
@@ -164,7 +172,7 @@ without uninstalling the copy the build root holds. kpkg compiles the bytecode a
 
 A Qt project that ships a `.pro` file:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1053-1056 pin=3c09c3145853 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1080-1083 pin=3c09c3145853 lang=bash -->
 
 qmake reads no flags from the environment, so the three `QMAKE_*_RELEASE` variables hand it the
 exported ones, and `CONFIG+=release` keeps a debug build out. The install goes to `INSTALL_ROOT`,
@@ -189,7 +197,7 @@ See [Python, Perl, Haskell, Node and OCaml modules](../../kdos/05-developer/writ
 
 A project with only a makefile:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1134-1136 pin=88831e0ba377 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1161-1163 pin=88831e0ba377 lang=bash -->
 
 The flags are exported, not passed as make arguments. A variable on the make command line overrides
 the makefile's own assignment of it, so passing `CFLAGS=...` there would discard whatever the

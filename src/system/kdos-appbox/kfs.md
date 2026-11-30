@@ -4,18 +4,31 @@
 tree does not compile, each in a rootless [podman](#port-podman) container of its own. It builds
 them from the catalogue it ships, creates and enters their boxes, writes the launchers that make
 them appear in the Start menu as if they were native, and opens files and links in whatever
-handles them, boxed or native. One binary dispatches on the name it was started under: `kdos-appbox`
-installs and launches applications, `kdos-box` manages boxes, `xdg-open` opens files and links,
-and any other name is a shim, a link named after an application that runs it in its box. The
-`kdos app` subcommands run it, every generated launcher calls it, and the session's warm-up calls
-it at login. Under KWin it is also what confines a box: each box sees a private runtime directory
-of its own as `/run/user/<uid>`, holding the tagged Wayland socket
-[kdos-boxsock](#port-kdos-boxsock) serves, a bus filtered by
-[xdg-dbus-proxy](#port-xdg-dbus-proxy) and the audio sockets, and never the session's Wayland
-socket (KWin's `wayland-1`) or `bus`. It writes each boxed launcher under the id KWin gives the box's windows, one KWin window
-rule per box that tints its title bar in the box's accent, a Dolphin service menu that opens a file
-in a throwaway box, and the record that brings a session's boxes back at the next login. Everything
-it does is described in [kdos-appbox](../../../docs/kdos/04-programs/kdos-appbox.md).
+handles them, boxed or native.
+
+One binary dispatches on the name it was started under:
+
+| Name | What it does |
+|---|---|
+| `kdos-appbox` | Installs and launches applications |
+| `kdos-box` | Manages boxes |
+| `xdg-open` | Opens files and links |
+| any other name | A shim: a link named after an application, which runs it in its box |
+
+The `kdos app` subcommands run it, every generated launcher calls it, and the session's warm-up
+calls it at login.
+
+Under KWin it is also what confines a box. Each box sees a private runtime directory of its own as
+`/run/user/<uid>`, holding the tagged Wayland socket [kdos-boxsock](#port-kdos-boxsock) serves, a
+bus filtered by [xdg-dbus-proxy](#port-xdg-dbus-proxy) and the audio sockets, and never the
+session's Wayland socket (KWin's `wayland-1`) or `bus`. It also writes
+
+- each boxed launcher, under the id KWin gives the box's windows;
+- one KWin window rule per box, which tints its title bar in the box's accent;
+- a Dolphin service menu that opens a file in a throwaway box;
+- the record that brings a session's boxes back at the next login.
+
+Everything it does is described in [kdos-appbox](../../../docs/kdos/04-programs/kdos-appbox.md).
 
 The port has no upstream source. `build.sh` compiles the program's own files in this directory
 together with the sources of four KDOS libraries, `libkbase`, `libktui`, `libkcolor` and

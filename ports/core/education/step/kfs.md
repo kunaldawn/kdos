@@ -36,5 +36,8 @@ which still installs its CMake package under that name.
 Upstream installs its own MIME package, `org.kde.step.xml`, which defines `application/x-step`
 for the entry's `MimeType=`; `kpkg` rebuilds the MIME database on install, and
 [shared-mime-info](#port-shared-mime-info) is in `depends` because the configure requires it.
-More examples come through [knewstuff](#port-knewstuff). `KAboutData` gives the window the app_id
-`org.kde.step`, the name of upstream's entry.
+The *Download New Experiments* action is [knewstuff](#port-knewstuff)'s, which hides itself on
+KDOS, where KNewStuff is switched off (`[KDE Action Restrictions][$i] ghns=false` in
+`/usr/share/kdos/xdg/kdeglobals`); the examples the package installs are the ones Step offers.
+
+`KAboutData` gives the window the app_id `org.kde.step`, the name of upstream's entry.

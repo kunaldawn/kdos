@@ -1,11 +1,14 @@
 # Microcode and firmware
 
-This page covers the binary files the hardware needs from the operating system: CPU
-[microcode]{.idx}, the [firmware]{.idx} blobs drivers load, the Intel [audio]{.idx} DSP firmware, the wireless
-regulatory database, and firmware updates for the devices themselves through [`fwupd`]{.idx}. It says
-which port provides each, where each lands, how to check that the machine is using it, and what to
-do when a device comes up without it. Why microcode is carried the way it is, and what the early
-loader requires, is explained in [Microcode](../../kdos/03-architecture/boot-and-init.md#microcode);
+Much hardware will not work properly until the operating system hands it a binary file supplied by
+its maker. This page is for anyone whose Wi-Fi, sound or graphics card comes up without one, or who
+wants to check that their processor is running current microcode. It covers CPU
+[microcode]{.idx} (the processor's own correction patches, loaded at every boot), the
+[firmware]{.idx} files drivers load, the Intel [audio]{.idx} DSP (digital signal processor)
+firmware, the wireless regulatory database, and firmware updates for the devices themselves through
+[`fwupd`]{.idx}. It says which port provides each, where each lands, how to check that the machine
+is using it, and what to do when a device comes up without it. Why microcode is carried the way
+it is, and what the early loader requires, is explained in [Microcode](../../kdos/03-architecture/boot-and-init.md#microcode);
 the firmware choices are in [Hardware](../../kdos/02-user-guide/administration.md#hardware).
 
 ## Installation
@@ -181,7 +184,8 @@ update has been staged and booted
   loaded. `kdos doctor` is the check.
 - The image build stops when a vendor's microcode is installed and yields nothing, and prints
   `Microcode: no …` and carries on when a vendor's source is absent altogether. Read those lines
-  in the initramfs step's log, `build/logs/70_image/<N>_initramfs.sh.log`, when a doctor warning
+  in the initramfs step's log on the build machine, `build/logs/70_image/<N>_initramfs.sh.log`,
+  when a doctor warning
   appears; a build that carried both prints `Microcode: Intel bundle carried` and
   `Microcode: AMD containers carried`.
 - On a machine without the hardware, as in a virtual machine, `kdos doctor` still checks that the

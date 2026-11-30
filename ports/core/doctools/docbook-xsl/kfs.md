@@ -49,8 +49,8 @@ so a stylesheet address the catalogue does not map is a failed build, not a slow
 leaves out `extensions/` and `tools/`, which hold prebuilt Java jars for Saxon, Xalan and the
 webhelp indexer; `docsrc/`, the sources of the stylesheets' reference documentation; and
 everything under `webhelp/` but `webhelp/xsl`. It then deletes `epub/bin/`, whose `dbtoepub` is a Ruby script:
-the base image carries no Ruby, and its gate fails a kept package with a program nothing on
-the image can run.
+the base image carries no Ruby, and the image build's checks (`script/phases/70_image/087_gates.sh`)
+refuse a package on the image that carries a program whose interpreter the image does not have.
 `xsltproc` reads none of what is left out. A stylesheet directory a new release adds is not
 installed until it is added to the list.
 

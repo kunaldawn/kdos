@@ -1,8 +1,9 @@
 ## About
 
 Maddy is a mail server in one Go program: SMTP for receiving and sending, message submission, and
-IMAP for reading, with its own account database and mail storage. It replaces the usual set of an
-MTA, an MDA and an IMAP server for a small installation, such as a LAN with no mail provider. The
+IMAP for reading, with its own account database and mail storage. For a small installation, such
+as a LAN with no mail provider, it replaces the usual set of a mail transfer agent (the SMTP
+server), a mail delivery agent (which files each message into a mailbox) and an IMAP server. The
 package adds a service script, `78_maddy`, which runs it under the supervisor as the `maddy`
 account; other machines reach it once the firewall's `mail` name is on (see
 [Opening a service](../../../../docs/kdos/02-user-guide/administration.md#opening-a-service)).

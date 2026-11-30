@@ -105,9 +105,10 @@ every string for translation so that a translated release is a build flag rather
 
 The compositor is KWin, Plasma's own, built from its release tarball with the options KDOS needs
 and a small number of carried patches. KDOS does not fork it. KWin's behaviour is set through its
-configuration (defaults for `kwinrc`, `kwinrulesrc` and `kglobalshortcutsrc` in
-`/usr/share/kdos/xdg`), through KWin scripts and effects, and through window rules; what none of
-those reaches is a `.patch` with a `Subject:` line, to be offered upstream.
+configuration (defaults for `kwinrc` and `kglobalshortcutsrc` in `/usr/share/kdos/xdg`), through
+KWin scripts and effects, and through window rules, which `kdos-appbox` writes into each user's
+`kwinrulesrc` for the boxes it creates. What none of those reaches is a `.patch` with a `Subject:`
+line, written to be offered upstream.
 
 A fork of the compositor was the alternative, and it would let KDOS change anything. It was not
 taken because a fork stops receiving upstream's fixes, and a compositor's fixes are security and
@@ -129,8 +130,9 @@ Two needs show where the line falls:
   desktop-shell interfaces and lets a box's profile grant one back by name.
 
 The cost is a rebase of every patch at every Plasma release, and a set of KDOS plugins tied to
-KWin's internal interfaces that are rebuilt with it. Each patch is to be offered upstream, its merge request named in the KWin
-port's notes once opened, and a patch upstream accepts is dropped at the release that carries it.
+KWin's internal interfaces that are rebuilt with it. Each patch is meant for upstream: the KWin
+port's notes name its merge request when there is one, and a patch upstream accepts is dropped at
+the release that carries it.
 
 ## SDDM with a Wayland greeter
 
@@ -172,11 +174,15 @@ instead: a package that has to differ from Breeze starts from the installed Bree
 time and carries a patch with a `Subject:` line, so upstream drift is a build that fails.
 
 Phosphor mode is an extra layer on KDOS Modern, off until somebody turns it on: a CRT pass over the
-whole screen in the current accent, CRT motion for windows, the login, the lock screen and the
-logout, and the retro accents. It is opt-in for three reasons. Its scanlines cost contrast; it
-cannot run on software rendering, so a first boot in a virtual machine would look different from the
-same image on hardware; and while it runs, the screen gives up direct scanout and the hardware
-cursor plane. It is offered once, on the welcome tour, behind one switch.
+whole screen in the current accent, and CRT motion for windows, the login, the lock screen and the
+logout. Turning it on also moves `bone` and `paper`, the two accents that do not read as a CRT, to
+`phosphor`, and turning it off puts the previous accent back. It is opt-in for three reasons. Its
+Retro preset's scanlines cost contrast; it cannot run on software rendering, so a first boot in a
+virtual machine would look different from the same image on hardware; and while it runs, the screen
+gives up the hardware cursor plane, and direct scanout everywhere but a fullscreen window. It is
+one switch on the Welcome tour's look page, one command (`kdos phosphor on`), and one entry on
+System Settings' Desktop Effects page; the
+[design language](../03-architecture/design-language.md#phosphor-mode) has the details.
 
 ## Floating windows with smart snap, tiling on request
 
@@ -198,7 +204,7 @@ their dependency closure, which `script/lib/imageset.py` computes over each reci
 line without following it into a compiler `ports/buildonly` lists. That is the Plasma session, the
 core KDE applications, Firefox ESR, networking, printing and scanning, the box stack and every
 program of KDOS's own, with no compiler (the toolchain is the `build-tools` group, installed
-prebuilt before a build on the machine), about 900 of the about 2,440 packages a
+prebuilt before a build on the machine), about 900 of the about 2,450 packages a
 build makes. The build compiles every port all the same, and the release publishes every package
 it made on its signed [binhost](../06-reference/glossary.md#binhost), so the rest of the native
 ports (KDE Gear but five modules that cannot run here, LibreOffice, GIMP, Blender, Wine and the other applications
@@ -533,7 +539,7 @@ storage, on their own, before any older version the history names, and a single 
 month's bandwidth. Past the allowance LFS reads are blocked outright, not slowed, so a repository
 that depends on LFS stops checking out. Release assets carry no total-size or bandwidth limit and
 allow 2 GiB per asset, and the files near or over that are stored in parts. Plain git objects are
-not possible at all, since sixty-one of the files exceed the push limit.
+not possible at all, since sixty-two of the files exceed the push limit.
 
 ## `-march` measured per machine, not chosen for a population
 
@@ -815,7 +821,7 @@ split puts a restore point after `30_foundation`, about the first hour of native
 of the compilers that take most of the hours before `40_lang`, and another after each layer of the
 userland.
 
-`41_system`, 1,014 ports, is one phase because the graph does not support a finer cut. Any split
+`41_system`, 1,047 ports, is one phase because the graph does not support a finer cut. Any split
 of it by subject pushes a hundred or more ports past their subject's phase, because a system
 library filed on a hardware shelf sits under `openssh`, `gnutls` and `cups`; a split by dependency
 depth is valid but puts `zsh` beside `libpng`. Its `packages.d/` gives it its grouping instead.

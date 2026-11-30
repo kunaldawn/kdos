@@ -1,42 +1,59 @@
 ## About
-`kdos-doc` puts the KDOS book on the machine. Its `build.sh` is one call to `mkbook.py`, which
-renders every page of `docs/kdos` to HTML under `/usr/share/doc/kdos` with
-[lowdown](#port-lowdown), with `kdos.css` from the port directory in a `<style>` element of every
-page; writes `kdos(7)`, which
-says where the book is and lists its chapters; and writes a manual page for every `kdos-*` command
-in the book's command index, and for each command of ours named without the prefix that `OURS` in
-`mkbook.py` lists (`kpkg` and its four other names, `ksvc`, `service`, `kinstall`,
-`xdg-terminal-exec`), whose DESCRIPTION is the section of the book that command's row links
-to. So `man kdos-appbox` and the book say the same thing, in the same words. How a reader finds
-them is in
+
+`kdos-doc` puts the KDOS book on the machine, so it can be read with no network: as HTML in the
+browser or the Help Center, as `man` pages, and through the `kdos-doc` command.
+
+Its `build.sh` renders the book with one call to `mkbook.py`, which
+
+- renders every page of `docs/kdos` to HTML under `/usr/share/doc/kdos` with
+  [lowdown](#port-lowdown), with `kdos.css` from the port directory in a `<style>` element of every
+  page;
+- writes `kdos(7)`, which says where the book is and lists its chapters;
+- writes a manual page for every `kdos-*` command in the book's command index, and for each command
+  of ours named without the prefix that `OURS` in `mkbook.py` lists (`kpkg` and its four other
+  names, `ksvc`, `service`, `kinstall`, `xdg-terminal-exec`). Each page's DESCRIPTION is the
+  section of the book that command's row links to, so `man kdos-appbox` and the book say the same
+  thing, in the same words.
+
+How a reader finds them is in
 [Manual pages and the book](../../../docs/kdos/04-programs/kdos-command.md#manual-pages-and-the-book).
+The rest of `build.sh` compiles `kdos-doc` and installs the entries described below.
 
-`/usr/bin/kdos-doc`, built from `kdos-doc.c` beside the recipe, opens the book at a page:
-`kdos-doc 04-programs/kdos-command#kdos-theme` hands KHelpCenter that page's file URL in a graphical
-session, or the desktop's browser through `xdg-open` where there is no Help Center; on a text
-console it opens the page in [lynx](#port-lynx), or `w3m` where lynx is absent, at the anchor's
-heading; and it prints the file's path when its output is not a terminal or no text browser is
-installed, so a pipe or a script gets the path. The page name is checked against letters, digits
-and `._-/`, with no `..`, before it is used, so it can only name a page under
-`/usr/share/doc/kdos`, and it reaches the viewer as one argument through `exec`.
+**`kdos-doc`.** `/usr/bin/kdos-doc`, built from `kdos-doc.c` beside the recipe, opens the book at
+a page, for example `kdos-doc 04-programs/kdos-command#kdos-theme`:
 
-The book is read in the browser, and in the Help Center where [khelpcenter](#port-khelpcenter)
-is installed; the installation medium does not carry it, since it pulls in Qt WebEngine. The
-package installs KHelpCenter's entry, `/usr/share/khelpcenter/plugins/kdos.desktop`, whose
-`X-DOC-Weight` of -100 puts the KDOS book first in the Help Center's tree, above KDE's own
-handbooks, which stay under `help:/`; [kdos-kfs](#port-kdos-kfs) installs the second entry,
-`kfs.desktop`, at -99. The book is under `help:/` as well: the package links
-`/usr/share/doc/HTML/en/kdos` to `../../kdos`, and KIO's `help:` worker, which looks a path up
-among the handbooks under `/usr/share/doc/HTML/<language>`, serves `help:/kdos/<page>.html` from
-the book's own files. That is the address a KDOS settings page's Help button opens, from its
-`X-DocPath` (see [Help](../../../docs/kdos/04-programs/kdos-settings.md#help)): in the Help Center
-where it is installed, and otherwise in the default browser at the page's `file:` address under
-the same link, which [kguiaddons](#port-kguiaddons)' `help:` handler finds there. kpkg's manual
-prune names the link as one it keeps. It also installs the menu's Library launcher,
+- in a graphical session it hands KHelpCenter that page's file URL, or the desktop's browser
+  through `xdg-open` where there is no Help Center;
+- on a text console it opens the page in [lynx](#port-lynx), or `w3m` where lynx is absent, at the
+  anchor's heading;
+- when its output is not a terminal or no text browser is installed, it prints the file's path, so
+  a pipe or a script gets the path.
+
+The page name is checked against letters, digits and `._-/`, with no `..`, before it is used, so it
+can only name a page under `/usr/share/doc/kdos`, and it reaches the viewer as one argument through
+`exec`.
+
+**The Help Center and `help:/`.** The book is read in the browser, and in the Help Center where
+[khelpcenter](#port-khelpcenter) is installed; the installation medium does not carry the Help
+Center, since it pulls in Qt WebEngine. The package installs KHelpCenter's entry,
+`/usr/share/khelpcenter/plugins/kdos.desktop`, whose `X-DOC-Weight` of -100 puts the KDOS book
+first in the Help Center's tree, above KDE's own handbooks, which stay under `help:/`;
+[kdos-kfs](#port-kdos-kfs) installs the second entry, `kfs.desktop`, at -99.
+
+The book is under `help:/` as well. The package links `/usr/share/doc/HTML/en/kdos` to
+`../../kdos`, and KIO's `help:` worker, which looks a path up among the handbooks under
+`/usr/share/doc/HTML/<language>`, serves `help:/kdos/<page>.html` from the book's own files. That
+is the address a KDOS settings page's Help button opens, from its `X-DocPath` (see
+[Help](../../../docs/kdos/04-programs/kdos-settings.md#help)): in the Help Center where it is
+installed, and otherwise in the default browser at the page's `file:` address under the same link,
+which [kguiaddons](#port-kguiaddons)' `help:` handler finds there. kpkg's manual prune names the
+link as one it keeps.
+
+**The Library entry.** The package also installs the menu's Library launcher,
 `kdos-library-kdos-book.desktop`, which opens the book in the browser through `xdg-open` and names
-it as an item of `library:/` (see [kio-library](#port-kio-library)); kdos-kfs installs the
-second, `kdos-library-kfs-book.desktop`, beside its own book, so the menu offers KDOS from
-Scratch only where it is.
+it as an item of `library:/` (see [kio-library](#port-kio-library)). kdos-kfs installs the second,
+`kdos-library-kfs-book.desktop`, beside its own book, so the menu offers KDOS from Scratch only
+where it is installed.
 
 `mkbook.py` takes three arguments: the directory that holds `kdos/` and `screenshots/` (the port
 directory itself), the package root, and the repository's `src/`, which it searches for manual

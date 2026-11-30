@@ -2,7 +2,8 @@
 
 `kdosbuild` is the program that runs the build: it finds the phases, turns each into steps, runs the
 steps in order inside the container or the [chroot]{.idx}, logs every one, and archives each phase as a
-[snapshot]{.idx} when asked to. This chapter shows how `make build` compiles and starts it, how it finds
+[snapshot]{.idx} when asked to. Every build you start goes through it, so this is the chapter to
+keep at hand while building. It shows how `make build` compiles and starts it, how it finds
 and runs the phases, and the commands that start a whole build, resume one, or narrow it to a
 single phase, step or port.
 
@@ -30,10 +31,11 @@ compiler, such as one built on your machine against glibc, is replaced rather th
 line starts it with `--script-dir script` and every argument you gave in `BUILD_ARGS`.
 
 Before that, the script sets a trap that runs when it exits, whether the build succeeded or not,
-and gives every entry of `build/` except `build/fs` and the image stage's `build/image-upper`,
-`build/image-work` and `build/image-root` back to the user and group `make build` passed in as
-`HOST_UID` and `HOST_GID`; [The build tree](build-tree.md#fs-the-root-being-built) says why those
-stay root's.
+and gives every entry of `build/` back to the user and group `make build` passed in as `HOST_UID`
+and `HOST_GID`, except `build/fs`, the image stage's `build/image-upper`, `build/image-work` and
+`build/image-root`, and `build/podman`, if one exists;
+[The build tree](build-tree.md#fs-the-root-being-built) says why the root and its layers stay
+root's.
 
 ## Phases
 

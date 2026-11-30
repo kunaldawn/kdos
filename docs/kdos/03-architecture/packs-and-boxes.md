@@ -1,19 +1,26 @@
 # Packs and boxes
 
-This chapter explains how KDOS packages the graphical applications that run in containers rather
-than as native ports: how an application is built from the catalogue, what a **pack** is, how a pack
-is verified, installed and mounted, how a box's root filesystem is composed, and how a **box**,
-whichever route built it, reaches your desktop. It is written for administrators who want to know
-what happens when an application is installed, and for contributors working on `kdos-appbox` (and
-`kdos-box`, the same program under a second name), `kdos-pack`, `kdos-packd`, `kdos-boxinit` or the
-catalogue. If you only want to install and use applications, read
-[Applications](../02-user-guide/applications.md) first; this chapter is the machinery underneath it.
+Many graphical applications on KDOS do not run as native ports. Each runs in a container of its
+own, built from Debian packages or brought in as a signed image file. This chapter explains that
+machinery: how an application is built from the catalogue, what a **pack** is, how a pack is
+verified, installed and mounted, how a box's root filesystem is composed, and how a **box**,
+whichever route built it, reaches your desktop.
+
+It is written for two readers:
+
+- administrators who want to know what happens when an application is installed;
+- contributors working on `kdos-appbox` (and `kdos-box`, the same program under a second name),
+  `kdos-pack`, `kdos-packd`, `kdos-boxinit` or the catalogue.
+
+If you only want to install and use applications, read
+[Applications](../02-user-guide/applications.md) first. This chapter is the machinery underneath it.
 [Principles](../01-philosophy/principles.md#applications-bring-their-own-toolkit) explains
 which applications are native ports instead, and why. Discover is the graphical face of all of it:
 its KDOS backend lists the catalogue, the packs in the store and on the boot medium and the boxes,
 and installs and removes them through the same commands this chapter describes.
 
-Seven terms carry the chapter:
+Seven terms recur throughout the chapter (the [glossary](../06-reference/glossary.md) has them
+too):
 
 | Term | Meaning |
 |---|---|
@@ -82,13 +89,13 @@ counts every line kind in the shipped file:
 | `image` | A base that names its own container image, `image <base> <ref>` | 1 |
 | `snapshot` | Which Debian archive date the packages come from | 1 |
 | `env` | An environment variable a row needs, `env <row> NAME=VALUE` | 7 |
-| `cmd` | A command a row provides that has no graphical launcher, `cmd <row> <name>` | 25 |
+| `cmd` | A command a row provides that has no graphical launcher, `cmd <row> <name>` | 24 |
 | `deb` | An application Debian does not carry, `deb <row> <releases-api-url> <asset-pattern>` | 1 |
 | `about` | Licence, author, homepage and description for Discover, for a row no Debian component describes, `about <row> <licence>\|<author>\|<homepage>\|<description>`; read by Discover alone, in any position | 1 |
 | `needs` | A data row an application is useless without, `needs <app> <data>` | 0 |
 | `graft`, `boxgraft` | Where a data row's contents should appear, `graft <data> <path-in-pack> <destination>` | 2 and 1 |
 | `group` | A curated bundle that Discover, the installer and `kdos app install` offer as one choice | 17 lines, 7 groups |
-| `meta` | Display name, category, size estimate and tagline | 72: one for each `app` and `data` row |
+| `meta` | Display name, category, size estimate and tagline | 80: one for every `base`, `runtime`, `app` and `data` row |
 
 **Rows may stand in any order, with one exception.** The whole file is read before any chain is
 resolved, and a parent is looked up by id wherever it stands. A chain that names a parent the file
@@ -115,11 +122,13 @@ ignored, and a member id missing from the file fails on its own at install time 
 with a missing parent) while the other members still install.
 
 **`meta` is optional.** Its form is `meta <id> <name>|<category>|<bytes>|<tagline>`, separated by
-pipes because a tagline contains spaces. In the shipped file every `app` and `data` row has one,
-which is why `kdos app list --all` prints 71 entries: the 69 applications and the 2 data rows. A
-row without one presents as its own id, category `Other`, no tagline and size 0, so adding software
-is a one-line change. The size is an estimate and every surface labels it as one: what apt resolves
-on the day depends on the snapshot.
+pipes because a tagline contains spaces. In the shipped file every row has one. On an application
+or data row it is what the surfaces display; on a base or runtime row the size is what Discover
+adds to an application's estimate while that layer is not yet built on the machine. `kdos app list
+--all` lists only application and data rows, so it prints 71 entries: the 69 applications and the
+2 data rows. A row without a `meta` line presents as its own id, category `Other`, no tagline and
+size 0, so adding software is a one-line change. The size is an estimate and every surface labels
+it as one: what apt resolves on the day depends on the snapshot.
 
 **`env` rows set variables for every application on a row's stack.** A runtime that installs a Qt
 platform theme declares the variable that selects it (`env rt-qt QT_QPA_PLATFORMTHEME=gtk3`), and
@@ -177,12 +186,19 @@ adds no files. The `RUN`:
    transport;
 2. enables the `i386` architecture when a package name ends in `:i386` (`wine32:i386` in
    `rt-wine`);
-3. for a `deb` row, fetches the newest release asset matching the pattern and hands it to apt with
+3. for a `deb` row, asks the releases URL for the newest release, downloads the first asset whose
+   download URL ends in the pattern, checks that it is a Debian package, and hands it to apt with
    the rest, so its dependencies resolve normally;
 4. runs `apt-get update` and `apt-get install -y --no-install-recommends`, then removes the apt
    lists.
 
 `kdos-appbox install --dry-run` prints the build files instead of running them.
+
+Before building, the install estimates the space the rows still to build will need and refuses to
+start when the filesystem holding podman's images has less free. On a live session that
+filesystem is the memory overlay, and the message says so. Each row's build output goes to
+`~/.cache/kdos-appbox/build-<id>.log`, and when a build fails its last lines are printed with the
+log's path; with `-v` the build prints to the terminal as it runs instead.
 
 A data row an application `needs` is installed first. Once the chain is built, the box is created
 with `kdos-box create <id> base=image:kdos/<id>`, and the user's launchers are regenerated (see
@@ -509,8 +525,9 @@ into `system.sfs` and the medium would carry the tree twice. `script/phases/70_i
 it to `/packs/kdos.kpack` on the ISO9660 filesystem, beside `system.sfs`. A booted medium appears at
 `/mnt/iso` (see [The live medium and persistence](boot-and-init.md#the-live-medium-and-persistence)),
 and `kdos-packd` scans `/mnt/iso/packs` for `*.kpack`, so the pack is usable with nothing installed.
-The copy needs the flag as well as the file, and `100_packs.sh` deletes `build/kdos-base/` whenever
-the flag is off, so a pack left by an earlier opt-in build does not reach later images.
+The copy needs the flag as well as the file, and `100_packs.sh` deletes `build/kdos-base/` at the
+start of every run, before it decides whether to make a new one, so a pack left by an earlier
+opt-in build does not reach later images.
 
 ### Building the root-filesystem pack
 
@@ -781,13 +798,18 @@ The engine carries one of two states, and `kdos-appbox` records which in
 
 Each box's title bars are drawn in the colour scheme of its accent, by a KWin window rule
 `kdos-appbox` writes per box; see
-[Window rules KDOS writes](window-model.md#window-rules-kdos-writes). A pack box is meant to run in
-a cgroup scope named the way an application's scope is named elsewhere, `app-kdos-<box>-<n>.scope`
-under the login session's delegated subtree, which is the shape System Monitor and the desktop
-portal read an application id out of. elogind leaves the session's own `cgroup.procs` root's, so no
-unprivileged process can move into that subtree, and the box is created under podman's own default
-instead, where the profile's `memory`, `cpus` and `pids` are enforced by nothing and
-`kdos-box profile` says so.
+[Window rules KDOS writes](window-model.md#window-rules-kdos-writes).
+
+A pack box runs in a cgroup scope named the way an application's scope is named elsewhere,
+`app-kdos-<box>-<n>.scope`, under the login session's `delegated` subtree, which elogind creates
+because KDOS sets `DelegateSessionCgroups=yes`. That name is the shape System Monitor and the
+desktop portal read an application id out of, and the subtree is the one place rootless podman can
+apply the profile's `memory`, `cpus` and `pids`. The scope is used only when the user can write
+both the `delegated` directory and the session cgroup's own `cgroup.procs`, because cgroup v2
+refuses to move a process between two cgroups unless the mover can write the `cgroup.procs` of
+their common ancestor. Where it cannot, and for every store box, the box is created under podman's
+own default cgroup instead. There `cpus` and `pids` are enforced by nothing, `memory` is held only
+by `kdos-oomd`'s budget check, and `kdos-box profile` says which limits go unenforced.
 
 ### Throwaway boxes
 
@@ -902,30 +924,30 @@ exported and imported as a pack.
 
 ## What an install carries
 
-The installer (`kinstall`) copies no applications, and says so before it runs: the medium has none
-to copy. What its Applications page chooses is a set of groups, and the installer turns that into
-one of four routes, decided in this order:
+The installer (`kinstall`) installs no boxed applications: the medium carries none to copy, and
+nothing is built during the install. What its Applications page chooses is a set of groups, which
+the installer records for the installed system to build after its first login:
 
 | Route | When | What the install does |
 |---|---|---|
 | Nothing chosen | No group ticked | Makes the pack store's directories and stops |
-| From removable media | A `.ktar` is found one directory below `/mnt`, `/media` or `/run/media` | Runs `kdos-appbox import` on the first one found, which stages each pack through `kdos-packd`. It imports the archive's own `SELECTION`, not the ticked groups. The only route on a machine with no network |
-| Over the network | The machine has a default route | Runs `kdos-appbox install <group>…`: podman and apt, which takes minutes |
-| At first login | Neither of the above | Writes the selection to `/var/lib/kdos/apps-pending` and builds nothing |
+| At first login | Any group ticked | Makes the pack store's directories and writes the chosen group ids to `/var/lib/kdos/apps-pending` on the new system. It builds and imports nothing |
 
-With a pending selection, Discover lists the applications under "Selected during install", and a
-notice says so once for each version of the list and is withdrawn when the list names nothing.
-`kdos app install --pending` builds them from the command line. It tries to delete the file after a
-clean run, but it runs as the user and the file is root's in a root-owned directory, so the file
-stays until root removes it; a partial run loses nothing.
+Nothing is built or imported during the install because `kdos-appbox` works on the running
+system and has no way to target another root. A build or an import run from the installer would
+land in the live session's pack store and container storage and be lost when the live medium is
+shut down. The page shows which route applies before the install starts, so nobody discovers at
+first boot that the applications they ticked are not there yet.
 
-The page shows which route applies before the install starts, because a person must not discover at
-first boot that nothing was installed. Building can take most of an hour, and an installer that did
-that silently would look hung.
+After the first login, a pending selection is offered rather than built behind your back:
 
-An import or a build that fails falls back to *pending* rather than failing the install. The system
-is on the disk and bootable; an archive that would not import is a reason to say so and carry on,
-not to abandon a partitioned disk.
+- Discover lists the applications under "Selected during install".
+- A notice says so once for each version of the list, and is withdrawn when the list names
+  nothing.
+- `kdos app install --pending` builds them from the command line. It tries to remove the file
+  after a clean run and keeps it after a partial one, so a partial run loses nothing. It runs as
+  you, and the file is root's in a root-owned directory, so even after a clean run the file stays
+  until root removes it.
 
 ## Reaching the desktop
 

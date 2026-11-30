@@ -9,5 +9,6 @@ that mix wired and wireless links, such as community meshes. `31_babeld` starts 
   restart it every few seconds. The supervisor already knows the daemon's pid and keeps it in
   `/run/kdos-svc.babeld.pid`.
 - `-S /var/lib/babeld/state` — Where babeld keeps what it needs across a restart, in a directory
-  the package creates. Without the file a started babeld stays passive for three minutes, and its
-  neighbours may ignore it at first.
+  the package creates, in place of upstream's default `/var/lib/babel-state`. When the file is
+  missing, a started babeld runs in passive mode for three minutes, and its neighbours may ignore
+  it at first.

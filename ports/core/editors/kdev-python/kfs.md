@@ -1,7 +1,8 @@
 ## About
 
 kdev-python is KDevelop's Python 3 language plugin: a parser built on CPython's own, a semantic
-model (DUChain) with type inference, highlighting by meaning, code completion, navigation, a pdb
+model (KDevelop's DUChain, its store of every declaration and where it is used) with type
+inference, highlighting by meaning, code completion, navigation, a pdb
 debugger front end, style checking, and documentation files that describe the standard library
 and common modules to the completion.
 
@@ -18,10 +19,11 @@ The parser links `libpython` from [python3](#port-python3) and requires a Python
 and 3.16, exclusive, with its development headers; a bump of python3 past that window stops the
 configure until kdev-python follows.
 
-The plugin requires the KDevPlatform and KDevelop CMake packages of its own major and minor
-version, 6.0, from [kdevelop](#port-kdevelop), and moves to a new release together with it.
-Depending on it makes kdevelop a build dependency of another port, which places kdevelop in
-`43_toolkits` rather than `44_apps`.
+The plugin asks for the KDevPlatform and KDevelop CMake packages, from
+[kdevelop](#port-kdevelop), at its own major and minor version, 6.0. KDevelop promises binary
+compatibility only between patch releases, so kdev-python is built from the same KDE Gear release
+as kdevelop and the two move together. Because a port depends on it, kdevelop is built in
+`43_toolkits`, ahead of `44_apps`, which holds this plugin.
 
 Style checking runs the bundled `codestyle.py`, which imports `pycodestyle`; that module is not a
 port, so the check reports it missing and does nothing.

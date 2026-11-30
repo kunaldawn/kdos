@@ -3,15 +3,25 @@
 <!-- kfs:phase 00_cross -->
 <!-- kfs:order binutils gcc -->
 
-The first phase, `00_cross`, builds a compiler that runs in the build container and produces
-programs for KDOS. It is two scripts: binutils, then a first GCC with only the C and C++ front
-ends. Both install under `build/cross`, beside the root rather than inside it, and nothing they
-install is shipped. kpkg does not exist yet, so neither stage is a port. Each is a plain shell
-script, and the two chapters of this part show its commands as the tree has them and explain every
-switch. This page covers what the toolchain is for, the target name it is built for, and the
-environment both scripts run in.
+This part builds the cross compiler that the bootstrap phase uses to build KDOS's first root,
+including the native compiler that every later port is built with. Read it to understand where
+KDOS's first programs come from, or before running or debugging the first phase.
 
-The whole part takes about 8.8 [SBU]{.idx}: 1 SBU for binutils, by definition, and 7.8 for GCC.
+The first phase, `00_cross`, builds a compiler that runs in the build container and produces
+programs for KDOS. It is two scripts:
+
+1. binutils, the assembler and linker;
+2. a first GCC with only the C and C++ front ends.
+
+Both install under `build/cross`, beside the root being built rather than inside it, and nothing
+they install is shipped. [kpkg](../../kdos/06-reference/glossary.md#kpkg), the KDOS package
+manager, does not exist yet, so neither stage is a [port](../../kdos/06-reference/glossary.md#port)
+(a package recipe). Each is a plain shell script. The two chapters of this part show its commands
+as the tree has them and explain every switch. This page covers what the toolchain is for, the
+target name it is built for, and the environment both scripts run in.
+
+The whole part takes about 8.8 [SBU]{.idx} (standard build units): 1 SBU for binutils, by
+definition, and 7.8 for GCC.
 [Build times and the SBU](../00-front/conventions.md#build-times-and-the-sbu) explains the unit.
 
 ## Why a cross compiler
@@ -23,16 +33,22 @@ against the container's libraries in `/usr/lib`, and configured by scripts that 
 container to decide what the system offers. Copied into KDOS, each would carry those assumptions
 with it.
 
-A [cross toolchain]{.idx} closes that door. It is built for a target that names a system other than the
-one it runs on, and it is given `build/fs` as its system root, so every header it reads and every
-library it links is one this build put there. A configure script told
-`--host=x86_64-kdos-linux-musl` calls the target's prefixed tools, `x86_64-kdos-linux-musl-gcc` and
-the rest. When it is also told a `--build` that names the container, the two differ and it knows it
-is cross-compiling, so it does not run the test programs it compiles, which would run in the
-container and report on the container. Told `--host` alone, it decides by running one such program,
-and because the container runs x86-64 musl programs, it concludes it is not cross-compiling;
-[The shape of a step](../03-bootstrap/intro.md#the-shape-of-a-step) in Part III says which steps
-that is and what it means for them.
+A [cross toolchain]{.idx} prevents that. It is built for a target that names a system other than
+the one it runs on, and it is given `build/fs` as its system root, so every header it reads and
+every library it links is one this build put there.
+
+A configure script told `--host=x86_64-kdos-linux-musl` calls the target's prefixed tools,
+`x86_64-kdos-linux-musl-gcc` and the rest. Whether it also treats the build as a cross build
+depends on what else it is told:
+
+- **Given a `--build` that names the container as well**, the two names differ, so it knows it is
+  cross-compiling. It does not run the test programs it compiles, which would run in the container
+  and report on the container.
+- **Given `--host` alone**, it decides by running one such program. The container runs x86-64 musl
+  programs, so the program runs and the script concludes it is not cross-compiling.
+  [The shape of a step](../03-bootstrap/intro.md#the-shape-of-a-step) in Part III says which steps
+  are built this way and what it means for them.
+
 [How KDOS is built](../../kdos/05-developer/how-kdos-is-built.md#the-cross-toolchain-00_cross)
 tells the same reasoning as part of the whole build.
 
@@ -118,6 +134,11 @@ A step named in a plan runs with `KDOS_REPLAY=1`, which stands its guard down. S
 `01_gcc.sh` run again this way rebuilds the compiler and finishes: its final link is made with
 `ln -sfv`, which replaces the `x86_64-kdos-linux-musl-cc` link the first run left;
 [The limits.h fix-up](gcc.md#the-limitsh-fix-up) shows the lines.
+
+Each script writes its output to a log of its own, `build/logs/00_cross/0000_binutils.sh.log` and
+`build/logs/00_cross/0001_gcc.sh.log`. When a step fails, read the end of its log first;
+[Reading a failure](../../kdos/05-developer/build-troubleshooting.md#reading-a-failure) explains
+what to look for.
 
 ## See also
 

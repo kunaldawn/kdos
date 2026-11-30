@@ -1,19 +1,26 @@
 ## About
 
-kdos-installer-gui is the graphical installer, Install KDOS: a Kirigami window that walks Welcome
-(the time zone), Keyboard, Disk, Encryption, Account, Look, Applications and Summary, then installs
-and says how it ended. It is a front end and nothing more. The machine is described to it by
-[kinstall](#port-kdos-installer)'s dumps (`kinstall --dump probe|look|apps|plan --json`), and the
-install is `pkexec /usr/bin/kinstall --config - --unattended --events json`, with the answers, the
-passwords among them, written to kinstall's standard input and the progress read back as one JSON
-event per line. The summary page is kinstall's own plan for the same answers, so what it shows is
-what runs, and answers kinstall would refuse are refused there. The Disk page's "Partition
-Manager…" opens Partition Manager and probes the disks again when it closes. One window runs per
-session: the program is unique on the session bus as `io.kdos.kdos-installer-gui` through
-KDBusAddons, and a second launch raises the first window. The port is KDOS's own code with no
-upstream source, C++ and QML built with CMake against Kirigami, KI18n, KConfig, KColorScheme,
-KItemModels, KDBusAddons and KIO; every program it starts is an argument vector given to QProcess,
-never a shell.
+kdos-installer-gui is the graphical installer, Install KDOS: a Kirigami window that walks through
+the pages Welcome (the time zone), Keyboard, Disk, Encryption, Account, Look, Applications and
+Summary, then installs and says how it ended.
+
+It is a front end and nothing more:
+
+- The machine is described to it by [kinstall](#port-kdos-installer)'s dumps
+  (`kinstall --dump probe|look|apps|plan --json`).
+- The install is `pkexec /usr/bin/kinstall --config - --unattended --events json`, with the
+  answers, the passwords among them, written to kinstall's standard input and the progress read
+  back as one JSON event per line.
+- The Summary page is kinstall's own plan for the same answers, so what it shows is what runs,
+  and answers kinstall would refuse are refused there.
+
+The Disk page's "Partition Manager…" opens Partition Manager and probes the disks again when it
+closes. One window runs per session: the program is unique on the session bus as
+`io.kdos.kdos-installer-gui` through KDBusAddons, and a second launch raises the first window.
+
+The port is KDOS's own code with no upstream source, C++ and QML built with CMake against
+Kirigami, KI18n, KConfig, KColorScheme, KItemModels, KDBusAddons and KIO; every program it starts
+is an argument vector given to QProcess, never a shell.
 
 ## Flags
 
@@ -43,9 +50,10 @@ therefore offers no "Install KDOS" entry, and running the program there asks for
 administrator's password. The welcome tour's live page opens the same entry: the live medium's
 `plasma-welcomerc` names `LiveInstaller=kdos-installer`.
 
-`kinstall` is not in `depends`: it is built by `10_bootstrap` into every tree from the first
-bootable one, and no phase list names its port, so a dependency on the port would have `kpkg`
-build and install a second copy over it.
+`kinstall` is not in `depends` because it is on every tree before this port builds:
+`10_bootstrap/130_kinstall.sh` cross-compiles it into every tree from the first bootable one, and
+the [kdos-installer](#port-kdos-installer) port that `41_system` builds from the same sources
+adopts that file.
 
 On the live medium (a root that is an overlay) the first probe, Look Again and the Summary's plan
 run `pkexec /usr/bin/kinstall --config - --dump probe|plan --json` under `io.kdos.installer.run`:

@@ -1,14 +1,21 @@
 # Glossary
 
-This chapter defines the vocabulary the rest of the book uses, one entry per term, in alphabetical
-order. Each entry is a heading, so another chapter can link one term directly
-(`glossary.md#root-slot`). It is for any reader who meets a word in another chapter and wants its
-exact meaning; it assumes nothing beyond general familiarity with Linux. Where a term has a general
-meaning elsewhere and a narrower one in KDOS, the entry gives the KDOS meaning, which is the one
-these pages use. Each entry links the chapter that treats the term in depth. A word printed in
-*italics* inside an entry has an entry of its own. No other chapter is needed first, though
-[Architecture overview](../03-architecture/overview.md) and [How KDOS is
-built](../05-developer/how-kdos-is-built.md) give most of these terms their context, and [How KDOS
+This chapter explains the words the rest of the book uses. Come here when another chapter uses a
+term you do not know, or uses a familiar word in a narrower sense. It assumes only a general
+familiarity with Linux, and needs no other chapter read first.
+
+How to read an entry:
+
+- Entries are in alphabetical order, and each is a heading, so a chapter can link one term
+  directly (`glossary.md#root-slot`).
+- Where a word has a general meaning elsewhere and a narrower one in KDOS, the entry gives the
+  KDOS meaning, which is the one these pages use.
+- A word in *italics* inside an entry has an entry of its own.
+- Each entry ends with a link to the chapter that treats the term in depth.
+
+For the context most of these terms live in, read [Architecture
+overview](../03-architecture/overview.md) for the running system and [How KDOS is
+built](../05-developer/how-kdos-is-built.md) for the build. [How KDOS
 differs](../01-philosophy/how-kdos-differs.md) sets the host's components (*musl*, *sysvinit*,
 *elogind*, *Plasma*) beside the ones other distributions use.
 
@@ -80,8 +87,10 @@ rebuild it. See [Packaging](../03-architecture/packaging.md#the-binary-host).
 
 The confirmation that keeps a *trial boot*: `kdos-bootctl mark-good`, which `kdos-sysupdated` runs
 once both marks under `/run/kdos/bless/` exist, `userspace` from the end of *rcS* and `graphical`
-from a Plasma session that stayed up for a minute. Either mark alone confirms nothing, so a slot
-whose services start and whose desktop crashes is rolled back. See
+from a Plasma session that stayed up for a minute (or, on a machine that logs nobody in
+automatically, from the *greeter* staying up for a minute). Neither mark alone confirms a machine that
+starts a display manager, so a slot whose services start and whose desktop crashes is rolled back;
+on a machine whose `/etc/inittab` starts no display manager, `userspace` alone confirms it. See
 [Discover](../04-programs/discover.md#restart-trial-and-confirmation).
 
 ### box
@@ -235,7 +244,7 @@ back; one package file serves both. See [Packaging](../03-architecture/packaging
 ### fixture
 
 Recorded system state that a program can be pointed at instead of the live machine, which is what
-makes its readings and decisions testable. There are 30 fixture directories under
+makes its readings and decisions testable. There are 33 fixture directories under
 `testing/fixtures/`. See [Testing](../05-developer/testing.md#fixtures).
 
 ### global theme
@@ -275,13 +284,15 @@ A word with two unrelated meanings, which the book keeps apart.
 - The **`group =` key** in a recipe is read only by the upstream version checker, `ports/update`,
   which offers the members of one group as a single bump, and only when every member has the same
   newer version available. Without the key, the checker derives a group from the source URL's
-  organisation on GitHub, Codeberg, sr.ht or a GitLab instance, together with the version. The
+  organisation on GitHub, Codeberg, sr.ht or a GitLab instance, together with the version. Most
   recipes that set the key are pairs built from one upstream release, such as `glib` and
   `glib-introspection` (`group = glib`) or `gcc-arm-none-eabi` and `libstdcxx-arm-none-eabi`
-  (`group = gcc-arm-none-eabi`), and the Qt modules (`group = qt6`, `group = qt5`), which
-  `download.qt.io` releases together; [The ports catalogue](ports-catalogue.md#how-the-catalogue-is-organised)
-  lists them all. The members of one group are filed on one *shelf*. See
-  [Packaging](../03-architecture/packaging.md#the-group-key).
+  (`group = gcc-arm-none-eabi`). The larger groups are the ten firmware ports cut from one
+  `linux-firmware` release, the Qt modules (`group = qt6`, `group = qt5`), which `download.qt.io`
+  releases together, and Plasma's modules (`group = plasma`);
+  [The ports catalogue](ports-catalogue.md#how-the-catalogue-is-organised) lists them all. The
+  members of one group are filed on one *shelf*, except Plasma's, which are filed by what each
+  module does. See [Packaging](../03-architecture/packaging.md#the-group-key).
 - A *catalogue* row of type `group` is a set of applications installed together.
 
 A *shelf* is a third thing, distinct from both: the subject directory a port is filed under, by
@@ -334,6 +345,14 @@ The root daemon that is the only program on the system to mount a *pack*. It ver
 packs, mounts them, *composes* a pack box's root from them and places *grafts*, and answers root and
 members of `wheel` only. `kdos-appbox` is its client. See [The
 daemons](../04-programs/daemons.md#kdos-packd).
+
+### kdosbuild
+
+The build orchestrator, the program `make build` runs inside the build container
+(`src/devtools/kdosbuild`). It runs the *phases* in order, each phase's step scripts or its
+*package list* through `kpkgdepends` and `kpkg`, writes every step's log and timing, takes and
+restores the *snapshots*, and draws the build screen with its startup picker. See [The build
+system](../05-developer/build-system.md#how-a-phase-runs).
 
 ### key chord
 
@@ -875,8 +894,8 @@ them after the last, and makes the runtime directory `/run/user/<uid>`. Its back
 ### user service
 
 A program run as one user for as long as that user is logged in anywhere, from
-`/etc/kdos/user-services/`: the session bus, PipeWire, WirePlumber, `pipewire-pulse`, mpd, the user
-timers and the boxes' stop at logout. *turnstile* starts them through *ksvc*; `service --user`
+`/etc/kdos/user-services/`: the session bus, `ssh-agent`, PipeWire, WirePlumber, `pipewire-pulse`,
+mpd (once it is installed and has an `mpd.conf`), the user timers and the boxes' stop at logout. *turnstile* starts them through *ksvc*; `service --user`
 lists, starts and stops them. See [The session](../03-architecture/session.md).
 
 ### vendor bundle

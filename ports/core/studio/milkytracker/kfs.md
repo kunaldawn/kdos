@@ -30,6 +30,6 @@ MIDI input.
 Upstream installs the program, its documents and example songs, but no icon or desktop entry.
 The recipe installs `resources/pictures/carton.png`,
 upstream's 128-pixel icon, as the `milkytracker` icon, and writes its own desktop entry. SDL names
-the window after the program, `milkytracker`, which the entry repeats in `StartupWMClass`;
-upstream's `resources/milkytracker.desktop` claims the MOD and XM types, and the recipe's claims
-none.
+the window after the program, `milkytracker`, which the entry repeats in `StartupWMClass`. The
+source tree's own `resources/milkytracker.desktop`, which the install does not copy, claims the
+MOD and XM types; the recipe's entry claims none.

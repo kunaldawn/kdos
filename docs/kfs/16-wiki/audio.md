@@ -1,11 +1,14 @@
 # Audio
 
-Sound on KDOS is [PipeWire]{.idx}, started once per user at the user's first login, with [WirePlumber]{.idx}
-deciding where each stream goes and `pipewire-pulse` serving PulseAudio programs. Under it is
-[ALSA]{.idx}, which is all there is outside a login. This page covers choosing an output and its
-volume, playing from an ssh login or a root shell, the mixer levels kept across boots, and what
-to check when nothing plays or the sound breaks up. A Bluetooth headset is paired on
-[Bluetooth](bluetooth.md) and then behaves as any other output here.
+This page is for getting sound out of a KDOS machine and fixing it when there is none: choosing an
+output and its volume, playing from an ssh login or a root shell, keeping the mixer levels across
+boots, and what to check when nothing plays or the sound breaks up.
+
+Sound on KDOS is the [PipeWire]{.idx} sound server, started once per user at that user's first
+login. [WirePlumber]{.idx} decides where each stream goes, and `pipewire-pulse` serves programs
+written for PulseAudio. Under PipeWire is [ALSA]{.idx}, the kernel's sound layer, which is all there
+is when nobody is logged in. A Bluetooth headset is paired on [Bluetooth](bluetooth.md) and then
+behaves as any other output here.
 
 ## Installation
 

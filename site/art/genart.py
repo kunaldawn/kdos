@@ -555,6 +555,96 @@ ICONS = {
          '.....#..........',
          '................',
          '................']),
+    'faq': (
+        'a speech bubble with a question mark', 'questions and answers',
+        ['................',
+         '.##############.',
+         '#++++++++++++++#',
+         '#+++++####+++++#',
+         '#++++##++##++++#',
+         '#++++++++##++++#',
+         '#+++++++##+++++#',
+         '#++++++##++++++#',
+         '#++++++##++++++#',
+         '#++++++++++++++#',
+         '#++++++##++++++#',
+         '#++++++++++++++#',
+         '.###++#########.',
+         '...#+#..........',
+         '...##...........',
+         '................']),
+    'news': (
+        'a folded newspaper with a headline', 'news and releases',
+        ['................',
+         '.############...',
+         '.#++++++++++#...',
+         '.#+########+###.',
+         '.#++++++++++#+#.',
+         '.#+###+####+#+#.',
+         '.#+#.#++++++#+#.',
+         '.#+###+####+#+#.',
+         '.#++++++++++#+#.',
+         '.#+########+#+#.',
+         '.#++++++++++#+#.',
+         '.#+#####++++#+#.',
+         '.#++++++++++#+#.',
+         '.############+#.',
+         '...############.',
+         '................']),
+    'press': (
+        'a camera', 'the press kit',
+        ['................',
+         '................',
+         '...######.......',
+         '...#++++#...###.',
+         '################',
+         '#++++++####++++#',
+         '#+++++#....#+++#',
+         '#++++#..##..#++#',
+         '#++++#.#--#.#++#',
+         '#++++#.#--#.#++#',
+         '#++++#..##..#++#',
+         '#+++++#....#+++#',
+         '#++++++####++++#',
+         '################',
+         '................',
+         '................']),
+    'compare': (
+        'a balance scale', 'comparisons',
+        ['.......##.......',
+         '.##############.',
+         '..#....##....#..',
+         '..#....##....#..',
+         '.#.#...##...#.#.',
+         '.#.#...##...#.#.',
+         '#...#..##..#...#',
+         '#####..##..#####',
+         '.+++...##...+++.',
+         '.......##.......',
+         '.......##.......',
+         '.......##.......',
+         '.....######.....',
+         '....#++++++#....',
+         '...##########...',
+         '................']),
+    'books': (
+        'a row of closed books on a shelf', 'the two books',
+        ['................',
+         '.####...........',
+         '.#++#.####......',
+         '.####.#++#......',
+         '.#++#.####.####.',
+         '.#++#.#++#.#++#.',
+         '.#++#.#++#.####.',
+         '.#++#.#++#.#++#.',
+         '.#++#.#++#.#++#.',
+         '.#++#.#++#.#++#.',
+         '.#++#.#++#.#++#.',
+         '.####.####.####.',
+         '.#++#.#++#.#++#.',
+         '.####.####.####.',
+         '################',
+         '.#............#.']),
 }
 
 TONES = {'#': 255, '+': 120, '-': 50}
@@ -1077,6 +1167,246 @@ def make_pixel_icons(art):
                 '%s; for %s; tint with CSS mask-image' % (what, use), '')
 
 
+# ── the book covers ──────────────────────────────────────────────────────
+#
+# The two books as two volumes of one set: the same hardback, spine, frame
+# and block wordmark, told apart by their subtitle, their emblem and their
+# tagline. Drawn at 240x320 on the pixel grid and shipped at 2x, like the
+# accent cards. On a dark accent the boards are the scheme's dim fill under
+# its primary ink, a coloured book on a dark page; on a light accent they are
+# the primary itself under the page's own ground, as a cloth binding is.
+
+COVERS = {
+    'book': ('THE BOOK', ('The user and', 'architecture manual'), 'penguin',
+             'The KDOS book, the user and architecture manual',
+             'The KDOS book: a pixel-art hardback with the KDOS penguin on '
+             'its cover, subtitled the user and architecture manual'),
+    'kfs': ('FROM SCRATCH', ('Build every', 'package yourself'), 'stack',
+            'KDOS from Scratch, building every package yourself',
+            'KDOS from Scratch: a pixel-art hardback with a hammer on a '
+            'stack of packages on its cover, subtitled build every package '
+            'yourself'),
+}
+
+
+def cover_colours(sc):
+    """The binding's colours, from the scheme's roles alone."""
+    if is_light(sc):
+        board = sc['primary']
+        ink = text = sc['deep']
+        panel = sc['deep']
+        pages = (mix(sc['deep'], sc['variant'], 0.5), mix(sc['dim'], sc['deep'], 0.35))
+    else:
+        board = sc['dim']
+        ink, text = sc['primary'], sc['text']
+        panel = sc['deep']
+        pages = (mix(sc['text'], WHITE, 0.4), mix(sc['text'], sc['dim'], 0.45))
+    return {
+        'board': board, 'ink': ink, 'text': text, 'panel': panel, 'pages': pages,
+        'hi': mix(board, WHITE, 0.22), 'lo': mix(board, BLACK, 0.35),
+        'spine': mix(board, BLACK, 0.28), 'line': mix(board, BLACK, 0.72),
+        'edge': mix(ink, board, 0.62),
+    }
+
+
+def block_title(rows, cw, ch, block, edge):
+    """The block wordmark in two flat colours: blocks and their shadow."""
+    cols = max(len(r) for r in rows)
+    im = Image.new('RGBA', (cols * cw, len(rows) * ch), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for j, row in enumerate(rows):
+        for i, (c, _) in enumerate(row):
+            draw_cell(d, i * cw, j * ch, cw, ch, c,
+                      (block if c == '█' else edge) + (255,), 1, 1)
+    return im
+
+
+def outlined(lay, colour):
+    """lay over a one-pixel outline of colour round everything it covers."""
+    a = lay.getchannel('A').point(lambda v: 255 if v else 0)
+    ring = Image.new('RGBA', lay.size, colour + (0,))
+    ring.putalpha(a.filter(ImageFilter.MaxFilter(3)))
+    ring.alpha_composite(lay)
+    return ring
+
+
+def small_penguin(idx, sc, num, den):
+    """The splash penguin scaled by num/den, each pixel taking the commonest
+    index of the source pixels under it: black wins a tie, so the outline
+    stays closed, where a nearest-neighbour shrink drops whole strokes."""
+    w, h = idx.width * num // den, idx.height * num // den
+    src = idx.load()
+    small = Image.new('L', (w, h), 0)
+    dst = small.load()
+    rank = {0: 0, 2: 1, 3: 2, 4: 2, 5: 2, 1: 3}
+    for y in range(h):
+        for x in range(w):
+            vs = [src[i, j]
+                  for j in range(y * den // num, min(idx.height, ((y + 1) * den + num - 1) // num))
+                  for i in range(x * den // num, min(idx.width, ((x + 1) * den + num - 1) // num))]
+            dst[x, y] = max(set(vs), key=lambda v: (vs.count(v), rank[v]))
+    p = splash_penguin(small, sc, 1)
+    return p.crop(p.getbbox())
+
+
+def package_stack(sc, c):
+    """Three taped boxes, two below and one on top, a hammer leant on them."""
+    W, H = 160, 112
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    card = sc['secondary']
+    top, side = mix(card, WHITE, 0.35), mix(card, BLACK, 0.4)
+    seam, tape = mix(card, BLACK, 0.55), mix(card, WHITE, 0.6)
+
+    def box(x, y, w, h, k=10):
+        # the front face, the lid seen from above, the right side in shade
+        d.polygon([(x, y), (x + k, y - k), (x + w + k, y - k), (x + w, y)], fill=top + (255,))
+        d.polygon([(x + w, y), (x + w + k, y - k), (x + w + k, y + h - k), (x + w, y + h)],
+                  fill=side + (255,))
+        rect(d, x, y, w, h, card + (255,))
+        # the tape over the lid and down the front, and a shipping label
+        mid = x + w // 2
+        d.polygon([(mid - 4, y), (mid - 4 + k, y - k), (mid + 3 + k, y - k), (mid + 3, y)],
+                  fill=tape + (255,))
+        rect(d, mid - 4, y, 8, h // 3, tape + (255,))
+        rect(d, x + 5, y + h - 13, 18, 8, tape + (255,))
+        rect(d, x + 7, y + h - 11, 12, 1, side + (255,))
+        rect(d, x + 7, y + h - 8, 8, 1, side + (255,))
+        d.line((x, y, x + w, y), fill=side + (255,))
+        d.line((x + w, y, x + w, y + h - 1), fill=seam + (255,))
+
+    box(2, 62, 58, 46)
+    box(64, 62, 58, 46)
+    box(33, 22, 58, 40)
+    lay = outlined(lay, BLACK)
+
+    lay.alpha_composite(hammer(sc), (W - 64, H - 56))
+    return lay.crop(lay.getbbox())
+
+
+def hammer(sc):
+    """A claw hammer at 45 degrees, set on the diagonals of the grid so every
+    edge is a clean one-pixel stair: the handle runs along x - y, the head
+    along x + y, and the claw is a notch cut into the head's far end."""
+    N, U, S = 64, 26, 62                # the head's centre: x - y = U, x + y = S
+    # a painted handle in the urgent colour, so it stands off the cardboard
+    wood = sc['urgent']
+    steel = mix(sc['dim'], BLACK, 0.3) if is_light(sc) else mix(sc['text'], sc['dim'], 0.35)
+    grain, shine, shade = mix(wood, BLACK, 0.4), mix(steel, WHITE, 0.55), mix(steel, BLACK, 0.35)
+    im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    px = im.load()
+    for y in range(N):
+        for x in range(N):
+            u, v = x - y - U, x + y - S
+            col = None
+            if -66 <= u <= -7 and abs(v) <= 3:
+                col = grain if v == 0 else wood
+            if v < -12:
+                half = 9                    # the striking face, a collar wider
+            elif v <= 8:
+                half = 7
+            else:
+                half = 7 - (v - 8) // 2     # the claw tapers to its tips
+            if -20 <= v <= 21 and abs(u) <= half and not (v > 8 and abs(u) <= 1):
+                col = shine if u == -half else shade if u == half else steel
+            if col is not None:
+                px[x, y] = col + (255,)
+    return outlined(im, BLACK)
+
+
+def book_cover(fonts, sc, words, idx, which):
+    sub, tag, emblem, _, _ = COVERS[which]
+    c = cover_colours(sc)
+    W, H, D = 232, 312, 8
+    im = Image.new('RGBA', (W + D, H + D), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    # the back board and the page block, seen past the front: the front's
+    # outline stepped down and right a pixel at a time, back to front
+    for k in range(D, 0, -1):
+        if k >= D - 1:
+            col = c['line']
+        else:
+            col = c['pages'][k % 2]
+        rect(d, k, k, W, H, col + (255,))
+    rect(d, D, H + D - 1, W, 1, c['line'] + (255,))
+    rect(d, W + D - 1, D, 1, H, c['line'] + (255,))
+
+    # the front board: an outline, the face, a bevel
+    rect(d, 0, 0, W, H, c['line'] + (255,))
+    rect(d, 1, 1, W - 2, H - 2, c['board'] + (255,))
+    rect(d, 24, 1, W - 25, 1, c['hi'] + (255,))
+    rect(d, 1, H - 2, W - 2, 1, c['lo'] + (255,))
+    rect(d, W - 2, 1, 1, H - 2, c['lo'] + (255,))
+
+    # the spine: darker cloth, a hinge groove, four raised bands and the
+    # title read upward between them
+    SP = 20
+    rect(d, 1, 1, SP, H - 2, c['spine'] + (255,))
+    rect(d, SP + 1, 1, 1, H - 2, c['line'] + (255,))
+    rect(d, SP + 2, 1, 1, H - 2, c['hi'] + (255,))
+    for y in (14, 30, H - 42, H - 26):
+        rect(d, 1, y, SP, 1, c['hi'] + (255,))
+        rect(d, 1, y + 1, SP, 3, c['edge'] + (255,))
+        rect(d, 1, y + 4, SP, 1, c['line'] + (255,))
+    f = fonts['f5x7']
+    label = 'KDOS  ' + ('THE BOOK' if which == 'book' else 'FROM SCRATCH')
+    strip = Image.new('RGBA', (f.width(label), f.height), (0, 0, 0, 0))
+    f.draw(strip, (0, 0), label, c['ink'])
+    strip = strip.transpose(Image.ROTATE_90)
+    im.alpha_composite(strip, (1 + (SP - strip.width) // 2 + 1,
+                               (H - strip.height) // 2))
+
+    # the frame of a text-mode panel, its address set into the bottom edge
+    x0, x1 = SP + 8, W - 8
+    d.rectangle((x0, 7, x1, H - 9), outline=c['ink'])
+    d.rectangle((x0 + 3, 10, x1 - 3, H - 12), outline=c['ink'])
+    cx = (x0 + x1 + 1) // 2
+    small = fonts['t12b']
+    site = ' %s ' % SITE
+    tw = small.width(site)
+    rect(d, cx - tw // 2, H - 10 - small.height // 2, tw, small.height, c['ink'] + (255,))
+    small.draw(im, (cx - tw // 2, H - 10 - small.height // 2), site, c['board'])
+
+    # the title: the block wordmark, then the subtitle in Terminus
+    title = block_title(words, 5, 10, c['ink'], c['edge'])
+    im.alpha_composite(title, (cx - title.width // 2, 22))
+    big = fonts['t16b']
+    sw = big.width(sub)
+    y = 22 + title.height + 8
+    big.draw(im, (cx - sw // 2, y), sub, c['text'])
+
+    # the emblem, in a lit window
+    py0, py1 = y + big.height + 10, H - 70
+    px0, px1 = x0 + 14, x1 - 14
+    d.rectangle((px0 - 1, py0 - 1, px1 + 1, py1 + 1), outline=c['line'])
+    rect(d, px0, py0, px1 - px0 + 1, py1 - py0 + 1, c['panel'] + (255,))
+    d.rectangle((px0, py0, px1, py1), outline=c['ink'])
+    if emblem == 'penguin':
+        e = small_penguin(idx, sc, 5, 8)
+    else:
+        e = package_stack(sc, c)
+    im.alpha_composite(e, ((px0 + px1 + 1 - e.width) // 2, (py0 + py1 + 1 - e.height) // 2))
+
+    # the tagline
+    t = fonts['t12']
+    y = py1 + 10
+    for line in tag:
+        t.draw(im, (cx - t.width(line) // 2, y), line, c['text'])
+        y += t.height + 2
+    return im
+
+
+def make_covers(art, schemes, words, idx, fonts):
+    for which in ('book', 'kfs'):
+        _, _, _, what, alt = COVERS[which]
+        for sc in schemes:
+            art.add('cover-%s-%s.png' % (which, sc['name']),
+                    nearest(book_cover(fonts, sc, words, idx, which), 2),
+                    'book cover, drawn at 240x320 and shipped at 2x, in the %s '
+                    'accent on transparency: %s; its pair is the other book\'s '
+                    'cover in the same accent' % (sc['label'], what), alt)
+
+
 def make_ornaments(art):
     # a rule that dithers out to nothing at both ends, ordered (Bayer)
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
@@ -1200,6 +1530,7 @@ def draw_all(fontdir):
     make_bezel(art, fonts)
     make_ornaments(art)
     make_pixel_icons(art)
+    make_covers(art, schemes, words, idx, fonts)
     make_icons(art, schemes, default, master)
     return art
 

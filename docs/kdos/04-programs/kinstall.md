@@ -1,25 +1,33 @@
 # kinstall
 
-`kinstall` copies the running live system onto a disk and makes it bootable. It has two front ends
-over one backend. **Install KDOS**, the graphical installer on the live desktop, is a Kirigami
-window that runs `kinstall` through `pkexec` and draws its progress. `kinstall` itself is a
-full-screen terminal wizard that works on a bare Linux console, inside Konsole and over a serial
-line, and it installs unattended from an answer file. Both describe the same answers, are checked
-by the same rules and run the same install steps. This chapter is the reference for the program:
-its options and keys, what each page asks, what each install step writes, the answer-file keys, the
-event stream the graphical installer reads, and why the design is shaped the way it is. It is for
-administrators scripting installs and for contributors changing the installer. If you only want to
-install KDOS, read [Installation](../02-user-guide/installation.md) instead; it walks through the
-installer with the reasoning left out. This chapter assumes the vocabulary of [Boot and
-init](../03-architecture/boot-and-init.md): the ESP, the A/B root slots and the initramfs. The
-[glossary](../06-reference/glossary.md) defines each term.
+`kinstall` copies the running live system onto a disk and makes that disk bootable. This chapter
+is its reference: the command-line options and keys, what each page asks, what each install step
+writes, the answer-file keys for unattended installs, the event stream the graphical installer
+reads, and the reasons behind the design. It is written for administrators who script installs and
+for contributors who change the installer.
 
-Three terms recur. The **ESP** is the EFI system partition, the FAT32 partition the firmware and
-the bootloader read. The **point of no return** is the Summary page's install button: nothing is
-written to any disk before it. A **plan** is how the chosen disk is used: `wipe` (erase and
-repartition it), `reuse` (keep its partitions and format only the root), or `manual` (partition
-it first, then reuse; in the terminal wizard with `cfdisk`, in the graphical one with Partition
-Manager).
+**If you only want to install KDOS**, read [Installation](../02-user-guide/installation.md)
+instead. It walks through the installer page by page without the detail.
+
+The installer has two front ends over one backend:
+
+- **Install KDOS**, the graphical installer on the live desktop. It is a Kirigami window that runs
+  `kinstall` through `pkexec` and draws its progress.
+- **`kinstall`** itself, a full-screen terminal wizard. It works on a bare Linux console, inside
+  Konsole and over a serial line, and it can install unattended from an answer file.
+
+Both collect the same answers, check them by the same rules and run the same install steps.
+
+Four terms recur throughout. The [glossary](../06-reference/glossary.md) defines the others, and
+[Boot and init](../03-architecture/boot-and-init.md) explains the boot path the installer
+prepares.
+
+| Term | Meaning |
+|---|---|
+| **ESP** | The EFI system partition: the FAT32 partition the firmware and the bootloader read |
+| **Slot** | One of the two root filesystems, A and B. An update is written into the slot that is not running; see [The A/B layout](#the-ab-layout) |
+| **Point of no return** | The Summary page's install button. Nothing is written to any disk before it |
+| **Plan** | How the chosen disk is used: `wipe` erases and repartitions it; `reuse` keeps its partitions and formats only the root; `manual` lets you partition it first and then reuses the result (with `cfdisk` in the terminal wizard, with Partition Manager in the graphical one) |
 
 ## How the installer works
 
@@ -109,7 +117,7 @@ kinstall [options]
 | `--theme NAME` | The accent: `phosphor`, `amber`, `ice`, `bone`, `norton`, `borland`, `perfect` or `paper`. The default is `bone`. The wizard draws itself in it, and the install gives it to the installed machine; see the `theme` key under [Answer files](#answer-files) |
 | `--no-mouse` | Keyboard only |
 | `--ascii` | Draw boxes with `-`, `\|` and `+`, for terminals without line-drawing characters. It sets `KDOS_ASCII=1`, the lowest glyph tier of [libktui](../05-developer/c-libraries.md#libktui) |
-| `--version` | Print `kinstall` followed by its version (`KI_VERSION` in `kinstall.h`) and exit |
+| `--version` | Print `kinstall` followed by its version (`KI_VERSION` in `kinstall-core.h`) and exit |
 | `--help`, `-h` | Print the usage and exit |
 
 Options are read left to right. `--config` loads its file at the point it appears, so an option
@@ -246,44 +254,62 @@ install writes (`:/etc/localtime`) is not shown on either page. A filter that le
 or a row is chosen, so tabbing through the list leaves the chosen zone (UTC, which the table does
 not list, included) as it was. The hardware clock is left as it is. An image with no zone table offers `UTC` alone.
 
-**Disk.** Lists every disk except loop, RAM, optical, zram, device-mapper, MD, floppy and NBD
-devices, with its size, transport (`sata`, `nvme`, `usb`, `virtio` or `mmc`) and model, and draws
-its current partition table, where a partition the probe marks `remap` reads `Ventoy` in its type
-column for Ventoy's boot partition, or `mapped` and the mapping's name for another; under the table of a written stick a line names the image it holds,
-`ISO 9660 image “KDOS_0_2” on the whole disk, 1.7G` (the probe's `iso_image`, in [the dumps](#checking-before-installing-the-dumps)). The model is sysfs's, or udev's `ID_MODEL_ENC` (from
-`/run/udev/data/b<major>:<minor>`, its `\xNN` escapes decoded) where that is longer and starts
-with it: libata's sysfs model is the 16 bytes of a SCSI INQUIRY reply, which cuts a longer ATA
-name such as `Kingston-SA400S37` mid-word. A disk whose driver reports no model (virtio-blk is one) is named by
-its transport, `Virtual disk`, `NVMe disk`, `Memory card` or `USB disk`, with its serial number
-where the driver has one. It preselects the first disk that is neither the boot medium nor
-read-only. It refuses the medium KDOS is running from (the disk holding an ISO 9660 or squashfs
-mount, found through a device-mapper device's `slaves` for a Ventoy stick, whose medium is mounted
-as `/dev/mapper/ventoy`), every other disk whose ISO 9660 image carries the medium id the boot's
-`kdos.medium=` names ("<disk> holds a copy of the medium this runs from"; two copies of one
-build cannot be told apart, and the initramfs mounts whichever answers first, which need not be
-the one the firmware started; the id is read from the image's Volume Set Identifier, or, for a
-disk the probe cannot open, such as the graphical installer's probes as the session's user, from
-the Publisher Identifier udev's record holds as `ID_FS_PUBLISHER_ID`), a read-only disk, and a disk smaller than
-the payload plus 768 MiB plus 2 GiB, by `ki_disk_check()` on `ki_need_bytes()`, the rule the window and every
-install share: 768 MiB (`KI_DISK_MARGIN`) for the ESP, the BIOS boot partition and the copy's
-metadata, and 2 GiB (`KI_ROOT_FREE_MB`) that the root keeps free after the copy for ext4's 5%
-reserve, the journal, the logs and the first logins
-(see [Fallbacks, and how an unattended run ends](#fallbacks-and-how-an-unattended-run-ends)). The
-refusal is in whole MiB, "<disk> holds <X> MiB; the install needs at least <Y> MiB", the disk
-rounded down and the need rounded up, so a refused disk never reads as holding what it needs; a disk
-it would refuse is drawn in the warning colour in the list. Its **install needs** line is drawn in the error colour exactly when the
-selected disk is that small, so a disk drawn in the plain colour passes this check. The payload is what the live root holds, every name of a hard-linked file counted, so it is more than the install size the Welcome page shows. It is the whole live root,
-since the copy carries the live system whole, less the container library when **Install the alien app library**
-is unticked; a native group the Applications page ticks is downloaded into the target and is not
-counted. That box is on the System page, after this one, so unticking it lowers the requirement
-only when the Disk page is passed again.
+**Disk.** Lists the disks you can install to, with each one's size, transport (`sata`, `nvme`,
+`usb`, `virtio` or `mmc`) and model, and draws the selected disk's current partition table. Loop,
+RAM, optical, zram, device-mapper, MD, floppy and NBD devices are never listed. The page
+preselects the first disk that is neither the boot medium nor read-only.
+
+How a disk is named:
+
+- The model is the one sysfs reports, or udev's `ID_MODEL_ENC` (from
+  `/run/udev/data/b<major>:<minor>`, its `\xNN` escapes decoded) where that is longer and starts
+  with the sysfs one. libata's sysfs model is the 16 bytes of a SCSI INQUIRY reply, which cuts a
+  longer ATA name such as `Kingston-SA400S37` mid-word.
+- A disk whose driver reports no model (virtio-blk is one) is named by its transport, `Virtual
+  disk`, `NVMe disk`, `Memory card` or `USB disk`, with its serial number where the driver has one.
+- In the partition table, a partition the probe marks `remap` reads `Ventoy` in its type column
+  for Ventoy's boot partition, or `mapped` and the mapping's name for any other mapping.
+- Under the table of a written USB stick a line names the image it holds, such as `ISO 9660 image
+  “KDOS_0_2” on the whole disk, 1.7G` (the probe's `iso_image`; see [the
+  dumps](#checking-before-installing-the-dumps)).
+
+The page refuses four kinds of disk:
+
+- **The medium KDOS is running from**: the disk holding an ISO 9660 or squashfs mount. On a Ventoy
+  stick the medium is mounted as `/dev/mapper/ventoy`, and the disk is found through that
+  device-mapper device's `slaves`.
+- **Any other copy of the same medium**: a disk whose ISO 9660 image carries the medium id the
+  boot's `kdos.medium=` names ("<disk> holds a copy of the medium this runs from"). Two copies of
+  one build cannot be told apart, and the initramfs mounts whichever answers first, which need not
+  be the one the firmware started. The id is read from the image's Volume Set Identifier, or, for
+  a disk the probe cannot open (as when the graphical installer probes as the session's user), from
+  the Publisher Identifier udev records as `ID_FS_PUBLISHER_ID`.
+- **A read-only disk.**
+- **A disk that is too small**: smaller than the payload plus 768 MiB plus 2 GiB. The 768 MiB
+  (`KI_DISK_MARGIN`) covers the ESP, the BIOS boot partition and the copy's metadata; the 2 GiB
+  (`KI_ROOT_FREE_MB`) is what the root keeps free after the copy, for ext4's 5% reserve, the
+  journal, the logs and the first logins. The rule is `ki_disk_check()` on `ki_need_bytes()`, which
+  the graphical installer and every install share (see [Fallbacks, and how an unattended run
+  ends](#fallbacks-and-how-an-unattended-run-ends)). The refusal reads "<disk> holds <X> MiB; the
+  install needs at least <Y> MiB", the disk rounded down and the need rounded up, so a refused disk
+  never appears to hold what it needs.
+
+A disk the page would refuse is drawn in the warning colour in the list, and the **install needs**
+line is drawn in the error colour exactly when the selected disk is too small.
+
+The **payload** is what the live root holds, with every name of a hard-linked file counted, so it
+is larger than the install size the Welcome page shows. It is the whole live root, less the
+container library when **Install the alien app library** is unticked. A native group ticked on the
+Applications page is downloaded into the target and is not counted. The alien-app box is on the
+System page, after this one, so unticking it lowers the requirement only when you pass the Disk
+page again.
 
 **Layout.** Offers the three plans:
 
 - **Erase the whole disk and lay it out for KDOS** (`wipe`): a GPT table with a 512 MiB ESP, a
   1 MiB BIOS boot partition, an optional swap partition and the root. The page offers the
-  filesystem, swap (none, a file or a partition, with its size in MiB), **Put the root on LVM**,
-  which is ticked by default and is what gives the machine two root slots (see [A root on
+  filesystem, swap (none, a file or a partition, with its size in MiB), **Two system slots for safe
+  updates (LVM)**, which is ticked by default and is what gives the machine two root slots (see [A root on
   LVM](#a-root-on-lvm)), and **Encrypt the root filesystem (LUKS2)** with its passphrase typed
   twice. A bar and a table show exactly what will be written; the bar numbers each partition
   in its on-disk order, as the Disk page's bar does. The root is drawn in the accent, and the
@@ -316,13 +342,13 @@ their metadata, so the largest swap offered is one that still leaves the root 2 
 fit is refused before anything is written, naming the largest swap that does, rounded down to a
 multiple of `KI_SWAP_MIN_MB` (256 MiB, the graphical Swap size field's minimum and step): "a <N> MiB
 swap does not fit beside the install on <disk>: make it at most <M> MiB, or none", or "…: choose no
-swap" when less than 256 MiB fits. A 7748 MiB disk and a 4847 MiB install leave 53 MiB on LVM and
-85 MiB off it, and an 8 GiB disk and a 5,347,738 KiB install 121 MiB on LVM, so each is told to
-choose no swap; the terminal installer's size field still takes such a size, and 121 MiB leaves the
-root 2303 MiB. A 10 GiB disk and the same install leave 2169 MiB and are advised at most 2048 MiB.
-These are the selftest's figures, not one medium's: the largest swap moves with the payload the
-probe reports. The A/B layout counts its swap volume in `ki_ab()` instead (see [The A/B
-layout](#the-ab-layout)).
+swap" when less than 256 MiB fits. For example, with an install of about 5.1 GiB, an 8 GiB disk on
+LVM leaves room for only 121 MiB of swap and is told to choose none, while a 10 GiB disk leaves
+2169 MiB and is advised at most 2048 MiB. The largest swap moves with the payload the probe
+reports, so the figures differ from medium to medium. The terminal installer's swap size field
+accepts a size that does not fit; leaving the Layout page runs the target check, which refuses it
+there. The A/B layout counts its swap volume in
+`ki_ab()` instead (see [The A/B layout](#the-ab-layout)).
 
 The encryption checkbox is drawn on the erase plan only, but its value is not cleared when the plan
 changes. A tick made on the erase plan and followed by a switch to `reuse` (directly, or through
@@ -480,7 +506,7 @@ rather than run.
 | 3 | Format | Encrypts and creates the volume group and its volumes if asked, then makes the filesystems | — |
 | 4 | Mount | Mounts the root at `/mnt/kinstall`, the ESP at `/mnt/kinstall/boot/efi`, and on the A/B layout the shared home and the pack store | — |
 | 5 | Copy system | Copies the live tree with `rsync`, without the live session | — |
-| 6 | Packs | Installs the chosen native groups into the target when the medium names a binary host, records them for `sudo kdos update install --pending` when it names none, and records the chosen boxed applications for the first login. The plan's line for the step says which, in at most 80 characters: "native groups downloaded and installed, boxed apps recorded for the first login", or "native groups and boxed apps recorded; the first login says how to install each", the first login's notice naming the command | No native group chosen, and no application catalogue or no boxed group chosen |
+| 6 | Packs | Installs the chosen native groups into the target when the medium names a binary host and the network answers, records them for `sudo kdos update install --pending` otherwise, and records the chosen boxed applications for the first login. The plan's line for the step says which, in at most 80 characters: "native groups downloaded and installed, boxed apps recorded for the first login", or "native groups and boxed apps recorded; the first login says how to install each", the first login's notice naming the command | No native group chosen, and no application catalogue or no boxed group chosen |
 | 7 | Firmware | Installs the firmware this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall` ([The firmware step](#the-firmware-step)) | — |
 | 8 | Configure | The swap file, `fstab`, hostname, time zone, keyboard, login screen, services, serial console | — |
 | 9 | Accounts | Users, passwords, groups, the new account's home | — |
@@ -562,135 +588,123 @@ The copy leaves out:
 live system. The excluded directories are then created empty, `/tmp` with mode `01777`. The step's
 note reads `<copied> of <total>, <rate>, about <H:MM:SS> left` ("364 MiB of 4.1 GiB, 25 MiB/s,
 about 0:03:15 left"), or `<copied> copied, <rate>, about … left` when the install size is
-unmeasured; until the time left has settled (below) it reads `<copied> of <total>, <rate>,
-estimating time left`. The bytes left are of the bytes rsync copies,
-which are not the bytes its percentage is of: with `-H` its total counts every name of a
-hard-linked file, and it copies the first and makes the others links at no cost. On the live
-tree those names are about 15% of rsync's total, so its percentage stops near 85% as the copy
-ends. The payload walk adds up the bytes of every name of a file after its first (`st_nlink`
-above 1, one count per inode), and the total is rsync's, worked out from its percentage once that
-is 10% or more, less those bytes; before that, the payload less them. It is never less
-than the bytes done, so the bytes shown reach the total as the copy ends. The note's `<total>` is the
-payload less those bytes (the install size the Welcome page shows), the walk's own figure, which stays put: one worked out from rsync's
-whole-number percentage moves by a tenth of a GiB from line to line. Sizes are in the units the graphical installer's other pages use: KiB under a mebibyte,
-whole MiB under a gibibyte, GiB to one decimal. Only the byte count, the percentage and the file
-counts (`to-chk=<left>/<total>`, which `--no-inc-recursive` makes rsync print from its first line;
-`ir-chk=`, a list still growing, is never read) are taken from `--info=progress2`; the rate and the
-time left are kinstall's own, on the monotonic clock, because rsync's time field is the time taken
-on the line it prints as each file ends. The rate is the bytes over the seconds since rsync
-started, as a size per second (`45 MiB/s`), and `--` in the first second.
+unmeasured. Until the time left has settled (below) it reads `<copied> of <total>, <rate>,
+estimating time left`. Sizes are in the units the graphical installer's other pages use: KiB under
+a mebibyte, whole MiB under a gibibyte, GiB to one decimal.
 
-The step's fraction done is of the time: the seconds so far over those and the time left shown,
-or the estimate while no figure is shown, once there is an estimate, and of the bytes before
-that, never less than the last one. The live
-tree's bytes are not spread like its time, two thirds of them going in the first third of the copy,
-so a bar of bytes would stand near its end through the half minute of small files and links. The
-time shown reaches 0 as the copy ends, and the step reaches 100% with it.
+**What the total counts.** rsync's own percentage cannot be shown as it is. With `-H` its total
+counts every name of a hard-linked file, but it copies only the first name and makes the others
+links at no cost. On the live tree those extra names are about 15% of rsync's total, so its
+percentage stops near 85% as the copy ends. The payload walk therefore adds up the bytes of every
+name after a file's first (`st_nlink` above 1, counted once per inode), and kinstall works with
+the total less those bytes:
 
-The time left is two costs: the bytes still to go at a cost per byte plus the files still to go at
-a cost per file. The two costs, and an intercept that takes up the seconds rsync spends listing the
-tree before its first progress line, are fitted by least squares on up to 64 samples of the
-seconds, bytes and files done, thinned so they stay spread over the whole copy, each weighing half
-as much for every twenty seconds it is older than the newest, so the costs are those of the part of
-the tree being copied now. A live tree copies
-its large files at the disk's speed and ends in many small ones, where the per-file cost sets the
-pace: scaled from bytes alone that tail reads seconds when it takes a minute, and scaled from files
-alone, at a rate that counts the large files' time as the files', the copy reads two or three times
-as long as it is. Both costs are fitted only once each quantity has moved by a two-hundredth of its
-total and the two have not moved in step. Until then, one cost is fitted with the other held at a
-floor of 0.1 ms a file or 2 ns a byte, below what each costs on the live medium's copy onto a
-virtual disk (about 0.35 ms and 4 ns), and the lower of the two estimates is taken. A sample
-weighs nothing once its weight has halved past a millionth. A cost the copy has not shown yet is
-not known: through a tree whose large files all come before its small ones, the estimate is low
-until the small ones start and takes in their cost a few seconds later, but a figure once shown
-does not rise to it: it slows, and reads low through the tail. The live tree mixes the two from
-its first seconds. Until the samples span a second there is no estimate; the first estimate is a
-fitted one, since one from the first lines alone leaves one of the costs out.
+- the note's `<total>` is the payload less those bytes, the install size the Welcome page shows.
+  It is the walk's own figure and stays put, where one worked out from rsync's whole-number
+  percentage would move by a tenth of a GiB from line to line;
+- the bytes left are worked out from rsync's total (derived from its percentage once that is 10%
+  or more, from the payload before then) less those bytes, never less than the bytes done, so the
+  bytes shown reach the total as the copy ends.
 
-The time shown counts down while bytes or files advance, and once shown it never rises: each refit
-moves the estimate, and a figure that climbs while bytes go by reads as a copy going backwards, one
-that stands as a copy that has stopped. No figure is shown until the estimate has settled, and the
-note says `estimating time left`: the first fits are low on a slower disk and on a tree whose small
-files have not started, and high behind a slow start such as the 17 MiB/s of a graphical install's
-first hundred MiB, and a figure shown from them would have to rise or stand to meet the copy. The
-estimate has settled once the copy's own fraction, the seconds so far over those and the estimate,
-is 0.08 and the estimates of the last two seconds lie within 30% above the lowest of them, or once
-that fraction is 0.16 whatever they do. That fraction is of the estimate, so the forced settle comes
-before a fifth of the copy while the estimate is at most 1.31 times the real time left, and on
-every recorded copy below the estimate settles before it; an estimate higher than that whose
-two seconds still spread by more than 30% leaves the note estimating past a fifth. The first
-figure is the estimate then, and from it on only the countdown moves it; meanwhile the bar moves
-with the estimate.
+**What is read from rsync.** Only the byte count, the percentage and the file counts
+(`to-chk=<left>/<total>`, which `--no-inc-recursive` makes rsync print from its first line;
+`ir-chk=`, a list still growing, is never read) are taken from `--info=progress2`. The rate and the
+time left are kinstall's own, measured on the monotonic clock, because rsync's time field is the
+time taken by the file that just ended. The rate is the bytes over the seconds since rsync started
+(`45 MiB/s`), and `--` in the first second.
 
-The countdown is set against the estimate, the highest of those that stood over the last tenth of
-a second.
-Above it, the time shown falls to it, at least as fast as the clock and at most eight times as
-fast, so a high first figure, or one the estimate has fallen below, is corrected within a second or
-two wherever it came from. Below it, the time shown counts at the clock while within 6% of the
-estimate, slower the further below, and at 0.58 of the clock from 16% below on, which lets the copy
-catch up with a figure that is low. An estimate a little above the figure is as often a slow
-stretch of the copy as a copy slower than shown, and the clock keeps the figure from following it
-up; one well above is the copy's own pace. rsync prints a line as each file ends and once a second
-through a large file, so when no line has come for 0.2 s kinstall's reader counts the figure down
-from the last line's estimate as a line would. A whole second then stands for at most 1/0.58 +
-0.2 s, under two, and a front end framing once a second never shows one figure three times while
-the copy moves. A copy whose bytes and files have not advanced for 1.5 s, longer than rsync's second
-between running lines, is not moving and keeps its figure. The figure is never below a second until
-the copy's last line (`to-chk=0/N`, or no bytes and no files left), which reads 0:00:00, so
-0:00:00 is never shown on a copy still running. Slot B's copy works the same against slot A as it
-stands once the Packs and Firmware steps have installed into it: the step first walks slot A
-(`measuring slot A`), on its own filesystem in rsync's order, for its total, its hard-link bytes and
-its profile, so the native groups are counted and the bytes copied never pass the total. That walk
-reads a tree just written, from the page cache; a dry run, which writes no tree, keeps the live
-walk's figures for the system without the box store. The constants are held by replaying the rig's recorded copies (below).
+**The progress bar follows the time, not the bytes.** Once there is a time estimate, the step's
+fraction done is the seconds so far over those plus the time left (the figure shown, or the
+estimate while no figure is shown yet); before that it is the fraction of bytes, and it never moves
+backwards. The live tree's bytes are not spread like its time: two thirds of them go in the first
+third of the copy, so a bar of bytes would stand near its end through the last half minute of small
+files and links. The time shown reaches 0 as the copy ends, and the step reaches 100% with it.
 
-The files are counted by what they cost. rsync's `to-chk` counts every entry of its list, and a
+**How the time left is estimated.** The time left is the bytes still to go at a cost per byte plus
+the files still to go at a cost per file. A live tree copies its large files at the disk's speed
+and ends in many small ones, where the per-file cost sets the pace. Scaled from bytes alone, that
+tail would read as seconds when it takes a minute; scaled from files alone, the copy would read two
+or three times as long as it is.
+
+- The two costs, and an intercept for the seconds rsync spends listing the tree before its first
+  progress line, are fitted by least squares on up to 64 samples of the seconds, bytes and files
+  done. The samples are thinned so they stay spread over the whole copy, and each weighs half as
+  much for every 20 seconds it is older than the newest, so the costs are those of the part of the
+  tree being copied now.
+- Both costs are fitted only once bytes and files have each moved by a two-hundredth of their total
+  without moving in step. Until then one cost is fitted with the other held at a floor (0.1 ms a
+  file, or 2 ns a byte, below the 0.35 ms and 4 ns measured on a virtual disk), and the lower of
+  the two estimates is used.
+- There is no estimate until the samples span a second.
+- A cost the copy has not shown yet cannot be known. In a tree whose large files all come before
+  its small ones, the estimate is low until the small files start; since a figure once shown never
+  rises, it then counts down more slowly and reads low through the tail. The live tree mixes the
+  two from its first seconds.
+
+**When a figure first appears.** No figure is shown until the estimate has settled; until then the
+note says `estimating time left`. Early fits are low on a slow disk or before the small files
+start, and high after a slow start, and a figure shown from them would have to rise or stand still
+to meet the copy. The estimate has settled once the copy's fraction (the seconds so far over those
+plus the estimate) reaches 0.08 and the estimates of the last two seconds lie within 30% of the
+lowest of them, or once that fraction reaches 0.16 whatever they do. That fraction is of the
+estimate, so the forced settle comes before a fifth of the copy while the estimate is at most 1.31
+times the real time left; a higher estimate whose last two seconds still spread by more than 30%
+keeps the note at `estimating time left` past a fifth. The first figure shown is the
+estimate at that moment; from then on only the countdown moves it, while the bar keeps following
+the estimate.
+
+**How the figure counts down.** Once shown, the time left never rises: a figure that climbs while
+bytes go by reads as a copy going backwards. It is steered towards the estimate (the highest one of
+the last tenth of a second):
+
+- above the estimate, the figure falls to it at between one and eight times the clock's speed, so a
+  high figure is corrected within a second or two;
+- below the estimate, it counts at the clock's speed while within 6%, more slowly the further below,
+  and at 0.58 of the clock's speed from 16% below, which lets the copy catch up with a low figure;
+- rsync prints a line as each file ends and once a second through a large file, so when no line
+  has come for 0.2 s, kinstall counts the figure down by itself. A front end that redraws once a
+  second therefore never shows the same figure three times while the copy moves;
+- a copy whose bytes and files have not advanced for 1.5 s is not moving and keeps its figure;
+- the figure never drops below one second until rsync's last line (`to-chk=0/N`, or nothing left),
+  so `0:00:00` is never shown on a copy still running.
+
+**Slot B's copy** works the same way against slot A as it stands after the Packs and Firmware steps.
+The step first walks slot A (`measuring slot A`) for its total, its hard-link bytes and its
+profile, so the native groups installed into it are counted and the bytes copied never pass the
+total. That walk reads a tree just written, from the page cache. A dry run writes no tree and keeps
+the live walk's figures for the system without the box store.
+
+**Files are counted by what they cost.** rsync's `to-chk` counts every entry of its list, but a
 directory, a symbolic link or a later name of a hard-linked file costs a fraction of a regular
-file: fitted to the progress of the live medium's install onto a virtual disk, about 0.1 ms against
-0.35 ms, so each counts 0.3 of a file. The live tree keeps some twenty-five thousand links in its
-icon themes past the middle of its list; charged a file's cost, those links would read the rest of
-the copy as up to half again as long as it is. The payload walk visits the tree in
-rsync's own order (in each directory the entries that are not directories by name, then each
-directory by name followed by everything under it) and keeps the cost done after each 1/128 of the
-entries, with the box store and without it, the second being slot B's too; the files done and
-left the fit sees are that cost, read at the same fraction of rsync's list.
+file: about 0.1 ms against 0.35 ms, so each counts as 0.3 of a file. The live tree keeps some
+twenty-five thousand links in its icon themes past the middle of its list; charged a full file's
+cost, they would make the rest of the copy read up to half again as long as it is. The payload
+walk visits the tree in rsync's own order (in each directory, the entries that are not directories
+by name, then each directory by name followed by everything under it) and records the cost done
+after each 1/128 of the entries, with the box store and without it. The files done and left that
+the fit sees are that cost, read at the same fraction of rsync's list.
 
-With `KINSTALL_COPY_TRACE=<file>` in its environment, kinstall appends every line each copy's
-rsync prints to that file as `<seconds since the copy started> <line>`, after a `# root` or
-`# slot-b` line with the total and the hard-link bytes the time left is given and a `# prof` line
-holding the walk's profile. That is the stream the selftest's `harness copy` reads, and it reads
-the `# prof` line in place of a tree, so a copy on real hardware replays on the host as its time
-left was worked out, the reader's ticks given 0.2 s after each line that no other line follows
-sooner (`KI_HARNESS_TICKS`); a `# root` or `# slot-b` line starts the next copy with nothing
-carried over, so one trace replays both copies in turn. Eight such traces from the rig, five
-installs onto 30 GiB (both slots) and three onto 12 GiB (one slot), are kept thinned under
-`testing/fixtures/kinstall/`, and the selftest replays every copy in them, with the reader's ticks,
-and holds it to what a front end shows a frame a second (at twenty phases of the second) or two
-apart: no note reads `--:--:--`, until the estimate settles the note says `estimating time left`,
-from the first figure on no frame is without one or shows more than the frame before, and from a
-fifth of the copy on every frame shows a figure no more than a quarter (or 1.5 s) above the real
-time left, no figure for three frames above 1 s, no 0:00:01 for more than 4 s, and 0:00:00 at the
-end. The low bound is 0.6 of the real time less a second, the second for the note's whole
-seconds: on two of the slot B copies the estimate stands at 0.65 to 0.8 of the real time through
-the first half, and a figure that never rises keeps that start. The 12 GiB root copy also replays
-re-timed to the notes of two graphical installs on 12 GiB, whose disks were slower, under the same
-bounds. Each real copy also replays slowed two, three and five times over, as onto a disk that much
-slower, with a running line put in each second the slowed trace leaves without one, as rsync prints
-one a second through a large file; there every bound holds but the low one, which is 0.58 of the
-real time less 2 s, and 0:00:01 stands for 6 s at most. Each constant sits inside the range on
-which, varied alone, every replay passes but one, and `kinstall-core.h` names each range and what
-fails past it. That one is slot B's copy of `e2e10-30`, a 30 GiB install, which passes on no value:
-its estimate stands at 1.3 to 1.4 times the real time from 13 s to 17 s of its 28, through a
-stretch that copies slower than the rest, and the figure reads up to 1.33 times the real time
-there, so the selftest holds that copy to a third above. Fitting the constants on seven traces and
-replaying the eighth, each in turn, every held-out trace passes but two: `two30`, whose slot B
-estimate is low and then jumps, which the other seven would set to read under the low floor, and
-`e2e10-30`'s slot B. A disk or a tree unlike these eight copies can read below the low bound, and a
-figure that never rises keeps a low start to the end.
+**Recording and replaying a copy.** With `KINSTALL_COPY_TRACE=<file>` in its environment,
+kinstall appends every line each copy's rsync prints to that file as `<seconds since the copy
+started> <line>`. Each copy starts with a `# root` or `# slot-b` line holding the total and the
+hard-link bytes, followed by a `# prof` line holding the walk's profile. The selftest's `harness
+copy` replays such a trace on the host exactly as the installer worked out its time left, so a
+copy recorded on real hardware can be checked without that hardware. Eight thinned traces, five
+installs onto 30 GiB disks (both slots) and three onto 12 GiB (one slot), are kept under
+`testing/fixtures/kinstall/`. The selftest replays each, also slowed two, three and five times, and
+holds the figures a front end would show to fixed bounds: no `--:--:--`, no figure that rises, and
+from a fifth of the copy on no figure more than a quarter above the real time left (a third for
+slot B's copy in `e2e10-30`, which no single set of constants brings under a quarter) or below
+about 0.6 of it. With `KI_HARNESS_TICKS` in its environment the replay also gives the 0.2 s
+ticks kinstall's reader gives when no line comes, so the countdown between lines is checked too.
+`testing/fixtures/kinstall/README` lists each trace, the exact bounds the selftest holds and which
+copy sets each of them. `kinstall-core.h` names the range in which each constant keeps every replay passing, and
+what fails past it. A disk or a tree unlike these copies can still read low, and because a figure
+never rises, a low start stays low to the end.
 
 The copy streams the tree through the page cache and can fire `kdos-oomd`'s pressure trigger on a
 machine with little memory. The daemon kills nothing while most of memory is still available, and
-it never picks the copy: when an install starts (other than a dry run), the wizard sets its own
+it never picks the copy: when an install starts (other than a dry run), `kinstall` sets its own
 `oom_score_adj` to -900, which the install child and every program it runs (`rsync`,
 `cryptsetup`, `mkfs`) inherit, and the daemon passes over any process at or below -500 (see
 [kdos-oomd](daemons.md#how-it-decides)). -900 is above the kernel's "never kill", so the kernel's
@@ -893,7 +907,7 @@ One choice sets the console and the session:
   that named only an XKB layout gets the console keymap nearest it: a table first, then
   `<layout>-latin1`, then `<layout>`, because kbd's bare `de`, `dk`, `no`, `fr`, `sg` and `fr_CH` are
   7-bit maps with no ü ö ä ß, and its bare `pt` is the OLPC laptop's. German gives `de-latin1`. The
-  Boot step copies the name to the ESP as `EFI/kdos/keymap`, for the disk passphrase prompt.
+  Bootloader step copies the name to the ESP as `EFI/kdos/keymap`, for the disk passphrase prompt.
 - With an XKB layout, `/etc/kdos/xkb.conf` holds it for `kdos-settingsd`, which serves it as
   locale1's keyboard: the login screen's KWin reads it before anybody types, and startplasma hands
   it to every session. `/etc/xdg/kxkbrc` carries the same layout as the Keyboard page of System
@@ -982,54 +996,71 @@ kinstall --dump look  [--json]
 None needs a terminal, none writes to a disk, and each prints to standard output only. The
 graphical installer reads all four, with `--config -` for the answers so far.
 
-- **`probe`** is the machine as the installer sees it: firmware (with Secure Boot, and in the text
-  form its width when it is 32-bit), processor with its thread count (the text form's `(8
-  threads)`; the JSON keeps the key `cores`, which the window reads), memory, whether the session is live, the size of
-  the system it would copy and of the container library within it, the disks (whether each is
-  removable, read-only or the boot medium, and `boot_copy`, the text form's `BOOT MEDIA (copy)`,
-  for a disk whose image carries the running medium's id in its primary volume descriptor's
-  Volume Set Identifier, or in udev's `ID_FS_PUBLISHER_ID` for a disk the probe cannot open) and their partitions (filesystem, label, and whether
-  each is an ESP, a BIOS boot partition or mounted; an ESP is typed as one in GPT, or 0xef in an
-  MBR, as on a written stick; `remap`, the text form's `remap <name>`, when the partition's
-  `/dev` node answers for another device than sysfs's partition: `ventoy` for the node Ventoy's
-  hook points at the ISO's mapping, the dm name otherwise. Such a node is never read, since it
-  would read the other device, and neither is udev's record for the partition's own device
-  number, which udev probed through the same node; the partition is read from its whole disk at
-  its own offset, so Ventoy's boot partition is `vfat VTOYEFI`, and it is never an ESP. An exFAT
-  filesystem is named by its boot sector and its label and uuid taken from udev's record, since
-  the label is a root-directory entry, and a filesystem no signature matches takes udev's type,
-  label and uuid), and the logical volumes. For each disk it
-  also says whether the install fits (`fits`, and the reason in `problem`, by `ki_disk_check()`)
-  and whether two slots do (`ab_fits`, by `ki_ab()` on that disk erased onto LVM), and at the top
-  what the copy takes (`install_bytes`), what the copy writes (`copy_system_bytes` and
-  `copy_store_bytes`, the payload less every hard-link name after a file's first, which the
-  copy makes a link at no cost: the totals its progress line counts to, and the text form's
-  `copies` line; null when the payload was given), what a reused root must hold (`root_need_bytes`, the
-  copy and the 2 GiB of `KI_ROOT_FREE_MB`), what a disk must hold (`need_bytes`) and what two
-  slots need (`ab_need_bytes`); the text form prints a refused disk's reason and `one slot` under it. Each
-  disk also carries the signature written on the whole device, with or without partitions:
-  `fstype` as blkid names it (`LVM2_member` for a physical volume, `iso9660` for a written
-  stick), its `label` (an ISO 9660 image's volume id), for a physical volume its group in `vg`,
-  read from the `slaves` of an active volume in `/sys/block`, or from `lvm pvs` as root, and
-  empty where neither knows it, and for an ISO 9660 image its size in `fs_bytes`, from its
-  primary volume descriptor, or where its last partition ends when the device cannot be read (0
-  when neither is known). `iso_image` is true when that image is what the disk holds: every
-  partition is one of its hybrid windows, holding FAT, ISO 9660 or no filesystem, and ends inside
-  the descriptor's size, or, with the descriptor unread, some partition starts inside the first
-  MiB, where an image's windows do and no partitioning tool puts one. A stick repartitioned after
-  it was written keeps the stale descriptor, and so its `iso9660` `fstype`, but not `iso_image`,
-  and every front end lists its partitions as what an erase destroys. The text form prints the
-  signature as `whole disk: LVM2_member, volume group kdos` or `whole disk: iso9660 KDOS_0_2`. A partition that is a physical volume carries its group in its own `vg`, read the
-  same way. The sizes follow the answers given with `--config`: the swap, and whether the box store is copied. It
-  is what to paste into a bug report. Run as root it first activates every LVM volume group, as the
-  wizard does, so the logical volumes it lists are the ones the reuse plan would offer; run as an
-  ordinary user it lists only those already active. A device it may not open, which is every disk
-  when it runs as an ordinary user, is described from udev's database instead,
-  `/run/udev/data/b<major>:<minor>`, world-readable: `ID_FS_TYPE`, `ID_FS_LABEL` and `ID_FS_UUID`
-  for the filesystem, `ID_PART_ENTRY_TYPE` for the ESP and BIOS boot types and
-  `ID_PART_TABLE_TYPE` for the table, so the window, whose dumps run as the session's user, sees
-  what is on each partition. It measures the live system by walking the root filesystem, so the
-  test suite runs it only with `--payload-kb`, which takes the size given and walks nothing.
+- **`probe`** is the machine as the installer sees it, and it is what to paste into a bug report.
+  The sizes in it follow the answers given with `--config`: the swap, and whether the box store is
+  copied.
+
+  *The machine.* The firmware (with Secure Boot, and in the text form its width when it is
+  32-bit); the processor with its thread count (the text form's `(8 threads)`; the JSON key is
+  `cores`, which the window reads); the memory; whether the session is live.
+
+  *The sizes*, at the top: what the copy takes (`install_bytes`); what the copy writes
+  (`copy_system_bytes` and `copy_store_bytes`, the payload less every hard-link name after a
+  file's first, which the copy makes a link at no cost; these are the totals the progress line
+  counts to and the text form's `copies` line, and null when the payload was given with
+  `--payload-kb`); what a reused root must hold (`root_need_bytes`: the copy plus the 2 GiB of
+  `KI_ROOT_FREE_MB`); what a disk must hold (`need_bytes`); and what two slots need
+  (`ab_need_bytes`).
+
+  *Each disk.* Whether it is removable, read-only or the boot medium, and `boot_copy` (the text
+  form's `BOOT MEDIA (copy)`) for a disk whose image carries the running medium's id, in its
+  primary volume descriptor's Volume Set Identifier, or in udev's `ID_FS_PUBLISHER_ID` for a disk
+  the probe cannot open. Whether the install fits (`fits`, with the reason in `problem`, by
+  `ki_disk_check()`) and whether two slots do (`ab_fits`, by `ki_ab()` on that disk erased onto
+  LVM); the text form prints a refused disk's reason, and `one slot`, under it. The signature
+  written on the whole device, with or without partitions:
+
+  - `fstype` as blkid names it (`LVM2_member` for a physical volume, `iso9660` for a written
+    stick) and its `label` (an ISO 9660 image's volume id);
+  - for a physical volume, its group in `vg`, read from the `slaves` of an active volume in
+    `/sys/block`, or from `lvm pvs` as root, and empty where neither knows it;
+  - for an ISO 9660 image, its size in `fs_bytes`, from its primary volume descriptor, or from where
+    its last partition ends when the device cannot be read (0 when neither is known);
+  - `iso_image`, true when that image is what the disk holds: every partition is one of its hybrid
+    windows (holding FAT, ISO 9660 or no filesystem) and ends inside the descriptor's size, or,
+    with the descriptor unread, some partition starts inside the first MiB, where an image's
+    windows do and no partitioning tool puts one. A stick repartitioned after it was written keeps
+    the stale descriptor, and so its `iso9660` `fstype`, but not `iso_image`, and every front end
+    lists its partitions as what an erase destroys.
+
+  The text form prints the signature as `whole disk: LVM2_member, volume group kdos` or `whole
+  disk: iso9660 KDOS_0_2`.
+
+  *Each partition.* Its filesystem and label, and whether it is an ESP (typed as one in GPT, or
+  0xef in an MBR, as on a written stick), a BIOS boot partition or mounted. A partition that is a
+  physical volume carries its group in its own `vg`, read the same way as a disk's. `remap` (the
+  text form's `remap <name>`) marks a partition whose `/dev` node answers for another device than
+  sysfs's partition: `ventoy` for the node Ventoy's hook points at the ISO's mapping, the dm name
+  otherwise. Such a node is never read, since it would read the other device, and neither is
+  udev's record for the partition's device number, which udev probed through the same node; the
+  partition is read from its whole disk at its own offset instead, so Ventoy's boot partition reads
+  as `vfat VTOYEFI`, and it is never an ESP. An exFAT filesystem is named by its boot sector, with
+  its label and uuid taken from udev's record, since the label is a root-directory entry; a
+  filesystem no signature matches takes udev's type, label and uuid.
+
+  *The logical volumes.* Run as root, the probe first activates every LVM volume group, as the
+  wizard does, so the volumes it lists are the ones the reuse plan would offer; run as an ordinary
+  user it lists only those already active.
+
+  *Running as an ordinary user.* A device the probe may not open, which is every disk when it runs
+  as an ordinary user, is described from udev's world-readable database instead,
+  `/run/udev/data/b<major>:<minor>`: `ID_FS_TYPE`, `ID_FS_LABEL` and `ID_FS_UUID` for the
+  filesystem, `ID_PART_ENTRY_TYPE` for the ESP and BIOS boot types and `ID_PART_TABLE_TYPE` for the
+  table. The graphical installer, whose dumps run as the session's user, sees what is on each
+  partition this way.
+
+  The probe measures the live system by walking the root filesystem, so the test suite runs it only
+  with `--payload-kb`, which takes the size given and walks nothing.
 - **`plan`** runs the same planner the wizard does, so the steps and their skips are the real
   ones, and the verdict of the answers check and then the target check (see [Fallbacks, and how
   an unattended run ends](#fallbacks-and-how-an-unattended-run-ends)) as `refused`; the JSON also
@@ -1548,9 +1579,9 @@ bios-install`, or no `limine` on the `PATH`, fails the Bootloader step. Booted f
 path is complete and each of these is a warning on the Install and Done pages; Limine's own
 `error:` lines are in `kinstall.log`.
 
-A whole system installed by the erase plan, with `limine bios-install <disk> 2` run on it, boots
-on SeaBIOS in the rig through Limine to the greeter and a session, from slot A and from slot B
-picked in the menu. A trial boot through `kdos-bootctl` has not been run on BIOS.
+A disk written by the erase plan starts on SeaBIOS through Limine to the login screen and a
+session, from slot A and from slot B picked in the menu. A trial boot of an update through
+`kdos-bootctl` has not been tested on BIOS firmware.
 
 ### The NVRAM boot entry
 
@@ -1654,10 +1685,10 @@ about four seconds in all (Packs 2 s, Firmware, Configure, Accounts and Finish 0
 when it is copied, and **Slot B** the system less the box store, which its copy never enters, at
 190 MiB/s; the live tree's 4.8 GiB took 50 to 56 seconds and slot B 21 to 28. When a binhost is named
 (`binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, or a release named in `/ports/TREE`, the
-order `kdos update` looks in), **Packs** adds 1 s for each port of the chosen native groups, an
-allowance no install has measured; with none named the groups go to `groups-pending`, nothing
-downloads, and Packs keeps its 2 s. A
-reader takes a missing weight as 1.
+order `kdos update` looks in) and the machine has a network, **Packs** adds 1 s for each port of
+the chosen native groups, an allowance no install has measured. With no binhost or no network the
+groups go to `groups-pending`, nothing downloads, and Packs keeps its 2 s. A reader takes a missing
+weight as 1.
 
 Status 0 is a finished install, 1 a failed one, and 2 answers refused by the answers check before
 anything was written, with the reason in an `F` line whose step is -1. The process exits with the
@@ -1672,57 +1703,252 @@ operating system; its log is still `/var/log/kinstall.log`.
 ## The graphical installer
 
 **Install KDOS**, `kdos-installer-gui`, is a Kirigami window with ten steps down its side; a step
-already answered can be returned to by clicking it, and a step ahead cannot:
+already answered can be returned to by clicking it, and a step ahead cannot.
 
-| Step | Asks for |
-|---|---|
-| Welcome | The release this medium installs, "This installs KDOS %1." with `Backend::release`: `VERSION` from `/etc/kdos-release`, or `VERSION_ID` and `+BUILD_ID` from `/etc/os-release` on a root with no record (`Backend::readRelease`), the form `kdos version`, the splash and the greeter give; the line is hidden when neither names one. The time zone, from `/usr/share/zoneinfo/zone1970.tab` with UTC first, narrowed by a typed filter (one match is chosen; a filter that matches nothing keeps the chosen zone, shown as "<zone> (no zone matches the filter)"), with the local time there; beside it the processor, memory, firmware, how many of the disks found can take the install, and the install size: what the copy writes, the probe's `copy_system_bytes`, and with a box store of at least 1 MiB "<whole> — <system> system and <store> boxed-app store" (`Backend::installSize`; a smaller store is its empty directories and is counted in the one size), the totals the Install page's copy line counts to. With Secure Boot on, which reaches the installer only past a boot manager that skips the firmware's verification (an enforcing firmware refuses the medium), the firmware row adds ", Secure Boot on" and a warning says the installed computer will not start until Secure Boot is turned off in the firmware setup, because Limine's EFI loader is unsigned and KDOS enrols no keys. Next waits for a disk that can take the install: with none found the page says "No disk was found to install on.", and with disks of which none can take it, as when the stick it runs from is the only disk in sight, "No disk here can take the install: " and the first refused disk's `problem` as a sentence ("/dev/sda is the medium this runs from.") |
-| Keyboard | The XKB layout and variant, from `xkeyboard-config`'s `evdev.lst`, with a search field over the layouts' English names. A search that matches none shows *No layout matches "…"* in the list's place, and `Alt` with a letter types nothing into the field (`AltGr`, which xkb's default level-3 key `lv3:ralt_switch` makes a level-3 shift rather than `Alt`, still types, so `AltGr+Q` is `@` on German; an option mapping right Alt to Alt, such as `lv3:ralt_alt`, would make it type nothing there). A layout with no file under `xkb/symbols` (such as `custom`) is not listed. The layout's name and the variant list sit in a form of one fixed width, so the labels do not move as the layout changes. The console keymap is the one nearest the layout. On the live medium each choice of layout or variant is also the live session's from that moment: the window writes `~/.config/kxkbrc`'s `[Layout]` (`LayoutList=<layout>,us`, or `us` alone; `VariantList` to match; `Use=true`) through KConfig and sends KConfig's change notice for it (`ConfigChanged` on `/kxkbrc`, interface `org.kde.kconfig.notify`), the one signal on which KWin's `KConfigWatcher` loads the layout list again. fcitx5 follows without a change of its own: its XKB override is off, so it decodes keys with the keymap KWin hands it. The Encryption and Account pages' passwords therefore hold the characters the same keys type at the installed greeter. A **Test** field under the form ("Type here to try the layout") tries the keys and is never stored. On an installed machine the layout is the install's answer only |
-| Disk | Which disk, and how. Under each disk a line names what it holds, partition by partition with its type, label and size ("Holds: …"); for a disk with no partitions, the probe's whole-device `fstype` and `vg` ("LVM physical volume (volume group kdos)", "Holds: ext4 on the whole disk"); for a disk the probe marks `iso_image`, a written stick, the image by its `label` and `fs_bytes` in place of its hybrid partitions ("Holds: ISO 9660 image “KDOS_0_2” on the whole disk, 1.7 GiB"), while a stick repartitioned since lists its partitions; a partition the probe marks `remap` as "Ventoy's boot partition 32.0 MiB", or "mapped to <name> <size>" for another mapping ("Holds: exfat “Ventoy” 8.0 GiB, Ventoy's boot partition 32.0 MiB"), and never as an ESP or a root; or "Empty", so two disks of one size are told apart; the rows take keyboard focus, Tab reaching them, Space choosing one, and the focused row framed in `Kirigami.Theme.focusColor` round both its lines. A partition that is an LVM physical volume is named by the probe's `vg` for it, as a whole disk is. Choosing a disk with no partitions sets the erase plan, as the reuse plan has nothing there to use; when exactly one disk can take the install and none is chosen, the page chooses it on arrival as its row would. Erasing a disk with partitions adds a warning naming each by type, label and size ("Erasing this disk destroys: …"), and erasing a physical volume a warning naming its group. Each disk that cannot take the install says why on its row, from the probe's `problem`, except that a disk too small says so in the page's own units, from the probe's `need_bytes`, with as many decimals as keep the two sizes apart. The page probes the disks again on every visit and, after a pause, whenever the swap or the box-images answer changes, since both move what a disk must hold; **Look Again** probes them at once, for a disk attached since (below). **Erase the disk and install KDOS** lays it out with `kinstall`, with **Two system slots** ticked and, on a disk that holds two, a line saying how an update uses them and that this disk holds two; on a disk that does not, the box stays and a warning says that two slots need more, that this disk gets one, that an update then cannot be undone, and that the box left ticked still puts the system on an LVM volume group, so a second slot can be added later; **Use partitions that already exist** offers an ESP (partitions typed as one or holding FAT, never the BIOS boot partition) and a root (never an ESP, the BIOS boot partition or an LVM physical volume; logical volumes too), with **Format it** for the ESP; each partition is listed by device, size, filesystem and label, and a disk's only ESP candidate is chosen for it when it is typed as an ESP (`Backend::soleEsp`), never a lone FAT partition, which **Format it**, on by default, would wipe. A disk with no ESP disables the ESP list ("No EFI system partition on this disk") and holds Next with "This disk has no EFI system partition: make one with Partition Manager, or erase the disk." A root list with nothing in it says why: no partition a root can go on (make one with Partition Manager), or LVM volumes not active yet (Look Again activates them on the live medium; elsewhere `vgchange -aay` as root, then Look Again). **Partition Manager…** opens Partition Manager; when it has run and closed the disks are probed again, and the page turns to the existing partitions if the chosen disk then holds partitions, and to the erase plan if it holds none. If it fails to start, the page says so and the plan is left as it was. Then the filesystem (ext4, btrfs, xfs or f2fs), the swap (none, a file, or a partition; the reuse plan offers none or a file, and a disk that gets two slots none or a volume, the A/B layout's swap whatever kind was asked for) and its size, a field shown on every plan and greyed while the swap is None, so the form's label column and every control keep their place. After a pause on each change of an answer the page asks `--dump plan` as the session's user and shows its `swap_problem`, the target check's swap rule alone, under the size; on the erase plan with a swap, Next waits for the plan made for the answers as they stand ("Checking that the swap fits…") and then until the swap fits |
-| Encryption | LUKS2 under the system and its passphrase twice, with a strength hint, Tab and Shift+Tab moving between the two fields as on the Account page; while the second is empty the page asks "Type the passphrase again." The hint rates by length alone, the tiers the terminal installer's meter uses: under 8 characters the short advice, 8 to 15 "Fair", 16 and over "Long, good". The strength hint is at least as wide as its short advice on one line, so the form's field column is laid out wide enough for "Short: a passphrase of several words is far harder to guess" not to wrap, up to the page's width; on a page too narrow for the labels and that column side by side, as at the window's minimum width, the form takes Kirigami's one-column layout inside the page and the advice wraps. With the two system slots the whole volume group is inside the one container, so one passphrase at every boot opens all of it; the page says there is no recovery key before anyone types one. It also says the boot prompt types with the console keymap nearest the Keyboard page's layout, so a character that keymap has no key for cannot be typed there, and that a layout with no console keymap of its own types with the US map |
-| Account | Your account (full name, user name, password twice with a strength hint, administrator), or an OEM install; automatic login on an encrypted root; the hostname, and whether root is locked or its password, twice, with the same strength hint. A strength hint keeps its room under its field while the field is shown, typed in or not, so the second field never moves as the first is typed, and each second field's placeholder is "Password, again". While a second field is empty the page asks for it ("Type the password again.", "Type root's password again."), never "do not match". Tab from a first password field goes to its second, past the first's reveal button, which Shift+Tab from the second field reaches; Space there shows or hides the first field's text. The page holds the core's name rules: a user name is lowercase letters, digits, `-` and `_`, starting with a letter or `_`; a hostname is letters a–z, digits and dashes, not starting or ending with a dash, and an empty one reads "Give the computer a name." A user name of the image's own accounts is refused on the page |
-| Look | The accent and the desk; each desk is drawn as a small screen in the colour scheme's roles: KDOS's panel along the bottom, Dock's top bar and floating dock, Tiling's top bar and three tiled windows |
-| Applications | From `kinstall --dump apps`, read once without the answers for the boxed preselection and then with them: under **KDOS applications**, the native groups as checkboxes, downloaded during the install, or only recorded on a medium that names no binary host or when the plan's `network` is false (the line above them then says "No network was found" and that they are installed after the first boot once there is a network), which the line above them says with the command on a line of its own, so the label's wrapping never splits it (`sudo kdos update install --pending` when the Account page's Administrator is ticked or the install is OEM, `su -c 'kdos update install --pending'` otherwise; on a medium that names no binary host each row's accessible name gives the same command), the language group the keyboard or time zone points at ticked and labelled "Ticked for the Japanese keyboard" (the page applies only what changed in that answer since its last dump, as the terminal wizard does); under **Boxed applications**, the catalogue's groups, recorded for the first login; and whether the live session's box images are kept. Each native group names how many ports it installs, a meta-port member counted as the ports it depends on |
-| Summary | `kinstall --dump plan` for these answers, so what it shows is what runs. The disk is named by model, size and device, and on the erase plan the banner reads "Everything on <model>, <size> (<device>) is erased when the install starts: <contents>.", the contents in the Disk page's words; on the reuse plan it names the root and, when the plan's `format_esp` is on, the ESP as formatted, each as "<device> (<contents>)" (`Backend::partitionNamed`), and says the other partitions are kept; the confirmation before the install names the same. Its swap row gives the plan's `swap_mb` and the kind made: "a volume in the group" when the plan's `lvm.swap_mb` is set (the A/B layout), else "a partition" or "a file in the root" by its `swap` (`Backend::swapText`). It shows the native groups as **KDOS applications**, "downloaded during the install" when the plan's `binhost` is true and its `network` is not false, "recorded; installed after the first boot once there is a network" when the binhost is named and the network is false, and otherwise "recorded; this installs it once a binary host answers:" with the command on a line of its own, in the form the plan's `wheel` and `oem` say the first account can run (`sudo kdos update install --pending`, or `su -c 'kdos update install --pending'` for an account outside `wheel`), and answers the core would refuse (the answers check, then the target check) are refused here. When the plan's `root_free_bytes` is under its `root_low_bytes`, a warning reads "The system will have <size> free after the install: too little for application groups or boxed apps". Its labels sit beside their values: every value fills its column, wraps, and asks for at most 34 grid units, because Kirigami's form stacks every label above its value as soon as one value is wider than the room beside its label |
-| Install | The steps and their progress, from the event stream, and a bar over the whole install: the weights of the steps done, and the running step's fraction of its own, over the weights of the steps not skipped. The warnings so far are listed as the Done page lists them |
-| Done | How it ended (on success, "Restart into KDOS, and take the install medium out when the screen goes dark."), the warnings, one bullet each, a repeated one once, each starting with a capital and its commands set as code, and **Restart Now**; on a failure `kinstall`'s reason, the end of the log when `kinstall` sent any, and **Back to the Summary**; **Open the Log** whenever `kinstall` ran and the session may read the log, which opens it as `text/plain` through KIO in the default text editor, with no application chooser |
+The steps are Welcome, Keyboard, Disk, Encryption, Account, Look, Applications, Summary, Install
+and Done.
+
+**Welcome.** Asks for the time zone and shows the machine.
+
+- The line "This installs KDOS %1." names the release on the medium (`Backend::release`):
+  `VERSION` from `/etc/kdos-release`, or `VERSION_ID` and `+BUILD_ID` from `/etc/os-release` on a
+  root with no release record (`Backend::readRelease`), the same form `kdos version`, the splash
+  and the login screen give. The line is hidden when neither file names a release.
+- The time zone comes from `/usr/share/zoneinfo/zone1970.tab`, with UTC first, narrowed by a typed
+  filter. A filter with one match chooses it; a filter that matches nothing keeps the chosen zone,
+  shown as "<zone> (no zone matches the filter)". The local time in the zone is shown with it.
+- Beside it are the processor, memory, firmware, how many of the disks found can take the install,
+  and the install size. The install size is what the copy writes, the probe's
+  `copy_system_bytes`; with a box store of at least 1 MiB it reads "<whole> — <system> system and
+  <store> boxed-app store" (`Backend::installSize`). A smaller store is only its empty directories
+  and is counted in the one size. These are the totals the Install page's copy line counts to.
+- With Secure Boot on, the firmware row adds ", Secure Boot on" and a warning says the installed
+  computer will not start until Secure Boot is turned off in the firmware setup: Limine's EFI
+  loader is unsigned and KDOS enrols no keys. The installer sees Secure Boot on only past a boot
+  manager that skips the firmware's verification, since an enforcing firmware refuses the medium.
+- **Next** waits for a disk that can take the install. With no disk found the page says "No disk
+  was found to install on."; with disks of which none can take it (as when the stick KDOS runs
+  from is the only disk in sight) it says "No disk here can take the install: " followed by the
+  first refused disk's `problem` as a sentence ("/dev/sda is the medium this runs from.").
+
+**Keyboard.** Asks for the XKB layout and variant, from `xkeyboard-config`'s `evdev.lst`. The
+console keymap is the one nearest the layout.
+
+- A search field filters the layouts by their English names. A search that matches none shows
+  *No layout matches "…"* in the list's place. `Alt` with a letter types nothing into the field;
+  `AltGr` still types, because xkb's default level-3 key (`lv3:ralt_switch`) makes it a level-3
+  shift rather than `Alt`, so `AltGr+Q` is `@` on German. An option mapping right Alt to Alt, such
+  as `lv3:ralt_alt`, would make it type nothing there.
+- A layout with no file under `xkb/symbols` (such as `custom`) is not listed.
+- The layout's name and the variant list sit in a form of fixed width, so the labels do not move
+  as the layout changes.
+- A **Test** field under the form ("Type here to try the layout") tries the keys and is never
+  stored.
+- On the live medium, each choice of layout or variant becomes the live session's layout at once.
+  The window writes the `[Layout]` group of `~/.config/kxkbrc` (`LayoutList=<layout>,us`, or `us`
+  alone; `VariantList` to match; `Use=true`) through KConfig and sends KConfig's change notice for
+  it (`ConfigChanged` on `/kxkbrc`, interface `org.kde.kconfig.notify`), the signal on which KWin
+  reloads its layout list. fcitx5 follows by itself: its XKB override is off, so it decodes keys
+  with the keymap KWin hands it. The passwords typed on the Encryption and Account pages therefore
+  hold the characters the same keys type at the installed login screen. On an installed machine the
+  choice is only the install's answer.
+
+**Disk.** Asks which disk, how to use it, the filesystem and the swap.
+
+*The disk list.* Under each disk a line names what it holds, so two disks of one size can be told
+apart:
+
+- partition by partition, with each one's type, label and size ("Holds: …"); a partition that is
+  an LVM physical volume is named by its volume group;
+- for a disk with no partitions, the probe's whole-device `fstype` and `vg` ("Holds: LVM physical
+  volume (volume group kdos)", "Holds: ext4 on the whole disk");
+- for a written stick, which the probe marks `iso_image`, the image by its `label` and `fs_bytes`
+  in place of its hybrid partitions ("Holds: ISO 9660 image “KDOS_0_2” on the whole disk,
+  1.7 GiB"); a stick repartitioned since lists its partitions instead;
+- a partition the probe marks `remap` as "Ventoy's boot partition 32.0 MiB", or "mapped to <name>
+  <size>" for another mapping ("Holds: exfat “Ventoy” 8.0 GiB, Ventoy's boot partition
+  32.0 MiB"), and never as an ESP or a root;
+- otherwise "Empty".
+
+The rows take keyboard focus: Tab reaches them, Space chooses one, and the focused row is framed in
+`Kirigami.Theme.focusColor` round both its lines. Each disk that cannot take the install says why
+on its row, from the probe's `problem`; a disk too small says so in the page's own units, from the
+probe's `need_bytes`, with as many decimals as keep the two sizes apart. When exactly one disk can
+take the install and none is chosen, the page chooses it on arrival. Choosing a disk with no
+partitions sets the erase plan, since the reuse plan has nothing there to use.
+
+The page probes the disks again on every visit, and after a pause whenever the swap or the
+box-images answer changes, since both move what a disk must hold. **Look Again** probes them at
+once, for a disk attached since (see below for what it runs).
+
+*Erase the disk and install KDOS* lays the disk out with `kinstall`, with **Two system slots**
+ticked.
+
+- On a disk that holds two slots, a line says how an update uses them.
+- On a disk that does not, the box stays and a warning says that two slots need more room, that
+  this disk gets one, and that an update then cannot be undone. With the box left ticked the system
+  still goes on an LVM volume group, so a second slot can be added later.
+- Erasing a disk with partitions adds a warning naming each by type, label and size ("Erasing this
+  disk destroys: …"), and erasing a physical volume a warning naming its group.
+
+*Use partitions that already exist* offers two lists, each partition named by device, size,
+filesystem and label:
+
+- an ESP: partitions typed as one or holding FAT, never the BIOS boot partition, with **Format it**
+  beside it (on by default). A disk's only ESP candidate is chosen for you when it is typed as an
+  ESP (`Backend::soleEsp`), never when it is only a lone FAT partition, which **Format it** would
+  wipe. A disk with no ESP disables the list ("No EFI system partition on this disk") and holds
+  Next with "This disk has no EFI system partition: make one with Partition Manager, or erase the
+  disk.";
+- a root: partitions that are not an ESP, the BIOS boot partition or an LVM physical volume, and
+  logical volumes. An empty root list says why: no partition a root can go on (make one with
+  Partition Manager), or LVM volumes that are not active yet (on the live medium Look Again
+  activates them; elsewhere run `vgchange -aay` as root, then Look Again).
+
+*Partition Manager…* opens Partition Manager. When it closes, the disks are probed again, and the
+page turns to the existing partitions if the chosen disk now holds partitions, or to the erase plan
+if it holds none. If Partition Manager fails to start, the page says so and leaves the plan as it
+was.
+
+*Filesystem and swap.* The filesystem is ext4, btrfs, xfs or f2fs. The swap is none, a file or a
+partition; the reuse plan offers none or a file, and a disk that gets two slots offers none or a
+volume (the A/B layout's swap, whatever kind was asked for). The size field is shown on every plan
+and greyed while the swap is None, so the form's labels and controls keep their place. After a
+pause on each change, the page runs `--dump plan` as the session's user and shows its
+`swap_problem` (the target check's swap rule alone) under the size. On the erase plan with a swap,
+Next waits for that plan ("Checking that the swap fits…") and then until the swap fits.
+
+**Encryption.** Asks whether to encrypt the system with LUKS2, and the passphrase twice.
+
+- Tab and Shift+Tab move between the two fields. While the second is empty the page asks "Type
+  the passphrase again."
+- A strength hint rates the passphrase by length alone, in the tiers the terminal installer's
+  meter uses: under 8 characters the "Short" advice, 8 to 15 "Fair", 16 and over "Long, good". The
+  form's field column is wide enough for "Short: a passphrase of several words is far harder to
+  guess" to fit on one line, up to the page's width; on a page too narrow for labels and fields
+  side by side, as at the window's minimum width, the form stacks them and the advice wraps.
+- The page says, before anyone types, that there is no recovery key. With two system slots the
+  whole volume group is inside the one container, so one passphrase at every boot opens all of it.
+- It also says the boot prompt types with the console keymap nearest the Keyboard page's layout,
+  so a character that keymap has no key for cannot be typed there, and that a layout with no
+  console keymap of its own types with the US map.
+
+**Account.** Asks for your account (full name, user name, password twice, administrator) or an OEM
+install, automatic login on an encrypted root, the hostname, and whether root is locked or, if not,
+root's password twice.
+
+- Each password has the same strength hint, which keeps its room under its field whether or not
+  anything is typed, so the second field never moves. Each second field's placeholder is
+  "Password, again"; while it is empty the page asks for it ("Type the password again.", "Type
+  root's password again.") rather than saying the two do not match.
+- Tab from a first password field goes to its second, past the first field's reveal button;
+  Shift+Tab from the second field reaches that button, and Space there shows or hides the text.
+- The page applies the backend's name rules. A user name is lowercase letters, digits, `-` and
+  `_`, starting with a letter or `_`, and must not be one of the image's own accounts. A hostname
+  is letters a–z, digits and dashes, not starting or ending with a dash; an empty one reads "Give
+  the computer a name."
+
+**Look.** Asks for the accent and the desk. Each desk is drawn as a small screen in the colour
+scheme's roles: KDOS's panel along the bottom, Dock's top bar and floating dock, and Tiling's top
+bar with three tiled windows.
+
+**Applications.** Reads `kinstall --dump apps`, once without the answers for the boxed
+preselection and then with them, and shows two lists and one choice:
+
+- Under **KDOS applications**, the native groups as checkboxes, each naming how many ports it
+  installs (a meta-port member counted as the ports it depends on). They are downloaded during the
+  install, or only recorded when the medium names no binary host or the plan's `network` is false.
+  In that case the line above them says why. With a binary host named but no network it says no
+  network was found and that the groups are installed after the first boot once there is a
+  network; with no binary host named it says the system names none and that the groups are
+  installed once a binary host answers. Either way it gives the command on a line of its own, so
+  the label's wrapping never splits it: `sudo kdos update install --pending` when the Account page's
+  Administrator is ticked or the install is OEM, `su -c 'kdos update install --pending'`
+  otherwise. On a medium that names no binary host, each row's accessible name gives the same
+  command.
+- The language group the keyboard or time zone points at is ticked and labelled "Ticked for the
+  Japanese keyboard" (or the matching reason). As in the terminal wizard, the page applies only what
+  changed in that answer since its last dump.
+- Under **Boxed applications**, the catalogue's groups, recorded for the first login.
+- Whether the live session's box images are kept.
+
+**Summary.** Shows `kinstall --dump plan` for these answers, so what it shows is what runs, and
+refuses answers the backend would refuse (the answers check, then the target check).
+
+- The disk is named by model, size and device. On the erase plan the banner reads "Everything on
+  <model>, <size> (<device>) is erased when the install starts: <contents>.", the contents in the
+  Disk page's words. On the reuse plan it names the root and, when the plan's `format_esp` is on,
+  the ESP as formatted, each as "<device> (<contents>)" (`Backend::partitionNamed`), and says the
+  other partitions are kept. The confirmation before the install names the same.
+- The swap row gives the plan's `swap_mb` and the kind made (`Backend::swapText`): "a volume in the
+  group" when the plan's `lvm.swap_mb` is set (the A/B layout), otherwise "a partition" or "a file
+  in the root" by its `swap`.
+- The native groups appear as **KDOS applications**: "downloaded during the install" when the
+  plan's `binhost` is true and its `network` is not false; "recorded; installed after the first
+  boot once there is a network" when a binhost is named and the network is false; otherwise
+  "recorded; this installs it once a binary host answers:" with the command on a line of its own,
+  in the form the plan's `wheel` and `oem` say the first account can run.
+- When the plan's `root_free_bytes` is under its `root_low_bytes`, a warning reads "The system will
+  have <size> free after the install: too little for application groups or boxed apps".
+- Labels sit beside their values: each value wraps within its column and asks for at most 34 grid
+  units, because Kirigami's form stacks every label above its value as soon as one value is wider
+  than the room beside its label.
+
+**Install.** Shows the steps and their progress from the event stream, and a bar over the whole
+install: the weights of the steps done plus the running step's fraction of its own, over the
+weights of the steps not skipped. The warnings so far are listed as the Done page lists them.
+
+**Done.** Says how the install ended.
+
+- On success: "Restart into KDOS, and take the install medium out when the screen goes dark.", the
+  warnings (one bullet each, a repeated one once, each starting with a capital and its commands
+  set as code) and **Restart Now**.
+- On a failure: `kinstall`'s reason, the end of the log when `kinstall` sent any, and **Back to the
+  Summary**.
+- **Open the Log**, whenever `kinstall` ran and the session may read the log, opens it as
+  `text/plain` through KIO in the default text editor, with no application chooser.
 
 A page taller than the window scrolls, and moving the focus with Tab scrolls the focused control
 into view, with a spacing to spare.
 
-It is a front end and nothing more. The machine is described to it by `kinstall --dump
-probe|look|apps|plan --json`, run as the session's user, `probe`, `apps` (after the first) and
-`plan` with the answers so far on standard input; the probe reads what it may not open from udev's
-database. On the live medium (a root filesystem that is an overlay, the probe's own test) three
-runs are the exception: the first probe, **Look Again** and the Summary's plan run `pkexec
-/usr/bin/kinstall --config - --dump probe|plan --json` under the install's own action,
+**It is a front end and nothing more.** It learns about the machine from `kinstall --dump
+probe|look|apps|plan --json`, run as the session's user, with the answers so far on standard input
+for `probe`, `plan` and every `apps` dump after the first. A probe run as the user reads what it
+may not open from udev's database.
+
+**Three dumps run as root on the live medium.** On the live medium (a root filesystem that is an
+overlay, the probe's own test), the first probe, **Look Again** and the Summary's plan run `pkexec
+/usr/bin/kinstall --config - --dump probe|plan --json` under the install's own polkit action,
 `io.kdos.installer.run`, which the live rule grants with no password. Only a root probe activates
-the LVM volume groups the live boot leaves inactive, whose volumes are otherwise missing from the
-root list, and only a root plan sees a volume group named `kdos` whose volumes are inactive, which
-the install would refuse (see [Volume-group name clashes](#volume-group-name-clashes)). Where
-`pkexec` is missing or the request is refused, the dump runs again
-as the user. The payload walk as the user cannot enter what only root may, so it measures a
-smaller system than root's, and the Disk page's swap check, a plan run as the user, would name a
-largest swap a mebibyte above the one the Summary's root plan accepts. So the front end keeps the
-`payload_kb` and `appbox_kb` of the last probe that ran as root and passes them, with
-`--payload-kb` and `--appbox-kb`, to every plan, root's or the user's, and to every probe run as
-the user, and both pages decide on the same number; the install measures its own. A probe given
-the payload walks nothing, so its `copy_system_bytes` and `copy_store_bytes` are null and the
-window puts the root probe's in their place (`Backend::withCopyBytes`). A root probe is
-given none and measures again, so **Look Again** takes in a tree that has grown since. A probe
-asked for while the first root probe still runs (the Disk page asks on every visit) waits for it
-and runs once it has answered, so its figures are kept; until a root probe's figures are kept, the
-Disk page's swap check runs as root too, the Summary's way. A newer dump otherwise supersedes an
-older one of its kind, and a superseded user dump is killed; a root dump cannot be signalled by the
-session's user, so it is left to run to its end and its answer is dropped, and neither the window
-nor quitting waits for it. The erase confirmation names the disk by
-model, size and device node and what is on it ("Everything on <model>, <size> (<device>) will be
-erased: <contents>."), in the words of the Disk page's rows and the Summary's banner, which
-`Backend` makes for all three: each partition by type, label and size, an LVM physical volume
-partition or whole disk by its group (`LVM physical volume (volume group kdos)`), or the
-filesystem on a whole disk with none. The
-install is `pkexec /usr/bin/kinstall --config - --unattended --events json`, with
-the answers, the passwords among them, written to `kinstall`'s standard input. Every program it
+the LVM volume groups the live boot leaves inactive, whose volumes would otherwise be missing from
+the root list, and only a root plan sees an inactive volume group named `kdos`, which the install
+would refuse (see [Volume-group name clashes](#volume-group-name-clashes)). Where `pkexec` is
+missing or the request is refused, the dump runs again as the user.
+
+**Both pages use the same size.** The payload walk run as the user cannot enter what only root
+may, so it measures a smaller system than root's, and a swap check made from it would accept a
+swap a mebibyte larger than the Summary's root plan does. The window therefore keeps the
+`payload_kb` and `appbox_kb` of the last root probe and passes them, with `--payload-kb` and
+`--appbox-kb`, to every plan and to every probe run as the user; the install itself measures its
+own. A probe given the payload walks nothing, so its `copy_system_bytes` and `copy_store_bytes` are
+null, and the window puts the root probe's figures in their place (`Backend::withCopyBytes`). A
+root probe is given no payload and measures again, so **Look Again** takes in a tree that has grown
+since.
+
+**Dumps that overlap.** A probe asked for while the first root probe still runs (the Disk page asks
+on every visit) waits for it, so its figures are kept; until then the Disk page's swap check runs
+as root too, as the Summary's does. Otherwise a newer dump supersedes an older one of its kind, and
+a superseded user dump is killed. A root dump cannot be signalled by the session's user, so it runs
+to its end and its answer is dropped; neither the window nor quitting waits for it.
+
+**The erase confirmation** names the disk by model, size and device node and what is on it
+("Everything on <model>, <size> (<device>) will be erased: <contents>."), in the same words as the
+Disk page's rows and the Summary's banner, which `Backend` makes for all three: each partition by
+type, label and size, an LVM physical volume (partition or whole disk) by its group (`LVM physical
+volume (volume group kdos)`), or the filesystem on a whole disk with no partitions.
+
+**The install** is `pkexec /usr/bin/kinstall --config - --unattended --events json`, with the
+answers, the passwords among them, written to `kinstall`'s standard input. Every program the window
 starts is an argument vector given to `QProcess`, never a shell.
 
 **One window per session.** The program is unique on the session bus as
@@ -1756,8 +1982,9 @@ first event a missing exit line is `kinstall` stopping unexpectedly.
 `/usr/bin/kinstall`, compiled into the program and never looked up on `PATH`, because `pkexec`
 matches the path exactly. Its default is `auth_admin` for the active session and `no` otherwise. On
 the live medium, `63_live-installer.sh` installs `49-kdos-installer-live.rules`, which grants the
-action, and kpmcore's helper for Partition Manager, to the active local session with no password;
-the copy leaves the rule out, so an installed machine asks for an administrator's password.
+active local session three things with no password: this action, kpmcore's helper for Partition
+Manager, and the welcome tour's `kdos persist create` command. The copy leaves the rule out, so an
+installed machine asks for an administrator's password.
 
 A password or passphrase that starts or ends with a space is refused on its page, because the
 answer-file parser trims the ends of every value, and a line break cannot reach a value, so a
@@ -1816,10 +2043,10 @@ edit of the same sources passes it.
 | `kinstall-core/conf.c` | The defaults, the answer file, the answers check, the service list, the filesystem table and the slot sizing |
 | `kinstall-core/dump.c` | `--dump probe`, `plan`, `apps` and `look` |
 | `kinstall-core/events.c` | `--events json` |
-| `kinstall-core/kinstall-core.h` | The shared types |
+| `kinstall-core/kinstall-core.h` | The shared types, the sizing and copy constants, and the version, `KI_VERSION` |
 | `kdos-installer/pages.c` | The eleven wizard pages |
 | `kdos-installer/main.c` | The header, sidebar and navigation, the event loop, the command line |
-| `kdos-installer/kinstall.h` | The wizard's types and the version, `KI_VERSION` |
+| `kdos-installer/kinstall.h` | The wizard's types |
 
 The superblock reader recognises LUKS, NTFS, FAT, xfs, f2fs, squashfs, ext2/3/4, btrfs, swap and LVM
 physical volumes itself rather than parsing `blkid` or `lsblk` output, so the installer does not

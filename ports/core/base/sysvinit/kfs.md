@@ -2,9 +2,10 @@
 sysvinit supplies PID 1. KDOS installs eight commands from it and nothing else: `init`, its alias
 `telinit`, `halt` with the aliases `reboot` and `poweroff`, `shutdown`, `runlevel` and `killall5`,
 with their manual pages and those of `inittab(5)` and `initctl(5)`. `init` reads `/etc/inittab`,
-runs `/etc/init.d/rcS` at boot and `rcK` at shutdown, and respawns the console logins, each of
-which ends in `agetty`; services are kept running by `ksvc`, not by init. Why sysvinit was chosen, and the one way to ask it for a
-runlevel, are in
+runs `/etc/init.d/rcS` at boot and `rcK` at shutdown, and respawns what `inittab` marks
+`respawn`: the display manager's starter `kdos-dm` on the first console, and the `agetty` logins
+on the second console and the first serial port. Services are kept running by `ksvc`, not by
+init. Why sysvinit was chosen, and the one way to ask it for a runlevel, are in
 [sysvinit as PID 1](../../../../docs/kdos/01-philosophy/decisions.md#sysvinit-as-pid-1);
 the boot it drives is in
 [rcS and the service scripts](../../../../docs/kdos/03-architecture/boot-and-init.md#rcs-and-the-service-scripts).

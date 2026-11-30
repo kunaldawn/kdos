@@ -65,5 +65,6 @@ the patterns, magic files, encodings and constants the editor ships with, from i
   the sibling directory the offline build looks for. Without it the package carries no patterns,
   magic or encodings, and the build does not say so.
 - **The menu icon is a PNG.** `build.sh` rasterises upstream's `resources/icon.svg` to a 256-pixel
-  `hicolor` PNG with `rsvg-convert`, because the session's icon lookup reads no SVG; see
-  [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port).
+  `hicolor` PNG with `rsvg-convert`; see
+  [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port) for how the
+  session resolves an `Icon=`.

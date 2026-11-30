@@ -1,8 +1,13 @@
 ## About
 xdg-desktop-portal is the portal front end: it owns `org.freedesktop.portal.Desktop` on the
 session bus and forwards each request to the backend `kde-portals.conf` names for it in a Plasma
-session, [xdg-desktop-portal-kde](#port-xdg-desktop-portal-kde). It also names the application
-behind each request, and the permission store keeps a grant per application id.
+session: [xdg-desktop-portal-kde](#port-xdg-desktop-portal-kde) by default, with
+[xdg-desktop-portal-gtk](#port-xdg-desktop-portal-gtk) beside it for Settings, KWallet for the
+Secret portal and Plasma's `plasmanotify` backend, from
+[plasma-workspace](#port-plasma-workspace), for the Notification portal. Sandboxed applications
+and boxes reach the desktop through it: file pickers, screen capture, the camera and opening
+links. It also names the application behind each request, and the permission store keeps a grant
+per application id.
 
 ## Notes
 The camera portal keeps a PipeWire connection whose loop it enters when it attaches the loop's

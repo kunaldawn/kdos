@@ -1,0 +1,198 @@
+/* ██╗  ██╗██████╗  ██████╗ ███████╗
+ * ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+ * █████╔╝ ██║  ██║██║   ██║███████╗
+ * ██╔═██╗ ██║  ██║██║   ██║╚════██║
+ * ██║  ██╗██████╔╝╚██████╔╝███████║
+ * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+ * ---------------------------------
+ *   kdos.dev — the bar at the top of both books
+ * ---------------------------------
+ *
+ * mksite.py puts the site's bar at the top of every page of the KDOS book
+ * and KDOS from Scratch, and serves this file as assets/bar.css after the
+ * accents' custom properties, which it writes on .kdbar rather than on
+ * <html>: each book has properties of the same names, and the bar must
+ * leave the book's own colours alone. Every rule is under .kdbar for the
+ * same reason, and sets what a book's own element rules would otherwise
+ * give the bar (link colours, list styles, fonts).
+ *
+ * The bar is laid over the top of the page, the full width of the window
+ * whatever width the book gives its body, and .kdbar-space keeps the
+ * book's text below it. It scrolls away with the page and is not pinned,
+ * so a #fragment a reader opens lands with its heading in sight.
+ *
+ * Text is set only in --text, --muted or --pri, on --deep, --var or
+ * --line-soft, and the skip link in --deep on --pri: the pairs mksite.py
+ * checks, and one of them reversed.
+ */
+
+@font-face {
+  font-family: "Terminus";
+  src: url(fonts/terminus.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+.kdbar-space { height: 56px; }
+/* The link past the bar to the page's first heading: above the window
+ * until the keyboard reaches it. */
+.kdbar .kdbar-skip {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 1002;
+  padding: 10px 14px;
+  background: var(--pri);
+  color: var(--deep);
+  font-weight: 700;
+}
+.kdbar .kdbar-skip:focus { top: 8px; outline: 3px solid var(--text); }
+.kdbar, .kdbar * { box-sizing: border-box; }
+.kdbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  height: 56px;
+  background: var(--deep);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  font: 400 16px/1 "Terminus", ui-monospace, "DejaVu Sans Mono", monospace;
+  text-align: left;
+}
+.kdbar__inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.kdbar a, .kdbar a:visited, .kdbar summary {
+  color: var(--text);
+  text-decoration: none;
+  font: inherit;
+  background: none;
+}
+.kdbar ul { list-style: none; margin: 0; padding: 0; }
+.kdbar li { margin: 0; }
+.kdbar p { margin: 0; }
+.kdbar :focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
+
+.kdbar__brand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.kdbar .kdbar__brand { font-size: 20px; }
+.kdbar__brand img { width: 28px; height: 28px; image-rendering: pixelated; }
+
+.kdbar__nav { flex: 1; }
+.kdbar .nav__list { display: flex; align-items: center; gap: 2px; }
+.kdbar .nav__list > li { position: relative; }
+.kdbar .nav__link, .kdbar .dd__panel a, .kdbar__panel a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 3px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.kdbar .nav__link { text-transform: uppercase; }
+.kdbar .nav__link:hover, .kdbar .dd[open] > .nav__link,
+.kdbar .dd__panel a:hover, .kdbar__panel a:hover {
+  background: var(--line-soft);
+  color: var(--pri);
+}
+/* The group that holds the book being read is marked as the site marks
+ * the section a page is in, and the book's own entry in it. */
+.kdbar .nav__link.is-here, .kdbar .dd__panel a[aria-current], .kdbar__panel a[aria-current] {
+  color: var(--pri);
+}
+.kdbar .nav__link.is-here::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: -10px;
+  height: 3px;
+  background: var(--pri);
+}
+.kdbar .dd__panel a[aria-current]::before, .kdbar__panel a[aria-current]::before { content: "> "; }
+.kdbar details > summary { list-style: none; }
+.kdbar details > summary::-webkit-details-marker { display: none; }
+.kdbar .dd__caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+}
+.kdbar .dd__panel, .kdbar__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  min-width: 240px;
+  background: var(--var);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--pri);
+  box-shadow: 6px 6px 0 var(--line-soft);
+  padding: 6px;
+  z-index: 1001;
+}
+.kdbar .dd__panel { left: 0; }
+
+.kdbar__menu { display: none; position: relative; margin-left: auto; }
+.kdbar__menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.kdbar__menu[open] > summary { background: var(--line-soft); color: var(--pri); }
+.kdbar__icon, .kdbar__icon::before, .kdbar__icon::after {
+  display: block;
+  width: 16px;
+  height: 2px;
+  background: currentColor;
+}
+.kdbar__icon { position: relative; }
+.kdbar__icon::before, .kdbar__icon::after { content: ""; position: absolute; left: 0; }
+.kdbar__icon::before { top: -5px; }
+.kdbar__icon::after { top: 5px; }
+.kdbar__panel {
+  right: 0;
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+.kdbar .menu__top { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; border-bottom: 1px dotted var(--line); }
+.kdbar .menu__top a { text-transform: uppercase; }
+.kdbar .menu__group { padding: 6px 0; border-bottom: 1px dotted var(--line); }
+.kdbar .menu__group:last-child { border-bottom: 0; }
+.kdbar .menu__label {
+  margin: 4px 11px 2px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+@media (max-width: 1040px) {
+  .kdbar__nav { display: none; }
+  .kdbar__menu { display: block; }
+}
+
+@media print {
+  .kdbar, .kdbar-space { display: none; }
+}

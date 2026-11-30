@@ -70,6 +70,6 @@ program's name.
 The campaign videos are not shipped. They are upstream's separate `sequences.wz`, hundreds of
 megabytes in its standard-quality set, which `-DWZ_INCLUDE_VIDEOS` would download at build time and
 the build leaves at its default `OFF`; the campaigns play without the briefing videos, and the game
-says on the Campaign screen that they are missing. Upstream's `sequences.wz` (the `wz-sequences`
-releases), copied into `/usr/share/warzone2100/` beside the other data packages, where
-`WZ_INCLUDE_VIDEOS` would install it, adds them.
+says on the Campaign screen that they are missing. To add them, download upstream's
+`sequences.wz` (from its `wz-sequences` releases) and copy it into `/usr/share/warzone2100/`
+beside the other data packages, where `WZ_INCLUDE_VIDEOS` would have installed it.

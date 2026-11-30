@@ -10,8 +10,8 @@ boot, compiled from the sources in the tarball's `roms/`.
 
 ## Flags
 - `--target-list=x86_64-softmmu,aarch64-softmmu,riscv64-softmmu` — build three system
-  emulators: this machine's own architecture, the aarch64 boards the tree cross-compiles for, and
-  riscv64. The target list is the largest lever on the size of the package.
+  emulators: this machine's own architecture, aarch64 (64-bit ARM), and riscv64. The target list
+  is the largest lever on the size of the package.
 - `--libexecdir=/usr/lib/qemu` — the directory of the helper programs QEMU starts, such as
   `qemu-bridge-helper`, which QEMU looks for there by the path compiled in. `qemu-bridge-helper`
   is installed without its setuid bit and with no `/etc/qemu/bridge.conf`, so `-netdev bridge`

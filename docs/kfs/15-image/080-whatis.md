@@ -1,10 +1,15 @@
 # The manual index
 
-`man` finds a page by walking the manual tree, but [`apropos`]{.idx} and [`whatis`]{.idx} search an index, and
-without one they print nothing and exit 0, which looks exactly like "nothing matches". The build
-writes no index while it installs packages: `chroot.env` sets `KPKG_SKIP_INDEX=man`, so kpkg's
-manual trigger is skipped on every install. `script/phases/70_image/080_whatis.sh` writes the
-index once, over the finished tree, with mandoc's [`makewhatis`]{.idx}, and checks that it was written.
+This page explains how `apropos` and `whatis` get the index they search. Read it if either command
+prints nothing on a machine that has manual pages.
+
+`man` finds a page by walking the manual tree, but [`apropos`]{.idx} and [`whatis`]{.idx} search an
+index. Without one they print nothing and exit 0, which looks exactly like "nothing matches".
+
+The build writes no index while it installs packages: `script/env/chroot.env` sets
+`KPKG_SKIP_INDEX=man`, so kpkg's manual trigger is skipped on every install.
+`script/phases/70_image/080_whatis.sh` writes the index once, over the finished tree, with
+mandoc's [`makewhatis`]{.idx}, and checks that it was written.
 
 ## The manual roots
 

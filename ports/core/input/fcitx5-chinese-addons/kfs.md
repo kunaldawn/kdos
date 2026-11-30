@@ -7,13 +7,18 @@ character is typed, and punctuation. It is the Chinese engine among the language
 builds; the input method as a whole is described in
 [Input methods](../../../../docs/kdos/03-architecture/session.md#input-methods).
 
-Two of upstream's features are left out: the Qt configuration tool, and cloud pinyin.
+Two of upstream's features are left out: the Qt editors for custom phrases and pinyin
+dictionaries, and cloud pinyin.
 
 ## Flags
 
-- `-D ENABLE_GUI=Off` — Builds no configuration tool. Upstream's is Qt 6 Widgets and needs
-  fcitx5-qt's widget addons, which are not a port; fcitx5's own configuration is text files.
-- `-D ENABLE_BROWSER=Off` — Builds no built-in browser for the configuration tool, which would
+- `-D ENABLE_GUI=Off` — Builds neither Qt plugin that upstream's settings window loads: the custom
+  phrase editor and the pinyin dictionary manager, installed under `/usr/lib/fcitx5/qt6`. Both link
+  `Fcitx5Qt6WidgetsAddons` from [fcitx5-qt](#port-fcitx5-qt), which is not in this port's
+  `depends`. The engines' ordinary options are still set on the Input Method page of
+  [fcitx5-configtool](#port-fcitx5-configtool), and custom phrases are the text file
+  `~/.local/share/fcitx5/pinyin/customphrase`.
+- `-D ENABLE_BROWSER=Off` — Builds no built-in browser for the dictionary manager, which would
   need Qt WebEngine. It is read only when `ENABLE_GUI` is on.
 - `-D ENABLE_CLOUDPINYIN=Off` — Builds no cloud pinyin addon, which sends the pinyin being typed
   to an online service and offers what comes back as a candidate: off, what is typed never leaves

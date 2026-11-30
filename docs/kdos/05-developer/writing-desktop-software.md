@@ -38,21 +38,21 @@ Plasma over D-Bus and link no Qt at all.
 | `kcm-kdos-firewall` | System Settings module | The firewall's named services through `kdos-powerd`, and the prompt that offers to let a blocked program in |
 | `kcm-kdos-look` | System Settings module | One accent everywhere, and Phosphor mode |
 | `kcm-kdos-health` | System Settings module | The Health page of Info Center and System Settings, and the KDOS rows of About this System |
-| `ksystemstats-kdos` | ksystemstats plugin, sensor face and page | System Monitor's KDOS sensors: boxes, energy by application, the A/B slots |
+| `ksystemstats-kdos` | ksystemstats plugin, sensor face and page | System Monitor's KDOS sensors: boxes, energy by application, the A/B slots; the KDOS Meters face and page |
 | `plasmoid-kdos-privacy` | Plasma widget | Microphone, camera and screen lamps in the tray, naming the program and its box |
 | `plasmoid-kdos-checklist` | Plasma widget and QML module | The first-run checklist, ticking itself as each step is done |
-| `kdos-runner` | KRunner D-Bus runner, in C | The `kdos` verbs, favourites, routes, packs on the boot medium, shortcuts and the offline library in KRunner |
-| `kdos-notice` | Session program, in C | The system's notices: restarts after an update, CVEs, the trial slot, a rollback, memory kills; confirms a booted slot |
-| `kded-kdos` | kded6 module | Keeps the accent in step with Plasma, offers the sets it finds on a stick, and starts Samba for a login that can share folders |
+| `kdos-runner` | KRunner D-Bus runner, in C | The `kdos` verbs, favourites, routes, packs on the boot medium, shortcuts, the offline library and the local language model in KRunner |
+| `kdos-notice` | Session program, in C | The system's notices: restarts after an update, CVEs, the trial slot, a rollback, memory kills, missing firmware; confirms a booted slot |
+| `kded-kdos` | kded6 module | Keeps the accent in step with Plasma, offers the sets it finds on a stick, starts Samba for a login that can share folders, and restarts a plasmashell that has stopped |
 | `kdos-discover` | Discover backend and notifier plugin | Packs, boxes and ports in Discover, and the A/B update notifier |
 | `kio-library` | KIO worker | `library:/`, the offline library as a folder in Dolphin and the file dialogs |
-| `kdos-transcribe` | KIO file-item action plugin | Transcribe in Dolphin's menu for audio and video, offline |
+| `kdos-transcribe` | KIO file-item action plugin | Transcribe in Dolphin's menu for audio and video, offline, while a speech model is installed |
 | `kdos-kwin-motion` | KWin effects (JavaScript) | Windows unfold and fold, the splash powers on, logout powers down |
 | `kwin-effect-kdos-keys` | KWin effect (QML) | The key card on `Meta+F1` and `Meta+/` |
 | `kwin-script-kdos-runraise` | KWin script | One key per terminal program raises its Konsole window or opens one |
 | `kwin-script-kdos-window-memory` | KWin script | A program's window opens where its last one closed |
 | `kdos-plasma-look` | Plasma packages, generated | The eight global themes, the `kdos` Plasma style, the three desks, KSplash, and the defaults under `/usr/share/kdos/xdg` |
-| `kdos-welcome` | Welcome Center pages | The KDOS tour: accessibility, accent, Phosphor mode, the desk picker, system and help |
+| `kdos-welcome` | Welcome Center pages | The KDOS tour: accessibility, the look and Phosphor mode, the desk picker, the system, persistence, software, the library, keys, privacy, help, getting started, what's new and making it yours |
 | `kdos-installer-gui` | Kirigami application | The graphical installer, a front end over `kinstall` |
 
 The full-screen CRT effect of Phosphor mode is not among them: it is a built-in KWin effect added
@@ -149,12 +149,14 @@ global theme, desk layout or wallpaper whose id is outside `org.kdos.*`.
 
 ## The toolkit rule
 
-Only code in `src/desktop` may link Qt 6 and KDE Frameworks 6, and no KDOS code links anything
-else from the toolkit list: no GTK, no libadwaita or WebKitGTK, no Qt 5 or KF5, no wxWidgets,
-FLTK or Tk, and no Xlib. Inside `src/desktop`, a program that is set-id, installed under `sbin`
-or started by `rcS` is held to the full ban as well: code that runs as root or before anyone has
-logged in links no toolkit. Every other area of `src/` keeps the full ban, so the root daemons,
-`kpkg`, `kinstall` and `kdos-appbox` stay small and start before the session exists.
+Only code in `src/desktop` may link Qt 6, KDE Frameworks 6 and the Plasma libraries built on them,
+and no KDOS code links anything else from the toolkit list: no GTK, no libadwaita or WebKitGTK, no
+Qt 5 or KF5, no wxWidgets, FLTK or Tk, and no Xlib named directly (the KF6 libraries reach Xlib
+themselves, and that is allowed). Inside `src/desktop`, a program that is set-id, installed under
+`sbin` or started by `rcS` is held to the full ban as well: code that runs as root or before anyone
+has logged in links no toolkit. Every other area of `src/` (`src/system`, `src/daemons`, `src/art`
+and `src/devtools`) keeps the full ban, so the root daemons, `kpkg`, `kinstall` and `kdos-appbox`
+stay small and start before the session exists.
 
 `testing/preflight.sh` enforces this on the built tree: it reads the `NEEDED` entries of every ELF
 file a `src/` port installs, and of each library those name one level down, and names each file
@@ -236,8 +238,10 @@ update into Plasma's update notification. The behaviour is in
 
 `kdos-plasma-look` writes its packages at build time: `genlook.py` and `kdos-theme` expand the
 palette into the eight global themes, the colour schemes, the Plasma style, the desk layouts and
-KSplash, so no accent is ever spelled by hand. `kdos-welcome` installs Welcome Center's extra pages,
-which a patch to `plasma-welcome` shows straight after the welcome page and before Plasma's own. A
+KSplash, so no accent is ever spelled by hand. `kdos-welcome` installs Welcome Center's extra pages.
+A patch to `plasma-welcome` shows a page whose file name starts `00-` to `09-` (KDOS's
+Accessibility page) straight after the welcome page and before Plasma's own; every other page keeps
+its place before the last page. A
 piece that ships a package Plasma installs is checked by `kpackagetool6` in the test run.
 
 ### Session programs in C
@@ -317,7 +321,7 @@ accent switch) is left to finish when its page closes rather than killed half do
 A piece never runs as root. It reaches what needs root one of two ways:
 
 - **A daemon on the system bus.** `kdos-powerd` serves `io.kdos.Power1` (the firewall, the accent,
-  the splash) and `kdos-sysupdated` serves `io.kdos.Slots1` and `org.freedesktop.sysupdate1`.
+  the splash and file sharing) and `kdos-sysupdated` serves `io.kdos.Slots1` and `org.freedesktop.sysupdate1`.
   Each asks polkit about the caller for each method that changes something, so the piece calls the
   method and the polkit agent prompts when an administrator must approve. A module that shows a control as available or
   not asks polkit first without a prompt, as the firewall module does.

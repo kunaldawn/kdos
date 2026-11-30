@@ -329,7 +329,7 @@ updates keep it and build it here again (see
    ```
 
    The build's output scrolls past, then `==> Package created:
-   /var/cache/kpkg/packages/pv-1.12.0-1.tar.xz`, one `==> Installing` line per file, and
+   /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz`, `==> Installing pv-1.12.0-2`, and
    `==> Package 'pv' installed successfully`. On an eight-thread virtual machine this takes about
    12 seconds. `--keep-cache` keeps the package file for a later `kpkgadd`.
 
@@ -360,8 +360,11 @@ sudo kpkg remove pv
 ```
 
 `kpkg remove` is `kpkgdel`. It removes the files in the package's manifest that no other package
-claims, and every directory of it that is left empty. It does not check
-reverse dependencies: `kpkg remove bash` removes bash. Before removing a library, list the recipes
+claims, and every directory of it that is left empty. It also drops the package's lines from
+the world set and the origin record, `/var/lib/kdos/world` and `/var/lib/kdos/origin`, so the next
+`kdos update` does not install it again. The removal reaches only the running root: if an update
+is already waiting in the other A/B slot, the package is still installed there, so run
+`kpkg remove` again after booting into it. It does not check reverse dependencies: `kpkg remove bash` removes bash. Before removing a library, list the recipes
 whose `depends =` names it:
 
 ```bash
@@ -538,7 +541,8 @@ A `kpkg install` or `kpkg remove` waits and never finishes
 ## Known gaps
 
 - [No published release's update has been applied to an installed machine](../../kdos/06-reference/known-gaps.md#no-published-releases-update-has-been-applied-to-an-installed-machine)
-- `kpkg help` lists an `update` command that does not exist; see
+- `kpkg` has no `update` command: `kpkg update` prints
+  `kpkg: unknown command 'update' — try: kpkg help` and exits 1. Updating is `kdos update`; see
   [Packaging](../../kdos/06-reference/command-index.md#packaging) in the command index.
 
 ## See also

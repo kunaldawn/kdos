@@ -116,18 +116,26 @@ terminal programs in the old one. Run `kdos theme <accent>` instead. See
 
 ### `~/.config/kdos/phosphor`
 
-Written by `kdos phosphor on`, and the record of what it changed. A KConfig file with two groups:
-`[Saved]` holds the value each key it was about to change had in your own file, and `[Unset]` names
-each key your file did not have. `kdos phosphor off` writes each one back and deletes this file, so
-switching the mode off returns your files to what they were, key for key. While the file exists,
-Phosphor mode is on.
+Phosphor mode's own state, and the record of what switching it on changed, so that switching it off
+can put everything back. `kdos phosphor` writes it; it is a KConfig file with up to four groups:
+
+| Group | Holds |
+|---|---|
+| `[Settings]` | Options that outlast the mode, such as `Terminus`: `kdos phosphor terminus on\|off` records it whether the mode is on or off |
+| `[State]` | `On=true` while the mode is on, and `PreviousAccent`, the accent it replaced |
+| `[Saved]` | The value each key the mode changed had in your own file before it changed it |
+| `[Unset]` | The name of each key the mode set that your own file did not have |
+
+`kdos phosphor off` writes every `[Saved]` value back, removes every `[Unset]` key, and clears
+`[State]`, so switching the mode off returns your files to what they were, key for key. The file
+itself stays, holding `[Settings]`.
 
 The keys the mode changes are KWin's: `[Plugins]` `kdos_crtEnabled`, `kdos_unfoldEnabled`,
 `kdos_loginEnabled` and `kdos_quitEnabled` (with `loginEnabled` and `sessionquitEnabled` off, so
 the KDOS motion replaces KWin's own), and the effect's settings under `[Effect-kdos_crt]` in
 `kwinrc`; the accent; and, with the Terminus option, the fixed-width font in `kdeglobals` and the
-Konsole profile. Do not edit it while the mode is on. See
-[`kdos phosphor`](../04-programs/kdos-command.md#kdos-phosphor).
+Konsole profile. Do not edit the file while the mode is on: a wrong `[Saved]` value is what `off`
+would write back. See [`kdos phosphor`](../04-programs/kdos-command.md#kdos-phosphor).
 
 ### `~/.config/kdosrc`
 
@@ -137,7 +145,7 @@ KDOS's own KConfig file, for the settings that belong to the desktop rather than
 |---|---|---|
 | `[Desk]` | `Layout` | The desk in force: `kdos`, `dock` or `tiling`. `kdos desk <name>` and the Welcome Center's desk page write it |
 | `[Desk]` | `LaidOut` | When a desk was last laid out, in seconds since 1970, written by the desk's layout script |
-| `[Desk]` | `LaidOutPanels` | The SHA-256 of the panels a desk laid out, as plasmashell describes them: each panel's location and alignment, its applets' plugins in order, and the settings every desk writes into them, Start's icon and label, the task manager's pinned launchers and each meter's face. Only values an applet writes back unchanged when it loads are described, since the digest is taken before the applets load. Written by `kdos desk` after a layout, or by the first `kdos desk status` after the first login's; a desk whose Start has no icon, whose task manager has no launchers or whose meter has no face is not recorded, and reads as arranged. `status` compares it with the panels now to tell whether you have arranged them since |
+| `[Desk]` | `LaidOutPanels` | A SHA-256 fingerprint of the panels as the desk laid them out: each panel's place and alignment, its widgets in order, Start's icon and label, the task manager's pinned launchers and each meter's face. `kdos desk status` compares it with the panels as they are now to tell whether you have rearranged them since. Written by `kdos desk` after a layout, or by the first `kdos desk status` after the first login's. A desk whose Start has no icon, whose task manager has no launchers or whose meter has no face is not recorded, and `status` reports it as arranged by you |
 
 `/usr/share/kdos/xdg/kdosrc` does not exist; a system default would go in `/etc/xdg/kdosrc`. Before
 `kdos desk` replaces the panels it copies them to `~/.config/kdos/desk-undo/` (which `kdos desk
@@ -277,8 +285,8 @@ To set it up:
 
 1. Create the repository: `restic -r <repo> init`. It asks for a password twice.
 2. Put that password alone in `~/.config/kdos/backup.pass` and make it mode 0600
-   (`chmod 600 ~/.config/kdos/backup.pass`). `kdos backup run` refuses to run while the file is
-   readable by group or others.
+   (`chmod 600 ~/.config/kdos/backup.pass`). `kdos backup run` refuses to run while the file
+   grants its group or other users any access at all.
 3. Uncomment `repo` and the `include`/`exclude` lines you want.
 4. Run `kdos backup run`, or uncomment the nightly line described in the next section.
 
@@ -365,15 +373,22 @@ stored; it is measured each time the list is asked for. See
 
 ### Window memory
 
-The KDOS window memory script opens a program's window where its last one closed. Its settings are
-in `kwinrc`, under `[Script-kdos_window_memory]`, and System Settings' KWin Scripts page edits them:
+The KDOS window memory script, a KWin script that is on by default, opens a program's window where
+its last one closed, at the same size. Its two settings are in `kwinrc`, under
+`[Script-kdos_window_memory]`. The script has no settings dialog, so set them with `kwriteconfig6`
+and switch the script off and on again on System Settings' KWin Scripts page, or log out and in:
+
+```sh
+kwriteconfig6 --file kwinrc --group Script-kdos_window_memory --key RememberDesktop true
+```
 
 | Key | Default | Means |
 |---|---|---|
-| `Exclude` | — | Window classes the script leaves alone, comma-separated |
+| `Exclude` | A built-in list: Plasma's shell, KRunner, Spectacle, Yakuake, the polkit and wallet prompts, the Welcome Center and the Xwayland video bridge | The application ids the script leaves alone, comma-separated. A value replaces the built-in list rather than adding to it, so copy the ones you want to keep |
 | `RememberDesktop` | `false` | Whether a window also returns to the virtual desktop it closed on |
 
-The remembered places are kept in `$XDG_STATE_HOME/kdos/window-memory`.
+The remembered places are kept in `$XDG_STATE_HOME/kdos/window-memory`, by default
+`~/.local/state/kdos/window-memory`.
 
 ---
 
@@ -388,7 +403,7 @@ upstream's default. A file of the same name in `/etc/xdg` is read before it, and
 |---|---|---|
 | `kdeglobals` | Every KDE and Qt 6 program | The look-and-feel `org.kdos.bone.desktop` (dark) and `org.kdos.paper.desktop` (light), not switched automatically; the fonts, Noto Sans 10 for text and JetBrains Mono 10 fixed-width; Konsole as the terminal; the icon theme `KDOS` and the sound theme `kdos`; animations at half length (`AnimationDurationFactor=0.5`); double-click to open; and `ghns=false` under `[KDE Action Restrictions]`, locked, so no *Get New…* button downloads anything. Installed by `kdos-plasma-look`, with the greeter's colours generated into it |
 | `kwinrc` | KWin | Four virtual desktops in one row, named `main`, `www`, `hack` and `misc`; one window switcher entry per application; the zoom following the text cursor; auto-tiling (Krohnkite) off; and fcitx5 as the input method KWin starts |
-| `kglobalshortcutsrc` | `kglobalacceld` | The KDOS chords beside KDE's defaults: `Meta+Q` closes a window, `Meta+F1` and `Meta+/` show the key card, `Meta+Return` and `Ctrl+Alt+T` open Konsole, `Alt+Space`, `Alt+F2` and `Meta+Space` open KRunner, `Print`, `Shift+Print` and `Meta+Shift+S` take screenshots, `Meta+R` and `Alt+Print` record. A shortcut you set in System Settings is yours and is kept |
+| `kglobalshortcutsrc` | `kglobalacceld` | The KDOS chords beside KDE's defaults: `Meta+Q` closes a window, `Meta+F1` and `Meta+/` show the key card, `Meta+Return` and `Ctrl+Alt+T` open Konsole, `Alt+Space`, `Alt+F2` and `Meta+Space` open KRunner, `Print` takes a screenshot, `Shift+Print`, `Meta+Shift+Print` and `Meta+Shift+S` a screenshot of a region, and `Meta+Shift+R`, `Meta+R` and `Alt+Print` record a region. The auto-tiling (Krohnkite) shortcuts are left unbound, so they do not take these keys. A shortcut you set in System Settings is yours and is kept |
 | `kconf_updaterc` | `kconf_update` | Two upgrade steps marked done, each of which would undo what a new account's first login sets up: KWin's `kwin-6.1-remove-gridview-expose-shortcuts`, which would delete the Present Windows keys (`Meta+F9`, `Meta+F10`, `Meta+F7`) the Window View effect has just registered, and plasma-workspace's `migrate-calendar-plugins`, which empties and rewrites the panels file in the same second as the desk's first layout, so plasmashell could save the emptied file and the account keep Plasma's default panel settings for good |
 | `kscreenlockerrc` | The screen locker | Lock after 10 minutes idle and on resume, with 5 seconds' grace; the clock and the media controls on the lock screen; the bone wallpaper behind it |
 | `powerdevilrc` | PowerDevil | On mains power, dim after 5 minutes and switch the screen off after 15 |
@@ -413,7 +428,8 @@ upstream's default. A file of the same name in `/etc/xdg` is read before it, and
 | `kde-mimeapps.list` | Every program that opens files, inside Plasma and out | The default application for each file type; see [Default handlers](#default-handlers) |
 | `qt5ct/qt5ct.conf` | Qt 5 programs, through qt5ct | The bone palette, the KDOS icons, the Fusion style and the desktop's fonts, copied into `~/.config/qt5ct` by the first Qt 5 program you start; `kdos theme` keeps that copy in the accent |
 | `plasma-workspace/env/kdos.sh`, `kdos-shortcuts.sh` | `startplasma`, before anything else starts | The session's environment, and the one-time seeding of the KDOS chords into your `kglobalshortcutsrc`, recorded in `$XDG_STATE_HOME/kdos/kglobalshortcutsrc.seeded` |
-| `plasma-workspace/shutdown/kdos.sh`, `kdos-boxes.sh`, `kdos-speech.sh` | `plasma-shutdown`, at Log Out, Restart and Shut Down | The session's own cleanup, `kdos-appbox session save`, and the end of the session's Speech Dispatcher |
+| `plasma-workspace/shutdown/kdos.sh`, `kdos-boxes.sh`, `kdos-speech.sh` | `plasma-shutdown`, at Log Out, Restart and Shut Down | In turn: `kdos-box gc --session-end`, which stops every box past its `autostop`; `kdos-appbox session save`, which records the running boxes for the next login; and the end of the session's Speech Dispatcher when no other login of yours still uses it |
+| `plasmasetuprc` | Plasma Setup, the first-boot account wizard | The groups the account it creates joins: `wheel`, `users`, `audio`, `video`, `render`, `input`, `kvm`, `cdrom`, `dialout`, `lpadmin` and `tty`, the same as an account the installer makes. Installed by `plasma-setup` |
 | `autostart/` | Plasma's autostart | The entries of `kdos-notice` and the firewall's question, `kdos-fwask` |
 
 **The overlays.** Two directories go in front of `/etc/xdg`, each only where it applies; your own
@@ -421,9 +437,8 @@ upstream's default. A file of the same name in `/etc/xdg` is read before it, and
 
 | Directory | Applies | Sets |
 |---|---|---|
-| `/usr/share/kdos/xdg-vm` | In a virtual machine (`kdos in-vm`) | No idle dimming, no screen blanking, no timed lock and no idle or lid suspend, which from outside the guest look like a hung machine |
-| `/usr/share/kdos/xdg-live` | On the live medium | No file index; no timed lock, since the live session is SDDM's autologin of the `kdos` account, whose password, like root's, is `kdos` (Meta+L and a lock on resume still lock, and `kdos` unlocks them); the wallet off (`Enabled=false`), since an autologin gives no password to open it, so a program
-that stores a secret gets an error and keeps nothing; no update notices; and the Welcome Center on its live page, offering the installer |
+| `/usr/share/kdos/xdg-vm` | In a virtual machine (`kdos in-vm`) | No idle dimming, no screen blanking, no timed lock and no idle or lid suspend, which from outside the guest look like a hung machine; and software video decoding in Haruna (`HWDecoding=no`), since a guest without 3D acceleration draws a black or corrupted picture when libmpv tries hardware decoders |
+| `/usr/share/kdos/xdg-live` | On the live medium | No file index; no timed lock, since the live session is SDDM's autologin of the `kdos` account, whose password, like root's, is `kdos` (Meta+L and a lock on resume still lock, and `kdos` unlocks them); the wallet off (`Enabled=false`), since an autologin gives no password to open it, so a program that stores a secret gets an error and keeps nothing; no update notices; and the Welcome Center on its live page, offering the installer |
 
 **What `/etc/xdg` carries.** The image's own `/etc/xdg` holds the files every desktop must read, not
 only Plasma:
@@ -454,55 +469,69 @@ the layout plasma-setup or the Keyboard page sets through locale1 replaces the i
 
 ### `~/.config/kdos/boxes/<name>.conf`
 
-One file per box — the container a boxed application runs in (see
-[Packs and boxes](../03-architecture/packs-and-boxes.md#the-box)). Most keys map onto a
-container-engine flag or onto something KDOS enforces itself; a few are only recorded, and the
-*Applies* column below marks them `—`. `kdos-box profile <name>` prints what each key turns into,
-and says so where a value cannot be enforced. Edit these with `kdos-box profile`, or on System
-Settings' Boxes page, which runs that command rather than writing the file itself. A box with no profile
-file takes every default below, which is what a plain `distrobox create` gives.
+One file per box. A *box* is the container a boxed application runs in (see
+[Packs and boxes](../03-architecture/packs-and-boxes.md#the-box)), and its profile says what the
+box may reach. Most keys become a container-engine flag or something KDOS enforces itself; a few
+are only recorded, and the *Applies* column below marks them `—`.
 
-A box is made on one of two *lanes*, chosen by `base`: the *pack lane* (`pack:<id>`) creates it with
-`podman create --rootfs` over a composed pack, and the *store lane* (`image:<ref>`) with
-`distrobox create` over a container image. The lanes honour different subsets of the keys below;
-[kdos-appbox](../04-programs/kdos-appbox.md#two-ways-an-application-reaches-a-box) has the full
-flag-by-flag mapping.
+Change a profile with `kdos-box profile <name> key=value`, or on System Settings' Boxes page, which
+runs that command rather than writing the file itself. `kdos-box profile <name>` with no setting
+prints what each key turns into on that box, and says so where a value cannot be enforced. A box
+with no profile file takes every default below: everything shared with your session, as a plain
+`distrobox create` would make it.
 
-Namespace keys (`ipc`, `processes`, `devices`, `home`) are yes-or-no in effect: `private` (or any
-yes spelling) gives the box its own, and `shared` (or any no spelling) shares the host's. A value a
-key does not take is refused by `kdos-box create` and `kdos-box profile` with a line ending
-`nothing was written`, and in a hand-edited file the line is ignored, so the key keeps the value an
-earlier line gave it or its default, and the line is named under the profile; [kdos-appbox](../04-programs/kdos-appbox.md#box-profiles) lists each key's words.
+**Three kinds of box.** `base` decides how a box is made, and the kinds honour different subsets of
+the keys:
+
+| Kind | `base` | Made by |
+|---|---|---|
+| Pack box | `pack:<id>` | `podman create --rootfs` over the pack the pack daemon composes |
+| Store box | `image:kdos/<id>` | `podman create` over an image that `kdos-appbox install` built on this machine |
+| Development box | `image:<ref>`, any other image | `distrobox create` over somebody else's image. It shares your session's runtime directory, so it is never confined as tightly as the other two |
+
+[kdos-appbox](../04-programs/kdos-appbox.md#box-profiles) has the flag-by-flag mapping for each
+kind.
+
+**Values.** For `ipc`, `processes`, `devices` and `home`, `private`, `yes`, `on`, `1` and `true`
+give the box its own, and `shared`, `no`, `off`, `0` and `false` share yours. A value a key does not
+take is refused by `kdos-box create` and `kdos-box profile` with a line ending `nothing was
+written`. In a file you edit by hand, such a line is ignored and named under the profile when it is
+printed; the key keeps its default or the value an earlier line gave it.
 
 | Key | Default | Applies | Means |
 |---|---|---|---|
-| `base` | — | create time | `pack:<id>`, `image:<ref>` or `box:<name>`. `kdos-box create` resolves `box:<name>` to that box's own `pack:` or `image:` base and saves the result in the profile, so the new box starts from the same software with an empty writable layer; a box with neither base is refused |
-| `image` | — | create time | The registry reference of an image base. `kdos-box create` copies it from `base = image:<ref>`, replacing whatever the line held, so set `base` rather than this |
-| `persistence` | `persistent` | — | `persistent`, `ephemeral` or `frozen`. Recorded only: no launch reads it, and a box's writes land wherever its runtime puts them |
-| `network` | `host` | create time | `host`, `private`, or `none`; `no`, `off`, `0` and `false` are refused, since they could mean either `host` or `none`. `none` is `--network none` on both lanes: a private namespace with no interface at all. A store-lane box with `private` gets `--unshare-netns`, its own namespace with an interface |
-| `ipc` | shared | create time | IPC namespace |
-| `processes` | shared | create time | PID namespace |
-| `devices` | shared | create time | Whether the host's `/dev` and `/sys` are shared |
+| `base` | — | create time | `pack:<id>`, `image:<ref>` or `box:<name>`. `kdos-box create` resolves `box:<name>` to that box's own `pack:` or `image:` base and saves the result in the profile, so the new box starts from the same software with an empty writable layer. `kdos-box create` refuses a box with no base, or with `pack:` or `image:` and nothing after it |
+| `image` | — | create time | An image reference. A profile with `image` and no `base`, such as one for a box distrobox made directly, is treated as a development box of that image. `kdos-box create` writes `image` from `base = image:<ref>`, so set `base` rather than this |
+| `persistence` | `persistent` | create time | `persistent` keeps the box's writes. On a pack box `ephemeral` lays a throwaway layer over the box and removes the container when it stops, and `frozen` keeps the container but discards its writes; on a store box `ephemeral` removes the container when it stops and `frozen` is not enforced; a development box enforces neither |
+| `network` | `host` | create time | `host` shares your network, `private` gives the box a namespace of its own with an interface, and `none` gives it no interface at all. `no`, `off`, `0` and `false` are refused, since they could mean either `host` or `none` |
+| `ipc` | shared | create time | Whether the box has its own IPC namespace |
+| `processes` | shared | create time | Whether the box has its own PID namespace, and so cannot see your processes |
+| `devices` | shared | create time | Whether the host's `/dev` and `/sys` are shared with the box |
 | `home` | shared | create time | `private` gives the box its own home under `$XDG_DATA_HOME/kdos/boxes/<name>` (by default `~/.local/share/kdos/boxes/<name>`) instead of your `$HOME` |
-| `init` | `no` | create time | Store lane only: `yes` passes `--init` to `distrobox create`, which runs the image's own init system as the container's first process. A pack box always runs KDOS's `kdos-boxinit` first, whatever this says |
-| `wayland` | `yes` | — | Recorded only. Every launch gives the box its own tagged Wayland socket through `kdos-boxsock`, whatever this says. The profile printer says so |
-| `audio` | `yes` | — | Recorded only. Sound reaches every box through the PipeWire socket in `$XDG_RUNTIME_DIR`, which every box shares; see below |
+| `init` | `no` | create time | Development boxes only: `yes` passes `--init` to `distrobox create`, which runs the image's own init system as the container's first process. A pack box and a store box always run KDOS's `kdos-boxinit` first |
+| `wayland` | `yes` | next launch | `no` leaves the tagged Wayland socket `kdos-boxsock` makes out of its private runtime directory, so it can open no window. Not enforced on a development box |
+| `audio` | `yes` | next launch | `no` leaves the PipeWire and PulseAudio sockets out of the box's private runtime directory. Not enforced on a development box; see below for the sound devices |
+| `x11` | `yes` | next launch | Whether the box is handed the X11 display and your session's cookie. `yes` lets a program written for X11 alone (Tk, Java's AWT and Swing, Motif, FLTK, GTK 2) open its window through Xwayland; `no` withholds it, and such a program finds no display and exits. An X11 program can read every other X11 program's windows and keys, so on a pack or store box `x11 = no` is what confines it fully. Not enforced on a development box, nor where the session's cookie is reachable through `$XAUTHORITY`; `kdos-box profile <name>` says so |
 | `gpu` | `yes` | create time | The graphics card's device nodes |
 | `render` | `auto` | next launch | Which graphics the box's applications get: `auto`, `gpu`, or `software` |
-| `memory` | — | create time | Memory limit such as `4G`, passed to the engine as `--memory` on both lanes, through `distrobox create --additional-flags` on the store lane. A store-lane value that is not letters, digits and dots is refused with a warning and not applied. The memory daemon also prefers a box over its limit when it has to kill something, since rootless containers often cannot enforce the flag |
-| `cpus` | — | create time | CPU quota, as the engine's `--cpus` value, on both lanes, with the same store-lane check as `memory` |
-| `pids` | — | create time | Process-count limit (`--pids-limit`), on both lanes |
+| `memory` | — | create time | A memory limit such as `512m` or `4G`, at least 6 MiB, or `unlimited`; passed to the engine as `--memory`. The memory daemon also kills a box over its limit first when memory runs short, since rootless containers often cannot enforce the flag |
+| `cpus` | — | create time | A CPU quota such as `2` or `1.5`, or `all`; the engine's `--cpus` |
+| `pids` | — | create time | A process-count limit (`--pids-limit`); `0` for none |
 | `autostop` | `0` | next collection | Running time, counted from when the box started, after which `kdos-box gc` stops it if none of its windows is open: `90s`, `30m`, `2h`, or bare seconds. `0` disables |
-| `accent` | `session` | immediate | The box's colour, an accent name. Its windows' title bars take that accent's colour scheme through the KWin window rule `kdos-box-<name>` in `kwinrulesrc`, which `kdos-box profile` and `kdos-appbox genlaunchers` rewrite; `session`, or `none`, which is stored as `session`, gives them the scheme `KDOSBox`. A window that draws its own title bar takes no colour |
+| `accent` | `session` | immediate | The box's colour, an accent name. Its windows' title bars take that accent's colour scheme through the KWin window rule `kdos-box-<name>` in `kwinrulesrc`, which `kdos-box profile` and `kdos-appbox genlaunchers` rewrite, and `kdos-box enter` opens Konsole in it. `session`, or `none`, which is stored as `session`, gives the title bars the scheme `KDOSBox`. A window that draws its own title bar takes no colour |
 | `grant` | — | next client | Desktop features the sandbox otherwise refuses, comma-separated (see below). A running client keeps what it bound |
 | `export` | `manual` | — | Recorded only. `auto` does not create launchers by itself: `kdos-appbox genlaunchers` covers every installed pack and store box, and `kdos-box export` covers one application |
 | `display` | `window` | — | Recorded only; nothing on this desktop reads it. It is kept so that rewriting a profile does not drop it |
 
-**Namespace keys** apply when the box is created and cannot be changed on a running container, so
-changing one tells you to recreate the box rather than silently doing nothing.
+A development box passes `memory`, `cpus`, `pids` and `network = none` to podman through
+`distrobox create --additional-flags`, turns `network = private` into `distrobox create --unshare-netns`, and refuses, with a warning, a `memory` or `cpus` value made of
+anything but letters, digits and dots.
+
+**Create-time keys** cannot be changed on a container that exists, so changing one tells you to
+recreate the box rather than silently doing nothing.
 
 **`gpu` and `audio`** cannot subtract anything from a shared `/dev`: there is no engine flag that
-grants a box a speaker and denies it a camera, so with `devices = shared` both follow `devices`.
+grants a box a speaker and denies it a camera, so with `devices = shared` the box sees every device.
 With `devices = private`, `gpu = yes` binds `/dev/dri` back in by itself, and nothing binds the
 sound devices back, which leaves the PipeWire socket as the box's way to sound. The profile printer
 states each case as it is.
@@ -607,15 +636,23 @@ System Versions page writes `install` and `build-deps` through `kdos-sysupdated`
 | Key | Default | Means |
 |---|---|---|
 | `tree` | `https://github.com/kunaldawn/kdos/releases/latest/download` | Where `kdos-ports.tar.xz` and `kdos-ports.tar.xz.sig` are: an `https://` or `file:///` URL, or a directory such as a USB stick or an NFS mount. `kdos update` fetches with curl `--proto =https,file`, so an `http://` address fails, and System Versions (`io.kdos.Slots1.SetChannel`) refuses one. It moves only the tree: `binhost` and `image` keep their own lines |
-| `binhost` | the release `<version>` of a tree whose stamp names its release | Where the signed release index `kdos-update.idx` is through which the binary host is found, whose packages `kdos update apply` and `kdos update install` take: an `https://` or `file:///` URL, or a directory such as `build/binhost` copied to a stick. `kdos update` fetches with curl `--proto =https,file`, so an `http://` address fails, and `kdos update fetch` says so on standard error with `binhost takes an https:// URL or a directory`; `kdos update check` keeps that reason on its `binhost-fetch-failed` line, and its `binhost:` line, like `kdos update install`'s refusal, asks for an `https://` URL or a directory instead of offering a fetch that would fail the same way. A directory or `https://` base where the last fetch found none published (`no binhost is published at <base>`, or `the release at <base> publishes no binhost`) is reported by `kdos update check` as a `binhost-absent` problem, and its `binhost:` line reads ``the last fetch found no binhost published at <base>; publish one there or name another with `binhost =` in /etc/kdos/update.conf`` instead of the fetch that would find none again. Every binhost result in `/var/lib/kdos/update.state` is kept with the base it was fetched from (its `binhost-at` line), and a result for a base other than the one named is not reported: after the line is changed or removed, `check` names no failure of the old address, and its `binhost:` line is about the base named now. A tree names its release when it is a published one or the image was built from a clean checkout of a tagged commit; on any other image prebuilt installs need this line, or `$KDOS_UPDATE_BINHOST`. |
+| `binhost` | the release `<version>` of a tree whose stamp names its release | Where the *binhost*, the host of prebuilt packages that `kdos update apply` and `kdos update install` take, is found: the place that holds its signed release index, `kdos-update.idx`. An `https://` or `file:///` URL, or a directory such as `build/binhost` copied to a stick. An `http://` address fails, and `kdos update fetch` says `binhost takes an https:// URL or a directory`. When the last fetch found no binhost at the address, `kdos update check` reports a `binhost-absent` problem and tells you to publish one there or name another here. A result is kept with the address it was fetched from, so after you change or remove this line `check` reports only on the address named now. A tree names its release when it is a published one or the image was built from a clean checkout of a tagged commit; on any other image prebuilt installs need this line, or `$KDOS_UPDATE_BINHOST` |
 | `image` | the latest KDOS release | Where the signed release index is through which the slot image and its manifest are found, for `kdos update apply --image`: a URL, or a directory such as the one `script/release-image.sh` wrote |
 | `carry` | — | A path, relative to the root, that an armed slot keeps from the running one beyond what is always carried; repeatable. Never under `/etc`, which is carried file by file anyway |
 | `install` | `prebuilt` | The route `kdos update install` takes with neither `--prebuilt` nor `--source`: `prebuilt` from the release binhost, or `source`, built on this machine. Discover does not read it: each of its two origins names its route |
 | `build-deps` | `prebuilt` | For a source install, whether each dependency the machine lacks is downloaded prebuilt (one the binhost does not cover is built) or built too (`source`); `--build-deps=` overrides it. A prebuilt install takes its dependencies prebuilt whatever it says |
 
-Each of `tree`, `binhost` and `image` has an environment variable that overrides the file,
-`KDOS_UPDATE_TREE`, `KDOS_UPDATE_BINHOST` and `KDOS_UPDATE_IMAGE`, and `kdos update fetch --from`
-overrides both for the tree and the image. A value of `install` or `build-deps` other than
+Each of `tree`, `binhost` and `image` also has an environment variable, and they do not all rank the
+same way:
+
+| Key | Looked up in this order |
+|---|---|
+| `tree` | `kdos update fetch --from`, then `$KDOS_UPDATE_TREE`, then this file, then the latest release |
+| `binhost` | This file, then `$KDOS_UPDATE_BINHOST`, then the release the tree names |
+| `image` | `--from`, then this file, then `$KDOS_UPDATE_IMAGE`, then the latest release |
+
+So `$KDOS_UPDATE_TREE` overrides a `tree =` line, while `$KDOS_UPDATE_BINHOST` and
+`$KDOS_UPDATE_IMAGE` apply only when the file names no `binhost` or `image`. A value of `install` or `build-deps` other than
 `prebuilt` or `source` makes `kdos update install` exit 2. Whatever arrives is checked against
 [`/etc/kdos/keys/`](#etckdoskeys) before it is used. Sources are not configured here: `kpkg`
 fetches them from the KDOS source archive and then upstream, and `KDOS_SOURCES_BASE` moves the
@@ -703,7 +740,8 @@ directory `/run/user/<uid>`, exports the session bus address into each login, an
 a user `loginctl enable-linger` names.
 
 The services themselves are `/etc/kdos/user-services/*.sh`, run in name order by `ksvc` as the
-user: `10_dbus` (the session bus at `$XDG_RUNTIME_DIR/bus`), `20_pipewire`, `21_wireplumber`,
+user: `10_dbus` (the session bus at `$XDG_RUNTIME_DIR/bus`), `15_ssh-agent` (one `ssh-agent` per
+account, at `$XDG_RUNTIME_DIR/ssh-agent.socket`), `20_pipewire`, `21_wireplumber`,
 `22_pipewire-pulse`, `25_mpd` (only when an mpd configuration file exists), `30_timers` (the user
 timer tables above) and `40_boxes` (which stops your running boxes at the last logout).
 `service --user list` shows them; `service --user disable NAME` keeps one from starting, recorded in
@@ -727,8 +765,10 @@ The shipped policy:
 - **Input** is dropped by default, and packets in the `invalid` connection state are dropped
   explicitly. Accepted: established and related traffic, loopback, the
   necessary ICMP and ICMPv6 types (including neighbour discovery and router advertisements),
-  multicast DNS (UDP 5353), NetBIOS name service (UDP 137 to 137), DHCPv6 client replies (UDP 546),
-  and DNS and DHCP from the NetworkManager hotspot range `10.42.0.0/16`.
+  multicast DNS (UDP 5353), NetBIOS name service (UDP 137 to 137), WS-Discovery answers from the
+  local network (UDP from port 3702, from a private or link-local address, to an ephemeral port), so
+  Dolphin's network view finds Windows machines, DHCPv6 client replies (UDP 546), and DNS and DHCP
+  from the NetworkManager hotspot range `10.42.0.0/16`.
 - **Forwarding** is dropped by default, except established traffic and traffic to or from
   `10.42.0.0/16`, so a hotspot's clients reach the network.
 - **Output** is accepted.
@@ -780,6 +820,7 @@ sysvinit's `init` reads it at boot, and again on `telinit q`. What each entry st
 | `2`, tty2 | An ordinary `agetty` login through `kdos-getty`, never automatic: the recovery console |
 | `S0`, serial line `ttyS0` | `/etc/init.d/serial-getty`, which runs `agetty --autologin root`: root, logged in without a password prompt, on the live medium. The installer removes `--autologin root` from an installed system's copy, which then asks for a login. With no UART at `ttyS0` (its sysfs `type` is `0`) the script sleeps instead of running `agetty`, which would fail at every respawn |
 | `ca`, `ctrlaltdel` | `/sbin/shutdown -r now` |
+| `kc`, runlevels 0 and 6 | Clears the console and hides its cursor, before the shutdown entries print |
 | `k0` to `k5`, runlevels 0 and 6 | In order, each to completion: `rcK`, `killprocs`, `swapoff -a`, a read-only remount of the persistence store at `/mnt/persist` when one is mounted there, `umount -a -r`, `killpower` |
 | `h0`, `h6` | `halt -d -f -p` in runlevel 0, `reboot -d -f` in runlevel 6 |
 
@@ -899,7 +940,7 @@ of the program that reads it.
 | Path | Read by | Does |
 |---|---|---|
 | `/etc/ld-musl-x86_64.path` | musl's dynamic loader, at every program start | The shared-library search path, one directory per line: `/usr/lib`, then `/usr/lib64`. It replaces musl's built-in default, so `/usr/local/lib` is not searched. There is no cache to rebuild, and `ldconfig` (from the `musl` port) exits 0 without doing anything: a directory added here applies to the next program started |
-| `/etc/sysctl.conf` | `/etc/init.d/10_sysctl.sh`, at boot | Unprivileged ICMP sockets for every group (`ping` needs no setuid bit), the `protected_*` link, FIFO and regular-file protections, fatal-signal logging and per-task delay accounting. On the network side: ICMP redirects neither accepted (IPv4 and IPv6) nor sent, and the loose reverse-path filter (`rp_filter = 2`). Kernel addresses in `/proc` are hidden from accounts other than root (`kernel.kptr_restrict = 1`). A file in `/etc/sysctl.d` is applied after it |
+| `/etc/sysctl.conf` | `/etc/init.d/10_sysctl.sh`, at boot | Unprivileged ICMP sockets for every group (`ping` needs no setuid bit), the `protected_*` link, FIFO and regular-file protections, fatal-signal logging and per-task delay accounting. On the network side: ICMP redirects neither accepted (IPv4 and IPv6) nor sent, and the loose reverse-path filter (`rp_filter = 2`). Kernel addresses in `/proc` are hidden from accounts other than root (`kernel.kptr_restrict = 1`). The script runs `sysctl --system`, which applies every file in `/etc/sysctl.d` first and this file last, so a setting here wins over a drop-in |
 | `/etc/hosts` | The resolver | `localhost` for both address families, and `127.0.1.1 kdos`, which `kdos-settingsd` and the installer rewrite with the host name, so the machine's own name resolves without a network |
 | `/etc/nsswitch.conf` | glibc programs | musl ignores this file. It is there for glibc tools inside boxes and anything else that consults it, and names `files`, then `dns` for hosts |
 | `/etc/shells` | `chsh`, and programs that check a login shell | `sh`, `bash` and `zsh`, each under both `/bin` and `/usr/bin` |
@@ -914,7 +955,7 @@ of the program that reads it.
 | `/etc/security/limits.d/30-kdos.conf` | `pam_limits`, at every login | Real-time priority 1 for every account, so KWin may run the threads that read input and commit frames at the lowest real-time priority; a file capability on `kwin_wayland` does not survive kpkg's archive. PipeWire's `25-pw-rlimits.conf` gives the `audio` group priority 95 for the sound graph, and a group entry outranks this one |
 | `/etc/samba/smb.conf` | Samba, for Dolphin's *Share* tab | A standalone server with user shares under `/var/lib/samba/usershares`, at most 100, guests allowed on a share that asks for them, and no printers. `/etc/init.d/83_samba.sh` starts `smbd` at boot only when the `sambashare` group has a member, a usershare exists or this file defines a share below `[global]`; an account just added to `sambashare` starts it at its next login, through `kded-kdos` and `kdos-powerd`, because `net usershare add` needs a running `smbd`. Other machines reach a share only once the firewall's `smb` service is opened |
 | `/etc/polkit-1/rules.d/50-kdos.rules` | `polkitd` | Grants members of `wheel` at the machine the named polkit actions the desktop calls, without a prompt; see the [security model](../03-architecture/security-model.md) |
-| `/etc/udev/rules.d/70-kdos-*.rules` | `udevd` | Device access by group: serial, SDR, logic-analyser, debug-probe, instrument, scanner, camera, security-key and GPIO devices to `dialout`, gamepads to `input`, I²C buses and backlight brightness to `video`, and Brother P-touch label printers to `lpadmin` |
+| `/etc/udev/rules.d/70-kdos-*.rules` | `udevd` | Device access by group: serial, SDR, logic-analyser, debug-probe, instrument, scanner, camera, security-key and GPIO devices to `dialout`, gamepads to `input`, the graphics card's I²C buses (DDC/CI, through which PowerDevil sets an external monitor's brightness) to `video` and to the user at the seat, and Brother P-touch label printers to `lpadmin`. Two more hide devices from the desktop: the PC floppy controller's drives, which udisks would list with no disk in them, and the live medium itself |
 
 ---
 
@@ -923,6 +964,11 @@ of the program that reads it.
 `/etc/skel` also carries configuration for third-party programs, so a new account gets a working,
 consistently coloured setup rather than each program's own defaults. These files are yours to edit,
 except the ones marked *Generated*, which `kdos theme` rewrites.
+
+Many of these programs are not on the installation medium, which carries a base set of
+applications. Their files are in every home all the same, so a program you add later with
+`sudo kdos update install <port>` starts already set up. The
+[ports catalogue](ports-catalogue.md) lists every port.
 
 | Path | For | Notes |
 |---|---|---|
@@ -979,8 +1025,8 @@ GLib read `[Added Associations]` and `[Removed Associations]` only from a file n
 `mimeapps.list`, never from a `kde-mimeapps.list`, so a removal KDOS ships goes in
 `/etc/xdg/mimeapps.list`. An entry counts
 only while its application is installed, so a list naming a removed application falls through to
-the next one. `testing/mimecheck.py` fails the build of the image when the shipped list names an
-application the image does not install. Which application each shipped line names is in
+the next one. `testing/mimecheck.py`, which the tree's preflight check runs, fails when the shipped
+list names an application no port installs. Which application each shipped line names is in
 [Applications](../02-user-guide/applications.md).
 
 ### Midnight Commander
@@ -1013,7 +1059,7 @@ a login shell, so every desktop program inherits them. `/etc/profile` runs first
 |---|---|
 | `/etc/profile` | `PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin`, replacing any inherited value; `PKG_CONFIG_PATH` to the `pkgconfig` directories under `/usr` and `/usr/local`, followed by any value already set; `LANG=en_US.UTF-8` when `LANG` is unset; `TERM` only when it is empty or `dumb` (`linux` on a `/dev/ttyN` console, `vt100` elsewhere); `LINES` and `COLUMNS` when unset, to 24 and 80; and `USER`, `LOGNAME` and `HOME` from the account when the login did not set them. In bash it then reads `/etc/bash.bashrc` (below), *before* the `profile.d` files. In any other shell on a terminal it clears the screen and prints `/etc/motd` after them |
 | `/etc/profile.d/00locale.sh` | `MUSL_LOCPATH` to `/usr/share/i18n/locales/musl`, where musl finds translated messages for a non-English `LANG`. From `musl-locales` |
-| `/etc/profile.d/10-wayland.sh` | The session basics: `HOME` from `/etc/passwd` when it is empty; `XDG_RUNTIME_DIR` to `/run/user/<uid>` when unset and that directory exists; `XDG_CURRENT_DESKTOP=KDE`, `KDE_SESSION_VERSION=6` and `XDG_MENU_PREFIX=plasma-` unless already set, so a console or SSH shell opens files in the applications the desktop does; `DBUS_SESSION_BUS_ADDRESS` to `$XDG_RUNTIME_DIR/bus` when that bus exists; the `XDG_*_HOME` and `XDG_DATA_DIRS` defaults; `/usr/share/kdos/xdg` appended to `XDG_CONFIG_DIRS`; `~/.local/bin` and `/usr/games` on `PATH`; the toolkit back ends (`QT_QPA_PLATFORM=wayland;xcb`, `MOZ_ENABLE_WAYLAND=1`, `SDL_VIDEODRIVER=wayland`, `CLUTTER_BACKEND=wayland`, and no `GDK_BACKEND`, so GDK tries Wayland first and an application that asks for X11 gets Xwayland); `GTK_USE_PORTAL=1`, so GTK 3's native file chooser and print dialog use the KDE portal; and `QT_QPA_PLATFORMTHEME=kde`, so Qt 6 applications read `kdeglobals` and Qt 5 applications read the qt5ct files `kdos theme` writes |
+| `/etc/profile.d/10-wayland.sh` | The session basics: `HOME` from `/etc/passwd` when it is empty; `XDG_RUNTIME_DIR` to `/run/user/<uid>` when unset and that directory exists; `XDG_CURRENT_DESKTOP=KDE`, `KDE_SESSION_VERSION=6` and `XDG_MENU_PREFIX=plasma-` unless already set, so a console or SSH shell opens files in the applications the desktop does; `DBUS_SESSION_BUS_ADDRESS` to `$XDG_RUNTIME_DIR/bus` when that bus exists; the defaults of `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_DATA_DIRS` (not `XDG_STATE_HOME`, which each program then takes as `~/.local/state`); `/usr/share/kdos/xdg` appended to `XDG_CONFIG_DIRS`; `~/.local/bin` and `/usr/games` on `PATH`; the toolkit back ends (`QT_QPA_PLATFORM=wayland;xcb`, `MOZ_ENABLE_WAYLAND=1`, `SDL_VIDEODRIVER=wayland`, `CLUTTER_BACKEND=wayland`, and no `GDK_BACKEND`, so GDK tries Wayland first and an application that asks for X11 gets Xwayland); `GTK_USE_PORTAL=1`, so GTK 3's native file chooser and print dialog use the KDE portal; and `QT_QPA_PLATFORMTHEME=kde`, so Qt 6 applications read `kdeglobals` and Qt 5 applications read the qt5ct files `kdos theme` writes |
 | `/etc/profile.d/20-lesspipe.sh` | `LESSOPEN` to `lesspipe.sh`, and `LESS=-R` |
 | `/etc/profile.d/20-timezone.sh` | `TZ=:/etc/localtime`. Written by `kdos-settingsd` and by the installer; not shipped with the image |
 | `/etc/profile.d/30-kdos-colors.sh` | Sources the generated `~/.config/kdos/fzf-colors` and appends its colours to `FZF_DEFAULT_OPTS` |
@@ -1070,7 +1116,7 @@ System-wide files that packages install for the tools above:
 | `/usr/lib/NetworkManager/conf.d/10-kdos-dns.conf` | `networkmanager` | `dns=dnsmasq`: a local caching `dnsmasq` on `127.0.0.1`, with split DNS for VPNs. A file of the same name in `/etc/NetworkManager/conf.d` overrides it |
 | `/etc/NetworkManager/dnsmasq.d/kdos-mdns.conf` | the base filesystem | `server=/local/127.0.0.1#5380`: that `dnsmasq` forwards every `.local` name to [`kdos-mdnsd`](../04-programs/daemons.md#kdos-mdnsd), which asks Avahi. Without it no program but Avahi's tools and libcups resolves a `.local` name |
 | `/etc/resolvconf.conf` | `openresolv` | `resolvconf`'s own settings. It is the one writer of `/etc/resolv.conf`, for NetworkManager, `dhcpcd` and `wg-quick` alike |
-| `/etc/resolv.conf` | musl's resolver, every name lookup | Before a network is up it names only `nameserver 127.0.0.1`, where nothing answers until NetworkManager starts its `dnsmasq`, so an early lookup fails at once and reaches no outside resolver. `resolvconf` replaces it with the servers of the link that comes up. Its first line, `# Generated by resolvconf`, is openresolv's signature: `resolvconf` refuses to replace a file that does not start with it, and every `resolvconf -a` then fails |
+| `/etc/resolv.conf` | the base filesystem | Read by musl's resolver at every name lookup. Before a network is up it names only `nameserver 127.0.0.1`, where nothing answers until NetworkManager starts its `dnsmasq`, so an early lookup fails at once and reaches no outside resolver. `resolvconf` replaces it with the servers of the link that comes up. Its first line, `# Generated by resolvconf`, is openresolv's signature: `resolvconf` refuses to replace a file that does not start with it, and every `resolvconf -a` then fails |
 | `/etc/sudoers.d/00-sudo` | `sudo` | Mode 0440. Members of `wheel` may run anything. `secure_path` is `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin`, which is what lets `sudo kdos` find `kdos`. `EDITOR`, `VISUAL` and `SUDO_EDITOR` survive `env_reset`, so `sudoedit` and `visudo` open your editor; with none of the three set they open `nvim`, or `nano` where neovim is not installed |
 | `/etc/zsh/zprofile`, `/etc/zsh/zshrc` | `zsh` | A login zsh reads `/etc/profile`; every interactive one runs `atuin init zsh` |
 
@@ -1082,7 +1128,7 @@ System-wide files that packages install for the tools above:
 | Path | Sets |
 |---|---|
 | `/etc/containers/containers.conf` | `cgroupfs` as the cgroup manager (there is no systemd to delegate one); the file event logger; `crun` as the runtime; `netavark` with the `nftables` firewall driver; `pasta` for a rootless container's network |
-| `/etc/containers/storage.conf` | The overlay driver, mounted through `fuse-overlayfs`, and no store path: root's store is the engine's default, `/var/lib/containers/storage`, and an ordinary account's is its own under `~/.local/share/containers/storage`. A `graphroot` or `runroot` here is read by rootless podman too, which cannot write root's store, so every rootless container would fail with `mkdir /var/lib/containers/storage: permission denied` |
+| `/etc/containers/storage.conf` | The overlay driver, mounted through `fuse-overlayfs`, and no store path: root's store is the engine's default, `/var/lib/containers/storage`, and an ordinary account's is its own under `~/.local/share/containers/storage`. A `graphroot` or `runroot` here is read by rootless podman too, which cannot write root's store, so every rootless container would fail with `mkdir /var/lib/containers/storage: permission denied`. When an installed system moves an account to the kernel's own overlay driver is in [Storage drivers](../04-programs/kdos-appbox.md#storage-drivers) |
 | `/etc/containers/registries.conf` | `docker.io` as the one registry a short image name is looked up in |
 | `/etc/containers/policy.json` | Upstream's default: any image is accepted and no signature is checked. Without this file every pull refuses to start |
 
@@ -1133,8 +1179,10 @@ one part the preset splits between dark and light mode.
 ### Speech-to-text models
 
 Dolphin's *Transcribe* action and `kdos speech transcribe` hear with a
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) model. The image carries `base.en` in
-`/usr/share/whisper.cpp/models/`, from the `whisper-model-base-en` port; with no model anywhere,
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) model. Neither whisper.cpp nor a model is on
+the installation medium: `sudo kdos update install whisper.cpp` adds the program, and either
+`sudo kdos update install whisper-model-base-en`, which puts `base.en` in
+`/usr/share/whisper.cpp/models/`, or `kdos speech get` adds a model. With no model anywhere,
 Dolphin offers no *Transcribe* entry. There is no configuration key; three locations are searched
 in order and the first hit wins.
 
@@ -1162,7 +1210,8 @@ The directory name is upstream's own, so a model fetched by upstream's
 `small.en-q5_1`, `small.en`, `small`, `medium.en`, `large-v3-turbo` and `large-v3`. A name
 containing `.en` is English-only; a `-q5_1` suffix marks a quantised, smaller copy of the model
 named without it. `kdos speech get <name>` downloads one into `$XDG_DATA_HOME/whisper.cpp/models`
-(no privilege needed); with no name it gets `base.en`. The name is looked up in a table, never
+(no privilege needed); with no name it gets `base.en`. It needs whisper.cpp's `whisper-cli`, and
+says so, naming the install command, before downloading anything. The name is looked up in a table, never
 pasted into a URL; the download is checked against a SHA-256 built into the tool, and the file is
 moved into place only after both that and the `lmgg` check pass, so an interrupted download never
 leaves a file behind. Upstream signs nothing; the checksum only says the bytes are the ones this
@@ -1174,11 +1223,12 @@ and opens no window.
 
 ### `~/.baresip/config`
 
-The SIP phone `baresip` writes `~/.baresip/config` on its first run, and only when the file does not
-exist, so the defaults below are what a new account gets and an edited file is never overwritten.
+The SIP phone `baresip`, installed with `sudo kdos update install baresip`, writes
+`~/.baresip/config` on its first run, and only when the file does not exist, so the defaults below
+are what a new account gets and an edited file is never overwritten.
 
-Five module lines that upstream leaves commented are uncommented, because this image builds those
-modules: `opus.so`, `avcodec.so`, `vp8.so`, `vp9.so` and `sdl.so`. (A line naming a module that is
+Five module lines that upstream leaves commented are uncommented, because the `baresip` port builds
+those modules: `opus.so`, `avcodec.so`, `vp8.so`, `vp9.so` and `sdl.so`. (A line naming a module that is
 not installed is a startup error, which is why upstream comments them all.)
 
 The audio module is `pipewire.so`; `alsa.so` is written commented out. The build sets baresip's

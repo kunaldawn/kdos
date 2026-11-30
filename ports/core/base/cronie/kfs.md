@@ -43,8 +43,9 @@ the caller's identity for everything else (running the editor, reading the new f
 install` installs it 0755, so the recipe sets mode 4755 itself. It is setuid, not setgid to a
 `crontab` group as some distributions build it, because KDOS ships no setgid binary; see
 [setuid binaries](../../../../docs/kdos/03-architecture/security-model.md#setuid-binaries). The
-spool directory is created 0700 by `crond` or `crontab` the first time either runs; the package
-does not carry it, because `kpkgadd` would create it 0755.
+spool directory is not in the package, because `kpkgadd` would create it 0755; the init script,
+`/etc/init.d/85_crond.sh`, creates it 0700 when it is missing, before it starts `crond`, which
+refuses to start without it.
 
 **`/etc/cron.deny` ships empty.** `crontab` refuses every user but root unless `/etc/cron.allow`
 or `/etc/cron.deny` exists; an empty deny list lets every account keep a crontab. The recipe also
@@ -52,8 +53,14 @@ creates the empty `/etc/cron.d`, which `crond` reads at every reload and logs a 
 is missing.
 
 **Job output.** Without `-s`, `crond` mails a job's output through `/usr/sbin/sendmail`, which on
-KDOS is msmtp and has nowhere to deliver a local message. The init script runs `crond -n -s`: in
-the foreground for `ksvc`, with output to syslog.
+KDOS is msmtp and has nowhere to deliver a local message. The init script runs
+`crond -n -s -m off -P`:
+
+- `-n` keeps it in the foreground, for `ksvc` to supervise.
+- `-s` sends a job's output to syslog, under cron's own facility.
+- `-m off` stops `crond` trying to mail anything at all.
+- `-P` lets a job inherit the daemon's `PATH`, which the boot scripts extend with `/usr/local`, so
+  a job that names `kdos` by its bare name finds it.
 
 Alpine carries one patch, completing the `error_func` prototype of `load_entry()` for GCC 15's
 default C23. The tree compiles C with `-std=gnu11`, under which the original declaration is valid,

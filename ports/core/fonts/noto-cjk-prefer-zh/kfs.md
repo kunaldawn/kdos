@@ -14,8 +14,9 @@ generic family (`Noto Sans CJK SC` for `sans-serif` and `serif`, `Noto Sans Mono
 file preferred, so the number decides where the face lands. At 64 it comes after
 `56-noto-preferred.conf`, `57-dejavu-*.conf` and `60-latin.conf`, which keep Latin, Greek,
 Cyrillic and the other scripts on their own faces, and before fontconfig's `65-nonlatin.conf`,
-whose `sans-serif` and `monospace` lists name Noto Sans CJK KR: a file numbered 65 or later
-puts the face behind KR there, and only `serif` moves. `70-noto-cjk.conf` still runs after it, so text that
-does carry a CJK language keeps that language's variant.
+whose `sans-serif` and `monospace` lists name Noto Sans CJK KR. Numbered 65 or later, the file
+would place the Simplified Chinese face after KR in those two lists, and only `serif` would
+change. `70-noto-cjk.conf` still runs after it, so text that does carry a CJK language keeps that
+language's variant.
 
 With two of the three installed, the lower file name comes first: `ja` before `ko` before `zh`.

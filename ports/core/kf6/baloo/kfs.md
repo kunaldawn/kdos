@@ -8,7 +8,8 @@ the indexed folders, records every file's name and type and follows changes thro
 `baloo_file_extractor`, which it starts to read each file's text and metadata through
 [kfilemetadata](#port-kfilemetadata). Around them come `balooctl6`, `baloosearch6` and
 `balooshow6`, the `baloosearch:`, `tags:` and `timeline:` KIO workers, the kded module that
-refreshes an open search folder, and the QML modules `org.kde.baloo`. KRunner's file search in
+refreshes an open search folder, and the QML modules `org.kde.baloo` and
+`org.kde.baloo.experimental`. KRunner's file search in
 [plasma-workspace](#port-plasma-workspace), [dolphin](#port-dolphin)'s search, information panel
 and tags, and the music collection of [elisa](#port-elisa) are built on it.
 

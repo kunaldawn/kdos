@@ -80,8 +80,7 @@ The three numbered patches are Alpine's musl fixes, each with its header: the bu
 `<execinfo.h>`, which musl does not have; one header uses `uint64_t` without including
 `<cstdint>`; and `readfile.hh` poisons `off_t`, which musl's own headers use after it.
 
-The panel reads PNG icons only, so `build.sh` rasterises the scalable icon to 256 by 256 with
-`rsvg-convert` and removes the SVG. It replaces upstream's desktop entry, whose
+`build.sh` rasterises the scalable icon to 256 by 256 with `rsvg-convert` and removes the SVG. It replaces upstream's desktop entry, whose
 `StartupWMClass=Blender` does not match `blender`, the app_id GHOST gives its Wayland windows, with
 one that carries `StartupWMClass=blender` and starts `blender --offline-mode`. That switch
 disallows internet access for the run whatever Blender's "Allow Online Access" preference holds,

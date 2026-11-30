@@ -51,4 +51,4 @@ file manager. The hicolor PNG icons it names are upstream's.
 `slidecontainer-reentrant-anim.patch` keeps the sliding bars, Crop, Red Eye Reduction and the
 others, from deleting their slide animation while it is updating: a bar whose content changes
 height mid-slide, as the Crop bar does when it is opened again after a crop, otherwise crashes
-Gwenview. The patch is to be offered upstream.
+Gwenview.

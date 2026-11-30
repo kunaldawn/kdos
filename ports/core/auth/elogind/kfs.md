@@ -113,7 +113,8 @@ supervised one held it. The recipe deletes it, as the polkit recipe deletes polk
 script waits until elogind owns the name before the scripts after it run.
 
 **Configuration.** Two drop-ins, read after upstream's `10-elogind.conf`, come from the tree's
-`fs/` overlay, not from this package, so their comments carry the reasons beside the keys:
+`fs/` overlay, not from this package, so their comments carry the reasons beside the keys; a
+third is written at boot:
 
 - `/etc/elogind/logind.conf.d/50-kdos.conf`. `KillUserProcesses=no` and `RemoveIPC=no` keep a
   user's boxes, their processes and their POSIX shared memory alive across a logout.
@@ -127,6 +128,10 @@ script waits until elogind owns the name before the scripts after it run.
   are refused, so `CanHibernate` and the related calls answer `no` and Plasma hides those actions.
   Swap on KDOS is zram, so there is no disk to resume from. These keys are read from
   `sleep.conf`, not `logind.conf`; a `[Sleep]` section in a `logind.conf` drop-in is ignored.
+- `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`, written by `40_elogind.sh` before elogind
+  starts, and only on a machine with a virtio-gpu display (a virtual machine). It sets
+  `AllowSuspend=no`, so `CanSuspend` answers `no` and Plasma, SDDM and PowerDevil offer no Sleep:
+  that driver cannot restore the device after a resume, and the display stays dark.
 
 The package's own `logind.conf`, `sleep.conf` and their `10-elogind.conf` drop-ins set nothing and
 sort before 50. A copy of either KDOS file in the package would be installed over the `fs/` one,

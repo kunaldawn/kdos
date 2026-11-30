@@ -5,8 +5,8 @@ models every filesystem it knows, and runs the operations (create, delete, resiz
 check, label, format, encrypt) as a queue of jobs. The library itself runs as the user. Every
 command that touches a device goes through `kpmcore_externalcommand`, a root helper that D-Bus
 starts on the system bus when the library first asks for it, after polkit has allowed the
-request. [partitionmanager](#port-partitionmanager) and the KDOS installer's manual layout are
-built on it.
+request. [partitionmanager](#port-partitionmanager) is built on it, and the graphical KDOS
+installer opens Partition Manager when a person lays out the disk by hand.
 
 ## Flags
 
@@ -32,7 +32,10 @@ file, `org.kde.kpmcore.helperinterface.service` (`User=root`) under
 `org.kde.kpmcore.externalcommand.init`, is `auth_admin_keep` for an active session and `no` for
 an inactive one, with no `allow_any`: a request from outside an active elogind session is refused
 outright, and one from the person at the machine raises the authentication agent's prompt for an
-administrator's password.
+administrator's password. The live medium is the exception: there the installer's polkit rule,
+which `/etc/init.d/63_live-installer.sh` copies into `/etc/polkit-1/rules.d` at boot, grants the
+action to the local active session with no password; see
+[kdos-installer-gui](#port-kdos-installer-gui).
 
 The helper runs only the commands on its compiled allowlist, and only from the trusted prefixes
 `/`, `/usr` and `/usr/local`, looking in `bin/` before `sbin/` under each. A toybox applet in

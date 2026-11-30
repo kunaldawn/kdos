@@ -1,19 +1,28 @@
 # Updating
 
-A recipe pins its version, so what is newer for a KDOS machine arrives as a newer recipe tree.
-`kdos update fetch` replaces `/ports` with the newest signed tree and fetches, beside it, the
-release's signed [release index]{.idx}, `kdos-update.idx`, and through it alone the signed binhost
-index and the signed slot image manifest. `kdos update check`
-lists every installed package older than its recipe there and says what an update would make this
-system. `kdos update apply` then writes the newer release into the inactive A/B slot, by one of
-three lanes: the release's **slot image**, whole and checked file by file; the **binhost**'s
-prebuilt packages; or, with `--source`, a **build** on this machine. Discover shows the same
-update beside the applications' and installs it through `kdos-sysupdated`. The ISO carries only
-the base, so the same commands also add software: `kdos update install` puts a port or a named
-group of them into the running root, prebuilt from the release's binhost or built here. This page
-covers checking, fetching and applying an update, installing software, taking a tree from a stick,
-what to do after an update, the nightly check, and the vulnerability report. Boxed applications
-are updated differently, at the end of [Usage](#usage).
+This page is for anyone keeping a KDOS machine current or adding software to it. Most people
+only need [From the desktop](#from-the-desktop) and [Installing software](#installing-software);
+the rest is for administering an update from a terminal and finding out why one stopped.
+
+Every KDOS package is built from a recipe that pins its version, so a newer KDOS arrives as a
+newer recipe tree, the *ports tree* at `/ports`. Three commands do the work:
+
+- `kdos update fetch` replaces `/ports` with the newest signed tree. Beside it, it fetches the
+  release's signed [release index]{.idx}, `kdos-update.idx`, and only through that index the
+  signed index of the *binhost* (the release's store of prebuilt packages) and the signed
+  manifest of the *slot image* (the release's whole root filesystem).
+- `kdos update check` lists every installed package older than its recipe in `/ports` and says
+  what an update would make this system.
+- `kdos update apply` writes the newer release into the inactive A/B slot, the second root
+  filesystem the machine boots only when told to (see [A/B slots and rollback](ab-slots-and-rollback.md)).
+  It takes one of three *lanes*: the release's **slot image**, whole and checked file by file;
+  the **binhost**'s prebuilt packages; or, with `--source`, a **build** on this machine.
+
+Discover shows the same system update beside the applications' updates and installs it through
+`kdos-sysupdated`. The ISO carries only a base set of software, so the same command also adds
+software: `kdos update install` puts a port, or a named group of them, into the running root,
+prebuilt from the release's binhost or built here. Boxed applications are updated differently;
+see [Updating boxed applications](#updating-boxed-applications).
 
 ## Installation
 
@@ -71,9 +80,10 @@ binhost = /media/stick/binhost
 image = /media/stick
 ```
 
-`$KDOS_UPDATE_TREE`, `$KDOS_UPDATE_BINHOST` and `$KDOS_UPDATE_IMAGE` stand in for a missing key,
-and `kdos update fetch --from` overrides the tree's. `sudo` clears the environment, so a variable
-reaches the command only when it is set behind `sudo`:
+`$KDOS_UPDATE_BINHOST` and `$KDOS_UPDATE_IMAGE` stand in for a missing `binhost` or `image` key.
+`$KDOS_UPDATE_TREE` is different: it overrides a `tree =` line, and `kdos update fetch --from`
+overrides both. `sudo` clears the environment, so a variable reaches the command only when it is
+set behind `sudo`:
 `sudo env KDOS_UPDATE_TREE=/media/stick kdos update fetch`. See
 [/etc/kdos/update.conf](../../kdos/06-reference/configuration.md#etckdosupdateconf).
 
@@ -157,11 +167,12 @@ The full list is in [Filesystem and IPC](../../kdos/06-reference/filesystem-and-
 
 ## Usage
 
-`ports/publish --release` publishes a release's tree, binhost and slot image with the index that
-finds them. Against the published v0.2 release the tree's fetch, the binhost index and prebuilt
-installs have run over the network; an image update has been applied from a signed local image,
-not from a release; see [Known gaps](#known-gaps). The update lanes are exercised against fixtures
-by `testing/selftest.sh`.
+A release's tree, binhost and slot image are published together, with the release index that
+finds them, by `ports/publish --release` on the machine that built the release. Against a
+published release, the tree's fetch, the binhost index and prebuilt installs work over the
+network. An image update has been applied only from a signed local image, and applying a published
+release's update to an installed machine is unproven; see [Known gaps](#known-gaps). The update
+lanes are exercised against fixtures by `testing/selftest.sh`.
 
 ### From the desktop
 
@@ -183,20 +194,27 @@ did.
    kdos update check
    ```
 
-   `kdos update` with no verb does the same. It lists each installed package whose version, or
-   release, is older than its recipe in `/ports`, and which of them the verified binhost index
-   covers; counts the installed packages that have no recipe there; names the tree's commit; says
-   whether a verified slot image of a newer release is cached, which a machine with one slot is
-   never offered; and reports the last problem a fetch or an apply recorded. It asks no server:
-   on a machine with no fetch recorded it says `no fetch is recorded yet` before the counts, and
-   `sudo kdos update fetch` (or `sudo kdos update check --fetch`) is what learns whether a newer
-   release is published. Its `binhost:` line
-   says how much of what is behind the verified index covers, or, with no index, the step that
-   takes one; when the keys in `/etc/kdos/keys/` are why there is none, that step is putting the
-   release's public keys there, not the fetch, which the same keys would refuse again. When the index in place came from another base than the one named now, as after
-   `binhost =` changed and the fetch of the new base found nothing, a further `binhost:` line
-   names both, the last fetch of the named base and that installs still read the index in place.
-   A tree fetch that refused the published tree as older than this machine's ranks below every
+   `kdos update` with no verb does the same. The report:
+
+   - lists each installed package whose version, or release, is older than its recipe in
+     `/ports`, and which of them the verified binhost index covers;
+   - counts the installed packages that have no recipe there, and names the tree's commit;
+   - says whether a verified slot image of a newer release is cached (a machine with one slot is
+     never offered one);
+   - reports the last problem a fetch or an apply recorded.
+
+   It asks no server. On a machine with no fetch recorded it says `no fetch is recorded yet`
+   before the counts; `sudo kdos update fetch` (or `sudo kdos update check --fetch`) is what
+   learns whether a newer release is published.
+
+   The `binhost:` line says how much of what is behind the verified index covers, or, with no
+   index, the step that takes one. When the keys in `/etc/kdos/keys/` are why there is none, that
+   step is putting the release's public keys there; a fetch would be refused again by the same
+   keys. When the index in place came from another binhost than the one named now, as after a
+   `binhost =` change whose fetch found nothing, a second `binhost:` line names both, the result
+   of the last fetch of the named one, and says that installs still read the index in place.
+
+   A tree fetch refused because the published tree is older than this machine's ranks below every
    other problem, so on a tree ahead of the release a binhost problem is still the one reported.
 
 2. Read the exit status: 0 nothing is behind, 1 something is behind, 2 there is no tree or no
@@ -351,7 +369,7 @@ confirmed way back until this one is confirmed or rolled back.
 
 ### Installing software
 
-The base the ISO carries is Plasma, the core KDE applications, Firefox and the system's own
+The base the ISO carries is Plasma, the core KDE applications, Firefox ESR and the system's own
 tools, with no compiler; everything else the release built is in its binhost. A port reaches this
 machine by one of three routes:
 
@@ -420,23 +438,31 @@ route installs that port again, alone, by the route asked for.
 
 A source install readies the machine first, because the image carries each package without its
 headers and static libraries ([Development files](kpkg.md#development-files)) and carries no
-build tools. It installs each member of the `build-tools` group the machine lacks prebuilt
-(`fortify-headers` among them, the `/usr/include/fortify` that `chroot.env`'s flags include), `==> installing <pkg>
-(prebuilt, for building)` per package, and the same way each build-only header port
-(`/ports/buildheaders`: `xorgproto`, `wayland-protocols` and the rest) that a package the build
-compiles against needs and the machine lacks. Each package it installs that way records `prebuilt`
-in `/var/lib/kdos/origin`, and the build tools and header ports join `/var/lib/kdos/world`, so
-`kdos update removable` lists them and `kdos update remove` takes them; then it installs again whole, from the binhost, every
-installed package the build compiles against that lacks its development files, `==> restoring the
-development files of <pkg> (prebuilt)`. The dry run lists both first, as `<pkg> prebuilt …` and
-`<pkg> dev <file> <bytes>` lines. Plan for the first source install: building a KDE application
-on a fresh install restores the development files of most of Qt, KDE Frameworks and the
-libraries under them, about 170 to 260 packages, and with the build tools that build downloads
-roughly 600 MiB and takes about 1.5 GB of the root slot, most of it the restored development
-files (`kcolorchooser` takes `/` from 57% to 74% used), whatever the size of the application. A
-later build against the same closure restores nothing. To bring a package's development files
-back without building anything, the second form with those of everything a build against it
-compiles against, and the third with a working `cc` and the C library's and kernel's headers:
+build tools. In order, it:
+
+1. installs, prebuilt, each member of the `build-tools` group the machine lacks
+   (`fortify-headers` among them, the `/usr/include/fortify` that `chroot.env`'s flags include),
+   printing `==> installing <pkg> (prebuilt, for building)` for each;
+2. installs the same way each build-only header port (`/ports/buildheaders`: `xorgproto`,
+   `wayland-protocols` and the rest) that the build needs and the machine lacks;
+3. installs again whole, from the binhost, every installed package the build compiles against
+   that lacks its development files, printing `==> restoring the development files of <pkg>
+   (prebuilt)`.
+
+Each package installed in steps 1 and 2 records `prebuilt` in `/var/lib/kdos/origin`, and the
+build tools and header ports join `/var/lib/kdos/world`, so `kdos update removable` lists them and
+`kdos update remove` takes them away again. The dry run lists all of this first, as
+`<pkg> prebuilt …` and `<pkg> dev <file> <bytes>` lines.
+
+Plan for the first source install to be large, whatever the size of the application. Building a
+KDE application on a fresh install restores the development files of most of Qt, KDE Frameworks
+and the libraries under them, about 170 to 260 packages; with the build tools, expect roughly
+600 MiB of downloads and about 1.5 GB of the root slot, most of it the restored development
+files. A later build against the same libraries restores nothing.
+
+To bring development files back without building anything: the first command below restores one
+package's, the second those of everything a build against it compiles against, and the third
+installs a working `cc` with the C library's and the kernel's headers:
 
 ```bash
 sudo kdos update install --dev zlib
@@ -446,10 +472,16 @@ sudo kdos update install build-tools
 
 #### Groups
 
-`/ports/groups` names sets of ports a machine installs by one name: the KDE Gear sets
-(`kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`,
-`kde-devtools`), `office`, `graphics`, `internet`, `multimedia`, `games`, `science`,
-`development` and `windows`. List them, with what each would add:
+`/ports/groups` names sets of ports a machine installs by one name:
+
+| Kind | Groups |
+|---|---|
+| KDE Gear | `kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`, `kde-devtools`, `kde-network`, `kde-system`, `kde-artwork` |
+| Applications | `office`, `graphics`, `internet`, `multimedia`, `games`, `science`, `development`, `windows` |
+| Building software | `build-tools` |
+| Languages | `lang-zh`, `lang-ja`, `lang-ko`: input methods and fonts for Chinese, Japanese and Korean |
+
+List them, with what each would add:
 
 ```bash
 kdos update groups
@@ -547,10 +579,10 @@ kdos doctor --cve
 `/usr/share/kdos/secdb.txt`, with no network. It exits 1 when any package is behind a recorded fix.
 A package the database does not carry is counted as unknown, not as clean, and the report gives the
 database's date and warns when it is more than 180 days old. The report opens with the database's
-date and age (`Alpine secdb of 2026-08-12 (70 days old)` on one image), lists each package behind a
-fix with the version that fixed it and its CVE numbers, then the Rust programs that bundle a copy
-of a library under its own name, and ends with the counts: on the full image, 2104 checked, 1803
-not in the database. `kdos doctor --cve` prints the same report. The database arrives with
+date and age (`Alpine secdb of <date> (<n> days old)`), lists each package behind a fix with the
+version that fixed it and its CVE numbers, then the programs that bundle their own copy of a
+library (most of them Rust programs), and ends with the counts: `<n> checked, <n> not in the
+database, <n> behind a recorded fix`, and a count of the bundled copies. `kdos doctor --cve` prints the same report. The database arrives with
 [kdos-tools](#port-kdos-tools), so a newer one comes with an update of that port. See
 [Vulnerability tracking](../../kdos/03-architecture/packaging.md#vulnerability-tracking).
 
@@ -642,9 +674,10 @@ Discover offers no system update, or `kdos update check` reports a problem
   member.
 
 `fetch-failed` on every fetch
-: A release that carries no `kdos-ports.tar.xz` fails at the download: the latest release is such
-  a one, and `sudo kdos update fetch` with no `update.conf` prints
-  `curl: (22) The requested URL returned error: 404` and exits 1. See
+: The place the tree is fetched from holds no `kdos-ports.tar.xz`. With no `update.conf` that
+  place is the latest KDOS release on GitHub, and a release published without a tree makes
+  `sudo kdos update fetch` print `curl: (22) The requested URL returned error: 404` and exit 1.
+  Point `tree =` at a place that holds one, or fetch from a stick with `--from`. See
   [Known gaps](#known-gaps).
 
 `fetch-failed` after the tree downloaded

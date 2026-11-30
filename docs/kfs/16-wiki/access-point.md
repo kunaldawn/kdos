@@ -1,10 +1,13 @@
 # Access point
 
-This page covers making a KDOS machine's wireless card an [access point]{.idx} that other devices
-join. There are two ways. The **[hotspot]{.idx}** shares the machine's own connection: the network applet, System
-Settings or `nmcli` asks NetworkManager for it, and NetworkManager runs everything it needs. **hostapd** makes
-the machine itself the network, an access point that stays up across reboots with or without an
-uplink, configured by hand.
+This page is for turning a KDOS machine's wireless card into an [access point]{.idx}: a Wi-Fi
+network that phones, laptops and other devices can join. There are two ways:
+
+- The **[hotspot]{.idx}** shares the machine's own internet connection. You start it from the
+  network applet, System Settings or `nmcli`, and NetworkManager sets up everything it needs. This
+  is the way most people want.
+- **hostapd** makes the machine itself the network: an access point that stays up across reboots,
+  with or without an internet connection, configured by hand.
 
 ## Installation
 
@@ -112,8 +115,11 @@ Every key is described in [`/etc/hostapd/hostapd.conf.example`]{.idx} itself; `h
    Stop it this way rather than with `nmcli device disconnect`, which also keeps the radio from
    rejoining its usual network on its own.
 
-Members of `wheel` may start a hotspot without `sudo`; the polkit rule grants both
-`wifi.share` actions (see [NetworkManager](networkmanager.md#who-may-change-the-network)).
+A member of `wheel` logged in at the machine needs neither `sudo` nor a password for either
+command: NetworkManager's own polkit policy allows sharing a connection to the active local
+session, and KDOS's rule lets `wheel` save the *Hotspot* profile, which every user shares. Anyone
+else is asked for an administrator's password (see
+[NetworkManager](networkmanager.md#who-may-change-the-network)).
 
 ### Serving a network with hostapd
 
@@ -183,8 +189,8 @@ boot.
   `/var/lib/NetworkManager/dnsmasq-<interface>.leases`, which root may read.
 - `sudo nft list tables` shows a `nm-shared-<interface>` table while a hotspot is up: that is the
   address translation NetworkManager installed. A change made with `kdos-firewall` leaves it in
-  place. Without a hotspot the list is the firewall's `inet filter` and libvirt's
-  `ip libvirt_network` and `ip6 libvirt_network`.
+  place. Without a hotspot the firewall's own table is `inet filter`; any other table in the list
+  belongs to another program, such as libvirt while one of its virtual networks runs.
 
 ## Troubleshooting
 
@@ -220,11 +226,15 @@ closed. See [Wireless regulatory domain](wireless-regulatory-domain.md).
 
 ## Known gaps
 
-No access point has been started on KDOS hardware: the hotspot, `hostapd` and the lease files are
-described from the tree, and on the virtual machine used for checking only the absent-device
-answers, the shipped firewall lines, the service's skip and the `unmanaged-devices` setting were
-run. The KDOS book lists no gap specific to access points. The one that bears on them is [kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have):
-in a virtual machine there is no wireless device to check.
+No access point has yet been started on real hardware running KDOS. The hotspot, `hostapd` and
+the lease files are described from KDOS's configuration and the upstream programs. What has been
+checked, in a virtual machine with no wireless card, is the answer each tool gives when there is
+no card, the shipped firewall lines, the service script's skip and the `unmanaged-devices`
+setting. If something here does not match what your machine does, the
+[Troubleshooting](#troubleshooting) steps still apply.
+
+The KDOS book lists no gap specific to access points. The one that bears on them is
+[kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have).
 
 ## See also
 

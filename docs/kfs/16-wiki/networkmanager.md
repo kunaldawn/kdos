@@ -1,11 +1,14 @@
 # NetworkManager
 
-[NetworkManager]{.idx} brings up and keeps up every link a KDOS machine has: Ethernet, Wi-Fi,
-mobile broadband, PPPoE, [Bluetooth]{.idx} tethering, VPNs and a shared [hotspot]{.idx}. This page covers the
-daemon itself: how it is started, the files it reads, the tools that drive it (the network
-applet, System Settings → **Wi-Fi & Networking**, `nmtui` and `nmcli`), and how to hand the network back to [`dhcpcd`]{.idx} on a machine
-that should not run it. Name resolution, VPNs, modems, access points and the Wi-Fi country each
-have a page of their own, listed under [See also](#see-also).
+[NetworkManager]{.idx} brings up and keeps up every network link a KDOS machine has: Ethernet,
+Wi-Fi, mobile broadband, PPPoE (the DSL login protocol), [Bluetooth]{.idx} tethering, VPNs and a
+shared [hotspot]{.idx}. This page is for anyone joining a network, giving a machine a fixed
+address, or working out why it is offline. It covers the daemon itself: how it is started, the
+files it reads, the tools that drive it (the network applet, System Settings →
+**Wi-Fi & Networking**, `nmtui` and `nmcli`), and how to hand the network back to
+[`dhcpcd`]{.idx} on a machine that should not run NetworkManager. Name resolution, VPNs, modems,
+access points and the Wi-Fi country each have a page of their own, listed under
+[See also](#see-also).
 
 ## Installation
 

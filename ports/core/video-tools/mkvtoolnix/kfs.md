@@ -26,7 +26,7 @@ application that drives them. It reads and writes Matroska through
   command in full, and `-j"$KDOS_JOBS"` gives it the tree's job count.
 - **Manual pages** come from DocBook through `xsltproc`, with [docbook-xsl](#port-docbook-xsl).
   The translated pages need po4a, which is not a port, and are not built.
-- **The menu icon.** Upstream installs SVGs, and the panel reads hicolor PNGs, so `build.sh`
+- **The menu icon.** Upstream installs SVGs; `build.sh` also
   renders 48, 64, 128 and 256 pixel PNGs of `mkvtoolnix-gui.svg`.
 - **The menu entry is replaced** to add `StartupWMClass`, which upstream's lacks: Qt builds the
   Wayland app_id from the organisation domain and the program, `org.bunkus.mkvtoolnix-gui`. It

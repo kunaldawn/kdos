@@ -12,15 +12,15 @@ The build is upstream's plain `Makefile`, with no configure step: the exported `
 
 ## Flags
 
-- `${CFLAGS/-O2/-O3}` — raise the optimisation level of the exported `CFLAGS` to `-O3`. The
+- `${CFLAGS/-O2/-O3}` — Raise the optimisation level of the exported `CFLAGS` to `-O3`. The
   Makefile's own default is `-O3`, but only when `CFLAGS` is unset, and the tree always sets it. This
   is the "`-O3` for a hot port by pattern" case of
   [Every port](../../../../docs/kdos/05-developer/writing-ports.md#every-port).
-- `DISPATCH` — build `xxhsum` with `xxh_x86dispatch.c`, which checks the processor when the program
+- `DISPATCH` — Build `xxhsum` with `xxh_x86dispatch.c`, which checks the processor when the program
   starts and runs the XXH3 code for the widest vector unit it has: SSE2, AVX2 or AVX-512. On
   x86-64, where SSE2 is always present, the dispatcher leaves the scalar code out.
   The Makefile already does this when the compiler targets x86; the variable states it.
-- `LIBXXH_DISPATCH` — put the same dispatcher into `libxxhash` and install its header,
+- `LIBXXH_DISPATCH` — Put the same dispatcher into `libxxhash` and install its header,
   `xxh_x86dispatch.h`, so programs that link the library get the same run-time choice. Upstream
   leaves this off.
 

@@ -9,8 +9,10 @@ reports its services ready, then exports `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS
 session.
 
 On KDOS the backend is `ksvc`, the script `/usr/lib/turnstile/ksvc`, which runs the scripts in
-`/etc/kdos/user-services/` under `ksvc`: the session bus at `$XDG_RUNTIME_DIR/bus`, PipeWire,
-WirePlumber, `pipewire-pulse` and the user's timers, for every account from uid 1000; the greeter's
+`/etc/kdos/user-services/` under `ksvc`: the session bus at `$XDG_RUNTIME_DIR/bus`, the account's
+`ssh-agent`, PipeWire, WirePlumber, `pipewire-pulse`, `mpd` once it is configured, the user's
+timers, and the stop of the user's boxes at the last logout. Every account from uid 1000 gets
+them, and so does `plasma-setup`, the system account the first-boot wizard runs in; the greeter's
 `sddm` account gets the session bus alone, and other system accounts nothing. Both it and
 `/etc/turnstile/turnstiled.conf` come from the tree's `fs/` overlay, not from this port.
 `turnstiled` itself runs as root under `ksvc` from an init script. See

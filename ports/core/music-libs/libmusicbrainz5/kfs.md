@@ -2,8 +2,9 @@
 
 libmusicbrainz5 is the client library for the [MusicBrainz]{.idx} web service: given a disc ID or a
 search, it returns the artist, release and track metadata the MusicBrainz database holds. It talks
-HTTP through neon and parses the replies with libxml2. libkcddb, KDE's CD database library, uses it,
-and through libkcddb k3b looks up an audio CD's track names.
+HTTP through neon and parses the replies with libxml2. [libkcddb](#port-libkcddb), KDE's CD
+database library, uses it, and through libkcddb [k3b](#port-k3b), [audex](#port-audex) and the
+`audiocd:/` KIO worker of [audiocd-kio](#port-audiocd-kio) look up an audio CD's track names.
 
 ## Patches
 

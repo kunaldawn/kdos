@@ -42,7 +42,7 @@ configuration.
 
 ## Notes
 
-Three ports are in `depends` for run time only. KMail runs
+Four ports are in `depends` for run time only. KMail runs
 [kmail-account-wizard](#port-kmail-account-wizard) on its first start to set up an account, and
 [akonadi-import-wizard](#port-akonadi-import-wizard) on its first start when it finds another mail
 client's profile, Thunderbird's among them, and the user takes its offer to import it; it looks

@@ -1,11 +1,19 @@
 # Sweeping orphaned packages
 
+This page explains how a package whose port was deleted from the tree is kept off the image. Read
+it if you remove a port, or if the image phase refuses to sweep.
+
 `build/fs` is built incrementally: a package installed by one build stays installed through every
 later one unless something removes it. A port deleted from the tree therefore leaves its package
 behind, with its programs, libraries and service files, and nothing in a package phase notices.
-`script/phases/70_image/040_orphans.sh` removes every installed package that has no recipe, and
-every package whose recipe `ports/unbuilt` lists, before the image is made. This page shows how it
-finds the recipes and the two refusals that keep a broken lookup from emptying the image.
+
+`script/phases/70_image/040_orphans.sh` removes two kinds of package before the image is made:
+
+- every installed package that has no recipe;
+- every package whose recipe `ports/unbuilt` lists.
+
+This page shows how the step finds the recipes, and the two refusals that keep a broken lookup
+from emptying the image.
 
 ## Where it looks for a recipe
 
@@ -25,9 +33,9 @@ a recipe.
 
 <!-- kfs:include script/phases/70_image/040_orphans.sh lines=48-75 pin=b45c37bc3f81 -->
 
-A package is an orphan when no recipe has its name, or when its name is in `ports/unbuilt`, the
-list of recipes no phase builds. A package of that second kind can only be left from a build made
-before the port was listed there, and would otherwise ship.
+A package is an orphan when no recipe has its name, or when its
+name is in `ports/unbuilt`, the list of recipes no phase builds. A package of that second kind can
+only be left over from a build made before the port was listed there, and would otherwise ship.
 
 The step stops the phase before it removes anything when `/ports/core` holds no recipe at all,
 which is a broken bind mount rather than an empty distribution. It also stops when more than half
@@ -58,11 +66,15 @@ and before [087_gates.sh](087-gates.md) checks the tree. Files under `fs/` need 
 ## What it leaves
 
 Every package removed is gone from the root the step runs in and from its package database,
-`/var/lib/kpkg/db`, and so from the image. Under `KDOS_IMAGE=base` that root is the
-[image stage](017-stage.md): an orphan stays installed in `build/fs`, and a package with no
-recipe is outside the base, so `017_stage.sh` has usually removed it from the stage before the
-sweep runs. Under `KDOS_IMAGE=full` the root is `build/fs`, and the orphan is gone for good. The log names each one; on a tree that matches the
-recipes, it prints `no orphaned packages`.
+`/var/lib/kpkg/db`, and so from the image:
+
+- Under `KDOS_IMAGE=base` that root is the [image stage](017-stage.md). The orphan stays installed
+  in `build/fs`. A package with no recipe is outside the base, so `017_stage.sh` has usually
+  removed it from the stage before the sweep runs.
+- Under `KDOS_IMAGE=full` the root is `build/fs`, and the orphan is gone for good.
+
+The log names each package removed. On a tree that matches the recipes, it prints
+`no orphaned packages`.
 
 ## See also
 

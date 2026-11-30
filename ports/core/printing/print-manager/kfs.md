@@ -27,8 +27,9 @@ the programs a driver lacks (`MissingExecutables`). The Printers page checks whe
 activatable and shows a warning header when it is not.
 
 The configure looks for CUPS's `smb` backend under `/usr/lib/cups/backend` and reports it
-missing: samba installs `smbspool` but the tree links no `smb` backend into CUPS, so a printer
-shared over SMB cannot be added. The check is a run-time note and changes nothing in the build.
+missing: samba installs `smbspool`, but nothing in the tree links it into CUPS as the `smb`
+backend, so a printer shared from a Windows or Samba machine cannot be added. The check only
+prints a message; the build is the same either way.
 
 [kded](#port-kded) is in `depends` for run time, for the new-printer module that `kded6` loads at
 login. The module claims `com.redhat.NewPrinterNotification` on the system bus and waits for

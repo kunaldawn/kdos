@@ -10,8 +10,8 @@ in `std` or `core` and reports a sysroot error, and
 
 ## Flags
 - `CARGO_PROFILE_RELEASE_DEBUG=0` — Build the release profile with no debug information. The
-  workspace's own release profile already says `debug = 0`, and the phase exports the same value
-  to every build; the line restates both.
+  workspace's own release profile already says `debug = 0`, and the tree's build environment,
+  `script/env/chroot.env`, exports the same value to every build; the line restates both.
 - `CFG_RELEASE=$version` — The version the server reports, compiled in by `version.rs`;
   without it the server calls itself `0.0.0`. Its build script also treats an unset
   `CFG_RELEASE` as a developer's build from source and compiles in `POKE_RA_DEVS`, which makes

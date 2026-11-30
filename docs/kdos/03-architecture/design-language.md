@@ -58,10 +58,11 @@ The ports that carry it:
 
 ## Colour
 
-There are eight accents, and every colour KDOS shows comes from one of them. Each row of the table
-holds nine named colours: `primary` (the accent), `dim`, `secondary`, `urgent`, `deep` (the ground
-at the far end from the text: the darkest colour of a dark scheme, the lightest of a light one),
-`text`, `variant`, `pdark` and `backdrop`.
+There are eight accents, and every colour KDOS shows comes from one of them. Each accent is one row
+of `libkcolor`'s palette table (`KCOL_SCHEMES` in `kcolor.h`) and holds nine named colours:
+`primary` (the accent), `dim`, `secondary`, `urgent`, `deep` (the ground at the far end from the
+text: the darkest colour of a dark scheme, the lightest of a light one), `text`, `variant`, `pdark`
+and `backdrop`.
 
 | Accent | Title | Light or dark | Colour scheme | Global theme |
 |---|---|---|---|---|
@@ -200,7 +201,7 @@ no accent may own.
 | Interface, menus, toolbars, window titles | Noto Sans 10 | `kdeglobals` `font`, `menuFont`, `toolBarFont`, `[WM] activeFont` |
 | The smallest readable text | Noto Sans 8 | `smallestReadableFont` |
 | Fixed width: Konsole, Kate's editor, code | JetBrains Mono 10 (11 in the Konsole profiles) | `fixed`, and first for `monospace` in fontconfig |
-| Phosphor mode's option | Terminus (TTF) | Set only by `kdos phosphor terminus on` |
+| Phosphor mode's option | Terminus (TTF) | Set only by `kdos phosphor terminus on` or `kdos phosphor on --terminus` |
 
 Text is antialiased in greyscale with slight hinting (`XftAntialias=true`,
 `XftHintStyle=hintslight`, `XftSubPixel=none`), which renders the same at every fractional scale.
@@ -267,9 +268,9 @@ at least 4.4:1 against the ground on every accent, where Breeze's switch parts f
 at about 1.5:1. A popup's margins are 8 pixels and its insets 4. It falls back to Breeze for
 everything else and ships no colour file of its own, so it follows whichever scheme is in force.
 Blur, background contrast and adaptive transparency are off; with no adaptive transparency, Panel
-Settings shows no Opacity choice, which `plasma-desktop`'s `panel-opacity.patch` hides. Each frame is installed at its own path
-and under `solid/`, because an opaque panel, a solid dialog and every tooltip and menu ask for the
-`solid/` path by name.
+Settings shows no Opacity choice, which `plasma-desktop`'s `panel-opacity.patch` hides. Each frame
+is installed at its own path and under `solid/`, because an opaque panel, a solid dialog and every
+tooltip and menu ask for the `solid/` path by name.
 
 ### The window decoration
 
@@ -278,10 +279,10 @@ active window's one-pixel outline in the accent, no gradient, titles aligned lef
 (`/usr/share/kdos/xdg/breezerc`). Square corners and the accent outline are two options the
 `breeze` port's patch adds, `SquareCorners` and `OutlineHighlight`; stock Breeze rounds the title
 bar's top corners whatever its settings say. The title bar takes its colours from the scheme's
-`[Colors:Header]` set and the outline from its link colour, the accent itself, so both follow the accent live. A boxed
-application's window carries a box glyph before its caption, from the sandbox patches KDOS carries
-against KWin, KDecoration and Breeze, and its title bar is drawn in the colour scheme of its box's
-accent through a KWin window rule per box; see
+`[Colors:Header]` set and the outline from its link colour, the accent itself, so both follow the
+accent live. A boxed application's window carries a box glyph before its
+caption, from the sandbox patches KDOS carries against KWin, KDecoration and Breeze, and its title
+bar is drawn in the colour scheme of its box's accent through a KWin window rule per box; see
 [Window rules KDOS writes](window-model.md#window-rules-kdos-writes). A client that draws its own
 title bar, as a GTK application with a header bar does, draws neither.
 
@@ -299,18 +300,19 @@ The copies draw the glyph in the colour the shape is solved against instead, the
 on a positive, neutral or negative shape and the selection's text on an accent one, and are made
 from an installed Breeze Dark by `genstatus.py` on a development host. Every other icon is inherited
 from `breeze-dark` or `breeze`, then Adwaita, for the GTK symbolic names only Adwaita draws, then
-`hicolor`. Adwaita (`adwaita-icon-theme`) is a seed of `ports/base` rather than a `depends =` of
-`kdos-icons`, which builds in an earlier phase than GTK and Adwaita do. The marks themselves are in `hicolor`:
+`hicolor`. Adwaita (`adwaita-icon-theme`) reaches the image because `ports/base`, the list of
+what the installation medium carries, names it, not through a `depends =` of `kdos-icons`, which
+builds in an earlier phase than GTK and Adwaita do. The marks themselves are in `hicolor`:
 `start-here-kdos` for the launcher, `distributor-logo-kdos` and `kdos` for the About page and
 `/etc/os-release`; `start-here-kdos` is in both themes too, because KIconLoader tries a name's
 dash-stripped forms in each theme before the next, and Adwaita's legacy `start-here`, GNOME's
 foot, would otherwise answer it. No emblem is copied under a name Breeze also draws as an action,
 so `checkmark` stays Breeze's plain tick rather than the filled emblem, and every Breeze Dark name
 that extends a copied one, such as `printer-error-symbolic`, is linked to Breeze Dark's own file
-so the copy of the shorter name does not answer it. Both themes set
-`FollowsColorScheme=true`, which is what makes Breeze's monochrome icons take the accent: KIconLoader recolours an inherited icon only when the top theme
-asks for it. GTK and other non-KDE toolkits do no such recolouring and draw those icons in Breeze's
-own blue. The marks are raster, the one part of the icon themes that does not follow the accent.
+so the copy of the shorter name does not answer it. Both themes set `FollowsColorScheme=true`,
+which is what makes Breeze's monochrome icons take the accent: KIconLoader recolours an inherited
+icon only when the top theme asks for it. GTK and other non-KDE toolkits do no such
+recolouring and draw those icons in Breeze's own blue. The marks are raster, the one part of the icon themes that does not follow the accent.
 GTK 4 reads the same chain; in a Plasma session Celluloid finds three symbolic names in it as
 missing, which [Known gaps](../06-reference/known-gaps.md#celluloid-draws-three-of-its-buttons-as-missing-icons)
 describes.
@@ -372,26 +374,50 @@ KDOS's defaults for KDE's settings are files in `/usr/share/kdos/xdg`, which the
 4. KDOS's `/usr/share/kdos/xdg`.
 
 `/etc/xdg` stays the administrator's, so an edit there outranks KDOS's default for every account
-and a package update never collides with it. The installer is the one program that writes there:
-the accent chosen at installation as `/etc/xdg/kdeglobals` `LookAndFeelPackage`, the desk as
-`/etc/xdg/kdosrc`, and for the Tiling desk `/etc/xdg/kwinrc [Plugins] krohnkiteEnabled=true`, because
-KWin loads its scripts before the first login's layout script runs. `/etc/skel` ships no panel layout or Plasma defaults file, because one
-copied into a new home would bypass the global theme and be rewritten at the first login anyway;
-its `kdeglobals` holds only the `[KDE] LookAndFeelPackage` and `DefaultDarkLookAndFeel` pair that `kdos theme` writes outside a session, in the seeded accent. The image seeds `/etc/skel` with the default accent, and the installer seeds it again, with `kdos theme --account <accent>`, together with the new account's home, so the accent file, the terminal programs' colours and qt5ct that a text console or an SSH login reads are the chosen accent's from the first boot, and every account made later starts in it. A virtual machine gets one more directory in front, `/usr/share/kdos/xdg-vm`, which
-turns off the timed lock, idle dimming, screen blanking, and idle and lid suspend, and the live medium gets `/usr/share/kdos/xdg-live`.
-The full list of files is in [Configuration](../06-reference/configuration.md).
+and a package update never collides with it. The image ships a few files there whose keys every
+process must read whatever its search path. `/etc/xdg/kdeglobals` holds only `[KDE]
+LookAndFeelPackage`, because a process started without `XDG_CONFIG_DIRS` reads `/etc/xdg` alone
+and still has to find the machine's global theme; beside it are `konsolerc`, `mimeapps.list`, the
+`fcitx5` input-method configuration, the boxes menu and two autostart entries, each listed in
+[Configuration](../06-reference/configuration.md#plasmas-files-kdos-ships). Two KDOS programs
+write there:
+
+- the installer: the accent chosen at installation as `/etc/xdg/kdeglobals`
+  `LookAndFeelPackage`, the desk as `/etc/xdg/kdosrc`, and for the Tiling desk
+  `/etc/xdg/kwinrc [Plugins] krohnkiteEnabled=true`, because KWin loads its scripts before the
+  first login's layout script runs;
+- the installer and `kdos-settingsd`: the machine's keyboard layout as `/etc/xdg/kxkbrc`, beside
+  `/etc/kdos/xkb.conf`.
+
+`/etc/skel`, the template every new home is copied from, ships no panel layout or Plasma defaults
+file, because one copied into a new home would bypass the global theme and be rewritten at the
+first login anyway. Its `kdeglobals` holds only the `[KDE] LookAndFeelPackage` and
+`DefaultDarkLookAndFeel` pair that `kdos theme` writes outside a session, in the seeded accent.
+The image seeds `/etc/skel` with the default accent, and the installer seeds it again, with
+`kdos theme --account <accent>`, together with the new account's home. The accent file, the
+terminal programs' colours and qt5ct, which a text console or an SSH login reads, are then the
+chosen accent's from the first boot, and every account made later starts in it.
+
+Two more directories go in front of the list on some machines: a virtual machine gets
+`/usr/share/kdos/xdg-vm`, which turns off the timed lock, idle dimming, screen blanking, and idle
+and lid suspend, and the live medium gets `/usr/share/kdos/xdg-live`. The full list of files is in
+[Configuration](../06-reference/configuration.md).
 
 ## One look from power-on to the lock screen
 
-The screens a person sees before the desktop are drawn by six different programs, and they are
-made to read as one sequence: the same ground, the same mark in the same place, the same accent.
-The boot splash holds its settled frame until the compositor's first mode set, and KSplash's
-first frame carries the settled frame's mark and bar at full opacity, on the same pixels while
-the release shares the name's line (a release on a line of its own leaves with the line, and the
-rule and the bar move up two lines); it leaves out the stage rows and the release, adds KDE's credit, and draws the wordmark's lower half
-from the colour scheme's roles, so that shade can change across the handover. The login screen
-fades in out of black and back to black on a login. Between the compositor's mode set and
-KSplash's first frame the pointer shows on black while `ksplashqml` starts: under two seconds on
+The screens a person sees from the boot menu to the desktop are drawn by different programs, and
+they are made to read as one sequence: the same ground, the same mark in the same place, the same accent.
+The boot splash holds its settled frame until the compositor's first mode set. KSplash's first
+frame then carries the settled frame's mark and bar at full opacity, on the same pixels:
+
+- it leaves out the stage rows and the release, and adds KDE's credit;
+- when the release had a line of its own on the boot splash, that line goes with it, and the rule
+  and the bar move up two lines; when the release shared the name's line, nothing moves;
+- it draws the wordmark's lower half from the colour scheme's roles, so that shade can change
+  across the handover.
+
+The login screen fades in out of black and back to black on a login. Between the compositor's
+mode set and KSplash's first frame the pointer shows on black while `ksplashqml` starts: under two seconds on
 a live boot, and up to about four after the first greeter login of a boot
 ([the known gap](../06-reference/known-gaps.md#the-screen-is-black-with-the-pointer-before-ksplash)).
 
@@ -408,7 +434,8 @@ a live boot, and up to about four after the first greeter login of a boot
 The login screen and the lock screen are drawn by the same Breeze components, and both show the
 clock in the fixed face. The login screen's patch also changes the mark, the footer and the
 background and keeps Breeze's placement of the clock, between the top of the screen and the user
-list; only the lock screen moves its clock into the band above the wallpaper's mark. A global theme cannot change the lock or logout screen (Plasma loads both from the shell package), so
+list; only the lock screen moves its clock into the band above the wallpaper's mark. A global
+theme cannot change the lock or logout screen (Plasma loads both from the shell package), so
 the lock screen's clock is a patch on `plasma-desktop`, `lockscreen-clock.patch`. It sets the time
 and the date in the fixed face and keeps them in the top 19% of the screen, above the wallpaper's
 centred mark, leaving the date out when both do not fit there; Breeze would put the date across
@@ -491,7 +518,8 @@ The effect is built into KWin by a patch KDOS carries (`kdos-crt.patch` in the `
 because KWin refuses an effect built outside it against any other KWin release, point releases
 included. It paints each output into an offscreen picture and draws it back through a CRT shader:
 a horizontal bleed, scanlines, a vignette, barrel curvature and a faint floor in the accent. Two
-presets set its three values in `kwinrc [Effect-kdos_crt]`:
+presets, chosen with `kdos phosphor preset subtle|retro` or `kdos phosphor on --preset <name>`,
+set its three values in `kwinrc [Effect-kdos_crt]`:
 
 | Preset | `Strength` | `Scanlines` | `Curve` |
 |---|---|---|---|
@@ -502,8 +530,9 @@ What it costs, and when it stands aside:
 
 - The scene is composited on every frame of every output it draws, the hardware cursor plane and
   direct scanout are given up, and the pointer is drawn into the picture, so it curves with it.
-- With `Fullscreen=false`, the default, an output showing an active fullscreen window gets direct
-  scanout back, so a game or a video plays untouched.
+- With `Fullscreen` unset or `false`, the default, an output showing an active fullscreen window
+  gets direct scanout back, so a game or a video plays untouched; `kdos phosphor fullscreen on`
+  draws the effect over fullscreen windows too.
 - It refuses HDR outputs, and stands aside while zoom or the magnifier runs.
 - Screenshots, screencasts and the colour picker get the plain picture.
 - Retro's scanlines lower the effective contrast of the screen, which the scheme's measured floors

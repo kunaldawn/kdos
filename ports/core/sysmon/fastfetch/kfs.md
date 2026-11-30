@@ -40,6 +40,6 @@ draws from `fastfetch --logo none` beside its own logo. The recipe's second sour
 recipe and rebuilds the port. It lays out the information column for the login banner and for a
 bare `fastfetch`; the banner itself runs fastfetch with `--logo none` and places the logo beside
 the output. fastfetch reads `/etc/xdg/fastfetch/config.jsonc` only when the user has no
-`~/.config/fastfetch/config.jsonc`, and `fs/etc/skel` gives every new account its own copy of the
-layout, so a change to the banner's layout is made in both files or new accounts keep the old
-one.
+`~/.config/fastfetch/config.jsonc`, and `/etc/skel` (`fs/etc/skel` in the source tree) gives
+every new account its own copy of the layout. A change to the banner's layout is therefore made in
+both files, or new accounts keep the old one.

@@ -1,9 +1,11 @@
 # Out of memory
 
-When a KDOS machine runs [out of memory]{.idx}, [kdos-oomd]{.idx} ends the program that is starving it
-before the desktop stops responding, and the kernel's own out-of-memory killer remains behind it
-for the case the daemon does not catch. This page shows how to check that the daemon is running,
-how to find out what it killed and why, how to steer its choice, and how to turn it off. How it
+When a KDOS machine runs [out of memory]{.idx}, [kdos-oomd]{.idx}, KDOS's out-of-memory daemon,
+ends the program that is starving it before the desktop stops responding. The kernel's own
+out-of-memory killer remains behind it for the case the daemon does not catch. This page is for
+anyone whose program was closed without warning, or whose desktop froze under heavy memory use. It
+shows how to check that the daemon is running, how to find out what it killed and why, how to
+steer its choice, and how to turn it off. How it
 picks a victim is in the KDOS book's [kdos-oomd](../../kdos/04-programs/daemons.md#kdos-oomd)
 section; this page does not restate it.
 

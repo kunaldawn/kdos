@@ -3,7 +3,9 @@
 A clone of the repository carries the recipes, the patches and KDOS's own code, but none of the
 upstream source archives the recipes build from. This chapter shows how a recipe names its sources,
 how `make fetch` puts every one of them in place and verifies it, where the copies are kept, and
-how to check a tree offline before a build. `make fetch` is the only step that downloads sources.
+how to check a tree offline before a build. Read it before your first build, and again whenever a
+fetch fails or a build stops on a missing source. `make fetch` is the only step that downloads
+sources.
 `make build` uses the network only to build the `os-dev` image, the first time and whenever the
 `Dockerfile` has changed (see [the image](host-container.md#the-image)), and the build itself runs with no network at all.
 
@@ -23,7 +25,8 @@ refused, whatever its name says.
 The first source of a recipe, when it is a URL ending in a recognised archive extension (`.tar.gz`,
 `.tgz`, `.tar.bz2`, `.tbz2`, `.tar.xz`, `.txz`, `.tar.zst` or `.zip`), is saved under the name
 `<name>-<version>.<extension>`, whatever the rest of the URL says, so that a project that publishes
-`v1.12.0.tar.gz` still arrives as `pv-1.12.0.tar.gz`. The `sha256 =` line names it that way. Any
+`v1.12.0.tar.gz` still arrives as `pv-1.12.0.tar.gz`. The short forms are spelled out in that name:
+`.tgz` is saved as `.tar.gz`, `.tbz2` as `.tar.bz2` and `.txz` as `.tar.xz`. The `sha256 =` line names it that way. Any
 other source keeps the last part of its URL as its name. A line that spells a name out as
 `<file>::<url>` is saved under that name, first or not. The full rules for both keys are in
 [Sources, and what each one becomes](../../kdos/05-developer/writing-ports.md#sources-and-what-each-one-becomes)
@@ -102,8 +105,9 @@ that name is already taken. A file that several ports name is stored once, under
 first port that names it, so a package page can show an archive copy whose name carries another
 port's shelf and file name: the hash is what identifies it. Files are only ever added to the
 archive, with two deliberate exceptions: `ports/publish --rehome` moves a file into its shelf's
-volume, and `ports/publish --orphans --prune=yes-delete` deletes the files that neither a current
-recipe nor the recipes of any released version (any `v*` tag) name. A checkout of any released
+volume, and `ports/publish --orphans --prune=yes-delete` deletes the files that no current recipe names
+and that neither the recipes of a released version (any `v*` tag) nor a release's frozen source
+list (`build/freeze/*.sha256`) name. A checkout of any released
 version can therefore still fetch the exact bytes its recipes were written against after upstream
 has moved on.
 
@@ -162,12 +166,20 @@ prints one line for each that is absent or wrong,
 ✗  pv/pv-1.12.0.tar.gz: does not match its sha256
 ```
 
-and ends with a count, exiting 1 when there is any problem and 0 when there is none:
+and ends with a count. When there is any problem it exits 1 and says what to run:
+
+```text
+==> 2 problem(s) in <N> archived sources — run make fetch
+```
+
+and when there is none it exits 0:
 
 ```text
 ==> All <N> archived sources present and verified
 ```
 
+It also warns about a fetched file beside a recipe that no line of the recipe names, which the next
+`make fetch` removes (see [The cache](#the-cache)); a warning does not count as a problem.
 `ports/fetch --check pv` checks one port. A tree that passes builds with no network for as long as
 its recipes stay the same.
 

@@ -29,5 +29,5 @@ subcommands `cargo-flash`, which programs a compiled Rust project or any ELF int
   [What is built from source](../../../../docs/kdos/05-developer/writing-ports.md#what-is-built-from-source).
 - **No C library is linked for USB.** Probes are reached through `nusb` and through `hidapi` with
   its `linux-native-basic-udev` back end, both of which talk to `/dev/bus/usb` and `/dev/hidraw*`
-  directly, so the program NEEDs only the C library and `libgcc_s`. Access to the probes as the
-  desktop user comes from `fs/etc/udev/rules.d/70-kdos-debug.rules`.
+  directly, so the only shared libraries the program links are the C library and `libgcc_s`.
+  Access to the probes as the desktop user comes from `fs/etc/udev/rules.d/70-kdos-debug.rules`.

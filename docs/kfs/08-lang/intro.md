@@ -2,14 +2,25 @@
 
 <!-- kfs:phase 40_lang -->
 
-`40_lang` is the first of the five userland phases. It installs the language modules and the
-developer tools whose dependencies are all in place once [Part VII](../07-compilers/intro.md) is
-done: the `python3-*` and `perl-*` modules, a few more language implementations, build helpers,
-debuggers and tracers, language servers, documentation tools, and the version-control tools that
-work beside git. This part describes what decides that a port belongs here, how the phase's list is
-filed by shelf, how its environment differs from the compilers phase's, and which of its ports
-have a full page. The package pages follow, in chapters by shelf, in the shelves' own order, and
-within a shelf in the order [kpkgdepends]{.idx} builds them.
+This part covers `40_lang`, the first of the five userland
+[phases](../../kdos/06-reference/glossary.md#phase). Read it if you are building KDOS past the
+compilers, or adding a Python module, a Perl module or a developer tool and need to know where it
+goes.
+
+The phase installs the language modules and developer tools whose dependencies are all in place
+once [Part VII](../07-compilers/intro.md) is done:
+
+- the `python3-*` and `perl-*` modules
+- a few more language implementations
+- build helpers, debuggers, tracers and language servers
+- documentation tools
+- the version-control tools that work beside git
+
+This introduction explains what decides that a port belongs here, how the phase's list is filed by
+[shelf](../../kdos/06-reference/glossary.md#shelf), how its environment differs from the compilers
+phase's, and which of its ports have a full page. The package pages follow, in one chapter per
+shelf, in the shelves' own order. Within a shelf, they are in the order
+[kpkgdepends]{.idx} builds them.
 
 ## What belongs here
 
@@ -84,13 +95,17 @@ files differ from it only in the comment that names the phase and in its title a
 
 <!-- kfs:include script/phases/40_lang/phase.env lines=23-26 pin=50eb5ec04ff4 -->
 
-The file differs from `31_compilers`' in two ways. It has no `LD_LIBRARY_PATH` line. And it sets
-[`PORT_REPO`]{.idx}, naming `/kdos/src/system` and `/kdos/src/art` beside `/ports/core`.
-`31_compilers` sets none, so kpkg takes the list in `/etc/kpkg.conf`, and the only one of its
-repositories that exists in the chroot is `/ports/core`. KDOS's own programs can therefore be
-found from this phase on (see
+The file differs from `31_compilers`' in two ways:
+
+- It has no `LD_LIBRARY_PATH` line.
+- It sets [`PORT_REPO`]{.idx}, the list of directories kpkg searches for recipes, naming
+  `/kdos/src/system` and `/kdos/src/art` beside `/ports/core`. `31_compilers` sets none, so kpkg
+  takes the list in `/etc/kpkg.conf`, and the only one of those directories that exists in the
+  chroot is `/ports/core`.
+
+KDOS's own programs can therefore be found from this phase on (see
 [Where kpkg looks for a port](../../kdos/05-developer/build-system.md#where-kpkg-looks-for-a-port)).
-This phase builds none of them; Parts IX, X and XII do.
+This phase builds none of them; Parts IX, X, XI and XIII do.
 
 A third difference comes from the shared `script/env/chroot.env`, which every chroot phase
 sources. From this phase on it exports the switches for Rust's [`-sys` crates]{.idx}:
@@ -100,10 +115,13 @@ sources. From this phase on it exports the switches for Rust's [`-sys` crates]{.
 `BASH_SOURCE[1]` is the path of the `phase.env` that sourced the file, so the `case` keeps the
 switches out of `20_selfhost`, `30_foundation` and `31_compilers` and exports them in every later
 phase. With them set, a Rust program that would compile its own copy of libgit2, oniguruma, SQLite
-or zstd links the system's library instead, found through its pkg-config file, so the program
-carries a [`DT_NEEDED`]{.idx} entry for the shared library and takes its security fixes with it. A port
-whose crate asks for a version the installed library does not satisfy fails in the crate's build
-script, which names the library.
+or zstd links the system's library instead, found through its pkg-config file. The program then
+carries a [`DT_NEEDED`]{.idx} entry for the shared library, and a security fix to the library
+reaches it without a rebuild. Either way the crate's build script fails and names the library, but
+the two causes have different fixes. When the library is not installed, list its port in the
+port's `depends`. When the crate asks for a version the installed library does not satisfy,
+`depends` changes nothing, because the library is already there: move the library's port to a
+version the crate accepts, or move the port to a version whose crate accepts the installed library.
 
 ## Which ports have full pages
 
@@ -112,11 +130,12 @@ full page when it is [Tier B]{.idx} (see
 [The three tiers](../00-front/reading-a-package-page.md#the-three-tiers)), and in this phase that
 is mostly for one reason: it [vendors]{.idx term="vendoring"} its dependencies. The Rust and Go tools
 (`rust-analyzer`, `ruff`, `gh`, `jujutsu` and others) and some Python modules carry a second
-tarball, a [bundle]{.idx term="vendor bundle"} of their dependencies made in advance so that the build needs no network, and
-the recipe's `vendoring =` key names its kind (see
-[Vendoring](../../kdos/05-developer/writing-ports.md#vendoring)). The others carry a patch, or
-are dependencies of many ports, as `python3-wheel`, `python3-cython` and
-`python3-typing-extensions` are of Python modules across the tree. Every other port has a card.
+tarball, a [bundle]{.idx term="vendor bundle"} of their dependencies made in advance so that the
+build needs no network, and the recipe's `vendoring =` key names its kind (see
+[Vendoring](../../kdos/05-developer/writing-ports.md#vendoring)). The other Tier B ports carry a
+patch, have a long `build.sh`, or are dependencies of 20 or more ports, as `python3-wheel`,
+`python3-cython` and `python3-typing-extensions` are of Python modules across the tree. Every
+other port has a card, a compact page of its recipe's facts.
 
 ## See also
 

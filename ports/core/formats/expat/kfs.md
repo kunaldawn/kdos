@@ -29,5 +29,5 @@ installed with it, checks that a file is well-formed XML.
 
 ## Notes
 
-Expat is among the first ports `30_foundation` builds: python3 and cmake, in the phase's opening
-run, depend on it, so the build order puts it ahead of them.
+Expat is built early in the `30_foundation` phase: python3 and cmake, both in that phase, depend
+on it, so the build order puts it ahead of them.

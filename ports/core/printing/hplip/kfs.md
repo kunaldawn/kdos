@@ -62,4 +62,5 @@ printer plugins. None of them may reach the package, so `build.sh` fails the bui
 any of those names is in `$PKG`, and checks that `HPLIP.conf`, the quirks file for
 [ipp-usb](#port-ipp-usb), is.
 
-`make install` runs with `-j1`.
+`make install` runs with `-j1`, overriding the tree's parallel `MAKEFLAGS` for that one step; see
+[A parallel install race](../../../../docs/kdos/05-developer/build-troubleshooting.md#a-parallel-install-race).

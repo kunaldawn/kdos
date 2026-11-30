@@ -4,11 +4,11 @@ python-lsp-ruff is a `pylsp` plugin that runs [ruff](#port-ruff) inside the
 actions, and its formatter. The plugin calls the `ruff` program from the ruff port.
 
 ## Flags
-- `lsprotocol` — named before `.`, the plugin's one dependency that nothing else in the tree
-  imports, so it comes from the
+- `lsprotocol` — The name before `.` on the `pip3 install` line: the plugin's one dependency
+  that nothing else in the tree imports. It comes from the port's
   [Python vendor bundle](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys)
-  and installs into this package. cattrs, which lsprotocol converts its messages with, is imported
-  by Blender too, so it is a port of its own, [python3-cattrs](#port-python3-cattrs), in
+  and is installed into this package. cattrs, which lsprotocol converts its messages with, is
+  imported by Blender too, so it is a port of its own, [python3-cattrs](#port-python3-cattrs), in
   `depends`.
 
 ## Notes

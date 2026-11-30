@@ -1,10 +1,15 @@
 # Live persistence
 
-A live KDOS session writes into the upper layer of an [overlay]{.idx} on top of the read-only system
-image, and that layer is held in RAM unless the medium has a [persistence store]{.idx}. This page
-covers making a store, checking that the session is using it, booting past it, undoing what it
-holds and removing it. How the initramfs builds the overlay and what it requires of the store is
-explained in
+A live KDOS session is the system running straight from the USB stick or disc it was written to,
+before anything is installed. Everything you change in it, from a file in your home directory to a
+package you install, goes into the upper, writable layer of an [overlay]{.idx} on top of the
+read-only system image. That layer is held in RAM and is lost at power-off, unless the machine has
+a [persistence store]{.idx}: a filesystem labelled `KDOS_PERSIST` (`kdos persist create` makes it
+ext4) that holds the layer instead, so the changes survive a reboot.
+
+This page is for anyone who runs KDOS live and wants to keep what they change. It covers making a
+store, checking that the session is using it, booting past it, undoing what it holds and removing
+it. How the initramfs builds the overlay and what it requires of the store is explained in
 [The live medium and persistence](../../kdos/03-architecture/boot-and-init.md#the-live-medium-and-persistence);
 this page gives the procedures.
 
@@ -215,8 +220,9 @@ reports as `USB storage still settling after 10s; no persistence store found` (s
 for the last case, put the store on the boot stick, on an internal disk, or on a port that is
 not behind a slow hub.
 
-**The store is there, but every boot starts clean.** The initramfs prints why on the console,
-which on the live medium is the serial line: `persistence store /dev/vda1 is ntfs, which cannot
+**The store is there, but every boot starts clean.** The initramfs prints why on the console. The
+`KDOS Live` entries send it to the serial line, so to read it on the screen boot
+`KDOS Live (verbose)`. The messages are `persistence store /dev/vda1 is ntfs, which cannot
 hold an overlay upper`, `persistence store … would not mount`, or `nopersist: this session will
 not be saved`. Check the type with `sudo blkid -L KDOS_PERSIST` and `sudo blkid <device>`, and remake a
 store of the wrong type as ext4. When the overlay itself refuses the store, the session falls back
@@ -229,10 +235,16 @@ MBR whose four primary entries are taken. Name another device, or make a partiti
 label it.
 
 **`kdos persist create` says the new partition `did not appear`.** The partition was added to the
-table, but the kernel has no device node for it yet, and no filesystem was made. The message tells
-you to reboot and then run `mkfs.ext4 -m 0 -L KDOS_PERSIST <part>` on the partition it names, as
-`kdos persist create` would have: `sudo mkfs.ext4 -m 0 -L KDOS_PERSIST /dev/sdX<n>`. Running `kdos persist create` again would append a second
-partition, because the first has no label for it to find.
+table, but the kernel has no device node for it yet, and no filesystem was made. The message names
+the disk and tells you to reboot and then format the new partition as `kdos persist create` would
+have:
+
+1. Reboot.
+2. Find the new partition, the last one on that disk: `lsblk /dev/sdX`.
+3. Format it: `sudo mkfs.ext4 -m 0 -L KDOS_PERSIST /dev/sdX<n>`.
+
+Do not run `kdos persist create` again instead: it would append a second partition, because the
+first has no label for it to find.
 
 **The desktop does not start after a change.** Boot `KDOS Live (clean session)`, then run
 `sudo kdos persist reset --home` (a change to your settings) or `--system` (a change to the

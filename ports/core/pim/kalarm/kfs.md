@@ -44,9 +44,9 @@ The RTC helper is a KAuth helper, `kalarm_helper`, run as root by D-Bus activati
 `org.kde.kalarm.rtcwake.settimer`. The action's polkit default is `auth_admin`, so setting a
 wake-up time asks for an administrator's password.
 
-Global shortcuts are registered with the session's `kglobalacceld`, a Plasma session port that
-this port does not name (a port in 41 to 44 never depends on a session port); the shortcuts do
-nothing in a session without it.
+Global shortcuts are registered with the session's `kglobalacceld`, which is installed with the
+Plasma session rather than named in this port's `depends`; the shortcuts do nothing in a session
+without it.
 
 Upstream installs `kalarm.autostart.desktop` into `/etc/xdg/autostart` with
 `X-KDE-autostart-condition=kalarmrc:General:AutoStart:false`, so KAlarm starts at login only once

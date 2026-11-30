@@ -19,8 +19,8 @@ then at that address in a browser.
 
 ## Notes
 
-The build sets no `libax25` tag. That transport speaks the kernel's AX.25 sockets, and the KDOS
-kernel is built without AX.25, so packet radio goes through the `ax25+agwpe` transport to the AGW
+The build sets no `libax25` tag. That transport speaks the kernel's AX.25 sockets, and the
+[linux](#port-linux) source KDOS builds carries no AX.25 protocol, so packet radio goes through the `ax25+agwpe` transport to the AGW
 port of a soundcard modem such as [direwolf](#port-direwolf) instead. The web interface is
 compiled in from `web/dist` as upstream publishes it, which is built JavaScript (see
 [What is built from source](../../../../docs/kdos/05-developer/writing-ports.md#what-is-built-from-source)).

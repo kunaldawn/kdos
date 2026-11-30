@@ -13,8 +13,9 @@ reverse-Polish calculator. The [linux](#port-linux) port depends on it to build 
 
 ## Notes
 configure stops with "readline works only with flex" when readline is in use and the lexer it
-finds is not flex. [flex](#port-flex) is not in the recipe's `depends`; it is in the phase's opening
-run, which is installed before any shelf section.
+finds is not flex. [flex](#port-flex) is not in the recipe's `depends`: it is one of the build
+tools `30_foundation` installs first, before any of the phase's shelf sections, so it is always
+present when bc builds.
 
 The recipe depends on [texinfo](#port-texinfo) because `make` rebuilds the info manuals.
 `bc.info` and `dc.info` ship in the source, but each depends on `texi-ver.incl`, which configure

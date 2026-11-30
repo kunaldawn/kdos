@@ -3,8 +3,8 @@
 LibKTorrent is the BitTorrent engine of [ktorrent](#port-ktorrent): torrent and magnet-link
 parsing, the peer wire protocol with message stream encryption, the DHT, µTP, trackers over HTTP
 and UDP, web seeds, UPnP port mapping, piece selection and disk storage with
-preallocation. KTorrent's interface and plugins sit on top of it; nothing else in the tree links
-it.
+preallocation. KTorrent's interface and plugins sit on top of it, and [kget](#port-kget)'s
+BitTorrent transfer plugin is the one other program in the tree that links it.
 
 ## Flags
 

@@ -5,17 +5,17 @@ editor, plots query results and imports and exports CSV and SQL. It is a Qt 5 ap
 against the system [sqlite](#port-sqlite).
 
 ## Flags
-- `-DBUILD_STABLE_VERSION=ON` — build as a release. Upstream's default is its nightly build, which
+- `-DBUILD_STABLE_VERSION=ON` — Build as a release. Upstream's default is its nightly build, which
   compiles the day of the build into the version string (`BUILD_VERSION`), so two builds of one
   recipe would differ.
-- `-DENABLE_TESTING=OFF` — no unit tests; upstream's default, named.
-- `-DFORCE_INTERNAL_QSCINTILLA=ON` — compile the copy of QScintilla under `libs/qscintilla`. The
+- `-DENABLE_TESTING=OFF` — No unit tests; upstream's default, named.
+- `-DFORCE_INTERNAL_QSCINTILLA=ON` — Compile the copy of QScintilla under `libs/qscintilla`. The
   tree's [qscintilla](#port-qscintilla) port is built for Qt 6, and this program links Qt 5, so it
   cannot use it. Upstream's default prefers a system copy.
-- `-DFORCE_INTERNAL_QCUSTOMPLOT=ON` — compile the bundled QCustomPlot, the plotting widget, and with
+- `-DFORCE_INTERNAL_QCUSTOMPLOT=ON` — Compile the bundled QCustomPlot, the plotting widget, and with
   `-DFORCE_INTERNAL_QHEXEDIT=ON` the bundled QHexEdit, the hex editor for binary cells. Neither is a
   port; both are upstream's defaults, named.
-- `-Dsqlcipher=OFF` — link plain SQLite rather than SQLCipher, the encrypting fork, which the tree
+- `-Dsqlcipher=OFF` — Link plain SQLite rather than SQLCipher, the encrypting fork, which the tree
   does not carry; upstream's default, named. A database encrypted with SQLCipher cannot be opened.
 
 ## Notes

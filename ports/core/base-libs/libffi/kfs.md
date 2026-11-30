@@ -3,8 +3,9 @@ libffi lets a program call a C function whose argument types it learns only at r
 create a C function pointer, a closure, that calls back into it. Interpreters and binding layers
 use it to reach C libraries: [python3](#port-python3) (its `ctypes` module), [glib](#port-glib),
 [gobject-introspection](#port-gobject-introspection), [wayland](#port-wayland), and the runtimes
-of Ruby, Guile, Node.js and GHC all link it. It is built inside the opening run of
-`30_foundation`, because python3 depends on it.
+of Ruby, Guile, Node.js and GHC all link it. It is built early in `30_foundation`, in the
+phase's first run, which installs the build tools one at a time before anything else, because
+python3 is one of those tools and depends on it.
 
 ## Flags
 - `--disable-multi-os-directory` — Install the library in `--libdir` as it stands. Without it,

@@ -2,10 +2,17 @@
 
 Every KDOS image carries the tree it was built from, at `/ports`, as recipes only. A shipped
 machine updates by building from that tree, and kpkg fetches each source over the network when a
-port is built, so none of the fetched tarballs has to be on the medium.
-`script/phases/70_image/105_ports.sh` stages the tree, stamps it with the commit it came from,
-installs the key a newer tree must be signed with, writes [`/usr/share/kdos/SOURCES`]{.idx}, the
-image's [source offer]{.idx}: where the source of everything on the image can be had.
+port is built, so none of the fetched tarballs has to be on the medium. This chapter is for
+anyone who wants to know what `/ports` on a running KDOS holds, which keys the image trusts for
+its updates, and where the source of everything on it can be had.
+
+`script/phases/70_image/105_ports.sh`:
+
+1. stages the recipe tree;
+2. stamps it with the commit it came from;
+3. installs the keys a newer tree, and the prebuilt packages, must be signed with;
+4. writes [`/usr/share/kdos/SOURCES`]{.idx}, the image's [source offer]{.idx}: where the source of
+   everything on the image can be had.
 
 ## Staging the tree
 
@@ -15,16 +22,20 @@ In the chroot, `/ports` is a bind mount of the repository's `ports/` directory, 
 fetched tarball beside its recipe and which the first squash of the root leaves out. It cannot be
 filtered where it is, so the tree is staged as a copy in `build/image-ports/ports`, and
 `110_iso.sh` appends that to `system.sfs` as `/ports`. The staging directory is emptied first, and
-`umask 022` keeps the group and other write bits off everything the step creates. `ports/shelves`, the
-list of shelves, `ports/sources.idx`, the index of the source archive, `ports/groups`, the
-[groups]{.idx} of applications that `kdos update install <group>` and the installer offer, and
-`ports/RELEASE`, the release notes that `kdos update notes` prints and What's New shows, and
-`ports/buildonly`, the build-only ports `kdos update` keeps out of a prebuilt plan, and
-`ports/buildheaders`, the build-only ports a build on the machine installs prebuilt because
-installed packages' headers include them, are required. The groups are what a machine reads to
-install a set of ports by one name; see
-[Installing software](../16-wiki/updating.md#installing-software). A `RELEASE` over 16 KiB stops
-the phase, because `kdos update notes` reads only the first 16 KiB and would cut the rest off.
+`umask 022` keeps the group and other write bits off everything the step creates. Six files at
+the top of `ports/` are copied, and a missing one stops the phase:
+
+| File | What it is |
+|:--|:--|
+| `ports/shelves` | the list of shelves a port can sit on |
+| `ports/sources.idx` | the index of the source archive |
+| `ports/groups` | the [groups]{.idx} of applications that `kdos update install <group>` and the installer offer; see [Installing software](../16-wiki/updating.md#installing-software) |
+| `ports/RELEASE` | the release notes that `kdos update notes` prints and What's New shows |
+| `ports/buildonly` | the build-only ports `kdos update` keeps out of a prebuilt plan |
+| `ports/buildheaders` | the build-only ports a build on the machine installs prebuilt, because installed packages' headers include them |
+
+A `RELEASE` over 16 KiB stops the phase, because `kdos update notes` reads only the first 16 KiB
+and would cut the rest off.
 
 <!-- kfs:include script/phases/70_image/105_ports.sh lines=78-104 pin=005ab5a0ade2 -->
 
@@ -85,7 +96,7 @@ so an image without the stamp would take any signed tree, an older one included.
 
 A fourth line, `version <tag>`, names the [release]{.idx term="release tag"} the image is: the
 release whose signed `kdos-update.idx` the binhost is found through, so without it every prebuilt
-install refuses unless `/etc/kdos/update.conf` names a `binhost =`. The line is
+install refuses unless `/etc/kdos/update.conf` names a `binhost =` or `KDOS_UPDATE_BINHOST` is set. The line is
 `KDOS_GIT_RELEASE`, which `script/chroot/exec.sh` sets to the Makefile's `KDOS_GIT_TAG`, the one
 release tag (`v<digit>…`) on `HEAD`, only when the checkout is clean, untracked files included: a
 dirty tree's packages are not the release's, and an archive tag (`sources-N`, `src-*`, `packs-*`)
@@ -140,9 +151,14 @@ package of ours installed later from the binhost carries the link as the image's
 
 ## What it leaves
 
-On the image, `/etc/kdos/keys/tree/` with the release key or empty, `/etc/kdos/keys/` with the release and binhost keys the build has, and
-`/usr/share/kdos/SOURCES`. On your machine, `build/image-ports/ports/`, which becomes `/ports` on
-the image when `110_iso.sh` appends it to `system.sfs`:
+On the image:
+
+- `/etc/kdos/keys/tree/`, holding the release key, or empty;
+- `/etc/kdos/keys/`, holding whichever of the release and binhost keys the build has;
+- `/usr/share/kdos/SOURCES`.
+
+On your machine, `build/image-ports/ports/`, which becomes `/ports` on the image when `110_iso.sh`
+appends it to `system.sfs`:
 
 ```text
 /ports/core/<shelf>/<name>/   each port's recipe files
@@ -150,6 +166,8 @@ the image when `110_iso.sh` appends it to `system.sfs`:
 /ports/sources.idx
 /ports/groups
 /ports/RELEASE                the release notes
+/ports/buildonly
+/ports/buildheaders
 /ports/TREE                   the commit, and the release on a clean tagged build
 /ports/src/                   the programs of KDOS's own
 /ports/docs/kdos/  /ports/docs/screenshots/  /ports/docs/kfs/

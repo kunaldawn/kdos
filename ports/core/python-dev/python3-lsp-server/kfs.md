@@ -15,8 +15,8 @@ plugs into it.
 - `PYTOKENS_USE_MYPYC=0` — Build `pytokens` as plain Python. On CPython its `setup.py` otherwise
   compiles it with mypyc, which needs mypy, and mypy has no port. Black's and isort's mypyc build
   hooks are off unless enabled, so both build as plain Python without a switch.
-- `python-lsp-jsonrpc` — The bundle members installed into this package, named on the second
-  `pip3 install` and pinned in `pypackages`. `"$_d2m"` and `"$_ap8"` in that list are the
+- `python-lsp-jsonrpc` — The first of the bundle members installed into this package: every name
+  on the second `pip3 install` line before `.` is one, pinned in `pypackages`. `"$_d2m"` and `"$_ap8"` in that list are the
   unpacked, patched source trees of `docstring-to-markdown` and `autopep8`, installed in place of
   their sdists.
 
@@ -32,8 +32,11 @@ installed from those directories; the bundle itself stays as it was fetched.
 `test -x "$PKG/usr/bin/pylsp"` after the install stops the build if the server's entry point is
 missing.
 
-`runtime = python3-tomlkit`: the vendored pylint imports `tomlkit` from
-`pylint/config/arguments_manager.py` whenever it runs, as `pylint` or as the language server's
-pylint plugin. The import is in a submodule the [run-time needs](../../../../docs/kdos/03-architecture/packaging.md#run-time-needs) record does not read, and
-[python3-tomlkit](#port-python3-tomlkit) is a build-only port, so without the word a prebuilt
-install would leave it out and `pylint` would stop at start.
+The recipe's `runtime = python3-tomlkit` line exists because the bundled pylint imports
+`tomlkit` from `pylint/config/arguments_manager.py` whenever it runs, as `pylint` or as the
+language server's pylint plugin. That import is in a submodule the
+[run-time needs](../../../../docs/kdos/03-architecture/packaging.md#run-time-needs) record does
+not read, and [python3-tomlkit](#port-python3-tomlkit) is listed in `ports/buildonly`, the
+ports a prebuilt install does not follow a dependency into unless the package's recorded needs
+name it. Without the line, an install from prebuilt packages would leave tomlkit out and
+`pylint` would stop as it starts.

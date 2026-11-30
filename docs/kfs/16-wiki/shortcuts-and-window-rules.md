@@ -42,9 +42,10 @@ has not copied before. The copies are recorded in
 `$XDG_STATE_HOME/kdos/kglobalshortcutsrc.seeded`, so a chord a person resets to KDE's default
 stays reset. A `kglobalshortcutsrc` in `/etc/xdg` is a layer above KDOS's, read the same way.
 
-Every chord passes `testing/chordcheck.py`, which holds it against KDE's compiled-in defaults,
-every installed `X-KDE-Shortcuts` and fcitx5's hotkeys, and fails a chord the auto-tiler would
-take from a binding in force once it is switched on.
+No KDOS chord collides with KDE's own defaults, with a chord an installed program declares in its
+`X-KDE-Shortcuts`, or with fcitx5's hotkeys, and none is one the auto-tiler would take once it is
+switched on. `testing/chordcheck.py`, which `testing/preflight.sh` and `make check` run, checks
+all four.
 
 `Meta+Shift+T` and `Meta+Ctrl+Shift+N` are not in that file: they are the desktop entries
 `org.kdos.tiling.desktop` and `org.kdos.nightlight.desktop` in `/usr/share/kglobalaccel/`, from
@@ -60,11 +61,10 @@ first layout; see [How a desk is laid out](../../kdos/04-programs/plasma-shell.m
 
 <!-- kfs:include fs/usr/share/kdos/xdg/kconf_updaterc lines=36-40 pin=1232d6a274df -->
 
-
-
 ### Virtual desktops
 
-Four desktops in one row, from `fs/usr/share/kdos/xdg/kwinrc`:
+Four desktops in one row, named `main`, `www`, `hack` and `misc`, from
+`fs/usr/share/kdos/xdg/kwinrc`:
 
 <!-- kfs:include fs/usr/share/kdos/xdg/kwinrc lines=21-31 pin=ead3226488be -->
 

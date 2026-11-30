@@ -19,11 +19,15 @@ over the network. It is a Qt 6 and KDE Frameworks application built on
 ## Notes
 
 A network game is announced and found through DNS-SD, by [kdnssd](#port-kdnssd) over the Avahi
-daemon that `45_avahi.sh` starts; without it, the other player is reached by host name and port. The
-player who hosts listens on TCP port 54321 by default, which the input chain of
+daemon that `/etc/init.d/45_avahi.sh` starts; without it, the other player is reached by host name
+and port. The player who hosts listens on TCP port 54321 by default, which the input chain of
 `/etc/nftables.conf` drops, so hosting needs a rule accepting that port in a file of its own under
-`/etc/nftables.d`; joining someone else's game is an outgoing connection and needs nothing. The desktop entry claims the `kbattleship:` URL scheme,
-so a link of that form opens a network game.
+`/etc/nftables.d` (see [The
+firewall](../../../../docs/kdos/03-architecture/security-model.md#the-firewall)). Joining someone
+else's game is an outgoing connection and needs no rule.
+
+The desktop entry claims the `kbattleship:` URL scheme, so a link of the form
+`kbattleship://host:port/` opens a network game.
 
 `KF_SKIP_PO_PROCESSING` stops only `ki18n_install()`: `kdoctools_install()` still builds the
 handbook in every translated language, and kpkg's language rule removes `/usr/share/doc/HTML/<lang>/`

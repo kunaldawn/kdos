@@ -1,8 +1,8 @@
 # Desktop troubleshooting
 
-This page is for a desktop that does not come up, comes up wrong, or stops: what each stage from
-the end of the boot to a working Plasma session leaves behind, where its log is, and how to get a
-working desktop back from the recovery console. The stages themselves are described in
+This page is for when the desktop does not come up, comes up wrong, or stops. It lists what each
+stage between the end of the boot and a working Plasma session leaves behind, where its log is,
+and how to get a working desktop back from the recovery console. The stages themselves are described in
 [The session](../../kdos/03-architecture/session.md); the settings each problem leads to are on the
 other pages of this part.
 
@@ -46,7 +46,7 @@ below starts there: `Ctrl+Alt+F2` from the desktop or the greeter, or `Alt+F2` a
    ```bash
    kdos doctor
    loginctl list-sessions        # a session of `sddm` is the greeter; one of yours is the desktop
-   service status sddm 2>/dev/null; pgrep -a sddm
+   pgrep -a sddm                 # SDDM and its greeter, if they run
    ```
 
 3. Read the log of the last stage that ran, from the table above.
@@ -57,8 +57,9 @@ below starts there: `Ctrl+Alt+F2` from the desktop or the greeter, or `Alt+F2` a
 sudo pkill -x sddm
 ```
 
-`init` runs `kdos-dm` again, which starts SDDM. Three exits within a minute put a text prompt on
-`tty1` instead; it tries SDDM again once the minute is past.
+SDDM is not a service: `init` respawns `kdos-dm`, which starts SDDM again. If SDDM exits three
+times within a minute, `kdos-dm` puts a text password prompt on `tty1` instead, and tries SDDM
+again once the minute is past.
 
 ### Starting the desktop by hand from tty2
 
@@ -68,12 +69,13 @@ To see what a session prints, start one on `tty2` itself:
 startplasma-wayland 2>&1 | tee ~/plasma.log
 ```
 
-It runs as the `tty2` session; leave it with Log Out.
+It runs as the `tty2` session, and everything it prints is also in `~/plasma.log`. Leave it with
+Log Out.
 
 ### Resetting the desktop's configuration
 
-A setting that keeps the session from starting is in `~/.config`. Move the suspects aside from
-`tty2`, then log in again:
+A setting that keeps the session from starting is in `~/.config`. From `tty2`, move the likely
+files aside, then log in again:
 
 ```bash
 mkdir -p ~/config-aside
@@ -81,18 +83,19 @@ mv ~/.config/plasma-org.kde.plasma.desktop-appletsrc ~/.config/plasmashellrc ~/c
 mv ~/.config/kwinrc ~/.config/kwinoutputconfig.json ~/config-aside/                            # KWin and the screens
 ```
 
-The KDOS defaults in `/usr/share/kdos/xdg` take their place. Moving the whole of `~/.config` aside
-starts the account as new.
+The KDOS defaults in `/usr/share/kdos/xdg` take their place. If that is not enough, moving the
+whole of `~/.config` aside starts the account as new; copy back what you need afterwards.
 
 ## Tips
 
 - A virtual machine with a plain virtual display runs KWin on software rendering: it works, more
   slowly, and Phosphor mode is not available. `qdbus6 org.kde.KWin /KWin supportInformation |
   grep -i renderer` says which renderer is in use.
-- A desktop that freezes while the pointer still moves is plasmashell, not KWin:
-  `kquitapp6 plasmashell; kstart plasmashell` from KRunner (`Alt+Space`) or Konsole.
-- A desktop that freezes with the pointer is KWin; switch to `tty2` and back, which makes KWin
-  take the display again, before anything else.
+- If the desktop freezes while the pointer still moves, plasmashell (the panels and desktop) is
+  stuck, not KWin. Restart it with `kquitapp6 plasmashell; kstart plasmashell` from KRunner
+  (`Alt+Space`) or Konsole.
+- If the pointer freezes too, KWin is stuck. Before anything else, switch to `tty2` and back,
+  which makes KWin take the display again.
 
 ## Troubleshooting
 
@@ -100,7 +103,8 @@ starts the account as new.
 `/var/log/sddm.log`. A line about the display (no DRM device, a permission refused) means KWin
 could not take the screen: `ls -l /dev/dri/` and [Graphics drivers](graphics-drivers.md). A
 greeter that SDDM keeps restarting shows the restarts there (`Greeter exited with no login,
-starting it again`), and SDDM gives up after three in a row, each within a minute of its start.
+starting it again (restart 1 of 2)`), and SDDM gives up after three in a row, each within a
+minute of its start.
 
 **`tty1` shows a text password prompt.** `kdos-dm` gave up on SDDM; see
 [Login and autologin](login-and-autologin.md#troubleshooting).

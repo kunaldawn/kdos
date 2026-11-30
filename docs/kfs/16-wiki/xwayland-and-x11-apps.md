@@ -1,5 +1,6 @@
 # Xwayland and X11 applications
 
+This page is for anyone running a program that is older than Wayland or was never ported to it.
 KDOS has no Xorg server. Programs that can only speak the X11 protocol run on
 [Xwayland]{.idx}, an X server that is itself a client of KWin and draws each X11 window as a window
 of the desktop. This page covers how Xwayland is started, which settings decide
@@ -220,9 +221,10 @@ cause: Xwayland serves GLX only when it is built with `-Dglx=true`, as the
 fails, check that the host's OpenGL libraries are installed; see
 [Desktop GL and GLX](../../kdos/05-developer/testing.md#desktop-gl-and-glx).
 
-**A Java program draws a blank or misplaced window.** `_JAVA_AWT_WM_NONREPARENTING` is not `1`
-in its environment, which happens when it was started through `sudo`, `pkexec` or a shell that
-did not read the profile. Set it on the command line:
+**A Java program draws a blank or misplaced window.** Java's AWT toolkit does not always recognise
+the window manager it runs under, and then draws for the wrong kind. The login profile does not
+set `_JAVA_AWT_WM_NONREPARENTING`, the variable that tells it not to expect a frame around its
+window; set it on the command line:
 
 ```bash
 _JAVA_AWT_WM_NONREPARENTING=1 <program>

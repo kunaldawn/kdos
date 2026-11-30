@@ -2,22 +2,33 @@
 
 <!-- kfs:phase 31_compilers -->
 
-`31_compilers` adds the large compilers and the language toolchains the rest of the tree is
-written in: LLVM and clang with their runtimes, a second LLVM for Zig, Rust and its binding
-generators, Go, Zig, GHC and cabal-install, Node.js and Ruby, and the document converters pandoc
-and asciidoctor that are built with them. This part explains why these ports are a phase of their
-own, how they depend on one another, why LLVM is installed twice, and, in its last section, which
-of them start from a compiler that was not built here, and what that means for a system that
-calls itself built from source. The package pages follow, in chapters by shelf, in the shelves'
-own order, and within a shelf in the order [kpkgdepends]{.idx} builds them.
+This part covers the [phase](../../kdos/06-reference/glossary.md#phase) `31_compilers`, which
+builds the large compilers and the language toolchains the rest of the tree is written in:
+
+- LLVM and clang, with their runtimes;
+- a second, older LLVM kept only for Zig;
+- Rust and its binding generators;
+- Go, Zig, GHC (the Glasgow Haskell Compiler) and cabal-install;
+- Node.js and Ruby;
+- the document converters pandoc and asciidoctor, which are built with them.
+
+Read it if you are building KDOS and want to know why these ports are a phase of their own, how
+they depend on one another and why LLVM is installed twice. The last section is for anyone who
+wants to know how far "built from source" goes: it names every compiler in the tree that starts
+from a copy someone else compiled.
+
+The package pages follow, in chapters by shelf, in the shelves' own order, and within a shelf in
+the order [kpkgdepends]{.idx}, the dependency sorter, builds them.
 
 ## Why a phase of its own
 
-The list's header gives the rule:
+The header of the phase's package list, `script/phases/31_compilers/packages.txt`, gives the
+rule:
 
 <!-- kfs:include script/phases/31_compilers/packages.txt lines=12-21 pin=8636daec8159 -->
 
-A port belongs here when its dependency closure reaches one of the large compilers, and nothing in
+A port belongs here when its dependency closure (the port, its dependencies, their dependencies
+and so on) reaches one of the large compilers, and nothing in
 [Part VI](../06-foundation/intro.md) does. The split is about time. These ports take most of the
 hours between the chroot and `40_lang`. In a run that writes snapshots, `30_foundation`'s snapshot
 sits in front of them, so a failure here restores that snapshot instead of building the
@@ -26,14 +37,16 @@ foundation again (see
 and [Snapshots](../../kdos/05-developer/build-system.md#snapshots) for when one is written).
 
 The phase's environment is the same as `30_foundation`'s: its `phase.env` sets `CHROOT=1` and the
-same `LD_LIBRARY_PATH`, and sources `chroot.env`. Two lines of `chroot.env` matter more here than
-anywhere before:
+same `LD_LIBRARY_PATH`, and sources `script/env/chroot.env`. Two settings in `chroot.env` matter
+more here than anywhere before:
 
 - **The compiler is named.** `CC=gcc` and `CXX=g++` hold through this phase and every later one.
   clang is installed here, and some configure scripts put clang ahead of gcc in the list they
   search; without the two variables, every such port would change compiler from this point on.
-- **No `-sys` crate switches yet.** The variables that make Rust's [`-sys` crates]{.idx} link the system
-  library are exported from `40_lang` on, never in `20_selfhost` to `31_compilers`. A recipe here
+- **No `-sys` crate switches yet.** Rust's [`-sys` crates]{.idx} wrap C libraries, and many
+  build a bundled copy of their library unless told to link the system one. The variables that make such crates
+  link the system library instead are exported from `40_lang` on, never in `20_selfhost` to
+  `31_compilers`. A recipe here
   that wants one sets it itself: the `build.sh` of `rust` and of `cargo-c` each set
   [`LIBGIT2_NO_VENDOR=1`]{.idx term="LIBGIT2_NO_VENDOR"} and `LIBSSH2_SYS_USE_PKG_CONFIG=1`.
 
@@ -61,7 +74,7 @@ The order kpkgdepends gives the phase follows from a few dependencies:
   `30_foundation` port, so its manual page is a port of its own in the phase that first has
   asciidoctor.
 
-The list adds one constraint the recipes do not state. [libunwind](#port-libunwind), LLVM's
+The package list adds one constraint the recipes do not state. [libunwind](#port-libunwind), LLVM's
 unwinder, is built in this phase, ahead of `40_lang`, whose `libunwind-nongnu` owns
 `/usr/include/libunwind.h` and `libunwind.so`. The `libunwind` package installs under a private
 prefix, its recipe's `_prefix` of `/usr/lib/llvm-libunwind`, so by the time `libunwind-nongnu` is
@@ -73,7 +86,7 @@ The current LLVM series is a set of ports that all carry upstream's single `llvm
 archive, each configuring its own directory of it. The `llvm` port sets LLVM's host and default target to
 the system's own, [`$(cc -dumpmachine)`]{.idx term="-dumpmachine"}, which is `x86_64-pc-linux-musl` since
 [Part V](../05-selfhost/intro.md), and `compiler-rt` builds its runtimes for the same triplet.
-The list's comments say what each is for: clang and llvm serve the projects that prefer LLVM,
+The package list's comments say what each is for: clang and llvm serve the projects that prefer LLVM,
 `openmp` is the `libomp` runtime that `clang -fopenmp` links, and `compiler-rt` is clang's own
 runtime libraries: builtins, the profile runtime for source-based coverage, and the
 UndefinedBehaviorSanitizer. `lldb` is not here; it is a `41_system` port.
@@ -105,12 +118,14 @@ finds the system one. How the slot is kept from colliding with the system LLVM, 
 
 Rust, Go, Zig, GHC, OpenJDK and OCaml are each written in their own language, so building one
 needs a working copy of it first. That copy is the [bootstrap seed]{.idx}. KDOS builds every
-shipped compiler from source, but these start from a seed that upstream compiled. This section
-names every port in the tree that does, in this phase and in later ones. The list was taken from
-the recipes of every phase, by reading each `source =` line that fetches an upstream build rather
-than source, and from the source archives of the self-hosting compilers, which can carry a compiler
-image of their own. Prebuilt files that are not compilers, such as firmware or Wine's Gecko engine,
-are another class, listed in the inventory linked at the end of this section.
+shipped compiler from source, but these start from a seed that upstream compiled.
+
+This section names every port in the tree that does, in this phase and in later ones. A seed
+reaches the build in one of two ways: as a `source =` line in a recipe that fetches an upstream
+build rather than source, or inside the source archive of a self-hosting compiler, which can carry
+a compiler image of its own. The two tables below cover both. Prebuilt files that are not
+compilers, such as firmware or Wine's Gecko engine, are another class, listed in the inventory
+linked at the end of this section.
 
 ### Seeds fetched beside the source
 

@@ -46,14 +46,18 @@ the first login. What a person changes afterwards is saved in
 
 ### The pinned applications
 
-The `kdos` and `dock` desks pin the first word of each line of
-[`~/.config/kdos/favorites`]{.idx term="~/.config/kdos/favorites"} when the desk is laid out. The
-same file names the boxes warmed up at login, and a `code=XX` word on a line is the two letters
-that open the entry from KRunner. From `fs/etc/skel/.config/kdos/favorites`:
+The `kdos` and `dock` desks pin four applications when they are laid out: Konsole, Dolphin,
+Firefox ESR and Kate. The list is part of each desk's layout script.
+
+[`~/.config/kdos/favorites`]{.idx term="~/.config/kdos/favorites"} names the same four, for two
+other jobs: at every login the box behind each line is started early, so a boxed favourite opens
+without a cold start, and a `code=XX` word on a line is two letters that open the entry when typed
+alone in KRunner. From `fs/etc/skel/.config/kdos/favorites`:
 
 <!-- kfs:include fs/etc/skel/.config/kdos/favorites lines=8-33 pin=4cece8b412cd -->
 
-Pinning or unpinning a launcher on the panel afterwards changes the panel alone, not this file.
+Pinning or unpinning a launcher on the panel (right-click a task → **Pin to Task Manager**) changes
+the panel alone; editing this file does not change the panel.
 
 ### The menus
 
@@ -83,7 +87,7 @@ preview.
 ### Opening the launcher and searching
 
 - `Meta` alone, or a click on Start, opens Kickoff. Typing searches at once.
-- `Alt+Space`, `Alt+F2` or `Meta+Space` open KRunner on its own.
+- `Meta+Space`, `Alt+Space`, `Alt+F2` or the Search key open KRunner on its own.
 
 KRunner's KDOS command palette understands the `kdos` verbs with their arguments filled in, for
 example `accent amber`, `accent next`, `tiling off`, `desk dock`, `update check` or

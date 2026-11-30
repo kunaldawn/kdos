@@ -16,8 +16,8 @@ to-do from the search box with `todo: <text>`. The to-dos are the same ones
 ## Notes
 
 [krunner](#port-krunner) is `REQUIRED`, with no switch, for the runner plugin, which goes to
-`/usr/lib/qt6/plugins/kf6/krunner`; the search box that loads it is the Plasma session's, which
-this port does not name (a port in 41 to 44 never depends on a session port). [boost](#port-boost)
+`/usr/lib/qt6/plugins/kf6/krunner`; the search box that loads it belongs to the Plasma session,
+which is installed on its own and not named in this port's `depends`. [boost](#port-boost)
 is `REQUIRED` for one header-only utility.
 
 [kdepim-runtime](#port-kdepim-runtime) is in `depends` for run time only: a to-do lives in an

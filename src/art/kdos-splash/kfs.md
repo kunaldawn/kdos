@@ -25,48 +25,68 @@ missing the build warns and the machine boots with no splash.
 - `-O2`, `-Wall` — The tree's optimisation level, named again, and the usual warnings.
 
 ## Notes
-Two commands end the splash, and both return only once it has stopped drawing. While it draws,
-the splash holds the foreground VT in `KD_GRAPHICS`, so no console text lands on the picture.
-`quit` puts it back in text mode with its cursor shown, for a text prompt next: the initramfs's
-rescue shell and a single-user boot's `sulogin`; the VT then redraws the boot messages it
-buffered. The `quit` client does the same after the splash has gone, but only on a VT in
-`VT_AUTO` mode, so a splash killed without its outro does not leave the rescue shell or getty
-drawing nothing. `handoff`, which `rcS` sends on every other boot, runs no power-off: it draws
-the settled frame once more and leaves it on the framebuffer, with tty1 in graphics mode, so that
-frame stays up until the greeter compositor's first mode set and KSplash's bar carries on from
-its hold; `kdos-getty` puts the VT back into text mode when it has to show a prompt there
-instead. The splash then pans the framebuffer every 100 ms. Once a pan is refused with `EBUSY`
-(a DRM master holds the device, which after the hand-off only a compositor is), it opens the DRM
-card (`dri/card0` to `dri/card3`, the first with a lit CRTC), asks `DROP_MASTER` so a stray
-`EBUSY` leaves no master behind, and records the framebuffer each lit CRTC scans out. When one
-scans out another, the compositor's first frame is on the display, and the splash zeroes the
-framebuffer unseen and exits, so a compositor that lets go of the display later, at a login or a
-logout, uncovers black. The blank has to land before that hand-back, since the kernel shows
-fbdev's buffer again in the instant the compositor drops master. The `EBUSY` comes before the
-compositor's first mode set, and fbdev's deferred-I/O flush writes into the buffer still on the
-display whoever is master, so a blank on the first `EBUSY` would show black for the rest of the
-compositor's start. On virtio-gpu the greeter's KWin draws its first frame about 0.6 to 0.7 s
-after it (a live session's about 1.0 to 1.1 s), and the greeter's picture 2.6 to 3.4 s after it. With no card or lit CRTC to read, the splash waits 5 s
-past the first `EBUSY` instead, which ends 1.6 to 2.4 s after the greeter appears; a login typed
-inside that window puts tty1 back in text mode, and the splash blanks on that exit a frame after
-fbdev's buffer is back. tty1's `VT_PROCESS` mode is logged and ends nothing:
-the greeter's session start hangs tty1 up, the descriptor opened in the initramfs then answers
-`EIO`, and the splash reopens tty1 through a descriptor on the devtmpfs `/dev` it opened before
-`switch_root`. It blanks and exits after 60 s whatever it has seen. It exits without blanking
-when tty1 returns to text mode before any `EBUSY` (`kdos-getty`'s prompt) and with the blank
-when it returns after one (a login inside the margin), and without blanking when
-`FBIOGET_VSCREENINFO` fails (a native GPU driver replaced the
-firmware framebuffer, and its mode set has replaced the frame). Every way out writes one line to
-the kernel log, `kdos-splash: hold ended by <frame|margin|timeout|signal|fb-gone|text> after …`, with
-the times of `VT_PROCESS` and the first `EBUSY` counted from the hand-off; the self-test drives
-the hold through a preloaded stand-in for `/dev` (`testing/fixtures/splash-hold/shim.c`).
+**Two commands end the splash**, and both return only once it has stopped drawing. While it
+draws, the splash holds the foreground virtual terminal (VT) in `KD_GRAPHICS` mode, so no console
+text lands on the picture.
 
-A stage closed with `skip` reads `SKIP` in the tagline's colour, which holds 4.5:1 on the ground.
-The tagline is text, so it holds WCAG AA, 4.5:1, on the ground in every scheme: it is the scheme's `pdark` (`KT_MID`'s slot) where that reaches the
+- `quit` puts the VT back in text mode with its cursor shown, for when a text prompt comes next:
+  the initramfs's rescue shell, or a single-user boot's `sulogin`. The VT then redraws the boot
+  messages it buffered. The `quit` client does the same even after the splash has gone, but only
+  on a VT in `VT_AUTO` mode, so a splash killed before it finished does not leave the rescue
+  shell or getty drawing nothing.
+- `handoff`, which `rcS` sends on every other boot, runs no power-off animation. It draws the
+  settled frame once more and leaves it on the framebuffer, with tty1 in graphics mode, so that
+  frame stays up until the greeter's compositor sets its first display mode, and KSplash's bar
+  carries on from it. `kdos-getty` puts the VT back into text mode when it has to show a prompt
+  there instead.
+
+**After `handoff` the splash holds the frame** until a compositor has drawn over it, then blanks
+the framebuffer and exits. The blank matters: a compositor that lets go of the display later, at
+a login or a logout, uncovers whatever fbdev's buffer holds, and that must be black, not a stale
+boot picture. It has to land before that hand-back, since the kernel shows fbdev's buffer again in
+the instant the compositor drops DRM master. The hold works like this:
+
+1. The splash pans the framebuffer every 100 ms. A pan refused with `EBUSY` means a DRM master
+   holds the device, which after the hand-off can only be a compositor.
+2. On the first `EBUSY` it opens the DRM card (`dri/card0` to `dri/card3`, the first with a lit
+   CRTC), asks `DROP_MASTER` so that a stray `EBUSY` leaves no master behind, and records the
+   framebuffer each lit CRTC scans out.
+3. When a CRTC scans out a different framebuffer, the compositor's first frame is on the display:
+   the splash zeroes the framebuffer unseen and exits.
+
+It does not blank on the first `EBUSY`: that comes before the compositor's first mode set, and
+fbdev's deferred-I/O flush writes into the buffer still on the display whoever is master, so a
+blank then would show black for the rest of the compositor's start. On virtio-gpu the greeter's
+KWin draws its first frame about 0.6 to 0.7 s after the first `EBUSY` (a live session's about 1.0
+to 1.1 s), and the greeter's picture appears 2.6 to 3.4 s after it.
+
+The other ways the hold ends:
+
+| Reason in the log | When | Blanks? |
+|---|---|---|
+| `margin` | 5 s past the first `EBUSY` with no new frame seen — always the way out where no card or lit CRTC could be read; it ends 1.6 to 2.4 s after the greeter appears | yes |
+| `text` | tty1 returns to text mode — before any `EBUSY` (`kdos-getty`'s prompt), or after one (a login typed inside the margin, blanked a frame after fbdev's buffer is back) | only after an `EBUSY` |
+| `fb-gone` | `FBIOGET_VSCREENINFO` fails: a native GPU driver replaced the firmware framebuffer, and its mode set has replaced the frame | no |
+| `timeout` | 60 s, whatever it has seen | yes |
+| `signal` | the process is told to stop | yes |
+
+tty1 entering `VT_PROCESS` mode is logged and ends nothing. The greeter's session start hangs
+tty1 up, the descriptor opened in the initramfs then answers `EIO`, and the splash reopens tty1
+through a descriptor on the devtmpfs `/dev` it opened before `switch_root`.
+
+Every way out writes one line to the kernel log (`dmesg | grep kdos-splash`),
+`kdos-splash: hold ended by <frame|margin|timeout|signal|fb-gone|text> after …`, with the times
+of `VT_PROCESS` and the first `EBUSY` counted from the hand-off. The self-test drives the hold
+through a preloaded stand-in for `/dev` (`testing/fixtures/splash-hold/shim.c`).
+
+A stage closed with `skip` reads `SKIP` in the tagline's colour. The tagline is text, so it holds
+WCAG AA contrast, 4.5:1, on the ground in every scheme: it is the scheme's `pdark` (`KT_MID`'s
+slot) where that reaches the
 floor, and otherwise `pdark` moved toward `primary` one percent at a time until it does (Amber and
 Ice, whose `pdark` is 3.56:1 and 4.42:1). The walk aims at 4.52 because the splash measures with
 the WCAG formula in floating point and libkcolor's `kcol_contrast`, which the self-test judges
-with, rounds each channel through a table. The WHY detail lines are in the scheme's text colour.
+with, rounds each channel through a table. The detail lines under a failed stage's `WHY:` are in
+the scheme's text colour.
 
 A GPU driver loaded after `switch_root` (`vmwgfx`, `i915`, `amdgpu` and `nouveau` are modules
 the initramfs does not carry) replaces the firmware framebuffer under the running splash, and
@@ -81,7 +101,7 @@ any root filesystem with a setting in it is mounted. `KDOS_SPLASH_CMDLINE` names
 its place, and `kdos-splash preview` takes the motion and then an accent as optional last
 arguments, so both motions and every scheme can be rendered and compared on a development host.
 
-The line under the wordmark names the release: `Kool Desktop Operating System 0.2.1`, with
+The line under the wordmark names the release: `Kool Desktop Operating System 0.2`, with
 `+<BUILD_ID>` on any build but a release one. It comes from a root's `/etc/kdos-release` (its
 `VERSION`), or from `/etc/os-release`'s `VERSION_ID` and `BUILD_ID` when there is no record, so
 the splash, `kdos version`, the boot menu, the installer and the greeter give one form. The splash

@@ -61,6 +61,8 @@ it discovers through [avahi](#port-avahi), and Plasma's print-manager manages it
   so `cupsd` runs all the time while the service is enabled.
 
 ## Patches
+Each patch's own `Subject:` line names what it changes; the background is here.
+
 `local-names-through-avahi.patch` gives `httpAddrGetList()`, the lookup every libcups client
 connects through, a second way to resolve a host name in the mDNS `.local` domain. musl has no
 NSS, so no nss-mdns module answers such a name for `getaddrinfo()`, and every printer that
@@ -72,17 +74,15 @@ under `--with-dnssd=avahi`, waits at most two seconds, and returns the address w
 for; an IPv6 link-local answer carries the interface it came on as its scope. `cupsd`, the `ipp`
 backend, `lpadmin`, `lpstat`, cups-browsed and Plasma's printer settings then all resolve `.local`
 names. A lookup that `getaddrinfo()` answers, and every name outside `.local`, is unchanged. With
-the Avahi daemon down the second lookup fails at once and the original error stands. The patch
-is to be offered upstream.
+the Avahi daemon down the second lookup fails at once and the original error stands.
 
-## Notes
 `no-idle-exit.patch` removes the `IdleExitTimeout` line from the `cupsd.conf` that `make install`
 writes. The scheduler knows that directive only when it is built for on-demand starts, which
 `--with-ondemand=no` turns off, so with the line in place every start of `cupsd` logs `Unknown
 directive IdleExitTimeout` in `/var/log/cups/error_log`. No configure switch leaves it out:
-`--with-idle-exit-timeout=no` still writes it, as `IdleExitTimeout 0`. It is a fault upstream
-could take.
+`--with-idle-exit-timeout=no` still writes it, as `IdleExitTimeout 0`.
 
+## Notes
 `build.sh` stages the install with `make BUILDROOT=$PKG install`. `BUILDROOT` is the prefix every
 install path in CUPS's `Makedefs` is built on; it defaults to `$(DSTROOT)$(DESTDIR)`, so setting it
 directly stages the same tree.

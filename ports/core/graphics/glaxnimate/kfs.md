@@ -29,7 +29,7 @@ Python scripting builds against [python3](#port-python3) and the pybind11 copy b
 
 Upstream installs its SVG logo under `hicolor/512x512/apps` with a `.png` name. The loop after the
 install rasterises the logo with `rsvg-convert` into real PNGs at five sizes, one of which
-replaces that file, because the panel draws application icons from hicolor PNGs only (see
+replaces that file (see
 [Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)).
 The desktop entry is written over upstream's with `StartupWMClass=org.kde.glaxnimate`, the
 Wayland app id KAboutData sets.

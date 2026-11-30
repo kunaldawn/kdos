@@ -1,9 +1,12 @@
 # Displays and scaling
 
-KWin drives every screen, and KScreen is how a person arranges them: resolution, refresh rate,
-position, rotation, scale and which screen is primary. This page covers arranging the screens
-from System Settings and from a prompt, the size of the desktop's text, Night Light, the
-brightness of a laptop panel and of an external monitor, and what to check when a screen is
+This page is for setting up your screens: arranging several monitors, making text larger, warming
+the colours at night and changing brightness.
+
+KWin, the compositor, drives every screen, and KScreen is how you arrange them: resolution,
+refresh rate, position, rotation, scale and which screen is primary. This page covers arranging
+the screens from System Settings and from a prompt, the size of the desktop's text, Night Light,
+the brightness of a laptop panel and of an external monitor, and what to check when a screen is
 missing or blurry. How KWin draws the screens is in [KWin](../../kdos/04-programs/kwin.md).
 
 ## Installation
@@ -17,8 +20,8 @@ missing or blurry. How KWin draws the screens is in [KWin](../../kdos/04-program
 | [ddcutil](#port-ddcutil) | The DDC/CI library PowerDevil uses for an external monitor |
 | [kdos-tools](#port-kdos-tools) | `kdos toggle night-light` |
 
-Nothing is enabled by hand; KWin finds every connected screen at login, and the greeter's KWin
-does the same before it.
+There is nothing to enable: KWin finds every connected screen at login, and the login screen's own
+KWin does the same before it.
 
 ## Configuration
 
@@ -30,25 +33,31 @@ KWin keeps its own in `/var/lib/sddm/.config/`. There is no system-wide layout f
 
 ### The size of the desktop's text
 
-Two settings make text larger. The **scale** of a screen, on Display Configuration, scales
-everything on it, in steps of 5 % from 50 % to 300 %; KWin renders a fractional scale directly for
-programs that support it and scales the rest. The **font size**, on System Settings → **Text and
-Fonts** → **Fonts**, makes text alone larger and leaves the rest of each window as it was.
+Two settings make text larger:
+
+- The **scale** of a screen, on Display Configuration, scales everything on it, in steps of 5 %
+  from 50 % to 300 %. Programs that support a fractional scale draw at it directly; KWin scales
+  the rest.
+- The **font size**, on System Settings → **Text and Fonts** → **Fonts**, makes text alone larger
+  and leaves the rest of each window as it was.
 
 ### Night light
 
 System Settings → **Night Light** sets when the screen warms and how much: always on, from sunset
-to sunrise at the machine's location or at fixed times. KNightTime works the schedule out and KWin
-follows it. `Meta+Ctrl+Shift+N`, a chord KDOS adds (see
-[Shortcuts and window rules](shortcuts-and-window-rules.md)), runs `kdos toggle night-light`,
-which writes `[NightColor]` `Active` in `~/.config/kwinrc`, and on the way on `Mode=Constant`:
-the screen warms at once and all day, in place of the schedule, until it is turned off or a
-schedule is chosen on the page again.
+to sunrise at the machine's location, or at fixed times. KNightTime works the schedule out and
+KWin follows it.
+
+`Meta+Ctrl+Shift+N`, a shortcut KDOS adds (see
+[Shortcuts and window rules](shortcuts-and-window-rules.md)), runs `kdos toggle night-light`. It
+writes `Active` under `[NightColor]` in `~/.config/kwinrc` and, when turning Night Light on, also
+`Mode=Constant`: the screen warms at once and stays warm all day, in place of the schedule, until
+you turn it off or choose a schedule on the page again.
 
 ### The DDC/CI line of an external monitor
 
-PowerDevil changes an external monitor's brightness over its DDC/CI line, through libddcutil,
-which opens the monitor's `/dev/i2c-N` node. KDOS grants that node to the `video` group and to the
+PowerDevil, Plasma's power manager, changes an external monitor's brightness over DDC/CI (the
+control channel in the video cable), through libddcutil, which opens the monitor's `/dev/i2c-N`
+node. KDOS grants that node to the `video` group and to the
 user of the active session, and to nothing else, from
 `fs/etc/udev/rules.d/70-kdos-i2c.rules`:
 
@@ -78,8 +87,8 @@ kscreen-doctor output.HDMI-A-1.position.1920,0
 kscreen-doctor output.HDMI-A-1.disable
 ```
 
-The command works from Konsole, and from a console or SSH login of the same user, against the
-running session. The output names are KWin's, as `--outputs` prints them.
+Run it in a terminal inside the session: it talks to the running KWin over Wayland. The output
+names are KWin's, as `--outputs` prints them.
 
 ### Larger text on a high-density screen without scaling
 
@@ -134,9 +143,10 @@ draws at 100 % and is scaled up. System Settings → **Display Configuration** �
 Applications (X11)** → **Apply scaling themselves** lets such programs draw at the real size; see
 [Xwayland and X11 applications](xwayland-and-x11-apps.md).
 
-**The external monitor has no brightness slider.** `ddcutil detect` as your own user. "No
-monitor detected" with `sudo ddcutil detect` finding one means the node's permission: `ls -l
-/dev/i2c-*` must show group `video` and an ACL (`getfacl /dev/i2c-N`) for the active user.
+**The external monitor has no brightness slider.** Run `ddcutil detect` as your own user. If it
+says "No monitor detected" while `sudo ddcutil detect` finds one, the node's permission is wrong:
+`ls -l /dev/i2c-*` must show group `video`, and `getfacl /dev/i2c-N` an access entry for the
+active user.
 
 **The layout is wrong after plugging a dock in.** KWin applies the last layout it saw for that set
 of screens. Arrange it once and **Apply**; it is kept for that set.

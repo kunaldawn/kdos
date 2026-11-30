@@ -1,12 +1,20 @@
 ## About
 
-Discover is Plasma's software centre. On KDOS it is the graphical face of two update paths and
-nothing else: operating-system updates over the A/B slots, through
-`SystemdSysupdateBackend` talking to `org.freedesktop.sysupdate1` on the system bus, and firmware
-updates through [fwupd](#port-fwupd). It also carries the Software Update page of System Settings
-and the tray notifier that announces pending updates. There is no third-party store: no Flatpak, no
-Snap, no PackageKit and no KNewStuff add-ons (see
+Discover is Plasma's software centre. This port builds Discover itself with two of upstream's
+backends:
+
+- operating-system updates over the A/B slots, through `SystemdSysupdateBackend`, which talks to
+  `org.freedesktop.sysupdate1` on the system bus;
+- firmware updates, through [fwupd](#port-fwupd).
+
+Applications, packs, boxes and host software come from a third backend that is not upstream's:
+`kdos-backend.so`, installed by [kdos-discover](#port-kdos-discover), which also adds the KDOS
+update notifier plugin. This port also carries the Software Update page of System Settings and the
+tray notifier that announces pending updates. There is no third-party store: no Flatpak, no Snap,
+no PackageKit and no KNewStuff add-ons (see
 [Offline by construction](../../../../docs/kdos/01-philosophy/principles.md#offline-by-construction)).
+What each page shows on a running system is in
+[Discover](../../../../docs/kdos/04-programs/discover.md).
 
 ## Flags
 
@@ -21,13 +29,15 @@ Snap, no PackageKit and no KNewStuff add-ons (see
   backend is still dropped in silence when the `fwupd` pkg-config module is missing, so the last
   line of `build.sh` checks that it was built.
 - `-D BUILD_FlatpakBackend=OFF` — No Flatpak backend. Upstream's default is on; Flatpak is not a
-  port and KDOS installs nothing from a store at run time.
+  port, and KDOS has no third-party store. Software Discover installs comes through
+  `kdos-backend.so` alone: ports from the signed release binhost, packs and boxes.
 - `-D BUILD_SnapBackend=OFF` — No Snap backend, for the same reason. Upstream's default is on.
 - `-D BUILD_AlpineApkBackend=OFF` — No backend for Alpine's package manager. Upstream's default is
   on and only the absence of ApkQt keeps it out; naming it off means a stray ApkQt in the build root
   cannot bring it in.
-- `-D BUILD_PackageKitBackend=OFF` — No PackageKit backend. PackageKit is not a port, and KDOS
-  packages are not installed one at a time on a running system.
+- `-D BUILD_PackageKitBackend=OFF` — No PackageKit backend. PackageKit is not a port; host
+  software is installed into the running system by `kdos-backend.so`, through the same helper as
+  `kdos update install`.
 - `-D BUILD_RpmOstreeBackend=OFF` — No rpm-ostree backend; KDOS has no OSTree deployments.
 - `-D BUILD_HoloBackend=OFF` — No backend for SteamOS's image updater.
 - `-D BUILD_DummyBackend=OFF` — No test backend, which would show invented applications.
@@ -91,27 +101,30 @@ version. It applies after `update-failed-stays-listed.patch` and is to be offere
 `notifier-reboot-clears.patch` makes the tray notifier ask every backend notifier's `needsReboot()`
 at each `needsRebootChanged` and report the change both ways, and makes the tray item set its title,
 tooltip, icon and the "Install Updates and Restart…" and "Install Updates and Shut Down…" entries
-from the answer each time. The notifier keeps its persistent "Restart is required" notification and
-closes it when the restart is withdrawn, and before it posts another. A restart withdrawn while
-updates are still offered shows the tray item again at once: upstream hides an item of ordinary
+from the answer each time. The notifier keeps its persistent "Restart is required" notification,
+and closes it when the restart is withdrawn and before it posts another. A restart withdrawn while
+updates are still offered shows the tray item again at once. Upstream hides an item of ordinary
 updates until `requiredNotificationInterval` has passed since the last notification, which would
-leave the update the disarmed slot held out of the tray for up to a day, KDOS's interval. The patch
-also has the system-update backend read `io.kdos.Slots1`'s `State` on the bus it reaches
-`sysupdate1` on when it starts, and follow it after. When `rebootRequired` is true and the armed
+keep the update the disarmed slot held out of the tray for up to a day, the interval
+`/usr/share/kdos/xdg/PlasmaDiscoverUpdates` sets.
+
+The patch also has the system-update backend read `io.kdos.Slots1`'s `State`, on the bus it reaches
+`sysupdate1` on, when it starts, and follow it after. When `rebootRequired` is true and the armed
 slot's version (`State`'s `version` while its `phase` is `armed`) is newer, by AppStream's
-`vercmpSimple`, than the version the target's `GetVersion` answered, less the `(slot A)` that
-answer carries, the backend sets the updater's
-restart, so an update applied from a terminal puts the restart prompt on the Updates page instead of
-"Up to date"; a slot armed at the running or an older version is a switch between versions and sets
-none. A `State` that arrives before the first fetch has read `GetVersion` is taken again when the
-fetch ends. When `rebootRequired` goes false, the backend clears the restart and lists the targets
-again, so an open Updates page drops "Restart and Install Updates" and offers the update again.
-Upstream latches the first announcement for the session in the notifier and learns of a restart
-only from the backend's own Install, which it keeps for the life of the process, so after "Keep" on
-the System Versions page disarms a trial slot, the tray, through
-[kdos-discover](#port-kdos-discover)'s notifier plugin, the notification and the open window would
-keep asking for a restart that boots the slot already running. The notifier half is to be offered upstream; the backend half names a KDOS
-interface and stays KDOS's.
+`vercmpSimple`, than the version the target's `GetVersion` answered (less the `(slot A)` that
+answer carries), the backend sets the updater's restart. An update applied from a terminal then
+puts the restart prompt on the Updates page instead of "Up to date". A slot armed at the running
+or an older version is a switch between versions and sets none. A `State` that arrives before the
+first fetch has read `GetVersion` is taken again when the fetch ends. When `rebootRequired` goes
+false, the backend clears the restart and lists the targets again, so an open Updates page drops
+"Restart and Install Updates" and offers the update again.
+
+Without the patch, upstream latches the first announcement for the session in the notifier, and
+learns of a restart only from the backend's own Install, which it keeps for the life of the
+process. After "Keep" on the System Versions page disarms a trial slot, the tray (through
+[kdos-discover](#port-kdos-discover)'s notifier plugin), the notification and the open window would
+then keep asking for a restart that boots the slot already running. The notifier half is to be
+offered upstream; the backend half names a KDOS interface and stays KDOS's.
 
 `sysupdate-licenses.patch` makes the system-update resource's `licenses()` return
 `AppStreamUtils::licenses()` of its component, the license objects (name, URL, whether it is free)

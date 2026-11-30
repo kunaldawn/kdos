@@ -48,10 +48,10 @@ applications: the KDOS desktop is Qt 6 and KDE Frameworks, and no part of it lin
 
 ## Patches
 
-The patch is to be offered upstream; the merge request is to be opened against `GNOME/gtk`'s
-`gtk-3-24` branch, and this entry names it once it exists.
+The patch is KDOS's own; GTK 3.24.52 does not have it.
 
-`settings-portal-gtk-modules.patch` — On Wayland GDK reads `gtk-modules` and
+`settings-portal-gtk-modules.patch` — Makes GDK's Wayland backend open the `org.gtk.Settings`
+service even when it uses the Settings portal. On Wayland GDK reads `gtk-modules` and
 `gtk-fontconfig-timestamp` only from the `org.gtk.Settings` service that
 [kde-gtk-config](#port-kde-gtk-config)'s kded module serves, and the Settings portal carries
 neither. Unpatched, `init_settings()` opens that service only when it does not use the Settings

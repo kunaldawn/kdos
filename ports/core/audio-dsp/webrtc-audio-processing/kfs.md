@@ -2,8 +2,9 @@
 
 webrtc-audio-processing is the audio processing module of the WebRTC project — acoustic
 [echo cancellation]{.idx}, noise suppression and automatic gain control — copied out of the
-WebRTC source and given a meson build for distributions to package. In KDOS, PipeWire's echo-cancel
-module, the `gst-plugins-bad` WebRTC DSP element and the chat client `dino` link it.
+WebRTC source and given a meson build for distributions to package. In KDOS, the echo-cancel module of
+[pipewire](#port-pipewire), the WebRTC DSP element of [gst-plugins-bad](#port-gst-plugins-bad) and
+the chat client [dino](#port-dino) link it.
 
 ## Flags
 

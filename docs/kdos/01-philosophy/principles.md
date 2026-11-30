@@ -89,21 +89,27 @@ screen's compositor reads the keyboard layout from `locale1`. `kdos-sysupdated` 
 `sysupdate1`, which is how Discover offers an update of the operating system. Owning such a name is
 not running systemd: no unit, generator or service manager stands behind it.
 
+Running elogind rather than systemd also limits what a box's resource limits can do. Boxes are the
+rootless containers applications run in.
 Rootless podman applies a `--memory` or `--cpus` limit through a cgroup2 subtree that the user
-owns, and without one it accepts the flag and silently does nothing. elogind hands that subtree out:
-with `DelegateSessionCgroups=yes` each session's cgroup is `/sys/fs/cgroup/<session>`, and the user
-owns the `session` and `delegated` cgroups inside it. A box cannot be moved into that subtree
-while `/sys/fs/cgroup/<session>/cgroup.procs` is root's, which elogind leaves it, so a box's
-profile limits are unenforced on KDOS: `kdos-oomd`'s budget check is the only line that holds its
-`memory`, and nothing holds its `cpus` or `pids` (see [Containers](../03-architecture/security-model.md#containers)). At boot, `/etc/init.d/15_cgroups.sh` enables the `cpu`, `memory` and `pids`
-controllers at the root, so the delegated subtree has them to hand on.
-[`kdos-oomd`](../04-programs/daemons.md#kdos-oomd) stays as the second line: it watches memory
-pressure through `/proc/pressure/memory` and, when the machine stalls while `MemAvailable` is at
-most a tenth of `MemTotal`, or a quarter with swap exhausted ([how it decides](../04-programs/daemons.md#how-it-decides)), kills the
-largest process that is neither the desktop nor its plumbing. A box over the `memory` budget its
-profile declares is chosen first, so the profile key still means something where the limit itself
-could not be applied. Otherwise the largest boxed process is preferred to a host one whenever it
-holds at least half the memory of the largest candidate.
+owns, and without one it accepts the flag and silently does nothing. elogind hands that subtree
+out: with `DelegateSessionCgroups=yes` each session's cgroup is `/sys/fs/cgroup/<session>`, and
+the user owns the `session` and `delegated` cgroups inside it. At boot,
+`/etc/init.d/15_cgroups.sh` enables the `cpu`, `memory` and `pids` controllers at the root, so the
+delegated subtree has them to hand on. A box still cannot be moved into that subtree, because
+elogind leaves `/sys/fs/cgroup/<session>/cgroup.procs` owned by root. A box's profile limits are
+therefore not enforced on KDOS: `kdos-oomd`'s budget check is the only thing that holds its
+`memory`, and nothing holds its `cpus` or `pids` (see
+[Containers](../03-architecture/security-model.md#containers)).
+
+[`kdos-oomd`](../04-programs/daemons.md#kdos-oomd) is that check. It watches memory pressure
+through `/proc/pressure/memory`, and when the machine stalls while `MemAvailable` is at most a
+tenth of `MemTotal`, or a quarter with swap exhausted
+([how it decides](../04-programs/daemons.md#how-it-decides)), it kills the largest process that is
+neither the desktop nor its plumbing. A box over the `memory` budget its profile declares is chosen
+first, so the profile key still means something where the limit itself could not be applied.
+Otherwise the largest boxed process is preferred to a host one whenever it holds at least half the
+memory of the largest candidate.
 
 The price is elogind's systemd-derived code on the host, and what Plasma does without systemd's user
 manager. There is no socket activation. The systemd user units KDE's packages install are deleted,
@@ -513,8 +519,10 @@ enforce it marks with `!`:
 - There is no podman flag that grants a box a speaker and denies it a camera. A box whose devices
   are shared has the host's whole `/dev`, so an `audio` or `gpu` key that would subtract one of
   them is reported as not enforceable separately.
-- A `persistence` other than `persistent` is recorded but not imposed, because a box's writes land
-  wherever its container runtime puts them.
+- `persistence` is not imposed on a development box (`kdos-box create` over another image), nor
+  `frozen` on a catalogue box: each keeps its writes in its container, and nothing discards them
+  short of `kdos-box remove`. A pack box is held to its `persistence` through its overlay, and an
+  `ephemeral` catalogue box's container is removed when it stops.
 
 A box base that names a container registry is an online operation, and says so before it does
 anything, because it fetches unsigned content from a third-party registry.

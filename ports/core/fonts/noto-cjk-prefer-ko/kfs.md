@@ -15,8 +15,9 @@ generic family (`Noto Sans CJK KR` for `sans-serif` and `serif`, `Noto Sans Mono
 file preferred, so the number decides where the face lands. At 64 it comes after
 `56-noto-preferred.conf`, `57-dejavu-*.conf` and `60-latin.conf`, which keep Latin, Greek,
 Cyrillic and the other scripts on their own faces, and before fontconfig's `65-nonlatin.conf`,
-whose `sans-serif` and `monospace` lists name Noto Sans CJK KR: a file numbered 65 or later
-puts the face behind KR there, and only `serif` moves. `70-noto-cjk.conf` still runs after it, so text that
-does carry a CJK language keeps that language's variant.
+whose `sans-serif` and `monospace` lists name Noto Sans CJK KR. Running first, this file makes
+the Korean face the first CJK face of all three lists for text with no language, and it lands at
+the same place as its Japanese and Chinese counterparts. `70-noto-cjk.conf` still runs after it,
+so text that does carry a CJK language keeps that language's variant.
 
 With two of the three installed, the lower file name comes first: `ja` before `ko` before `zh`.

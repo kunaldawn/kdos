@@ -70,7 +70,7 @@ command line. Almost everything it can do lives in modules, loadable libraries u
 package lacks the man page link that the second patch makes.
 
 The libplacebo module is not named in `build.sh`. Upstream's `MOD_PLACEBO` defaults to on and
-builds the module only when pkg-config finds a recent enough `libplacebo`, and
-[libplacebo](#port-libplacebo) is installed in an earlier phase but is not in `depends`. The module
-is in the package when libplacebo was installed at build time, and is left out without an error
-when it was not.
+builds the module only when pkg-config finds `libplacebo` 5.229 or newer, and drops it without an
+error otherwise. [libplacebo](#port-libplacebo) is not in this port's own `depends`; it arrives
+through [ffmpeg](#port-ffmpeg), which is built with `--enable-libplacebo`, so the package carries
+`libmltplacebo.so` for as long as ffmpeg keeps that dependency.
