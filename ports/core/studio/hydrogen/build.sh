@@ -49,13 +49,6 @@ rm -f "$PKG"/usr/share/hydrogen/data/doc/tutorial_fr.html \
 	"$PKG"/usr/share/hydrogen/data/doc/tutorial_it.html
 test -f "$PKG/usr/share/hydrogen/data/doc/manual_en.html"
 
-for _size in 32 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps"
-	rsvg-convert -w "$_size" -h "$_size" \
-		-o "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps/org.hydrogenmusic.Hydrogen.png" \
-		"$PKG/usr/share/icons/hicolor/scalable/apps/org.hydrogenmusic.Hydrogen.svg"
-done
-
 cat > "$PKG/usr/share/applications/org.hydrogenmusic.Hydrogen.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

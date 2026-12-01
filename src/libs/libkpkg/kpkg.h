@@ -16,11 +16,10 @@
  *     `./`-prefixed and every DIRECTORY carrying a trailing `/`.
  *     Removal keys its rmdir-vs-unlink decision off that slash, and four
  *     things on the running system count the files in that directory.
- *   - `PKGDB_DIR=/dev/null` means "resolve against an empty database". Two
- *     callers rely on it (the build driver's kpkgdepends phase resolution
- *     and testing/mini_build.py) and it works because `/dev/null/<name>`
- *     cannot be a file. Anything here that stats the DIRECTORY first would
- *     silently break both.
+ *   - `PKGDB_DIR=/dev/null` means "resolve against an empty database". The
+ *     build driver's kpkgdepends phase resolution relies on it, and it works
+ *     because `/dev/null/<name>` cannot be a file. Anything here that stats
+ *     the DIRECTORY first would silently break it.
  *   - `PORT_REPO` is a whitespace-separated list of at most KP_MAX_REPOS
  *     repositories, and the first repository holding a name wins. A
  *     repository holds its ports directly (`<repo>/<name>/kpkgbuild`, the

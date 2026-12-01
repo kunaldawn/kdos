@@ -11,10 +11,7 @@
 
 patch -p1 -i "$PORT_SRC/10-libspatialindex_2_1.patch"
 patch -p1 -i "$PORT_SRC/20-qgstyle-infinite-loop.patch"
-patch -p1 -i "$PORT_SRC/40-qt6.10.patch"
-patch -p1 -i "$PORT_SRC/50-qstring.patch"
 patch -p1 -i "$PORT_SRC/offline-defaults.patch"
-patch -p1 -i "$PORT_SRC/sip-movable.patch"
 patch -p1 -i "$PORT_SRC/system-meshoptimizer.patch"
 
 cmake -S . -B build -G Ninja \
@@ -23,7 +20,6 @@ cmake -S . -B build -G Ninja \
 	-DCMAKE_INSTALL_PREFIX=/usr \
 	-DCMAKE_INSTALL_LIBDIR=lib \
 	-DQGIS_MANUAL_SUBDIR=share/man \
-	-DBUILD_WITH_QT6=TRUE \
 	-DENABLE_TESTS=FALSE \
 	-DUSE_CCACHE=OFF \
 	-DWITH_CORE=TRUE \
@@ -60,8 +56,8 @@ cmake -S . -B build -G Ninja \
 	-DWITH_INTERNAL_MESHOPTIMIZER=FALSE \
 	-DWITH_INTERNAL_NLOHMANN_JSON=FALSE \
 	-DWITH_INTERNAL_SPATIALINDEX=FALSE \
-	-DWITH_QTWEBKIT=FALSE \
 	-DWITH_QTWEBENGINE=TRUE \
+	-DWITH_WAYLAND=TRUE \
 	-DWITH_QTSERIALPORT=TRUE \
 	-DWITH_QTGAMEPAD=FALSE \
 	-DWITH_PDF4QT=FALSE \

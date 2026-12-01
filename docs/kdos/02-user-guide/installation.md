@@ -120,7 +120,7 @@ The focused row or card is framed in the focus colour. Each page's keys are in
 
 **Welcome**
 
-- Which release goes on the disk, such as `This installs KDOS 0.2.`, in the form `kdos version`
+- Which release goes on the disk, such as `This installs KDOS 0.3.`, in the form `kdos version`
   and the boot splash use.
 - The time zone, from tzdata's list with UTC first. Type part of a name to narrow the list; a
   single match is chosen, and the local time there is shown. A filter that matches nothing keeps
@@ -589,6 +589,9 @@ to the reuse plan after `cfdisk`. The root you choose there is then encrypted, d
 on it, although the reuse plan shows no checkbox; the Summary's `encryption` line says so. Untick
 encryption on the erase plan before you switch.
 
+An encrypted install has not been booted end to end; see
+[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-not-been-booted-from-an-install).
+
 #### The reuse plan
 
 On the reuse plan the page shows two lists, the ESP and the root, and a checkbox to reformat the ESP
@@ -1026,6 +1029,11 @@ Ticking encryption puts LUKS2 on the root partition, or on the whole volume grou
 layout. There is no recovery key and no way into the machine without the passphrase, which is asked
 for at every boot.
 
+No encrypted install has been booted end to end: the unlock path below is tested on the build
+host against stub tools, not on a booted encrypted disk, so encryption is offered without that
+proof. See
+[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-not-been-booted-from-an-install).
+
 The installer runs `cryptsetup luksFormat --type luks2` and then `cryptsetup open`, feeding the
 passphrase on standard input both times. Passing it as an argument would expose it, through
 `/proc/<pid>/cmdline`, to every process on the machine while `cryptsetup` runs. The opened container
@@ -1382,7 +1390,7 @@ disk is started through its own firmware boot entry.
 ### The boot menu
 
 The installed boot menu counts down for ten seconds before booting `KDOS <version>`, titled with the
-release the slot holds (`KDOS 0.2`). Press Up or Down to stop
+release the slot holds (`KDOS 0.3`). Press Up or Down to stop
 the countdown and choose another entry; Enter, Space or Right boots the highlighted entry at once:
 
 | Entry | Boots |

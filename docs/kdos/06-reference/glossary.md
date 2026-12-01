@@ -281,11 +281,13 @@ greeter in the `kdos` theme, running on its own copy of KWin on Wayland, as the 
 
 A word with two unrelated meanings, which the book keeps apart.
 
-- The **`group =` key** in a recipe is read only by the upstream version checker, `ports/update`,
+- The **`group =` key** in a recipe is read by the upstream version checker, `ports/update`,
   which offers the members of one group as a single bump, and only when every member has the same
-  newer version available. Without the key, the checker derives a group from the source URL's
-  organisation on GitHub, Codeberg, sr.ht or a GitLab instance, together with the version. Most
-  recipes that set the key are pairs built from one upstream release, such as `glib` and
+  newer version available, and by `testing/preflight.sh`'s shelf and KDE release-set checks. The
+  checker groups the KDE release sets (Plasma, the Frameworks, Gear) by preflight's rule ahead of
+  any key. Without the key, the checker derives a group from the source URL's organisation on
+  GitHub, Codeberg, sr.ht or a GitLab instance, together with the version. Most recipes that set
+  the key are pairs built from one upstream release, such as `glib` and
   `glib-introspection` (`group = glib`) or `gcc-arm-none-eabi` and `libstdcxx-arm-none-eabi`
   (`group = gcc-arm-none-eabi`). The larger groups are the ten firmware ports cut from one
   `linux-firmware` release, the Qt modules (`group = qt6`, `group = qt5`), which `download.qt.io`

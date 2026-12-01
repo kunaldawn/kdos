@@ -101,7 +101,7 @@ any root filesystem with a setting in it is mounted. `KDOS_SPLASH_CMDLINE` names
 its place, and `kdos-splash preview` takes the motion and then an accent as optional last
 arguments, so both motions and every scheme can be rendered and compared on a development host.
 
-The line under the wordmark names the release: `Kool Desktop Operating System 0.2`, with
+The line under the wordmark names the release: `Kool Desktop Operating System 0.3`, with
 `+<BUILD_ID>` on any build but a release one. It comes from a root's `/etc/kdos-release` (its
 `VERSION`), or from `/etc/os-release`'s `VERSION_ID` and `BUILD_ID` when there is no record, so
 the splash, `kdos version`, the boot menu, the installer and the greeter give one form. The splash

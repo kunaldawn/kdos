@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = knighttime
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 24a7bba1fb798a06b4dec5249b72d4dff94d01df6e2bddfa6665c122a1ab7b28  knighttime-6.8.2.tar.xz
+sha256      = b364a57af1a629d5e09c36a3c859075f8eafa2463201959548fbc362987d7c5f  knighttime-6.8.3.tar.xz
 description = Day and night schedule library and session daemon, for Night Light and automatic light and dark themes
 homepage    = https://invent.kde.org/plasma/knighttime
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND CC0-1.0 AND BSD-3-Clause AND MIT

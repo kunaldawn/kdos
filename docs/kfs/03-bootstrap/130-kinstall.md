@@ -19,8 +19,8 @@ kinstall links no library at all beyond musl, not even ncurses. Its sources are:
   the install steps, the dumps and the event stream, which every front end of the installer uses;
 - `catalogue.c` from `src/system/kdos-appbox`, the reader for the application catalogue. The
   installer runs before anything it could call exists, so it reads the catalogue itself, and the
-  file needs nothing from `libkbase` the installer does not already carry. Its header lives beside
-  it, which is why that directory is on the include path;
+  file needs nothing from `libkbase` the installer does not already carry. It and its header are
+  reached through links in `src/system/kdos-installer/appbox`, which is on the include path;
 - three of KDOS's libraries, as source: `libkbase`, `libktui`, the terminal toolkit the wizard is
   drawn with, and `libkcolor`, which holds the palette numbers `libktui`'s theme code includes.
 
@@ -32,17 +32,19 @@ installer to a package phase and take it off every tree before that phase.
 
 The step names its sources and its output:
 
-<!-- kfs:include script/phases/10_bootstrap/130_kinstall.sh lines=36-39 pin=7862a95726b0 -->
+<!-- kfs:include script/phases/10_bootstrap/130_kinstall.sh lines=36-40 pin=66ec9924c9e9 -->
 
 and compiles everything in one invocation:
 
-<!-- kfs:include script/phases/10_bootstrap/130_kinstall.sh lines=55-64 pin=24667de5ad4a -->
+<!-- kfs:include script/phases/10_bootstrap/130_kinstall.sh lines=57-66 pin=e591c5659022 -->
 
 The flags are those of [kpkg's compile line](120-kpkg.md#the-compile-line): the binary is every
 tree's installer until `41_system` builds the package, so the line carries the tree's hardening
 itself. The include paths are
-the three libraries, the installer's own directory, `src/system/kinstall-core` for
-`kinstall-core.h`, and `src/system/kdos-appbox` for `catalogue.c`'s header.
+the three libraries, the installer's own directory, its link `kinstall-core` for
+`kinstall-core.h`, and its `appbox` directory for `catalogue.c`'s header. `kinstall-core` and
+`appbox` are links inside the port's directory, so the port's recipe hash covers what they point
+at.
 
 Every `.c` file in `src/system/kdos-installer` and `src/system/kinstall-core` is compiled by glob,
 never by a list of names. The port recipe beside the sources builds the same program from the same
@@ -52,7 +54,8 @@ only, and the two installers would stop being the same program.
 `install -Dm755` places the result at `/usr/bin/kinstall`. The step touches
 `build/mark/bootstrap/kinstall` and is skipped while that file exists. Unlike kpkg's, this mark
 is empty, so a change to the installer reaches this copy only when a build plan names the step;
-the image's copy comes from the package, rebuilt with `--rebuild kdos-installer`. See
+the image's copy comes from the package, which `41_system` rebuilds whenever its recipe hash
+moves. See
 [Rebuilding one thing](../../kdos/05-developer/developing.md#rebuilding-one-thing).
 
 ## Contents of kinstall

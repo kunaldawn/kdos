@@ -59,5 +59,5 @@ removes compiled catalogues (`.mo`, `.gmo`, `.qm`) but not `.po` files, so witho
 game would ship every translation while the rest of the system is English only.
 
 Upstream installs `supertux2.svg` as its hicolor icon (see
-[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)). `build.sh` also renders a 256-pixel PNG from it with `rsvg-convert` from [librsvg](#port-librsvg),
-and writes its own `supertux2.desktop` over upstream's, untranslated, with search keywords.
+[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)). `build.sh`
+writes its own `supertux2.desktop` over upstream's, untranslated, with search keywords.

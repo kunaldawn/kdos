@@ -255,4 +255,4 @@ or newer than the upstream release the recipe pins.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 397.* Previous: [396. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [398. A/B slots and rollback](ab-slots-and-rollback.md)
+*Part XVI. System administration, chapter 398.* Previous: [397. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [399. A/B slots and rollback](ab-slots-and-rollback.md)

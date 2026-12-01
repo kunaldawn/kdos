@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = soapyairspy
-version     = 0.2.0
+version     = 0.2.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/pothosware/SoapyAirspy/archive/refs/tags/soapy-airspy-$version.tar.gz
-sha256      = 4279ab4278fab699ef8325f3f921b2307496130a56028d33022be10916b6ccff  soapyairspy-0.2.0.tar.gz
+sha256      = 6170c8462a026282c48b89cadf70d93b671999b3930267442a1754e2a67248f2  soapyairspy-0.2.1.tar.gz
 description = The SoapySDR module for Airspy R2 and Mini receivers, through libairspy
 homepage    = https://github.com/pothosware/SoapyAirspy
 license     = MIT

@@ -26,3 +26,9 @@ pkg-config; the release has neither a library target nor a `.pc` file.
 - `define-stl.patch` — Adds `#define TIXML_USE_STL 1` at the top of `tinyxml.h`, so every program that includes the header sees the STL build of the classes that the library was compiled as, without having to pass `-DTIXML_USE_STL` itself.
 - `entity.patch` — Removes the special case in `TiXmlBase::EncodeString` that copied a hexadecimal character reference (`&#x…;`) through unchanged. Every `&` is then written as `&amp;`, so text that only looks like a character reference survives a parse and a save intact. It also adds an "Entity escaping" case for this to `xmltest.cpp`.
 - `CVE-2021-42260.patch` — In `TiXmlParsingData::Stamp`, advances one byte past a `0xEF` lead byte when either of the two bytes after it is the terminating NUL. Without it the pointer does not move in that case, so a document ending in a truncated three-byte UTF-8 sequence makes the parser loop forever (CVE-2021-42260). The patch is Debian's and carries a `Description:` header rather than a `Subject:`.
+
+## Notes
+The advisories repology matches against 2.6.2 are fixed or are another library's:
+CVE-2021-42260 by `CVE-2021-42260.patch` and CVE-2023-34194 by `CVE-2023-34194.patch`, while
+CVE-2024-50614 and CVE-2024-50615 are in TinyXML-2, a separate library repology files under the
+same project.

@@ -9,7 +9,6 @@ geometry work underneath it.
 
 ## Flags
 
-- `-DBUILD_WITH_QT6=TRUE` — Builds against Qt 6 and PyQt6; upstream's default is Qt 5.
 - `-DQGIS_MANUAL_SUBDIR=share/man` — Puts the manual page under `/usr/share/man`. Upstream's
   default on Unix is `man`, which under the prefix is `/usr/man`.
 - `-DENABLE_TESTS=FALSE` — Builds no unit tests, which are on by default.
@@ -39,8 +38,8 @@ geometry work underneath it.
   providers, upstream's defaults. DB Manager reaches PostGIS through
   [python3-psycopg2](#port-python3-psycopg2).
 - `-DWITH_QSPATIALITE=TRUE` — Also builds the SpatiaLite driver for Qt SQL from
-  `external/qspatialite`, which is off by default. It needs Qt's private Sql headers, which
-  `40-qt6.10.patch` makes the build find.
+  `external/qspatialite`, which is off by default. It needs Qt's private Sql headers, from
+  [qt6-qtbase](#port-qt6-qtbase).
 - `-DWITH_PDAL=TRUE`, `-DWITH_EPT=TRUE`, `-DWITH_COPC=TRUE`, `-DWITH_DRACO=TRUE` — Point clouds:
   the [pdal](#port-pdal) provider for LAS, LAZ and E57 files, Entwine and Cloud Optimized Point
   Cloud data, and Draco-compressed 3D tiles; upstream's defaults, named.
@@ -49,14 +48,15 @@ geometry work underneath it.
   formats, with HDF5, NetCDF and XML support) and poly2tri (triangulation); none of the three is a
   port.
 - `-DWITH_INTERNAL_MESHOPTIMIZER=FALSE` — Links the system [meshoptimizer](#port-meshoptimizer)
-  rather than the copy in `external/meshOptimizer`; `system-meshoptimizer.patch` adapts the one
-  call to its interface.
+  rather than the copy in `external/meshOptimizer`; `system-meshoptimizer.patch` sets the error
+  target of the one call that the system library's interface adds.
 - `-DWITH_INTERNAL_NLOHMANN_JSON=FALSE`, `-DWITH_INTERNAL_SPATIALINDEX=FALSE` — Uses the system
   [nlohmann-json](#port-nlohmann-json) and [libspatialindex](#port-libspatialindex). The second is
   upstream's default; the first is not.
-- `-DWITH_QTWEBKIT=FALSE`, `-DWITH_QTWEBENGINE=TRUE` — HTML in layouts and map tips through
-  [qt6-qtwebengine](#port-qt6-qtwebengine) rather than QtWebKit, which is not a port. Upstream's
-  defaults are the reverse.
+- `-DWITH_QTWEBENGINE=TRUE` — HTML in layouts and map tips through
+  [qt6-qtwebengine](#port-qt6-qtwebengine); upstream's default, named.
+- `-DWITH_WAYLAND=TRUE` — The Wayland support in QGIS's native-platform layer, through
+  [qt6-qtwayland](#port-qt6-qtwayland)'s client library; upstream's default on Linux, named.
 - `-DWITH_QTSERIALPORT=TRUE`, `-DWITH_QTGAMEPAD=FALSE` — GPS over a serial port through
   [qt6-qtserialport](#port-qt6-qtserialport); no Qt Gamepad, which is not a port. Both are
   upstream's defaults.
@@ -73,11 +73,7 @@ geometry work underneath it.
 
 ## Patches
 
-- `10-libspatialindex_2_1.patch` — Removes the configure error QGIS raises for libspatialindex 2.1 or later, so QGIS builds against the tree's [libspatialindex](#port-libspatialindex) 2.1.0. The error stands for [libspatialindex issue 276](https://github.com/libspatialindex/libspatialindex/issues/276): an unpatched 2.1 nearest-neighbour search measures each leaf entry through the bounding-box form of `getMinimumDistance()`, never the data form that `src/core/qgsspatialindex.cpp` overrides to measure a feature's stored geometry and apply the maximum distance, so `QgsSpatialIndex::nearestNeighbor()` would rank features by their bounding boxes and test the maximum distance against the box rather than the feature. The libspatialindex port carries the fix, and the refusal may be removed only while it does.
-- `50-qstring.patch` — Casts the snapping layer's type to `int` in `QgsSnappingUtils::dump()` before it is passed to `QString::arg()`, which with the tree's Qt does not accept the enum.
 - `offline-defaults.patch` — Changes the global defaults in `resources/qgis_global_settings.ini` so that a machine with no network is not contacted at every start: the version check is off and its checkbox is hidden from the options dialog, the welcome page's news feed from `feed.qgis.org` is disabled, and the plugin manager does not check the online repository for updates at start. Plugins can still be installed from a ZIP file.
-- `sip-movable.patch` — Gives the PyQt6 bindings a second `std::unique_ptr` mapped type marked Movable, chosen by the `MOVABLE_MAPPED_TYPE` feature that `python/CMakeLists.txt` turns off only for a sip too old to parse the annotation. The tree's sip refuses to return a `NoRelease` mapped type by value unless it is Movable, and every binding module stops at code generation without it.
-- `system-meshoptimizer.patch` — Includes the system `<meshoptimizer.h>` in `src/core/mesh/qgstriangularmesh.cpp` and passes the extra arguments its `meshopt_simplifySloppy()` takes: no vertex lock, no error target and no error result.
 
 ## Notes
 
@@ -97,6 +93,6 @@ The project and layer file types QGIS defines are in upstream's RPM packaging,
 `rpm/sources/qgis-mime.xml`, and not in its CMake install; `build.sh` installs that file into the
 shared MIME database. Upstream's desktop entry is replaced by one that names
 `StartupWMClass=org.qgis.qgis`, the Wayland app_id Qt builds from the organisation domain
-`qgis.org` and the executable's name (upstream's entry names `QGIS3`, the application name). It
+`qgis.org` and the executable's name (upstream's entry names `QGIS4`, the application name). It
 claims only those five QGIS types, and drops the image, raster and vector formats upstream's entry
 also claims, among them TIFF, JPEG, JPEG 2000, shapefiles, KML and GeoPackage.

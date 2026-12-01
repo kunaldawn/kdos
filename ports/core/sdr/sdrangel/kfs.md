@@ -24,7 +24,7 @@ server driven over its REST API.
   [ffmpeg](#port-ffmpeg) (DATV receive), Opus, FLAC, zlib, [hidapi](#port-hidapi) (FUNcube),
   [cm256cc](#port-cm256cc) (the remote input, output, sink and source), [dsdcc](#port-dsdcc) and
   [mbelib](#port-mbelib) (DSD), [serialdv](#port-serialdv) (AMBE), [libdab](#port-libdab) and
-  [faad2](#port-faad2) (DAB), [sgp4](#port-sgp4) (satellite tracker), [aptdec](#port-aptdec)
+  [faad2](#port-faad2) (DAB), [fdk-aac](#port-fdk-aac) (DRM audio, AAC and xHE-AAC), [sgp4](#port-sgp4) (satellite tracker), [aptdec](#port-aptdec)
   (APT), [cspice](#port-cspice) (star tracker), [ggmorse](#port-ggmorse) (Morse decoder),
   [libinmarsatc](#port-libinmarsatc) (Inmarsat-C), [rnnoise](#port-rnnoise) (denoiser),
   [libsigmf](#port-libsigmf) (SigMF file input and sink) and [opencv](#port-opencv) (ATV and DATV
@@ -35,6 +35,10 @@ server driven over its REST API.
   profiler, and no self-contained distribution bundle; all upstream's defaults.
 - `-DBUILD_GUI=ON`, `-DBUILD_SERVER=ON`, `-DBUILD_BENCH=OFF` — Build `sdrangel` and
   `sdrangelsrv`, but not the benchmark program.
+- `-DBUILD_MCP_BRIDGE=OFF`, `-DBUILD_MCP_BUNDLE=OFF` — No `sdrangel-mcp-bridge` and no Claude
+  Desktop extension bundle. Both are on upstream, and the bundle installs a `.mcpb` archive and a
+  `tools.json` into `/usr/bin`. The MCP server feature plugin itself is built; a client reaches it
+  over its own HTTP endpoint.
 - `-DRX_SAMPLE_24BIT=ON` — 24-bit internal receive DSP, upstream's default. The Perseus input is
   built only with it.
 - `-DVKFFT_BACKEND=1` — The CUDA backend for vkFFT, upstream's default, rather than Vulkan.
@@ -60,13 +64,9 @@ server driven over its REST API.
   `Qt6WebEngineWidgets`: do not use Qt WebEngine, although
   [qt6-qtwebengine](#port-qt6-qtwebengine) is a port. It serves only the sky map and the 3D view
   of the map feature; the map keeps its 2D view without it.
-- `-DCCACHE=OFF` — Presets the variable upstream's `find_program(CCACHE ...)` would fill, so the
-  build does not set ccache as its compiler launcher itself. The tree's ccache arrives through
+- `-DENABLE_CCACHE=OFF` — The build does not look for ccache and set it as its compiler launcher
+  itself, which upstream does by default. The tree's ccache arrives through
   `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` in the build environment.
-
-## Patches
-
-- `sgp4-range-rate.patch` — the satellite tracker reads the topocentric range rate as `topo.range_rate`; the [sgp4](#port-sgp4) library the tree carries names that member `rangeRate`, and the patch reads it under that name.
 
 ## Notes
 
@@ -83,5 +83,4 @@ features, and the ATV modulator), so losing the library behind one of those fail
 instead of dropping its plugin in silence.
 
 Upstream's desktop entry has no `StartupWMClass`. With no organisation domain set, Qt's Wayland
-app id is the executable's name, `sdrangel`, which the entry `build.sh` writes names. The SVG
-icon is also rasterised to PNGs from 48 to 512 pixels.
+app id is the executable's name, `sdrangel`, which the entry `build.sh` writes names.

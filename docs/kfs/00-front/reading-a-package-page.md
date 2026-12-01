@@ -60,7 +60,7 @@ and nothing else: it is not part of the recipe's hash, so it never makes the por
 
 ## The header
 
-[zlib](#port-zlib) has a full page. Its heading is the port's name and version, `zlib-1.3.2`, with
+[zlib](#port-zlib) has a full page. Its heading is the port's name and version, `zlib-1.4`, with
 its number in front, and under the heading comes the one-line `description =` from the recipe.
 
 When the snapshot of the built tree was taken from a different version or release of the port from

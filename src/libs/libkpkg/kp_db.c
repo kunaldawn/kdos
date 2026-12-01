@@ -26,8 +26,8 @@
  * against an empty database", and it works precisely because
  * `/dev/null/<name>` cannot be a regular file. Checking that the directory
  * exists first would answer "yes, it is a character device" and quietly break
- * the build system's phase resolution and testing/mini_build.py, which both
- * run kpkgdepends with PKGDB_DIR=/dev/null.
+ * the build system's phase resolution, which runs kpkgdepends with
+ * PKGDB_DIR=/dev/null.
  *
  * A stat, never a read: the manifest is the whole `tar -tf` listing and runs
  * to megabytes, the solver asks this once per dependency edge, and the answer

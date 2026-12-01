@@ -70,3 +70,10 @@ which document Windows-target tools this build does not install.
 (`libbfd-<version>.so`, where `<version>` is `2.47.20260726` for this tarball), so a program linked
 against either must be rebuilt whenever binutils changes version. `libctf` and `libsframe` have
 ordinary numbered sonames.
+
+The 12 advisories repology matches against 2.47 (CVE-2026-90801 to CVE-2026-90804,
+CVE-2026-90828 to CVE-2026-90831 and CVE-2026-91779 to CVE-2026-91782) are crashes and
+overflows in `ld` and the BFD library on crafted object files, found by fuzzing. No release
+carries their fixes yet, and none is carried here: a patch would change the toolchain's recipe
+hash and with it every package's build configuration, which stays fixed for the release. `ld`
+reads the objects of the build it links, so the input that triggers them is not untrusted.

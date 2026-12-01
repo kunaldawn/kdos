@@ -10,11 +10,11 @@
 
 
 name        = librewolf
-version     = 158.0.1
+version     = 161.0.1
 release     = 1
 _ver        = ${version%.*}-${version##*.}
 source      = $name-$version.tar.gz::https://librewolf.dev/api/packages/librewolf/generic/librewolf-source/$_ver/librewolf-$_ver.source.tar.gz
-sha256      = ea2424fb4c02916c0c531210f1dd8b460e85074f2d8ca0529d49553d36dd13c0  librewolf-158.0.1.tar.gz
+sha256      = 81646ff5d0fda58239270ede958bd6655f502b2e3891cc7e9ce95c33629640d3  librewolf-161.0.1.tar.gz
 description = LibreWolf, the privacy-hardened Firefox fork, on GTK 3 with Wayland and X11
 homepage    = https://librewolf.net/
 license     = MPL-2.0

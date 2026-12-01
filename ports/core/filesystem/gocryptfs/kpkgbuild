@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = gocryptfs
-version     = 2.6.1
+version     = 2.7.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/rfjakob/gocryptfs/archive/refs/tags/v$version.tar.gz
-sha256      = 8b293c77703e9a45b629a47ce16aad701a9f2f53af5a8fb6200abe274f08051c  gocryptfs-2.6.1.tar.gz
-sha256      = b2daff09bb55aef307a29496f79d6a77bcb149b908a7e733465c498d61c069b4  gocryptfs-vendor-2.6.1.tar.xz
+sha256      = 71cf484a4c1a26c2d1286bdd39ba19bbbd558b4c6c08574bb3177c8817a1f517  gocryptfs-2.7.0.tar.gz
+sha256      = 3abb6785190f0d7d3f4e0248d25d9d27ced746d4583bab14bd6ad1dc9a5d67fc  gocryptfs-vendor-2.7.0.tar.xz
 description = An encrypted directory that syncs as ordinary files
 homepage    = https://nuetzlich.net/gocryptfs/
 license     = MIT

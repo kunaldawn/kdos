@@ -30,4 +30,4 @@ list names; that chapter's opening says why each one is kept.
 <!-- book-nav -->
 ---
 
-*Part XVII. Appendices.* Previous: [447. Recovering an unbootable system](../16-wiki/recovering-an-unbootable-system.md) · [Contents](../README.md) · Next: [448. Canonical build shapes](build-shapes.md)
+*Part XVII. Appendices.* Previous: [448. Recovering an unbootable system](../16-wiki/recovering-an-unbootable-system.md) · [Contents](../README.md) · Next: [449. Canonical build shapes](build-shapes.md)

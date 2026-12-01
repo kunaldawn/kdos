@@ -44,15 +44,8 @@ client the desktop entry's "Rescan all folders" action runs.
   upstream's words. On by default upstream on Linux.
 - `-D NO_DOXYGEN=ON` — and `-D NO_SPHINX=ON`: no API documentation with Doxygen or Sphinx.
 
-## Patches
-
-`plasmoid-no-quick-gui.patch` guards the one use of the Qt Quick interface in the Plasmoid's
-`showIgnorePatterns()` with the same `SYNCTHINGWIDGETS_GUI_QTQUICK_MODE_DESKTOP` check as every
-other use in the applet, so the Plasmoid compiles with `-D QUICK_GUI=OFF` and opens the Widgets
-ignore-patterns dialog. It is to be offered upstream.
-
 ## Notes
 
-Upstream installs the logo as SVG only. The recipe rasterises it to 48, 64 and 128 pixel PNGs and
-installs the 256-pixel PNG the source carries under `tray/resources/icons`. Upstream's desktop entry has no `StartupWMClass`; the recipe writes its
+Upstream installs the logo as SVG only; the recipe adds the 256-pixel PNG the source carries under
+`tray/resources/icons`. Upstream's desktop entry has no `StartupWMClass`; the recipe writes its
 own, naming the window's app id, `syncthingtray`, the program's name.

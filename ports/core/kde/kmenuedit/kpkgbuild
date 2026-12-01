@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kmenuedit
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 56ee8da65ea1ee384930c518fca29a516bcecca84e224ad3d606d42bb37de398  kmenuedit-6.8.2.tar.xz
+sha256      = 08a401cec5b0d0c8d918ff72b9e8f0af8f0fc1c72e71f095947f94c6bc2fc333  kmenuedit-6.8.3.tar.xz
 description = KDE menu editor — edits the application launcher's menu entries, categories and shortcuts
 homepage    = https://invent.kde.org/plasma/kmenuedit
 license     = GPL-2.0-or-later AND CC0-1.0 AND GPL-2.0-only

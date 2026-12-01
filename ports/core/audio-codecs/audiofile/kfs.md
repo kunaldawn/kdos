@@ -36,3 +36,8 @@ compile with GCC 6 and later. In KDOS, [libspectrum](#port-libspectrum) and [kwa
   regenerating up front, `make` would call the automake version the tarball was made with.
 - The manual pages ship prebuilt in the tarball and are installed as they are, so the
   documentation tools are not dependencies.
+- **Every advisory repology matches against 0.3.6 is fixed by the series,** which is Debian's
+  0.3.6-6 and fixes what Debian's tracker lists as fixed there: CVE-2017-6827 to CVE-2017-6839
+  and CVE-2020-18781 by `04` to `10`, CVE-2018-13440 by `11`, CVE-2018-17095 by `12`,
+  CVE-2022-24599 by `0013` and CVE-2019-13147 by `0014` and `0015`. Upstream has made no release
+  since 0.3.6, so repology sees only the version.

@@ -1,12 +1,16 @@
-Leave out the export plugins whose only function is uploading to an online
-service. They fail on a machine with no network and cannot be switched off
-by a build option. Export to a local folder and through KIO stay.
+Subject: [PATCH] Leave out the export plugins that only upload to an online service
+
+Drop the export plugins whose only function is uploading to an online service
+(Box, Dropbox, Flickr, Google, Imgur, ImageShack, Immich, iNaturalist,
+MediaWiki, OneDrive, Pinterest, Piwigo, SmugMug, Twitter) from
+`webservices/CMakeLists.txt`. No build option switches them off. Export to a
+local folder and through KIO stay.
 
 --- a/core/dplugins/generic/webservices/CMakeLists.txt
 +++ b/core/dplugins/generic/webservices/CMakeLists.txt
-@@ -9,18 +9,7 @@
- include_directories($<TARGET_PROPERTY:Qt${QT_VERSION_MAJOR}::WebEngineWidgets,INTERFACE_INCLUDE_DIRECTORIES>)
- set(QWEB_BACKEND Qt${QT_VERSION_MAJOR}::WebEngineWidgets)
+@@ -9,27 +9,8 @@
+ include_directories($<TARGET_PROPERTY:Qt6::WebEngineWidgets,INTERFACE_INCLUDE_DIRECTORIES>)
+ set(QWEB_BACKEND Qt6::WebEngineWidgets)
  
 -add_subdirectory(box)
 -add_subdirectory(dropbox)
@@ -15,20 +19,20 @@ by a build option. Export to a local folder and through KIO stay.
 -add_subdirectory(google)
 -add_subdirectory(imgur)
 -add_subdirectory(imageshack)
+ 
+-if(KF6KIO_FOUND AND KF6Wallet_FOUND)
+-
+-    add_subdirectory(immich)
+-
+-endif()
+-
 -add_subdirectory(inaturalist)
 -add_subdirectory(mediawiki)
 -add_subdirectory(onedrive)
 -add_subdirectory(pinterest)
 -add_subdirectory(piwigo)
- 
- if(NOT Qt6_FOUND AND Qt5XmlPatterns_FOUND)
- 
-@@ -28,8 +17,6 @@
- 
- endif()
- 
 -add_subdirectory(smugmug)
 -add_subdirectory(twitter)
  
- if(KF${QT_VERSION_MAJOR}KIO_FOUND)
+ if(KF6KIO_FOUND)
  

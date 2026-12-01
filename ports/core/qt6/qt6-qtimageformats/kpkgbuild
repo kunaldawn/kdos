@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtimageformats
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtimageformats
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 0943132b5db8de6b6a7f1d162682173e8763c7ed94e80fd39113292845f67762  qt6-qtimageformats-6.12.0.tar.xz
+sha256      = 20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608  qt6-qtimageformats-6.12.1.tar.xz
 description = Qt 6 image format plugins — TIFF, WebP, ICNS, TGA and WBMP
 homepage    = https://www.qt.io/
 license     = LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only

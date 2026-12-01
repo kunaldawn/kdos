@@ -33,5 +33,5 @@ Every KPim library it finds, [akonadi](#port-akonadi), [akonadi-mime](#port-akon
 [akonadi-contacts](#port-akonadi-contacts), [libkdepim](#port-libkdepim),
 [mailimporter](#port-mailimporter), [kmailtransport](#port-kmailtransport),
 [messagelib](#port-messagelib), [pimcommon](#port-pimcommon) and
-[kidentitymanagement](#port-kidentitymanagement), must be at least PIM 6.8.2, the version of Gear
-26.08.2, so the PIM ports move together.
+[kidentitymanagement](#port-kidentitymanagement), must be at least PIM 6.8.3, the version of Gear
+26.08.3, so the PIM ports move together.

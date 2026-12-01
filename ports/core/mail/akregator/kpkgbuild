@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = akregator
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d819df8e453e45167ed90c3bf99073017f325f792832b97ce9df5445f844deed  akregator-26.08.2.tar.xz
+sha256      = 44fa1959e3dc8e72cf02d88249c6d4ee1a6ae6305e9921ea19237003c29cbdcd  akregator-26.08.3.tar.xz
 description = KDE feed reader — RSS and Atom feeds with a built-in article viewer
 homepage    = https://apps.kde.org/akregator/
 license     = GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND MIT

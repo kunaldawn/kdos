@@ -10,11 +10,12 @@
 
 
 name        = qt6-qtwebengine
-version     = 6.11.2
+version     = 6.11.3
 release     = 3
+series      = 6.11
 _module     = qtwebengine
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 6101c1aa00ff933d1b65ee5d167f76e8d71b9ac5b378b0111277723ebda7c163  qt6-qtwebengine-6.11.2.tar.xz
+sha256      = 4f4701b4976d90571e67557f2c12cbfee8c64ecc8295430236921cae2f9f43ca  qt6-qtwebengine-6.11.3.tar.xz
 description = Qt 6 WebEngine and Qt PDF — the Chromium web engine as Qt widgets and Qt Quick types
 homepage    = https://www.qt.io/
 license     = (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND BSD-3-Clause

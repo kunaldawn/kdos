@@ -68,6 +68,12 @@ which is how upstream's release tarballs are installed too.
   `depends`.
 
 ## Notes
+The port follows GHC's 9.12 line (`series = 9.12`). [cabal-install](#port-cabal-install) builds
+itself from a bootstrap plan its source carries for one exact GHC release, and a GHC with no plan
+in the cabal-install release the tree pins leaves cabal-install, and with it every Haskell port
+after it, unbuildable. The series moves when a cabal-install release carries a plan for a newer
+line.
+
 `rmdir`, not `rm -r`, removes `/usr/share/doc/ghc-<version>`, the directory the binary
 distribution creates for the documentation that is not built. It fails, and fails the build, if
 anything was installed into it, so a change that brings documentation back shows up here.

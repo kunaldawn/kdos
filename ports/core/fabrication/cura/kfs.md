@@ -60,3 +60,7 @@ which Uranium derives its install prefix.
 
 The desktop entry claims no MIME types: [prusaslicer](#port-prusaslicer)'s entry claims the model
 types.
+
+The recipe stays on the 5 series with its `series` key: Cura's repository also carries tags from
+2015, `15.02.1` and `15.04.6`, which sort above every 5.x release. 5.14.0 needs
+[curaengine](#port-curaengine) 5.14.0 and [uranium](#port-uranium) 5.14.0 with it.

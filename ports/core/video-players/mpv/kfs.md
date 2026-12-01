@@ -73,12 +73,17 @@ build and turns a missing library into a failed configure.
   `-Dlibavdevice=enabled` — Character-set conversion, zlib-compressed Matroska tracks, ICC
   colour management, playing files from inside archives (`archive://`), and FFmpeg's capture
   devices as inputs.
-- `-Dlibbluray=enabled`, `-Ddvdnav=enabled`, `-Dcdda=enabled` — `bd://`, `dvd://` and `cdda://`
-  input, through [libbluray](#port-libbluray), [libdvdnav](#port-libdvdnav) and
-  [libcdio-paranoia](#port-libcdio-paranoia). mpv builds `dvdnav`, `cdda` and `dvbin`, like
+- `-Dlibbluray=enabled`, `-Ddvdnav=enabled`, `-Ddvda=enabled`, `-Dcdda=enabled` — `bd://`,
+  `dvd://`, DVD-Audio (`dvda://`) and `cdda://` input, through [libbluray](#port-libbluray),
+  [libdvdnav](#port-libdvdnav), [libdvdread](#port-libdvdread) and
+  [libcdio-paranoia](#port-libcdio-paranoia). mpv builds `dvdnav`, `dvda`, `cdda` and `dvbin`, like
   `jack` and `x11`, only as a GPL build, which this is: `-Dgpl` keeps its default of `true`.
 - `-Ddvbin=enabled` — `dvb://` television input, which needs only the kernel's DVB headers.
 - `-Dvapoursynth=disabled` — The VapourSynth filter, which is not a port.
+- `-Dsubrandr=disabled` — The subrandr renderer for SRV3 and WebVTT subtitles, which is not a
+  port. WebVTT subtitles are still converted by FFmpeg and drawn by libass.
+- `-Dlibcurl=disabled` — No libcurl stream backend; `http://` and `https://` input stays with
+  FFmpeg's own protocols.
 - `-Dmanpage-build=enabled` — Build `mpv.1` with rst2man from
   [python3-docutils](#port-python3-docutils).
 

@@ -22,7 +22,6 @@ meson setup build \
 	-Dnvmf-autoconnect=disabled \
 	-Dpython=disabled \
 	-Ddocs=man \
-	-Ddocs-build=false \
 	-Dtests=false \
 	-Dexamples=false
 meson compile -C build

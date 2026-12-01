@@ -10,7 +10,6 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/no-execinfo.h.patch"
-patch -p1 -i "$PORT_SRC/no-malloc_trim.patch"
 
 cmake -S . -B build -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -39,10 +38,7 @@ cmake -S . -B build -G Ninja \
 	-DCMAKE_REQUIRE_FIND_PACKAGE_Clang=ON \
 	-DCMAKE_REQUIRE_FIND_PACKAGE_LibArchive=ON \
 	-DCMAKE_REQUIRE_FIND_PACKAGE_yaml-cpp=ON \
-	-DCMAKE_REQUIRE_FIND_PACKAGE_elfutils=ON \
-	-DCMAKE_REQUIRE_FIND_PACKAGE_Zstd=ON \
-	-DCMAKE_DISABLE_FIND_PACKAGE_LibRustcDemangle=ON \
-	-DCMAKE_DISABLE_FIND_PACKAGE_LibDDemangle=ON
+	-DCMAKE_REQUIRE_FIND_PACKAGE_elfutils=ON
 cmake --build build
 DESTDIR=$PKG cmake --install build
 test -x "$PKG/usr/bin/qtcreator"

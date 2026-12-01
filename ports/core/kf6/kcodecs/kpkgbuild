@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcodecs
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 2d889f4afd881ae3bc532753c7a2758f45842d4ca828a171d52c8f396128d081  kcodecs-6.31.0.tar.xz
+sha256      = 2fc1ab6900df8488fe69811fde58ab37c7c6fdf6c1f1b32a01c20f3b3d9f6d9c  kcodecs-6.32.0.tar.xz
 description = KDE Frameworks: string encodings and charset detection
 homepage    = https://api.kde.org/frameworks/kcodecs/html/
 license     = MIT AND LGPL-2.0-or-later AND LGPL-2.0-only AND (MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later)

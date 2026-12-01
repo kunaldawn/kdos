@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = miller
-version     = 6.21.0
+version     = 6.23.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/johnkerl/miller/archive/refs/tags/v$version.tar.gz
-sha256      = f92366ed67ffdbc75e8daf99a5087bcaa786c50f7c0eec08a8846e14fe7b2e5d  miller-6.21.0.tar.gz
-sha256      = 08b4d831038f90ff331aea734d634bc87658a3db1c9940e62b534dc44ed82163  miller-vendor-6.21.0.tar.xz
+sha256      = 7e568d4193b4b824f66b5fc5721d353f6177f65e426829ae6a03959108b0efdc  miller-6.23.1.tar.gz
+sha256      = dff73707e0e99706119b6e687e173a9f2d80aa5d30d1f6db0777b570419a7b54  miller-vendor-6.23.1.tar.xz
 description = awk for CSV, TSV and JSON — named fields instead of column numbers
 homepage    = https://miller.readthedocs.io/
 license     = BSD-2-Clause

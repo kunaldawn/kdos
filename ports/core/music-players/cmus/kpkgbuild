@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = cmus
-version     = 2.12.0
+version     = 2.13.0
 release     = 1
 source      = https://github.com/cmus/cmus/archive/refs/tags/v$version.tar.gz
-sha256      = 44b96cd5f84b0d84c33097c48454232d5e6a19cd33b9b6503ba9c13b6686bfc7  cmus-2.12.0.tar.gz
+sha256      = 7be478c476f0a9915cdefbf6aade825a40cd202a8ca6b5149399025d3c7fc09b  cmus-2.13.0.tar.gz
 description = Console music player with a library view
 homepage    = https://cmus.github.io/
 license     = GPL-2.0-or-later

@@ -9,18 +9,18 @@
 # ---------------------------------
 
 name        = avogadrolibs
-version     = 2.0.0
+version     = 2.1.0
 release     = 2
 source      = https://github.com/OpenChemistry/avogadrolibs/archive/refs/tags/$version.tar.gz
 source      = avogadro-molecules-$version.tar.gz::https://github.com/OpenChemistry/molecules/archive/refs/tags/$version.tar.gz
 source      = avogadro-crystals-$version.tar.gz::https://github.com/OpenChemistry/crystals/archive/refs/tags/$version.tar.gz
 source      = avogadro-fragments-$version.tar.gz::https://github.com/OpenChemistry/fragments/archive/refs/tags/$version.tar.gz
 source      = avogadro-generators-$version.tar.gz::https://github.com/OpenChemistry/avogenerators/archive/refs/tags/$version.tar.gz
-sha256      = 08adefeb8122cf018587fc12872ed470bbf92b72fb73f0af1861ab58031cadfd  avogadrolibs-2.0.0.tar.gz
-sha256      = bb7377f254932ccd4156035eabfc5b1ed9f551359b520ed86b51064a114a1d99  avogadro-molecules-2.0.0.tar.gz
-sha256      = 2747a70fab3d5f32ead0622229189fc74732aa0eadf4ea60b80f75368fb0b442  avogadro-crystals-2.0.0.tar.gz
-sha256      = e9a4ba1dd1b357bef94188dbf8fb7f60219dba7854b69be767e28a4fb1938ce9  avogadro-fragments-2.0.0.tar.gz
-sha256      = f672906bcb1201ec593d159e4a1d17a65a0b157a1fc435e2813b9d060552db17  avogadro-generators-2.0.0.tar.gz
+sha256      = feeebf815f39400c2a9bc8d0cf9466840f38c736c0aa88850b8657599b0cf216  avogadrolibs-2.1.0.tar.gz
+sha256      = 0f529091d830e731630a40111f55b003a34dafbfd2c524c6a46a2224ebe3d15c  avogadro-molecules-2.1.0.tar.gz
+sha256      = 8b74b28bbddf4b888790566c5ddd10e1cbe526652410663e4486300f7a0e6488  avogadro-crystals-2.1.0.tar.gz
+sha256      = 5147ef33a6641574e9a20741eca2295f64c721ace8b3c292a012e019ce83be42  avogadro-fragments-2.1.0.tar.gz
+sha256      = 5332ec029fdab778d0a63bb9fffcebb74777e9f0bc3477abb4d067755f156d4c  avogadro-generators-2.1.0.tar.gz
 description = Avogadro libraries — molecular data, file formats, OpenGL rendering and Qt widgets for chemistry programs
 homepage    = https://two.avogadro.cc/
 license     = BSD-3-Clause

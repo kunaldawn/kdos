@@ -32,7 +32,6 @@ cmake .. -G Ninja \
 	-DCMAKE_INSTALL_PREFIX=/usr \
 	-DENABLE_WASM=OFF \
 	-DSYSTEM_CORROSION=ON \
-	-DCMAKE_CXX_STANDARD_LIBRARIES=-lsqlite3 \
 	-DINSTALLED_CXXBRIDGE="$SRC_ROOT/cxxbridge/bin/cxxbridge"
 ninja
 DESTDIR=$PKG ninja install

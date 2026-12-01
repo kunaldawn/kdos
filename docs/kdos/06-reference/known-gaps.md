@@ -216,7 +216,7 @@ program a person starts with `pkexec` looks like stock KDE.
 ### Qt 5 programs look like Qt 5, not like Breeze
 
 KDE's platform theme and the Breeze widget style exist for Qt 6 only. A Qt 5 program (VLC,
-KeePassXC, LMMS, Mumble and the rest) loads qt5ct under the same platform theme name, `kde`, and
+LMMS, Mumble and the rest) loads qt5ct under the same platform theme name, `kde`, and
 draws in the Fusion style with the accent's palette, the KDOS icons and the desktop's fonts, which
 `kdos theme` keeps in step; its widgets are Fusion's shapes, not Breeze's. Its Open and Save
 dialogs are KDE's: qt5ct's `standard_dialogs=xdgdesktopportal` sends them to the file-chooser
@@ -538,11 +538,11 @@ box limits what an application is offered by the *desktop*, not what it can do t
 `home = private` gives one box a home of its own. See
 [The security model](../03-architecture/security-model.md#what-is-not-protected).
 
-### Twelve applications run on Qt 5, which has no 2026 security fixes
+### Eleven applications run on Qt 5, which has no 2026 security fixes
 
 Qt 5.15.19 is the last Qt 5 the tree can build, and no public patch for a 2026 Qt 5 vulnerability
-exists. Candle, GNU Radio, KeePassXC, LibreCAD, LMMS, Mumble, QSSTV, Quassel, SMPlayer, DB Browser
-for SQLite, VLC and WSJT-X still link it, because no release of any of them builds with Qt 6: each
+exists. Candle, GNU Radio, LibreCAD, LMMS, Mumble, QSSTV, Quassel, SMPlayer, DB Browser for
+SQLite, VLC and WSJT-X still link it, because no release of any of them builds with Qt 6: each
 moves when one does. The reason for each is in
 [the ports catalogue](ports-catalogue.md#qt5). Their TLS goes through QtNetwork, and Mumble's
 certificates and Quassel's channel encryption through their own OpenSSL calls, to the OpenSSL 3.5
@@ -964,8 +964,9 @@ as `/dev/mapper/kdos-root_b`. An encrypted, thin or cached root has not been boo
 a volume group spread over more than one disk. The initramfs carries `thin_check`, `cache_check` and
 the thin, cache and snapshot targets for them. The installer lays out only one shape, a volume group
 of one physical volume on the target disk, with `root_a`, `root_b`, swap and `home` on a disk large
-enough for two slots and `root_a` alone on a smaller one; that layout has not been booted from the
-installer, and its encrypted form not at all; see
+enough for two slots and `root_a` alone on a smaller one. An erase install of the two-slot layout,
+with no swap volume, has booted slot A and then slot B in a virtual machine with UEFI firmware; it has not been booted
+on physical hardware, and its encrypted form not at all; see
 [Activating volume groups](../03-architecture/boot-and-init.md#activating-volume-groups).
 
 ### `lsblk` shows a filesystem's type, label and UUID to root only
@@ -1009,7 +1010,7 @@ NEON stands in, builds all four against the `cm256cc` port.
 
 ### Packet radio has no kernel network interface
 
-Linux 7.2 carries no AX.25, NET/ROM or ROSE stack and none of the hamradio device drivers, so there
+Linux 7.3 carries no AX.25, NET/ROM or ROSE stack and none of the hamradio device drivers, so there
 is no `ax0` interface, no `kissattach` and no connected-mode AX.25 socket. Packet radio runs in
 userspace instead: `direwolf` is the modem, Pat reaches it through its AGW port with the
 `ax25+agwpe` transport, and Xastir through a KISS serial or network interface. A program that needs
@@ -1066,14 +1067,15 @@ on while the other is attached.
 
 ### A virtio-gpu machine is offered no suspend
 
-The kernel's virtio-gpu driver (Linux 7.2.11) has no freeze or restore hook. On a system suspend
+A virtio-gpu driver with no freeze or restore hook does not survive a system suspend. On a suspend
 `virtio_pci` resets the device, and nothing recreates its queues, so after a resume the host never
 sees another command. The screen stays on QEMU's *Display output is not active* frame. KWin's next
 commit waits for ever on a fence. The next blocking console mode set, from a switch to a text
 console or a session ending, then stalls in `drm_atomic_helper_swap_state` holding the console
 lock, and init's reboot and power-off wait on that lock until the machine is reset. This was
-measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks. So
-`40_elogind.sh` writes `AllowSuspend=no` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`
+measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks. Linux
+7.3.7's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`), and no
+resume has been measured on it, so the refusal below stays until one is. `40_elogind.sh` writes `AllowSuspend=no` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`
 whenever a virtio-gpu device is bound, and such a machine has no Sleep in Plasma, at the login
 screen or in PowerDevil's idle and lid actions. Every rig display is virtio-gpu, so
 `testing/flows/05-suspend-resume.sh` asserts that refusal, and the resume path (the flow probe's
@@ -1110,6 +1112,17 @@ available, rather than waiting for the tenth it uses otherwise. Whether a 1 GB o
 that way has not been measured.
 
 ## Boot and updates
+
+### An encrypted root has not been booted from an install
+
+The installer offers `Encrypt the root filesystem (LUKS2)` on the erase plan, and no encrypted
+install, plain or on the two-slot volume group, has been booted end to end with its passphrase
+typed, on UEFI or BIOS firmware, in a virtual machine or on hardware. What is measured is on the
+build host: the initramfs unlock path runs against stub tools with no encrypted volume, and
+rolling from slot B back to A is asserted to hand back A's container. A machine ticked for
+encryption may therefore fail to unlock its root at the first boot, so keep the live medium at hand
+to reinstall from; see
+[Encrypting the root](../02-user-guide/installation.md#encrypting-the-root).
 
 ### A disk-encryption key is typed, not sealed in the TPM
 
@@ -1177,10 +1190,11 @@ same until it ends.
 release, and the binhost index and slot image manifest through that index (see
 [Publishing a release](../03-architecture/packaging.md#publishing-a-release)). Against the
 published v0.2 release these have run over the internet: the tree's fetch and its signature check,
-the slot image's manifest, the binhost index with the binhost named, and prebuilt installs from it.
-An image update has been applied on an installed A/B machine from a signed local stick image and
-not from a release, so `kdos update apply` has not written a slot from a published release, and
-how long that takes and how much space it needs are not measured. An image built without a release
+the binhost index with the binhost named, and prebuilt installs from it. v0.2's index names no slot
+image, so no published image exists to fetch. An image update has been applied on an installed A/B
+virtual machine from a signed local stick image and not from a release, so `kdos update apply` has
+not written a slot from a published release, and how long that takes and how much space it needs
+are not measured. An image built without a release
 key has an empty `/etc/kdos/keys/tree`, and on it `fetch` stops before the network and reports
 `no-key`; with no key in `/etc/kdos/keys` the binhost and image lanes stop the same way.
 
@@ -1650,16 +1664,12 @@ than the program does. Each of these builds in `43_toolkits`, after GTK and Qt, 
 `kdos-tools` builds in `42_graphics` because `kbd` depends on `libxkbcommon`, which the graphics
 stack provides. A build that stops before those phases has none of them.
 
-### The installer's recipe hash leaves out its backend and the catalogue reader
+### The bootstrap installer is compiled once per tree
 
 The `kinstall` on the image and on the binhost is the `kdos-installer` package, which `41_system`
-builds from `src/system/kdos-installer`, `src/system/kinstall-core` and
-`src/system/kdos-appbox/catalogue.c`. Its recipe hash covers its own directory and `src/libs` but
-neither `kinstall-core` nor `catalogue.c`, so a build counts an edit to either alone as nothing to
-do; name the port, `--rebuild kdos-installer`, for it to be compiled again.
-
-`10_bootstrap`'s `130_kinstall.sh` compiles the same program for the trees before `41_system`, and
-the package adopts the file it installs. That step is skipped whenever
+builds and rebuilds whenever its recipe hash moves, an edit to `kinstall-core` or `catalogue.c`
+included. `10_bootstrap`'s `130_kinstall.sh` compiles the same program for the trees before
+`41_system`, and the package adopts the file it installs. That step is skipped whenever
 `build/mark/bootstrap/kinstall` exists, whatever changed, so those early trees keep the installer
 they were built with until the mark is removed or `--steps 10_bootstrap:130_kinstall.sh` names the
 step, which sets `KDOS_REPLAY=1` for it.

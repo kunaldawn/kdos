@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kgraphviewer
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2841af8c2228f933febd0c3ae89923690923b29b7b9a0e0fb2ebeec74d153177  kgraphviewer-26.08.2.tar.xz
+sha256      = 04fea783ee146267dfeb14c44d125e98b30241ff776494255dc026b2344164e8  kgraphviewer-26.08.3.tar.xz
 description = Graphviz viewer — DOT graphs laid out and drawn, with zoom, a bird's-eye view and printing
 homepage    = https://apps.kde.org/kgraphviewer/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later

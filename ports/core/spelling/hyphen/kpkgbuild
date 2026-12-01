@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = hyphen
-version     = 2.8.9
+version     = 2.8.10
 release     = 1
 source      = https://github.com/hunspell/hyphen/releases/download/v$version/hyphen-$version.tar.gz
-sha256      = 783743daf477de8c4d16e3c74b4d2827377017718d8e17e2d9440210246f6abe  hyphen-2.8.9.tar.gz
+sha256      = a51c876e588108695e88450310d9b3ea9d94d30bcd455c9a2bad2ffed09c1160  hyphen-2.8.10.tar.gz
 description = Hyphenation library for TeX-style pattern files
 homepage    = https://github.com/hunspell/hyphen
 license     = GPL-2.0-or-later OR LGPL-2.1-or-later OR MPL-1.1

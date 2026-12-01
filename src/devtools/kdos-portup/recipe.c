@@ -87,11 +87,13 @@ int pu_is_version_line(const char *line)
  * atomic, so the recipe is always either the old bytes or the new bytes and
  * never a prefix of either.
  *
+ * The holds file a --revert appends to is written the same way.
+ *
  * This is deliberately local to kdos-portup rather than a change to
  * kb_write_all: libkbase is shared with kinstall, which ships on the
  * install media, and this is not the moment to change its semantics for
  * every consumer. */
-static int write_file_atomic(const char *path, const char *data, size_t len)
+int pu_write_atomic(const char *path, const char *data, size_t len)
 {
 	char tmp[650];
 	int n = snprintf(tmp, sizeof(tmp), "%s.XXXXXX", path);
@@ -290,7 +292,7 @@ int pu_rewrite_version(const char *portdir, const char *newv)
 	}
 	free(text);
 
-	int rc = done ? write_file_atomic(path, out.p, out.n) : -1;
+	int rc = done ? pu_write_atomic(path, out.p, out.n) : -1;
 	kb_buf_free(&out);
 	return rc;
 }
@@ -373,7 +375,7 @@ int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 	}
 	free(text);
 
-	int rc = changed ? write_file_atomic(path, out.p, out.n) : 0;
+	int rc = changed ? pu_write_atomic(path, out.p, out.n) : 0;
 	kb_buf_free(&out);
 	return rc;
 }

@@ -9,9 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i $PORT_SRC/rust-llvm23-amx-tf32.patch
-patch -p1 -i $PORT_SRC/rust-llvm23-assign-guid.patch
-
 mkdir -p build/cache/$_date
 cp $PORT_SRC/rust-std-$_rust-$_triplet.tar.xz build/cache/$_date/
 cp $PORT_SRC/rustc-$_rust-$_triplet.tar.xz build/cache/$_date/

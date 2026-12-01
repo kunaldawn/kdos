@@ -44,7 +44,7 @@ filesystem mounted at `EspLocation` itself, from sysfs and the udev database; a 
 FAT mount point is refused, so a machine with nothing mounted there has no ESP rather than a wrong
 one (`ports/core/boot/fwupd/esp-mount-path.patch`, first hunk):
 
-<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=1-22 pin=ee4a4116b1a2 -->
+<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=21-42 -->
 
 ### The remotes
 
@@ -231,4 +231,4 @@ is enabled; its files are in `/usr/share/fwupd/remotes.d/kdos-snapshot/`, which 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 429.* Previous: [428. Laptops](laptops.md) · [Contents](../README.md) · Next: [430. kpkg](kpkg.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Laptops](laptops.md) · [Contents](../README.md) · Next: [431. kpkg](kpkg.md)

@@ -11,6 +11,7 @@
 
 patch -p1 -i $PORT_SRC/openssl4-asn1-string-length.patch
 patch -p1 -i $PORT_SRC/eventlog-mailer-gid.patch
+patch -p1 -i $PORT_SRC/ignore-user-tz.patch
 
 ./configure \
     --prefix=/usr \

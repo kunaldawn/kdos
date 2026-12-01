@@ -37,9 +37,6 @@ mode), its own Opus with the FARGAN vocoder, and RNNoise for noise suppression.
 
 ## Patches
 
-- `backend-local-sources.patch` — In freedv-backend, turn the RADE and RNNoise ExternalProjects from `GIT_REPOSITORY … GIT_TAG main` into `URL ${RADE_C_URL}` and `URL ${RNNOISE_URL}`, make RADE's Opus location the variable `OPUS_URL`, each keeping upstream's address as the default when it is unset, and configure RNNoise with `autoreconf -isf` instead of `autogen.sh`, which downloads its model weights.
-- `backend-musl.patch` — In freedv-backend, wait on semaphores with `sem_timedwait` against `CLOCK_REALTIME` instead of glibc's `sem_clockwait` on `CLOCK_MONOTONIC`; take error text from `strerror` in the real-time helper; and use the POSIX `strerror_r`, which returns an int, whenever the C library is not glibc.
-- `musl.patch` — The same changes in FreeDV's own PulseAudio device and engine, and an explicit `#include <signal.h>` in `PulseAudioDevice.h`, which glibc's headers pull in by way of others and musl's do not.
 - `rade-opus-no-model-download.patch` — In RADE, configure its Opus with `autoreconf -isf` instead of `autogen.sh`, which downloads the model weights from media.xiph.org.
 
 ## Notes

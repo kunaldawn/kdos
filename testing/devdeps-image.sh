@@ -48,11 +48,12 @@ welcome=$(find ports/core -mindepth 2 -maxdepth 2 -type d -name plasma-welcome |
 [ -n "$welcome" ] || { echo "devdeps-image: the tree has no plasma-welcome recipe" >&2; exit 1; }
 args+=(--build-context "welcome=$welcome")
 
-docker build "${args[@]}" -f testing/Dockerfile.devdeps -t kdos-devdeps:latest testing/
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+"$ENGINE" build "${args[@]}" -f testing/Dockerfile.devdeps -t kdos-devdeps:latest testing/
 
 case "${1:-}" in
     "")         set -- bash testing/selftest.sh ;;
     plasmatest) shift; set -- bash testing/plasmatest.sh "$@" ;;
     --)         shift ;;
 esac
-exec docker run --rm -v "$PWD":/kdos -w /kdos kdos-devdeps:latest "$@"
+exec "$ENGINE" run --rm --pull=never -v "$PWD":/kdos -w /kdos kdos-devdeps:latest "$@"

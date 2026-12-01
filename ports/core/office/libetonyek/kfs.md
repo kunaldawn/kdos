@@ -22,12 +22,6 @@ filter is its consumer, writing ODF through [libodfgen](#port-libodfgen)
 - `--with-tools` — The conversion tools.
 - `--without-docs` — No Doxygen API reference.
 
-## Patches
-
-The patch comes from Alpine's libetonyek package. mdds 3's `flat_segment_tree` has
-`valid_tree()` and no `is_tree_valid()`, which `src/lib/IWORKTable.cpp` calls, so without the
-patch that file does not compile against [mdds](#port-mdds) 3.
-
 ## Notes
 
 The headers of [boost](#port-boost) and [glm](#port-glm), and the `mdds-3.0`, `libxml-2.0`,

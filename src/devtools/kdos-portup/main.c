@@ -36,7 +36,15 @@
  * as absent, which reads as a repo that lost them.
  */
 #define MAX_PORTS  4096
-#define GROUP_MAX  64		/* generous headroom over the 17-member max */
+/*
+ * The most members one group bump carries. KDE Gear, grouped by
+ * pu_kde_family, is the largest set the tree holds at about 250 ports, and
+ * the limit sits well above it. A complete group past it stops the run
+ * before any review (compute_groups): offering only the first GROUP_MAX
+ * members would bump a set by halves, which is what grouping exists to
+ * prevent.
+ */
+#define GROUP_MAX  512
 #define CACHE_TTL  86400	/* 24h, per the design                      */
 /* The checker logic a cached verdict came from. An entry carrying any other
  * value, or none, is a miss: a verdict is only as good as the discovery and
@@ -44,6 +52,12 @@
  * answers for a day reports exactly what the change was made to stop. Raise
  * it with every change to what a port's answer can be. */
 #define CACHE_LOGIC 5
+
+/* What --revert puts a port back to by default, and where it records the
+ * hold. A port reverted after a pass that already built a bumped recipe goes
+ * back to that pass's commit instead, through --from. */
+#define REVERT_REF  "v0.2"
+#define HOLDS_FILE  "ports/holds-v0.3"
 
 /* ────────────────────────────────────────────────────────────────────────
  * CLI options
@@ -57,6 +71,11 @@ typedef struct {
 	int refresh;
 	int jobs;
 	const char *fixture;
+	int revdeps;
+	const char *root;	/* --root: the package database's root   */
+	int revert;
+	const char *reason;
+	const char *from;
 } Opts;
 
 /* Checks in flight at once. A check is almost all waiting on a remote host,
@@ -419,9 +438,16 @@ typedef struct {
  * with the SAME candidate — the design's "all-or-nothing" rule applies to
  * the OFFER, not just the accept: a partial epoch offered piecemeal is the
  * broken desktop this whole mechanism exists to prevent. Anything short of
- * that falls through to individual review, same as an ungrouped port. */
-static void compute_groups(PortEntry *pe, int n)
+ * that falls through to individual review, same as an ungrouped port.
+ *
+ * The member count of the largest complete group, so the caller can refuse
+ * one past GROUP_MAX, and its key into `big` (64 bytes) when that is past
+ * it. */
+static int compute_groups(PortEntry *pe, int n, char *big)
 {
+	int most = 0;
+	if (big)
+		big[0] = 0;
 	for (int i = 0; i < n; i++)
 		pe[i].in_complete_group = 0;
 
@@ -449,11 +475,18 @@ static void compute_groups(PortEntry *pe, int n)
 			else if (strcmp(cand0, pe[j].res.candidate))
 				complete = 0;
 		}
-		if (count >= 2 && complete)
+		if (count >= 2 && complete) {
 			for (int j = 0; j < n; j++)
 				if (pe[j].has_group && !strcmp(pe[j].group, pe[i].group))
 					pe[j].in_complete_group = 1;
+			if (count > most) {
+				most = count;
+				if (big && count > GROUP_MAX)
+					kb_strlcpy(big, pe[i].group, 64);
+			}
+		}
 	}
+	return most;
 }
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -722,8 +755,11 @@ static int accept_one(const char *repo_root, PortEntry *e, int no_fetch)
  * would silently leave the rest un-reverted too, which is strictly worse. */
 static int accept_group(const char *repo_root, PortEntry **m, int n, int no_fetch)
 {
-	if (n > GROUP_MAX)
-		n = GROUP_MAX;
+	if (n > GROUP_MAX) {
+		kb_warn("%s: %d members, more than the %d a group bump carries; nothing rewritten",
+			m[0]->group, n, GROUP_MAX);
+		return -1;
+	}
 	char old_ver[GROUP_MAX][PU_MAX_VER];
 	char cand[GROUP_MAX][PU_MAX_VER];
 
@@ -939,7 +975,9 @@ static void review(PortEntry *pe, int n, const Opts *o, const char *repo_root,
  * --json
  * ──────────────────────────────────────────────────────────────────────── */
 
-static void print_json(PortEntry *pe, int n)
+/* `rd` adds each port's installed consumers (`--revdeps`): the count, or -1
+ * when the port is not installed in that database. */
+static void print_json(PortEntry *pe, int n, const PuRevdeps *rd)
 {
 	KbBuf b = {0};
 	kb_buf_str(&b, "[\n");
@@ -964,12 +1002,93 @@ static void print_json(PortEntry *pe, int n)
 		kb_buf_printf(&b, ", \"patches\": %d", e->r.npatches);
 		kb_buf_str(&b, ", \"group\": ");
 		json_escape(&b, e->in_complete_group ? e->group : "");
+		if (rd)
+			kb_buf_printf(&b, ", \"consumers\": %d",
+				      pu_revdeps_of(rd, e->r.name, NULL));
 		kb_buf_str(&b, "}");
 		kb_buf_str(&b, i + 1 < n ? ",\n" : "\n");
 	}
 	kb_buf_str(&b, "]\n");
 	fputs(b.p ? b.p : "[]\n", stdout);
 	kb_buf_free(&b);
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+ * --revdeps
+ *
+ * Which offered bumps can ride a pass on their own: a library bump moves
+ * sonames under every installed package that links them, and those have to
+ * be rebuilt with it, so a count of 0 is a leaf. The count is of packages
+ * whose needs record links a soname the port's package provides, resolved
+ * the way `kpkg needs --resolve` resolves it (revdeps.c). A port not
+ * installed in the database is unknown, never 0, and the packages with no
+ * record are counted apart, so every 0 is read against that number.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+static void report_revdeps(const PuRevdeps *rd, const PortEntry *pe, int n)
+{
+	printf("\ninstalled consumers of each offered bump (%s)\n",
+	       pu_revdeps_db(rd));
+	int offered = 0;
+	for (int i = 0; i < n; i++) {
+		const PortEntry *e = &pe[i];
+		if (e->res.state != PU_NEWER)
+			continue;
+		offered++;
+		char bump[2 * PU_MAX_VER + 8];
+		snprintf(bump, sizeof(bump), "%s -> %s", e->r.version,
+			 e->res.candidate);
+		KbBuf so = {0};
+		int c = pu_revdeps_of(rd, e->r.name, &so);
+		if (c < 0)
+			printf("  %-24s %-24s not installed here\n", e->r.name,
+			       bump);
+		else
+			printf("  %-24s %-24s %5d%s%s\n", e->r.name, bump, c,
+			       so.n ? "  " : "", so.n ? so.p : "");
+		kb_buf_free(&so);
+	}
+	if (!offered)
+		printf("  no bump offered\n");
+	printf("  %d packages installed, %d with no needs record and in no count\n",
+	       pu_revdeps_installed(rd), pu_revdeps_unmeasured(rd));
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+ * --revert
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/* Every named port back to `ref`'s recipe, one at a time; a port refused is
+ * named and the rest still go. 0 when every one was reverted. */
+static int revert_ports(const KpConf *conf, const char *repo_root,
+			char **want, int nwant, const Opts *o)
+{
+	const char *ref = o->from ? o->from : REVERT_REF;
+	int failed = 0;
+	for (int i = 0; i < nwant; i++) {
+		char *dir = kp_port_dir(conf, want[i]);
+		if (!dir) {
+			kb_warn("%s: no such port", want[i]);
+			failed++;
+			continue;
+		}
+		char ver[PU_MAX_VER];
+		int rc = pu_revert(repo_root, dir, want[i], ref, HOLDS_FILE,
+				   o->reason, ver);
+		free(dir);
+		if (rc != 0) {
+			failed++;
+			continue;
+		}
+		printf("  reverted %s to %s, the recipe %s holds; held in %s\n",
+		       want[i], ver, ref, HOLDS_FILE);
+		if (!o->no_fetch && run_ports_fetch(repo_root, want[i]) != 0)
+			kb_warn("%s: reverted, but its source did not fetch; run ports/fetch %s",
+				want[i], want[i]);
+		printf("    next: rebuild it from this recipe with KDOS_MAKE_BINHOST=1 "
+		       "(--rebuild %s)\n", want[i]);
+	}
+	return failed ? 1 : 0;
 }
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -1300,19 +1419,19 @@ static void selftest_grouping(void)
 	kb_strlcpy(pe[2].r.name, "gst-plugins-bad", sizeof(pe[2].r.name));
 	pe[2].res.state = PU_CURRENT;	/* breaks completeness */
 
-	compute_groups(pe, 3);
+	compute_groups(pe, 3, NULL);
 	st_ok(!pe[0].in_complete_group && !pe[1].in_complete_group,
 	      "a group with one member not-yet-newer is incomplete");
 
 	pe[2].res.state = PU_NEWER;
 	kb_strlcpy(pe[2].res.candidate, "1.5.0", sizeof(pe[2].res.candidate));
-	compute_groups(pe, 3);
+	compute_groups(pe, 3, NULL);
 	st_ok(pe[0].in_complete_group && pe[1].in_complete_group &&
 	      pe[2].in_complete_group,
 	      "all-newer, same-candidate, 3 members -> complete");
 
 	kb_strlcpy(pe[2].res.candidate, "1.5.1", sizeof(pe[2].res.candidate));
-	compute_groups(pe, 3);
+	compute_groups(pe, 3, NULL);
 	st_ok(!pe[0].in_complete_group,
 	      "a mismatched candidate breaks completeness even if all are newer");
 
@@ -1323,8 +1442,142 @@ static void selftest_grouping(void)
 	solo[0].has_group = 1;
 	solo[0].res.state = PU_NEWER;
 	kb_strlcpy(solo[0].res.candidate, "8.21.0", sizeof(solo[0].res.candidate));
-	compute_groups(solo, 1);
+	compute_groups(solo, 1, NULL);
 	st_ok(!solo[0].in_complete_group, "a lone member is never offered as a group");
+
+	/* One member past GROUP_MAX is reported, never cut: the caller stops
+	 * the run on it before any review. */
+	int nbig = GROUP_MAX + 1;
+	PortEntry *big = kb_calloc((size_t)nbig, sizeof(*big));
+	for (int i = 0; i < nbig; i++) {
+		snprintf(big[i].r.name, sizeof(big[i].r.name), "m%d", i);
+		kb_strlcpy(big[i].group, "gear", sizeof(big[i].group));
+		big[i].has_group = 1;
+		big[i].res.state = PU_NEWER;
+		kb_strlcpy(big[i].res.candidate, "26.12.0",
+			   sizeof(big[i].res.candidate));
+	}
+	char key[64];
+	st_ok(compute_groups(big, nbig, key) == nbig && !strcmp(key, "gear"),
+	      "a group past GROUP_MAX is reported whole, by its key");
+	st_ok(compute_groups(big, GROUP_MAX, key) == GROUP_MAX && !key[0],
+	      "a group of exactly GROUP_MAX is not reported");
+	/* Every member shares one real recipe, so a group that were cut
+	 * instead of refused would be rewritten and accepted. */
+	char dir[] = "/tmp/portup-group.XXXXXX";
+	st_ok(mkdtemp(dir) != NULL, "created a scratch port directory");
+	char *kb = kb_path_join(dir, "kpkgbuild");
+	kb_write_all(kb, "version     = 1\n", 16);
+	PortEntry **bigp = kb_calloc((size_t)nbig, sizeof(*bigp));
+	for (int i = 0; i < nbig; i++) {
+		bigp[i] = &big[i];
+		kb_strlcpy(big[i].r.portdir, dir, sizeof(big[i].r.portdir));
+		kb_strlcpy(big[i].r.version, "1", sizeof(big[i].r.version));
+	}
+	char *after = NULL;
+	st_ok(accept_group(dir, bigp, nbig, 1) == -1 &&
+	      (after = kb_read_all(kb, NULL)) &&
+	      !strcmp(after, "version     = 1\n"),
+	      "accept_group refuses a group past GROUP_MAX and rewrites nothing");
+	free(after);
+	unlink(kb);
+	rmdir(dir);
+	free(kb);
+	free(bigp);
+	free(big);
+}
+
+/* A recipe as pu_kde_family reads it: its expanded source, its directory
+ * (whose parent is the shelf) and its `group` key. */
+static void st_family(const char *what, const char *portdir, const char *ver,
+		      const char *src, const char *group, const char *want)
+{
+	PuRecipe r;
+	memset(&r, 0, sizeof(r));
+	kb_strlcpy(r.portdir, portdir, sizeof(r.portdir));
+	kb_strlcpy(r.version, ver, sizeof(r.version));
+	kb_strlcpy(r.source, src, sizeof(r.source));
+	kb_strlcpy(r.first_source, src, sizeof(r.first_source));
+	kb_strlcpy(r.group, group, sizeof(r.group));
+	char out[64];
+	int got = pu_kde_family(&r, out, sizeof(out));
+	char key[64];
+	pu_group_key(&r, key, sizeof(key));
+	st_ok(want ? got == 1 && !strcmp(out, want) && !strcmp(key, want)
+		   : got == 0, what);
+}
+
+/* preflight.sh's kde_families, case by case: the release directory, the kf6
+ * shelf, `group = plasma` / `group = gear`, and the side releases that
+ * belong to no set. */
+static void selftest_families(void)
+{
+	st_family("a Plasma module by its release directory",
+		  "/t/ports/core/kde/kwin", "6.8.2",
+		  "https://download.kde.org/stable/plasma/6.8.2/kwin-6.8.2.tar.xz",
+		  "", "plasma");
+	st_family("group = plasma places a module from elsewhere",
+		  "/t/ports/core/kde/x", "6.8.2",
+		  "https://github.com/KDE/x/archive/v6.8.2.tar.gz", "plasma",
+		  "plasma");
+	st_family("a Framework by its release directory, keyed by its major",
+		  "/t/ports/core/kf6/kcoreaddons", "6.32.0",
+		  "https://download.kde.org/stable/frameworks/6.32/kcoreaddons-6.32.0.tar.xz",
+		  "", "kf6");
+	st_family("the kf6 shelf is the Frameworks whatever the source",
+		  "/t/ports/core/kf6/y", "6.32.0",
+		  "https://example.org/y-6.32.0.tar.xz", "", "kf6");
+	st_family("a KF5 Framework is a set of its own",
+		  "/t/ports/core/qt/sonnet-qt5", "5.116.0",
+		  "https://download.kde.org/stable/frameworks/5.116/sonnet-5.116.0.tar.xz",
+		  "", "kf5");
+	st_family("a Gear module by its release directory, over any group key",
+		  "/t/ports/core/files/dolphin", "26.08.3",
+		  "https://download.kde.org/stable/release-service/26.08.3/src/dolphin-26.08.3.tar.xz",
+		  "", "gear");
+	st_family("group = gear places a module from elsewhere",
+		  "/t/ports/core/files/z", "26.08.3",
+		  "https://invent.kde.org/z/-/archive/v26.08.3/z.tar.gz", "gear",
+		  "gear");
+	st_family("a Plasma side release is in no set",
+		  "/t/ports/core/kde/plasma-wayland-protocols", "1.20.0",
+		  "https://download.kde.org/stable/plasma-wayland-protocols/plasma-wayland-protocols-1.20.0.tar.xz",
+		  "", NULL);
+	st_family("an unstable release directory counts as its set",
+		  "/t/ports/core/kde/kwin", "6.8.90",
+		  "https://download.kde.org/unstable/plasma/6.8.90/kwin-6.8.90.tar.xz",
+		  "", "plasma");
+}
+
+/* The needs records under the corpus's root/: zlib's libz.so.1 is linked by
+ * curl and openssh, curl's libcurl.so.4 by openssh, `old` has no record. */
+static void selftest_revdeps(void)
+{
+	const char *fx = pu_http_fixture_dir();
+	KpConf c;
+	memset(&c, 0, sizeof(c));
+	kb_strlcpy(c.pkgdb_dir, "/var/lib/kpkg/db", sizeof(c.pkgdb_dir));
+	snprintf(c.root, sizeof(c.root), "%s/root", fx ? fx : ".");
+	PuRevdeps *rd = pu_revdeps_load(&c);
+	st_ok(rd != NULL, "the corpus's package database loads");
+	if (!rd)
+		return;
+	KbBuf so = {0};
+	st_ok(pu_revdeps_of(rd, "zlib", &so) == 2 && so.p &&
+	      !strcmp(so.p, "libz.so.1"),
+	      "a library linked by two packages counts two, naming its soname");
+	kb_buf_free(&so);
+	st_ok(pu_revdeps_of(rd, "curl", NULL) == 1,
+	      "a library and a consumer at once counts its own consumers");
+	st_ok(pu_revdeps_of(rd, "openssh", NULL) == 0, "a leaf counts 0");
+	st_ok(pu_revdeps_of(rd, "tokei", NULL) == -1,
+	      "a port not installed is unknown, never 0");
+	st_ok(pu_revdeps_installed(rd) == 4 && pu_revdeps_unmeasured(rd) == 1,
+	      "a package with no needs record is counted apart");
+	pu_revdeps_free(rd);
+
+	snprintf(c.root, sizeof(c.root), "%s/no-such-root", fx ? fx : ".");
+	st_ok(pu_revdeps_load(&c) == NULL, "a root with no database loads nothing");
 }
 
 static void selftest_cache(void)
@@ -1922,6 +2175,8 @@ static int run_selftest(void)
 	printf("kdos-portup --selftest\n");
 	selftest_columns();
 	selftest_grouping();
+	selftest_families();
+	selftest_revdeps();
 	selftest_cache();
 	selftest_rehash();
 	selftest_match();
@@ -1963,6 +2218,19 @@ int main(int argc, char **argv)
 			o.cve = 1;
 		else if (!strcmp(a, "--selftest"))
 			selftest = 1;
+		else if (!strcmp(a, "--revdeps"))
+			o.revdeps = 1;
+		else if (!strcmp(a, "--revert"))
+			o.revert = 1;
+		else if (!strcmp(a, "--root") || !strcmp(a, "--reason") ||
+			 !strcmp(a, "--from")) {
+			if (i + 1 >= argc || !argv[i + 1][0])
+				kb_die("%s needs a value", a);
+			const char **to = !strcmp(a, "--root")   ? &o.root :
+					  !strcmp(a, "--reason") ? &o.reason :
+								   &o.from;
+			*to = argv[++i];
+		}
 		else if (!strcmp(a, "--jobs")) {
 			if (i + 1 >= argc)
 				kb_die("--jobs needs a number");
@@ -1980,6 +2248,18 @@ int main(int argc, char **argv)
 			want[nwant++] = argv[i];
 		}
 	}
+
+	if (o.root && !o.revdeps)
+		kb_die("--root names the database --revdeps reads");
+	if ((o.reason || o.from) && !o.revert)
+		kb_die("--reason and --from belong to --revert");
+	if (o.revert && (!nwant || !o.reason))
+		kb_die("--revert needs the ports and a --reason");
+	if (o.revert && strchr(o.reason, '\n'))
+		kb_die("--reason is one line");
+	if (o.revert && (o.check || o.json || o.revdeps || o.cve || o.fixture))
+		kb_die("--revert checks nothing; give it ports, --reason and "
+		       "optionally --from and --no-fetch");
 
 	/* git asks for credentials when a repository has moved or gone
 	 * private, on the terminal or through whatever helper the desktop
@@ -2005,9 +2285,6 @@ int main(int argc, char **argv)
 	if (selftest)
 		return run_selftest();
 
-	char kpkg_bin[1664];
-	ensure_kpkg_bin(repo_root, kpkg_bin, sizeof(kpkg_bin));
-
 	/* The same PORT_REPO the userland phases use: ports/core, whose ports
 	 * sit one shelf down, for every upstream port, plus src/system and
 	 * src/art for the handful this tool has to be able to SEE (so it can
@@ -2031,6 +2308,26 @@ int main(int argc, char **argv)
 
 	KpConf conf;
 	kp_conf_load(&conf);
+
+	if (o.revert)
+		return revert_ports(&conf, repo_root, want, nwant, &o);
+
+	/* Loaded before the network pass, so a root with no database stops
+	 * the run before minutes of checking rather than after. */
+	PuRevdeps *rd = NULL;
+	if (o.revdeps) {
+		KpConf rc = conf;
+		if (o.root)
+			kb_strlcpy(rc.root, o.root, sizeof(rc.root));
+		rd = pu_revdeps_load(&rc);
+		if (!rd) {
+			char *db = kp_db_dir(&rc);
+			kb_die("no package database at %s", db);
+		}
+	}
+
+	char kpkg_bin[1664];
+	ensure_kpkg_bin(repo_root, kpkg_bin, sizeof(kpkg_bin));
 
 	char (*names)[64] = kb_calloc(MAX_PORTS, sizeof(*names));
 	int nnames = gather_names(&conf, want, nwant, names);
@@ -2064,16 +2361,24 @@ int main(int argc, char **argv)
 	if (!o.fixture)
 		cache_save(cache_path, cache);
 
-	compute_groups(g_entries, g_nentries);
+	char big[64];
+	int most = compute_groups(g_entries, g_nentries, big);
+	if (most > GROUP_MAX)
+		kb_die("group %s has %d members ready to bump, more than the %d "
+		       "one group bump carries: raise GROUP_MAX in %s",
+		       big, most, GROUP_MAX, "src/devtools/kdos-portup/main.c");
 
 	int unrecoverable = 0;
 	if (o.json) {
-		print_json(g_entries, g_nentries);
+		print_json(g_entries, g_nentries, rd);
 	} else {
-		int interactive = !o.check;
+		int interactive = !o.check && !o.revdeps;
 		review(g_entries, g_nentries, &o, repo_root, interactive,
 		       &unrecoverable);
+		if (rd)
+			report_revdeps(rd, g_entries, g_nentries);
 	}
+	pu_revdeps_free(rd);
 
 	/* After the review, so the two answers do not interleave: freshness
 	 * first, then the security cross-check. `names` is still alive here
@@ -2091,7 +2396,7 @@ int main(int argc, char **argv)
 	 * informational "updates exist" of --check. */
 	if (unrecoverable)
 		return 2;
-	if (o.check && any_newer)
+	if ((o.check || o.revdeps) && any_newer)
 		return 1;
 	return 0;
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kimap
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 7315fcb0c0b213275378229b7b31a4239acd398ffbf68fd494cb3aa662a51e91  kimap-26.08.2.tar.xz
+sha256      = b3c74e3652f0b2ced6bb10c356472ddca48b17728d23c12598d1a0f7bc2f976a  kimap-26.08.3.tar.xz
 description = KDE PIM IMAP client library used by the Akonadi IMAP resource and KMail
 homepage    = https://invent.kde.org/pim/kimap
 license     = LGPL-2.0-or-later AND GPL-2.0-or-later AND LGPL-2.0-only AND BSD-3-Clause AND CC0-1.0 AND MIT

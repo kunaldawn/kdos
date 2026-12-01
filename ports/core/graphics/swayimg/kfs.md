@@ -19,13 +19,15 @@ desktop entry is hidden from the menu: it is a handler that pictures are opened 
 - `-Dliblua=luajit` — Embeds [luajit](#port-luajit) as the Lua engine; upstream's default, named.
 - `-Dexr=enabled`, `-Dgif=enabled`, `-Dheif=enabled`, `-Davif=enabled`, `-Djpeg=enabled`,
   `-Djp2=enabled`, `-Djxl=enabled`, `-Dpng=enabled`, `-Dsvg=enabled`, `-Dtiff=enabled`,
-  `-Dsixel=enabled`, `-Draw=enabled`, `-Dwebp=enabled`, `-Dvideo=enabled`, `-Dexif=enabled` —
+  `-Dsixel=enabled`, `-Draw=enabled`, `-Dwebp=enabled`, `-Dvideo=enabled`, `-Dexif=enabled`,
+  `-Dkrita=enabled` —
   Every format whose reader needs a library (BMP, PNM, QOI, TGA and a few others are built in),
   each `auto` by default and named `enabled`, so a missing library
   stops `meson setup` instead of building a viewer that quietly cannot open that type. `raw` is
   camera raw files through [libraw](#port-libraw), `video` a storyboard of a clip's frames through
   [ffmpeg](#port-ffmpeg), `sixel` the Sixel image format through [libsixel](#port-libsixel), and
-  `exif` the orientation and metadata of photographs through [exiv2](#port-exiv2).
+  `exif` the orientation and metadata of photographs through [exiv2](#port-exiv2), and `krita`
+  the merged image inside a Krita `.kra` file, read through [minizip-ng](#port-minizip-ng).
 - `-Dbash=enabled`, `-Dzsh=enabled` — Install the bash and zsh completions; both are `auto`
   upstream.
 - `-Ddesktop=true`, `-Dman=true`, `-Dluameta=true` — Upstream's defaults, named: the desktop

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-asgiref
-version     = 3.12.1
+version     = 3.13.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/a/asgiref/asgiref-$version.tar.gz
-sha256      = 59dcb51c272ad209d59bed5708a64a333083e86017d7fcdd67498eeab7784340  python3-asgiref-3.12.1.tar.gz
+sha256      = 034cc8cbf72d00553b4be256703ac545120b4e50af13b49dec99da899aeeecb4  python3-asgiref-3.13.0.tar.gz
 description = ASGI specification helpers and sync/async adapters for Python
 homepage    = https://github.com/django/asgiref
 license     = BSD-3-Clause

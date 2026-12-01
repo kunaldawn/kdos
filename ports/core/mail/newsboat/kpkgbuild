@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = newsboat
-version     = 2.44
+version     = 2.45.1
 release     = 1
 source      = https://newsboat.org/releases/$version/$name-$version.tar.xz
-sha256      = 8cb376b14c44809750a41b74c239a47092edb8e496f657c38af9b852dd8e4ea4  newsboat-2.44.tar.xz
-sha256      = b71b4c5ba321df39d6f050c1c03552243dbe9280ea8c5c66bece99f66b2eb770  newsboat-vendor-2.44.tar.xz
+sha256      = bf7dd8c99f60220b659607a03d8f56ecaba4f697ac29984504108575b4a41474  newsboat-2.45.1.tar.xz
+sha256      = 3c815fceda45d60c55adc4fb765ba78afa541826ac7f486ae84e7e1acad7c74a  newsboat-vendor-2.45.1.tar.xz
 description = RSS and Atom feed reader for the terminal
 homepage    = https://newsboat.org/
 license     = MIT

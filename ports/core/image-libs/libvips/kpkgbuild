@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libvips
-version     = 8.18.6
+version     = 8.19.0
 release     = 1
 source      = $name-$version.tar.xz::https://github.com/libvips/libvips/releases/download/v$version/vips-$version.tar.xz
-sha256      = 3c41e1d5458081bfa4a5bc54e116c46259c75c6760a18027764555632b9dda3e  libvips-8.18.6.tar.xz
+sha256      = a2eb91459bd12bbe25c5a76e186efb410f56291bec4b8939a40f80228c153464  libvips-8.19.0.tar.xz
 description = Streaming image-processing library with low memory use
 homepage    = https://www.libvips.org/
 license     = LGPL-2.1-or-later

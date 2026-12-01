@@ -32,3 +32,12 @@ and then `configure --enable-maintainer-mode` with the arguments given to it, wh
   [xmlto](#port-xmlto) port is in the build root.
 - `-j1` — Build and install with one job. The build environment exports `MAKEFLAGS=-j$KDOS_JOBS`
   (`script/env/common.env`), and a `-j` on the command line overrides it, for both `make` and `make install` here.
+
+## Notes
+
+The 21 advisories repology matches against 1.3.0 (CVE-2021-33454 to CVE-2021-33468,
+CVE-2023-30402, CVE-2023-31972 to CVE-2023-31975 and CVE-2023-51258) are crashes, leaks and
+overflows found by fuzzing the assembler with malformed source; several are disputed as bugs
+rather than vulnerabilities, yasm has made no release since 1.3.0, and neither Alpine nor Debian
+patches them. yasm runs only at build time, on the assembly sources of the port being built,
+[veracrypt](#port-veracrypt) here, so the input that triggers them is not untrusted.

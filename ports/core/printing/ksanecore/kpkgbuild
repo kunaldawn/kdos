@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksanecore
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 532b69ef17ed29c787b0da4050117fb3fab6499242d23f9207e5d5894caaab9a  ksanecore-26.08.2.tar.xz
+sha256      = 360f87193ed6dd6729e67ce09096df1743f892e13db43b6e03b02a8a036524dd  ksanecore-26.08.3.tar.xz
 description = Qt 6 library that drives SANE scanners, without a user interface
 homepage    = https://invent.kde.org/libraries/ksanecore
 license     = LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL

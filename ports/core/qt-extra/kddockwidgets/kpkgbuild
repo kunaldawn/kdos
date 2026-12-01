@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kddockwidgets
-version     = 2.4.1
+version     = 2.5.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/KDAB/KDDockWidgets/releases/download/v$version/kddockwidgets-$version.tar.gz
-sha256      = 5cd9495d9316cf6cc937bb328a7fd491c3248ef2469cfa42511f1039f6148aca  kddockwidgets-2.4.1.tar.gz
+sha256      = d86c86c7a186a16400e08f78da2c6d0ac792d45822ced5cba29e3537edee952a  kddockwidgets-2.5.1.tar.gz
 description = KDAB dock widget framework for Qt 6, with the Widgets and Qt Quick front ends
 homepage    = https://github.com/KDAB/KDDockWidgets
 license     = GPL-2.0-only OR GPL-3.0-only

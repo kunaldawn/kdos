@@ -29,8 +29,8 @@ drawn with GTK 3. It is built with its Python plug-ins, and F1 opens the local m
   PostScript loader, through libgs), `-Dheif`, `-Djpeg2000`, `-Djpeg-xl`, `-Dopenexr`, `-Dopenmp`,
   `-Dwebp`, `-Dxcursor` and `-Dxpm` (the X cursor and XPM file plug-ins), `-Dlinux-input` (the
   evdev controller) and `-Dbash-completion`.
-- `-Dilbm=disabled` — No Amiga IFF plug-in: libilbm is not a port. `-Dmng=disabled` and
-  `-Dwmf=disabled` leave out the MNG and WMF plug-ins for the same reason (libmng and libwmf).
+- `-Dmng=disabled`, `-Dwmf=disabled` — No MNG or WMF plug-in: libmng and libwmf are not ports.
+  The Amiga IFF plug-in has no option: this release series does not build it.
 - `-Dappdata-test=disabled` — Do not validate the AppStream file with `appstreamcli` during the
   build.
 - `-Dheadless-tests=disabled` — Do not require `xvfb-run` and `dbus-run-session`, which run the

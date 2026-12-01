@@ -23,7 +23,6 @@ GNUMAKEFLAGS="CFLAGS=-std=c++11" save_CFLAGS="$CFLAGS" ./configure --prefix=/usr
 	--disable-gui-build \
 	--disable-fax-build \
 	--disable-qt3 --disable-qt4 --disable-qt5 \
-	--disable-policykit \
 	--disable-imageProcessor-build \
 	--enable-network-build \
 	--enable-scan-build \

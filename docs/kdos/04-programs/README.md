@@ -187,7 +187,7 @@ These run on a build host and never ship on the target.
 | Command | Does | Documented in |
 |---|---|---|
 | `kdosbuild` | The build orchestrator. `script/kdosbuild.sh` compiles it into `build/.kdosbuild` when its sources, flags or compiler changed, and runs it | [The build system](../05-developer/build-system.md) |
-| `kdos-portup` | Checks every port for a newer upstream release. Compiled on demand by `ports/update` | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
+| `kdos-portup` | Checks every port for a newer upstream release, counts the installed consumers of each library bump, and puts a failed bump back to its released recipe. Compiled on demand by `ports/update` | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `ports/update` | The front end to the version checker | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `ports/fetch` | Fetches every source a recipe names, from the cache, the source archive or upstream, and generates missing vendor bundles. `make fetch` runs it | [Developing](../05-developer/developing.md#where-sources-come-from) |
 | `ports/publish` | Uploads sources the archive lacks into the numbered volumes `ports/shelves` maps each shelf to, plans volumes for new shelves, moves files when a port changes shelf, lists and prunes files no recipe names, freezes a release's source list, and puts a system release on GitHub | [Writing ports](../05-developer/writing-ports.md#publishing-sources) |

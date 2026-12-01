@@ -9,6 +9,10 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+for p in "$PORT_SRC"/[0-9][0-9]-*.patch; do
+	patch -p1 -i "$p"
+done
+
 mkdir -p build
 cd build
 cmake .. \

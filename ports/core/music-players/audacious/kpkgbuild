@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = audacious
-version     = 4.6.1
+version     = 4.6.2
 release     = 1
 source      = https://distfiles.audacious-media-player.org/$name-$version.tar.bz2
-sha256      = 62a5a609267eca7f6e3ce52ef6f42d5618d2961e3b4ddc227c6a5859026965d9  audacious-4.6.1.tar.bz2
+sha256      = af4c68b7dd09304d382df18616aecd843c8efa4e4eef31bfc76abce465271c83  audacious-4.6.2.tar.bz2
 description = Playlist-oriented music player — Qt 6 interface, MPRIS on the session bus
 homepage    = https://audacious-media-player.org/
 license     = BSD-2-Clause

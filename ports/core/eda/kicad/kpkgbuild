@@ -9,10 +9,11 @@
 # ---------------------------------
 
 name        = kicad
-version     = 10.0.6
+version     = 10.0.8
 release     = 1
+devseries   = preview-minor
 source      = https://gitlab.com/kicad/code/kicad/-/archive/$version/kicad-$version.tar.gz
-sha256      = 528788c342461536bee3331998a8aa609975723f07b816287146ab8d4d9af3cb  kicad-10.0.6.tar.gz
+sha256      = 0723fedd82522fcd33cb9d8ad53979a35f6e4d3ec627c4e2e2708dfcba360574  kicad-10.0.8.tar.gz
 description = Schematic capture, PCB layout, Gerber viewer and SPICE simulation for electronics design
 homepage    = https://www.kicad.org/
 license     = GPL-3.0-or-later

@@ -55,12 +55,11 @@ developers.
   no-compile tests, and no running clang-format over Blink's generated code.
 - `enable_rust = true`, `rust_bindgen_root = "/usr"` — Build Chromium's Rust code with the tree's
   Rust, and find `bindgen` in `/usr/bin`.
-- `v8_metagen_libclang_so = "/usr/lib/libclang.so"`,
-  `v8_metagen_libclang_bindings_dir = "../../third_party/llvm-libclang/bindings/python"` — V8's
-  metagen step parses V8's headers through libclang. Its default loads the prebuilt `libclang.so`
-  in `third_party/llvm-libclang`, which the ELF purge in `build.sh` deletes; these point it at the
-  tree's [clang](#port-clang) library and keep the Python bindings that ship beside the deleted
-  copy. The two are set together or not at all.
+- `v8_use_metagen = false` — V8 takes its instance types and object layouts from Torque rather
+  than from metagen, which parses V8's headers through libclang's Python bindings. The source
+  tarball carries no `third_party/llvm-libclang`, the prebuilt library and bindings metagen loads
+  by default, and the [clang](#port-clang) port installs no Python bindings, so with metagen on
+  the `run_metagen` action has nothing to load.
 - `node_version_check = false` — An argument added by copium's
   `cr138-node-version-check.patch`; the build accepts the tree's Node.js, whose version differs
   from the one Chromium pins.
@@ -93,17 +92,11 @@ developers.
 ## Patches
 
 - `kdos-toolchain.patch` — Fits Chromium's build to this toolchain. It looks for compiler-rt in `lib/linux` with an architecture suffix (`libclang_rt.builtins-x86_64.a`), the layout the tree's compiler-rt installs, instead of a per-triple directory; it targets `x86_64-pc-linux-musl` in C and C++ and `x86_64-unknown-linux-musl` in Rust, and adds the latter to `known-target-triples.txt`; it passes `-Ctarget-feature=-crt-static` to rustc, because Rust's musl target links statically and this Rust code links into dynamically linked programs; and it drops some compiler flags: `-fdiagnostics-show-inlining-chain`, `-fno-lifetime-dse`, the `-split-threshold-for-reg-with-hint` option, `-fsanitize-ignore-for-ubsan-feature`, and the `-Wall` on Chromium's own code.
-- `disable-dns_config_service.patch` — On Linux, compiles `dns_config_service_fuchsia.cc` in place of `dns_config_service_linux.cc`, and drops the Linux unit test. The Linux service reads `resolv.conf` and `nsswitch.conf` with glibc's resolver state; the Fuchsia one is a stub that reads and watches nothing.
-- `musl-sandbox.patch` — Fits the seccomp sandbox to the system calls musl makes. A thread `clone` is allowed whatever combination of `CLONE_SETTLS`, `CLONE_PARENT_SETTID`, `CLONE_CHILD_CLEARTID` and `CLONE_DETACHED` it carries, not only glibc's exact set; `set_tid_address`, `mremap` and `membarrier` join the baseline's allowed sets; the renderer may call `pwritev2` and the three scheduler calls; and the baseline policy allows `sched_getparam`, `sched_getscheduler` and `sched_setscheduler` outright.
 - `musl-conditional-tkill.patch` — Lets a renderer call `tkill`, which musl's `pthread_kill` uses and V8 calls while profiling, but only when the renderer is PID 1 of its own PID namespace with the user-namespace sandbox, where a signal can reach only its own threads.
 - `musl-tid-caching.patch` — After the sandbox forks a process into a new PID namespace, writes the real thread id into musl's thread structure, as Chromium already does for glibc's cache. musl's structure is not public, so the patch declares a copy of its layout.
-- `no-execinfo.patch` — Compiles out every use of `<execinfo.h>`, `backtrace()` and `backtrace_symbols()` when the C library is not glibc: in V8, in SwiftShader's LLVM configuration and in `base/debug/stack_trace.cc`, which then prints no stack trace.
-- `no-mallinfo.patch` — Compiles out the uses of `mallinfo()` and `mallinfo2()`, which musl's allocator does not provide, in Chromium's memory dump and process metrics, TensorFlow Lite's profiler and SwiftShader's LLVM, and drops the `mallinfo()` that PartitionAlloc's allocator shim exports in their place. The process metrics then report a malloc usage of 0.
 - `no-res-ninit-nclose.patch` — `ScopedResState` uses the global `res_init` path rather than `res_ninit`, and its destructor calls no `res_nclose`; musl has neither function.
 - `no-sandbox-settls.patch` — Turns off the `CLONE_VM | CLONE_VFORK | CLONE_SETTLS` path in `sandbox/linux/services/credentials.cc`, so that `clone` runs without them. The patch's own note gives the reason: that use of `CLONE_SETTLS` is invalid, and musl's `clone()` is to refuse it with `EINVAL`.
-- `temp-failure-retry.patch` — Defines glibc's `TEMP_FAILURE_RETRY` macro, which retries a call that failed with `EINTR`, in the setuid sandbox's `process_util.h`; musl has no such macro.
 - `unbundle-official-build.patch` — The shim headers that stand in for bundled libraries refuse to compile in an official build; the patch ties that check to a Google Chrome build instead, so an official build with system libraries works.
-- `rust-cbor.patch` — Debian's patch: the Rust CBOR parser, and its Crubit bindings, are used only when `enable_cpp_api_from_rust` is set, instead of in every build that is not Cronet.
 - `gnrt-no-tls.patch` — Builds `gnrt`'s `reqwest` dependency without its default features, so no TLS stack is among the crates the tool needs; `gnrt` makes no network request here.
 - `protobuf-pure-python.patch` — Adds `_api_implementation.py` to Chromium's protobuf Python package, choosing the pure-Python implementation before protobuf probes for a compiled one. The system's compiled `google._upb` belongs to another protobuf release and fails against this tree's `google.protobuf.message`.
 

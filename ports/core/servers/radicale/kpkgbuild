@@ -10,11 +10,11 @@
 
 
 name        = radicale
-version     = 3.8.1
+version     = 3.9.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/r/radicale/radicale-$version.tar.gz
-sha256      = a2668ebc35db2a87c7b1948374c7d3878a7047513c765775a0d1f250dc52ff30  radicale-3.8.1.tar.gz
-sha256      = 5acce056695a622a018e82ac77e198085dc4ca1068a5e6c1a115e13fb086fe84  radicale-vendor-3.8.1.tar.xz
+sha256      = d0ac4d537d0d357507eab9792183aee8861bfe8330fa4787574a276a4b091695  radicale-3.9.2.tar.gz
+sha256      = 4db81f1c2726e59b5becfe5de5758b018b653951786b0ff33bbeea0ed54df796  radicale-vendor-3.9.2.tar.xz
 description = A CalDAV and CardDAV server — shared calendars and contacts on a LAN with no internet
 homepage    = https://radicale.org/
 license     = GPL-3.0-or-later

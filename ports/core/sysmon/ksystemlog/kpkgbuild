@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksystemlog
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 165f6b26e5cbaab13f85b7d3dc4a0d34d840018fd2e01ed6f17aa38ab8b8406b  ksystemlog-26.08.2.tar.xz
+sha256      = bcae616d7a69a8cc1e090aef1af062d3531d770bc603395f5fbbfbaeae295eda  ksystemlog-26.08.3.tar.xz
 description = System log viewer — syslog, kernel, authentication, cron, CUPS and Samba logs in tabs, with filters
 homepage    = https://apps.kde.org/ksystemlog/
 license     = GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

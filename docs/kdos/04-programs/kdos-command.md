@@ -297,16 +297,16 @@ kdos -V
 
 ```
 KDOS — Kool Desktop Operating System
-  release  0.2
-  kernel   7.2.11
+  release  0.3
+  kernel   7.3.7
   libc     musl
   userland GNU
-  session  Plasma 6.8.2 (Wayland)
+  session  Plasma 6.8.3 (Wayland)
   accent   bone
 ```
 
 The release is `VERSION` in `/etc/kdos-release`, the form the boot menu, the splash, the
-installer, the greeter and What's New give: `0.2` on a release build and `0.2+<BUILD_ID>` on
+installer, the greeter and What's New give: `0.3` on a release build and `0.3+<BUILD_ID>` on
 any other, so a `-dirty` development image and the release it is not print different lines. A root
 with no record gives `/etc/os-release`'s `VERSION_ID`, with `+<BUILD_ID>` when the image was
 stamped with its commit; the line is left out when neither names a release.
@@ -1910,9 +1910,9 @@ document when they finish.
 
 The version a slot filled from a tree records has the form the image build gives its own
 record, so the two slots read alike in System Versions and on the logout screen: a tree that names
-its release gives that name without its tag's `v` (`0.2`), any other the slot's `os-release`
+its release gives that name without its tag's `v` (`0.3`), any other the slot's `os-release`
 `VERSION_ID` (the running root's when the slot has none) with `+` and the tree's commit as its
-`TREE` file records it, twelve characters (`0.2+4dc1f7f826a3`: an image's own tree carries
+`TREE` file records it, twelve characters (`0.3+4dc1f7f826a3`: an image's own tree carries
 the image build's short hash, so both slots name the commit alike). A slot filled from the running
 root's own tree (the commit its `/etc/kdos-release` names as `TREE`) when that tree names no
 release takes the running root's `VERSION` and `BUILD_ID` as they stand, `-dirty` included, so the
@@ -2013,7 +2013,7 @@ running root with part of the package that was in flight.
   writing it` line above.
 
 In both cases `<version>` is the version the slot records, the name System Versions and
-`kdos-bootctl status` show (`0.2+<commit>-dirty` for a slot of the running root's own unnamed
+`kdos-bootctl status` show (`0.3+<commit>-dirty` for a slot of the running root's own unnamed
 tree), while the progress line and `update.state` keep the tree's version.
 
 A fetched slot image the run does not take is named on the way to the binhost lane: `the fetched
@@ -2492,10 +2492,13 @@ The argument for measuring per machine rather than choosing a tier is in
 sudo kdos rebuild [--dry-run] [--iso-only] <work-dir>
 ```
 
-Runs the KDOS build from a booted KDOS medium, with no network at any point. It rests on three
+Runs the KDOS build from a booted KDOS medium, and the build uses no network. It rests on three
 properties of the tree: the repository builds offline once `make fetch` has placed every source
-archive and vendor bundle in `ports/`, the shipped system carries the compilers and `kpkg`, and
-packages are reproducible, so the result can be compared with what it was built from.
+archive and vendor bundle in `ports/`, the toolchain is one install away from the shipped system,
+and packages are reproducible, so the result can be compared with what it was built from. The
+shipped system carries `kpkg` and gcc's run-time libraries and no compiler, so the step before
+`kdos rebuild` is `sudo kdos update install build-tools`, which installs the compilers and build
+tools prebuilt from the release's binhost; without them the command refuses at its first check.
 
 The sources are looked for in `$KDOS_SOURCES`, then `/mnt/iso/sources`, `/kdos` and the current
 directory; a directory counts when it has `script/kdosbuild.sh`, `ports/core`, `fs/etc` and

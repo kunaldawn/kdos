@@ -18,8 +18,8 @@ is one it can use.
 
 ## Notes
 
-Upstream installs its icon as SVG only, which the panel's icon lookup does not read. `build.sh`
-rasterises `sc-apps-org.kde.skanlite.svg` to PNG at 48, 64 and 128 pixels.
+Upstream installs its icon, `sc-apps-org.kde.skanlite.svg`, as the scalable hicolor icon
+`org.kde.skanlite`, which Plasma draws as it is.
 
 `build.sh` replaces upstream's desktop entry. `KAboutData` sets the desktop file name, so the
 Wayland app id is `org.kde.skanlite`, not upstream's `skanlite`, and the new entry names it in

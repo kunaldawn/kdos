@@ -697,7 +697,7 @@ component, whichever loaded last.
 
 libdiscover is private: Discover installs no header and promises no binary interface, and both
 plugin interfaces carry Discover's full version in their identifier
-(`org.kde.discover.6.8.2.AbstractResourcesBackendFactory`). Discover skips a plugin whose identifier
+(`org.kde.discover.6.8.3.AbstractResourcesBackendFactory`). Discover skips a plugin whose identifier
 differs with nothing but a debug line, so a stale build vanishes from Discover without an error.
 
 The `discover` port therefore copies libdiscover's headers to `/usr/include/discover`, and
@@ -744,7 +744,7 @@ it.
 
 `kdos-sysupdated` is a root daemon, written in C on basu (the sd-bus library KDOS uses), at
 `/usr/sbin/kdos-sysupdated`. It serves the part of systemd's `sysupdate1` interface that
-Discover 6.8.2 calls:
+Discover 6.8.3 calls:
 
 | Object | Members |
 |---|---|
@@ -1065,7 +1065,7 @@ it reads and writes under a fixture root, and Discover started with `DISCOVER_TE
 looks for `sysupdate1` on the session bus, so the whole flow can be driven without root.
 
 `testing/selftest.sh` runs the daemon that way over fixture slots and compares its introspection
-byte for byte with the `org.freedesktop.sysupdate1.xml` vendored from Discover 6.8.2 and with the
+byte for byte with the `org.freedesktop.sysupdate1.xml` vendored from Discover 6.8.3 and with the
 `io.kdos.Slots1` contract. The sysupdate1 interface is not stable upstream, so every Discover
 release replaces the vendored copy. The backend's and the notifier's tests read fixtures of every
 tool's real output and run under `testing/plasmatest.sh` in the development container.

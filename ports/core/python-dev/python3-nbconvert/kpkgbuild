@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-nbconvert
-version     = 7.17.1
+version     = 7.17.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/n/nbconvert/nbconvert-$version.tar.gz
-sha256      = 34d0d0a7e73ce3cbab6c5aae8f4f468797280b01fd8bd2ca746da8569eddd7d2  python3-nbconvert-7.17.1.tar.gz
-sha256      = 165bd3f6a3e80b7cdae6242fdb48f625875312994b6bc4eb44523e7794200420  python3-nbconvert-vendor-7.17.1.tar.xz
+sha256      = 344a218e8595117ce37396ed025d994f146d076226ebac59255a2fa085ab24d8  python3-nbconvert-7.17.2.tar.gz
+sha256      = 08667db07ae4af45a6ec4175638dd6d474a9c724438f8d1f3d2c3886bd6e45d0  python3-nbconvert-vendor-7.17.2.tar.xz
 description = Notebooks to HTML, PDF, Markdown and scripts, with nbformat and nbclient
 homepage    = https://jupyter.org/
 license     = BSD-3-Clause AND Apache-2.0

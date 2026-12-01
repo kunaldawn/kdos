@@ -10,10 +10,10 @@
 
 
 name        = libgravatar
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = bd71ec6fefd98402683dd00447e0cab8c29f1f690784462dbfaab1ec95234069  libgravatar-26.08.2.tar.xz
+sha256      = 264a7e7bbd66067c7613367143ff13705682d6381864c85991634a9f993fddac  libgravatar-26.08.3.tar.xz
 description = KDE PIM library that looks up Gravatar and Libravatar pictures for mail addresses
 homepage    = https://invent.kde.org/pim/libgravatar
 license     = LGPL-2.0-or-later AND BSD-3-Clause AND MIT AND CC0-1.0

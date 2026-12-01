@@ -17,7 +17,8 @@ guests (see [Services](../../../../docs/kdos/02-user-guide/administration.md#ser
   `postinstall.sh` creates `qemu` with `kvm` as its group, the group udev gives `/dev/kvm`.
 - `-Ddriver_qemu=enabled` — with the other drivers named `enabled`: the QEMU driver, the remote
   driver and `libvirtd`, the NAT and bridge network driver (with [dnsmasq](#port-dnsmasq) for DHCP
-  and DNS), host interfaces through udev, secrets, and the test driver virt-manager opens as
+  and DNS), host interfaces through udev, secrets, host devices through udev, network filters,
+  the storage driver whose pool back ends follow, and the test driver virt-manager opens as
   `test:///default`.
 - `-Ddriver_bhyve=disabled` — and every other hypervisor driver named `disabled` (Cloud
   Hypervisor, ESX, Hyper-V, libxl, LXC, OpenVZ, VirtualBox, VMware, Virtuozzo): left to `auto`,

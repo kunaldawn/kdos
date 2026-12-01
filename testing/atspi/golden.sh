@@ -55,9 +55,11 @@ rm -f "$dir/out.img"
 truncate -s 64M "$dir/out.img"
 printf KDOS-RIG-SCRATCH | dd of="$dir/out.img" conv=notrunc status=none
 
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+kvm=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm)
 rc=0
 # shellcheck disable=SC2086
-docker run --rm --device /dev/kvm -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
+"$ENGINE" run --rm --pull=never $kvm -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
 	python3 testing/vnc-shot.py --size 1920x1080 \
 	--data-disk "/kdos/$dir/in.tar" --scratch "/kdos/$dir/out.img" \
 	--dismiss-picker \

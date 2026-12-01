@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kalarm
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b8b68cf4c20903adecdacf867df0fe3c538593fca0506a3719fe7d249dd917c4  kalarm-26.08.2.tar.xz
+sha256      = c4d8b2314d260c67ecffddee305ad0d752ea9574a03ce1e438fc380d4383a764  kalarm-26.08.3.tar.xz
 description = Personal alarm scheduler — message, sound, command and email reminders
 homepage    = https://apps.kde.org/kalarm/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

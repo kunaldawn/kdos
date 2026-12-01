@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = solid
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 82950a3d19a8b3ccac11bbcc297e132b975921e25b386f462abe5727a78f1e35  solid-6.31.0.tar.xz
+sha256      = 9620a6065403c5097fce0518abb7d4f038f4f11327e7ce94094ae9561bce0008  solid-6.32.0.tar.xz
 description = KDE Frameworks: hardware discovery through udev, UDisks2 and UPower
 homepage    = https://api.kde.org/frameworks/solid/html/
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-or-later

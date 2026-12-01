@@ -33,17 +33,18 @@ are this tree's ports wherever VTK can use one, and its own bundled copy otherwi
 - `-DVTK_MODULE_ENABLE_VTK_IOFFMPEG=NO`, `-DVTK_MODULE_ENABLE_VTK_IOOCCT=NO` — Leave out the module
   that reads and writes video through FFmpeg and the reader for STEP and IGES files through
   OpenCASCADE.
-- `-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON` — This switch and every other
-  `VTK_MODULE_USE_EXTERNAL_VTK_` switch set to `ON` (`eigen`, `expat`, `freetype`, `jpeg`,
-  `jsoncpp`, `libproj`, `libxml2`, `lz4`, `lzma`, `netcdf`, `nlohmannjson`, `ogg`, `png`, `pugixml`, `sqlite`, `theora`, `tiff`, `zlib`) build
+- `-DVTK_MODULE_USE_EXTERNAL_VTK_eigen=ON` — This switch and every other
+  `VTK_MODULE_USE_EXTERNAL_VTK_` switch set to `ON` (`expat`, `freetype`, `jpeg`, `jsoncpp`,
+  `libproj`, `libxml2`, `lz4`, `lzma`, `netcdf`, `nlohmannjson`, `ogg`, `png`, `pugixml`,
+  `sqlite`, `theora`, `tiff`, `zlib`) build
   against this tree's port of each library instead of VTK's bundled copy. Every one of those ports
   is in `depends`.
 - `-DVTK_MODULE_USE_EXTERNAL_VTK_hdf5=OFF` — Keep VTK's bundled HDF5, whose symbols VTK renames
   (`vtkhdf5_*`). VTK is written against the HDF5 1.x API, the [hdf5](#port-hdf5) port is 2.x, and
   the renamed copy cannot clash with it in one process.
-- `-DVTK_MODULE_USE_EXTERNAL_VTK_fmt=OFF` — Keep VTK's bundled fmt, an 11.x copy in a renamed
-  namespace. The bundled IOSS library calls `fmt::localtime`, which the [fmt](#port-fmt) port's
-  major version has removed.
+- `-DVTK_MODULE_USE_EXTERNAL_VTK_fmt=OFF` — Keep VTK's bundled fmt, whose namespace VTK renames,
+  so it cannot clash in one process with the [fmt](#port-fmt) port's library, a different 12.x
+  release.
 - `-DVTK_MODULE_USE_EXTERNAL_VTK_gl2ps=OFF`, `-DVTK_MODULE_USE_EXTERNAL_VTK_utf8=OFF` — Keep the
   bundled gl2ps and utfcpp, although both are ports: VTK's gl2ps is renamed to `vtkgl2ps_*` and
   draws through VTK's own GL loader, and its utfcpp sits in a renamed namespace, so neither can
@@ -54,7 +55,3 @@ are this tree's ports wherever VTK can use one, and its own bundled copy otherwi
   `-DVTK_MODULE_USE_EXTERNAL_VTK_pegtl=OFF`, `-DVTK_MODULE_USE_EXTERNAL_VTK_token=OFF`,
   `-DVTK_MODULE_USE_EXTERNAL_VTK_verdict=OFF` — Keep the bundled copies of libraries that are not
   ports.
-
-## Patches
-
-- `fix-findexpat.patch` — From Debian bug 1050506, which its `Patch-Source:` header names. It adds `NO_CACHE` to the `find_path` and `find_library` calls in VTK's own `CMake/FindEXPAT.cmake`. CMake's FindEXPAT keeps `EXPAT_LIBRARY` as an ordinary variable, and VTK's copy writing the same names into the cache conflicts with it: a project that finds expat before VTK stops with `Could NOT find EXPAT (missing: EXPAT_LIBRARY)`. Uncached, VTK's lookups set ordinary variables too.

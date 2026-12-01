@@ -10,10 +10,10 @@
 
 
 name        = groff
-version     = 1.24.1
+version     = 1.25.0
 release     = 1
 source      = https://ftp.gnu.org/gnu/groff/groff-$version.tar.gz
-sha256      = 74e2819795b6aff431aeac983d63a9c8968eeaba2a2eba7df8ba4c7b41e7cfd8  groff-1.24.1.tar.gz
+sha256      = 24d103a07eb79e418963bce206c8771b649871f83bda2fd4c2e65529c1c56921  groff-1.25.0.tar.gz
 description = The roff typesetting system — troff, nroff, eqn, tbl, pic and the PDF, PostScript and HTML output devices
 homepage    = https://www.gnu.org/software/groff/
 license     = GPL-3.0-or-later

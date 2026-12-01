@@ -99,7 +99,7 @@ Everything the initramfs prints goes to `/dev/console`, and where that is depend
 
 ## Limine and the kernel command line
 
-The boot loader is [Limine](https://limine-bootloader.org/) (the `limine` port, 12.9.0), and it is
+The boot loader is [Limine](https://limine-bootloader.org/) (the `limine` port, 12.11.3), and it is
 the only one. The same binary, the same configuration file and the same menu serve BIOS and UEFI,
 so what a machine shows at power-on does not depend on how it started. On UEFI the firmware loads
 `EFI/BOOT/BOOTX64.EFI`. On BIOS it runs the boot code in the first sector, which `limine
@@ -617,8 +617,8 @@ a command line without `quiet` (the verbose and single-user entries) `kdos-splas
 nothing and exits, every later command finds no splash and does nothing, and the boot's text is
 what the screen shows.
 
-Under the mark it names the release: `Kool Desktop Operating System 0.2`, or
-`0.2+<BUILD_ID>` on any build but a release one, the one form the boot menu, the installer, the
+Under the mark it names the release: `Kool Desktop Operating System 0.3`, or
+`0.3+<BUILD_ID>` on any build but a release one, the one form the boot menu, the installer, the
 greeter, `kdos version` and What's New give: a root's `/etc/kdos-release` `VERSION`, or
 `VERSION_ID` and `BUILD_ID` from its `/etc/os-release` when there is no record. Until a root is
 mounted it shows the initramfs's copy, which the initramfs build takes from the image, where
@@ -1042,17 +1042,17 @@ differs:
 | `/KDOS <version>`, `/KDOS <version> (verbose)`, `/KDOS <version> (single user)` | The slot an unattended boot must reach: the active slot, except during a menu-led trial, where it is the candidate while it has attempts left |
 | `/KDOS <version> (slot <X>)` | The other slot, when it has a root and a kernel and is not marked `unfilled` |
 
-The three are titled with the release that slot holds (`KDOS 0.2`, `KDOS 0.2 (verbose)`,
-`KDOS 0.2 (single user)`), and the first entry's comment says which slot and names the release:
-`Start this computer (slot A, KDOS 0.2)`, or `Try the update (slot B, KDOS 0.2)` during a
-menu-led trial. The other slot's entry is titled with its release, `KDOS 0.2 (slot A)`, the name
+The three are titled with the release that slot holds (`KDOS 0.3`, `KDOS 0.3 (verbose)`,
+`KDOS 0.3 (single user)`), and the first entry's comment says which slot and names the release:
+`Start this computer (slot A, KDOS 0.3)`, or `Try the update (slot B, KDOS 0.3)` during a
+menu-led trial. The other slot's entry is titled with its release, `KDOS 0.3 (slot A)`, the name
 System Versions gives it, and its comment reads
 `The confirmed version: picking it sets the update aside` during a menu-led trial,
 `The update, for one boot; then the confirmed version again` during a `BootNext` trial, and
 `The other version, for one boot; nothing changes` otherwise. A trial is called the update only
 when the candidate is newer than the confirmed slot: its `TREE_TIME` is later, or, where either
 slot's record has no tree time, its version sorts above. A trial of an older or equal slot, which
-System Versions arms to go back, reads `Try this version (slot A, KDOS 0.2)`,
+System Versions arms to go back, reads `Try this version (slot A, KDOS 0.3)`,
 `This version, for one boot; then the confirmed version again` and
 `The confirmed version: picking it sets the trial aside`. The release is the `VERSION` of the
 slot's `EFI/kdos/<x>/release` without its `+<build>`; a slot with no release file is named without
@@ -1110,7 +1110,7 @@ kernel.
 
 ### A new kernel
 
-The `linux` package (kernel 7.2.11) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
+The `linux` package (kernel 7.3.7) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
 that file until `kdos-bootctl deploy` copies it into its slot's directory on the ESP. Each root
 slot boots its own kernel from `EFI/kdos/<slot>/`, because a kernel's modules exist only in the
 root it was installed into.
@@ -2080,7 +2080,7 @@ no X server: KWin is run without `--xwayland`. `GreeterEnvironment` puts KDOS's 
 `QT_QPA_PLATFORMTHEME=kde`, the session's platform theme, and sets
 `QSG_DISTANCEFIELD_ANTIALIASING=gray`, so its Qt Quick text is greyscale like the session's, and
 `QML_XHR_ALLOW_FILE_READ=1`, so the theme's footer can read the release from `/etc/kdos-release`
-and show `KDOS 0.2 · Plasma by KDE`. SDDM
+and show `KDOS 0.3 · Plasma by KDE`. SDDM
 puts the variables in the environment of the helper that starts the greeter's KWin, and KWin starts
 the on-screen keyboard, `plasma-keyboard`, with its own start-up environment, so the keyboard
 inherits them: with the `kde` platform theme it picks the `org.kde.breeze` or `org.kde.desktop` Qt

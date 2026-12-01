@@ -11,6 +11,7 @@
 
 patch -p1 -i "$PORT_SRC/no-idle-exit.patch"
 patch -p1 -i "$PORT_SRC/local-names-through-avahi.patch"
+patch -p1 -i "$PORT_SRC/submission-timeout.patch"
 
 export LDFLAGS="$LDFLAGS -Wl,-z,stack-size=8388608"
 

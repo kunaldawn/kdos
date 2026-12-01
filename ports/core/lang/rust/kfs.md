@@ -52,8 +52,9 @@ recipe. They are the [stage0]{.idx} compiler that x.py starts from to compile th
   so nothing the bootstrap links keeps debug information (see
   [What kpkg does around build.sh](../../../../docs/kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh)).
 - `llvm-config = "/usr/bin/llvm-config"` — build against the LLVM that this `llvm-config`
-  describes, the `llvm` port, and do not compile the LLVM in `src/llvm-project`. This is why the
-  recipe carries the two LLVM patches.
+  describes, the `llvm` port, and do not compile the LLVM in `src/llvm-project`. A Rust release
+  cut against an older LLVM series than the `llvm` port's can name a feature or pass that LLVM
+  lacks; see [A Rust release older than the system LLVM](../../../../docs/kdos/05-developer/build-troubleshooting.md#a-rust-release-older-than-the-system-llvm).
 - `llvm-filecheck` — where LLVM's `FileCheck` is: `/usr/lib/llvm/utils/FileCheck`, where the
   `llvm` port installs its utilities. With an external LLVM and no `llvm-filecheck`, x.py looks
   for `FileCheck` in `llvm-config --bindir` and then in `llvm/` under `llvm-config --libdir`, and
@@ -69,10 +70,6 @@ recipe. They are the [stage0]{.idx} compiler that x.py starts from to compile th
   compiling their bundled copies. `script/env/chroot.env` exports `LIBGIT2_NO_VENDOR` only from
   `40_lang` on, after this phase.
 - `--jobs "$KDOS_JOBS"` — run x.py's builds with the tree's job count.
-
-## Patches
-
-- `rust-llvm23-amx-tf32.patch` — removes the `amx-tf32` x86 target feature from rustc's feature table, together with its intrinsics in `core::arch` (`_tile_mmultf32ps` and `__tile_mmultf32ps`), their tests and their run-time detection in `std_detect`; the system LLVM has no such feature, and a rustc that lists it fails on its first target query with "'+amx-tf32' is not a recognized feature".
 
 ## Notes
 
@@ -95,9 +92,3 @@ The rest of `build.sh` tidies the install: it deletes the installer's bookkeepin
 `rust-installer-version`), which describes an installation kpkg already tracks, and moves cargo's
 bash completion from `/etc/bash_completion.d` to `/usr/share/bash-completion/completions`, where
 bash-completion loads it on demand.
-
-Both patches adapt rustc to LLVM 23, the series the `llvm` port carries, which is newer than the
-LLVM this Rust release is built against. The header of `rust-llvm23-assign-guid.patch` says only
-that it reapplies an upstream commit; what it does is add LLVM's `AssignGUIDPass` ahead of the two
-places rustc writes ThinLTO bitcode, when built against LLVM 23 or later. That LLVM assigns the
-global identifiers ThinLTO's summaries are keyed on only when the pass pipeline asks for them.

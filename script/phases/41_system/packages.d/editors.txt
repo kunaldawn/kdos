@@ -25,6 +25,7 @@ nano
 
 # The REPL people actually compute in.
 ipython
+jupyterlab
 
 neovim
 micro

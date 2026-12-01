@@ -1,16 +1,12 @@
-Patch-Source: https://salsa.debian.org/chromium-team/chromium/-/blob/96bdb2b923774cf54f3c7598d941df3f769b7897/debian/patches/system/rust-cbor.patch
+Subject: Use the Rust CBOR parser only when enable_cpp_api_from_rust is set
 
-ERROR at //build/rust/crubit/BUILD.gn:11:5: Unable to load "/chr-build/chromium-152.0.7977.64/third_party/rust-toolchain/lib/third_party/crubit/support/BUILD.gn".
-    "$crubit_src_dir/support:support_cpp",
-    ^------------------------------------
-
-Patch taken from https://github.com/ungoogled-software/ungoogled-chromium/pull/3928/changes
-(though clearly a more permanent solution is needed, if upstream is
-planning to drop USE_CBOR_RUST..)
+Debian's patch: the Rust CBOR parser, and its Crubit bindings, are used
+only when `enable_cpp_api_from_rust` is set, instead of in every build
+that is not Cronet.
 
 --- a/components/cbor/BUILD.gn
 +++ b/components/cbor/BUILD.gn
-@@ -12,7 +12,7 @@
+@@ -12,7 +12,7 @@ buildflag_header("buildflags") {
    # TODO(crbug.com/535682335): Remove `USE_CBOR_RUST` buildflag entirely,
    # unconditionally enable Rust CBOR parser, and drop `is_cronet_build` check
    # once Cronet supports Crubit dependencies.
@@ -18,17 +14,17 @@ planning to drop USE_CBOR_RUST..)
 +  flags = [ "USE_CBOR_RUST=$enable_cpp_api_from_rust" ]
  }
  
- component("cbor") {
-@@ -35,7 +35,7 @@
+ source_set("cbor_headers") {
+@@ -48,7 +48,7 @@ source_set("cbor_rust_impl") {
      "//base",
    ]
  
 -  if (!is_cronet_build) {
 +  if (enable_cpp_api_from_rust) {
-     public_deps = [
+     deps += [
        "//build/rust/crubit",
        "//components/cbor/rust:cbor_rust_bindings",
-@@ -62,7 +62,7 @@
+@@ -91,7 +91,7 @@ source_set("unit_tests") {
      "//testing/gtest",
      "//third_party/fuzztest",
    ]

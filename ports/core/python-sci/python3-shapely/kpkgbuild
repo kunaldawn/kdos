@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-shapely
-version     = 2.1.2
+version     = 2.2.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/s/shapely/shapely-$version.tar.gz
-sha256      = 2ed4ecb28320a433db18a5bf029986aa8afcfd740745e78847e330d5d94922a9  python3-shapely-2.1.2.tar.gz
+sha256      = e8865e553d874a1ec4a032057ea81fca9def37b188cd8fb550af3b3480b3f88c  python3-shapely-2.2.0.tar.gz
 description = Planar geometry (points, lines, polygons and their set operations) over GEOS, for Python
 homepage    = https://shapely.readthedocs.io/
 license     = BSD-3-Clause
-depends     = python3 python3-pip python3-setuptools python3-wheel python3-cython numpy geos
+depends     = python3 python3-pip python3-meson-python python3-cython numpy meson ninja pkgconf geos

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gst-plugins-good
-version     = 1.28.8
+version     = 1.28.9
 release     = 1
 source      = https://gstreamer.freedesktop.org/src/$name/$name-$version.tar.xz
-sha256      = a7670ed900d3d03be744d25c1873b239896e9a82ce6d17f8febc6fffbaee9521  gst-plugins-good-1.28.8.tar.xz
+sha256      = e518cd97483706a252e95e60312a22d23dec6f5e7673af6f5bde719c3a9ca7f4  gst-plugins-good-1.28.9.tar.xz
 description = GStreamer "good" plugin set (well-maintained LGPL plugins)
 homepage    = https://gstreamer.freedesktop.org/
 license     = LGPL-2.1-or-later

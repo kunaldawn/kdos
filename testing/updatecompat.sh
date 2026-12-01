@@ -1,0 +1,663 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   testing/updatecompat.sh — the v0.2 client against a release candidate
+#
+#   testing/updatecompat.sh [--ref DIR] [--work DIR] [--root-time T]
+#                           [--trust DIR] [CANDIDATE]
+#
+#   CANDIDATE  the three update lanes testing/rclanes.sh writes, build/rc by
+#              default: tree/ (kdos-ports.tar.xz and its .sig), binhost/ (a
+#              binhost with its kdos-update.idx) and image/ (what
+#              script/release-image.sh writes). With none named and no
+#              build/rc the check says so and exits 0; a CANDIDATE named
+#              that is no directory is a usage error.
+#   --ref      the published v0.2 artefacts: kdos.iso and PACKAGES, each
+#              taken only when its SHA-256 is the published one. Default
+#              $KDOS_V02_REF, else ~/.cache/kdos-portwork/v0.3/v0.2-artefacts;
+#              an ISO not found there is looked for at
+#              build/iso-build/kdos.iso and a PACKAGES at build/binhost.
+#   --work     scratch, emptied first; $KDOS_UPDATECOMPAT_WORK, else
+#              build/updatecompat. A slot unpacked from the image lands
+#              here, several GiB.
+#   --root-time  the v0.2 root's TREE_TIME, in Unix seconds, in place of
+#              its own: a v0.2 machine is offered only an image newer than
+#              that, so the check runs against images made before v0.2
+#              (its own proof) only with an earlier time.
+#   --trust    a directory of .pub keys the v0.2 machine also trusts, for
+#              lanes signed with a test key (testing/rclanes.sh --key): the
+#              client then reads them through, and the signature checks
+#              still fail, since no v0.2 machine holds such a key.
+#
+# EVERY v0.2 MACHINE RUNS v0.2's CODE ON THE NEXT RELEASE'S FILES, and no
+# update can change that code before it has read them. So the reader here is
+# v0.2's, compiled from `git archive v0.2 src` with this host's compiler, and
+# the machine is v0.2's: /etc, /ports, the package database and the zstd,
+# xz and Limine of the published ISO's system.sfs, unpacked into a sysroot
+# whose world set names every package v0.2's binhost published. The client
+# is pointed at the candidate with KDOS_UPDATE_TREE, KDOS_UPDATE_BINHOST and
+# KDOS_UPDATE_IMAGE and reads it as a machine reads a directory on a stick.
+# An /etc/kdos/update.conf on this host would be read before those
+# variables, so the check refuses to run beside one.
+#
+# What it asserts, each a FAIL line naming what a v0.2 machine would meet:
+#   - `kdos update fetch` takes the tree, the binhost and the image, and the
+#     sysroot's /ports then holds the candidate's commit. fetch refuses to
+#     run unless it is root; fakeroot gives it that, and nothing it does
+#     here needs more than this user's files;
+#   - the build-config hash: every B: in the candidate's PACKAGES, and the
+#     one the candidate root's /etc/kdos/chroot.env makes, is v0.2's. Any
+#     other refuses the image lane on every v0.2 machine with an app;
+#   - every signature line is by ccb53bac7fdba3cd or 68d153e8bd271d30, the
+#     tree's by the first, and each verifies against the sysroot's rings;
+#   - every index line fits relidx.c's limits and a GitHub asset: release
+#     at most 47 characters, asset at most 255, any file under 2 GiB, an
+#     image part under 1,900 MiB, the image lane one release of 1,000;
+#   - the tree's RELEASE is at most 16 KiB;
+#   - `kdos image verify` passes against the v0.2 keys, and every bundle
+#     decodes with the v0.2 root's own zstd to a `kdos-objects 1` stream;
+#   - `kdos update check --json` offers lane `image`, and
+#     `kdos update apply --dry-run --image` covers the whole world set from
+#     the candidate binhost under v0.2's B: and v0.2's recipe hash;
+#   - `kdos image unpack` writes the slot with the v0.2 zstd, and v0.2's
+#     kpkg runs `check --all --brief --log --root <slot>` on it and exits 0;
+#   - the candidate's own kpkg, run from the slot through the slot's loader,
+#     takes the five argument vectors v0.2's update.c gives it: `fetch
+#     --size P` printing `<file> <bytes>`, `fetch P`, `binhost --root R
+#     <cache> P`, `remove P` and `install -f`, the last only as far as its
+#     argument parsing, since a source build needs the slot's chroot. P is
+#     `which`, or $KDOS_UPDATECOMPAT_PORT; its source is served from
+#     ports/.srccache ($KDOS_SRCCACHE) as an archive disk;
+#   - the boot menu: Limine 12.9.0's command-line tool has no configuration
+#     parser, so the menu the candidate's kdos-bootctl writes is proved on a
+#     v0.2 ESP only by a boot. Here every option name and line form it writes
+#     on a fixture ESP must be one v0.2's kdos-bootctl writes there;
+#   - port continuity: every package name v0.2 published is a port of the
+#     candidate tree, or a line `<port> <reason>` of ports/removed-v0.3, and
+#     no firmware-* port is on that list; every port of the candidate tree
+#     has a stanza in the candidate's PACKAGES.
+#
+# Exit 0 when everything holds or there is no candidate, 1 on any FAIL, 2 for
+# a usage error.
+# ---------------------------------
+
+set -uo pipefail
+HERE=$PWD
+cd "$(dirname "$0")/.." || exit 2
+REPO=$PWD
+
+# What v0.2 published, by hash, and what its client trusts and computes.
+V02_TAG=v0.2
+V02_ISO_SHA=3f075130175c070e224df081c9e0a0fa6755a469eb9f16095bd0ca016dc0d44a
+V02_PACKAGES_SHA=5ee19ccce51f9f29c18ce5eb95723c5d4197e5f0d1c43f54fc2b9428e858eefa
+V02_B=af1015679c7c67365c2c9fd8e5e0b13832d7202b76cc33b99df7711d721f56cb
+KEY_RELEASE=ccb53bac7fdba3cd
+KEY_BINHOST=68d153e8bd271d30
+# relidx.c's field limits, image.c's part size, and what GitHub stores.
+REL_MAX=47
+ASSET_MAX=255
+ASSET_BYTES=2147483648
+PART_BYTES=$((1900 << 20))
+RELEASE_CAP=1000
+NOTES_MAX=16384
+
+usage() {
+    sed -n '11,35p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+}
+
+# A path named on the command line or in the environment is the caller's,
+# taken from the directory the check was started in; the defaults are the
+# checkout's.
+caller() { case $1 in /*) printf '%s\n' "$1" ;; *) printf '%s/%s\n' "$HERE" "$1" ;; esac; }
+REF=$HOME/.cache/kdos-portwork/v0.3/v0.2-artefacts
+[ -z "${KDOS_V02_REF:-}" ] || REF=$(caller "$KDOS_V02_REF")
+W=build/updatecompat
+[ -z "${KDOS_UPDATECOMPAT_WORK:-}" ] || W=$(caller "$KDOS_UPDATECOMPAT_WORK")
+CAND="" ROOT_TIME="" TRUST=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        --ref|--work|--trust|--root-time)
+                [ $# -ge 2 ] && [ -n "$2" ] || usage ;;&
+        --ref)  REF=$(caller "$2"); shift 2 ;;
+        --work) W=$(caller "$2"); shift 2 ;;
+        --trust) TRUST=$(caller "$2"); [ -d "$TRUST" ] || usage; TRUST=$(cd "$TRUST" && pwd); shift 2 ;;
+        --root-time) ROOT_TIME=$2; [[ $ROOT_TIME =~ ^[0-9]+$ ]] || usage; shift 2 ;;
+        -h|--help) usage ;;
+        -*)     usage ;;
+        *)      [ -z "$CAND" ] || usage; CAND=$(caller "$1"); shift ;;
+    esac
+done
+if [ -z "$CAND" ]; then
+    CAND=build/rc
+    if [ ! -d "$CAND" ]; then
+        echo "updatecompat: no release candidate at $CAND (testing/rclanes.sh $CAND writes one); skipped"
+        exit 0
+    fi
+fi
+[ -d "$CAND" ] || { echo "updatecompat: $CAND is not a directory" >&2; exit 2; }
+CAND=$(cd "$CAND" && pwd)
+
+fails=0
+fail() { echo "  FAIL  $*"; fails=$((fails + 1)); }
+ok() { echo "  ok    $*"; }
+note() { echo "  --    $*"; }
+finish() {
+    echo
+    if [ "$fails" = 0 ]; then
+        echo "updatecompat: the v0.2 client takes $CAND"
+        exit 0
+    fi
+    echo "updatecompat: $fails FAILED against $CAND"
+    exit 1
+}
+# A step that cannot run ends the check: everything after it reads what it
+# would have made.
+stop() { fail "$*"; finish; }
+
+echo "==> the candidate and the v0.2 reference"
+for d in tree binhost image; do
+    [ -d "$CAND/$d" ] || stop "$CAND has no $d/: testing/rclanes.sh writes tree/, binhost/ and image/"
+done
+[ -f "$CAND/tree/kdos-ports.tar.xz" ] && [ -f "$CAND/tree/kdos-ports.tar.xz.sig" ] ||
+    stop "$CAND/tree holds no kdos-ports.tar.xz and .sig"
+for f in kdos-update.idx kdos-update.idx.sig PACKAGES PACKAGES.sig; do
+    [ -f "$CAND/binhost/$f" ] || stop "$CAND/binhost has no $f"
+done
+for f in kdos-update.idx kdos-update.idx.sig kdos-image.manifest kdos-image.manifest.sig; do
+    [ -f "$CAND/image/$f" ] || stop "$CAND/image has no $f"
+done
+[ ! -e /etc/kdos/update.conf ] ||
+    stop "this host has /etc/kdos/update.conf, which the v0.2 client reads before KDOS_UPDATE_*; run the check elsewhere"
+for t in ${CC:-cc} git tar xz curl sha256sum unsquashfs xorriso python3; do
+    command -v "${t%% *}" >/dev/null 2>&1 || stop "$t is not installed"
+done
+if [ "$(id -u)" = 0 ]; then
+    ASROOT=()
+elif command -v fakeroot >/dev/null 2>&1; then
+    ASROOT=(fakeroot)
+else
+    stop "kdos update fetch needs root: run this as root, or install fakeroot"
+fi
+git -C "$REPO" rev-parse -q --verify "refs/tags/$V02_TAG^{commit}" >/dev/null ||
+    stop "this checkout has no tag $V02_TAG (git fetch --tags)"
+
+ISO="" PKGS=""
+for f in "$REF/kdos.iso" build/iso-build/kdos.iso; do
+    [ -f "$f" ] && [ "$(sha256sum < "$f" | cut -d' ' -f1)" = "$V02_ISO_SHA" ] && { ISO=$f; break; }
+done
+[ -n "$ISO" ] || stop "no published v0.2 ISO (sha256 ${V02_ISO_SHA:0:16}…) at $REF/kdos.iso or build/iso-build/kdos.iso"
+for f in "$REF/PACKAGES" "$REF/binhost/PACKAGES" build/binhost/PACKAGES; do
+    [ -f "$f" ] && [ "$(sha256sum < "$f" | cut -d' ' -f1)" = "$V02_PACKAGES_SHA" ] && { PKGS=$f; break; }
+done
+[ -n "$PKGS" ] || stop "no published v0.2 PACKAGES (sha256 ${V02_PACKAGES_SHA:0:16}…) at $REF or build/binhost"
+ok "v0.2 ISO $ISO and binhost index $PKGS"
+
+if [ -e "$W" ]; then
+    [ -f "$W/.updatecompat" ] || [ -z "$(ls -A "$W")" ] ||
+        stop "$W is not empty and not this check's scratch; name another with --work"
+    chmod -R u+rwX "$W" 2>/dev/null
+    rm -rf "$W"
+fi
+mkdir -p "$W" || stop "cannot create $W"
+W=$(cd "$W" && pwd)
+: > "$W/.updatecompat"
+SR=$W/sysroot
+SLOT=$W/slot
+BIN=$W/bin
+
+echo
+echo "==> the v0.2 client, from $V02_TAG"
+mkdir -p "$W/v02" "$BIN"
+git -C "$REPO" archive "$V02_TAG" src | tar -x -C "$W/v02" || stop "git archive $V02_TAG src failed"
+V=$W/v02/src
+L=$V/libs
+# selftest.sh's two compiles, without -Werror: a newer host compiler's new
+# warning about v0.2's code is not a fault of the candidate.
+${CC:-cc} -O2 -std=gnu11 -D_GNU_SOURCE -w \
+    -I"$L/libkbase" -I"$L/libkcolor" -I"$L/libkpkg" -I"$L/libkxdg" -I"$L/libkproc" \
+    -I"$L/libksig" -I"$L/libkpack" -I"$L/libkbuild" -I"$V/system/kdos-tools" \
+    -o "$BIN/kdos-tools" "$V"/system/kdos-tools/*.c "$L"/libkbase/*.c "$L"/libkcolor/*.c \
+    "$L"/libkpkg/*.c "$L"/libkxdg/*.c "$L"/libkproc/*.c "$L"/libksig/*.c \
+    "$L"/libksig/monocypher/*.c "$L"/libkpack/*.c "$L"/libkbuild/kb_json.c -ldl ||
+    stop "v0.2's kdos-tools does not compile here"
+${CC:-cc} -O2 -std=gnu11 -D_GNU_SOURCE -w \
+    -I"$L/libkbase" -I"$L/libkpkg" -I"$L/libksig" -I"$V/system/kdos-kpkg" \
+    -o "$BIN/kdos-kpkg" "$V"/system/kdos-kpkg/*.c "$L"/libkbase/*.c "$L"/libkpkg/*.c \
+    "$L"/libksig/*.c "$L"/libksig/monocypher/*.c ||
+    stop "v0.2's kpkg does not compile here"
+ln -s kdos-tools "$BIN/kdos"
+ln -s kdos-tools "$BIN/kdos-bootctl"
+ln -s kdos-kpkg "$BIN/kpkg"
+ok "kdos-tools and kpkg of $(git -C "$REPO" rev-parse --short "$V02_TAG^{commit}")"
+
+echo
+echo "==> a v0.2 machine, from the ISO's system.sfs"
+off=$(xorriso -indev "$ISO" -find /system.sfs -exec report_lba -- 2>/dev/null |
+    awk -F' *, *' '/^File data lba:/ { print $2 * 2048; exit }')
+[ -n "$off" ] || stop "$ISO has no /system.sfs"
+unsquashfs -q -n -o "$off" -d "$SR" "$ISO" etc ports var/lib/kpkg var/lib/kdos \
+    usr/bin/zstd usr/bin/xz usr/bin/limine usr/lib/libc.so 'usr/lib/libzstd.so*' \
+    'usr/lib/liblzma.so*' 'usr/lib/libz.so*' 'usr/lib/liblz4.so*' >/dev/null 2>"$W/unsquashfs.err"
+chmod -R u+rwX "$SR"
+for f in etc/kdos/chroot.env etc/kdos-release etc/kdos/keys/tree/kdos-release.pub \
+         etc/kdos/keys/kdos-binhost.pub ports/TREE usr/bin/zstd usr/lib/libc.so; do
+    [ -e "$SR/$f" ] || { cat "$W/unsquashfs.err"; stop "the v0.2 root has no /$f"; }
+done
+# The v0.2 root's own programs, run through its own loader; kdos-tools finds
+# zstd and xz by PATH, so the client decodes every bundle with these.
+for p in zstd xz limine; do
+    printf '#!/bin/sh\nexec "%s/usr/lib/libc.so" --library-path "%s/usr/lib" "%s/usr/bin/%s" "$@"\n' \
+        "$SR" "$SR" "$SR" "$p" > "$BIN/$p"
+    chmod +x "$BIN/$p"
+done
+"$BIN/zstd" -V >/dev/null 2>&1 || stop "the v0.2 root's zstd does not run through its loader"
+if [ -n "$ROOT_TIME" ]; then
+    awk -v t="$ROOT_TIME" '/^TREE_TIME=/ { $0 = "TREE_TIME=\"" t "\"" } { print }' \
+        "$SR/etc/kdos-release" > "$W/kdos-release" && mv "$W/kdos-release" "$SR/etc/kdos-release"
+    note "the v0.2 root's TREE_TIME is taken as $ROOT_TIME (--root-time)"
+fi
+if [ -n "$TRUST" ]; then
+    for k in "$TRUST"/*.pub; do
+        [ -f "$k" ] || continue
+        cp "$k" "$SR/etc/kdos/keys/test-${k##*/}"
+        cp "$k" "$SR/etc/kdos/keys/tree/test-${k##*/}"
+        note "the v0.2 root also trusts ${k##*/} (--trust)"
+    done
+fi
+awk '/^P:/ { print substr($0, 3) }' "$PKGS" | LC_ALL=C sort -u > "$SR/var/lib/kdos/world"
+nworld=$(wc -l < "$SR/var/lib/kdos/world")
+printf '/dev/sda2 / ext4 rw 0 0\n' > "$W/mounts"
+ok "the v0.2 root at $SR, $nworld packages in its world set"
+
+repos="$SR/ports/core $SR/ports/src/system $SR/ports/src/art $SR/ports/src/desktop $SR/ports/src/daemons"
+mkdir -p "$W/state" "$W/cache" "$W/esp-none"
+client() {
+    env KDOS_UPDATE_SYSROOT="$SR" KDOS_UPDATE_STATE="$W/state/update.state" \
+        KDOS_UPDATE_CACHE="$W/cache" KDOS_TREE_KEYS="$SR/etc/kdos/keys/tree" \
+        KPKG_KEYRING="$SR/etc/kdos/keys" KPKG_CONF="$SR/etc/kpkg.conf" KPKG_ROOT="$SR" \
+        PORT_REPO="$repos" KDOS_UPDATE_TREE="$CAND/tree" KDOS_UPDATE_BINHOST="$CAND/binhost" \
+        KDOS_UPDATE_IMAGE="$CAND/image" KDOS_MOUNTS="$W/mounts" \
+        KDOS_BOOTSTATE="$W/esp-none/bootstate" KDOS_UPDATE_SLOT= KDOS_UPDATE_FRONT= \
+        PATH="$BIN:$PATH" "$@"
+}
+
+# What the client is handed is checked first, each check on its own, so a
+# candidate the client refuses still gets every reason named.
+echo
+echo "==> the build-config hash"
+# kp_hash.c's kp_buildconfig_hash over a chroot.env, as build_env_load reads
+# it: KEY=value lines, a value in double quotes taken without them.
+bhash() {
+    awk -v arch="$(uname -m)" '
+        { k = $0; sub(/=.*/, "", k); v = $0; sub(/^[^=]*=/, "", v)
+          if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2); e[k] = v }
+        END { printf "arch=%s\nlibc=musl\ntarget=%s\ncc=%s\ncflags=%s\ncxxflags=%s\nldflags=%s\n",
+                     arch, e["KDOS_TARGET"] != "" ? e["KDOS_TARGET"] : "native", e["KPKG_CC_ID"],
+                     e["CFLAGS"], e["CXXFLAGS"], e["LDFLAGS"] }' "$1" | sha256sum | cut -d' ' -f1
+}
+[ "$(bhash "$SR/etc/kdos/chroot.env")" = "$V02_B" ] ||
+    stop "the B: computed here from v0.2's own chroot.env is not $V02_B: this computation is wrong"
+bad=$(awk -v b="$V02_B" '/^B:/ && substr($0, 3) != b { n++ } END { print n + 0 }' "$CAND/binhost/PACKAGES")
+nb=$(grep -c '^B:' "$CAND/binhost/PACKAGES")
+[ "$bad" = 0 ] && [ "$nb" -gt 0 ] && ok "all $nb B: lines of the candidate's PACKAGES are ${V02_B:0:12}…" ||
+    fail "$bad of $nb B: lines of the candidate's PACKAGES are not v0.2's ${V02_B:0:12}…: every v0.2 machine with an app is refused the image"
+
+echo
+echo "==> signatures"
+sig_check() {   # <file> <ring> <what> [<key id it must carry>]
+    local f=$1 ring=$2 what=$3 need=${4:-} ids
+    ids=$(awk '{ print $2 }' "$f.sig" | LC_ALL=C sort -u | tr '\n' ' ')
+    for id in $ids; do
+        [ "$id" = "$KEY_RELEASE" ] || [ "$id" = "$KEY_BINHOST" ] ||
+            fail "$what is signed by $id, which no v0.2 machine holds"
+    done
+    [ -z "$need" ] || case " $ids" in *" $need "*) ;; *) fail "$what carries no signature by $need" ;; esac
+    if KPKG_KEYRING="$ring" "$BIN/kpkg" verify-pkg "$f" >/dev/null 2>&1; then
+        ok "$what: ${ids% }"
+    else
+        fail "$what does not verify against v0.2's ${ring#"$SR"/}"
+    fi
+}
+sig_check "$CAND/tree/kdos-ports.tar.xz" "$SR/etc/kdos/keys/tree" "the tree" "$KEY_RELEASE"
+sig_check "$CAND/binhost/kdos-update.idx" "$SR/etc/kdos/keys" "the binhost's index"
+sig_check "$CAND/binhost/PACKAGES" "$SR/etc/kdos/keys" "PACKAGES"
+[ ! -f "$CAND/binhost/swcatalog--xml--kdos-binhost.xml" ] ||
+    sig_check "$CAND/binhost/swcatalog--xml--kdos-binhost.xml" "$SR/etc/kdos/keys" "the AppStream catalogue"
+sig_check "$CAND/image/kdos-update.idx" "$SR/etc/kdos/keys" "the image's index"
+sig_check "$CAND/image/kdos-image.manifest" "$SR/etc/kdos/keys" "the image manifest"
+
+echo
+echo "==> asset names and sizes"
+idx_check() {   # <dir> <lane>
+    local out
+    out=$(awk -v rmax="$REL_MAX" -v amax="$ASSET_MAX" -v big="$ASSET_BYTES" \
+              -v part="$PART_BYTES" -v lane="$2" '
+        function name_ok(s, max) { return length(s) > 0 && length(s) <= max &&
+                                          s ~ /^[A-Za-z0-9_+~][A-Za-z0-9._+~-]*$/ }
+        NR == 1 { if ($0 != "# kdos-update-index 1") print "the first line is not # kdos-update-index 1"; next }
+        /^#/ || NF == 0 { next }
+        $1 == "version" { if (!name_ok($2, rmax)) print "version " $2 " is past " rmax " characters or the alphabet"; next }
+        $1 == "releases" { next }
+        NF != 5 { print "line " NR " is not <sha256> <size> <release> <asset> <path>"; next }
+        {
+            if ($3 != "-" && !name_ok($3, rmax)) print $5 ": release " $3 " is past " rmax " characters or the alphabet"
+            if (!name_ok($4, amax)) print $5 ": asset " $4 " is past " amax " characters or the alphabet"
+            if ($2 + 0 >= big) print $5 ": " $2 " bytes, past one GitHub asset"
+            if (lane == "image" && $5 ~ /\.full\.[0-9]+$/ && $2 + 0 >= part) print $5 ": " $2 " bytes, past a 1,900 MiB part"
+            if (index($5, lane "/") != 1) print $5 " is not under " lane "/"
+            if (prev != "" && $5 <= prev) print $5 " is out of order"
+            prev = $5; n++
+            low = tolower($4); gsub(/[^a-z0-9._-]/, ".", low); gsub(/\.\.+/, ".", low)
+            if (low in seen) print $4 " and " seen[low] " are one name on GitHub"
+            seen[low] = $4
+        }
+        END { print "#count " n + 0 }' "$1/kdos-update.idx")
+    local n=${out##*#count }
+    out=${out%#count*}
+    if [ -n "${out//[$'\n ']/}" ]; then
+        while IFS= read -r l; do [ -z "$l" ] || fail "$2: $l"; done <<< "$out"
+    else
+        ok "$2: $n files, every name and size within the limits"
+    fi
+    [ "$2" != image ] || [ "$n" -le "$RELEASE_CAP" ] || fail "image: $n files; one release holds $RELEASE_CAP"
+}
+idx_check "$CAND/binhost" binhost
+idx_check "$CAND/image" image
+TREE_TAR=$CAND/tree/kdos-ports.tar.xz
+tar -tJf "$TREE_TAR" > "$W/tree.list" 2>/dev/null || fail "kdos-ports.tar.xz is not an xz tar"
+if grep -qx './RELEASE' "$W/tree.list"; then
+    notes=$(tar -xJOf "$TREE_TAR" ./RELEASE | wc -c)
+    [ "$notes" -le "$NOTES_MAX" ] && ok "RELEASE is $notes bytes" ||
+        fail "RELEASE is $notes bytes; a v0.2 machine reads the first $NOTES_MAX"
+else
+    fail "the candidate tree has no RELEASE"
+fi
+
+echo
+echo "==> port continuity"
+# The repositories v0.2's kpkg.conf names, and nothing else: a port moved to
+# another area is one no v0.2 machine can see.
+awk -F/ '($2 == "core" && NF == 5 && $5 == "kpkgbuild") ||
+         ($2 == "src" && $3 ~ /^(system|art|desktop|daemons)$/ && NF == 5 && $5 == "kpkgbuild") { print $4 }' \
+    "$W/tree.list" | LC_ALL=C sort -u > "$W/ports.names"
+RM=$REPO/ports/removed-v0.3
+: > "$W/removed.names"
+if [ -f "$RM" ]; then
+    while read -r p reason; do
+        case $p in ''|'#'*) continue ;; esac
+        [ -n "$reason" ] || fail "ports/removed-v0.3: $p has no reason"
+        case $p in firmware-*) fail "ports/removed-v0.3 names $p: a firmware-* port is never removed or renamed" ;; esac
+        printf '%s\n' "$p" >> "$W/removed.names"
+    done < "$RM"
+    LC_ALL=C sort -u -o "$W/removed.names" "$W/removed.names"
+fi
+LC_ALL=C comm -23 "$SR/var/lib/kdos/world" "$W/ports.names" > "$W/gone.names"
+unlisted=$(LC_ALL=C comm -23 "$W/gone.names" "$W/removed.names")
+nlisted=$(LC_ALL=C comm -12 "$W/gone.names" "$W/removed.names" | wc -l)
+[ -z "$unlisted" ] && ok "every v0.2 package is a port, $nlisted listed in ports/removed-v0.3" ||
+    fail "v0.2 packages that are no port and not in ports/removed-v0.3: $(echo $unlisted)"
+awk '/^P:/ { print substr($0, 3) }' "$CAND/binhost/PACKAGES" | LC_ALL=C sort -u > "$W/binhost.names"
+unbuilt=$(LC_ALL=C comm -23 "$W/ports.names" "$W/binhost.names")
+[ -z "$unbuilt" ] && ok "every one of $(wc -l < "$W/ports.names") ports has a stanza in the candidate binhost" ||
+    fail "ports with no stanza in the candidate binhost: $(echo $unbuilt)"
+
+echo
+echo "==> kdos update fetch"
+want=$(tar -xJOf "$TREE_TAR" ./TREE 2>/dev/null | awk '$1 == "commit" { print $2; exit }')
+[ -n "$want" ] || fail "kdos-ports.tar.xz has no ./TREE naming a commit"
+if client "${ASROOT[@]}" "$BIN/kdos" update fetch > "$W/fetch.log" 2>&1; then
+    ok "fetch exited 0"
+else
+    sed 's/^/        /' "$W/fetch.log"
+    stop "kdos update fetch refused the candidate"
+fi
+have=$(awk '$1 == "commit" { print $2; exit }' "$SR/ports/TREE")
+if [ -n "$want" ] && [ -n "$have" ] && { [[ $want == "$have"* ]] || [[ $have == "$want"* ]]; }; then
+    ok "/ports holds the candidate's tree $have"
+else
+    fail "/ports holds tree $have, not the candidate's ${want:-?}"
+fi
+grep -q '^slot image: .*, signed by key' "$W/fetch.log" && ok "the slot image manifest was fetched" ||
+    { sed 's/^/        /' "$W/fetch.log"; fail "fetch did not take the slot image"; }
+grep -q '^binhost index: [0-9]* packages, signed by key' "$W/fetch.log" && ok "the binhost index was fetched" ||
+    { sed 's/^/        /' "$W/fetch.log"; fail "fetch did not take the binhost index"; }
+
+echo
+echo "==> the image, read by v0.2"
+if KPKG_KEYRING="$SR/etc/kdos/keys" "$BIN/kdos" image verify "$CAND/image" > "$W/verify.log" 2>&1; then
+    ok "$(tail -n1 "$W/verify.log")"
+else
+    sed 's/^/        /' "$W/verify.log"
+    fail "kdos image verify refuses the image"
+fi
+# Every bundle whole, with v0.2's zstd and the memory limit the client
+# gives it: the full parts as one stream, in the manifest's order, and each
+# delta on its own.
+decode() {   # <what> <file>...
+    local res
+    res=$(cat "${@:2}" | "$BIN/zstd" -dcq --memory=2048MB |
+          { IFS= read -r l; printf '%s\n' "$l"; cat > /dev/null; }; echo "rc=${PIPESTATUS[0]}${PIPESTATUS[1]}")
+    if [ "$res" = $'kdos-objects 1\nrc=00' ]; then
+        ok "$1 decodes with v0.2's zstd"
+    else
+        fail "$1 does not decode with v0.2's zstd to a kdos-objects 1 stream"
+    fi
+}
+mapfile -t parts < <(awk '$1 == "part" { print $2 }' "$CAND/image/kdos-image.manifest")
+if [ "${#parts[@]}" = 0 ]; then
+    fail "the manifest names no part"
+else
+    decode "the full bundle (${#parts[@]} part$([ "${#parts[@]}" = 1 ] || echo s))" "${parts[@]/#/$CAND/image/}"
+fi
+while read -r d; do
+    decode "delta $d" "$CAND/image/$d"
+done < <(awk '$1 == "delta" { print $2 }' "$CAND/image/kdos-image.manifest")
+"$BIN/xz" -t "$CAND/tree/kdos-ports.tar.xz" && ok "the tree decodes with v0.2's xz" ||
+    fail "the tree does not decode with v0.2's xz"
+
+echo
+echo "==> kdos update check and apply --dry-run --image"
+client "$BIN/kdos" update check --json > "$W/check.json" 2> "$W/check.err"
+grep -q '"lane":"image"' "$W/check.json" && ok "check offers lane image" ||
+    { sed 's/^/        /' "$W/check.json" "$W/check.err"; fail "check does not offer lane image"; }
+mkdir -p "$W/dry"
+if client "$BIN/kdos" update apply --dry-run --image --root "$W/dry" > "$W/dry.log" 2>&1 &&
+   ! grep -q 'needs-source\|not in release' "$W/dry.log"; then
+    ok "$(grep -m1 '^slot image' "$W/dry.log")"
+    ok "the $nworld world packages and their dependencies are covered by the candidate binhost"
+else
+    sed 's/^/        /' "$W/dry.log"
+    fail "apply --dry-run --image refuses: a v0.2 machine with this world set would get no image"
+fi
+
+echo
+echo "==> the slot, written by v0.2"
+if client "$BIN/kdos" image unpack "$CAND/image" "$SLOT" --keys "$SR/etc/kdos/keys" \
+       > "$W/unpack.log" 2>&1; then
+    ok "kdos image unpack wrote $(du -sh "$SLOT" 2>/dev/null | cut -f1) with v0.2's zstd"
+else
+    tail -n 20 "$W/unpack.log" | sed 's/^/        /'
+    stop "kdos image unpack could not write the slot"
+fi
+# The acquire checks the slot with the running root's pack store bound over
+# the slot's (check_slot in update.c), so the store's directories are the
+# v0.2 root's here too.
+if [ -d "$SR/var/lib/kdos/packs" ] && [ -d "$SLOT/var/lib/kdos/packs" ]; then
+    rm -rf "$SLOT/var/lib/kdos/packs"
+    cp -a "$SR/var/lib/kdos/packs" "$SLOT/var/lib/kdos/packs"
+fi
+# A file whose mode lets only root read it (dbus-daemon-launch-helper is
+# 4110) cannot be hashed by anyone else and is reported `changed`. Run as
+# another user, those lines alone are set aside, by name.
+find "$SLOT" -xdev -type f ! -readable -printf './%P\n' 2>/dev/null | LC_ALL=C sort > "$W/unreadable"
+"$BIN/kpkg" check --all --brief --log "$W/slot-check.log" --root "$SLOT" > "$W/slot-check.out" 2>&1
+rc=$?
+awk '$2 == "missing" || $2 == "changed" || $2 == "mode" { print $2, $3 }' "$W/slot-check.log" |
+    LC_ALL=C sort -u > "$W/slot-faults"
+real=$(awk 'NR == FNR { u[$0] = 1; next } !($1 == "changed" && ($2 in u))' "$W/unreadable" "$W/slot-faults")
+nunread=$(awk 'NR == FNR { u[$0] = 1; next } $1 == "changed" && ($2 in u)' "$W/unreadable" "$W/slot-faults" | wc -l)
+if [ "$rc" = 0 ] || { [ "$rc" = 1 ] && [ -z "$real" ] && [ "$(id -u)" != 0 ]; }; then
+    ok "v0.2's kpkg check --all: $(tail -n1 "$W/slot-check.out")"
+    [ "$nunread" = 0 ] || note "$nunread file(s) only root can read were not hashed; run as root to check them"
+else
+    printf '%s\n' "$real" | head -n 20 | sed 's/^/        /'
+    fail "v0.2's kpkg check --all --root fails on the slot (exit $rc): every acquire would stop there"
+fi
+[ -f "$SLOT/etc/kdos/chroot.env" ] && [ "$(bhash "$SLOT/etc/kdos/chroot.env")" = "$V02_B" ] &&
+    ok "the slot's chroot.env makes B: ${V02_B:0:12}…" ||
+    fail "the slot's /etc/kdos/chroot.env does not make v0.2's B:, which the world step installs under"
+
+echo
+echo "==> the candidate's kpkg, with v0.2's argument vectors"
+# The slot's own programs through the slot's own loader. A link the slot
+# holds as an absolute path is resolved inside the slot.
+in_slot() {
+    local p=$1 t n=0
+    while [ -L "$SLOT$p" ] && [ "$n" -lt 8 ]; do
+        t=$(readlink "$SLOT$p")
+        case $t in /*) p=$t ;; *) p=$(dirname "$p")/$t ;; esac
+        n=$((n + 1))
+    done
+    printf '%s%s\n' "$SLOT" "$p"
+}
+CK=$(in_slot /usr/bin/kpkg)
+[ -x "$CK" ] && [ -x "$SLOT/usr/lib/libc.so" ] || stop "the slot has no /usr/bin/kpkg or /usr/lib/libc.so"
+PORT=${KDOS_UPDATECOMPAT_PORT:-which}
+KR=$W/kroot
+mkdir -p "$KR" "$W/sources" "$W/packages" "$W/work" "$W/bhcache" "$W/archive"
+ckpkg() {
+    env -u KDOS_TARGET -u KPKG_CC_ID -u CFLAGS -u CXXFLAGS -u LDFLAGS \
+        KPKG_CONF="$SLOT/etc/kpkg.conf" KPKG_ROOT="$KR" PORT_REPO="$repos" \
+        SOURCE_DIR="$W/sources" PACKAGE_DIR="$W/packages" WORK_DIR="$W/work" \
+        KPKG_KEYRING="$SR/etc/kdos/keys" KDOS_SOURCES_BASE="$W/archive" \
+        "${slotenv[@]}" "$SLOT/usr/lib/libc.so" --library-path "$SLOT/usr/lib" "$CK" "$@"
+}
+slotenv=()
+while IFS= read -r l; do
+    k=${l%%=*} v=${l#*=}
+    [[ $v == \"*\" ]] && v=${v:1:${#v}-2}
+    slotenv+=("$k=$v")
+done < <(grep -E '^(KPKG_CC_ID|CFLAGS|CXXFLAGS|LDFLAGS|KDOS_TARGET)=' "$SLOT/etc/kdos/chroot.env")
+pdir=""
+for d in $repos; do
+    for c in "$d"/*/"$PORT" "$d/$PORT"; do [ -f "$c/kpkgbuild" ] && { pdir=$c; break 2; }; done
+done
+[ -n "$pdir" ] || stop "$PORT is not a port of the candidate tree; name another with KDOS_UPDATECOMPAT_PORT"
+srcc=$REPO/ports/.srccache
+[ -z "${KDOS_SRCCACHE:-}" ] || srcc=$(caller "$KDOS_SRCCACHE")
+nsrc=0
+: > "$W/k-size.want"
+while read -r hex file; do
+    line=$(grep -m1 "^$hex " "$SR/ports/sources.idx") || stop "$file of $PORT is not in the candidate's sources.idx"
+    read -r _ tag asset _ <<< "$line"
+    from=$srcc/sha256-${hex:0:2}/$hex
+    [ -f "$from" ] || stop "$file of $PORT is not in $srcc; make fetch, or KDOS_SRCCACHE"
+    mkdir -p "$W/archive/$tag"
+    ln "$from" "$W/archive/$tag/$asset" 2>/dev/null || cp "$from" "$W/archive/$tag/$asset"
+    printf '%s %s\n' "$file" "$(stat -c %s "$from")" >> "$W/k-size.want"
+    nsrc=$((nsrc + 1))
+done < <(awk '$1 == "sha256" && $2 == "=" { print $3, $4 }' "$pdir/kpkgbuild")
+# remote_sizes in update.c splits each line at its last space and keeps the
+# number only for a name the recipe's sha256 lines spell: every archive must
+# come back so, at its size.
+ckpkg fetch --size "$PORT" > "$W/k-size.out" 2>&1; rc=$?
+lines=$(awk 'NR == FNR { want[$0] = 1; next } $0 in want { k++ } END { print k + 0 }' \
+    "$W/k-size.want" "$W/k-size.out")
+[ "$rc" = 0 ] && [ "$lines" = "$nsrc" ] && ok "fetch --size $PORT: $lines line(s) of <file> <bytes>" ||
+    { sed 's/^/        /' "$W/k-size.out"; fail "fetch --size $PORT exited $rc with $lines of $nsrc lines update.c reads as its archives' sizes"; }
+ckpkg fetch "$PORT" > "$W/k-fetch.out" 2>&1 && ok "fetch $PORT" ||
+    { sed 's/^/        /' "$W/k-fetch.out"; fail "fetch $PORT"; }
+pkgfile=$(awk -v p="$PORT" '$0 == "P:" p { s = 1; next } /^P:/ { s = 0 } s && /^F:/ { print substr($0, 3); exit }' "$CAND/binhost/PACKAGES")
+if [ -z "$pkgfile" ]; then
+    fail "$PORT has no stanza in the candidate's PACKAGES"
+else
+    for f in PACKAGES PACKAGES.sig "$pkgfile" "$pkgfile.sig"; do
+        [ ! -f "$CAND/binhost/$f" ] || ln "$CAND/binhost/$f" "$W/bhcache/$f" 2>/dev/null ||
+            cp "$CAND/binhost/$f" "$W/bhcache/$f"
+    done
+    ckpkg binhost --root "$KR" "$W/bhcache" "$PORT" > "$W/k-binhost.out" 2>&1 &&
+        [ -f "$KR/var/lib/kpkg/db/$PORT" ] && ok "binhost --root <root> <cache> $PORT installed it" ||
+        { sed 's/^/        /' "$W/k-binhost.out"; fail "binhost --root <root> <cache> $PORT"; }
+    ckpkg remove "$PORT" > "$W/k-remove.out" 2>&1 && [ ! -e "$KR/var/lib/kpkg/db/$PORT" ] &&
+        ok "remove $PORT" || { sed 's/^/        /' "$W/k-remove.out"; fail "remove $PORT"; }
+fi
+# A port no tree holds: the vector is taken when kpkg reads -f as its flag
+# and goes on to look for the port, and refused when it names the flag as an
+# unknown option or as a port, or never reaches the port at all.
+ckpkg install -f kdos-updatecompat-none > "$W/k-install.out" 2>&1
+if grep -q 'kdos-updatecompat-none' "$W/k-install.out" &&
+   ! grep -qiE 'unknown option|usage:|no tool named|(^|[^[:alnum:]])-f([^[:alnum:]-]|$)' "$W/k-install.out"; then
+    ok "install -f is taken: $(grep -m1 'kdos-updatecompat-none' "$W/k-install.out")"
+else
+    sed 's/^/        /' "$W/k-install.out"
+    fail "install -f is not an argument vector the candidate's kpkg takes"
+fi
+
+echo
+echo "==> the boot menu"
+if grep -q 'print-config' <<< "$("$BIN/limine" --help 2>&1)"; then
+    note "Limine 12.9.0 has a configuration parser here; add it to this check"
+else
+    note "$("$BIN/limine" --version 2>&1 | head -n1)'s tool parses no limine.conf: only a boot of a v0.2 disk proves the menu"
+fi
+mkbz() {
+    python3 -I -c '
+import sys
+b = bytearray(0x400)
+b[0x202:0x206] = b"HdrS"
+b[0x20E] = 0x00; b[0x20F] = 0x01
+v = (sys.argv[2] + " (kdos@kdos) #1").encode()
+b[0x300:0x300 + len(v)] = v
+open(sys.argv[1], "wb").write(b)' "$1" "$2"
+}
+# The ESP kinstall leaves and the steps an update takes on it: the menu of a
+# flat install, both slots named, slot b deployed and tried, an accent and a
+# splash chosen.
+menu() {   # <dir> <kdos-bootctl...>
+    local E=$1; shift
+    mkdir -p "$E/esp/EFI/kdos" "$E/ra/boot" "$E/rb/boot"
+    mkbz "$E/esp/EFI/kdos/vmlinuz" 7.2.6
+    echo flat > "$E/esp/EFI/kdos/initramfs.cpio.gz"
+    mkbz "$E/ra/boot/vmlinuz-kdos" 7.2.6
+    echo a > "$E/ra/boot/initramfs.cpio.gz"
+    mkbz "$E/rb/boot/vmlinuz-kdos" 7.3.0
+    echo b > "$E/rb/boot/initramfs.cpio.gz"
+    {
+        printf 'timeout: 10\ndefault_entry: 1\n\n'
+        printf '/KDOS\n    protocol: linux\n    path: boot():/EFI/kdos/vmlinuz\n'
+        printf '    module_path: boot():/EFI/kdos/initramfs.cpio.gz\n'
+        printf '    cmdline: bootstate=UUID=ESP-1 root=UUID=AAAA-1111 rw quiet\n'
+    } > "$E/esp/limine.conf"
+    local b=(env KDOS_BOOTSTATE="$E/esp/EFI/kdos/bootstate" KDOS_LIMINE_CONF="$E/esp/limine.conf"
+             KDOS_MOUNTS="$W/mounts" "$@")
+    "${b[@]}" set-slot a AAAA-1111 && "${b[@]}" set-slot b BBBB-2222 &&
+        "${b[@]}" deploy "$E/rb" b && "${b[@]}" try b && "${b[@]}" theme bone &&
+        "${b[@]}" splash phosphor
+}
+shape() {   # every option name, and every line that is neither one nor an entry
+    awk '/^[ \t]*$/ || /^[ \t]*#/ { next }
+         /^\/+[^\/]/ { match($0, /^\/+/); print "entry " RLENGTH; next }
+         /^[ \t]*[a-z_]+:/ { k = $0; sub(/^[ \t]*/, "", k); sub(/:.*/, "", k); print "key " k; next }
+         { print "line " $0 }' "$1" | LC_ALL=C sort -u
+}
+ln -s "$(in_slot /usr/bin/kdos-bootctl)" "$W/kdos-bootctl"
+if menu "$W/menu-v02" "$BIN/kdos-bootctl" > "$W/menu-v02.log" 2>&1 &&
+   menu "$W/menu-cand" "$SLOT/usr/lib/libc.so" --library-path "$SLOT/usr/lib" "$W/kdos-bootctl" \
+       > "$W/menu-cand.log" 2>&1; then
+    shape "$W/menu-v02/esp/limine.conf" > "$W/menu-v02.shape"
+    shape "$W/menu-cand/esp/limine.conf" > "$W/menu-cand.shape"
+    new=$(LC_ALL=C comm -13 "$W/menu-v02.shape" "$W/menu-cand.shape")
+    [ -z "$new" ] && ok "the candidate's menu uses only what v0.2's writes: $(grep -c '^key' "$W/menu-cand.shape") option names" ||
+        fail "the candidate's kdos-bootctl writes what v0.2's does not, unproven on Limine 12.9.0: $(echo $new)"
+else
+    sed 's/^/        /' "$W/menu-v02.log" "$W/menu-cand.log"
+    fail "a fixture ESP's menu could not be written by both kdos-bootctls"
+fi
+
+finish

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = neochat
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d2cc861f00b975ade4813c9f4340a3d35ff24d9bcab9d737f7688dd133727d0d  neochat-26.08.2.tar.xz
+sha256      = 0858891f64116ec25883158b94233eb0fa3c7449640340868ecfbf4205555c81  neochat-26.08.3.tar.xz
 description = Matrix chat client — end-to-end encrypted rooms, spaces, threads and push notifications
 homepage    = https://apps.kde.org/neochat/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND GPL-3.0-only AND GPL-3.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-2-Clause AND BSD-3-Clause AND MIT AND CC-BY-SA-4.0 AND CC0-1.0

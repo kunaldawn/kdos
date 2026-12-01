@@ -39,7 +39,8 @@
 # testing/install-to-disk.sh from the same ISO, since the greeter names the
 # release it runs.
 # KDOS_RIG_IMAGE names another rig image; KDOS_SITESHOTS_DOCKER_ARGS adds
-# arguments to every `docker run`, such as `--gpus all` for NVIDIA's own EGL.
+# arguments to every container run, such as `--gpus all` for NVIDIA's own EGL;
+# KDOS_ENGINE names the engine (script/lib/engine.sh).
 #
 # Every picture is the shipped system as it starts: the only things the runs
 # put on the machine are files a user would have (the accent wallpapers copied
@@ -51,6 +52,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE=${KDOS_RIG_IMAGE:-kdos-qemu-py:latest}
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+ROOTLESS=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh rootless)
 DISK=${KDOS_SITESHOTS_DISK:-build/kdos-target.qcow2}
 RAW=build/siteshots
 OUT=site/assets/shots
@@ -99,17 +102,27 @@ mapfile -t ACCENTS < <(sed -n 's/^[[:space:]]*X(\([a-z][a-z]*\), ".*/\1/p' src/l
 containers=()
 cleanup() {
     for c in "${containers[@]}"; do
-        docker rm -f "$c" >/dev/null 2>&1 || true
+        "$ENGINE" rm -f "$c" >/dev/null 2>&1 || true
     done
 }
 trap cleanup EXIT
 
+# UNDER A ROOTLESS ENGINE the caller is mapped in by engine.sh user and
+# keeps its own groups by engine.sh kvm; a numeric --group-add there would
+# name a subordinate gid, which opens neither device.
 docker_args() {   # docker_args gl|plain
-    local args=(--rm --user "$(id -u):$(id -g)" -e HOME=/tmp
-                --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)"
-                -v "$PWD:/kdos" -w /kdos)
+    local args user kvm
+    read -ra user <<<"$(KDOS_ENGINE=$ENGINE script/lib/engine.sh user)"
+    if [ "$ROOTLESS" = 1 ]; then
+        read -ra kvm <<<"$(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm)"
+    else
+        kvm=(--device /dev/kvm --group-add "$(stat -c %g /dev/kvm)")
+    fi
+    args=(--rm --pull=never "${user[@]}" -e HOME=/tmp "${kvm[@]}"
+          -v "$PWD:/kdos" -w /kdos)
     if [ "$1" = gl ]; then
-        args+=(--device /dev/dri --group-add "$(stat -c %g "$RENDER")")
+        args+=(--device /dev/dri)
+        [ "$ROOTLESS" = 1 ] || args+=(--group-add "$(stat -c %g "$RENDER")")
     fi
     # shellcheck disable=SC2206 # extra docker arguments, split as words on purpose
     args+=(${KDOS_SITESHOTS_DOCKER_ARGS:-})
@@ -130,7 +143,7 @@ rig() {
     local gl=()
     [ "$mode" = gl ] && gl=(--gl)
     echo "==> $run"
-    docker run --name "$name" "${args[@]}" "${extra[@]}" "$IMAGE" \
+    "$ENGINE" run --name "$name" "${args[@]}" "${extra[@]}" "$IMAGE" \
         python3 testing/vnc-shot.py --size 1920x1080 "${gl[@]}" \
         --serial-log "$RAW/$run/serial.log" "$@"
 }
@@ -211,7 +224,7 @@ run_boot() {
     containers+=("$name")
     mapfile -t args < <(docker_args plain)
     echo "==> boot"
-    docker run --name "$name" -i "${args[@]}" "$IMAGE" python3 - "$RAW/boot" <<'PY'
+    "$ENGINE" run --name "$name" -i "${args[@]}" "$IMAGE" python3 - "$RAW/boot" <<'PY'
 import importlib.util, os, subprocess, sys, tempfile, time
 spec = importlib.util.spec_from_file_location("vs", "testing/vnc-shot.py")
 vs = importlib.util.module_from_spec(spec)
@@ -345,7 +358,7 @@ run_accents() {
 run_installer() {
     local d=$RAW/installer args pass='correct horse battery'
     mapfile -t args < <(docker_args plain)
-    docker run "${args[@]}" "$IMAGE" qemu-img create -q -f qcow2 "$d/blank.qcow2" 40G
+    "$ENGINE" run "${args[@]}" "$IMAGE" qemu-img create -q -f qcow2 "$d/blank.qcow2" 40G
     rig installer gl -- --disk "$d/blank.qcow2" --allow-disk-growth --dismiss-picker \
         --cmd kdos-installer-gui --sleep 40 --shot "$d/installer-welcome.ppm" \
         --keys alt-right --keys alt-right --sleep 8 --shot "$d/installer-disk.ppm" \
@@ -383,7 +396,7 @@ run_installed() {
     local args
     mapfile -t args < <(docker_args plain)
     rm -f "$d/disk.qcow2"
-    docker run "${args[@]}" -v "$(dirname "$disk"):$(dirname "$disk"):ro" "$IMAGE" \
+    "$ENGINE" run "${args[@]}" -v "$(dirname "$disk"):$(dirname "$disk"):ro" "$IMAGE" \
         qemu-img create -q -f qcow2 -b "$disk" -F qcow2 "$d/disk.qcow2"
     rig installed gl "$(dirname "$disk"):$(dirname "$disk"):ro" -- \
         --disk "$d/disk.qcow2" --no-cdrom --until greeter \
@@ -623,7 +636,7 @@ PY
 
 if [ "$convert_only" = 0 ]; then
     [ -f build/iso-build/kdos.iso ] || { echo "siteshots: no ISO at build/iso-build/kdos.iso" >&2; exit 1; }
-    docker image inspect "$IMAGE" >/dev/null 2>&1 ||
+    "$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1 ||
         { echo "siteshots: no rig image $IMAGE; run testing/rig-image.sh" >&2; exit 1; }
     RENDER=$(find /dev/dri -name 'renderD*' -print -quit 2>/dev/null || true)
     for r in "${runs[@]}"; do

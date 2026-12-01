@@ -189,7 +189,7 @@ above.
 libdiscover is private to Discover and installs no header, so `build.sh` copies its headers, and
 the three the build generates (`DiscoverConfig.h` with the plugin IIDs, and the two export headers),
 to `/usr/include/discover`. [kdos-discover](#port-kdos-discover) builds its backend and its notifier
-plugin against them. The IIDs embed the full version (`org.kde.discover.6.8.2.…`), and Discover's
+plugin against them. The IIDs embed the full version (`org.kde.discover.6.8.3.…`), and Discover's
 loader skips a plugin whose IID differs, so every discover version bump, point releases included,
 rebuilds kdos-discover and changes its `KDOS_DISCOVER_VERSION`. Upstream keeps libdiscover private
 on purpose, so the header installation stays KDOS's.

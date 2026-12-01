@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = lvm2
-version     = 2.03.42
+version     = 2.03.44
 release     = 1
 source      = $name-$version.tgz::https://sourceware.org/pub/lvm2/LVM2.$version.tgz
-sha256      = 352703ef5b72ebb22d4f250284a29b89fe64d4049c6bf64c693f9af486c8081e  lvm2-2.03.42.tgz
+sha256      = 42f829927d2d459f5733fcdb38a5bf2455a8b84072193092450a9c69d6596eca  lvm2-2.03.44.tgz
 description = Logical volume management tools
 homepage    = https://sourceware.org/lvm2/
 license     = GPL-2.0-only AND LGPL-2.1-only

@@ -31,13 +31,6 @@ make DESTDIR=$PKG install
 
 find "$PKG/usr/share/dosbox-x/languages" -name '*.lng' ! -name 'en_US.lng' -delete
 
-for _size in 32 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps"
-	rsvg-convert -w "$_size" -h "$_size" \
-		-o "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps/dosbox-x.png" \
-		contrib/icons/dosbox-x.svg
-done
-
 cat > "$PKG/usr/share/applications/com.dosbox_x.DOSBox-X.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ft2-clone
-version     = 2.24
+version     = 2.30
 release     = 1
 source      = https://github.com/8bitbubsy/ft2-clone/archive/refs/tags/v$version.tar.gz
-sha256      = 27ad12f1fb86fe87bc669a66c8c1c9517f7bcac3af9f716db4a5b91856b05436  ft2-clone-2.24.tar.gz
+sha256      = 2dfddb5416a8ce4491558da5a654f15f99738e5912a180bb056a605ea46ebd77  ft2-clone-2.30.tar.gz
 description = Fasttracker II clone — the XM tracker, pixel for pixel, on SDL2
 homepage    = https://16-bits.org/ft2.php
 license     = BSD-3-Clause

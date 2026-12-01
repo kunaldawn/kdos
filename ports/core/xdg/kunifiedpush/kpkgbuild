@@ -10,10 +10,10 @@
 
 
 name        = kunifiedpush
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 52d9c7a2555890834b4ea773b0968e2748bccababdd8c06d076ba8e628acd02b  kunifiedpush-26.08.2.tar.xz
+sha256      = 01508999563915689401c2fe4dd608a61bb1f7a37dd095a91befcdb79823e6d1  kunifiedpush-26.08.3.tar.xz
 description = UnifiedPush client library, push distributor daemon and its System Settings page
 homepage    = https://invent.kde.org/libraries/kunifiedpush
 license     = LGPL-2.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0

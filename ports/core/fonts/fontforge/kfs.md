@@ -30,6 +30,17 @@ faces with it.
 - `-DENABLE_DOCS=OFF` — Build no HTML manual, which needs Sphinx. The manual pages are installed
   either way.
 
+## Patches
+The numbered patches are upstream's security fixes committed after 20251009, applied in their
+numbered order: `01` and `02` fix CVE-2025-15279 (the BMP reader's RLE decoder), `03`
+CVE-2025-15275 (images in an SFD file), `04` CVE-2025-15269 (ligatures in an SFD file) and `05`
+CVE-2025-15270 (kerning classes in an SFD file). A release past 20251009 carries them, so a
+version bump deletes the series.
+
+Three advisories repology matches against 20251009 are open upstream and in this build, each
+reached by opening a crafted file: CVE-2025-15276, in the Python data an SFD file can carry
+pickled, CVE-2025-15277 in the SGI image reader and CVE-2025-15278 in the XBM image reader.
+
 ## Notes
 
 `build.sh` replaces upstream's desktop entry with its own. Upstream's claims TrueType and OpenType

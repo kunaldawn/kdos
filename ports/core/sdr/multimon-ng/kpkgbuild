@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = multimon-ng
-version     = 1.6.1
+version     = 1.6.2
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/EliasOenal/multimon-ng/archive/refs/tags/$version.tar.gz
-sha256      = ee303da8ec19f862e4bcc8350f2f4d26c102376690bae3812612130228d8c0a1  multimon-ng-1.6.1.tar.gz
+sha256      = 9c3105d1d2553d06af7b3af0126dd7164f6142c4ab5434e0016f6eb01aff96b0  multimon-ng-1.6.2.tar.gz
 description = POCSAG, FLEX, AFSK, DTMF and the rest, demodulated from a stream of samples
 homepage    = https://github.com/EliasOenal/multimon-ng
 license     = GPL-2.0-or-later

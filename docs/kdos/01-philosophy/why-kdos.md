@@ -316,7 +316,7 @@ counts are kept in [Status](../06-reference/status.md#scale) and
 | C libraries written for this system, under `src/libs` | 9 |
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
-| Kernel | Linux 7.2.11 |
+| Kernel | Linux 7.3.7 |
 | Applications in the catalogue | 69 |
 | Shared runtimes beneath them | 7 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |
@@ -340,9 +340,9 @@ not carry. These ports are nothing else, `linux-firmware`'s eight vendor ports c
 
 | Port | Version | Download | What it is |
 |---|---|---|---|
-| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20260916 | 632 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
-| `intel-ucode` | 20260812 | 17 MiB | Upstream's whole Intel microcode set, concatenated into one bundle that sits in front of the initramfs for the kernel's early loader |
-| `sof-firmware` | 2026.09.1 | 17 MiB | Intel SOF audio DSP firmware and topologies. They are not part of `linux-firmware`, and Tiger Lake and newer machines have no sound without them |
+| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
+| `intel-ucode` | 20261110 | 18 MiB | Upstream's whole Intel microcode set, concatenated into one bundle that sits in front of the initramfs for the kernel's early loader |
+| `sof-firmware` | 2026.09.2 | 17 MiB | Intel SOF audio DSP firmware and topologies. They are not part of `linux-firmware`, and Tiger Lake and newer machines have no sound without them |
 | `meshtastic-firmware` | 2.7.26 | 260 MiB | Meshtastic's release images for ESP32, nRF52840, RP2040, RP2350 and STM32 boards, installed for flashing a radio, not for running here |
 | `rnode-firmware` | 1.86 | 59 MiB | The RNode release images for each supported LoRa board and the console image, which `rnodeconf-local` flashes without a network |
 | `wine-mono` | 10.4.1 | 38 MiB | Wine's .NET Framework runtime, installed where Wine looks before it offers a download. Building it needs MinGW and a .NET SDK, neither of which is a port |
@@ -387,12 +387,12 @@ any of them needs a working copy first. That copy is the *seed*.
 
 | Port | Version | Bootstrap payload |
 |---|---|---|
-| `rust` | 1.98.1 | 150 MiB of upstream 1.97.1 stage-0 binaries (`rustc` 101 MiB, `rust-std` 37 MiB and `cargo` 11 MiB) beside the 233 MiB source |
-| `go` | 1.27.2 | 57 MiB of upstream 1.25.9 bootstrap toolchain beside the 33 MiB source |
+| `rust` | 1.100.1 | 155 MiB of upstream 1.99.0 stage-0 binaries (`rustc` 104 MiB, `rust-std` 40 MiB and `cargo` 12 MiB) beside the 251 MiB source |
+| `go` | 1.27.4 | 57 MiB of upstream 1.25.9 bootstrap toolchain beside the 34 MiB source |
 | `zig` | 0.16.0 | `stage1/zig1.wasm`, inside the source tarball: a WebAssembly build of the compiler that the build translates to C and compiles to start its own bootstrap |
 | `ghc` | 9.12.4 | 239 MiB of upstream GHC 9.10.3 for musl, the statically linked Alpine build, beside the 32 MiB source. It compiles Hadrian, GHC's build system, and GHC's first stage |
-| `openjdk` | 25.0.4.1 | 134 MiB of Adoptium's Temurin 25.0.4.1 JDK for Alpine (musl), the same feature release, beside the 114 MiB source. It is the boot JDK the build compiles the class library and tools with |
-| `ocaml` | 5.5.1 | `boot/ocamlc` and `boot/ocamllex`, inside the source tarball: bytecode images of the compiler and the lexer generator, run by the `ocamlrun` the build compiles first, which rebuild every compiler and tool from source |
+| `openjdk` | 25.0.5.1 | 134 MiB of Adoptium's Temurin 25.0.4.1 JDK for Alpine (musl), the same feature release, beside the 114 MiB source. It is the boot JDK the build compiles the class library and tools with |
+| `ocaml` | 5.5.2 | `boot/ocamlc` and `boot/ocamllex`, inside the source tarball: bytecode images of the compiler and the lexer generator, run by the `ocamlrun` the build compiles first, which rebuild every compiler and tool from source |
 
 Every seed is pinned by version and sha256 like every other source, so the offline build still
 holds, and no seed is installed. Everything the seeds produce is compiled here: the shipped
@@ -465,9 +465,8 @@ processor has it, because the stock template recurses once per match and a page 
 upstream's fragments and compiles the translations. `iana-etc` is tables too, but generated at
 build time from IANA's own XML registries, each pinned by its hash, rather than taken as text
 somebody else produced. `ca-certificates` is generated the same way, from the `certdata.txt` of a
-pinned NSS release. The time-zone rules `nodejs` compiles into its `Temporal` support are the
-`zoneinfo64.res` that the `icu` port builds from its own source, in place of the copy inside the
-tarball's vendored `zoneinfo64` crate.
+pinned NSS release. `nodejs`'s `Temporal` reads its time-zone rules from the `icu` port's data
+at run time, not from the copy inside the tarball's vendored `zoneinfo64` crate.
 
 Some data is binary or generated upstream, and the file as shipped is the form upstream maintains.
 There is nothing earlier to build it from:

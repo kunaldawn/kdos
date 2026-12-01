@@ -248,10 +248,10 @@ banner comment:
 
 ```ini
 name        = zlib
-version     = 1.3.2
+version     = 1.4
 release     = 1
 source      = https://zlib.net/$name-$version.tar.gz
-sha256      = bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16  zlib-1.3.2.tar.gz
+sha256      = 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  zlib-1.4.tar.gz
 description = Compression library implementing the deflate compression method
 homepage    = https://zlib.net/
 license     = Zlib
@@ -318,10 +318,12 @@ image. The first phase, `00_cross`, uses them to build a cross compiler, and `10
 that to build a musl userland with a native compiler. `20_selfhost` then rebuilds the compiler, the
 C library and the tools they need inside a chroot, a directory tree the build enters as its root,
 using what `10_bootstrap` made, so everything from `30_foundation` onwards is built by a compiler
-KDOS produced. The finished image keeps gcc, clang, the build tools and `kpkg`, and takes Rust,
-Go and the other compilers prebuilt from the release's binhost when a build needs them, so any
-single port, the kernel included, can be rebuilt on the machine itself, offline once its sources
-and build dependencies are on disk. `kdos update install --source` does that for one port, and
+KDOS produced. The finished image keeps `kpkg` and gcc's run-time libraries and carries no
+compiler. The first step of a build on the machine is `sudo kdos update install build-tools`,
+which takes gcc, binutils and the other build tools prebuilt from the release's binhost, as Rust,
+Go and the other compilers are taken when a build needs them. With those installed, any single
+port, the kernel included, can be rebuilt on the machine itself, offline once its sources and
+build dependencies are on disk. `kdos update install --source` does that for one port, and
 `kdos update apply --source` for every package that is behind, downloading the sources first, in
 place of the release's signed binaries an install or an update takes by default. [`kdos
 rebuild`](../04-programs/kdos-command.md#kdos-rebuild) runs the whole build on a booted machine; no

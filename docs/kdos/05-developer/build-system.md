@@ -19,10 +19,13 @@ package the build made, and a bootable image at `build/iso-build/kdos.iso`, whic
 
 1. **`make build`** refuses to start while `build/iso-build/kdos.iso` is held open by another
    process, since rewriting an image a virtual machine is reading gives that guest I/O errors
-   (`make build ALLOW_ISO_IN_USE=1` overrides the check). It then builds the `os-dev` image from the
-   repository's `Dockerfile` (Alpine 3.23 with GCC, GNU make, the GNU userland, bison, flex, zstd
-   and Python) and
-   runs it with no network, `--privileged` and a CPU weight rather than a cap (see below). It asks docker for a terminal only when
+   (`make build ALLOW_ISO_IN_USE=1` overrides the check). It then makes sure the container engine
+   (`KDOS_ENGINE`, docker or podman) holds the builder image: the KDOS SDK that `ports/sdk.idx`
+   pins, `localhost/kdos-sdk:<tag>`, pulled by `make sdk-pull` when it is missing, or with
+   `KDOS_BUILDER=alpine`, or when no SDK is pinned, `os-dev`, built from the repository's
+   `Dockerfile` (Alpine 3.23 with GCC, GNU make, the GNU userland, bison, flex, zstd and Python).
+   It runs that image with `--pull=never`, no network, `--privileged` and a CPU weight rather than
+   a cap (see below). It asks the engine for a terminal only when
    its own standard input is one, so a build started with no terminal (from CI, or with
    `</dev/null`) still starts. Redirecting only the output is not enough: the container still gets
    a terminal and draws the full-screen interface into the file, so a logged build from an
@@ -38,9 +41,10 @@ The container sees the repository at `/workspace`. `src/`, `fs/`, `script/`, `po
 and `testing/`, the `Makefile`, the `Dockerfile` and `LICENSE` are mounted read-only and only `build/` is
 writable, so a build cannot modify its own sources; nothing else of the checkout, `.git`
 included, is mounted. The
-`Makefile` passes nineteen variables in:
+`Makefile` passes twenty variables in:
 
-- `HOST_UID` and `HOST_GID`, the owner the build's files are given back to (see [kdosbuild](#kdosbuild)).
+- `HOST_UID` and `HOST_GID`, the owner the build's files are given back to (see [kdosbuild](#kdosbuild)),
+  both empty under a rootless engine, whose container root already is that owner.
 - The commit: `KDOS_GIT_COMMIT` and `KDOS_GIT_DIRTY`, recorded in each snapshot and stamped into
   `/etc/os-release` and `/etc/kdos-release`; `KDOS_GIT_DATE`, the commit's date, stamped beside
   them; `KDOS_GIT_TIME`, the commit's time in Unix seconds, stamped into `/ports/TREE` and into
@@ -54,14 +58,18 @@ included, is mounted. The
   on any other value of the last three.
 - The caches: the compiler-cache switch `KDOS_CCACHE`, and the package-store switch
   `KDOS_PKG_STORE` with its cap `KDOS_PKG_STORE_MAX`.
-- The three opt-in packaging flags `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS` and `KDOS_MAKE_BINHOST`.
+- The four opt-in packaging flags `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST` and
+  `KDOS_SDK_IMAGE`.
 
 Each one's values and the step that reads it are in the table under
 [`env -i` means every variable must be named](#env--i-means-every-variable-must-be-named).
 
 It runs the container with `--cpu-shares=256`, a weight
-rather than a cap, and adds a `--cpus` cap only when `KDOS_JOBS` is set. `make build` downloads
-nothing; every source has to be in place beforehand, which is what `make fetch` does (see
+rather than a cap, and adds a `--cpus` cap only when `KDOS_JOBS` is set. A rootless engine gets
+neither unless the cgroup `cpu` controller is delegated to the user, because it refuses to start a
+container with a CPU setting it cannot apply; `script/lib/engine.sh cpu` is the test. `make build` downloads
+no source, and nothing at all once the builder image is in place; every source has to be in place
+beforehand, which is what `make fetch` does (see
 [Fetching sources in a container](#fetching-sources-in-a-container)).
 
 Four terms are used throughout:
@@ -112,7 +120,7 @@ phase names, and `hooks/` the git [pre-push hook](writing-ports.md#the-pre-push-
 | `44_apps` | Applications | Chroot | `packages.d/`: the natively ported graphical applications, KDE Gear's among them, on their subject shelves | `fs` |
 | `50_desktop` | Desktop | Chroot | `packages.txt`: the KDE Plasma session (KWin, `plasma-workspace`, `plasma-desktop`, System Settings, Discover and the other session modules), SDDM, the KDE portal, fcitx5 and its engines, KDOS's own Plasma integration from `src/art` and `src/desktop`, the seven daemons of `src/daemons` (six run as root; `kdos-mdnsd` runs as `nobody`), and the eleven meta ports | `fs` |
 | `60_kernel` | Kernel | Chroot | `packages.txt`: `dwarves` and `linux` | none |
-| `70_image` | Image | Chroot | 19 scripts: see [The packaging steps](#the-packaging-steps) | none |
+| `70_image` | Image | Chroot | 20 scripts: see [The packaging steps](#the-packaging-steps) | none |
 
 How many ports each list names and installs is counted in
 [The ports catalogue](../06-reference/ports-catalogue.md#the-phases).
@@ -666,6 +674,7 @@ inside it:
 | `KDOS_ISO_SOURCES` | `0` or `1` | `70_image/110_iso.sh`, to copy the sources onto the ISO (see [The packaging steps](#the-packaging-steps)) |
 | `KDOS_PACK_KDOS` | `0` or `1` | `70_image/100_packs.sh`, to pack this root filesystem as the base pack `kdos`, and `110_iso.sh`, to put that pack on the ISO |
 | `KDOS_MAKE_BINHOST` | `0` or `1` | `70_image/010_binhost.sh`, to write the packages this build made into a signed binhost |
+| `KDOS_SDK_IMAGE` | `0` or `1` | `70_image/115_sdk.sh`, to write the [SDK image](#the-sdk-image) into `build/sdk/` |
 | `KDOS_ISO_COMP` | `xz`, `xz-bcj`, `zstd:1` to `zstd:22`, or empty for `zstd:19` | `70_image/110_iso.sh`, as the codec of `system.sfs`; any other value stops the step |
 | `KDOS_ISO_BLOCK` | `4K` to `1M` in powers of two, or empty for `1M` | `70_image/110_iso.sh`, as the block size of `system.sfs`; any other value stops the step |
 | `KDOS_ISO_MAX` | Bytes, or empty for `1992294400` (1,900 MiB) | `70_image/110_iso.sh`, as the largest base ISO the [size gate](#the-image-ledger-and-the-size-gate) passes |
@@ -864,7 +873,7 @@ sweeps `build/fs` itself.
 
 | Step | Does |
 |---|---|
-| `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, moves the packages this build made into `build/binhost/` and signs an index over them with `kpkg index --sign`, under a `PORT_REPO` of `/ports/core` and the four `src/` areas so a package of KDOS's own gets its recipe hash, making the key in `build/binhost-key/` on first use, then writes the AppStream catalogue and the directory's signed release index, `kdos-update.idx`, every name flat; without it, does nothing. The directory accumulates across runs. The index gives the `E:` recipe hash only to the file whose version and release are the recipe's; a superseded file, or one of a port the tree has no recipe for, gets an empty one, and the step moves each such file and its `.sig` to `build/binhost-superseded/` and indexes again, so `PACKAGES`, the catalogue and `kdos-update.idx` name one set of files. A package file larger than one release asset (1,900 MiB, `SRC_PART_SIZE` in `ports/srclib.sh`) fails the step. A package the build kept from an earlier recipe at the same version and release is indexed as if built from the current one. A binhost of nothing but this tree's builds needs `build/binhost/` emptied by hand and then a build from nothing with the flag set: `--fresh` alone builds no port already installed in `build/fs`, so it makes no package for one (see [Building from scratch](developing.md#building-from-scratch)) |
+| `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, moves the packages this build made into `build/binhost/` and signs an index over them with `kpkg index --sign`, under a `PORT_REPO` of `/ports/core` and the four `src/` areas so a package of KDOS's own gets its recipe hash, making the key in `build/binhost-key/` on first use, then writes the AppStream catalogue and the directory's signed release index, `kdos-update.idx`, every name flat; without it, does nothing. The directory accumulates across runs. The index gives the `E:` recipe hash only to the file whose version and release are the recipe's; a superseded file, or one of a port the tree has no recipe for, gets an empty one, and the step moves each such file and its `.sig` to `build/binhost-superseded/` and indexes again, so `PACKAGES`, the catalogue and `kdos-update.idx` name one set of files. A package file larger than one release asset (1,900 MiB, `SRC_PART_SIZE` in `ports/srclib.sh`) fails the step. It then runs `ports/binhostcheck` and fails when a port of the tree has no current package there (*missing*: installed without the flag) or its current package is not the one `build/fs` installed (*stale*: another version, other bytes than `.pkgsha`, another recipe than `.recipe`); see [The binary host](../03-architecture/packaging.md#the-binary-host). A binhost of nothing but this tree's builds needs `build/binhost/` emptied by hand and then a build from nothing with the flag set: `--fresh` alone builds no port already installed in `build/fs`, so it makes no package for one (see [Building from scratch](developing.md#building-from-scratch)) |
 | `015_pkgstore.sh` | With the package store on, runs `kpkg store gc` over `build/pkgstore` down to `KDOS_PKG_STORE_MAX`, least recently used entries first; with it off, does nothing |
 | `017_stage.sh` | The first step in the [image stage](#the-image-stage), in four parts: it refuses to run unless `/` is an overlay; it trims the stage to the base (below the table); it records the build's environment in `/etc/kdos/chroot.env`; and it strips every package's `:dev` and `:doc` facets, rewrites `/etc/kpkg.conf` to `FACETS=run` and writes `build/image-stage.ok`. `build/fs` keeps every file. Under `KDOS_IMAGE=full` it records the environment and does nothing else |
 | `020_cleanup.sh` | Removes build caches, `/tmp` and `/var/tmp` contents, the `kpkg` work directory, and the built-package cache with its `.pending` records, and any podman container store left in `/home/kdos/.local/share/containers` or `/var/lib/containers/storage` (applications are built on the machine that wants them). Resets `/root` to exactly what `fs/root` holds, mode 0700, so no CMake package registry, git setting or log a build wrote there ships. Removes Python bytecode no package owns and checks that every packaged module has its own (see below). Removes every file no package owns that the [size and language policy](writing-ports.md#size-and-language-policy) prunes from a package (a non-English message catalog, a translated manual page, an HTML or PDF manual under `/usr/share/doc`) and the gawk and binutils manuals those ports leave out, so a copy `10_bootstrap` installed and its port does not adopt never ships |
@@ -883,6 +892,7 @@ sweeps `build/fs` itself.
 | `100_packs.sh` | Creates the pack store directories, and with `KDOS_PACK_KDOS=1` the base pack `kdos` in `build/kdos-base` |
 | `105_ports.sh` | Stages the recipe-only ports tree in `build/image-ports`: every port's recipe files without the sources it hashes or any archive, `ports/shelves`, `ports/sources.idx`, `ports/groups`, `ports/RELEASE` (the release notes, refused over 16 KiB), `ports/buildonly`, `ports/buildheaders`, `src/`, `docs/kdos`, `docs/screenshots`, `docs/kfs`, `script/book` and a `TREE` stamp; puts `build/keys/kdos-release.pub` in `/etc/kdos/keys/tree`, and it and `build/binhost-key/kdos-binhost.pub`, where they exist, in `/etc/kdos/keys`; writes the source offer `/usr/share/kdos/SOURCES` (see [How KDOS is built](how-kdos-is-built.md#packaging-70_image)) |
 | `110_iso.sh` | Squashes the image root (the stage, or `build/fs` under `KDOS_IMAGE=full`) into `system.sfs`, a read-only squashfs image in 1 MiB blocks (`KDOS_ISO_BLOCK`, `4K` to `1M`) compressed with zstd at level 19, or with the codec `KDOS_ISO_COMP` names (`xz`, `xz-bcj` or `zstd:<1-22>`; anything else is fatal), appends the staged ports tree as `/ports`, assembles `iso_root` with the kernel, the initramfs and Limine (the bootloader), and writes `build/iso-build/kdos.iso`, then fails a base ISO larger than `KDOS_ISO_MAX` unless `KDOS_ISO_GATE=0` (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)). With `KDOS_PACK_KDOS=1` it also copies the base pack onto the ISO9660 filesystem at `/packs/kdos.kpack`. It draws the boot menu in the console's own font, converted by `psf2limine.py`, which sits beside it in `70_image/` |
+| `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`, writes the [SDK image](#the-sdk-image), `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`, from `/kdos/build/fs`; without it, does nothing |
 
 `017_stage.sh` trims the stage by checking `ports/base`, `ports/buildonly` and `ports/groups`
 with `script/lib/imageset.py --check` and removing every installed package
@@ -995,6 +1005,51 @@ boot loader take the other 57 MiB. A build that lands
 over the gate either cuts the base further, which the ledger guides, or sets
 `KDOS_ISO_COMP=xz-bcj`, about 6% smaller.
 
+### The SDK image
+
+`make build KDOS_SDK_IMAGE=1` ends the phase with `115_sdk.sh`, which writes the KDOS SDK, a
+container image that runs the build itself: `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`.
+`docker load` and `podman load` take it as `localhost/kdos-sdk:<tag>`:
+
+```sh
+xz -dc build/sdk/kdos-sdk-<tag>.tar.xz | docker load      # or podman load
+```
+
+What it carries is the closure of `ports/sdk` (`script/lib/imageset.py --seeds ports/sdk`), a
+seed file in `ports/base`'s syntax that preflight checks the same way: the tools `00_cross`,
+`10_bootstrap`, `script/chroot/exec.sh` and kdosbuild run, and the toolchains `ports/fetch`
+vendors with (rust, go, nodejs, ghc and cabal-install), 100 packages. The step reads every file
+from `/kdos/build/fs`, never from `/`, so under `KDOS_IMAGE=base`, whose stage has no compiler,
+the image still carries every package whole. Beside the packages' own files it takes each one's
+`kpkg` database entries, `/usr/bin/kpkg` with its four links and `/etc/kpkg.conf` (which
+`10_bootstrap` installs and no package owns), the `fs/` files a shell reads (`passwd`, `group`,
+`os-release`, `profile`, `hosts`, `nsswitch.conf`, `shells` and the loader's path), the root's
+top-level links and empty directories, and an empty `/workspace`, the directory the `Makefile`
+mounts the checkout at. It leaves out `linux`'s `/boot` and modules, which the build does not
+read. The step stops when a package of the closure is not installed in `build/fs`.
+
+The tag is the release, `KDOS_GIT_RELEASE`, on a clean checkout of a tagged commit; otherwise it
+is the commit, with `-dirty` after it when the tree had unrecorded changes. The image's labels
+are `org.opencontainers.image.version` (the tag), `org.opencontainers.image.revision` (the commit),
+`org.opencontainers.image.source`, and `io.kdos.toolchain.rust`, `.go`, `.node`, `.ghc` and
+`.cabal`, the versions of those packages inside. Its `PATH` is `/usr/bin:/usr/sbin`, `LANG` is
+`C.UTF-8`, the working directory is `/workspace` and the command is
+`/workspace/script/kdosbuild.sh`.
+
+`script/lib/ociimage.py`, standard-library Python with no container engine, writes it. One tar is
+both a docker archive (`manifest.json` with its `RepoTags`) and an OCI image layout (`index.json`,
+`oci-layout` and `blobs/sha256/` holding the one uncompressed layer, the config and the OCI
+manifest), the shape `docker save` writes, and the whole is compressed with
+`xz -9 -T0 --block-size=32MiB`. The same `build/fs` gives the same bytes: names are sorted, every
+time is `SOURCE_DATE_EPOCH`, every owner is uid and gid 0 with no name, the tar is GNU format with
+no pax time headers, and the JSON has sorted keys. A path a manifest spells through one of the
+root's links (`./lib/…`, where `lib` is a link to `usr/lib`) is written where the file is, so no
+entry sits under a link of the same layer. The archive carries no extended attributes, ACLs or
+file capabilities. `testing/selftest.sh` writes a small image twice and requires the same bytes.
+
+Measured on a `build/fs` of 2,446 packages: the layer is 3,492 MB of 63,399 entries, the archive
+648 MB, and the step takes about two and a half minutes on 16 threads.
+
 ## Databases stamped into the image
 
 Three databases that no single package installs are built from every package's files (they are
@@ -1065,24 +1120,38 @@ the image on any file no package owns left under `/usr/share/locale`, `/usr/shar
 
 ## Fetching sources in a container
 
-`make build` never downloads anything; `make fetch` (which runs `ports/fetch`) does, beforehand.
+`make build` never downloads a source; `make fetch` (which runs `ports/fetch`) does, beforehand.
 Most of that work happens on your machine with `curl` and `sha256sum`, resolving each source from
 the port directory, the source cache, the KDOS source archive or upstream (see
 [Where sources come from](developing.md#where-sources-come-from)). The exception is a *vendor
 bundle*: a tarball of a Rust, Go, Node.js, Python or Haskell port's dependencies, generated by that
 language's own package manager. A port whose vendor bundle is still missing after the first pass is
-handed to a container image of its own, `kdos-fetch`, built from `ports/Containerfile.fetch` with
-docker or podman, which generates it. A clone whose archive is complete never builds that image.
+handed to a container, run with the engine `KDOS_ENGINE` names (docker or podman), which generates
+it. A clone whose archive is complete starts no container.
 
-The image carries Rust, Go, Node.js, GHC and cabal at the versions this tree's `rust`, `go`,
-`nodejs`, `ghc` and `cabal-install` recipes name, passed in as build arguments. That pinning is
-what makes a bundle usable: a package manager newer than the compiler that will build the port can
-write a lock file the older one refuses.
+The container's toolchains must be Rust, Go, Node.js, GHC and cabal at the versions this tree's
+`rust`, `go`, `nodejs`, `ghc` and `cabal-install` recipes name. That pinning is what makes a bundle
+usable: a package manager newer than the compiler that will build the port can write a lock file
+the older one refuses. Two images can provide them:
+
+- **The KDOS SDK** that `ports/sdk.idx` pins, when each of its labels
+  `io.kdos.toolchain.rust`, `.go`, `.node`, `.ghc` and `.cabal` equals the tree's version. Its
+  toolchains are then the very builds the tree compiles with. `ports/fetch` pulls it first if the
+  engine does not hold it.
+- **`kdos-fetch`**, built on Debian from `ports/Containerfile.fetch`, with those versions passed in
+  as build arguments. It is used when no SDK is pinned, when `KDOS_FETCH_BUILDER=debian` is set,
+  and when the pin is one of `FETCH_DEBIAN_PINS` in `ports/fetch` (`sdk-v0.2`): a release tag's tree
+  pins the SDK of the release before it, whose toolchains are older than its own. Under any other
+  pin a label that differs stops the fetch and names each difference.
 
 The container runs as your user, because every file it writes lands in your tree and your source
-cache. That user has no account inside the image, so its home directory and each toolchain's cache
-are pointed at `build/fetch-home`; cargo and go refuse to run without a writable home. A cache
-outside the repository (`KDOS_SRCCACHE`) is mounted into the container beside it.
+cache: `--user` under a rootful engine, `--userns=keep-id` under rootless Podman, where a `--user`
+uid is one of your subordinate uids on the host (`script/lib/engine.sh user`). That user has no
+account inside the image, so its home directory and each toolchain's cache are pointed at
+`build/fetch-home`; cargo and go refuse to run without a writable home. The recipe reader each
+image compiles is kept apart, in `build/fetch-home/sdk/` and `build/fetch-home/debian/`, since one
+is a musl binary and the other a glibc one. A cache outside the repository (`KDOS_SRCCACHE`) is
+mounted into the container beside it.
 `ports/fetch` also compiles a recipe reader on your machine; with no C compiler there, the whole
 fetch runs in the container instead. `KDOS_FETCH_HOST=1` skips the container and generates bundles
 with your machine's own toolchains.
@@ -1748,7 +1817,7 @@ build/.kdosbuild --preview failure 100x30 vt
 ```
 
 The next `make build` finds the image's compiler in place of yours and replaces `build/.kdosbuild`
-with one compiled in the Alpine build image, against musl. A glibc machine cannot run that binary,
+with one compiled in the builder image, against musl. A glibc machine cannot run that binary,
 and the shell's error (`No such file or directory`, or `required file not found`) does not mention
 the missing musl loader. To keep a host copy beside the build's, compile it to another path:
 

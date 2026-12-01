@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdf
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9c1f8d6ee09f35505f1562e4e580303a4bbf65059369d4a9a2ce10f51ef49bae  kdf-26.08.2.tar.xz
+sha256      = 7a72a2a79d57d6aa75cae58548db10a54f0bf46ea08b5dea2c9a7edfc8ff7d6f  kdf-26.08.3.tar.xz
 description = Disk free — mounted filesystems, their usage and mount points, with a tray mounter
 homepage    = https://apps.kde.org/kdf/
 license     = GPL-2.0-or-later

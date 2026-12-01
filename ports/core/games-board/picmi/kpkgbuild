@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = picmi
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 1d065cacafd9105ae24941e25be07bbd4b29414e5a2321dc71291f295fc03231  picmi-26.08.2.tar.xz
+sha256      = cad62833ffc8abc5ce0420e3df6ff36367f8251da16b9e47bdaf57bf5f2b7ef2  picmi-26.08.3.tar.xz
 description = Nonograms: reveal the hidden picture from the number clues
 homepage    = https://apps.kde.org/picmi/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

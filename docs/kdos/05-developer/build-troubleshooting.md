@@ -320,13 +320,16 @@ A *vendor bundle*, `<name>-vendor-<version>.tar.xz`, holds the crates, modules o
 language would otherwise download during the build (see [Vendoring](writing-ports.md#vendoring)).
 `ports/fetch` generates one only when no copy that verifies exists in the port directory, the
 cache or the archive. Generating needs the language toolchains at the versions the recipes name, so
-by default it runs in the `kdos-fetch` container, built from `ports/Containerfile.fetch`. These
+by default it runs in a container: the KDOS SDK when its toolchain labels match the recipes, else
+`kdos-fetch`, built from `ports/Containerfile.fetch` (see
+[Fetching sources in a container](build-system.md#fetching-sources-in-a-container)). These
 messages mean it could not:
 
 | Message | Cause and fix |
 |---|---|
 | `cannot generate <bundle> without its source` | Another of the port's files, usually its main tarball, also failed to download, and the bundle is generated from it. Fix that download first |
-| `ports/fetch: this needs docker or podman` | Neither container engine is on `PATH`. Install one, or set `KDOS_FETCH_HOST=1` to generate with this machine's own `cargo`, `go`, `npm`, `pip` or `cabal`, which then have to be the versions the recipes name |
+| `engine.sh: no container engine` | Neither container engine is on `PATH`. Install one, or set `KDOS_FETCH_HOST=1` to generate with this machine's own `cargo`, `go`, `npm`, `pip` or `cabal`, which then have to be the versions the recipes name |
+| `ports/fetch: localhost/kdos-sdk:<tag>'s toolchains are not this tree's: …` | The pinned SDK's `io.kdos.toolchain.*` labels differ from the `rust`, `go`, `nodejs`, `ghc` or `cabal-install` recipe, and the pin is not one `ports/fetch` falls back to Debian for. Pin an SDK made from this tree, or run with `KDOS_FETCH_BUILDER=debian` to generate in `kdos-fetch` |
 | `failed to build the recipe reader` | `ports/fetch` compiles `kpkg` on the host to read recipes (`ports/.kpkgbin/kpkg`), and there is no C compiler (`$CC`, default `cc`). A plain fetch hands the whole run to the container instead; `--check`, `--tree` and `KDOS_FETCH_HOST=1` need the host compiler |
 | `--tree never generates` | `ports/fetch --tree <dir>` fetches for another checkout and does not generate bundles. Run that checkout's own `ports/fetch <port>` |
 
@@ -375,7 +378,7 @@ every tool assumes. Each line names one breach:
 
 `testing/preflight.sh` checks the same rules and more, so run it first; the hook catches what
 reaches a push without it. `KDOS_SKIP_LAYOUT_CHECK=1` skips this check only, and
-`KDOS_SKIP_PUBLISH_CHECK=1` skips only the archive check that follows.
+`KDOS_SKIP_PUBLISH_CHECK=1` skips only the SDK pin and archive checks that follow.
 
 ### A patch with no Subject line
 
@@ -632,7 +635,7 @@ chroot, which is every phase from `20_selfhost` on, packaging included.
 `script/chroot/exec.sh` enters the chroot with `env -i`, which clears the environment, and names
 on that line every variable that passes through: `TERM`; `KDOS_REPLAY` and `KDOS_JOBS`; the
 packaging knobs `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST` (also passed as
-`KPKG_KEEP_CACHE`), `KDOS_ISO_COMP` and `KDOS_ISO_BLOCK`; the size gate's `KDOS_ISO_MAX` and
+`KPKG_KEEP_CACHE`), `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP` and `KDOS_ISO_BLOCK`; the size gate's `KDOS_ISO_MAX` and
 `KDOS_ISO_GATE`; `KDOS_IMAGE`; `KDOS_CCACHE`; the package store's `KDOS_PKG_STORE`,
 `KDOS_PKG_STORE_MAX`, `KPKG_STORE`, `KPKG_STORE_CHECK` and `KPKG_STORE_SALT`; and
 `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`, `KDOS_GIT_DATE`, `KDOS_GIT_TIME`, `KDOS_GIT_TAG` and
@@ -876,16 +879,10 @@ The `rust` port links rustc against the system LLVM (`llvm-config = "/usr/bin/ll
 the configuration its `build.sh` writes), not the copy in its own tarball. When the system LLVM is
 a major version ahead of the one a Rust release was cut against, rustc can name something that
 LLVM does not have: a target feature, a pass, an intrinsic. Upstream's fixes for the newer LLVM
-land on rustc's development branch first, and the port carries those commits as patches beside
-the recipe until a release contains them. The port carries two for LLVM 23:
-
-| Patch | What it fixes |
-|---|---|
-| `rust-llvm23-amx-tf32.patch` | Drops the AMX-TF32 target feature and its intrinsics, which LLVM 23 does not have |
-| `rust-llvm23-assign-guid.patch` | Adds the pass that assigns the global identifiers ThinLTO's summaries are keyed on, where rustc writes ThinLTO bitcode; LLVM 23 does not run it unless the pipeline asks |
-
-Remove a patch from the recipe when the Rust version it targets includes the change; the patch
-then fails to apply, and the build stops at that line.
+land on rustc's development branch first; until a release contains them, the port carries those
+commits as patches beside the recipe, each named for the LLVM series it adapts to
+(`rust-llvm<N>-<what>.patch`). Remove a patch from the recipe when the Rust version it targets
+includes the change; the patch then fails to apply, and the build stops at that line.
 
 ### A crate newer than the toolchain
 

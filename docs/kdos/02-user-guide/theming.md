@@ -520,11 +520,11 @@ Applications on the host take the accent by one of three routes:
 | Qt 5 | qt5ct, under the same `kde` platform-theme name, reads `~/.config/qt5ct/qt5ct.conf`, which `kdos theme` points at the accent's palette, with the Fusion style and the KDOS icons; its Open and Save dialogs are KDE's, through the file-chooser portal |
 
 KDE's platform theme is built for Qt 6 only, and there are no KDE Frameworks for Qt 5, so qt5ct is
-the only way the accent reaches VLC, KeePassXC, LMMS and the other Qt 5 programs. qt5ct's own
-settings program is hidden from the menu; a palette chosen in it is yours and stays. KeePassXC
-replaces that palette with its own light or dark style unless its theme is `classic`, which a new
-account's `~/.config/keepassxc/keepassxc.ini` sets; choosing another theme in KeePassXC's settings
-brings its own style back.
+the only way the accent reaches VLC, LMMS and the other Qt 5 programs. qt5ct's own settings
+program is hidden from the menu; a palette chosen in it is yours and stays. KeePassXC, a Qt 6
+program, replaces the platform theme's palette with its own light or dark style unless its theme
+is `classic`, which a new account's `~/.config/keepassxc/keepassxc.ini` sets; choosing another
+theme in KeePassXC's settings brings its own style back.
 
 Kate's, KWrite's and KDevelop's editor draws in a syntax-highlighting theme rather than the colour
 scheme. With none chosen in the editor's settings it takes the installed theme whose background

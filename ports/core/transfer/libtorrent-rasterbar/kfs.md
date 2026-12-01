@@ -11,9 +11,8 @@ sets `ignore_resume_timestamps`, `cache_size`, `cache_expiry` and `half_open_lim
 encryption levels `lt.enc_level.plaintext`, `rc4` and `both`, and reads `torrent_status.paused`.
 A 2.0 build with deprecated functions on, the CMake default, is ABI version 1 and keeps every one
 of those names. 2.1 builds ABI version 2, which drops them, and `deluged` stops at start with
-`unknown name in settings_pack`. qBittorrent builds against either series; its
-`libtorrent-2.1.patch` takes effect only from 2.1.0 on (`LIBTORRENT_VERSION_NUM >= 20100`). The
-series moves when a Deluge release supports 2.1. The library's soname names its series
+`unknown name in settings_pack`. qBittorrent builds against either series. `series = 2.0` keeps
+the checker on the 2.0 series, which moves when a Deluge release supports 2.1. The library's soname names its series
 (`libtorrent-rasterbar.so.2.0`), so a change of series needs qBittorrent's `release` bumped in the
 same change; a `qbittorrent` linked against the other series does not start.
 

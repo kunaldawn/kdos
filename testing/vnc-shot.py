@@ -11,6 +11,11 @@ is how the screen gets looked at without a human in front of it.
     testing/vnc-shot.py --cmd 'konsole &'     run something in the session first
     testing/vnc-shot.py --until greeter       stop at the SDDM greeter instead
     testing/vnc-shot.py --keep                leave the VM up afterwards
+    testing/vnc-shot.py --print-qemu ...      print the QEMU command, boot nothing
+
+THE MACHINE is OVMF, a host CPU, 4G and a virtio target disk unless `--seabios`,
+`--cpu`, `--mem` or `--disk-if nvme` say otherwise; `--iso` boots another
+image, and `--spice` adds a SPICE server with the vdagent's virtio-serial port.
 
 `--keys`, `--cmd`, `--root-cmd`, `--sleep`, `--shot` and the other steps are
 ONE ORDERED LIST in the order they appear on the command line, so a boot can
@@ -915,6 +920,33 @@ def main():
                          "take. Installing a "
                          "pack off the medium is minutes, not seconds")
     ap.add_argument("--vnc-port", type=int, default=5909)
+    ap.add_argument("--iso", default=ISO,
+                    help="boot this image instead of the tree's own "
+                         "build/iso-build/kdos.iso; attached as a CD, so "
+                         "the file is only read")
+    ap.add_argument("--mem", default="4G",
+                    help="the guest's memory, in QEMU's -m syntax "
+                         "(default 4G)")
+    ap.add_argument("--cpu", default="host",
+                    help="the guest's CPU model, as QEMU's -cpu takes it "
+                         "(default host)")
+    ap.add_argument("--seabios", action="store_true",
+                    help="boot on QEMU's own SeaBIOS instead of OVMF, the "
+                         "path a machine with no UEFI firmware takes")
+    ap.add_argument("--disk-if", choices=("virtio", "nvme"),
+                    default="virtio",
+                    help="the controller --disk sits on: virtio lands it "
+                         "as /dev/vda, nvme as /dev/nvme0n1, which an "
+                         "install names with INSTALL_DISK. --scratch and "
+                         "--data-disk stay virtio")
+    ap.add_argument("--spice", action="store_true",
+                    help="also serve the display over SPICE on "
+                         "--spice-port, with a virtio-serial port named "
+                         "com.redhat.spice.0 for the guest's spice-vdagent")
+    ap.add_argument("--spice-port", type=int, default=5930)
+    ap.add_argument("--print-qemu", action="store_true",
+                    help="print the QEMU command line the other options "
+                         "make and exit without booting")
     ap.add_argument("--audio", action="store_true",
                     help="give the guest an HDA controller, so audio paths "
                          "reach a real device: on the host's sound server "
@@ -959,8 +991,21 @@ def main():
     ap.add_argument("--serial-log", default="/tmp/kdos-serial.log")
     args = ap.parse_args()
 
-    if not os.path.exists(ISO) and not args.no_cdrom:
-        sys.exit("no ISO at %s — run make build first" % ISO)
+    if not os.path.exists(args.iso) and not args.no_cdrom \
+            and not args.print_qemu:
+        sys.exit("no ISO at %s — run make build first, or pass --iso"
+                 % args.iso)
+
+    # A bare number is MiB to -m and BYTES to a memory backend's size, so it
+    # is given its unit here and both read the same figure. Anything QEMU
+    # would refuse is refused here: QEMU's own reason goes to a stderr this
+    # run discards, leaving only "qemu did not create its sockets".
+    if not re.fullmatch(r"[1-9][0-9]*[KMGTkmgt]?|[0-9]+\.[0-9]+[KMGTkmgt]",
+                        args.mem):
+        raise SystemExit("--mem wants a size such as 3G, 3072M or 3072, "
+                         "not %r" % args.mem)
+    if args.mem.isdigit():
+        args.mem += "M"
 
     run = "/tmp/kdos-vnc-%d" % os.getpid()
     os.makedirs(run, exist_ok=True)
@@ -972,12 +1017,21 @@ def main():
     # package leaves the DIRECTORY behind — so "the path exists" is not the
     # question, "the file is there" is. Failing here with the list beats
     # qemu's own "could not load PC BIOS", which does not say where it looked.
-    ovmf = next((f for f in ("/usr/share/ovmf/OVMF.fd",
-                             "/usr/share/OVMF/OVMF.fd",
-                             "/usr/share/qemu/OVMF.fd")
-                 if os.path.isfile(f)), None)
-    if not ovmf:
-        raise SystemExit("no OVMF.fd — looked in /usr/share/{ovmf,OVMF,qemu}")
+    #
+    # --seabios passes no firmware at all: QEMU's default for this machine
+    # type is SeaBIOS, so OVMF is neither needed nor looked for.
+    firmware = []
+    if not args.seabios:
+        ovmf = next((f for f in ("/usr/share/ovmf/OVMF.fd",
+                                 "/usr/share/OVMF/OVMF.fd",
+                                 "/usr/share/qemu/OVMF.fd")
+                     if os.path.isfile(f)), None)
+        if not ovmf:
+            if not args.print_qemu:
+                raise SystemExit("no OVMF.fd — looked in "
+                                 "/usr/share/{ovmf,OVMF,qemu}")
+            ovmf = "/usr/share/ovmf/OVMF.fd"
+        firmware = ["-bios", ovmf]
 
     try:
         sw, sh = (int(v) for v in args.size.lower().split("x"))
@@ -1004,7 +1058,7 @@ def main():
     # vulkaninfo answers ERROR_OUT_OF_HOST_MEMORY and even lavapipe is gone.
     # Measuring lavapipe and saying so beats both, which is why the default
     # device must not change.
-    mem = ["-m", "4G"]
+    mem = ["-m", args.mem]
     if args.venus:
         if not args.gl:
             raise SystemExit("--venus needs --gl: venus rides on virtio-vga-gl")
@@ -1012,13 +1066,14 @@ def main():
               "number — a dead emulator and a dead ICD both look like a slow "
               "boot from here", flush=True)
         video += ",venus=true,blob=true,hostmem=4G"
-        mem = ["-object", "memory-backend-memfd,id=mem,size=4G,share=on",
-               "-machine", "memory-backend=mem", "-m", "4G"]
+        mem = ["-object",
+               "memory-backend-memfd,id=mem,size=%s,share=on" % args.mem,
+               "-machine", "memory-backend=mem", "-m", args.mem]
 
     qemu = [
-        "qemu-system-x86_64", "-enable-kvm", "-cpu", "host",
+        "qemu-system-x86_64", "-enable-kvm", "-cpu", args.cpu,
         "-smp", str(min(8, os.cpu_count() or 4)), *mem,
-        "-bios", ovmf,
+        *firmware,
         "-vga", "none", "-device", video,
         "-display", display,
         "-vnc", "127.0.0.1:%d" % (args.vnc_port - 5900),
@@ -1030,7 +1085,7 @@ def main():
         "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
     ]
     if not args.no_cdrom:
-        qemu += ["-cdrom", ISO]
+        qemu += ["-cdrom", args.iso]
     if args.disk:
         # AN INSTALL RUN FILLS THE QCOW2 ON THE HOST. The copy writes about
         # the payload `kinstall --dump probe` reports, and a host disk that
@@ -1038,7 +1093,7 @@ def main():
         # the room the image may still grow into is checked against what the
         # host has free before anything boots.
         if not args.no_cdrom and not args.boot_disk and \
-                not args.allow_disk_growth:
+                not args.allow_disk_growth and not args.print_qemu:
             try:
                 info = json.loads(subprocess.run(
                     ["qemu-img", "info", "-U", "--output=json", args.disk],
@@ -1055,8 +1110,11 @@ def main():
                     "free: make a smaller qcow2, free space, or pass "
                     "--allow-disk-growth" % (args.disk, grow >> 20,
                                              free >> 20))
-        # virtio-blk, so it lands as /dev/vda and kinstall's probe sees a plain
-        # whole disk rather than something behind a USB bridge.
+        # virtio-blk by default, so it lands as /dev/vda and kinstall's probe
+        # sees a plain whole disk rather than something behind a USB bridge.
+        # `--disk-if nvme` puts it on an NVMe controller instead, as
+        # /dev/nvme0n1, whose partitions take a `p` before their number. An
+        # NVMe device refuses to start without a serial.
         #
         # WHICHEVER IS ATTACHED IS WHAT BOOTS, and the order has to be said
         # rather than left to the firmware. With a CD present this run is the
@@ -1066,7 +1124,9 @@ def main():
         # disk was blank, which is the one case where getting it wrong is
         # invisible.
         qemu += ["-drive", "if=none,id=hd0,format=qcow2,file=%s" % args.disk,
-                 "-device", "virtio-blk-pci,drive=hd0",
+                 "-device", "nvme,serial=kdos-hd0,drive=hd0"
+                            if args.disk_if == "nvme"
+                            else "virtio-blk-pci,drive=hd0",
                  "-boot", "order=c" if (args.no_cdrom or args.boot_disk)
                           else "order=d"]
     if args.audio:
@@ -1130,6 +1190,41 @@ def main():
                  "-drive", "if=none,id=stick,format=raw,file=%s" % args.usb,
                  "-device",
                  "usb-storage,bus=xhci.0,drive=stick,removable=on"]
+    if args.spice:
+        # A SPICE SERVER AND THE AGENT'S CHANNEL. The display is served over
+        # SPICE beside VNC, which stays the rig's own way in; what SPICE adds
+        # is the guest's spice-vdagent, which reaches the client only through
+        # a virtio-serial port named com.redhat.spice.0 wired to a spicevmc
+        # chardev. Without the port the agent finds no device and exits, and
+        # the clipboard and the resize a SPICE client asks for never arrive.
+        # Ticketing is off and the server is on loopback, as the VNC one is.
+        qemu += ["-spice",
+                 "port=%d,addr=127.0.0.1,disable-ticketing=on"
+                 % args.spice_port,
+                 "-device", "virtio-serial-pci,id=vser0",
+                 "-chardev", "spicevmc,id=vdagent0,name=vdagent",
+                 "-device", "virtserialport,bus=vser0.0,chardev=vdagent0,"
+                            "name=com.redhat.spice.0"]
+    if args.print_qemu:
+        print(shlex.join(qemu))
+        os.rmdir(run)
+        return
+    if args.spice:
+        # SPICE IS A LOADABLE MODULE in Debian's QEMU, and a QEMU without it
+        # exits at once with its reason on stderr, which this run discards;
+        # all it would then say is that the sockets never appeared. `-spice
+        # help` lists the options only when the module loads, and exits 1
+        # either way; `-chardev help` lists built-in backends only, so it
+        # never names spicevmc and cannot be the probe.
+        try:
+            have = subprocess.run(["qemu-system-x86_64", "-spice", "help"],
+                                  capture_output=True, text=True).stdout
+        except OSError:
+            have = ""
+        if "spice options" not in have:
+            raise SystemExit("--spice: this QEMU has no SPICE support "
+                             "(Debian's qemu-system-modules-spice); rebuild "
+                             "the rig image with testing/rig-image.sh")
     print("+", " ".join(qemu), flush=True)
     vm = subprocess.Popen(qemu, stdout=subprocess.DEVNULL,
                           stderr=subprocess.STDOUT)

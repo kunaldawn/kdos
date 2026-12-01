@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = klickety
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 714f09c0934cc5d04b07db25734f635a2977b722c4af925420190b4a3107aaa2  klickety-26.08.2.tar.xz
+sha256      = 534750f2fa4112378362d2a359baeeccb6e0ee0206cd966d30b961588e2e8fa3  klickety-26.08.3.tar.xz
 description = SameGame-style puzzle: clear the board by removing groups of same-coloured blocks
 homepage    = https://apps.kde.org/klickety/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

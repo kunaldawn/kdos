@@ -10,10 +10,10 @@
 
 
 name        = kosmindoormap
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 229020496b84f899b57993e99c9c2f750989bcb6fbe709610b7813b01f038c1e  kosmindoormap-26.08.2.tar.xz
+sha256      = 70f8453cee761778c2cd70a1de1899e797fe9947a616a3c66a2806d2a4e10711  kosmindoormap-26.08.3.tar.xz
 description = OpenStreetMap indoor map renderer for stations and airports, with QML components
 homepage    = https://invent.kde.org/libraries/kosmindoormap
 license     = LGPL-2.0-or-later AND LGPL-3.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND MIT AND CC0-1.0 AND ODbL-1.0

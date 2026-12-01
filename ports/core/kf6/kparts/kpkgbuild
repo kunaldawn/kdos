@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kparts
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = edc52e34e6c0ec25811f1effe7c8c01be770671be71e7c2f1c58e5ffa09d3600  kparts-6.31.0.tar.xz
+sha256      = f2e437b038a0b0b3c40f0dfc81eb5689542c2d4e1f6025436a29e17f11caa79d  kparts-6.32.0.tar.xz
 description = KDE Frameworks: document-centric embeddable components
 homepage    = https://invent.kde.org/frameworks/kparts
 license     = LGPL-2.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later

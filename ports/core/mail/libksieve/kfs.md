@@ -32,5 +32,5 @@ ManageSieve logins, through [cyrus-sasl](#port-cyrus-sasl).
 
 Every KPim library it finds, [pimcommon](#port-pimcommon), [libkdepim](#port-libkdepim),
 [kidentitymanagement](#port-kidentitymanagement), [kmailtransport](#port-kmailtransport) and
-[kimap](#port-kimap), must be at least PIM 6.8.2, the version of Gear 26.08.2, so the PIM ports
+[kimap](#port-kimap), must be at least PIM 6.8.3, the version of Gear 26.08.3, so the PIM ports
 move together. MIME parsing comes from KDE Frameworks' [kmime](#port-kmime).

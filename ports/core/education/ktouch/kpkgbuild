@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ktouch
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d9a309aac3edfbba033b72c00981b28bd83d3371a5c293bb3fe81744cfafd407  ktouch-26.08.2.tar.xz
+sha256      = 12e725ea722f0b856e274277021b515e79052979717991d8a64699028c881307  ktouch-26.08.3.tar.xz
 description = KDE touch typing tutor — graded courses, keyboard layouts and progress statistics
 homepage    = https://apps.kde.org/ktouch/
 license     = GPL-2.0-or-later

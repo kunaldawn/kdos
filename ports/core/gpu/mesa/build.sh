@@ -27,6 +27,8 @@ cp -r subprojects/packagefiles/paste-1-rs/* subprojects/paste-1.0.14/
 ln -sf "$SRC_ROOT/rustc-hash-2.1.1" subprojects/rustc-hash-2.1.1
 cp -r subprojects/packagefiles/rustc-hash-2-rs/* subprojects/rustc-hash-2.1.1/
 
+ln -sf "$SRC_ROOT/venus-protocol-v1.1.3" subprojects/venus-protocol-1.1.3
+
 export LIBCLANG_PATH=/usr/lib/
 export LIBCLANG_STATIC_PATH=/usr/lib/
 export RUST_BACKTRACE=1
@@ -52,7 +54,7 @@ meson setup build \
 	-D platforms=wayland,x11 \
 	-D xlib-lease=enabled \
 	-D vulkan-drivers=amd,intel,intel_hasvk,nouveau,swrast,virtio \
-	-D vulkan-layers=device-select,intel-nullhw,overlay,anti-lag \
+	-D vulkan-layers=device-select,intel-nullhw,overlay \
 	-D video-codecs=all \
 	-D gallium-va=enabled \
 	-D display-info=enabled \

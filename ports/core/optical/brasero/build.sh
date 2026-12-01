@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/gcc14.patch"
-
 ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib --disable-static \
 	--enable-libburnia \
 	--enable-cdrdao \

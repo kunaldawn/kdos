@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = opencpn
-version     = 5.14.0
+version     = 5.14.2
 release     = 2
 source      = $name-$version.tar.gz::https://github.com/OpenCPN/OpenCPN/archive/refs/tags/Release_$version.tar.gz
-sha256      = 581d5d1ca80ccb654e3995f0031fdc10ad32d43197ddb250106260e134e4a924  opencpn-5.14.0.tar.gz
+sha256      = e5240f559296af86acbca920aea94a8ed9f717843a469239fb7a32631e275c68  opencpn-5.14.2.tar.gz
 description = Chart plotter and navigation for S-57/S-63 ENC and raster charts, AIS and GPS (wxWidgets)
 homepage    = https://opencpn.org/
 license     = GPL-2.0-or-later

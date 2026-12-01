@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = okular
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f9b39abcb7c6c3ace5d7acf669fa7ed47cf3aa7b932a8b6abe2abbd8075fc9f5  okular-26.08.2.tar.xz
+sha256      = 8db527297b4e6aa17b3063739f8e1a4fe206691428ffc4ff544053e111187412  okular-26.08.3.tar.xz
 description = Universal document viewer — PDF, PostScript, DjVu, EPUB, XPS, comics, Markdown
 homepage    = https://okular.kde.org/
 license     = GPL-2.0-or-later

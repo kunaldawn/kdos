@@ -16,6 +16,6 @@ folders. `KPim6MailImporterAkonadi` stores what they read into Akonadi folders.
 ## Notes
 
 Every KPim library it finds, [akonadi](#port-akonadi), [akonadi-mime](#port-akonadi-mime) and
-[pimcommon](#port-pimcommon), must be at least PIM 6.8.2, the version of Gear 26.08.2, so the PIM
+[pimcommon](#port-pimcommon), must be at least PIM 6.8.3, the version of Gear 26.08.3, so the PIM
 ports move together. The Akonadi half does nothing without a running Akonadi server, which only a
 PIM application starts.

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = embree
-version     = 4.4.1
+version     = 4.5.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/RenderKit/embree/archive/refs/tags/v$version.tar.gz
-sha256      = dcf338cc61b636c871ccf370e673bfd380c5ecb71ce49ad50f28e1d4ec9995dc  embree-4.4.1.tar.gz
+sha256      = 6692fdf2b55831ac58732459443336d709974051d7ec642b3e1fcf06271b5eea  embree-4.5.0.tar.gz
 description = Intel's CPU ray-tracing kernels for renderers, from SSE2 to AVX-512, chosen at run time
 homepage    = https://www.embree.org/
 license     = Apache-2.0

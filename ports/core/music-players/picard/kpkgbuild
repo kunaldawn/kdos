@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = picard
-version     = 3.0.0rc4
-release     = 2
+version     = 3.0.5
+release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/$name/$name-$version.tar.gz
-sha256      = 57e8b332706ce2f8fbe154f0661a60ca16421886f5ccbe8342290c6832fdbb1d  picard-3.0.0rc4.tar.gz
-sha256      = 4154442b93cf52c9b2244a7877a453e222ab5fe2c84c6fa79f6c828658d152e1  picard-vendor-3.0.0rc4.tar.xz
+sha256      = 6f60791c1838621b502d2134ebc92c1b1365827408ef256ad9ea4af08cb7ebd1  picard-3.0.5.tar.gz
+sha256      = 81a6da4e2ed3af538c7fc9eef80b6276151447217c6367987d97ad94afd03d6e  picard-vendor-3.0.5.tar.xz
 description = Tag and rename music files from the MusicBrainz database
 homepage    = https://picard.musicbrainz.org/
 license     = GPL-2.0-or-later

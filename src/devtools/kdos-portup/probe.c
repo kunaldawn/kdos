@@ -2962,10 +2962,65 @@ static int forge_org(const char *src, char *org, size_t cap)
 	return 0;
 }
 
+/* `src` names a file under download.kde.org's stable/<dir>/ or
+ * unstable/<dir>/: any mirror path that carries "kde.org/" before it, as
+ * preflight's pattern reads it. */
+static int kde_dir(const char *src, const char *dir)
+{
+	char s1[64], s2[64];
+	snprintf(s1, sizeof(s1), "kde.org/stable/%s/", dir);
+	snprintf(s2, sizeof(s2), "kde.org/unstable/%s/", dir);
+	return strstr(src, s1) || strstr(src, s2);
+}
+
+int pu_kde_family(const PuRecipe *r, char *out, size_t cap)
+{
+	if (cap)
+		out[0] = 0;
+
+	/* The shelf is the directory above the port's own. */
+	char shelf[64] = "";
+	const char *end = r->portdir + strlen(r->portdir);
+	while (end > r->portdir && end[-1] == '/')
+		end--;
+	const char *base = end;
+	while (base > r->portdir && base[-1] != '/')
+		base--;
+	if (base > r->portdir) {
+		const char *se = base - 1;
+		const char *sb = se;
+		while (sb > r->portdir && sb[-1] != '/')
+			sb--;
+		size_t l = (size_t)(se - sb);
+		if (l < sizeof(shelf)) {
+			memcpy(shelf, sb, l);
+			shelf[l] = 0;
+		}
+	}
+
+	if (kde_dir(r->source, "plasma") || !strcmp(r->group, "plasma")) {
+		kb_strlcpy(out, "plasma", cap);
+		return 1;
+	}
+	if (kde_dir(r->source, "frameworks") || !strcmp(shelf, "kf6")) {
+		snprintf(out, cap, "kf%.*s", (int)strcspn(r->version, "."),
+			 r->version);
+		return 1;
+	}
+	if (kde_dir(r->source, "release-service") || !strcmp(r->group, "gear")) {
+		kb_strlcpy(out, "gear", cap);
+		return 1;
+	}
+	return 0;
+}
+
 int pu_group_key(const PuRecipe *r, char *out, size_t cap)
 {
 	if (cap)
 		out[0] = 0;
+
+	if (pu_kde_family(r, out, cap))
+		return 1;
 
 	if (r->group[0]) {
 		kb_strlcpy(out, r->group, cap);

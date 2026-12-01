@@ -39,16 +39,16 @@ is willing to read build scripts to find out: a developer about to change a reci
 at a phase that failed, a reader who wants to know what is on the image and how it got there.
 
 It assumes that you are at home on a Linux command line, can read a shell script, know roughly what
-`./configure`, `make` and a compiler do, and have used Docker. It assumes no knowledge of KDOS
+`./configure`, `make` and a compiler do, and have used Docker or Podman. It assumes no knowledge of KDOS
 itself. A KDOS term is explained where it first appears, or linked to the
 [glossary](../17-appendices/glossary.md).
 
-To follow along you need a clone of the repository and a machine that runs Docker, with about
+To follow along you need a clone of the repository and a machine that runs Docker or Podman, with about
 43 GB of free disk for the upstream sources and about 70 GB more for a complete build; the full
 list is in
 [What a development machine needs](../../kdos/05-developer/developing.md#what-a-development-machine-needs).
 There is no supported way to build KDOS with your own machine's compilers and tools. The chapter on
-[the os-dev container](../01-preparing/host-container.md) says what the container gives the build
+[the builder image](../01-preparing/host-container.md) says what the container gives the build
 that your machine cannot.
 
 ## The two books

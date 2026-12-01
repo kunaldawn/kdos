@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-esptool
-version     = 5.4.0
+version     = 5.7.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/e/esptool/esptool-$version.tar.gz
-sha256      = fd756598db0a26c9975fa18511b08687c54bf2ce7322ede80cf1f5117dad1f50  python3-esptool-5.4.0.tar.gz
-sha256      = 82077d588e62a2644bc2db194eecb4bbf40fd0be98398a8308f479e2676b1c54  python3-esptool-vendor-5.4.0.tar.xz
+sha256      = cc5e66bfa7e0e01ac814c12618abf56e2d793d92827820f65755c6c128034da5  python3-esptool-5.7.0.tar.gz
+sha256      = 21f47f8ccb61e7bcfa1c985277a4b3b5861075cc82a7d1495aacbabaa630d0c0  python3-esptool-vendor-5.7.0.tar.xz
 description = Talk to the ESP8266 and ESP32 ROM bootloader over serial
 homepage    = https://github.com/espressif/esptool
 license     = GPL-2.0-or-later AND MIT AND BSD-2-Clause AND BSD-3-Clause AND Apache-2.0 AND PSF-2.0 AND (Unlicense OR MIT-0)
@@ -21,4 +21,4 @@ depends     = python3 python3-setuptools python3-pip python3-pyserial python3-cr
 vendoring   = python
 pyrequirements = no
 pyruntime   = no
-pypackages  = bitstring==4.3.1 bitarray reedsolo PyYAML intelhex rich-click Pygments esp-pylib websockets
+pypackages  = reedsolo PyYAML intelhex rich-click Pygments esp-pylib websockets

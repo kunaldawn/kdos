@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = pizauth
-version     = 1.1.0
+version     = 1.1.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/ltratt/pizauth/archive/refs/tags/$name-$version.tar.gz
-sha256      = 1e7219795937160f74fabfe98e948818a1fa28cfc9dc9b7bcfb6853bce5fb72d  pizauth-1.1.0.tar.gz
-sha256      = ba4edb5ddd5125a1ffcce5137a073d8dc662b041928af9805227fa28f06ab8be  pizauth-vendor-1.1.0.tar.xz
+sha256      = 0640ed4e3199f451de956c56f1bff420275daa3d4a4a25be4dab76d3a39f7659  pizauth-1.1.1.tar.gz
+sha256      = aadbdd73d904af839aa81e964fd0239af88af0a3efb3b051fae8c6e4e8078782  pizauth-vendor-1.1.1.tar.xz
 description = Obtains and refreshes OAuth2 tokens for mail clients
 homepage    = https://tratt.net/laurie/src/pizauth/
 license     = Apache-2.0 OR MIT

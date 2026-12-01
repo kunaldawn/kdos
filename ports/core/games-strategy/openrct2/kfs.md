@@ -35,7 +35,6 @@ player's own copy of RollerCoaster Tycoon 2 or RCT Classic, and asks where it is
 ## Patches
 
 - `Werror.patch` — Removes `-Werror` from the compile flags in the top-level `CMakeLists.txt`. The flag is unconditional, so any warning this compiler adds fails the build (see [An upstream `-Werror`](../../../../docs/kdos/05-developer/build-troubleshooting.md#an-upstream--werror)).
-- `gcc-includes.patch` — Adds `#include <cstdint>` to `src/openrct2/config/IniReader.hpp` and `src/openrct2-ui/UiContext.h`, and `#include <future>` to `src/openrct2/network/NetworkServerAdvertiser.cpp`. Each file uses those declarations without including their header, and the tree's libstdc++ does not provide them through the headers it does include (see [A standard header the source never includes](../../../../docs/kdos/05-developer/build-troubleshooting.md#a-standard-header-the-source-never-includes)).
 
 ## Notes
 

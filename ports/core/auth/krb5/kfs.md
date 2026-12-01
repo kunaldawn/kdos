@@ -48,16 +48,12 @@ out, and then removed from the package. See also
 - `--without-readline`, `--without-libedit` — The line editor they would give is `kadmin`'s, and
   `kadmin` administers a realm this system does not serve.
 
-## Patches
-
-- `openssl4.patch` — Ports the PKINIT and KKDCP TLS plug-ins to OpenSSL 4, where `ASN1_STRING` is opaque and several getters return `const`. `k5tls` checks the proxy's certificate with `X509_check_host()` and `X509_check_ip_asc()` instead of walking subjectAltName and the common name by hand, and PKINIT reads every ASN.1 string through `ASN1_STRING_get0_data()` and `ASN1_STRING_length()`, both present in every OpenSSL from 1.1.0 on.
-
 ## Notes
 
 - **The TLS module, SPAKE, PKINIT and the keyring are named, not probed.** Left to `configure`,
   each is dropped without an error when its probe misses.
 - **The configure script is in `src`.** Everything above it in the tarball is documentation, so
-  `build.sh` changes directory after the patch, which is written against the top.
+  `build.sh` changes directory before it configures.
 - **What is removed after the install.** The server programs (`krb5kdc`, `kadmind`,
   `kadmin.local`, `kdb5_util`, `kprop`, `kpropd`, `kproplog`) and their manual pages; the
   tutorial servers and their clients (`sserver`/`sclient`, `gss-server`/`gss-client`,

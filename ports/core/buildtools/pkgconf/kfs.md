@@ -21,9 +21,6 @@ It is built with [muon](#port-muon).
 - `-Dwith-system-includedir` — The header directory whose `-I` pkgconf leaves out of `--cflags`
   output, `/usr/include`.
 
-## Patches
-- `meson-version.patch` — Sets the project version in `meson.build` to the release's own. The released source declares the version before it, and pkgconf reports `meson.project_version()` as its own, in `pkgconf --version` and to every configure script that checks for a minimum pkg-config version.
-
 ## Notes
 Upstream installs no program named `pkg-config`; the two `ln` lines add `/usr/bin/pkg-config`, a
 link to `pkgconf`, and its manual page, because configure scripts and build systems run

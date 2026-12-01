@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = hplip
-version     = 3.26.4
+version     = 3.26.6
 release     = 1
 source      = https://downloads.sourceforge.net/hplip/$name-$version.tar.gz
-sha256      = b9c61252754f35b4a237396ca8961e7b3e0c56db76d66a6712b7bf3e30e69463  hplip-3.26.4.tar.gz
+sha256      = 5fb2235a9cb6ec07cb4786c4066b151359c301324d54aaabf69ae7eef35606b3  hplip-3.26.6.tar.gz
 description = HP printer and scanner drivers — hpcups, the hp backend, PPDs and the hpaio SANE backend
 homepage    = https://developers.hp.com/hp-linux-imaging-and-printing
 license     = GPL-2.0-or-later AND MIT AND BSD-3-Clause

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = veracrypt
-version     = 1.26.29
+version     = 1.26.31
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/veracrypt/VeraCrypt/archive/refs/tags/VeraCrypt_$version.tar.gz
-sha256      = 5141f046e90c8d7660d1eef7d492c4a0ee15283500f092ebb2b72d5260779229  veracrypt-1.26.29.tar.gz
+sha256      = 25aaef71066b25c694c84a6c83a3cb45098ed9dc4ced8377e8870c8c00235bbe  veracrypt-1.26.31.tar.gz
 description = Create and mount encrypted volumes and containers, TrueCrypt-compatible
 homepage    = https://veracrypt.io/
 license     = Apache-2.0 AND LicenseRef-TrueCrypt-3.0

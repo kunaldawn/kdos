@@ -17,7 +17,7 @@ step, the key it signs with, and which packages end up in the directory.
 
 ## Switching it on
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=66-69 pin=73a5f902efa6 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=67-70 pin=73a5f902efa6 -->
 
 `KDOS_MAKE_BINHOST` comes from the `make build` command line, and reaches the step through the
 `Makefile` and `script/chroot/exec.sh`. With any value but `1`, the step prints the line above and
@@ -41,7 +41,7 @@ make build KDOS_MAKE_BINHOST=1
 
 ## The signing key
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=71-81 pin=79afd37a89a5 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=72-82 pin=79afd37a89a5 -->
 
 The key pair is made once, by `kpkg keygen`, in `build/binhost-key/`, and every later run signs
 with the same key. kpkg writes the private half, `kdos-binhost.key`, with mode 0600 and refuses to
@@ -57,7 +57,7 @@ key, so only removing the directory by hand makes a new key.
 
 ## Moving the packages
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=83-95 pin=19babb00269e -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=84-96 pin=19babb00269e -->
 
 Every package in the cache is moved into `build/binhost/`, replacing a file of the same name. The
 move leaves `build/fs`'s cache empty for the next build in either image mode; under
@@ -76,8 +76,8 @@ files by hand for the binhost to serve the current recipes.
 
 One case the hash cannot catch: a package of the current version and release that was built from
 an earlier state of the recipe. That happens when a run without the flag rebuilt the port after the
-run that kept it. The kept file carries the current hash and passes a client's recipe test. The
-next run with the flag that rebuilds the port copies the new package over it.
+run that kept it, and the kept file would carry the current hash. [The gate](#the-gate) stops the
+phase on it; the next run with the flag that rebuilds the port copies the new package over it.
 
 To get a binhost that holds nothing but this tree's builds, start from an empty `build/binhost/`
 and run a build that installs every port, which means a build from an empty tree. With the tree
@@ -90,7 +90,7 @@ make build KDOS_MAKE_BINHOST=1 BUILD_ARGS=--fresh
 
 ## The index
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=97-119 pin=382fd72f815f -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=98-120 pin=382fd72f815f -->
 
 `kpkg index --sign` writes three things over every package in the directory: the index,
 `PACKAGES`; its signature, `PACKAGES.sig`; and a `.sig` signature beside each package.
@@ -125,7 +125,7 @@ The index format and the rules a client applies are in
 
 ## Superseded packages
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=121-157 pin=030a919fdf55 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=122-158 pin=030a919fdf55 -->
 
 A [superseded]{.idx} package is a package stanza whose `E:` is empty: a file of an older version or
 release than its recipe's, or of a port the tree has no recipe for. A stanza with an `O:` line is a
@@ -143,9 +143,29 @@ The step prints the name of each file it moves. If it moves one by mistake (a cu
 recipe `kpkg` could not read), move that file and its `.sig` from `build/binhost-superseded/` back
 into `build/binhost/` before the next run.
 
+## The gate
+
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=160-171 pin=86ec9ae4a5a3 -->
+
+`ports/binhostcheck` then holds the directory against the tree and the build's package database,
+and stops the phase when either check finds a port, with a `FAIL` line for each kind and the first
+40 names under it:
+
+| Finding | What it means |
+|---|---|
+| `missing` | A port of `/ports/core` or the four `src/` areas, not listed in `ports/unbuilt`, has no current stanza: no stanza with an `E:` and no `O:`. The build never kept a package of that recipe, because the port was installed without `KDOS_MAKE_BINHOST=1`. |
+| `stale` | The port's current stanza is not the package the tree installed: the port is not installed, the installed version or release differs, `/var/lib/kpkg/db/.pkgsha/<name>` is not the stanza's `C:` (other bytes), `/var/lib/kpkg/db/.recipe/<name>` is not its `E:` (another recipe), either record is absent, or the index holds two current stanzas for the port. |
+
+Both are fixed by rebuilding the named ports with the flag set; a package the tree does not
+install is fixed by moving its file and `.sig` out of `build/binhost/` instead:
+
+```bash
+make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"
+```
+
 ## The catalogue
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=159-180 pin=3b85a50dfbf5 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=173-194 pin=3b85a50dfbf5 -->
 
 Discover, the Plasma software centre, lists what a binhost can add from an AppStream catalogue
 beside its index:
@@ -173,14 +193,14 @@ nothing from the binhost. How each component is read is on
 
 ## The release index
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=182-200 pin=4ec3c65163a3 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=196-214 pin=4ec3c65163a3 -->
 
 The release index carries this tree's packages and no others: the same set `PACKAGES` lists. A
 package larger than one GitHub release asset stops the phase, naming the file, because a machine
 takes a package whole and the release could not carry it. The limit is `SRC_PART_SIZE` from
 `ports/srclib.sh`: 1,900 MiB unless `KDOS_PART_SIZE` names another.
 
-<!-- kfs:include script/phases/70_image/010_binhost.sh lines=201-214 pin=24628b21d926 -->
+<!-- kfs:include script/phases/70_image/010_binhost.sh lines=215-228 pin=24628b21d926 -->
 
 `kdos update` never asks for a binhost file by its name alone. It asks the [release index]{.idx},
 `kdos-update.idx`, where the file is, and keeps the file only if it has the size and SHA-256 the

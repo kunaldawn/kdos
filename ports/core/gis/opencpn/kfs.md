@@ -42,7 +42,6 @@ harmonics and the manual in the package, so it opens a usable chart of the world
 
 - `mdns.patch` — Adds `#include <sys/select.h>` to `model/src/mdns_service.cpp`, which calls `select()`; musl declares it only there.
 - `system-shapelib.patch` — Removes the `#define USE_CPL` that `gui/include/gui/dychart.h` makes for every source. With it, the system [shapelib](#port-shapelib)'s `shapefil.h` includes GDAL's `cpl_conv.h` on top of the CPL headers OpenCPN carries in `libs/gdal`, and the two sets do not compile together.
-- `openssl4.patch` — Builds the name of the self-signed certificate OpenCPN makes for its network server as a new `X509_NAME`, then sets it as both subject and issuer. Upstream adds its entries to the name `X509_get_subject_name()` returns, and OpenSSL 4 returns that name `const`, so the unpatched code does not compile.
 - `udev-rule-destdir.patch` — Replaces the install step that copies `98-sglock-ocpn.rules` straight into the running system's `/usr/lib/udev/rules.d`, whenever `/lib/udev/rules.d` is writable, with an ordinary install into `/usr/lib/udev/rules.d` under the package. The rule makes the SGLock USB licence dongle, vendor `1547` product `1000`, readable and writable by every user. The `test` at the end of `build.sh` fails the build if the rule is not in the package.
 
 ## Notes

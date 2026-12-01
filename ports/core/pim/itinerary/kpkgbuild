@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = itinerary
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3a7562ef290bed88b87208aa5485f10f77885f096d976c09a1745f800e057a57  itinerary-26.08.2.tar.xz
+sha256      = 3e7a04b039f937b38e71fae0eba6fe574fe2854652236a933ee38c87196a7cc0  itinerary-26.08.3.tar.xz
 description = KDE Itinerary — tickets, bookings and boarding passes on one timeline, with live connections
 homepage    = https://apps.kde.org/itinerary/
 license     = LGPL-2.0-or-later AND BSD-3-Clause

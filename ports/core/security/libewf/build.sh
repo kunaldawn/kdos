@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/fuse3.patch"
-
 ./configure \
 	--prefix=/usr \
 	--libdir=/usr/lib \

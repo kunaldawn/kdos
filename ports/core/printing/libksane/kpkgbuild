@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libksane
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dd990b977a3575f57304f6413f59dd9f67ab202828cf3103dcb5035efe3e7035  libksane-26.08.2.tar.xz
+sha256      = 13c53abde69919006d7ab73ce5b3316a1c815031a1a008e76aac01cdea626472  libksane-26.08.3.tar.xz
 description = Qt 6 scanner widget over ksanecore, used by Skanlite and KolourPaint
 homepage    = https://invent.kde.org/graphics/libksane
 license     = LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL

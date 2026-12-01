@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtvirtualkeyboard
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtvirtualkeyboard
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 2aae3628f4648f86959d7853e7e1f50ee96a7f1bb5497afb62b7deff6c350170  qt6-qtvirtualkeyboard-6.12.0.tar.xz
+sha256      = cafb30cf36bc67c486911da05f04ddc8f2e2965540999078aeff7ed809d1803c  qt6-qtvirtualkeyboard-6.12.1.tar.xz
 description = Qt 6 Virtual Keyboard — an on-screen keyboard input method with word prediction for Qt applications
 homepage    = https://www.qt.io/
 license     = GPL-3.0-only AND Apache-2.0 AND BSD-3-Clause

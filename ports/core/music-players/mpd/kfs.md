@@ -25,8 +25,9 @@ plugin set the same on every build and turns a missing library into a failed con
 - `-Dpulse=disabled` — The PulseAudio output plugin. Its client library, [libpulse](#port-libpulse),
   is a port but not in `depends`; the PulseAudio server on KDOS is PipeWire's, which the PipeWire
   plugin reaches directly.
-- `-Dsndio=disabled`, `-Doss=disabled`, `-Dsolaris_output=disabled` — Output plugins for sndio,
-  which is not a port, for OSS, and for Solaris `/dev/audio`.
+- `-Dsndio=disabled`, `-Doss=disabled`, `-Dtinyalsa=disabled`, `-Dsolaris_output=disabled` —
+  Output plugins for sndio and tinyalsa, which are not ports, for OSS, and for Solaris
+  `/dev/audio`.
 - `-Dao=disabled`, `-Dopenal=disabled` — The libao and OpenAL output plugins. Both libraries are
   ports ([libao](#port-libao), [openal-soft](#port-openal-soft)) but neither is in `depends`.
 - `-Dshout=disabled` — The Icecast/Shoutcast streaming output, whose libshout is not a port.
@@ -48,8 +49,9 @@ plugin set the same on every build and turns a missing library into a failed con
   ([libmad](#port-libmad), [faad2](#port-faad2), [wavpack](#port-wavpack), [adplug](#port-adplug),
   [audiofile](#port-audiofile), [libgme](#port-libgme), [libmodplug](#port-libmodplug),
   [libopenmpt](#port-libopenmpt), [libsidplayfp](#port-libsidplayfp)).
-- `-Dmpcdec=disabled`, `-Dtremor=disabled`, `-Dwildmidi=disabled` — Decoders for Musepack,
-  fixed-point Vorbis and WildMIDI, whose libraries are not ports.
+- `-Dmpcdec=disabled`, `-Dtremor=disabled`, `-Dwildmidi=disabled`, `-Dpsgplay=disabled`,
+  `-Dvgmstream=disabled` — Decoders for Musepack, fixed-point Vorbis, WildMIDI, Atari SNDH and
+  video-game audio streams, whose libraries are not ports.
 - `-Dchromaprint=enabled` — AcoustID fingerprinting, through [chromaprint](#port-chromaprint).
 - `-Dlame=enabled`, `-Dvorbisenc=enabled`, `-Dtwolame=enabled` — The MP3, Vorbis and MP2 encoders,
   which the recorder output uses to write what is playing to a file.
@@ -69,8 +71,8 @@ plugin set the same on every build and turns a missing library into a failed con
 - `-Diso9660=enabled`, `-Dcdio_paranoia=enabled` — Reading music from ISO 9660 images and audio
   CDs, through [libcdio](#port-libcdio) and [libcdio-paranoia](#port-libcdio-paranoia).
 - `-Dcurl=enabled` — The HTTP input plugin, for internet radio and remote files.
-- `-Dmms=disabled`, `-Dupnp=disabled`, `-Dlibmpdclient=disabled` — MMS streams, the UPnP
-  database and the proxy database; libmms, pupnp, npupnp and libmpdclient are not ports.
+- `-Dupnp=disabled`, `-Dlibmpdclient=disabled` — The UPnP database and the proxy database; pupnp,
+  npupnp and libmpdclient are not ports.
 - `-Dnfs=disabled`, `-Dsmbclient=disabled`, `-Dwebdav=disabled` — NFS, SMB and WebDAV storage.
   [libnfs](#port-libnfs) and [samba](#port-samba) are ports but not in `depends`; upstream itself
   leaves `smbclient` off by default and documents in `meson_options.txt` that libsmbclient crashes

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = vulkan-loader
-version     = 1.4.363
+version     = 1.4.369
 release     = 1
 source      = https://github.com/KhronosGroup/Vulkan-Loader/archive/v$version/$name-$version.tar.gz
-sha256      = cc520304a4d8de9a6a1699553d6090aef0c25f87ef6cbc16b7c84ebd99093264  vulkan-loader-1.4.363.tar.gz
+sha256      = 26e41e25d45005eb1b818b941b5877b5b41d05190dd18743948c954fdb47b280  vulkan-loader-1.4.369.tar.gz
 description = Khronos Vulkan ICD loader (libvulkan.so.1) — dispatches to Mesa venus/lavapipe ICDs
 homepage    = https://github.com/KhronosGroup/Vulkan-Loader
 license     = Apache-2.0

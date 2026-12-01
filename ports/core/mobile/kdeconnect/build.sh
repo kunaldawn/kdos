@@ -27,12 +27,6 @@ cmake -S . -B build -G Ninja \
 cmake --build build
 DESTDIR=$PKG cmake --install build
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x$s/apps"
-	rsvg-convert -w $s -h $s icons/app/sc-apps-kdeconnect.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x$s/apps/kdeconnect.png"
-done
-
 _apps="$PKG/usr/share/applications"
 cat > "$_apps/org.kde.kdeconnect.app.desktop" <<'DESKTOP'
 [Desktop Entry]

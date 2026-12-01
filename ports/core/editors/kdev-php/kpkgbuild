@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdev-php
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 43ee097c59599b7ceadaf81ffece2bc558442821f158a5c8ec241f5f34aed2bb  kdev-php-26.08.2.tar.xz
+sha256      = befcfaef6deb232fcc0c8a631706ef5ba937afb5cc5605c1a2f0ddbd3d6df211  kdev-php-26.08.3.tar.xz
 description = PHP language support for KDevelop — parser, semantic highlighting, code completion and PHPUnit tests
 homepage    = https://invent.kde.org/kdevelop/kdev-php
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT AND CC0-1.0

@@ -19,7 +19,7 @@ that output is never mistaken for something to type:
 
 ```text
 Package: pv
-Version: 1.12.0-2
+Version: 1.12.7-2
 License: GPL-3.0-or-later
 Files: 19
 ```
@@ -35,8 +35,8 @@ says which:
 On **your machine**, the host, from the top of your clone of the repository. Nothing in this book
 asks you to run a command there as root. `make fetch`, `make build` and `make book` are typed here.
 
-In **the container**, `os-dev`, which `make build` starts and which is described in
-[the os-dev container](../01-preparing/host-container.md). The repository is at `/workspace` inside
+In **the container**, the builder image `make build` starts, the KDOS SDK or `os-dev`, described in
+[the builder image](../01-preparing/host-container.md). The repository is at `/workspace` inside
 it, and the container runs as its own root. The first two phases, `00_cross` and `10_bootstrap`, run
 here.
 
@@ -176,7 +176,7 @@ snapshot holds, phase by phase.
 
 - [Preface](preface.md): what the book covers and what it assumes
 - [Reading a package page](reading-a-package-page.md): how the generated pages are laid out
-- [The os-dev container](../01-preparing/host-container.md): the second of the three places a command runs
+- [The builder image](../01-preparing/host-container.md): the second of the three places a command runs
 - [Entering the chroot](../04-chroot/entering.md): the third
 
 <!-- book-nav -->

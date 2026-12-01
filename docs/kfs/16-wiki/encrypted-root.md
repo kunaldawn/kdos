@@ -358,4 +358,4 @@ running `e2fsck -f` before you mount.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 402.* Previous: [401. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [403. LVM and RAID](lvm-and-raid.md)
+*Part XVI. System administration, chapter 403.* Previous: [402. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [404. LVM and RAID](lvm-and-raid.md)

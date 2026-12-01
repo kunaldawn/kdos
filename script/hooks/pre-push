@@ -9,7 +9,7 @@
 # ---------------------------------
 #   script/hooks/pre-push — refuse a push that breaks the ports layout,
 #   carries a patch with no Subject:, fails the book checks or the README
-#   check, or names a source the archive lacks
+#   check, or names a source the archive lacks or an SDK no release holds
 # ---------------------------------
 #
 # Enabled per clone with
@@ -77,11 +77,19 @@
 # patch, a config file) is not archived and is not checked; a Git LFS pointer
 # is not the file and is. Deleting a ref passes.
 #
+# THE SDK PIN is held to the same promise. Each line of ports/sdk.idx at a
+# pushed commit, `<sha256> <size> <release> <asset> <image>` in
+# ports/releaselib.sh's entry form, that the remote side's ports/sdk.idx does
+# not hold must name an asset its release has: an anonymous HEAD of
+# $KDOS_SDK_BASE/<release>/<asset> (default the kunaldawn/kdos download root)
+# must answer 200, or every fresh clone's pull of the SDK fails. A commit
+# without the file is not checked.
+#
 # AN UNREACHABLE ARCHIVE REFUSES THE PUSH, and so does one answering anything
 # but 200 or 404. Offline or mid-outage, absence cannot be ruled out, and a
 # silent pass is exactly the push this exists to stop.
-# KDOS_SKIP_PUBLISH_CHECK=1 bypasses the archive check alone; the layout,
-# patch and book checks before it still run.
+# KDOS_SKIP_PUBLISH_CHECK=1 bypasses the archive and SDK checks alone; the
+# layout, patch and book checks before them still run.
 
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 # shellcheck source=ports/srclib.sh
@@ -213,6 +221,46 @@ if [ "${KDOS_SKIP_BOOK_CHECK:-}" != 1 ]; then
 fi
 
 [ "${KDOS_SKIP_PUBLISH_CHECK:-}" = 1 ] && exit 0
+
+# sdk_lines <commit> — the lines of ports/sdk.idx at <commit>, comments and
+# blank lines dropped; nothing when the commit has no such file. Only the
+# lines no remote side holds are checked.
+SDK_BASE=${KDOS_SDK_BASE:-https://github.com/kunaldawn/kdos/releases/download}
+sdk_lines() {
+    git show "$1:ports/sdk.idx" 2>/dev/null | awk '!/^[[:space:]]*(#|$)/'
+}
+declare -A SDK_SEEN=()
+for line in "${LINES[@]}"; do
+    read -r _lref lsha _rref rsha <<< "$line"
+    [ -n "$lsha" ] && [[ ! "$lsha" =~ ^0+$ ]] || continue
+    git cat-file -e "$lsha:ports/sdk.idx" 2>/dev/null || continue
+    if [[ ! "$rsha" =~ ^0+$ ]] && git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+        sbases=("$rsha")
+    else
+        mapfile -t sbases < <(git for-each-ref --format='%(objectname)' refs/remotes/)
+    fi
+    while read -r s_sha s_size s_rel s_asset s_ref; do
+        [ -n "$s_sha" ] && [ -z "${SDK_SEEN[$s_rel/$s_asset]:-}" ] || continue
+        SDK_SEEN[$s_rel/$s_asset]=1
+        if ! [[ $s_sha =~ ^[0-9a-f]{64}$ && $s_size =~ ^[0-9]+$ && -n $s_asset && -n $s_ref ]] ||
+           [ "$s_rel" = - ]; then
+            echo "pre-push: ports/sdk.idx: '$s_sha $s_size $s_rel $s_asset $s_ref' is not <sha256> <size> <release> <asset> <image>" >&2
+            refuse "fix the line, or leave ports/sdk.idx at the remote's"
+        fi
+        url="$SDK_BASE/$s_rel/$s_asset"
+        rc=0
+        code=$(curl -sIL -o /dev/null -w '%{http_code}' --connect-timeout 20 \
+                    --max-time 120 --retry 2 "$url") || rc=$?
+        [ "$rc" = 0 ] || refuse "cannot reach $url (curl exit $rc); whether the SDK the pin names is published cannot be confirmed"
+        case $code in
+            200) ;;
+            404) refuse "ports/sdk.idx pins $s_asset in release $s_rel, which does not hold it ($url answers 404);
+pre-push: publish it with \`ports/publish --release $s_rel --sdk <path>\` first, or pin one that is published" ;;
+            *)   refuse "$url answered HTTP $code; whether the SDK the pin names is published cannot be confirmed" ;;
+        esac
+    done < <(comm -23 <(sdk_lines "$lsha" | LC_ALL=C sort -u) \
+                      <(for b in "${sbases[@]}"; do sdk_lines "$b"; done | LC_ALL=C sort -u))
+done
 
 [ -n "$KDOS_SOURCES_BASE" ] || refuse "KDOS_SOURCES_BASE is empty, so no source can be confirmed archived"
 # A directory holds a copy of the archive, and a push needs the published one.

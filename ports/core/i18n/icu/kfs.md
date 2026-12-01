@@ -32,3 +32,12 @@ one time-zone database (see
 [Data with no other source form](../../../../docs/kdos/01-philosophy/why-kdos.md#data-with-no-other-source-form)).
 nodejs finds the file by the version `pkg-config --modversion icu-uc` prints, so the directory
 name must stay the ICU version.
+
+`series = 78` keeps the port on ICU 78. ICU 79 implements Unicode 18, under which the
+case-insensitive closure of a BMP character can hold a supplementary code point (U+1DF95 folds to
+U+00DF). V8's build-time generator `gen-regexp-special-case`, which nodejs runs, passes every
+member of that closure to a canonicaliser that accepts UTF-16 code units only, and aborts with
+`Check failed: ch <= 0xffff`, so nodejs does not build against ICU 79. V8's own main branch removes
+supplementary code points from the closure first (`RemoveSupplementary` in
+`src/regexp/gen-regexp-special-case.cc`); the series moves once the nodejs port carries that
+change. The port is listed in `ports/holds-v0.3`.

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = audex
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 61910209fc38112b00722809bceba34b0f8162106a2028ce2b167fe66e0ebd45  audex-26.08.2.tar.xz
+sha256      = 5badcb62621b2609b5b5786edc7db08731ce342b4feaa9fcfcb4244cb9b34cf3  audex-26.08.3.tar.xz
 description = CD ripper — audio CDs to FLAC, Ogg, Opus or MP3, with CDDB lookup and naming schemes
 homepage    = https://apps.kde.org/audex/
 license     = GPL-3.0-or-later AND LGPL-2.0-or-later

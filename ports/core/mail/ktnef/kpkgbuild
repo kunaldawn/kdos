@@ -10,10 +10,10 @@
 
 
 name        = ktnef
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 07950712fee0b4965405ce0498e66505adf9c850fd2a7463111c38a474866ad8  ktnef-26.08.2.tar.xz
+sha256      = badb933874840b1fc2566297be4182b00f1ea2ecf0385d800a8537f7cd209fa1  ktnef-26.08.3.tar.xz
 description = KDE PIM library that reads and writes Outlook TNEF (winmail.dat) attachments
 homepage    = https://invent.kde.org/pim/ktnef
 license     = LGPL-2.0-or-later AND BSD-3-Clause AND MIT AND CC0-1.0

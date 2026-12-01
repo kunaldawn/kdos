@@ -83,7 +83,6 @@ bullets below are the switch-by-switch reading of it.
 ## Patches
 - `musl-lfs64.patch` — makes Qt's POSIX platform header map its file calls to the plain names, `stat`, `open`, `lseek`, `mmap` and the rest, rather than their `*64` forms. musl's `off_t` is 64 bits already, and musl declares the `*64` names only under `_LARGEFILE64_SOURCE`, so code that includes the header would otherwise fail to compile.
 - `musl-dns-resolver.patch` — makes QtNetwork's DNS lookups call `res_mkquery()` and `res_send()`, which musl has, in place of the `res_nmkquery()` and `res_nsend()` that take a resolver state, which it does not, and changes the configure test that decides whether `libresolv` is usable to match. It adds a small header, `resolv_compat.h`, giving `res_ninit()` and `res_nclose()` over musl's global resolver state.
-- `wayland-cancel-read.patch` — in the Wayland plugin's event reader thread, when the display is shutting down after the thread has prepared a read, calls `wl_display_cancel_read()` before returning. A prepared read must be followed by a read or a cancel; without one, another thread reading the same display waits for this one forever and the program hangs on exit.
 - `no-source-tree.patch` — writes an empty `QT_SOURCE_TREE` into the installed `QtBuildInternalsExtra.cmake`. Upstream records the path of the source tree there, which in a package is the build directory under `/var/cache/kpkg`.
 
 ## Notes
@@ -101,6 +100,7 @@ and pressing Print answers that the path is a directory.
 `/var/cache/kpkg`. A build path that reached the installed CMake files would be read by every Qt
 module built afterwards, and would point at a directory that does not exist on the target.
 
-Every other `qt6-*` module but [qt6-qtwebengine](#port-qt6-qtwebengine) is at this port's version
+Every other `qt6-*` module but [qt6-qtwebengine](#port-qt6-qtwebengine) and
+[qt6-qtwebview](#port-qt6-qtwebview), which follows it, is at this port's version
 and builds against its private headers, which change from one Qt release to the next, so the set is
 moved and rebuilt together.

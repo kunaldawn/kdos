@@ -10,7 +10,7 @@ to AVX-512 are compiled into the one library, and it chooses the widest the runn
 - `-DEMBREE_STATIC_LIB=OFF` — Build `libembree4.so`, the shared library. `build.sh` checks that it
   was installed.
 - `-DEMBREE_ZIP_MODE=OFF` — Install with the system layout, and name the library file with the
-  full version, `libembree4.so.4.4.1`. Upstream's default, on, lays the files out as its binary
+  full version, `libembree4.so.4.5.0`. Upstream's default, on, lays the files out as its binary
   release archive: `embree-vars.sh` and `embree-vars.csh` at the top of the prefix and an
   `$ORIGIN/../lib` RPATH. The library carries an `$ORIGIN` RPATH in either mode, which upstream
   sets so that it finds a oneTBB copied beside it; here oneTBB is in `/usr/lib` with it, so the

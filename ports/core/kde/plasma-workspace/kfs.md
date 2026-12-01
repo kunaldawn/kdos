@@ -22,7 +22,7 @@ and the other session modules link. It runs under [kwin](#port-kwin) and needs
   module. `ksmserver`, the session manager every Plasma session runs, is built only with this
   switch, so turning it off leaves no session to start. It links the X client libraries in
   `depends` and starts no X server.
-- `-D WITH_X11_SESSION=OFF` — Install no X11 session. The 6.8.2 build declares the option and reads
+- `-D WITH_X11_SESSION=OFF` — Install no X11 session. The 6.8.3 build declares the option and reads
   it nowhere, so it changes nothing in this release; it is passed so that a release that reads it
   again cannot put a `startplasma-x11` and an `xsessions` entry on the system, which has no X
   server.

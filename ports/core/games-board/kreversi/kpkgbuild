@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kreversi
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dc62f5021ff9df8dece66689101af3d1a9b14dfa04576f21bc502176ffff45b1  kreversi-26.08.2.tar.xz
+sha256      = c8be16b49c5fc701f8977fc180ce50c81f51bc7c5cc26815dcc215eaf1b2c532  kreversi-26.08.3.tar.xz
 description = Reversi against the computer or a second player
 homepage    = https://apps.kde.org/kreversi/
 license     = GPL-2.0-or-later

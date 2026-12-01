@@ -13,10 +13,7 @@ installs under its own names, so the two can be installed together.
 ## Notes
 `build.sh` works in `contrib/minizip` alone; the rest of the zlib tree is not built, and the
 library links the [zlib](#port-zlib) port. That directory carries a `configure.ac` and a
-`Makefile.am` but no generated `configure`, so `autoreconf -fi` makes one, after
-`install-ints-header.patch` has edited `Makefile.am`.
+`Makefile.am` but no generated `configure`, so `autoreconf -fi` makes one.
 
-Both patches carry their own description. `install-ints-header.patch`, from zlib's pull request
-1165, adds `ints.h` to the installed headers: `ioapi.h` includes it, and without it a consumer's
-`#include <minizip/ioapi.h>` fails. `zlib-1.2.8-minizip-include.patch` makes `crypt.h` include
+`zlib-1.2.8-minizip-include.patch` carries its own description: it makes `crypt.h` include
 `zconf.h` for the `z_crc_t` type it uses.

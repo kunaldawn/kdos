@@ -28,7 +28,6 @@ from a vendor bundle.
 ## Patches
 - `0001-calibre-no-update.patch` — empties the loop of the background thread in `src/calibre/gui2/update.py` that checks for a new calibre release and for plugin updates, so neither check is ever made; the thread still runs and only waits.
 - `0002-calibre-use-make.patch` — in `setup/build.py`, adds `-GUnix Makefiles` to the CMake command that configures calibre's headless Qt platform plugin. The step runs `make` straight after it, and without the switch the generator would follow `CMAKE_GENERATOR` from the environment.
-- `0003-calibre-disable-piper.patch` — removes the `piper` extension, calibre's built-in neural text-to-speech, from `setup/extensions.json` and from the list of required extensions in `src/calibre/constants.py`, and leaves its module out of the import test when `SKIP_SPEECH_TESTS` is set. It calls `espeak_TextToPhonemesWithTerminator()`, which the release of [espeak-ng](#port-espeak-ng) the tree builds does not declare, and its voices are downloaded on first use; with it gone, reading aloud goes through Qt Speech and [speech-dispatcher](#port-speech-dispatcher).
 - `netifaces-msghdr.patch` — applied to the bundled `netifaces` module, not to calibre: initialises a `struct msghdr` in `netifaces.c` by field name instead of by position. musl's `msghdr` has padding members glibc's has not, so the positional form puts the values in the wrong fields and does not compile.
 
 ## Notes
@@ -44,7 +43,18 @@ recipe's `_html5parser`.
 
 Two modules are unpacked and changed before they are installed. apsw's `setup.apsw` is deleted:
 it tells apsw's build to download the matching SQLite source and compile it in, and without it
-apsw links the [sqlite](#port-sqlite) port. netifaces gets the patch above.
+apsw links the [sqlite](#port-sqlite) port. apsw's version names the SQLite release it is written
+for, so its pin in `pypackages` follows the `sqlite` port's version. netifaces gets the patch above.
+
+Reading aloud goes through Qt Speech and [speech-dispatcher](#port-speech-dispatcher).
+`0003-calibre-disable-piper.patch` leaves out `piper`, calibre's built-in neural text-to-speech: it
+calls `espeak_TextToPhonemesWithTerminator()`, which the release of [espeak-ng](#port-espeak-ng)
+the tree builds does not declare, and its voices are downloaded on first use. The patch also keeps
+its module out of the import test when `SKIP_SPEECH_TESTS` is set.
+
+The `seq2seq` extension, the model runner behind calibre's grammar checker, links
+[onnxruntime](#port-onnxruntime), which `pkg-config` finds as `libonnxruntime`; it is on the list
+of extensions the build requires, so `onnxruntime` is in `depends`.
 
 The bundled modules are installed with `--target` into a directory of the build's own, then put on
 `PYTHONPATH` for `setup.py install`, because its `gui` step imports calibre and calibre imports

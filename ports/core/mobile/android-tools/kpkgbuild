@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = android-tools
-version     = 37.0.0
+version     = 37.0.0p1
 release     = 1
 source      = https://github.com/nmeum/android-tools/releases/download/$version/android-tools-$version.tar.xz
-sha256      = 2725d09f892a3a38e534429f47a321f58ecf6a3169caa42c915fb2cb7d46be0e  android-tools-37.0.0.tar.xz
+sha256      = 2c6de1abe16b211c7d9f59276217e14fd9e0e18b20e331d3c84358f5dffd576e  android-tools-37.0.0p1.tar.xz
 description = Android platform tools — adb, fastboot, and the sparse-image and boot-image utilities
 homepage    = https://github.com/nmeum/android-tools
 license     = Apache-2.0

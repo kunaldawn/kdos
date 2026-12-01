@@ -16,4 +16,5 @@ sha256      = 2372ce8bc1ff4f34e58cafed3a0feb2194b91fc7cad0fc72e79e47b45ee9e8f6  
 description = The IPython kernel for Jupyter, under JupyterLab and Spyder
 homepage    = https://ipython.org/
 license     = BSD-3-Clause
+series      = 6
 depends     = python3 python3-pip python3-hatchling ipython python3-comm python3-jupyter-client python3-jupyter-core python3-nest-asyncio python3-packaging python3-psutil python3-pyzmq python3-tornado python3-debugpy

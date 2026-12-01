@@ -37,9 +37,6 @@ burning program, and Brasero picks among the plugins that are present. [K3b](#po
   them. The switch does not reach `gtk-update-icon-cache`, which upstream's icon rule skips on its
   own whenever `DESTDIR` is set.
 
-## Patches
-- `gcc14.patch` — upstream's commit for GCC 14, which treats `-Wincompatible-pointer-types` as an error. It casts the plugin list passed to `gst_install_plugins_async()` to the `const gchar *const *` the function takes, in `brasero-metadata.c` and `brasero-pk.c`, and in `brasero-drive-properties.c` drops the local variable that stored `g_value_get_object()` into a `BraseroBurnSession *`.
-
 ## Notes
 `build.sh` writes its own `brasero.desktop` over upstream's. Every `Exec` line, the main one and
 the three actions (burn an image, copy a disc, start an audio project), runs Brasero with

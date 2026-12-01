@@ -17,11 +17,12 @@ made by the same `make build` anyone can run from a clone of [the repository]({{
 
 ## Building
 
-You need a Linux machine with Docker, `git` and `curl`, about {{DEV_DISK}} of free disk, and a day
-or more for the first build. `make fetch` downloads every upstream source, about {{SOURCES_GB}},
-from KDOS's own source archive or from upstream, and checks each against the SHA-256 checksum its
-recipe names. `make build` builds its container image (from the network, the first time), then
-compiles everything inside it with no network at all.
+You need a Linux machine with Docker or Podman (rootless works), `git`, `curl` and `xz`, about
+{{DEV_DISK}} of free disk, and a day or more for the first build. `make fetch` downloads every
+upstream source, about {{SOURCES_GB}}, from KDOS's own source archive or from upstream, and checks
+each against the SHA-256 checksum its recipe names. `make build` downloads its container image the
+first time, the KDOS SDK, KDOS's own compilers from the release before, checked against the hash
+the repository pins, then compiles everything inside it with no network at all.
 
 ```sh
 git clone {{REPO}}

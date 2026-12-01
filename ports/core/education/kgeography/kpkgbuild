@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kgeography
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = fde7bd9e275786e60118390cf0d10696413c404e07725b420559ecdbafaaee4d  kgeography-26.08.2.tar.xz
+sha256      = 5faa0579ef7cb908c202fc732ff66250f111abe8439dea5390639385f8ce85f0  kgeography-26.08.3.tar.xz
 description = KDE geography trainer — maps, capitals and flags of countries and regions, as quizzes
 homepage    = https://apps.kde.org/kgeography/
 license     = GPL-2.0-or-later

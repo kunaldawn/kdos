@@ -52,10 +52,9 @@ Why such a container has no cgroup, and why it needs `kill --all`:
   `--cgroups disabled`, so the container's first process is still alive when the patch collects
   the tree.
 
-Unpatched, `kill --all` walks the empty cgroup path, signals nothing and reports success. Podman
-then waits for a process that never exits: `podman stop`, `distrobox rm --force` and
-`distrobox stop` fail with `given PID did not die within timeout`, and the container stays
-`Stopping` until the machine restarts.
+Unpatched, `kill --all` signals the container's own process alone and warns that the container
+has no cgroup and no private PID namespace. Every process below it survives, and distrobox-init's
+`sleep` loop is one of them.
 
 What the patch does, when there is neither a cgroup nor a pid namespace:
 

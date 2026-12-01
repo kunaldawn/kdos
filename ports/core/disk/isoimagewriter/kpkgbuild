@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = isoimagewriter
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8cc5a8df149b32e9473a6a3d4355840d77fd80210d7e90ae98329c5be9c9f954  isoimagewriter-26.08.2.tar.xz
+sha256      = 768fba424780a321590c93d599048579cfa4a23f5c01313b31116512ece7d46c  isoimagewriter-26.08.3.tar.xz
 description = ISO Image Writer — writes a disk image to a USB stick, checking a known distribution's signature
 homepage    = https://apps.kde.org/isoimagewriter/
 license     = GPL-3.0-or-later

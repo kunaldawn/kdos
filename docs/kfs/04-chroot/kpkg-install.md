@@ -20,7 +20,7 @@ The second is [`build.sh`]{.idx}, the only part of a port that is a shell script
 
 <!-- kfs:include ports/core/cli/pv/build.sh -->
 
-The third file in the directory is the source itself, `pv-1.12.0.tar.gz`, which `make fetch` put
+The third file in the directory is the source itself, `pv-1.12.7.tar.gz`, which `make fetch` put
 there and git does not track; see [Sources and the archive](../01-preparing/sources.md).
 
 `pv` is installed by `41_system`, whose list for the `cli` shelf names it, in
@@ -39,7 +39,7 @@ install pv`, run as root in `/kdos` inside the chroot, with the `41_system` envi
 
 Before the detail, the outline. These are the lines kpkg itself prints for `pv`, each starting
 `==>`, in the order a serial `kpkg install pv` prints them; the build's own output, the configure
-checks and compiler lines, falls between `Building pv-1.12.0-2...` and `Creating package...` and
+checks and compiler lines, falls between `Building pv-1.12.7-2...` and `Creating package...` and
 is left out here:
 
 ```text
@@ -47,18 +47,18 @@ is left out here:
 ==> Packages to install: pv
 ==> Building pv...
 ==> Preparing...
-==> Extracting pv-1.12.0.tar.gz with stripping...
+==> Extracting pv-1.12.7.tar.gz with stripping...
 ==> Refreshed 2 config.guess/config.sub from automake (2026-05-17)
-==> Building pv-1.12.0-2...
+==> Building pv-1.12.7-2...
 ==> Creating package...
 ==> Checking the staged tree...
 ==> Packaged pv: 0 MB in 0.1 s
 ==> Cleaning up...
-==> Package created: /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz
-==> Installing pv-1.12.0-2
+==> Package created: /var/cache/kpkg/packages/pv-1.12.7-2.tar.xz
+==> Installing pv-1.12.7-2
 ==> index skipped: man
 ==> Package 'pv' installed successfully
-==> Removing cached package /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz...
+==> Removing cached package /var/cache/kpkg/packages/pv-1.12.7-2.tar.xz...
 ```
 
 All of it goes to the step's log, `build/logs/41_system/<NNNN>_pv.install.log`, in the order it
@@ -118,7 +118,7 @@ build with `sha256 MISMATCH for <file>` and both hashes. For `pv` this is the eq
 
 ```bash
 cd /ports/core/cli/pv
-echo '31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8  pv-1.12.0.tar.gz' | sha256sum -c -
+echo '5326ed7ee95ef18039390c0b17891ac28985ac7c7a4235070fab767c1fe37bd8  pv-1.12.7.tar.gz' | sha256sum -c -
 ```
 
 A source that the recipe names but gives no hash for is refused when it is about to be unpacked,
@@ -131,15 +131,15 @@ with `No sha256 for <file> in the recipe`. See
 
 ```bash
 rm -rf /var/cache/kpkg/work/pv
-mkdir -p /var/cache/kpkg/work/pv/pv-1.12.0 /var/cache/kpkg/work/pv/pkg
+mkdir -p /var/cache/kpkg/work/pv/pv-1.12.7 /var/cache/kpkg/work/pv/pkg
 ```
 
-`Extracting pv-1.12.0.tar.gz with stripping...` unpacks the first source into the first of them,
+`Extracting pv-1.12.7.tar.gz with stripping...` unpacks the first source into the first of them,
 dropping the archive's own top directory:
 
 ```bash
 tar --no-same-permissions --warning=no-unknown-keyword \
-    -xf pv-1.12.0.tar.gz -C /var/cache/kpkg/work/pv/pv-1.12.0 --strip-components=1
+    -xf pv-1.12.7.tar.gz -C /var/cache/kpkg/work/pv/pv-1.12.7 --strip-components=1
 ```
 
 `--no-same-permissions` makes tar apply the umask to every mode in the archive, which as root it
@@ -157,21 +157,21 @@ copies. `pv`'s tarball carried two older ones.
 
 ### Build
 
-`Building pv-1.12.0-2...` runs `build.sh`. kpkg hands bash a short script of its own, which sets
+`Building pv-1.12.7-2...` runs `build.sh`. kpkg hands bash a short script of its own, which sets
 the recipe's values as shell variables and then sources `build.sh` in a subshell under `set -e`.
 For `pv` that script is:
 
 ```bash
 [ -f "$KPKG_CONF" ] && . "$KPKG_CONF" || true
 name='pv'
-version='1.12.0'
+version='1.12.7'
 release='2'
-source='https://codeberg.org/ivarch/pv/releases/download/v1.12.0/pv-1.12.0.tar.gz'
-sha256='31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8  pv-1.12.0.tar.gz'
-PKGNAME=pv-1.12.0-2.tar.xz
+source='https://codeberg.org/ivarch/pv/releases/download/v1.12.7/pv-1.12.7.tar.gz'
+sha256='5326ed7ee95ef18039390c0b17891ac28985ac7c7a4235070fab767c1fe37bd8  pv-1.12.7.tar.gz'
+PKGNAME=pv-1.12.7-2.tar.xz
 PORT_SRC=/ports/core/cli/pv
 SRC_ROOT=/var/cache/kpkg/work/pv
-SRC=/var/cache/kpkg/work/pv/pv-1.12.0
+SRC=/var/cache/kpkg/work/pv/pv-1.12.7
 PKG=/var/cache/kpkg/work/pv/pkg
 cd "$SRC"
 ( set -e; . "$PORT_SRC/build.sh" )
@@ -254,7 +254,7 @@ same bytes on any machine:
 tar --sort=name --format=gnu --numeric-owner --owner=0 --group=0 \
     --mtime=@$SOURCE_DATE_EPOCH \
     --use-compress-program='xz -0 -T0 --block-size=8MiB --no-adjust' \
-    -cf /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz.part -C /var/cache/kpkg/work/pv/pkg .
+    -cf /var/cache/kpkg/packages/pv-1.12.7-2.tar.xz.part -C /var/cache/kpkg/work/pv/pkg .
 ```
 
 `--sort=name` fixes the order of the entries, which a directory listing does not. `--owner=0`,
@@ -278,7 +278,7 @@ kpkg hands the package to kpkgadd, the part of kpkg that installs a built packag
 1. Checks the package's signature when a `.sig` file lies beside it. A locally built package has
    none, which is allowed; a signature that does not verify stops the install.
 2. Reads the name, version and release back from the file name, and prints
-   `Installing pv-1.12.0-2`, or `Upgrading pv (<old> => <new>)` with both versions when an older `pv` is installed.
+   `Installing pv-1.12.7-2`, or `Upgrading pv (<old> => <new>)` with both versions when an older `pv` is installed.
 3. Unpacks the package into a staging directory under `/var/tmp`, on the root's own filesystem so
    that placing a file is a rename, with `tar -xp`, so that every mode, setuid and setgid bits
    included, comes out as packed. xz decodes with one thread, which keeps a large package
@@ -315,7 +315,7 @@ cat /var/lib/kpkg/db/pv
 ```
 
 ```text
-1.12.0 2
+1.12.7 2
 ./
 ./usr/
 ./usr/bin/

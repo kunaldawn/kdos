@@ -58,10 +58,9 @@ typed into KRunner and opens them in Marble. `src/plasmarunner` builds it only w
 The `protoc` check stands for the OpenStreetMap PBF reader, which Marble builds only when
 [protobuf](#port-protobuf) is found, with [abseil-cpp](#port-abseil-cpp) beside it in `depends`.
 
-Behaim and Marble Maps install their icons only as SVG.
-`build.sh` renders each with `rsvg-convert` to 48, 128 and 256 pixel hicolor PNGs under the same
-name. The `[ -f … ]` check before that fails the build if the main program's own PNG icon is
-missing.
+Behaim and Marble Maps install their icons only as SVG, in `hicolor/scalable`, which Plasma draws
+as it is. The `[ -f … ]` checks after the install fail the build if the main program's PNG icon
+or either SVG is missing, since each desktop entry names one of them.
 
 All three of upstream's desktop entries are replaced by ones that add `StartupWMClass`. KAboutData
 gives each program its desktop file name, and so its Wayland app_id: `org.kde.marble` for the

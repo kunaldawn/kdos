@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kunaldawn/kdos/releases/tag/v0.2"><b>Download KDOS 0.2</b></a> · <a href="https://kdos.dev/books/"><b>Read the books</b></a> · <a href="https://kdos.dev/"><b>kdos.dev</b></a>
+  <a href="https://github.com/kunaldawn/kdos/releases/tag/v0.3"><b>Download KDOS 0.3</b></a> · <a href="https://kdos.dev/books/"><b>Read the books</b></a> · <a href="https://kdos.dev/"><b>kdos.dev</b></a>
 </p>
 
 <p align="center"><sub>x86-64 · UEFI or BIOS · a live ISO under 2 GB</sub></p>
@@ -39,7 +39,7 @@ KDOS is not based on Debian, Arch, Fedora or any other distribution: every packa
 
 ## See it
 
-Every picture is KDOS 0.2, photographed in a virtual machine. The [tour](https://kdos.dev/tour/) has all of them, with captions.
+Every picture is KDOS 0.3, photographed in a virtual machine. The [tour](https://kdos.dev/tour/) has all of them, with captions.
 
 <table>
 <tr>
@@ -70,15 +70,15 @@ What KDOS is and why it is built this way, how to install and use it, and how ev
 
 How KDOS is built, step by step, in the manner of *Linux From Scratch*, with an entry for every package, and the commands for looking after a running machine.
 
-*17 parts · 452 chapters · an entry for each of the 2,446 packages · HTML and PDF*
+*17 parts · 453 chapters · an entry for each of the 2,446 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 
 ## Try KDOS
 
-KDOS 0.2 is an early release by one person, tested in virtual machines: [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
+KDOS 0.3 is an early release by one person, tested in virtual machines: [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
 
-**[Download KDOS 0.2](https://github.com/kunaldawn/kdos/releases/tag/v0.2)** · **[Install guide](#install)** · **[Verify the download](#check-it)**
+**[Download KDOS 0.3](https://github.com/kunaldawn/kdos/releases/tag/v0.3)** · **[Install guide](#install)** · **[Verify the download](#check-it)**
 
 ## Latest release
 
@@ -88,9 +88,9 @@ Every release has a page of its own under [News](https://kdos.dev/news/).
 
 ## Get KDOS
 
-KDOS 0.2 comes as one file, a *live ISO* of under 2 GB: a disc image that starts the whole KDOS desktop from a USB stick or in a virtual machine, without touching your disks. If you like it, the same image installs KDOS onto a disk. The steps below are the short version, and [Getting started](docs/kdos/02-user-guide/getting-started.md) in the KDOS book is the long one.
+KDOS 0.3 comes as one file, a *live ISO* of under 2 GB: a disc image that starts the whole KDOS desktop from a USB stick or in a virtual machine, without touching your disks. If you like it, the same image installs KDOS onto a disk. The steps below are the short version, and [Getting started](docs/kdos/02-user-guide/getting-started.md) in the KDOS book is the long one.
 
-KDOS 0.2 is an early release by one person, tested in virtual machines rather than on a range of real computers. Try it in a virtual machine or from a USB stick before you install it anywhere that matters. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
+KDOS 0.3 is an early release by one person, tested in virtual machines rather than on a range of real computers. Try it in a virtual machine or from a USB stick before you install it anywhere that matters. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
 
 ### What it needs
 
@@ -104,11 +104,11 @@ KDOS 0.2 is an early release by one person, tested in virtual machines rather th
 
 #### Download
 
-The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.2) on GitHub has the ISO and the files that prove it is KDOS's. Download all four into one folder:
+The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.3) on GitHub has the ISO and the files that prove it is KDOS's. Download all four into one folder:
 
-- [`kdos-v0.2.iso`](https://github.com/kunaldawn/kdos/releases/download/v0.2/kdos-v0.2.iso), the live ISO
-- [`SHA256SUMS`](https://github.com/kunaldawn/kdos/releases/download/v0.2/SHA256SUMS), the list of the release files' checksums, and [`SHA256SUMS.sig`](https://github.com/kunaldawn/kdos/releases/download/v0.2/SHA256SUMS.sig), KDOS's signature over that list
-- [`kdos-release.pub`](https://github.com/kunaldawn/kdos/releases/download/v0.2/kdos-release.pub), the public release key that checks the signature, id `ccb53bac7fdba3cd`
+- [`kdos-v0.3.iso`](https://github.com/kunaldawn/kdos/releases/download/v0.3/kdos-v0.3.iso), the live ISO
+- [`SHA256SUMS`](https://github.com/kunaldawn/kdos/releases/download/v0.3/SHA256SUMS), the list of the release files' checksums, and [`SHA256SUMS.sig`](https://github.com/kunaldawn/kdos/releases/download/v0.3/SHA256SUMS.sig), KDOS's signature over that list
+- [`kdos-release.pub`](https://github.com/kunaldawn/kdos/releases/download/v0.3/kdos-release.pub), the public release key that checks the signature, id `ccb53bac7fdba3cd`
 
 #### Check it
 
@@ -118,7 +118,7 @@ A checksum shows the ISO arrived whole and unchanged. In the folder you download
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-It must print `kdos-v0.2.iso: OK`, and `kdos-release.pub: OK` for the key. On Windows, `Get-FileHash kdos-v0.2.iso` in PowerShell, and on macOS, `shasum -a 256 kdos-v0.2.iso`, must print the hash on the `kdos-v0.2.iso` line of `SHA256SUMS` (PowerShell prints it in capitals).
+It must print `kdos-v0.3.iso: OK`, and `kdos-release.pub: OK` for the key. On Windows, `Get-FileHash kdos-v0.3.iso` in PowerShell, and on macOS, `shasum -a 256 kdos-v0.3.iso`, must print the hash on the `kdos-v0.3.iso` line of `SHA256SUMS` (PowerShell prints it in capitals).
 
 That catches a broken or altered download, but a list downloaded beside the file proves only that the two agree, not who made them. The signature proves the list itself came from KDOS's release key. That check is optional; on Linux, with OpenSSL 3 and `xxd`:
 
@@ -130,7 +130,7 @@ openssl pkeyutl -verify -pubin -keyform DER -inkey kdos-release.der -rawin \
     -in SHA256SUMS -sigfile SHA256SUMS.sig.bin
 ```
 
-The first line prints the id of the key in `kdos-release.pub`, which must be `ccb53bac7fdba3cd`. The rest wraps the raw Ed25519 key in the header OpenSSL reads, takes that key's signature out of `SHA256SUMS.sig`, and prints `Signature Verified Successfully` when it matches. On a machine already running KDOS, `kdos verify kdos-v0.2.iso` does both.
+The first line prints the id of the key in `kdos-release.pub`, which must be `ccb53bac7fdba3cd`. The rest wraps the raw Ed25519 key in the header OpenSSL reads, takes that key's signature out of `SHA256SUMS.sig`, and prints `Signature Verified Successfully` when it matches. On a machine already running KDOS, `kdos verify kdos-v0.3.iso` does both.
 
 #### Boot it in a virtual machine…
 
@@ -140,7 +140,7 @@ A virtual machine is the safest way to try KDOS: it runs inside your current sys
 # sparse: it takes only what is written to it, not the 192 GiB it may grow to
 qemu-img create -f qcow2 kdos.qcow2 192G
 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
-    -bios /usr/share/ovmf/OVMF.fd -cdrom kdos-v0.2.iso \
+    -bios /usr/share/ovmf/OVMF.fd -cdrom kdos-v0.3.iso \
     -drive file=kdos.qcow2,format=qcow2 \
     -device virtio-vga -device virtio-net-pci,netdev=n \
     -netdev user,id=n -usb -device usb-tablet
@@ -155,7 +155,7 @@ The QEMU command above gives the guest no 3D acceleration, so the desktop draws 
 Writing the ISO erases everything on the stick. On Linux, find the stick with `lsblk` (match its size, and make sure it is not one of your disks), and use it in place of `/dev/sdX`:
 
 ```sh
-sudo dd if=kdos-v0.2.iso of=/dev/sdX \
+sudo dd if=kdos-v0.3.iso of=/dev/sdX \
     bs=4M status=progress conv=fsync
 ```
 

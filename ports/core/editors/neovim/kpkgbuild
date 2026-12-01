@@ -9,7 +9,7 @@
 # ---------------------------------
 
 name        = neovim
-version     = 0.12.5
+version     = 0.12.6
 release     = 1
 source      = https://github.com/neovim/neovim/archive/v$version.tar.gz
 source      = https://github.com/luajit/luajit/archive/fbb36bb6bfa88716a47c58bcf9ce9f2ef752abac.tar.gz#/luajit-fbb36bb6.tar.gz
@@ -28,7 +28,7 @@ sha256      = 4b155d67d2246c1ffa7ad7bc466c1ea899bbc40fef0257cc9c03cecbaed4352a  
 sha256      = f5dc30e7b1fda856ee4d392be457642c1f0c259264a9b9bfbcb680302ce88fc2  lua-compat-5.3-v0.13.tar.gz
 sha256      = e60cd2f3057aa39d33d1c895a20087ab54494d9a1ca45aa488ff0378af42df48  luajit-fbb36bb6.tar.gz
 sha256      = e8b8774b31d24be4fcf2b021b90599ecccc8e476c61efcc59c3c10cab813a885  luv-1.52.1-0.tar.gz
-sha256      = a810c95332317bd0017e1ca07e376a8472c79075cbed00fa3737d190a8a0a45a  neovim-0.12.5.tar.gz
+sha256      = 8629fdc5eb951daf89a76f68cad12f2f1e03fab0d539150ba3fe6d177d254b7f  neovim-0.12.6.tar.gz
 sha256      = 25dd4bb3dec770769a407e0fc803f424ce02c494a56ce95fedc525316dcf9b48  tree-sitter-c-v0.24.1.tar.gz
 sha256      = cf01b93f4b61b96a6d27942cf28eeda4cbce7d503c3bef773a8930b3d778a2d9  tree-sitter-lua-v0.5.0.tar.gz
 sha256      = df845b1ab7c7c163ec57d7fa17170c92b04be199bddab02523636efec5224ab6  tree-sitter-markdown-v0.5.3.tar.gz

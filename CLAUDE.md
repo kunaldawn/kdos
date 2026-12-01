@@ -232,6 +232,13 @@ with `python3 testing/kfscheck.py --repin`.
 | KDOS desktop code (`src/desktop`) | `make build BUILD_ARGS="--phases 50_desktop --rebuild <port>"` |
 | A KDE module | `make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"`; a Plasma, KDE Frameworks or Gear version bump moves the whole release set, so it rebuilds every port of that family |
 | Only packaging | `make build BUILD_ARGS="--phases 70_image"` |
+| Many commits since `build/fs` was built | `testing/passplan.sh <that commit>` prints the commands, `10_bootstrap`'s `kpkg`/`kinstall` steps and forced ports included, each with `KDOS_MAKE_BINHOST=1` |
+
+A build from empty deletes `build/{fs,mark,cross}` and the image leftovers
+from a container, never with `make cleanbuild` or `make clean`, which also
+take `build/release`, `build/binhost` and `build/image-ledger`; the list and
+the flags are in
+[`developing.md`](docs/kdos/05-developer/developing.md#building-from-scratch).
 
 **Rules while building:**
 

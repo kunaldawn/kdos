@@ -74,3 +74,13 @@ and prints each service's type as the raw DNS-SD string.
 `postinstall.sh` creates the two system accounts in the root being installed into. The daemon
 exits at once if it cannot claim `org.freedesktop.Avahi` on the system bus, which is why
 `45_avahi` starts after `40_dbus`.
+
+The port is on the 0.9 release candidates because they carry the security fixes no 0.8 release
+has: of the advisories repology matches against 0.9rc5 for being below 0.9, CVE-2023-38469 to
+CVE-2023-38473 were fixed in 0.9-rc1, CVE-2025-68276, CVE-2025-68468, CVE-2025-68471 and
+CVE-2026-24401 in 0.9-rc3, and CVE-2026-34933 in 0.9-rc4. CVE-2025-59529 is open upstream: the
+simple-protocol socket, `/run/avahi-daemon/socket`, accepts connections past its documented limit
+of 50 clients, so a local user can exhaust the daemon's file descriptors. The fixes offered
+(upstream pull requests 808 and 975) are unmerged and not carried here, and neither Alpine nor
+Fedora patches it; the socket is local only, so the exposure is a denial of service by a user
+already logged in.

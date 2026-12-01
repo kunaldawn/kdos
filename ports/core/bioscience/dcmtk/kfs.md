@@ -40,8 +40,11 @@ program can be built against it.
 
 ## Patches
 - `dont-export-executables.patch` — Debian's patch: it takes the tools out of DCMTK's exported CMake targets, so `DCMTKTargets.cmake` names only libraries and a consumer's `find_package(DCMTK)` does not check for tool files.
-- `openssl4.patch` — Builds the signature module (`dcmsign`) against OpenSSL 4, where `ASN1_STRING` is opaque: it reads strings through `ASN1_STRING_type()`, `ASN1_STRING_length()` and `ASN1_STRING_get0_data()`, sets the time-stamp nonce with `ASN1_STRING_set()`, checks a certificate's validity period with `X509_check_certificate_times()` when CMake finds that function, and casts away the `const` on the extension pointer `TS_TST_INFO_get_ext()` returns.
 
 ## Notes
+CVE-2026-5663, a command injection through the `--exec-on-reception` and
+`--exec-on-eostudy` options of `storescp`, is fixed in 3.7.1, which sanitizes every string it
+substitutes into those commands.
+
 Every `-DDCMTK_WITH_*=ON` above only asks: when its library is missing, DCMTK's CMake code prints
 a warning and builds without the feature. The `depends` line is what makes each one present.

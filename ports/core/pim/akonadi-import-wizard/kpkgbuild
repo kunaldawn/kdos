@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = akonadi-import-wizard
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9bc59de4ff00b6486ded21a52b96d334128ad7b283266da81be23da9ebde53bd  akonadi-import-wizard-26.08.2.tar.xz
+sha256      = e1b71ef5de5f29b317d129dd1c3e3fa45386726050bf2d46ae03cd52b201a03c  akonadi-import-wizard-26.08.3.tar.xz
 description = Wizard that imports mail, accounts, contacts and calendars from other mail clients into KDE PIM
 homepage    = https://apps.kde.org/akonadiimportwizard/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

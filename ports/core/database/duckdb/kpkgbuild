@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = duckdb
-version     = 1.5.5
+version     = 2.0.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/duckdb/duckdb/archive/refs/tags/v$version.tar.gz
-sha256      = f33155ff962e6e1e08fd1e9caffa487d4325aa60999e2eabc76feff534d6558b  duckdb-1.5.5.tar.gz
+sha256      = 1deae9d4917bd069c46c25c6ddbe51a2ef06cc7c12e6a10132af4fa0fb834a14  duckdb-2.0.1.tar.gz
 description = In-process SQL database that queries CSV, JSON and Parquet files directly
 homepage    = https://duckdb.org/
 license     = MIT

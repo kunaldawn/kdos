@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kio-zeroconf
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = bdd749cfa7d4fca112413cf844c9619f031adb025bd4d48f9f575d5afad53aa2  kio-zeroconf-26.08.2.tar.xz
+sha256      = fc5fb3a3a9efc79d411d4962416e434a24db03cf03976105fa82fd7e7be60e9b  kio-zeroconf-26.08.3.tar.xz
 description = zeroconf:/ KIO worker — browse the DNS-SD services advertised on the local network
 homepage    = https://invent.kde.org/network/kio-zeroconf
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND CC0-1.0

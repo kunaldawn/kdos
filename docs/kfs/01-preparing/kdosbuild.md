@@ -21,7 +21,7 @@ library, so the program needs nothing but the C library to run. `libkpkg` is amo
 kdosbuild uses kpkg's own code, on the host side, to find ports by name and to ask whether a port is
 installed and current.
 
-<!-- kfs:include script/kdosbuild.sh lines=74-94 pin=5d7f28d44218 -->
+<!-- kfs:include script/kdosbuild.sh lines=77-97 pin=5d7f28d44218 -->
 
 The hash in `SUM` covers the compiler's name, the flags, the compiler's target and version, and every
 `.c` and `.h` file of the program and its libraries. The program is compiled again only when that

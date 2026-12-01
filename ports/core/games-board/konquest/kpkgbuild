@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = konquest
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 74de272b1778ebf7825bf24111a81e4bf54e16f23b9cd2329144dbd8c3f3d914  konquest-26.08.2.tar.xz
+sha256      = d136593d3142de223ffad83dbc20edc7097bbeea411219d0ffac8b4e4f9e4fbf  konquest-26.08.3.tar.xz
 description = Conquer the galaxy by sending fleets of ships between planets
 homepage    = https://apps.kde.org/konquest/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

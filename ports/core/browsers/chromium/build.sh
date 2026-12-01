@@ -17,16 +17,14 @@ for p in 0001-hotfix-ignore-a-new-warning-in-rust-1.89 kdos-toolchain \
 done
 
 for p in cr138-node-version-check cr140-musl-prctl \
-	cr143-libsync-__BEGIN_DECLS cr145-iwyu-dev_t \
-	cr145-musl-unfortify-SkDescriptor \
+	cr145-iwyu-dev_t cr145-musl-unfortify-SkDescriptor \
 	cr146-swiftshader-unfortify-memset-memcpy \
 	cr146-unfortify-blink-display_item_list cr147-is-musl-libcxx \
-	cr148-rust-1.95-bytemuck cr148-v8-no-san-trap \
-	cr149-musl-alloc-shim-dispatch cr149-rust-toolchain-var \
+	cr148-rust-1.95-bytemuck cr156-v8-no-san-trap \
+	cr149-musl-alloc-shim-dispatch \
 	cr151-dawn-cgo_enabled cr152-unbundle-opus-devtools \
 	cr155-no-python-vendoring cr153-typescript-break-definitions \
-	cr152-unbundle-minizip-undo-unicode cr153-unbundle-opus-iamf \
-	cr155-devtools-typescript-6.x-isolated-declarations; do
+	cr152-unbundle-minizip-undo-unicode cr153-unbundle-opus-iamf; do
 	patch -p1 -i "$SRC_ROOT/copium/$p.patch"
 done
 
@@ -71,7 +69,7 @@ tools/crates/gnrt/target/release/gnrt gen --for-std third_party/rust-toolchain/l
 ln -sf /usr/bin/esbuild third_party/devtools-frontend/src/third_party/esbuild/esbuild
 
 _system="brotli dav1d double-conversion flac fontconfig freetype harfbuzz
-	libdrm libjpeg libsecret libusb libwebp openh264 opus zlib zstd"
+	libdrm libjpeg libusb libwebp openh264 opus zlib zstd"
 for _lib in $_system libjpeg_turbo unrar; do
 	find . -type f -path "*third_party/$_lib/*" \
 		\! -path "*third_party/$_lib/chromium/*" \
@@ -116,8 +114,7 @@ gn gen out/Release --args='
     blink_enable_generated_code_formatting = false
     enable_rust = true
     rust_bindgen_root = "/usr"
-    v8_metagen_libclang_so = "/usr/lib/libclang.so"
-    v8_metagen_libclang_bindings_dir = "../../third_party/llvm-libclang/bindings/python"
+    v8_use_metagen = false
     node_version_check = false
     use_official_google_api_keys = false
     google_api_key = ""

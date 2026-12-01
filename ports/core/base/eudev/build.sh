@@ -23,6 +23,7 @@ autoreconf -f -i -s
 	--with-rootlibdir=/lib \
 	--enable-blkid \
 	--enable-kmod \
+	--disable-systemd-hwdb \
 	--disable-selinux
 make
 

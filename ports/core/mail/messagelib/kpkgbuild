@@ -10,10 +10,10 @@
 
 
 name        = messagelib
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 7a6003d027042ad9f69a16f84cb0132cb8a306c28ac0fa70087b505dccca6e3b  messagelib-26.08.2.tar.xz
+sha256      = 9a9c64ccd5c722cb5b6e605d4804ea2be50f0687377737cba82553bbe7856cf2  messagelib-26.08.3.tar.xz
 description = KDE PIM message libraries: viewer, composer, message list, templates and the MIME tree parser
 homepage    = https://invent.kde.org/pim/messagelib
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0) AND BSD-3-Clause AND BSL-1.0 AND MIT AND CC0-1.0

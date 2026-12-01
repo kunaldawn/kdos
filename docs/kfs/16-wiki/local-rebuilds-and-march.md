@@ -142,7 +142,7 @@ that tree does not find them; change those in a checkout of the repository inste
    ```
 
    With `release = 3` in the copy (the shipped recipe has `release = 2`), `kpkg info pv` then
-   reports `Version: 1.12.0-3`, and the
+   reports `Version: 1.12.7-3`, and the
    package file is deleted from `/var/cache/kpkg/packages` once it is installed.
 
 4. To see whether a change alters the package, before or instead of installing it, keep the
@@ -165,7 +165,7 @@ that tree does not find them; change those in a checkout of the repository inste
 
 A package installed from your own recipe is replaced by the next `kdos update apply` whose tree
 pins a newer version or release than the one installed. Until then `kdos update check` does not
-count it as behind: with `pv` at `1.12.0-3` against a tree's `1.12.0-2`, it reports `0 behind`.
+count it as behind: with `pv` at `1.12.7-3` against a tree's `1.12.7-2`, it reports `0 behind`.
 
 ### Building with the tree's flags
 
@@ -383,4 +383,4 @@ Every verdict is `reverted`, and the output warns about the noise floor
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 432.* Previous: [431. Updating](updating.md) · [Contents](../README.md) · Next: [433. Packs](packs.md)
+*Part XVI. System administration, chapter 433.* Previous: [432. Updating](updating.md) · [Contents](../README.md) · Next: [434. Packs](packs.md)

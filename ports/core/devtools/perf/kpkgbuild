@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = perf
-version     = 7.2.11
+version     = 7.3.7
 release     = 1
 source      = $name-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/v${version:0:1}.x/linux-$version.tar.xz
-sha256      = fd0fc479f983a8c05313f13e9c36330fe6651cf725396748c40d5cd93fa1e6a4  perf-7.2.11.tar.xz
+sha256      = c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d  perf-7.3.7.tar.xz
 description = The kernel's own profiler: sampling, counters, tracepoints and BPF
 homepage    = https://perf.wiki.kernel.org/
 license     = GPL-2.0-only

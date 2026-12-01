@@ -7,10 +7,6 @@ installs the program, its icons and a desktop entry that `build.sh` writes itsel
 `Exec=sniffnet`, a `TryExec` line and the `Network;Monitor;` categories, in place of upstream's
 `resources/packaging/linux/sniffnet.desktop`.
 
-## Patches
-
-- `sniffnet-no-update-check.patch` — Makes `set_newer_release_status()` in `src/utils/check_updates.rs` return `None` instead of asking GitHub whether a newer release exists. Sniffnet runs that check when the window starts; with the patch it sends no request to GitHub and shows no release status.
-
 ## Notes
 
 The build is offline: `sniffnet-vendor-<version>.tar.xz` holds every crate, produced by `cargo
@@ -22,6 +18,10 @@ regenerated bundle that resolves differently is refused. See
 copy is listed in `/usr/share/kdos/bundled.txt` with the version the vendored source states, and a
 bump that regenerates the bundle must rewrite that row; see
 [Bundled copies](../../../../docs/kdos/03-architecture/packaging.md#bundled-copies).
+
+Sniffnet asks GitHub for its latest release when the window starts, unless its settings turn the
+check off; with `sniffnet-no-update-check.patch` it sends no such request and shows no release
+status.
 
 Capturing needs raw-socket privilege, and the port grants none: no setuid bit and no file
 capability. Run it as root, or give the binary the capability yourself, as

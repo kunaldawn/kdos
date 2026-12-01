@@ -103,6 +103,8 @@ static void usage(void)
 	       "                     writing nothing\n"
 	       "  meta <pkg>         Print the recipe's metadata as shell\n"
 	       "                     assignments, for ports/fetch to eval\n"
+	       "  recipe-hash <pkg>...  Print each recipe's hash, the E: a\n"
+	       "                     binhost stanza carries for its package\n"
 	       "  fetch [--size] <pkg>...  Download the sources the port\n"
 	       "                     directory and SOURCE_DIR lack: the archive,\n"
 	       "                     then upstream, each checked against sha256\n"
@@ -944,6 +946,34 @@ static int cmd_meta(const KpConf *c, const char *who)
 	return 0;
 }
 
+/* `kpkg recipe-hash` — "<hash> <argument>" for each port named or directory
+ * given, the hash `kpkg index` writes as a stanza's E: and `kpkg binhost`
+ * compares. ports/publish asks it of a release's own tree, so the binhost it
+ * uploads is checked against the recipes of the tag and not of whatever tree
+ * indexed it. Every argument is answered; 1 when any is not a recipe. */
+static int cmd_recipe_hash(const KpConf *c, int argc, char **argv)
+{
+	int rc = 0;
+
+	for (int i = 0; i < argc; i++) {
+		char h[65];
+		char *dir;
+
+		if (strchr(argv[i], '/') || kb_is_dir(argv[i]))
+			dir = strdup(argv[i]);
+		else
+			dir = kp_port_dir(c, argv[i]);
+		if (!dir || kp_recipe_hash(dir, h) != 0) {
+			kp_err("%s: no recipe to hash", argv[i]);
+			rc = 1;
+		} else {
+			printf("%s %s\n", h, argv[i]);
+		}
+		free(dir);
+	}
+	return rc;
+}
+
 /*
  * `kpkg verify [--repro] <port>`.
  *
@@ -1363,7 +1393,7 @@ int front_main(int argc, char **argv)
 	/* A leading --root before a command that reads no root is refused:
 	 * that command would run against the host and say nothing of it. */
 	static const char *const rootless[] = {
-		"meta", "fetch", "keygen", "sign", "index", "delta",
+		"meta", "recipe-hash", "fetch", "keygen", "sign", "index", "delta",
 		"apply-delta", "verify-pkg", "verify-index", "store", "verify",
 	};
 	if (groot) {
@@ -1414,6 +1444,14 @@ int front_main(int argc, char **argv)
 			return 1;
 		}
 		return cmd_meta(&c, restv[0]);
+	}
+
+	if (!strcmp(cmd, "recipe-hash")) {
+		if (!rest) {
+			printf("Usage: kpkg recipe-hash <package|portdir>...\n");
+			return 1;
+		}
+		return cmd_recipe_hash(&c, rest, restv);
 	}
 
 	if (!strcmp(cmd, "fetch"))

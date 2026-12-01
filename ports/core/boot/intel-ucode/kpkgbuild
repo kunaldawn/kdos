@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = intel-ucode
-version     = 20260812
+version     = 20261110
 release     = 1
 _repo       = Intel-Linux-Processor-Microcode-Data-Files
 source      = https://github.com/intel/$_repo/archive/refs/tags/microcode-$version.tar.gz
-sha256      = 7614616d7b2988c278060486f47de716ef44c19317928cb45ac9e288fafd5bd1  intel-ucode-20260812.tar.gz
+sha256      = 989a5cd345808babee491da69ed80ae5741697bc87743a71d0ba611f3fd6afa5  intel-ucode-20261110.tar.gz
 description = Intel processor microcode, bundled for early loading
 homepage    = https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files
 license     = LicenseRef-Intel-Microcode

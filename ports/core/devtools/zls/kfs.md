@@ -18,15 +18,12 @@ syntax tree reports syntax errors in correct code.
   and code for the baseline x86-64 rather than the build machine's processor, which every zig
   port names; see
   [zig](../../../../docs/kdos/05-developer/writing-ports.md#zig).
-- `-Dpie=true` — ZLS's own option for a position-independent build. Upstream applies it only to
-  the modules' `pic` setting; with `pie.patch` it makes the executable a PIE as well, like
-  every other program in the tree (see
+- `-Dpie=true` — ZLS's own option for a position-independent build: it sets the modules' `pic`
+  setting and makes the `zls` executable a PIE, like every other program in the tree (see
   [The release flags](../../../../docs/kdos/05-developer/writing-ports.md#the-release-flags)).
+  The built `zls` is a static PIE.
 - `--strip-debug` — On the installed `zls`: remove the DWARF zig writes into the executable and
   keep its symbol table.
-
-## Patches
-- `pie.patch` — Adds `exe.pie = pie;` to the `zls` executable in `build.zig`, so `-Dpie=true` produces a position-independent executable rather than only position-independent code. The built `zls` is a static PIE.
 
 ## Notes
 The four dependencies are extra `source =` lines in the recipe, `zlsdep-<name>.tar.gz`, and

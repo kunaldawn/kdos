@@ -972,7 +972,7 @@ it even though `lsusb` lists it.
 
 **Software-defined radio.** Each radio the SDR rule covers has its own library and tools — `rtl-sdr`,
 `hackrf`, `airspy` and `bladerf` — and a SoapySDR module: `soapyrtlsdr`, `soapyhackrf`,
-`soapyairspy` and `soapybladerf`, in `/usr/lib/SoapySDR/modules0.8`. `SoapySDRUtil --find` lists
+`soapyairspy` and `soapybladerf`, in `/usr/lib/SoapySDR/modules0.9`. `SoapySDRUtil --find` lists
 what is plugged in, and a SoapySDR program reaches it, for example `rtl_433 -d driver=hackrf`. A
 bladeRF streams nothing until its FPGA image is loaded; that image is Nuand's and is not shipped,
 so put it in `~/.config/Nuand/bladeRF/` or `/etc/Nuand/bladeRF/`, or let a bladeRF 2.0 load it from

@@ -210,4 +210,4 @@ The stage the splash stopped on narrows it down; see
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 396.* Previous: [395. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [397. Microcode and firmware](microcode-and-firmware.md)
+*Part XVI. System administration, chapter 397.* Previous: [396. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [398. Microcode and firmware](microcode-and-firmware.md)

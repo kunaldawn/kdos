@@ -1,13 +1,8 @@
---- a/src/openrct2/config/IniReader.hpp
-+++ b/src/openrct2/config/IniReader.hpp
-@@ -9,6 +9,7 @@
- 
- #pragma once
- 
-+#include <cstdint>
- #include <memory>
- #include <string>
- 
+Subject: Include <future> where the server advertiser declares a std::shared_future
+
+With DISABLE_HTTP the core/Http.h it includes leaves out its own <future>, and
+the tree's libstdc++ does not provide it through the other headers.
+
 --- a/src/openrct2/network/NetworkServerAdvertiser.cpp
 +++ b/src/openrct2/network/NetworkServerAdvertiser.cpp
 @@ -25,6 +25,7 @@
@@ -18,13 +13,3 @@
      #include <iterator>
      #include <memory>
      #include <random>
---- a/src/openrct2-ui/UiContext.h
-+++ b/src/openrct2-ui/UiContext.h
-@@ -9,6 +9,7 @@
- 
- #pragma once
- 
-+#include <cstdint>
- #include <memory>
- #include <string>
- #include <vector>

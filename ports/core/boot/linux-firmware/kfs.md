@@ -20,18 +20,18 @@ prebuilt package from the release's binary host (see
 
 | Port | Takes | Files and links | Bytes | On the medium |
 |---|---|---|---|---|
-| [firmware-intel](#port-firmware-intel) | `i915/`, `xe/`, `intel/` (iwlwifi, Bluetooth `ibt-*`, IPU, VPU, ISH, QAT, ice, the AVS and catpt DSPs), the top-level `iwlwifi-*` and `qat_*` links, `isci/` | 792 | 165,910,365 | yes |
-| [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 977 | 46,613,917 | yes |
-| [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files | 135 | 40,047,901 | yes |
-| [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 165 | 9,580,394 | yes |
-| [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 491 | 113,769,285 | no |
-| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/`, `ar3k/`, `qca/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 428 | 83,369,680 | no |
-| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 161 | 14,900,487 | no |
-| [firmware-misc](#port-firmware-misc) | everything else: Cirrus and TI sound amplifiers, Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 3,427 | 121,511,339 | no |
+| [firmware-intel](#port-firmware-intel) | `i915/`, `xe/`, `intel/` (iwlwifi, Bluetooth `ibt-*`, IPU, VPU, ISH, QAT, ice, the AVS and catpt DSPs), the top-level `iwlwifi-*` and `qat_*` links, `isci/` | 825 | 179,215,313 | yes |
+| [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 1,047 | 49,740,843 | yes |
+| [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files | 135 | 40,039,808 | yes |
+| [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 169 | 10,742,646 | yes |
+| [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 507 | 114,317,252 | no |
+| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/`, `ar3k/`, `qca/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 468 | 86,103,920 | no |
+| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 163 | 14,900,487 | no |
+| [firmware-misc](#port-firmware-misc) | everything else: Cirrus and TI sound amplifiers, Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 3,882 | 124,307,763 | no |
 
-The bytes are the files each package installs, measured from a build of upstream's 20260916
+The bytes are the files each package installs, measured from a build of upstream's 20261124
 release; each package also carries the licence texts, about 0.97 MB. The medium's four come to
-262,152,577 bytes and the four left off it to 333,550,791. AMD's CPU microcode is in
+279,738,610 bytes and the four left off it to 339,629,422. AMD's CPU microcode is in
 firmware-amd, under `amd-ucode/`, and `090_initramfs.sh` concatenates it into the early microcode
 archive (see [Microcode](../../../../docs/kdos/03-architecture/boot-and-init.md#microcode)); the
 medium therefore always carries firmware-amd.

@@ -25,3 +25,11 @@ configure is run from `build_unix`, the directory Berkeley DB's build instructio
 set into the package. `build.sh` names the other three install targets instead,
 `install_include`, `install_lib` and `install_utilities`, installs the licence by hand, and checks
 that `db.h` and `libdb.so` are in the package.
+
+The recipe stays on the 5.3 line with its `series` key. Oracle's later Berkeley DB releases, 6.x
+and 18.x, are licensed under the AGPL, so a bump past 5.3 is a licence change for every program
+that links `libdb`, not a version change. The advisories repology matches against 5.3.28
+(CVE-2017-3604 to CVE-2017-3617, CVE-2019-2708 and CVE-2020-2981) are Oracle Critical Patch
+Update entries, ranged by the 6.x and 18.x releases that fixed them; Oracle published no detail
+of them and no fix for 5.3. Alpine carries none, and Debian's tracker files them as Oracle's
+product rather than its `db5.3`.

@@ -826,8 +826,8 @@ static int drop_box(const char *box, int exists)
 /*
  * THE KEPT BASE IS SAID AT REMOVE TIME. The base image and the image it is
  * built FROM stay when the last box over them goes: they are every chain's
- * floor, and the next install would otherwise build them again. The one line
- * names both and the command that gives the space back, so the space a
+ * floor, and the next install would otherwise build them again. The three
+ * lines name both and the command that gives the space back, so the space a
  * removal leaves taken is not a surprise in `podman images`. Said only when
  * the base image is there; its size is podman's for the base, which counts
  * the layers of the image below it, and is left out when podman cannot say.
@@ -862,8 +862,9 @@ static void say_kept_base(const CatPack *base)
 					 "together)", (b + 500000) / 1000000);
 		}
 	}
-	printf("    kept %s and the %s it is built on%s, the floor of every "
-	       "store application; `podman rmi %s %s` gives the space back\n",
+	printf("    kept %s and %s%s,\n"
+	       "    the floor of every store application; to give the space back:\n"
+	       "    podman rmi %s %s\n",
 	       img, from, about, img, from);
 }
 

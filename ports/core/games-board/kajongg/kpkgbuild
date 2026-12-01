@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kajongg
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 81493ec304ff19c189fc811b1fecd88e749784c1c902e6158565037c9f8ccfed  kajongg-26.08.2.tar.xz
+sha256      = 5213dace63b49a3688c5c392ac130007215099b2b89d280e0da2d81ccd81f087  kajongg-26.08.3.tar.xz
 description = Classical four-player Mah Jongg, with computer players and a game server
 homepage    = https://apps.kde.org/kajongg/
 license     = GPL-2.0-only AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

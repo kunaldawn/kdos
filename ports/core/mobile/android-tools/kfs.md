@@ -23,6 +23,10 @@ sources it builds under `vendor/`. The iPhone's side of the same job is usbmuxd 
 - `-DANDROID_TOOLS_USE_BUNDLED_FMT=OFF` — With `-DANDROID_TOOLS_USE_BUNDLED_LIBUSB=OFF`, link the
   [fmt](#port-fmt) and [libusb](#port-libusb) ports instead of the copies under `vendor/`, so a fix
   to either reaches adb and fastboot. Both are upstream's defaults, named.
+- `-DANDROID_TOOLS_ADB_ENABLE_MDNS=OFF` — Build adb without mDNS discovery of devices offering
+  wireless debugging; upstream's default, named. The discovery is a Rust crate under
+  `vendor/adb/client/adbmdns` built through Corrosion, and its nine crates.io dependencies would
+  need a vendor bundle. A device is still reached by its address with `adb connect`.
 
 ## Notes
 

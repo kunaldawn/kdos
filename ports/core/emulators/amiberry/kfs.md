@@ -29,8 +29,11 @@ libglvnd.
   and the feature; every one of these libraries is in `depends`.
 - `-DUSE_GPIOD=OFF` — No GPIO-driven LEDs, a feature for single-board computers. Upstream's
   default, named.
-- `-DUSE_DBUS=OFF` — No D-Bus remote-control interface. Upstream's default, named;
-  `-DUSE_IPC_SOCKET=ON`, its Unix-socket counterpart, stays on.
+- `-DUSE_FFMPEG=OFF` — With `-DUSE_WEBP=OFF`: no FFmpeg or libwebp media decoding, which only
+  the emulated ZZ9000 graphics card uses to play audio, video and WebP images for Amiga software
+  written for it. Both are on by default and are taken whenever configure finds the libraries,
+  which are not in `depends`.
+- `-DUSE_IPC_SOCKET=ON` — The remote-control interface on a Unix socket. Upstream's default, named.
 - `-DWITH_LTO=OFF` — With `-DWITH_OPTIMIZE=OFF`: no link-time optimisation and none of upstream's
   native-CPU tuning, which would tie the binary to the processor that built it. Upstream's
   defaults, named.
@@ -40,7 +43,6 @@ libglvnd.
 
 ## Patches
 
-- `musl-null.patch` — In `src/custom.cpp`, casts `0` instead of `NULL` to the `uaecptr` address type in two custom-chip writes. musl defines `NULL` in C++ as `nullptr`, which `static_cast` cannot turn into an integer.
 - `no-update-check.patch` — Makes `get_update_method()` return `DISABLED` on Linux. Upstream returns `NOTIFY_ONLY` unless `FLATPAK_ID` is set, and at start-up queries GitHub's release API for a newer Amiberry when the update check is enabled. The WHDLoad-database download the user starts is untouched.
 - `system-tinyxml2.patch` — Drops `src/tinyxml2.cpp` from the source list and links the `tinyxml2::tinyxml2` target of the [tinyxml2](#port-tinyxml2) port instead; `build.sh` deletes the bundled `tinyxml2.cpp` and `tinyxml2.h`, so the program cannot compile against its own copy by accident.
 

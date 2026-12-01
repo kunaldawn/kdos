@@ -26,6 +26,11 @@
 # `docker run` (/dev/dri, and --gpus all for NVIDIA's own EGL, as
 # testing/session-cost.sh --gl passes them).
 #
+# `vnc-shot.py --spice` needs QEMU's SPICE module: Debian ships the server and
+# the spicevmc chardev the vdagent's port is wired to as a loadable module,
+# and a QEMU without it refuses `-spice` at start. `--seabios` needs nothing
+# here, since qemu-system-x86 already depends on SeaBIOS.
+#
 # Built by testing/rig-image.sh, which is also what CLAUDE.md's `$R` line
 # assumes has been run. Keeping the definition here is what makes a rig
 # photograph reproducible from a clone rather than from one machine's history.
@@ -35,6 +40,7 @@ FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
         qemu-system-x86 \
         qemu-system-modules-opengl \
+        qemu-system-modules-spice \
         libvirglrenderer1 \
         libegl1 \
         libegl-mesa0 \

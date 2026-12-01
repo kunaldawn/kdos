@@ -413,10 +413,12 @@ Otherwise `uninstall` works in this order:
 
 The base image is never removed: it is every chain's floor, and the next install would build it
 again. When no remaining box stands on it (a `deb.<package>` box counts, being built on the `base`
-row), the uninstall, a `deb:<package>` one included, says so in one line:
+row), the uninstall, a `deb:<package>` one included, says so:
 
 ```text
-kept kdos/base and the debian:trixie-slim it is built on (about <size> together), the floor of every store application; `podman rmi kdos/base debian:trixie-slim` gives the space back
+kept kdos/base and debian:trixie-slim (about <size> together),
+the floor of every store application; to give the space back:
+podman rmi kdos/base debian:trixie-slim
 ```
 
 The line names the image the catalogue's `base` row is built `FROM`, and the size podman gives the

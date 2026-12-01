@@ -12,7 +12,7 @@ and tutorial come from a separate documentation repository, the second source of
   the same whether or not Doxygen is installed.
 - `-D DISPLAY_VERSION_PIPELINE` — set to the release, the version the About dialog shows and the
   songs and drum kits Hydrogen writes record. Without it, configure composes the version from git, and a
-  tarball has no git history, so it appends a `-` and an empty revision (`1.2.6-`). Upstream's
+  tarball has no git history, so it appends a `-` and an empty revision (`1.2.7-`). Upstream's
   cache entry for the variable is misspelled, `DISLPAY_VERSION_PIPELINE`, but the test reads the
   correct name, which `-D` sets.
 - `-D WANT_QT6=ON` — build against Qt 6; upstream's default is Qt 5. Configure falls back to Qt 5
@@ -54,8 +54,7 @@ The manual is a git submodule upstream, so the source tarball carries `data/doc`
 directory. `build.sh` removes it and moves the unpacked documentation tarball into its place, where
 `CMakeLists.txt` builds it when `data/doc/CMakeLists.txt` exists. After the install the French and
 Italian tutorials and the `i18n` directory of translations are deleted, and the build checks that
-`manual_en.html` was installed. Upstream installs its icon as SVG only, which the panel does not draw, so the recipe rasterises it
-to PNGs from 32 to 128 pixels. It also writes its own desktop entry: Hydrogen sets no desktop file
+`manual_en.html` was installed. Upstream installs its icon as SVG only. The recipe writes its own desktop entry: Hydrogen sets no desktop file
 name, so its Wayland app id is the executable's name, `hydrogen`, which the entry names in
 `StartupWMClass`, and upstream's entry claims the `text/xml` MIME type, every XML file on the
 system, which the replacement leaves out.

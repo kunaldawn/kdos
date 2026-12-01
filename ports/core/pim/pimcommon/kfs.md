@@ -28,8 +28,8 @@ On Linux the configure requires `KPim6AkonadiSearch` from [akonadi-search](#port
 unless `FORCE_DISABLE_AKONADI_SEARCH` is set, which this recipe leaves off: the search-backed
 address completion is what the composer's recipient field uses. Every KPim library it finds,
 [akonadi](#port-akonadi), [akonadi-contacts](#port-akonadi-contacts), [kimap](#port-kimap),
-[kldap](#port-kldap) and [libkdepim](#port-libkdepim), must be at least PIM 6.8.2, the version of
-Gear 26.08.2, so the PIM ports move together.
+[kldap](#port-kldap) and [libkdepim](#port-libkdepim), must be at least PIM 6.8.3, the version of
+Gear 26.08.3, so the PIM ports move together.
 
 The text editors, autocorrection and their widgets come from [ktextaddons](#port-ktextaddons), a
 KDE library released outside Gear; the configure requires 2.0.2 or newer.

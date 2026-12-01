@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = mediainfo
-version     = 26.05
+version     = 26.10
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/MediaArea/MediaInfo/archive/refs/tags/v$version.tar.gz
-sha256      = 90dd67f5a70bb87158d7024456339f5062f59776188427d7158d07a43e6a46d1  mediainfo-26.05.tar.gz
+sha256      = 33b0d63a9d4c16fe0579173bb2d1cb8d665f722875db791bac11ba881b5099bb  mediainfo-26.10.tar.gz
 description = The command line over libmediainfo
 homepage    = https://mediaarea.net/en/MediaInfo
 license     = BSD-2-Clause

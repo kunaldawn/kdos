@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = ripgrep
-version     = 15.2.0
+version     = 16.0.0
 release     = 1
 source      = https://github.com/BurntSushi/ripgrep/archive/$version.tar.gz
-sha256      = 7605249d3eb0d5f170e3414498e3344e26b1e7a147aec518b57090b80036a562  ripgrep-15.2.0.tar.gz
-sha256      = 422e95e9aad0cffa1b887292aaa6e3eff7b397a50f48e474bbf092943c144820  ripgrep-vendor-15.2.0.tar.xz
+sha256      = 17e7a1a0db80ed9618a0963c7ae4aecb8fce25c70cf7ebed514daf2b38a0d153  ripgrep-16.0.0.tar.gz
+sha256      = b5c1dc108abb369e69c60474a32370ce6a24ca08b111a44ee95793ef158563f9  ripgrep-vendor-16.0.0.tar.xz
 description = Recursively search directories for a regex pattern
 homepage    = https://github.com/BurntSushi/ripgrep
 license     = Unlicense OR MIT

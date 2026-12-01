@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kmines
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b88e3a8e7e3deacb2fc113d97deceb05662d188a9639d513acd34a2a88d25ea8  kmines-26.08.2.tar.xz
+sha256      = aa7ffa2138ae8a0d8680e2deb328aec150e43cb525231b0eb78559f8f1ab6da8  kmines-26.08.3.tar.xz
 description = The classic minesweeper, on a themed board
 homepage    = https://apps.kde.org/kmines/
 license     = GPL-2.0-or-later

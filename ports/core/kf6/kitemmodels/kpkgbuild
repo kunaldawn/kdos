@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kitemmodels
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = bcd5d95bd300c5b8b6400d087bfbf66efec34d3617aef90878e0c90407f6964c  kitemmodels-6.31.0.tar.xz
+sha256      = 3a280dbdfc0733ffc9607897109b70b57af89c81dfca534ab92efb948eab3179  kitemmodels-6.32.0.tar.xz
 description = KDE Frameworks: proxy and helper item models for Qt
 homepage    = https://api.kde.org/frameworks/kitemmodels/html/
 license     = LGPL-2.0-or-later

@@ -19,7 +19,7 @@ System Settings → **About this System** shows the build beside the version, be
 
 The `Makefile` works them out from your clone when it starts the build container:
 
-<!-- kfs:include Makefile lines=218-221 pin=8fb27fb790d2 -->
+<!-- kfs:include Makefile lines=318-321 pin=8fb27fb790d2 -->
 
 | Variable | Value |
 |---|---|

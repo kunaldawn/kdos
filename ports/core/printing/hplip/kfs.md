@@ -16,7 +16,6 @@ carry it.
 - `--disable-gui-build`, `--disable-qt3`, `--disable-qt4`, `--disable-qt5` — No HP Device Manager
   or other Qt tools.
 - `--disable-fax-build` — No fax support.
-- `--disable-policykit` — No polkit helper for the tools; upstream's default.
 - `--disable-imageProcessor-build` — `libImageProcessor` is a prebuilt closed object in the
   tarball; with the switch on, `hpcups` links it.
 - `--enable-network-build` — Build the network half of `hpmud`, the `hp:/net` backend and network
@@ -33,12 +32,10 @@ carry it.
 
 - `fix-memmove.patch` — uses `memmove` instead of `memcpy` where `io/hpmud/musb.c` strips the two length bytes from a device id, a copy whose source and destination overlap.
 - `disable_upgrade.patch` — makes `upgrade.py` print an error and exit before it does anything. Its message names `apk`, the package manager of the distribution the patch comes from; on KDOS the package is updated through `kpkg`.
-- `more-imageprocessor-removes.patch` — removes every mention of the prebuilt `libImageProcessor` from `Makefile.in` (as a distributed file, its header as an `hpcups` source, the library `hpcups` links, and the install rule that copies it to `$(libdir)` and links `libImageProcessor.so`) and the link from `hplipclassdriver.spec`. It also makes the install put `HPLIP.conf` in `$(DESTDIR)/usr/share/ipp-usb/quirks`, where upstream copies it to the build machine's `/usr/share/ipp-usb/quirks` only when that directory exists.
 - `no-empty-glob.patch` — makes `createPPD.sh` skip a glob that matched nothing, instead of running `gzip` on the literal pattern.
 - `types-musl.patch` — defines `__S64_TYPE` and `__U64_TYPE` from the word size when the C library is not glibc, and drops OrbliteScan's `SInt64`, `UInt64`, `int64_t` and `uint64_t` typedefs in `LinuxCommon.h`. Those macros are glibc's internal names, which musl does not provide.
 - `add-cast.patch` — adds the `(void **)` cast that the `bb_orblite_open` call in `orblite.c` needs to match its declaration.
 - `add-const-to-cast.patch` — writes the `const SANE_Device ***` cast for `orblite_get_devices` in `hpaio.c`, and `const SANE_Char* const*` in place of `SANE_Char**` in the casts of the Orblite option tables, to match the types those members are declared with.
-- `add-missing-headers-and-macros.patch` — defines `_GNU_SOURCE` in `common/utils.c`, `protocol/hp_ipp.c` and `scan/sane/sclpml.c`, includes `<unistd.h>`, `<dlfcn.h>`, `<sys/time.h>` and `orblite.h` in the files that call their functions without them, and includes `<string.h>` as a system header in `common/utils.c`.
 - `add-missing-prototypes.patch` — declares `_releaseCupsInstance`, `addCupsPrinter`, `delCupsPrinter`, `setDefaultCupsPrinter` and `controlCupsPrinter` in `protocol/hp_ipp.h`.
 - `add-missing-type-to-variable-decl.patch` — writes `static int column` in `prnt/hpps/pserror.c`, which declared it with no type.
 - `dont-return-value-from-void-func.patch` — rewrites `sane_hpaio_cancel`, a `void` function, as an `if`/`else if` chain that calls each backend's cancel function instead of returning its result.

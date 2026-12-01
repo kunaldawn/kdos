@@ -144,8 +144,20 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 pmount=""
 [ -n "$prefix" ] && pmount="-v $prefix:/prefix:ro"
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
+# UNDER A ROOTLESS ENGINE the caller's uid inside is not the caller's outside:
+# an account made with it would be one of the caller's subordinate uids, which
+# cannot write the dumps into $out. Rootless podman starts the container as
+# the caller with a passwd entry (engine.sh user, keep-id), so the inner run
+# skips making one; rootless docker's container root already is the caller,
+# so RIG_UID=0 keeps the run as root.
+rig_uid=$(id -u) user=""
+if [ "$(KDOS_ENGINE=$ENGINE script/lib/engine.sh rootless)" = 1 ]; then
+	rig_uid=0
+	user=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh user)
+fi
 # shellcheck disable=SC2086
-docker run --rm --network none -e RIG_UID="$(id -u)" \
+"$ENGINE" run --rm --pull=never --network none $user -e RIG_UID="$rig_uid" \
 	-v "$PWD:/kdos:ro" -v "$out:/out" $pmount \
 	"$image" sh /kdos/testing/atspi/headless.sh --inner "$runs" \
 	"${prefix:+/prefix}${prefix:--}" "$@" || true
