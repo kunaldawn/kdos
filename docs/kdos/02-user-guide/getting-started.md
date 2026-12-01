@@ -250,7 +250,7 @@ also reach a serial line, at 115200 baud, 8 data bits, no parity and one stop bi
 ### Reading the splash
 
 What you see during boot is the KDOS splash, drawn directly to the screen: the KDOS mark, a
-penguin, fading in, the release it boots under it (`Kool Desktop Operating System 0.2`, in the form
+penguin, fading in, the release it boots under it (`Kool Desktop Operating System 0.3`, in the form
 `kdos version` gives), and a progress bar with the name of each stage as it starts. With Phosphor mode on it
 plays a CRT power-on instead (see [Phosphor mode](theming.md#phosphor-mode)). The initramfs, the small
 early filesystem the kernel starts from, runs the first stages; the service scripts of the real
@@ -563,8 +563,8 @@ Plan for the cost before you start:
 |---|---|
 | Wall time, first build | Many hours; budget a day or more. Every port is compiled, whatever the ISO carries, including GCC several times over, the kernel, Qt, KDE Frameworks, Plasma and every Gear application. The build container uses every thread the host leaves idle; `make build KDOS_JOBS=N` caps it |
 | Disk | Tens of gigabytes of upstream source archives, fetched by `make fetch`; `make fetch-check` reports what is still missing. The build tree under `build/` needs room of its own, and a complete set of phase snapshots more again, the tree compressed once plus a layer per phase. Snapshots are optional |
-| Network | Needed to clone, to run `make fetch`, and for the first `make build` on a machine, which builds its container image from Alpine Linux packages. The compile itself runs with networking switched off |
-| Software on your machine | Docker, plus a few small tools listed in the next section. Every compiler runs inside a container |
+| Network | Needed to clone, to run `make fetch`, and for the first `make build` on a machine, which downloads its container image, the KDOS SDK. The compile itself runs with networking switched off |
+| Software on your machine | Docker or Podman, plus a few small tools listed in the next section. Every compiler runs inside a container |
 
 Later builds are much shorter. The build runs in *phases*, stages that each run in order (see
 [The build system](../05-developer/build-system.md#phases)); after each one it can save a
@@ -576,9 +576,9 @@ describes those targeted loops.
 
 | Need | Used by | Notes |
 |---|---|---|
-| A Linux machine with Docker | `make build` | `make build` runs `docker` directly, in privileged mode. The build image carries the whole toolchain |
-| `git`, `curl`, `sha256sum` | Cloning, `make fetch` | Ordinary downloading happens on your machine |
-| A C compiler (`$CC`, default `cc`) | `make fetch`, `make fetch-check` | Optional for `make fetch`, which compiles a small recipe reader on the host. Without a compiler, `make fetch` hands the whole fetch to a container of its own (Docker or Podman, whichever is on your `PATH`). `make fetch-check` has no container fallback |
+| A Linux machine with Docker or Podman | `make build` | `make build` runs the engine directly, in privileged mode; rootless Podman works too. `KDOS_ENGINE=podman` picks one when both are installed. The build image carries the whole toolchain |
+| `git`, `curl`, `sha256sum`, `xz` | Cloning, `make fetch`, the first `make build` | Ordinary downloading happens on your machine |
+| A C compiler (`$CC`, default `cc`) | `make fetch`, `make fetch-check` | Optional for `make fetch`, which compiles a small recipe reader on the host. Without a compiler, `make fetch` hands the whole fetch to a container of its own, run with the same engine as the build. `make fetch-check` has no container fallback |
 | `fuser` (from psmisc) | `make build` | Guards the finished ISO against being rewritten while a virtual machine has it open; without `fuser` the guard is skipped |
 | `qemu-system-x86_64`, OVMF firmware at `/usr/share/ovmf/OVMF.fd`, `/dev/kvm` | `make run`, `make rundisk` | Only to boot the result in a virtual machine |
 | A USB stick at least as large as the ISO | Booting the image on a machine | `ls -l build/iso-build/kdos.iso` gives the figure for your build. An image built with `KDOS_IMAGE=full` carries every package and is about 20 GB; it does not fit a DVD, so optical boot of it means a BD-R |
@@ -628,10 +628,12 @@ whose archive is absent.
 
 #### Building
 
-`make build` builds the container image `os-dev` from the repository's `Dockerfile` (Alpine Linux
-with a compiler and build tools), then runs the build orchestrator, `kdosbuild`, inside it with
-`--network none`. Only the first `make build` on a machine needs the network, to pull Alpine and
-its packages; after that Docker reuses the image and the whole build runs offline.
+`make build` runs the build orchestrator, `kdosbuild`, with `--network none` inside the KDOS SDK
+image, KDOS's own compilers and build tools from the previous release, with Docker or Podman.
+Only the first `make build` on a machine needs the network, to download that image (about
+600 MB, checked against the hash `ports/sdk.idx` pins); after that the engine reuses it and the
+whole build runs offline. `make build KDOS_BUILDER=alpine` builds in an Alpine Linux image made
+from the repository's `Dockerfile` instead, which is also what a tree with no SDK pinned uses.
 
 When `make build` runs in a terminal, the orchestrator opens a *startup picker* before it does
 anything. Choose *start fresh* and press `Enter` to run every phase; the picker also asks whether

@@ -2017,17 +2017,19 @@ file](../03-architecture/packaging.md#who-owns-a-file)), so the image carries th
 and the binhost carries the package, from which a machine updates its installer in place. Both
 builds must compile every `.c` file in `src/system/kdos-installer` and `src/system/kinstall-core`
 by glob, plus `kdos-appbox`'s `catalogue.c`, so the bootstrap installer and the packaged one are
-always the same program. The graphical installer is its own port, `kdos-installer-gui`, built with
+always the same program. Both reach `kinstall-core` and `catalogue.c` through links in the port's
+own directory: `kinstall-core`, a link to `../kinstall-core`, and `appbox/`, which holds links to
+`kdos-appbox`'s `catalogue.c` and its header `kdos-appbox.h`. The graphical installer is its own port, `kdos-installer-gui`, built with
 CMake in the desktop phase; it does not depend on the installer's port, because every tree it
 builds on already has a `kinstall`.
 
-The package's recipe hash covers `src/system/kdos-installer` and `src/libs`, not `kinstall-core`
-or `catalogue.c`, so an edit to either alone reaches the image with `--rebuild kdos-installer`
-(`make build BUILD_ARGS="--phases 41_system,70_image --rebuild kdos-installer"`). The bootstrap
-step skips itself when its marker `build/mark/bootstrap/kinstall` exists, and `--rebuild` does not
-reach it because it is not a port. Removing the marker, or naming the step with
-`--steps 10_bootstrap:130_kinstall.sh`, runs it again; see [Known
-gaps](../06-reference/known-gaps.md#the-installers-recipe-hash-leaves-out-its-backend-and-the-catalogue-reader).
+The package's recipe hash follows those links, so it covers `kinstall-core`, `catalogue.c` and
+its header as well as `src/system/kdos-installer` and `src/libs`, and an edit to any of them
+rebuilds the port in `41_system` with no `--rebuild`; an edit to the rest of `kdos-appbox` does
+not. The bootstrap step skips itself when its marker `build/mark/bootstrap/kinstall` exists, and
+no change to the sources reaches it because it is not a port. Removing the marker, or naming the
+step with `--steps 10_bootstrap:130_kinstall.sh`, runs it again; see [Known
+gaps](../06-reference/known-gaps.md#the-bootstrap-installer-is-compiled-once-per-tree).
 `testing/preflight.sh` checks that the installer in `build/fs/usr/bin/kinstall` carries a string
 `install.c` owns (the Limine path), and when it does not, says to rebuild `kdos-installer` in
 `41_system`. The check proves only that the binary names that path: one built from an earlier

@@ -131,7 +131,7 @@ build every hit anyway and compare.
 
 ### The command, in an empty environment
 
-<!-- kfs:include script/chroot/exec.sh lines=252-279 pin=a37bc871a11f -->
+<!-- kfs:include script/chroot/exec.sh lines=253-281 pin=3e8b1fe1a32f -->
 
 `chroot` makes `build/fs` the root and runs the tree's own `/usr/bin/env -i`, which clears the
 environment completely and sets only the variables listed. Then the tree's bash changes to `/kdos`,
@@ -159,7 +159,7 @@ The variables that cross into the chroot:
 :   The job count from `make build`, or empty, in which case the phase environment computes it
     inside the chroot.
 
-`KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KPKG_KEEP_CACHE`
+`KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KPKG_KEEP_CACHE`
 :   The opt-in switches of the image phase, the codec and block size of the image's `system.sfs`, and
     `KDOS_MAKE_BINHOST` again under the name kpkg reads, so that every package is kept for the
     binhost.
@@ -239,15 +239,18 @@ command. From the top of the repository on your machine, start the build contain
 mounts `make build` gives it and `exec.sh` inside it:
 
 ```bash
-docker run --rm -it --network none --privileged \
+docker run --rm -it --pull=never --network none --privileged \
     -v "$PWD/build:/workspace/build" \
     -v "$PWD/src:/workspace/src:ro" -v "$PWD/fs:/workspace/fs:ro" \
     -v "$PWD/script:/workspace/script:ro" -v "$PWD/ports:/workspace/ports:ro" \
     -v "$PWD/docs:/workspace/docs:ro" -v "$PWD/testing:/workspace/testing:ro" \
     -v "$PWD/Makefile:/workspace/Makefile:ro" -v "$PWD/Dockerfile:/workspace/Dockerfile:ro" \
     -v "$PWD/LICENSE:/workspace/LICENSE:ro" \
-    os-dev script/chroot/exec.sh bash
+    "$(script/lib/sdk.sh builder)" script/chroot/exec.sh bash
 ```
+
+with `podman` in place of `docker` under Podman; `script/lib/sdk.sh builder` names the builder
+image `make build` runs in.
 
 You are root in `/kdos`, inside `build/fs`, with the empty environment above. Load the phase
 environment of the port you are working on, and kpkg behaves exactly as it does in the build:
@@ -305,7 +308,7 @@ It needs only root, `unshare`, `mount` and `chroot`. In the build container it r
 - [Anatomy of a kpkg install](kpkg-install.md): what the command inside the chroot then does
 - [The chroot](../../kdos/05-developer/build-system.md#the-chroot): the same script in the KDOS book
 - [Entering the chroot](../../kdos/05-developer/how-kdos-is-built.md#entering-the-chroot): where the chroot fits in the whole build
-- [The os-dev container](../01-preparing/host-container.md): the container the chroot is entered from
+- [The builder image](../01-preparing/host-container.md): the container the chroot is entered from
 
 <!-- book-nav -->
 ---

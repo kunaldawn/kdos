@@ -68,7 +68,8 @@ if [ "${1:-}" != --guest ]; then
 	set -- --until shell \
 		--root-script "testing/session-cost.sh --guest --settle $settle --user $user" \
 		--shot /kdos/build/shots/session-cost.ppm "$@"
-	dev="--device /dev/kvm"
+	ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
+	dev=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm) || exit 1
 	if [ "$gl" = 1 ]; then
 		dev="$dev --gpus all --device /dev/dri"
 		[ -c /dev/udmabuf ] && dev="$dev --device /dev/udmabuf"
@@ -80,7 +81,7 @@ if [ "${1:-}" != --guest ]; then
 	rm -f build/session-cost.rc
 	{
 		# shellcheck disable=SC2086
-		docker run --rm $dev -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
+		"$ENGINE" run --rm --pull=never $dev -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
 			python3 testing/vnc-shot.py --size 1920x1080 "$@"
 		echo $? > build/session-cost.rc
 	} 2>&1 | tee build/session-cost.log

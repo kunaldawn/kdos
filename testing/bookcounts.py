@@ -42,6 +42,13 @@
 # wording changes so that a pattern below no longer matches, the check fails
 # with "not found" rather than passing silently; change the pattern with the
 # page. Exit status 1 on any failure.
+#
+# --write first rewrites the version cell of every catalogue row whose recipe
+# names another version, under the row's own shelf or src/ area heading, and
+# leaves every other byte of the page alone; the checks then run on the page
+# it wrote. A row that is missing, duplicated or under the wrong heading is
+# not written and still fails. The recipe stamp of docs/kfs is not touched:
+# `make book-stamp` after a write that changed rows.
 
 import importlib.util
 import os
@@ -57,6 +64,8 @@ SRC_AREAS = ['system', 'art', 'desktop', 'daemons']
 PLATFORM_HEADING = 'The application-developer platform'
 
 fails = []
+
+ROW = re.compile(r'^\| `([^`]+)` \| ([^|]*) \| [^|]* \| ([^|]*) \|\s*$')
 
 
 def fail(msg):
@@ -252,9 +261,37 @@ def sections(text):
     return {k: '\n'.join(v) for k, v in out.items()}
 
 
+def write_versions(rec):
+    """Each catalogue row's version cell from its recipe; the number of rows rewritten."""
+    path = os.path.join(ROOT, CATALOGUE)
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    cur = None
+    out = []
+    changed = 0
+    for line in text.split('\n'):
+        h = re.match(r'^#{2,3} (.*?)\s*$', line)
+        if h:
+            cur = h.group(1)
+        else:
+            m = ROW.match(line)
+            r = rec.get(m.group(1)) if m else None
+            if r and r[0] == cur and r[1] is not None and m.group(2).strip() != r[1]:
+                line = line[:m.start(2)] + r[1] + line[m.end(2):]
+                changed += 1
+        out.append(line)
+    if changed:
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(out))
+    return changed
+
+
 def main():
     pc = load_phaseclosure()
     rec = recipes()
+    if '--write' in sys.argv[1:]:
+        n = write_versions(rec)
+        print(f'bookcounts: {n:,} catalogue version{"" if n == 1 else "s"} rewritten')
     ph = phases(pc)
     script = by_script(rec)
 
@@ -342,7 +379,7 @@ def main():
         if title not in homes:
             continue
         for line in body.split('\n'):
-            m = re.match(r'^\| `([^`]+)` \| ([^|]*) \| [^|]* \| ([^|]*) \|\s*$', line)
+            m = ROW.match(line)
             if not m:
                 continue
             seen.setdefault(m.group(1), []).append((title, m.group(2).strip(), m.group(3).strip()))

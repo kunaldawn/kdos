@@ -48,8 +48,9 @@
 # and kdos-update.idx are written over one set of files: a published PACKAGES
 # that named a file the release index does not carry would point a client at
 # an asset no release holds. A package of the current version and release
-# built from an earlier state of the recipe carries the current hash and
-# stays; a binhost holding only this tree's builds needs build/binhost
+# built from an earlier state of the recipe would carry the current hash, so
+# the gate below refuses any current package that is not the one this tree
+# installed; a binhost holding only this tree's builds needs build/binhost
 # emptied before a build that installs every port with the flag set.
 #
 # THE SIGNING KEY IS build/binhost-key/kdos-binhost.key, made on the first run
@@ -155,6 +156,19 @@ if [ -n "$retired" ]; then
     fi
     bh_index
 fi
+
+# THE BINHOST IS THE TREE, AS BUILT: ports/binhostcheck stops the step when a
+# port of the tree has no current package here (one the build never kept,
+# because it was installed without KDOS_MAKE_BINHOST=1 or not at all), or
+# when the current package of a port is not the one this tree installed: other
+# bytes than its .pkgsha, another recipe than its .recipe, another version. A
+# machine updating from such a binhost would keep the old build of the port,
+# or take one whose E: names a recipe it was not built from. Either is fixed
+# by rebuilding the named ports with the flag set; an empty build/binhost and
+# a build that installs every port with it rebuilds all of them.
+ports/binhostcheck --unbuilt /ports/unbuilt "$OUT" /var/lib/kpkg/db \
+    /ports/core /kdos/src/system /kdos/src/art /kdos/src/desktop /kdos/src/daemons \
+    || { echo "FATAL: $OUT is not this tree's build; see the FAIL lines above." >&2; exit 1; }
 
 # THE CATALOGUE NAMES ONLY WHAT THE INDEX HOLDS AND THIS TREE HAS INSTALLED:
 # Discover offers each of its components as a port `kdos update install` takes

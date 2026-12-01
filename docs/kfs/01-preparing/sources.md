@@ -6,8 +6,10 @@ how `make fetch` puts every one of them in place and verifies it, where the copi
 how to check a tree offline before a build. Read it before your first build, and again whenever a
 fetch fails or a build stops on a missing source. `make fetch` is the only step that downloads
 sources.
-`make build` uses the network only to build the `os-dev` image, the first time and whenever the
-`Dockerfile` has changed (see [the image](host-container.md#the-image)), and the build itself runs with no network at all.
+`make build` uses the network only to get its builder image: the KDOS SDK once per pin, or, under
+`KDOS_BUILDER=alpine`, the Alpine packages of `os-dev` the first time and whenever the `Dockerfile`
+has changed (see [the engine and the builder](host-container.md#the-engine-and-the-builder)); the
+build itself runs with no network at all.
 
 ## How a recipe names a source
 
@@ -58,7 +60,7 @@ upstream host does.
 
 `ports/fetch` reads each recipe with kpkg's own parser, which it compiles on your machine from the
 tree, so it wants a C compiler there (`$CC`, default `cc`). Without one, `make fetch` runs the
-whole fetch in the `kdos-fetch` container described under [Vendor bundles](#vendor-bundles).
+whole fetch in the container described under [Vendor bundles](#vendor-bundles).
 
 `make fetch FETCH_JOBS=4` works on four ports at once instead of one. Run `make fetch` again after
 every pull or branch switch: it downloads only files no earlier fetch has placed, so on a tree
@@ -142,10 +144,12 @@ the language's own package manager and named on its own `sha256 =` line like any
 recipe asks for one with a `vendoring =` key.
 
 A bundle is normally in the archive and fetched like any other file. Only when none of the first
-four places has it does `make fetch` generate it, in a second pass and in a separate container,
-`kdos-fetch`, built from `ports/Containerfile.fetch` with the toolchain versions this tree's own
-recipes name, so that the bundle it writes reproduces the recipe's hash. A clone whose archive is
-complete never builds that container. See
+four places has it does `make fetch` generate it, in a second pass and in a separate container
+whose toolchains are the versions this tree's own recipes name, so that the bundle it writes
+reproduces the recipe's hash. That container is the [KDOS SDK](host-container.md#the-kdos-sdk)
+when its `io.kdos.toolchain.*` labels equal those versions, and otherwise `kdos-fetch`, built on
+Debian from `ports/Containerfile.fetch` with them; `KDOS_FETCH_BUILDER=debian` asks for
+`kdos-fetch` whatever the labels say. A clone whose archive is complete starts no container. See
 [Vendoring](../../kdos/05-developer/writing-ports.md#vendoring).
 
 ## Checking a tree offline
@@ -208,4 +212,4 @@ See [Publishing sources](../../kdos/05-developer/writing-ports.md#publishing-sou
 <!-- book-nav -->
 ---
 
-*Part I. Preparing, chapter 2.* Previous: [1. The build host and the os-dev container](host-container.md) · [Contents](../README.md) · Next: [3. The fs/ overlay](fs-overlay.md)
+*Part I. Preparing, chapter 2.* Previous: [1. The build host and the builder image](host-container.md) · [Contents](../README.md) · Next: [3. The fs/ overlay](fs-overlay.md)

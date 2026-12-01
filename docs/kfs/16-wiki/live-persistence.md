@@ -270,4 +270,4 @@ space; reset it or make a larger one on another device.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 399.* Previous: [398. A/B slots and rollback](ab-slots-and-rollback.md) · [Contents](../README.md) · Next: [400. Filesystems and fstab](filesystems-and-fstab.md)
+*Part XVI. System administration, chapter 400.* Previous: [399. A/B slots and rollback](ab-slots-and-rollback.md) · [Contents](../README.md) · Next: [401. Filesystems and fstab](filesystems-and-fstab.md)

@@ -318,10 +318,12 @@ image. The first phase, `00_cross`, uses them to build a cross compiler, and `10
 that to build a musl userland with a native compiler. `20_selfhost` then rebuilds the compiler, the
 C library and the tools they need inside a chroot, a directory tree the build enters as its root,
 using what `10_bootstrap` made, so everything from `30_foundation` onwards is built by a compiler
-KDOS produced. The finished image keeps gcc, clang, the build tools and `kpkg`, and takes Rust,
-Go and the other compilers prebuilt from the release's binhost when a build needs them, so any
-single port, the kernel included, can be rebuilt on the machine itself, offline once its sources
-and build dependencies are on disk. `kdos update install --source` does that for one port, and
+KDOS produced. The finished image keeps `kpkg` and gcc's run-time libraries and carries no
+compiler. The first step of a build on the machine is `sudo kdos update install build-tools`,
+which takes gcc, binutils and the other build tools prebuilt from the release's binhost, as Rust,
+Go and the other compilers are taken when a build needs them. With those installed, any single
+port, the kernel included, can be rebuilt on the machine itself, offline once its sources and
+build dependencies are on disk. `kdos update install --source` does that for one port, and
 `kdos update apply --source` for every package that is behind, downloading the sources first, in
 place of the release's signed binaries an install or an update takes by default. [`kdos
 rebuild`](../04-programs/kdos-command.md#kdos-rebuild) runs the whole build on a booted machine; no

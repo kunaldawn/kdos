@@ -777,8 +777,9 @@ libraries; preflight refuses any other `src/` port that links one
 
 Every port sits exactly two levels below `src/`, at `src/<area>/<name>/`. That depth is not a
 style: every recipe that compiles a `libk*` library finds it at `$PORT_SRC/../../libs`, the recipe
-hash of every source-less port walks the same path, and `kdos-installer` compiles a file from its
-sibling `kdos-appbox`. A third level would break all three.
+hash of every source-less port walks the same path, and `kdos-installer` links its siblings
+`kinstall-core` and `kdos-appbox`'s `catalogue.c` into its own directory by `../` paths. A third
+level would break all three.
 
 The areas also carry the build's phase split. `40_lang` to `44_apps` and `60_kernel` search
 `src/system` and `src/art`, and only `50_desktop` adds `src/desktop` and `src/daemons`. KDOS's

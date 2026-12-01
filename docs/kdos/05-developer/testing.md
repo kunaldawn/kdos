@@ -16,6 +16,7 @@ KDOS ships no test binaries. Its checks fall into four families:
   *fixtures*, recorded system state and stand-in peers that a program can be pointed at instead of
   the live machine. `docscheck.sh`, `anchorcheck.py` and `booknav.py` check this book and *KDOS
   from Scratch*, and `kfscheck.py` checks the second book against the recipes it is generated from.
+  `updatecompat.sh` reads a built release candidate with the update client of the published v0.2.
 - **The Qt suite**, `plasmatest.sh`, which builds KDOS's Qt code (its System Settings pages,
   widgets, KWin plugins, Discover backend and installer) with its QtTest suites, loads its plugins,
   installs its Plasma packages and lints its QML. No bare host has what it needs, so it runs in the
@@ -54,6 +55,7 @@ and [Which one to run](#which-one-to-run), then read the section for the harness
 | `testing/kfscheck.py` | That *KDOS from Scratch*'s notes, includes, kernel option table and recipe stamp match the tree, that every port renders, and that a new or changed patch carries a `Subject:` line | That a note is still true | A few seconds |
 | `script/site/mksite.py --check` | That `README.md` is what the pages under `site/` make, that every fact the site states is read from the tree, and that every link and picture it names exists | That a page says something true about what the facts mean | About a second |
 | `make fetch-check` | That every source a recipe names is on disk and matches its hash | That the sources build | About a minute, offline |
+| `testing/updatecompat.sh` | That the update client of the published v0.2 takes a release candidate's tree, binhost and slot image, covers a world set of every v0.2 package, writes a slot its own `kpkg check` passes, and finds every v0.2 port still there | That the slot boots, that the menu parses under the ESP's Limine 12.9.0, and anything the network adds | A few minutes and several GiB of scratch per candidate; seconds when there is none |
 | `testing/packlane.sh` | The pack lane (installing boxed applications from packs; see [Packs and boxes](../03-architecture/packs-and-boxes.md#two-lanes-one-box)) end to end on a booted machine | Anything without application packs to install | Minutes |
 | `testing/install-to-disk.sh` | That the installer installs, and what it wrote | That the installed system boots, which is the second half of the run | Minutes, and host space for the whole payload |
 | `testing/bios-boot.sh` | That the image boots on a machine with no UEFI firmware at all | Anything about the UEFI path | About two minutes |
@@ -73,6 +75,7 @@ tested by building the distribution with them.
 | A shortcut, a window rule or the default-applications list | `testing/preflight.sh`, which runs `chordcheck.py` and `mimecheck.py` |
 | A KDOS surface's controls or labels | `testing/atspi/headless.sh <surface>` in the development image, then `make atspi` on a real ISO, and `ATSPI_ARGS=--update` once the change is intended |
 | A recipe's `sha256 =` line or its sources | `make fetch-check` |
+| The build flags in `script/env`, `kp_hash.c`, a port's name or area, `kpkg`'s verbs, the image or index formats, `kdos-bootctl`'s menu, or anything else an installed v0.2 machine reads from the next release | `testing/rclanes.sh build/rc` after the build, then `make updatecompat` |
 | Something only a running session shows | `testing/quick.sh`, then the rig on a real ISO |
 | The session itself: login, startup, a session daemon | `make session-probe` on a real ISO |
 | A page of either book | `bash testing/docscheck.sh`, `python3 testing/anchorcheck.py` and `python3 testing/booknav.py` |
@@ -85,7 +88,7 @@ tested by building the distribution with them.
 
 Each offline check has a make target of its own name: `make preflight`, `make selftest`,
 `make docscheck`, `make anchorcheck`, `make booknav`, `make kfscheck`, `make sitecheck`, `make phaseclosure`,
-`make defaultscheck`, `make xdgcheck`, `make lnfcheck`, `make aboutcheck` and `make atspi-selftest`. `make selftest-asan` runs the
+`make defaultscheck`, `make xdgcheck`, `make lnfcheck`, `make aboutcheck`, `make atspi-selftest` and `make updatecompat`. `make selftest-asan` runs the
 self-test under the sanitizers, with the compiler in `SELFTEST_CC`. `make check` runs all of them
 but the sanitized self-test, in that order, in one command. `make plasmatest` is not part of it,
 because it needs the development image. The full list of targets is under
@@ -246,7 +249,10 @@ blocks fall into these groups, in roughly this order:
    every wallpaper package carrying a dark and a light picture at the sizes asked for.
 3. **Boxes and packs.** Box profiles, and the pack store, its solve, its grafts and its signature
    checks.
-4. **Packaging and the build.** The version checker against a recorded corpus, offline; the ports
+4. **Packaging and the build.** The version checker against a recorded corpus, offline, its
+   consumer counts (`--revdeps`) against the corpus's package database, and its `--revert` against
+   a scratch git repository with a `v0.2` tag (a directory restored byte for byte, the hold written
+   and rewritten in place, a port the tag lacks and an untracked file refused); the ports
    tree resolving through `kpkgdepends`; `kpkg` refusing a recipe whose `depends` outgrow its
    limit; the desktop entries of four game ports (`nethack`, `frotz`, `bsd-games` and
    `moon-buggy`), read from their build scripts, checked for their category, terminal flag and
@@ -517,7 +523,7 @@ real peer's bus name on a private bus. There are 33 fixture directories under `t
 | `catalogue` | A small catalogue with every row type | The catalogue parser, in `kdos-appbox` and in the Discover backend's tests |
 | `clone` | Three hand-built image headers | The two-record length rule |
 | `cve` | Six ports and an eleven-row database | A version behind two fixes, one that only looks behind because of a packaging revision, a name mapping, a package the database has never heard of, and two ports on an older release branch |
-| `portup` | Recorded upstream responses and, under `ports/`, the recipes seven ports were recorded at | Every discovery adapter and filter in `kdos-portup --selftest`, offline and unaffected by bumps to the live recipes |
+| `portup` | Recorded upstream responses; under `ports/`, the recipes seven ports were recorded at; under `root/`, a four-package database with run-time needs records, one package unmeasured | Every discovery adapter and filter in `kdos-portup --selftest`, offline and unaffected by bumps to the live recipes, and the `--revdeps` consumer counts |
 | `recent` | A recently-used list | The recent-files reader |
 | `polkit` | A rule harness, a stub of polkit's JavaScript environment and the upstream defaults, run under `duk` | What the shipped polkit rules grant an active local session, an inactive one and a wheel member, and what they must not |
 | `settingsd` | A configuration tree, a keyboard layout list and a polkit stub | `kdos-settingsd`'s three services against the files KDOS keeps, on a private bus |
@@ -548,9 +554,9 @@ two peers, and a mock compiled into either side passes on the mistakes only a re
 
 `selftest.sh` runs everywhere and skips what it cannot build, saying so each time, and
 `plasmatest.sh` runs nowhere else. The *development image*, `kdos-devdeps`, is where both run
-whole. It is not the *build container*, `os-dev`, which `make build` builds from the repository's
-`Dockerfile` and runs the build in; that one carries the packaging toolchain but none of the
-development libraries the two suites probe for.
+whole. It is not the *builder image*, the KDOS SDK or `os-dev`, which `make build` runs the build
+in; that one carries the packaging toolchain but none of the development libraries the two suites
+probe for.
 
 ```sh
 testing/devdeps-image.sh                       # builds kdos-devdeps, then runs selftest.sh in it
@@ -607,8 +613,8 @@ bus blocks.
 no ISO and no emulator, in seconds rather than minutes:
 
 ```sh
-docker run --rm -v $PWD/build/fs:/rootfs -v /path/to/inputs:/rootfs/tmp/in:ro \
-    alpine chroot /rootfs /bin/sh -c 'w3m -dump /tmp/in/page.html'
+docker run --rm --pull=never -v $PWD/build/fs:/rootfs -v /path/to/inputs:/rootfs/tmp/in:ro \
+    "$(script/lib/sdk.sh builder)" chroot /rootfs /bin/sh -c 'w3m -dump /tmp/in/page.html'
 ```
 
 This checks a filter chain, a converter or any program that reads a file and writes text against
@@ -638,8 +644,8 @@ photographs the screen. Use it for what nothing offline can show: the login, the
 up, a page as a person sees it, window management, a boxed application, and Phosphor mode, whose
 CRT effect loads only on GPU rendering.
 
-`testing/vnc-shot.py` is the driver. It boots `build/iso-build/kdos.iso` headless under UEFI
-firmware, with the serial console and the QEMU monitor on Unix sockets, logs root in on the serial
+`testing/vnc-shot.py` is the driver. It boots `build/iso-build/kdos.iso`, or the image `--iso`
+names, headless under UEFI firmware (SeaBIOS with `--seabios`), with the serial console and the QEMU monitor on Unix sockets, logs root in on the serial
 console, and reads the framebuffer over the remote-framebuffer (VNC) protocol. Steps run in the
 order they are given on the command line, so one boot can open a surface, photograph it, close it
 and open the next.
@@ -695,10 +701,14 @@ testing/quick.sh plasmoid-kdos-privacy -- --sleep 3 --shot /kdos/build/shots/x.p
 
 It needs an ISO from one full build. It rebuilds the named ports into `build/fs` with no packaging
 and no snapshot (`--phases 50_desktop --rebuild <ports>`), tars exactly the files those ports own
-into `build/fix.tar`, and boots the ISO at 1280×800 with that tar on a raw disk. Once the
+into `build/fix.tar`, in a container of the builder image the build ran in, since `build/fs` is
+root's (`script/lib/sdk.sh builder`), and boots the ISO at 1280×800 with that tar on a raw disk. Once the
 readiness gate has seen the Plasma session up and the desk picker is closed, `testing/quickpatch.sh`
 unpacks the tar over the live medium's in-memory overlay and restarts what reads the files.
-Everything after `--` is passed to `vnc-shot.py` and runs after the patch.
+Everything after `--` is passed to `vnc-shot.py` and runs after the patch. The build is a
+`make build`, so on a `release/*` branch or a release tag it needs `KDOS_MAKE_BINHOST=1` or
+`KDOS_NO_BINHOST='<reason>'` in the environment, as any build there does (see
+[Cutting a release](developing.md#cutting-a-release)).
 
 What is restarted follows from what the tar holds, one rule per kind of component. The machine is
 never rebooted, because the patch lives only in the overlay:
@@ -777,10 +787,16 @@ What the loop cannot carry:
 | `--script-timeout <s>` | How long a `--root-script` or a `--root-cmd` may take (default 900) |
 | `--console-cmd <text>`, `--console-login USER[:PW]` | Switch to `tty2` after the gate, log in there (default `kdos:kdos`, the live medium's) and type this, before any step |
 | `--size WxH` | The guest's screen (default `1280x800`, virtio-gpu's own default) |
+| `--iso <file>` | Boot this image instead of `build/iso-build/kdos.iso`. It is attached as a CD, so the file is only read and may sit on a read-only mount |
+| `--mem <size>` | The guest's memory, in QEMU's `-m` syntax (default `4G`); a bare number is MiB, and a size with no number or a unit QEMU does not take is refused before the boot |
+| `--cpu <model>` | The guest's CPU model, as QEMU's `-cpu` takes it (default `host`) |
+| `--seabios` | Boot on QEMU's own SeaBIOS rather than OVMF, the path a machine with no UEFI firmware takes. The ISO is still a CD; `bios-boot.sh` is the USB stick |
+| `--spice` | Also serve the display over SPICE on `--spice-port` (default 5930, loopback, no ticket), with a `virtio-serial` port named `com.redhat.spice.0` on a `spicevmc` channel, which is the device the guest's `spice-vdagent` opens. Needs the rig image's SPICE module; a QEMU without one is refused before the boot |
+| `--print-qemu` | Print the QEMU command line the other options make and exit, booting nothing |
 | `--gl` | `virtio-vga-gl` on a headless EGL display, so KWin composites with OpenGL on the host GPU through virgl and Phosphor mode can load. Needs `/dev/dri` passed into the container. No Vulkan |
 | `--venus` | With `--gl`, also publish a Vulkan capability set. Does not work on an NVIDIA host; see below |
 | `--audio` | Give the guest an HDA controller, so audio paths reach a real device: backed by the host's sound server when `testing/qemu-audio.sh` finds one, by a silent backend otherwise |
-| `--disk <qcow2>` | Attach a virtio disk, the target an unattended `kinstall` writes to. With the ISO attached (an install run) the run refuses, before it boots, a qcow2 whose virtual size less what it already holds is more than the host has free |
+| `--disk <qcow2>` | Attach a disk, the target an unattended `kinstall` writes to: a virtio disk, `/dev/vda`, or with `--disk-if nvme` an NVMe one, `/dev/nvme0n1`, which `install-to-disk.sh` takes as `INSTALL_DISK`. `--scratch` and `--data-disk` stay virtio, so behind an NVMe target the first of them is `/dev/vda`. With the ISO attached (an install run) the run refuses, before it boots, a qcow2 whose virtual size less what it already holds is more than the host has free |
 | `--allow-disk-growth` | Run that install even when the qcow2 could outgrow the host's free space |
 | `--no-cdrom` | Leave the ISO off, so the disk is what boots |
 | `--root-password <pw>` | What to answer when the serial console's login asks root for a password, as an installed system does; the live image asks none (default `kdos`, the one `install-to-disk.sh` sets) |
@@ -992,7 +1008,7 @@ still show the titles and a portrait.
 |---|---|
 | `KDOS_SITESHOTS_DISK` | The installed disk the `installed` run boots a throwaway qcow2 overlay of (default `build/kdos-target.qcow2`). Make it with `testing/install-to-disk.sh` from the ISO being photographed, because the greeter names the release it runs in its corner. That script's answers name the account KDOS Test and choose the Phosphor accent, which the greeter wears |
 | `KDOS_RIG_IMAGE` | The rig image (default `kdos-qemu-py:latest`) |
-| `KDOS_SITESHOTS_DOCKER_ARGS` | More arguments for every `docker run`, such as `--gpus all` for NVIDIA's own EGL |
+| `KDOS_SITESHOTS_DOCKER_ARGS` | More arguments for every container run, such as `--gpus all` for NVIDIA's own EGL |
 
 ### Phosphor mode in the rig
 
@@ -1079,7 +1095,12 @@ up to a sector boundary.
 ### The host may not have an emulator
 
 The rig runs unmodified inside a container image that carries one, with the repository bind
-mounted and hardware virtualisation passed through. The image is built from this tree:
+mounted and hardware virtualisation passed through. Every script that starts it, and the
+`Makefile`'s rig targets, start it with the engine `KDOS_ENGINE` names, or the one
+`script/lib/engine.sh` picks, and hand it `/dev/kvm` with `script/lib/engine.sh kvm`. Under
+rootless Podman that adds `--group-add keep-groups`, which keeps your `kvm` group in the
+container with the crun runtime and is ignored by runc; under runc the container opens
+`/dev/kvm` only when its ACL names you. The image is built from this tree:
 
 ```sh
 testing/rig-image.sh          # builds kdos-qemu-py:latest from testing/Dockerfile.qemu
@@ -1087,7 +1108,7 @@ testing/rig-image.sh          # builds kdos-qemu-py:latest from testing/Dockerfi
 
 It needs the network once; everything afterwards runs offline against the ISO. The image is Debian
 with QEMU, its disk utilities, the OVMF firmware an EFI boot needs, QEMU's OpenGL module with
-`virglrenderer` and an EGL stack for `--gl`, and python3, and nothing else, because `vnc-shot.py`
+`virglrenderer` and an EGL stack for `--gl`, QEMU's SPICE module for `--spice`, and python3, and nothing else, because `vnc-shot.py`
 speaks VNC using only the standard library. There is no pip step, so the only versions that matter
 are the distribution's QEMU and OVMF.
 
@@ -1222,7 +1243,7 @@ puts it in its port directory (see
 |---|---|---|
 | `make fetch-check` (`ports/fetch --check [port…]`) | Offline, about a minute | Every hashed source that git does not track is on disk and matches its hash; it lists what is missing or corrupt and exits 1 if anything is |
 | Preflight's source checks | `testing/preflight.sh` | No recipe-hashed archive is tracked by git, `.gitignore` keeps fetched sources and the cache out of commits, the fetch and publish scripts parse, and `ports/sources.idx` is a well-formed format-2 index |
-| The pre-push hook | Enabled with `git config core.hooksPath script/hooks` | Offline first, a pushed tip whose ports layout breaks is refused: a recipe not exactly at `ports/core/<shelf>/<name>/`, a shelf missing from `ports/shelves` or named `libs`, `core` or after a port, or a bare name held twice across `ports/core` and `src/<area>/` (`KDOS_SKIP_LAYOUT_CHECK=1` skips it). Next, a new or changed `.patch` or `.diff` under `ports/` or `src/` without a `Subject:` line is refused (`KDOS_SKIP_PATCH_CHECK=1` skips it). Then `testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check` run over the working copy, not the pushed commit, so push from a checkout of what is pushed (`KDOS_SKIP_BOOK_CHECK=1` skips them). Last, a push naming a source hash that `ports/sources.idx` and the archive do not hold, or one of whose parts the archive lacks, is refused, as is one made while the archive is unreachable (`KDOS_SKIP_PUBLISH_CHECK=1` skips that check only); see [Writing ports](writing-ports.md#the-pre-push-hook) |
+| The pre-push hook | Enabled with `git config core.hooksPath script/hooks` | Offline first, a pushed tip whose ports layout breaks is refused: a recipe not exactly at `ports/core/<shelf>/<name>/`, a shelf missing from `ports/shelves` or named `libs`, `core` or after a port, or a bare name held twice across `ports/core` and `src/<area>/` (`KDOS_SKIP_LAYOUT_CHECK=1` skips it). Next, a new or changed `.patch` or `.diff` under `ports/` or `src/` without a `Subject:` line is refused (`KDOS_SKIP_PATCH_CHECK=1` skips it). Then `testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check` run over the working copy, not the pushed commit, so push from a checkout of what is pushed (`KDOS_SKIP_BOOK_CHECK=1` skips them). Last, a new `ports/sdk.idx` line whose asset its release does not hold is refused, and so is a push naming a source hash that `ports/sources.idx` and the archive do not hold, or one of whose parts the archive lacks, as is one made while either host is unreachable (`KDOS_SKIP_PUBLISH_CHECK=1` skips those checks only); see [Writing ports](writing-ports.md#the-pre-push-hook) |
 
 A file git tracks, such as a patch or a configuration file beside a recipe, is never treated as an
 archived source: `ports/fetch` and `--check` skip it. A recipe-hashed archive that git tracks fails
@@ -1268,6 +1289,12 @@ installs that `ports/unbuilt` does not name, on a name there that a phase does i
 no recipe, and on a catalogue row for such a recipe whose phase is not `not built`. A figure is
 found by the sentence or table row that states it, so rewording one of those sentences makes the
 check report it as not found until the pattern in the script is changed with it.
+
+`python3 testing/bookcounts.py --write` first rewrites the version cell of every catalogue row,
+under its own shelf or area heading, whose recipe names another version, leaving every other byte
+of the page as it was, and then runs the checks on the page it wrote. It writes nothing else: a
+missing, duplicated or misfiled row and every count still fail, and the recipe edits it follows
+still need `make book-stamp` for *KDOS from Scratch*.
 
 It prints `docscheck: ok` and exits 0 when nothing is reported, and exits 1 otherwise. It cannot
 catch a paragraph that narrates history in its own words.
@@ -1374,6 +1401,65 @@ of the site names a page it does not have: `mkbook.py --site` and `mksite.py` na
 `kfsgen.py`'s rule, and the scripts can drift apart. A second run
 over the same `DIR` replaces the bar the first put there. `selftest.sh` holds the same rule
 without a render, naming every `docs/kfs` page both ways and failing where they differ.
+
+## updatecompat.sh
+
+An installed machine reads the next release with the update code it already runs: `kdos update`,
+its `kpkg`, its `zstd`, its keys and, on the ESP, its Limine. No release can change any of them
+before they have read it. `testing/updatecompat.sh [CANDIDATE]` puts the oldest of those clients,
+v0.2's, in front of a release candidate on the host, in minutes, with no emulator and no network.
+
+The candidate is the directory `testing/rclanes.sh` writes, `build/rc` by default, holding the three
+lanes a machine reads: `tree/` (the signed `kdos-ports.tar.xz`), `binhost/` (a binhost with its
+`kdos-update.idx`) and `image/` (what `script/release-image.sh` writes). How it is made is in
+[Cutting a release](developing.md#cutting-a-release). With no candidate named and no `build/rc`,
+the check prints that it skipped and exits 0, which is how `make check` runs it on every machine;
+a candidate named that is not a directory is a usage error, exit 2. A path given on the command
+line or in an environment variable is read from the directory the check was started in.
+
+The v0.2 side is built for each run under `--work` (`$KDOS_UPDATECOMPAT_WORK`, default
+`build/updatecompat`, emptied first):
+
+- the client, `kdos-tools` and `kpkg` compiled with the host's compiler from
+  `git archive v0.2 src`, so the tag must be in the checkout;
+- the machine, unpacked from the published ISO's `system.sfs` with `unsquashfs`: `/etc` with its
+  keys and `chroot.env`, `/ports`, the package database and the root's own `zstd`, `xz` and
+  `limine`, run through the root's own loader. Its world set names every package in v0.2's
+  `PACKAGES`. Both files are taken only when their SHA-256 is the published one, from `--ref`
+  (`$KDOS_V02_REF`, default `~/.cache/kdos-portwork/v0.3/v0.2-artefacts`), else
+  `build/iso-build/kdos.iso` and `build/binhost/PACKAGES`.
+
+The client reaches the candidate through `KDOS_UPDATE_TREE`, `KDOS_UPDATE_BINHOST` and
+`KDOS_UPDATE_IMAGE`, as a machine reads a stick. An `/etc/kdos/update.conf` on the host would be
+read first, and the check refuses to run beside one. `kdos update fetch` insists on root, so it
+runs under `fakeroot` unless the check is run as root; nothing it does needs more than the user's
+own files. Each FAIL line names what a v0.2 machine would meet:
+
+| Checked | Fails when |
+|---|---|
+| The build-config hash | Any `B:` of the candidate's `PACKAGES`, or the hash the slot's `/etc/kdos/chroot.env` makes, is not v0.2's `af1015679c7c…`: every v0.2 machine with an app installed is refused the image lane after Discover offers it |
+| Signatures | A `.sig` line is by a key other than `ccb53bac7fdba3cd` or `68d153e8bd271d30`, the tree carries none by `ccb53bac7fdba3cd`, or a file does not verify against the v0.2 root's rings |
+| Names and sizes | An index line breaks `relidx.c`'s limits (release 47 characters, asset 255, its alphabet, sorted paths), a file reaches 2 GiB, an image part 1,900 MiB, the image lane 1,000 files, or two assets are one name on GitHub |
+| Release notes | The tree's `RELEASE` is over 16 KiB |
+| Port continuity | A v0.2 package is no port in the tree's `core/` or `src/{system,art,desktop,daemons}` and has no `<port> <reason>` line in `ports/removed-v0.3`; that file names a `firmware-*` port or a port with no reason; a port of the tree has no stanza in the candidate's `PACKAGES` |
+| `kdos update fetch` | It refuses the candidate, or the sysroot's `/ports` does not then hold the candidate's commit, or the binhost index or the image manifest was not taken |
+| The image | `kdos image verify` refuses it, or a bundle does not decode with the v0.2 root's `zstd -d --memory=2048MB` to a `kdos-objects 1` stream; the tree does not decode with its `xz` |
+| The offer | `kdos update check --json` does not say `"lane":"image"`, or `kdos update apply --dry-run --image` refuses: a world package or a dependency of one is not covered by the candidate's binhost under v0.2's `B:` and v0.2's recipe hash |
+| The slot | `kdos image unpack` cannot write it, or v0.2's `kpkg check --all --brief --log --root` fails on it, with the v0.2 root's pack store in place of the slot's as the acquire binds it |
+| The candidate's `kpkg` | Run from the slot through the slot's loader, it refuses one of the argument vectors v0.2's `update.c` gives it: `fetch --size P` with a `<file> <bytes>` line per source, naming the archive as the recipe's `sha256` line does and its size, `fetch P`, `binhost --root R <cache> P`, `remove P`, and `install -f`, which is checked only as far as its parsing because a build needs the slot's chroot: the output must name the port asked for, and never `-f` as an unknown option or a port. P is `which` (`KDOS_UPDATECOMPAT_PORT`), its source served from `ports/.srccache` (`KDOS_SRCCACHE`) as an archive disk |
+| The boot menu | The candidate's `kdos-bootctl`, on a fixture ESP taken through `set-slot`, `deploy`, `try`, `theme` and `splash`, writes an option name or a line form that v0.2's `kdos-bootctl` does not write on the same ESP |
+
+Limine 12.9.0, which stays on every v0.2 machine's ESP, has no command that parses a
+`limine.conf`; the check says so on a `--` line, and only a boot of a v0.2 disk proves the menu
+itself. Run as another user than root, a file only root can read, such as
+`dbus-daemon-launch-helper` at mode 4110, is reported `changed` by `kpkg check`: those lines alone
+are set aside, by name, and counted on a `--` line.
+
+Two options exist for proving the check itself on artefacts that are not a v0.2 successor.
+`--root-time T` takes `T` as the v0.2 root's `TREE_TIME`, since a machine is offered only an image
+newer than its own release; `--trust DIR` adds the `.pub` keys in `DIR` to the v0.2 root's rings,
+so lanes `rclanes.sh` signed with a test key are read through, and every signature check still
+fails. Neither can make a candidate pass that a v0.2 machine would refuse on its keys.
 
 ## Measuring frame rate
 
@@ -1528,40 +1614,40 @@ names, and the script reports the target's world set, its package count and its
 | Harness | Runs | Does |
 |---|---|---|
 | `packlane.sh` | In the guest, session up | The pack lane end to end: the daemon, the keyring, an install from the medium or the store, the launchers, a box on a pack base, the energy attribution and a timed launch, reporting pass, fail or skip with a reason and carrying on past a failure. It exercises no rollback, and its checks for a base and `rt-gtk` in the store fail until packs have been imported |
-| `install-to-disk.sh` | In the guest, with `--disk` | Runs the installer unattended into the attached disk, with its interface on `/dev/tty3`. Every 15 seconds it prints a heartbeat: the seconds elapsed, the space used on the target mounted at `/mnt/kinstall`, and the last line of `/var/log/kinstall.log`, so that a slow copy can be told from a wedged one. Before it starts it reads the payload and the installer's own figure from the `payload` and `install needs` lines of `kinstall --dump probe`, and the disk's size with `blockdev`, and refuses with exit status 2, printing both in MB, when the disk is smaller than the payload plus 768 MiB plus 2 GiB, the rule `kinstall`'s Prepare step applies; a payload, figure or disk size it cannot read refuses too. The copy writes about the whole payload, the figure the probe printed, so a qcow2 target grows on the host by that much, and `vnc-shot.py` refuses an install run whose qcow2 could outgrow the host's free space. It gives up after `INSTALL_CAP` seconds (default 5400) and prints the log's last 40 lines at the end. The answer file sets root's password to `kdos`. `INSTALL_DISK` names the target (default `/dev/vda`); `INSTALL_LUKS=1` makes the same run with an encrypted root, with the passphrase in `INSTALL_LUKS_PASS` (default `kdosdisk`). It then opens what it wrote: the ESP with its `limine.conf` and the A/B boot state, the volumes of the LVM group `kdos`, the fstab with the pack store's bind line, the `kdos` account, SDDM's autologin file, and the shared pack store under `/home/.kdos/packs`. The second half boots the disk with `--no-cdrom`, and the rig logs root in on the serial console with `--root-password` |
-| `bios-boot.sh` | On the host | Boots the ISO as a USB stick on an xHCI controller under SeaBIOS, with no OVMF anywhere. `vnc-shot.py` always boots UEFI, so it cannot answer this. It waits `KDOS_BIOS_SECS` seconds (default 90), saves the screen as `build/shots/bios-screen.ppm` and the serial console as `build/shots/bios-serial.log`, then reads the log for `Found KDOS media` and `Switching to new root`. The stick is read-only, so the run never writes the image and can run while rig VMs have it attached: it prints `bios-boot: ok` and exits 0 when both are there, and `bios-boot: FAILED` with exit status 1 when either is missing. QEMU itself is killed rather than shut down, so its own exit status means nothing |
+| `install-to-disk.sh` | In the guest, with `--disk` | Runs the installer unattended into the attached disk, with its interface on `/dev/tty3`. Every 15 seconds it prints a heartbeat: the seconds elapsed, the space used on the target mounted at `/mnt/kinstall`, and the last line of `/var/log/kinstall.log`, so that a slow copy can be told from a wedged one. Before it starts it reads the payload and the installer's own figure from the `payload` and `install needs` lines of `kinstall --dump probe`, and the disk's size with `blockdev`, and refuses with exit status 2, printing both in MB, when the disk is smaller than the payload plus 768 MiB plus 2 GiB, the rule `kinstall`'s Prepare step applies; a payload, figure or disk size it cannot read refuses too. The copy writes about the whole payload, the figure the probe printed, so a qcow2 target grows on the host by that much, and `vnc-shot.py` refuses an install run whose qcow2 could outgrow the host's free space. It gives up after `INSTALL_CAP` seconds (default 5400) and prints the log's last 40 lines at the end. The answer file sets root's password to `kdos`. `INSTALL_DISK` names the target (default `/dev/vda`; `/dev/nvme0n1` for a run with `--disk-if nvme`); `INSTALL_LUKS=1` makes the same run with an encrypted root, with the passphrase in `INSTALL_LUKS_PASS` (default `kdosdisk`). `INSTALL_LVM` is the answer file's `lvm` (default `1`): `0` asks for the one-root layout on any disk, with no LVM group and no second slot. `INSTALL_SWAP` is its `swap`, `none` (the default), `file` or `partition`, at `INSTALL_SWAP_MB` MiB (default 4096): on the A/B layout either kind is a `swap` volume beside the slots and adds its size to the disk the two slots need, so the smallest two-slot disk is about 20.5 GiB with no swap and 24.5 GiB with the default size; beside one root `file` is `/swapfile` in the root and `partition` a partition of its own. Any other value of the three refuses with exit status 2 before the installer starts. It then opens what it wrote: the ESP with its `limine.conf` and the A/B boot state, the volumes of the LVM group `kdos` and every swap area, the fstab with the pack store's bind line, the `kdos` account, SDDM's autologin file, and the shared pack store under `/home/.kdos/packs`. The second half boots the disk with `--no-cdrom`, and the rig logs root in on the serial console with `--root-password` |
+| `bios-boot.sh` | On the host | Boots the ISO as a USB stick on an xHCI controller under SeaBIOS, with no OVMF anywhere. `vnc-shot.py` boots UEFI unless given `--seabios`, and then boots the image as a CD, so neither run reads the stick's MBR. It waits `KDOS_BIOS_SECS` seconds (default 90), saves the screen as `build/shots/bios-screen.ppm` and the serial console as `build/shots/bios-serial.log`, then reads the log for `Found KDOS media` and `Switching to new root`. The stick is read-only, so the run never writes the image and can run while rig VMs have it attached: it prints `bios-boot: ok` and exits 0 when both are there, and `bios-boot: FAILED` with exit status 1 when either is missing. QEMU itself is killed rather than shut down, so its own exit status means nothing |
 | `appsweep.sh` | In the guest, `--boot-disk` | For each catalogue application: install it off the medium, launch it through its shim (a terminal program in Konsole, as Kickoff launches it), wait for KWin's window list (`kdos hey list`) to name its window and its box, photograph it, and remove the box. An X11 window has no box, since its Wayland client is Xwayland, so it is matched by its class against the shim's name and the row says so. Usage `appsweep.sh <outdev> <runtime\|all> [max]` |
 | `catsizes.py` | On the host, needs podman or Docker (`--engine`) and the network | What each catalogue `app` and `data` row adds over its parent: in a `debian:trixie-slim` container pinned to the catalogue's snapshot, the summed `Installed-Size` of every package `apt-get install -s --no-install-recommends` installs for the row's chain and not for its parent's, a `deb` row's release asset fetched and counted with it. Prints each row's `meta` figure beside the measured one; `--write` rewrites the `meta` bytes of the measured rows, `--rows ID,…` limits it. Base and runtime rows are measured with `du` of a built image: the script never measures them, and `--rows` ignores their ids. Run it after a snapshot or a row's packages change, since the store's room check and Discover's size read the figures |
 | `appreport.sh` | On the host, needs ImageMagick | Reads what the sweep wrote to the scratch disk and renders it as a table and a contact sheet, flagging windows that mapped but painted nothing. Usage `appreport.sh <scratch.img> [outdir]` |
-| `appbox-smoke.sh` | In the session, as the desktop user (`su - kdos -c 'WAYLAND_DISPLAY=wayland-1 testing/appbox-smoke.sh'`) | Does every boxed application's launcher start something: a cheap `command -v` pass (`--probe`), then real launches; names on the command line limit it to those |
 | `hostcheck.sh` | In the guest | Whether the shipped binary a caller resolves by name is the one that can do the job, for example which `blkid` answers first on the search path, asked against a real LUKS container |
 | `oomd-fire.sh` | In the guest | Puts the machine under real memory pressure and reads `kdos-oomd`'s own status for the kill count and victim, then repeats it after a stall with memory still plentiful and checks the kernel's own OOM count did not rise. Victim *selection* is tested offline by `kdos-oomd --fixture`; this proves the daemon wakes |
 | `aboutcheck.sh` | In the guest, as any user; or `--root DIR` in a chroot | Every program the About page runs prints two lines, fast, in every condition a real machine meets; see [The desktop's defaults](#the-desktops-defaults) |
 | `usability.sh` | On the host | Drives the desktop with the pointer and chords only and leaves a numbered contact sheet under `build/shots/usability` (`KDOS_USABILITY_OUT`), to be read against `testing/usability.md`. It waits for the readiness gate, closes Welcome Center, and aims at the KDOS desk's bottom panel, whose centre line it takes as twenty pixels above the screen's bottom edge; a run at another font size, scale or desk has to take the positions again from its own desktop shot |
 | `bootcheck/` | On the host | Plumbing for scripted boots with no display: `boot.sh [soft\|gl]` starts QEMU detached, `guest.py` runs a command on the serial console, `type.py` types into the focused window, `sock.py` owns one QEMU socket. `bootcheck/README.md` describes them |
+| `passplan.sh` | On the host, needs git | Prints the `make` commands that carry every change since a commit onto a tree built from it: the `10_bootstrap` steps that compile `kpkg` and `kinstall`, the phase to continue from, and the ports no recipe hash reaches, each command with `KDOS_MAKE_BINHOST=1`. It builds nothing; see [Everything since a build](developing.md#everything-since-a-build). The self-test runs it on a scratch repository and checks the plan for a port, a library, the book, the installer, an unlisted dependency, `fs/` and `LICENSE`, and that a `--make` variable overriding `KDOS_MAKE_BINHOST` or `BUILD_ARGS` is refused |
 | `quick.sh`, `quickpatch.sh` | Host, then guest | [The fast loop](#the-fast-loop) |
 | `plasma-probe.sh`, `session-cost.sh` | Guest; host, then guest | [Checking the session](#checking-the-session), [Time to the panel, and memory at idle](#time-to-the-panel-and-memory-at-idle) |
 | `siteshots.sh` | On the host | [The site's screenshots](#the-sites-screenshots) |
 | `atspi/` | Host, then guest; or the development image | [Goldens](#goldens) |
 | `qemu-audio.sh` | Sourced by the run targets and the rig | Picks a working audio backend rather than hard-coding one, because QEMU aborts at start-up on a backend its build lacks, and sets the mixer's rate, because QEMU's default is 44100 and the guest drives the codec at 48000 |
 | `qemu-hw/` | On the host, needs Docker and the NVIDIA container toolkit | The containerised QEMU with accelerated (virgl) graphics behind `make run-hw` and `make rundisk-hw` (`run.sh iso` and `run.sh disk`, built from its `Dockerfile`). Beside them, `probe.py` boots the ISO with blob resources and prints what the guest's kernel reports about the virtio GPU (its command line, the `virtio_gpu` and DRM messages, the blob and host-visible features), to tell a blob-capable QEMU from plain virgl. |
-| `rig-image.sh`, `devdeps-image.sh` | On the host | Build the rig image (`kdos-qemu-py`, from `Dockerfile.qemu`) and the development image (`kdos-devdeps`, from `Dockerfile.devdeps`) |
+| `rig-image.sh`, `devdeps-image.sh` | On the host, with the engine `KDOS_ENGINE` names | Build the rig image (`kdos-qemu-py`, from `Dockerfile.qemu`) and the development image (`kdos-devdeps`, from `Dockerfile.devdeps`) |
 
 `testing/notes/` holds the measurements the pack format rests on (`packs-w0.txt`: trailing bytes
 after an EROFS image, forced ownership, and the other assumptions). It is read, not run.
 
-`prepare_base.py`, `mini_build.py`, `test_runner.py` and `report_gen.py` build ports one at a time,
-each in a fresh container, outside `make build`. They answer whether a single recipe builds against
-a base system on its own, without the state an incremental build tree has accumulated; they do not
-replace the build. They need Docker, and `prepare_base.py` also runs `sudo`:
+`test_runner.py` and `report_gen.py` build ports one at a time, each in a fresh container,
+outside `make build`. They answer whether a single recipe builds against the KDOS SDK on its own,
+without the state an incremental build tree has accumulated; they do not replace the build:
 
-- `prepare_base.py` builds the `os-dev` build container, runs phases `00_cross` to `31_compilers`
-  into `build_test/` through `mini_build.py` inside it, reading each package phase's
-  `packages.txt` or `packages.d/`, packs the result as `testing/kdos_fs.tar.gz`, writes
-  `testing/Dockerfile.base` and builds the image `kdos-base-test` from it;
 - `test_runner.py` runs `kpkg install -f <port>` for each port under `ports/core`, found one shelf
-  down and named by its bare name (or the one named by `--package`), in a fresh `kdos-base-test`
-  container, recording results in `testing/test_results.json` and logs under `testing/logs/`;
+  down and named by its bare name (or the one named by `--package`), in a fresh container of the
+  KDOS SDK image (`KDOS_SDK`, else the one `ports/sdk.idx` pins, pulled when the engine lacks
+  it), with the engine `KDOS_ENGINE` names. `ports/core` and `src/` are mounted read-only where
+  `kpkg.conf`'s `PORT_REPO` looks, and kpkg's work, package and source directories are each a
+  fresh tmpfs. Dependencies resolve against the SDK's own package database. It records results
+  in `testing/test_results.json` and logs under `testing/logs/`, and refuses when neither names
+  an image;
 - `report_gen.py` summarises those results as `testing/report.html`.
 
 A KDE module is not test-built that way: its Frameworks, Plasma and Qt exist only in this tree, so
@@ -1573,7 +1659,7 @@ chroot test without those flags passes where the real build fails.
 
 `testing/depdrift.py` reads a built tree and names every package that links against, or whose
 `.pc` file requires, a package outside its declared `depends` closure. Run it from the repository
-root after a build, in a container with Python (`kdos-devdeps` or `os-dev`), and before trusting a
+root after a build, in a container with Python (`kdos-devdeps` or the builder image), and before trusting a
 phase built with `kdosbuild --port-jobs`:
 
 ```sh

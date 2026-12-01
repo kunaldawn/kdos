@@ -641,7 +641,9 @@ Read by `make build` and the build scripts on the build machine; see
 | Variable | Effect |
 |---|---|
 | `KDOS_ISO_SOURCES=1` | Copy `src/`, `script/`, `fs/`, `ports/` (every fetched source beside its recipe, without the source cache and the host helpers), the `Makefile` and the `Dockerfile` onto the boot medium as `/sources`, with a `SOURCES` stamp, and the binary host in `build/binhost/` as `/sources/binhost` when the same build sets `KDOS_MAKE_BINHOST=1`; a live session sees it at `/mnt/iso/sources` |
-| `KDOS_MAKE_BINHOST=1` | Keep every package the chroot phases build, and have `70_image` write a signed binary host of them to `build/binhost/`, the release's package repository |
+| `KDOS_MAKE_BINHOST=1` | Keep every package the chroot phases build, and have `70_image` write a signed binary host of them to `build/binhost/`, the release's package repository. `make build` refuses to run without it on a `release/*` branch or with a release tag on `HEAD` |
+| `KDOS_NO_BINHOST='<reason>'` | Lets that one `make build` run without `KDOS_MAKE_BINHOST=1`, printing the reason; a `make build` variable only |
+| `KDOS_SDK_IMAGE=1` | Have `70_image/115_sdk.sh` write the KDOS SDK container image, the closure of `ports/sdk` read from `build/fs`, to `build/sdk/kdos-sdk-<tag>.tar.xz` with its `.sha256`; `docker load` and `podman load` take it as `localhost/kdos-sdk:<tag>`. Default `0`, off |
 | `KDOS_IMAGE=` | What the ISO carries: `base`, the default, is the closure of `ports/base`, made in an overlay over `build/fs` that `70_image/017_stage.sh` trims; `full` is every package `build/fs` holds. Any other value stops `make build` |
 | `KDOS_ISO_COMP=` | The codec of `system.sfs`: `xz`, `xz-bcj` (xz with the x86 branch filter) or `zstd:<1-22>`; empty is `zstd:19`, the release setting. `zstd:3` is a faster, larger developer image. Any other value stops the image step |
 | `KDOS_ISO_BLOCK=` | The block size of `system.sfs`, `4K` to `1M` in powers of two; empty is `1M`. Any other value stops the image step |
@@ -664,8 +666,8 @@ Read by `make build` and the build scripts on the build machine; see
 | `KDOS_RES=WxH` | The virtual screen size for `make run` and its variants; default `1920x1080` |
 
 The build runs its later steps inside a chroot entered with a cleared environment, so a variable a
-chroot step reads must also be named in `script/chroot/exec.sh`. Exactly nineteen are forwarded:
-`KDOS_REPLAY`, `KDOS_JOBS`, `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`,
+chroot step reads must also be named in `script/chroot/exec.sh`. Exactly twenty are forwarded:
+`KDOS_REPLAY`, `KDOS_JOBS`, `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`,
 `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_IMAGE`, `KDOS_CCACHE`,
 `KDOS_PKG_STORE`, `KDOS_PKG_STORE_MAX`, `KPKG_STORE_SALT`, `KDOS_GIT_COMMIT`, `KDOS_GIT_DIRTY`,
 `KDOS_GIT_DATE`, `KDOS_GIT_TIME`, `KDOS_GIT_TAG` and `KDOS_MAKE_BINHOST`, which also
@@ -698,11 +700,14 @@ resolves a source and when the pre-push hook refuses a push are in
 | `KDOS_REPO` | `kunaldawn/kdos` | The repository whose release `<tag>` `ports/publish --freeze <tag>` attaches `sources.sha256` to, and `ports/publish --release <tag>` fills |
 | `KDOS_RELEASE_KEY` | `build/keys/kdos-release.key` | The secret key `ports/publish --release` signs `SHA256SUMS`, the recipe tree and the release index `kdos-update.idx` with, when `--key` is not given; the `.pub` beside it is uploaded as `kdos-release.pub` |
 | `KDOS_PUBLISH_DELAY` | `8` | Seconds between uploads |
-| `KDOS_PUBLISH_JOBS` | `16` | Archive `HEAD`s `ports/publish` runs at once to check presence |
+| `KDOS_PUBLISH_JOBS` | `16` | Archive `HEAD`s `ports/publish` runs at once to check presence, and asset deletes `--withdraw` runs at once |
+| `KDOS_RELEASE_PKGDB` | `build/fs/var/lib/kpkg/db` | The package database of the build whose binhost `ports/publish --release` gates against the tag's recipes |
+| `KDOS_RELEASE_CANDIDATE` | `<build>/rc` | The candidate lanes (`tree/`, `binhost/`, `image/`) `make release-check` runs `testing/updatecompat.sh` against; an absent one fails its `update` item |
 | `KDOS_LFS_STORE` | the clone's `lfs/objects` | Where `ports/publish --history` reads Git LFS (Large File Storage) objects that earlier commits' recipes name, to archive them under their hashes |
-| `KDOS_GITHUB_API`, `KDOS_GITHUB_UPLOADS` | `https://api.github.com`, `https://uploads.github.com` | Replace the API and upload endpoints, for testing against a local stand-in |
+| `KDOS_GITHUB_API`, `KDOS_GITHUB_UPLOADS`, `KDOS_GITHUB_WEB` | `https://api.github.com`, `https://uploads.github.com`, `https://github.com` | Replace the API, upload and web endpoints (`--publish` reads Latest from the web one), for testing against a local stand-in |
 | `KDOS_ALLOW_UNVERIFIED=1` | unset | Let `kpkg` build from a source file whose recipe has no `sha256`, and quiet `ports/fetch`'s warning about it. Without it such a file is refused. `ports/fetch`, and `kpkg install` or `kpkgbuild` run by hand, read it; a `make build` step in the chroot does not see it (see [Build](#build)) |
-| `KDOS_SKIP_PUBLISH_CHECK=1` | unset | Skip the pre-push hook's check that every source a pushed recipe names is archived. The layout, patch and book checks still run |
+| `KDOS_SKIP_PUBLISH_CHECK=1` | unset | Skip the pre-push hook's checks that every source a pushed recipe names is archived and that every new `ports/sdk.idx` line names an asset its release holds. The layout, patch and book checks still run |
+| `KDOS_SDK_BASE` | `https://github.com/kunaldawn/kdos/releases/download` | The download root the pre-push hook checks `ports/sdk.idx` lines against |
 | `KDOS_SKIP_LAYOUT_CHECK=1` | unset | Skip the pre-push hook's offline check of the ports layout: every recipe one listed shelf down, one name per port, no reserved or port-named shelf |
 | `KDOS_SKIP_PATCH_CHECK=1` | unset | Skip the pre-push hook's check that every new or changed patch has a `Subject:` line |
 | `KDOS_SKIP_BOOK_CHECK=1` | unset | Skip the pre-push hook's run of `testing/docscheck.sh` and `testing/kfscheck.py` over both books |

@@ -18,8 +18,9 @@
  *   - the repo builds offline — `make fetch` places every tarball and every
  *     vendor bundle in ports/ before the build, and the stick carries that
  *     fetched ports/, which is why there is nothing to download
- *   - KDOS can build KDOS — the shipped system carries gcc, binutils, make,
- *     meson, ninja, python3 and kpkg
+ *   - KDOS can build KDOS — the shipped system carries kpkg, python3 and
+ *     gcc's run-time libraries, and `kdos update install build-tools` adds
+ *     gcc, binutils, make, meson and ninja prebuilt from the binhost
  *   - packages are reproducible (P12), so a rebuild can be COMPARED to what it
  *     was built from rather than merely produced
  *   - `make build KDOS_ISO_SOURCES=1` puts ports/ with every fetched
@@ -257,8 +258,9 @@ int rebuild_main(int argc, char **argv)
 	static const char *const ISO_TOOLS[] = { "mksquashfs", "xorriso",
 						 "mkfs.fat", NULL };
 	if (!have_all(BUILD_TOOLS, &missing)) {
-		fprintf(stderr, "kdos: %s is missing — this image cannot "
-				"build\n", missing);
+		fprintf(stderr, "kdos: %s is missing — install the "
+				"toolchain first: `sudo kdos update install "
+				"build-tools`\n", missing);
 		return 1;
 	}
 	if (!have_all(ISO_TOOLS, &missing))

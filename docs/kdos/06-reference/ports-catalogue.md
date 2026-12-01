@@ -64,7 +64,8 @@ closure brings in 6 ports its list does not name. Of those, 4 are named by no li
 must move to a new upstream version together, and two programs read it:
 
 - `ports/update`, the upstream version checker, offers the version bumps of a group's ports as one
-  bump, all or none.
+  bump, all or none. It groups the KDE release sets (Plasma, the Frameworks, Gear) by their source
+  directory, as preflight does, whether or not a recipe carries the key.
 - `testing/preflight.sh` refuses a group whose members sit on different shelves, since one bump
   moves them all. `group = plasma` (and `gear`, which no recipe carries yet) is the exception:
   it joins Plasma modules filed by what they do (`spectacle` on `graphics`, `kinfocenter` on
@@ -82,12 +83,13 @@ Three kinds of recipe set it:
   32 Qt 6 ports carry `group = qt6`, the 11 Qt 5 modules `group = qt5`, and 60 Plasma modules
   `group = plasma`.
 
-A port with no key gets a derived group only when its first source is on GitHub, Codeberg, sr.ht
-or a GitLab host. That group is keyed on the forge organisation and the version, so sibling
-projects that release together are offered together. A port from any other host has no group and
-is reviewed on its own. [The group key](../03-architecture/packaging.md#the-group-key) lists every
-group, and [Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions)
-shows the checker at work.
+A port in no KDE release set and with no key gets a derived group only when its first source is on
+GitHub, Codeberg, sr.ht or a GitLab host. That group is keyed on the forge organisation and the
+version, so sibling projects that release together are offered together. A port from any other host
+has no group and is reviewed on its own.
+[The group key](../03-architecture/packaging.md#the-group-key) lists every group, and
+[Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions) shows the
+checker at work.
 
 **The tables.** The chapter goes:
 
@@ -112,7 +114,8 @@ Within each table, ports are in alphabetical order, and each row has four column
   script" would mark a port a `10_bootstrap` step builds and no list names, and "not built" a
   recipe no phase builds; no row carries either.
 
-`testing/bookcounts.py` checks every row's shelf, version and phase against the tree.
+`testing/bookcounts.py` checks every row's shelf, version and phase against the tree, and
+`testing/bookcounts.py --write` rewrites the version column from the recipes.
 
 ## The phases
 

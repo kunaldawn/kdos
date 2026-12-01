@@ -143,7 +143,8 @@ tools that operate on it rather than on one recipe:
 | `update` | The upstream version checker |
 | `hackage-vendor` | Writes Haskell vendor bundles |
 | `fwupd-snapshot` | Packs a signature-checked snapshot of the LVFS firmware metadata as the `fwupd-snapshot` port's source |
-| `Containerfile.fetch` | The container that generates vendor bundles |
+| `Containerfile.fetch` | The Debian container that generates vendor bundles when the KDOS SDK's toolchains are not the tree's |
+| `sdk.idx` | The pin of the KDOS SDK image `make build` and `make fetch` run in: `<sha256> <size> <release> <asset> <ref>` |
 
 Each of these tools names a port by its bare name and finds it on any shelf.
 
@@ -302,10 +303,11 @@ every member has the same newer version available upstream. Anything short of th
 as a group: each member that has a newer version is then reviewed on its own, like a port with no
 group, and keeping a set of ports that must move in step together is left to the reviewer.
 
-Most ports need no key. Without one, the checker derives a group from the first `source =` URL: two
-ports whose sources come from the same organisation on GitHub, Codeberg, sr.ht or a GitLab
-instance, at the same version, fall into one group. The key overrides that derivation. In
-`ports/core`, 149 recipes carry it, naming 22 groups between them.
+Most ports need no key. A port in a KDE release set (below) is grouped by its set, by the rule
+preflight applies, ahead of any key. Otherwise, without a key, the checker derives a group from the
+first `source =` URL: two ports whose sources come from the same organisation on GitHub, Codeberg,
+sr.ht or a GitLab instance, at the same version, fall into one group. The key overrides that
+derivation. In `ports/core`, 149 recipes carry it, naming 22 groups between them.
 
 - **Eighteen are pairs** taken from one upstream release: `glib` and `glib-introspection` carry
   `group = glib`, `python3` and `python3-tkinter` carry `group = python3`, `mesa` and
@@ -458,6 +460,13 @@ nor `glslang`, whose library `libplacebo` links.
 | `--check` | Refuses a name in any of the three files that is not a port, a phase or area that does not exist, and a group id that is a port's name; preflight runs it as "the installation medium's base names ports that exist" |
 | `--verify` | Fails a kept package whose [run-time needs](#run-time-needs) only a package outside the base provides; `087_gates.sh` runs it on the stage |
 
+`--seeds FILE` makes every mode read another seed file in `ports/base`'s syntax in place of
+`ports/base`; `--why` then says "not in FILE". `ports/sdk` is one: the seeds of the KDOS SDK container
+image, the build's own tools and the toolchains `ports/fetch` vendors with, whose closure
+`70_image/115_sdk.sh` writes out of `build/fs` (see
+[The SDK image](../05-developer/build-system.md#the-sdk-image)). Preflight runs
+`--seeds ports/sdk --check` as well.
+
 `depends =` names a port's build and run-time needs alike (see
 [What a port holds](#what-a-port-holds)), so without `ports/buildonly` the closure would follow
 every recipe into the compiler it was built with. **A port listed there must be nothing a program
@@ -548,7 +557,8 @@ at the first copy that verifies, looking in this order:
 A **vendor bundle** is a port's language dependencies (Go modules, Rust crates, Python or Haskell
 packages) packed as `<name>-vendor-<version>.tar.xz`; 173 ports carry one. It has a `sha256 =`
 line but no `source =` URL, so when no copy exists anywhere it is generated rather than downloaded,
-inside the `kdos-fetch` container that `ports/Containerfile.fetch` describes. Four of them,
+inside a container whose toolchains are the tree's: the KDOS SDK when its labels say so, else the
+`kdos-fetch` container that `ports/Containerfile.fetch` describes. Four of them,
 pdfium's, LibreOffice's, LibrePCB's and Surfer's, `ports/fetch` cannot generate: they are made by
 hand, and when no copy exists the fetch fails. [Vendoring](../05-developer/writing-ports.md#vendoring)
 covers both kinds, the hand-made ones under
@@ -680,6 +690,7 @@ The front end's commands:
 | `facets --list [--root <path>] <pkg>` | Print what a package was installed without, or `<pkg>: every facet installed` |
 | `needs [--resolve \| --scan] [--root <path>] <pkg>` | Print what a package needs at run time as its install recorded it; `--resolve` names the installed package providing each edge and exits 1 when nothing provides one, `--scan` measures it from the installed files without writing; see [Run-time needs](#run-time-needs) |
 | `meta <pkg or portdir>` | Print the recipe's metadata as shell assignments, which `ports/fetch` reads |
+| `recipe-hash <pkg or portdir>…` | Print `<hash> <argument>` for each, the recipe hash a binhost stanza carries as `E:`; exits 1 when any is not a recipe. `ports/publish --release` hashes the tag's tree with it; see [Publishing a release](#publishing-a-release) |
 | `fetch [--size] <pkg>…` | Download each source the port directory and `SOURCE_DIR` lack, or with `--size` print the size each would download; see [Fetching sources on a machine](#fetching-sources-on-a-machine) |
 | `verify <pkg>` | Build the current recipe and a candidate written beside it as `kpkgbuild.new` (with an optional `build.sh.new`), then compare the two packages; exits 0 when their payloads match, 1 when they differ, a build fails or there is no `kpkgbuild.new` |
 | `verify --repro <pkg>` | Build the same recipe twice; exits 0 only when the two packages are byte-identical. Either form leaves the two packages at `/tmp/kpkg-verify-0.tar.xz` and `/tmp/kpkg-verify-1.tar.xz` |
@@ -1718,6 +1729,28 @@ a port the tree has no recipe for, gets an empty `E:`; the step moves each such 
 and the release index name the same files and a client is only ever handed the current recipe's
 build. A delta (a stanza with `O:`) stays.
 
+**The binhost holds every port of the tree, as the build installed it.** After the second index
+the step runs `ports/binhostcheck` over the directory, the build tree's database and the same
+repositories, and stops the build with `FATAL: /kdos/build/binhost is not this tree's build` on
+either of two findings, each a `FAIL` line naming the ports:
+
+- *missing*: a port of the tree, other than those `ports/unbuilt` lists, with no current stanza
+  (one with an `E:` and no `O:`). The build never kept a package of its recipe, because the port
+  was installed without `KDOS_MAKE_BINHOST=1`, and a machine holding the port would find nothing
+  to update it to.
+- *stale*: a current stanza whose package is not installed, is installed as another version or
+  release, from other bytes (the database's `.pkgsha/<name>` is not the stanza's `C:`), or from
+  another recipe (`.recipe/<name>` is not its `E:`), or with either record absent; or a port with
+  two current stanzas. Nothing then proves the file is the build of the recipe its `E:` names. A
+  rebuild without the flag replaces the installed package and leaves the directory's older file
+  of the same name, which `kpkg index` stamps with the current recipe's hash; a machine would then
+  take an old build as current.
+
+Either is cured by rebuilding the named ports with the flag set, or, for a package the tree does
+not install, by moving its file and `.sig` out of `build/binhost`. A binhost that is to hold only
+this tree's builds starts from an empty `build/binhost` and a build that installs every port with
+the flag.
+
 **Each package's `N:` line names the build-only ports it needs at run time.** The step runs
 `kpkg index --buildonly /ports/buildonly` over the build tree's database: for a file of the
 version and release installed there, `kpkg index` reads the package's
@@ -1953,13 +1986,15 @@ updates beside them, published the way the source archive is:
 
 | Release | Holds |
 |---|---|
-| `<tag>` | The ISO, `sources.sha256`, `kdos-ports.tar.xz` and its signature, `SHA256SUMS` and its signature, `kdos-release.pub`, and `kdos-update.idx` with `kdos-update.idx.sig` |
+| `<tag>` | The ISO, `sources.sha256`, `kdos-ports.tar.xz` and its signature, `SHA256SUMS` and its signature, `kdos-release.pub`, `kdos-update.idx` with `kdos-update.idx.sig`, and with `--sdk` the SDK image `kdos-sdk-<tag>.tar.xz` |
 | `binhost-<tag>-01`, `-02`, … | The binhost (`--binhost`, default `build/binhost`): every file its release index names, sorted by path and split into releases of at most 1,000 assets, GitHub's limit |
 | `image-<tag>` | The slot image (`--image`, default `build/release/<tag>/image`), which `script/release-image.sh` makes for version `<tag>` |
 
 Each lane is taken from its directory's own `kdos-update.idx`, and every file is hashed against it
-before anything is sent; a directory without one publishes no lane. The update releases are public
-pre-releases, never Latest, so their assets download without a token while the system release is
+before anything is sent. A directory without one is a missing lane, and a release missing either
+lane is refused before anything is uploaded unless `--no-binhost` or `--no-image` says it carries
+none. The update releases are created as public pre-releases, never Latest (the run prints
+`created prerelease <name>`), so their assets download without a token while the system release is
 still a draft. Every upload is append-only and resumable, as for sources; a lane directory that
 changed between two runs for one tag shards differently, and a run that would then leave a release
 holding more than 1,000 assets stops before uploading to it. The release's own
@@ -1972,6 +2007,45 @@ beside them, which `kdos update` reads to cut a prebuilt plan and to install the
 build needs; its `TREE` carries `version <tag>`, which is how a machine holding the tree finds the
 release's index again. `--dry-run` prints every release, its
 asset count and size, and the index, hashing every file and touching no network.
+
+**The binhost must be the tag's.** A machine takes a prebuilt package only when its stanza's `E:`
+equals the recipe hash of the port in its tree, and an image-lane update refuses a port whose
+package the binhost cannot give; so a binhost built from another state of the tree, or holding a
+package other than the one the image was built with, ships a release whose machines build from
+source or run binaries that never booted together. `--release` therefore runs
+`ports/releaselib.sh`'s `rel_binhost_gate` over the binhost before anything is uploaded, with the
+recipe hash of every port at the tag (`kpkg recipe-hash` over a `git archive` of the tag's
+`ports/core` and `src`, so an edit in the checkout cannot pass; the ports `ports/unbuilt` names are
+left out) and the package database of the build that made it, `build/fs/var/lib/kpkg/db` unless
+`KDOS_RELEASE_PKGDB` names another. It refuses:
+
+| Rule | Refused |
+|---|---|
+| Stale | A package the build installed whose version and release the binhost holds as other bytes than the build's `.pkgsha/<name>` records, or for which the build recorded no hash |
+| Incomplete | A port with no package stanza (a delta's does not count) whose `E:` is its recipe hash, and an installed package the binhost has no file of |
+
+Each problem is one line under a `FAILED` line naming the binhost, the first forty printed. The
+same test is the `binhost` item of `make release-check`; see
+[Cutting a release](../05-developer/developing.md#cutting-a-release).
+
+**The SDK goes beside the ISO.** With `--sdk <path>`, the image `70_image/115_sdk.sh` writes as
+`build/sdk/kdos-sdk-<tag>.tar.xz` is uploaded as `kdos-sdk-<tag>.tar.xz` and named in `SHA256SUMS`,
+so `SHA256SUMS.sig` vouches for it as for the ISO. It must be the tag's: the image config its
+`manifest.json` names must carry `org.opencontainers.image.version=<tag>` and
+`org.opencontainers.image.revision=<the tag's commit>`, the label at least seven hex digits and
+either it or the commit the other's prefix, and it must be smaller than one asset. The notes gain a section naming it and
+the command that loads it, `xz -dc kdos-sdk-<tag>.tar.xz | docker load` (`podman load` the same).
+A `ports/sdk.idx` line pinning it is held by the pre-push hook to an asset its release holds; see
+[Writing ports](../05-developer/writing-ports.md#the-pre-push-hook).
+
+**Publishing is checked, not assumed.** `--publish` makes the release public and Latest, then reads
+Latest as a visitor does, from the `Location` that an anonymous `HEAD` of
+`github.com/kunaldawn/kdos/releases/latest` answers, which spends none of the anonymous API's
+per-address quota. It then lists every release of the repository with the token, page by page, and
+refuses a draft still named `untagged-<hex>` (a release GitHub detached from its tag, which a rerun
+cannot find and which would publish with no tag) and a second release titled `KDOS <tag>`. A
+release that must go is removed with `ports/publish --withdraw <tag>`; see
+[Withdrawing a release](../05-developer/developing.md#withdrawing-a-release).
 
 **A release image must name its release.** Before it hashes or uploads anything, `--release`
 reads the ISO's `/ports/TREE` and `/ports/RELEASE` out of its `system.sfs` (with `xorriso` and
@@ -2100,9 +2174,9 @@ An image is newer when its release time is later than the running root's (`TREE_
 either side the versions decide, so a signed manifest of an older release is never offered.
 
 The `VERSION` a filled slot's `/etc/kdos-release` records has one form, the image build's and
-`kdos update`'s alike: a release gives its number without its tag's `v` (`0.2`), anything else
+`kdos update`'s alike: a release gives its number without its tag's `v` (`0.3`), anything else
 `os-release`'s `VERSION_ID`, `+` and the commit as the tree's `TREE` file records it, twelve
-characters (`0.2+4dc1f7f826a3`: the image build's short hash, with `-dirty` from an image built from
+characters (`0.3+4dc1f7f826a3`: the image build's short hash, with `-dirty` from an image built from
 a tree git had not recorded). The tree's `version` line keeps its tag (`v0.2`), the
 name the binhost index is found by.
 

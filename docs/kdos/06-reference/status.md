@@ -17,8 +17,9 @@ The companion chapter [Known gaps](known-gaps.md) lists what does not exist at a
 
 ## Release line
 
-KDOS is at **v0.2**, the version the [repository README](../../../README.md) also names. The system reads its
-version from `fs/etc/os-release` (`VERSION="0.2"`), and a release build and
+The latest release of KDOS is **v0.2**. This tree builds the next one, 0.3, the Christmas edition:
+the system reads its version from `fs/etc/os-release` (`VERSION="0.3"`), so a build of it calls
+itself `0.3+<commit>` until the `v0.3` tag is on its commit, and a release build and
 `ports/publish --release` both refuse a tag that is not that file's `VERSION_ID` with a `v` before
 it.
 
@@ -36,9 +37,10 @@ The `v0.2` release on GitHub (`kunaldawn/kdos`, marked **Latest**) carries:
 
 The ISO holds the [base](../03-architecture/packaging.md#the-base-image), the closure of
 `ports/base`. Beside the release, the `binhost-v0.2-<NN>` pre-releases carry every package the
-release built, and `image-v0.2` its signed slot image (a whole system image for an A/B update); a
-machine finds both through the release's signed index. The numbered `sources-<N>` pre-releases are
-the source archive described under [Host and packaging](#host-and-packaging) and carry no image.
+release built, and a machine finds them through the release's signed index. v0.2 publishes no slot
+image (a whole system image for an A/B update): its index names no `image/` file, so it offers no
+image update and leaves a later release no image to make a delta from. The numbered `sources-<N>` pre-releases are the source
+archive described under [Host and packaging](#host-and-packaging) and carry no image.
 `v0.1` carries the v0.1 image.
 
 Downloading and installing the release is in
@@ -116,7 +118,7 @@ orchestrator and the source archive. See [Packaging](../03-architecture/packagin
 | Upstream sources | In progress | `ports/sources.idx` names 3,069 files archived in the `sources-<N>` releases: every recipe-hashed source git does not carry in a port directory, and files whose hash no recipe names. Preflight checks the scripts and the index; no harness publishes to or fetches from the archive |
 | The pack format | Stable | Malformed footers, both footer formats, signature states and a flipped payload byte are each asserted by the library self-test |
 | The binary host | In progress | Signing, the index and deltas are asserted against a synthetic port, and `kdos update` installing only what a signed index covers is asserted against a fixture binhost. `make build KDOS_MAKE_BINHOST=1` writes a signed one to `build/binhost/` with its release index, and `ports/publish --release` publishes it sharded across releases of at most 1,000 assets, the v0.2 binhost among them. The self-test asserts `kdos update install` against a fixture binhost: a port prebuilt, a port planned as a build here, a group by its members, an install into another root (prebuilt only), the installer's pending record, and a package whose origin is `source` counted as a build rather than looked for in the index. No machine has installed a port from the published binhost under a harness |
-| Updates | In progress | The self-test signs a slot image, rebuilds it from a seed root and its delta, refuses a tampered one, carries a machine's configuration into an armed slot, writes a newer image into the inactive slot, and arms only a slot an acquire filled. The release index is asserted to split 2,001 files 1,000, 1,000 and 1 in path order, to find a slot image through its sharded, signed form, and to be refused unsigned, signed by an untrusted key, edited, for another release, with no `releases` root, or naming a file of other bytes; a binhost index or manifest it does not name is never offered. `kdos-sysupdated` is driven over fixture slots the way Discover calls it, its API diffed against Discover's own. `kpkg fetch`'s archive-then-upstream order and its refusal of a copy with the wrong hash are asserted. The self-test also asserts that a slot image carries the base alone, and that a port installed on purpose which the release's binhost does not hold refuses the image lane before the slot is written unless it was built here. v0.2 is the first release to publish a binhost and a slot image, so there is no later release for an installed machine to update to, and no update has been applied on one. See [Known gaps](known-gaps.md#the-update-path-has-not-been-run-against-a-published-tree) |
+| Updates | In progress | The self-test signs a slot image, rebuilds it from a seed root and its delta, refuses a tampered one, carries a machine's configuration into an armed slot, writes a newer image into the inactive slot, and arms only a slot an acquire filled. The release index is asserted to split 2,001 files 1,000, 1,000 and 1 in path order, to find a slot image through its sharded, signed form, and to be refused unsigned, signed by an untrusted key, edited, for another release, with no `releases` root, or naming a file of other bytes; a binhost index or manifest it does not name is never offered. `kdos-sysupdated` is driven over fixture slots the way Discover calls it, its API diffed against Discover's own. `kpkg fetch`'s archive-then-upstream order and its refusal of a copy with the wrong hash are asserted. The self-test also asserts that a slot image carries the base alone, and that a port installed on purpose which the release's binhost does not hold refuses the image lane before the slot is written unless it was built here. v0.2 publishes a binhost and no slot image, and there is no later release for an installed machine to update to, so no update from a published release has been applied on one; the image lane has run on an installed virtual machine from a signed local image only. See [Known gaps](known-gaps.md#the-update-path-has-not-been-run-against-a-published-tree) |
 | The application catalogue | Stable | 69 applications and 2 datasets over 7 runtimes and 2 base packs, offered in 7 groups (17 `group` lines). Preflight checks the catalogue's rows against the tree. Applications are built on demand on the machine; the image carries the catalogue and no applications |
 
 What each of the shortened rows above rests on:
@@ -163,7 +165,10 @@ What each of the shortened rows above rests on:
 - **The binary host.** Signing, the index, the build-configuration match and package deltas are
   asserted against a synthetic port. The refusals asserted are an empty keyring, an edited index, a
   package whose hash moved, a tampered package and a signature from an untrusted key; a different
-  build configuration is asserted to be "no match" rather than a refusal. A delta is asserted to be
+  build configuration is asserted to be "no match" rather than a refusal. The release's binhost
+  gate is asserted to pass the binhost of the build that installed it and to refuse a file of other
+  bytes, an install with no recorded hash, a port of another recipe, a port missing and an install
+  the binhost lacks. A delta is asserted to be
   smaller than its package, to reconstruct it byte for byte, and to leave nothing behind when
   tampered with. See [Packaging](../03-architecture/packaging.md#the-binary-host).
 
@@ -219,7 +224,7 @@ See [The daemons](../04-programs/daemons.md).
 | kdos-sysupdated | In progress | See *Discover and system updates* above |
 | kdos-energyd | In progress | Asserted against four recorded power and process trees: nested RAPL domains (the processor's energy counters, where one counter can include another) are not double-counted, a wrapped counter is handled, a boxed application's processes roll up to it, and exited processes are accounted separately. Its report reaches `kdos-energy` and System Monitor's KDOS sensors, and the readings are relative by design |
 | kdos-mdnsd | In progress | Not a root daemon: it answers `.local` names for NetworkManager's dnsmasq, as `nobody`. The self-test (`testing/fixtures/mdnsd/drive.py`) runs its parser, answer builder and event loop against crafted packets (good ones and broken ones a resolver must refuse) and a fake avahi-daemon that answers, holds or hangs up, and also under the sanitizers when `CC` asks for them. It has not answered a lookup on a booted image under a harness; see [kdos-mdnsd](../04-programs/daemons.md#kdos-mdnsd) |
-| kdos-oomd | Beta | Victim selection is asserted against three recorded trees, one arranged so that only the memory budget can produce the right answer, and one of them replayed with a `meminfo` at 80% available, where no process is chosen. It has fired on a real machine: `testing/oomd-fire.sh` on a 4 GB guest took `full` memory pressure (the kernel's PSI measure of time during which every task stalled) to 158 ms against a 150 ms trigger, and the socket went from `kills 0` to `kills 1, last: python3 (pid 1615, 3644 MB)`. No run has had to choose between several large processes, and the Plasma processes it protects have not been in a run |
+| kdos-oomd | Beta | Victim selection is asserted against three recorded trees, one arranged so that only the memory budget can produce the right answer, and one of them replayed with a `meminfo` at 80% available, where no process is chosen. It has fired on a booted image, in a virtual machine and on no physical hardware: `testing/oomd-fire.sh` on a 4 GB guest took `full` memory pressure (the kernel's PSI measure of time during which every task stalled) to 158 ms against a 150 ms trigger, and the socket went from `kills 0` to `kills 1, last: python3 (pid 1615, 3644 MB)`. No run has had to choose between several large processes, and the Plasma processes it protects have not been in a run |
 
 ## Libraries, tooling and documentation
 

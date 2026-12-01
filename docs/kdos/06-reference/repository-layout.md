@@ -71,15 +71,21 @@ kdos/
 │   │   └── <name>-<ver>.tar.* the upstream archive or vendor bundle — fetched, not tracked
 │   ├── shelves                the closed list of shelves, one `<id> <volume> <description>` per line
 │   ├── unbuilt                the recipes no phase builds on purpose, one name per line
+│   ├── removed-v0.3           the ports 0.3 drops from 0.2's tree, one `<name> <reason>` per line
+│   ├── holds-v0.3             the ports 0.3 keeps below their newest release, one
+│   │                          `<name> <version> <reason>` per line
 │   ├── base                   the seeds of what the installation medium carries
 │   ├── buildonly              ports the medium's closure does not follow a dependency into
 │   ├── buildheaders           the ports of buildonly whose headers other packages' headers
 │   │                          include; a build here installs them prebuilt
 │   ├── groups                 the native application groups `kdos update install` and the
 │   │                          installer offer; staged into the image as /ports/groups
+│   ├── sdk                    the seeds of the KDOS SDK container image, in base's syntax
 │   ├── RELEASE                the release notes of the version being built, at most 16 KiB;
 │   │                          staged as /ports/RELEASE for `kdos update notes` and What's New
-│   ├── Containerfile.fetch    the image that generates vendor bundles, pinning this tree's toolchains
+│   ├── Containerfile.fetch    the Debian image that generates vendor bundles at this tree's
+│   │                          toolchain versions, when the KDOS SDK's are not those
+│   ├── sdk.idx                the pin of the KDOS SDK image the build and the fetch run in
 │   ├── hackage-vendor         the Hackage downloader behind `vendoring = haskell`
 │   ├── fwupd-snapshot         packs a signature-checked snapshot of the LVFS firmware
 │   │                          metadata as the `fwupd-snapshot` port's source
@@ -90,6 +96,8 @@ kdos/
 │   │                          shared by fetch, publish, the hook and preflight
 │   ├── releaselib.sh          the release index's writer and shard rule, shared by publish,
 │   │                          70_image/010_binhost.sh and the selftest
+│   ├── binhostcheck           refuses a binhost that lacks a port of the tree or holds other
+│   │                          bytes than the build installed; run by 70_image/010_binhost.sh
 │   ├── fetch                  download and verify sources; generate vendor bundles (`make fetch`)
 │   ├── publish                upload sources to the archive; freeze and publish a KDOS release
 │   │                          with its binhost, slot image and release index
@@ -185,19 +193,26 @@ kdos/
 │   ├── bin/                 ninja and meson wrappers chroot.env puts first on PATH; never
 │   │                        installed
 │   ├── lib/port.sh          the recipe reader the two host phases source
+│   ├── lib/engine.sh        which container engine runs KDOS's containers, and how: rootless,
+│   │                        CPU flags, running as the caller, /dev/kvm
+│   ├── lib/sdk.sh           the pinned KDOS SDK image: read the pin, pull, load, the builder
 │   ├── lib/imageset.py      the base image's closure over ports/base, which 017_stage.sh
 │   │                        trims the image stage to and preflight checks; --why and
-│   │                        the image ledger 088_ledger.sh writes
+│   │                        the image ledger 088_ledger.sh writes; --seeds ports/sdk is
+│   │                        the SDK image's
+│   ├── lib/ociimage.py      the SDK container image, written byte for byte the same with
+│   │                        no engine by 115_sdk.sh
 │   ├── chroot/              exec.sh runs a step in the chroot; enter.sh opens a shell there
 │   ├── book/                the renderer of KDOS from Scratch (`make book`); kdos-kfs links it
 │   ├── site/mksite.py       writes README.md and kdos.dev's homepage from site/ (`make site`)
 │   ├── kdosbuild.sh         compiles and runs the orchestrator
 │   ├── release-image.sh     a release's signed whole-slot image and its deltas
+│   ├── release-check.sh     whether the tree and build/ are a release, item by item
 │   ├── migrate-phase-names.sh  renames the snapshots, logs and marks of a build/ tree
 │   │                        made under other phase directory names to the current ones
 │   └── hooks/pre-push       refuses a push that breaks the ports layout, adds a patch with
-│                            no Subject:, fails the book or README checks or names an
-│                            unarchived source (opt-in)
+│                            no Subject:, fails the book or README checks, or names an
+│                            unarchived source or an SDK no release holds (opt-in)
 │
 ├── testing/
 │   ├── preflight.sh          compiles kpkg, then checks the tree's wiring (packages resolve,
@@ -214,6 +229,10 @@ kdos/
 │   ├── booknav.py            the chapter footers of both books, and KDOS from Scratch's contents
 │   ├── kfscheck.py           KDOS from Scratch against the tree: notes, patch headers, kernel table, stamp
 │   ├── phaseclosure.py       every package phase installs exactly the ports its list names
+│   ├── passplan.sh           the make commands that carry the changes since a commit onto a
+│   │                         tree built from it
+│   ├── rclanes.sh            a built tree's tree, binhost and slot image, as a release candidate
+│   ├── updatecompat.sh       the published v0.2 update client against a release candidate
 │   ├── recipemeta.py         every recipe's description, homepage and licence, and its catalogue row
 │   ├── optdeps.py            features a recipe switches off although a port provides them
 │   ├── visible-entries.allow the visible desktop entries preflight accepts though they read
@@ -245,14 +264,12 @@ kdos/
 │   ├── install-to-disk.sh    run the installer into a disk image
 │   ├── packlane.sh           exercise the pack lane (installing a signed pack into a box)
 │   │                         on a booted machine
-│   ├── appsweep.sh, appbox-smoke.sh, appreport.sh   launch catalogue applications and report
+│   ├── appsweep.sh, appreport.sh   launch catalogue applications and report
 │   ├── catsizes.py           what each catalogue application row adds, from apt's sizes
 │   ├── oomd-fire.sh          make the memory-pressure killer fire in a guest
 │   ├── usability.sh, usability.md   drive the desktop the way a person does, and its checklist
-│   ├── prepare_base.py, test_runner.py, mini_build.py, report_gen.py, Dockerfile.base
-│   │                         build a minimal root filesystem image in build_test/ and
-│   │                         build individual ports against it, in the kdos-base-test
-│   │                         image that Dockerfile.base describes
+│   ├── test_runner.py, report_gen.py   build individual ports, each in a fresh container
+│   │                         of the KDOS SDK, and summarise the results
 │   └── notes/                recorded measurements
 │
 └── build/                 generated — ignored in its entirety
@@ -345,7 +362,8 @@ only ports filed on its own shelf or in its own `src/` area.
 
 `src/` holds six areas, and a port in any of them sits at exactly `src/<area>/<name>/`: its
 `build.sh` reaches the libraries as `$PORT_SRC/../../libs`, which resolves at no other depth, and
-`kdos-installer` compiles `../kdos-appbox/catalogue.c` from its sibling. A new program goes in the
+`kdos-installer` links `../kinstall-core` and its sibling's `../../kdos-appbox/catalogue.c` into
+its own directory, so that its recipe hash covers them. A new program goes in the
 first area that fits:
 
 1. A library goes to `src/libs/`.
@@ -377,7 +395,7 @@ before the package manager exists:
   `script/phases/10_bootstrap/130_kinstall.sh` compiles `kinstall` from the same directory first,
   taking every `.c` file by glob, for the trees before that phase. The package adopts the file the
   step installed. Both builds also compile `src/system/kinstall-core`, the backend, which has no
-  recipe of its own.
+  recipe of its own, through the port's link `kinstall-core`.
 
 ## The script directory
 
@@ -427,7 +445,15 @@ from `ports/base` and `ports/buildonly` and checks those files and `ports/groups
 package of a root with its bytes and that path, which `70_image/088_ledger.sh` writes to
 `build/image-ledger`; `--verify` fails a kept package whose recorded
 [run-time needs](../03-architecture/packaging.md#run-time-needs) only a package outside the base
-provides, which `70_image/087_gates.sh` runs on the stage.
+provides, which `70_image/087_gates.sh` runs on the stage. `--seeds FILE` reads another seed file
+in place of `ports/base`; `70_image/115_sdk.sh` takes the closure of `ports/sdk` that way and
+hands its files to `script/lib/ociimage.py`, which writes them as the
+[SDK image](../05-developer/build-system.md#the-sdk-image), a docker archive that is also an OCI
+layout, the same bytes from the same tree.
+`script/lib/engine.sh` names the container engine every container of the tree is started with,
+and `script/lib/sdk.sh` reads `ports/sdk.idx`, pulls and loads the KDOS SDK image and names the
+builder image; see
+[Container engines and the builder image](../05-developer/developing.md#container-engines-and-the-builder-image).
 `script/chroot/exec.sh` enters the chroot for a step or a package phase, roots the `70_image`
 steps from `017_stage.sh` on in the image stage under `KDOS_IMAGE=base`, and
 `script/chroot/enter.sh` opens an interactive shell in it. How a phase runs is in
@@ -457,8 +483,9 @@ detail is in [The C libraries](../05-developer/c-libraries.md#the-set).
 
 ## How the build sees the tree
 
-`make build` does not run the build in the checkout directly. It builds the `os-dev` image from the
-`Dockerfile` (Alpine, with a host compiler and the usual build tools) and runs it with no network,
+`make build` does not run the build in the checkout directly. It runs the builder image, the KDOS
+SDK that `ports/sdk.idx` pins or, with `KDOS_BUILDER=alpine` or no pin, `os-dev` built from the
+`Dockerfile` (Alpine, with a host compiler and the usual build tools), with no network,
 mounting only the directories the build reads:
 
 | Checkout path | In the build container | Mode |
@@ -544,7 +571,8 @@ repairs passes. The layout check holds the five rules in
 `.patch` or `.diff` under `ports/` or `src/` for a `Subject:` line. The book checks,
 `testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check` (that
 `README.md` is what `site/` makes), read the working copy rather than the pushed commit, so push
-from a checkout of what is being pushed. The archive check comes last, and refuses the push when
+from a checkout of what is being pushed. The SDK pin and archive checks come last: a new
+`ports/sdk.idx` line must name an asset its release holds, and the archive check refuses the push when
 the archive cannot be reached, when it answers anything but 200 or 404, or when
 `KDOS_SOURCES_BASE` is empty or a local directory, because the hook cannot then rule out that a
 source is missing. Each refusal names the variable that skips its check: `KDOS_SKIP_LAYOUT_CHECK=1`,
@@ -564,7 +592,6 @@ included, stops running in that clone. Each check's exact rules are in
 | Path | Ignored by git | Notes |
 |---|---|---|
 | `build/` | entirely | The root filesystem, logs, snapshots, the compiler cache `build/ccache`, the package store `build/pkgstore` (`<key[0:2]>/<key>/`, one package and its `META` each, written only with `KDOS_PKG_STORE` on), the ISO, signing keys, frozen source lists, and `build/podman/`, the pack bake's podman container store. After a build `script/kdosbuild.sh` hands everything back to your user except `build/fs/`, whose ownership is the shipped system's, the image stage's `build/image-upper/`, `build/image-work/` and `build/image-root/`, which hold the same files, and `build/podman/`, which podman requires to stay root's; reading either from the host needs a container or `sudo`. See [Where the build puts things](../05-developer/developing.md#where-the-build-puts-things) |
-| `build_test/` | entirely | Where `testing/prepare_base.py` builds the minimal root filesystem that `testing/test_runner.py` builds ports against |
 | `ports/core/*/*/*.tar`, `*.tar.*`, `*.tgz`, `*.tbz2`, `*.txz`, `*.zip`, `*.7z`, `*.part`, and a few more suffixes | yes | Upstream archives, vendor bundles and partial downloads, put there by `make fetch`, matched in a port directory one shelf down. A pattern for one port's odd suffix names its shelf, and must be edited when the port changes shelf. A patch or configuration file a recipe hashes is tracked and unaffected, and the archive fixtures under `testing/fixtures/` stay tracked |
 | `ports/.srccache/` | yes | The source cache, `sha256-XX/<hash>`. Plain data: it survives `make clean` and `make cleanbuild` |
 | `ports/.kpkgbin/`, `.portup`, `.portup-tools/` | yes | Compiled host helpers. `.kpkgbin/kpkg` is the recipe reader `ports/fetch` and `ports/publish` use, built by `ports/srclib.sh`; `.portup` is the version checker and `.portup-tools/` its own recipe reader. `.gitignore` also lists `ports/.kpkg-meta`, which nothing in the tree builds |
@@ -576,7 +603,7 @@ included, stops running in that clone. Each check's exact rules are in
 | `build-mobile/` | entirely | Reserved for a mobile build root; nothing in the tree writes it |
 
 The compiled helpers `ports/.kpkgbin/`, `ports/.portup` and `ports/.portup-tools/` are specific to
-the C library they were built against: musl in the build container, usually glibc on a developer's
+the C library they were built against: musl in the builder image, usually glibc on a developer's
 machine. A helper built against one cannot run under the other, and the error does not say why, so
 they are deleted when switching between the two. A container run as root leaves them owned by root;
 delete them from inside a container rather than with `sudo`.
@@ -587,8 +614,8 @@ delete them from inside a container rather than with `sudo`.
 |---|---|
 | `README.md` | The front door: what KDOS is, how to get, install and use it, and where the books are. It is written by `script/site/mksite.py` from `site/home.md` and the site pages whose front matter gives a `readme:` position, the same source as kdos.dev's pages, so it is edited there; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
-| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`) and the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
-| `Dockerfile` | The build container, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need |
+| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
+| `Dockerfile` | The Alpine builder image, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need, which `make build` runs in with `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins no KDOS SDK |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |
 | `.gitattributes` | Declares that no path goes through a filter |

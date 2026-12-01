@@ -23,7 +23,7 @@
 #                       its default answers: no autologin). Never written: a
 #                       flow boots a qcow2 overlay of it, removed afterwards
 #   KDOS_FLOW_SESSION_VT  the VT the autologin session runs on (1)
-#   KDOS_FLOW_DEV       extra docker arguments, e.g. a /dev/dri for --gl
+#   KDOS_FLOW_DEV       extra engine arguments, e.g. a /dev/dri for --gl
 #
 # A flow that sets FLOW_LIT before flow_run has those shots read for a lit
 # screen (flow_lit) once every probe has passed.
@@ -32,6 +32,10 @@
 # ---------------------------------
 
 cd "$(dirname "$0")/../.." || exit 1
+
+# The container engine, and the arguments that hand its container /dev/kvm.
+FLOW_ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
+FLOW_KVM=$(KDOS_ENGINE=$FLOW_ENGINE script/lib/engine.sh kvm) || exit 1
 
 # The four the flow that sources this reads.
 # shellcheck disable=SC2034
@@ -66,7 +70,7 @@ flow_disk() {
 	}
 	OVERLAY=build/shots/flows/$FLOW/disk.qcow2
 	rm -f "$OVERLAY"
-	docker run --rm -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
+	"$FLOW_ENGINE" run --rm --pull=never -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
 		qemu-img create -q -f qcow2 -F qcow2 -b "/kdos/$FLOW_DISK" "/kdos/$OVERLAY" ||
 		{ echo "flow $FLOW: qemu-img could not make the overlay" >&2; exit 1; }
 }
@@ -76,8 +80,8 @@ flow_disk() {
 # names in the flow's shot directory) is unlit (flow_lit).
 flow_run() {
 	rc=0
-	# shellcheck disable=SC2086 # KDOS_FLOW_DEV is a list of docker arguments
-	docker run --rm --device /dev/kvm ${KDOS_FLOW_DEV:-} -v "$PWD:/kdos" -w /kdos \
+	# shellcheck disable=SC2086 # FLOW_KVM and KDOS_FLOW_DEV are lists of arguments
+	"$FLOW_ENGINE" run --rm --pull=never $FLOW_KVM ${KDOS_FLOW_DEV:-} -v "$PWD:/kdos" -w /kdos \
 		kdos-qemu-py:latest python3 testing/vnc-shot.py --size 1920x1080 \
 		--serial-log "/kdos/$SHOTS/serial.log" "$@" || rc=$?
 	[ -n "$OVERLAY" ] && rm -f "$OVERLAY"

@@ -25,19 +25,22 @@ installs `/usr/bin/kinstall` as a file no package owns; this package adopts it (
 ## Notes
 
 - **The two builds must compile the same sources.** Both take every `.c` file in this directory
-  and in `../kinstall-core` by glob, never by name, plus `catalogue.c`, so a file added on one side
-  is on the other. Only the compiler flags differ: the port takes the tree's `CFLAGS` and
+  and in `kinstall-core` by glob, never by name, plus `appbox/catalogue.c`, so a file added on one
+  side is on the other. Only the compiler flags differ: the port takes the tree's `CFLAGS` and
   `LDFLAGS`, and the bootstrap step writes its hardening flags out itself. See
   [How it is built](../../../docs/kdos/04-programs/kinstall.md#how-it-is-built).
 - **kinstall-core is compiled without `libktui` on its include path** and archived as
   `libkinstall-core.a` before the wizard links it, so a `ktui.h` include or a `libktui` call in the
   backend fails this build, not only `testing/selftest.sh`, which links the backend alone too.
-- **`-I"$APPBOX"` is for `catalogue.c`'s header**, which lives with `kdos-appbox`; nothing else of
-  that program is compiled in.
-- **The recipe hash does not cover `catalogue.c` or `kinstall-core`.** It covers this directory and
-  `src/libs`, so a build counts an edit to either alone as nothing to do until
-  `--rebuild kdos-installer` names the port; see
-  [The installer's recipe hash leaves out its backend and the catalogue reader](../../../docs/kdos/06-reference/known-gaps.md#the-installers-recipe-hash-leaves-out-its-backend-and-the-catalogue-reader).
+- **`kinstall-core` and `appbox/` are links, and the recipe hash follows them.** `kinstall-core`
+  points at `../kinstall-core`, and `appbox/` holds links to `kdos-appbox`'s `catalogue.c` and its
+  header `kdos-appbox.h`, so an edit to the backend or the catalogue reader rebuilds this port like
+  an edit to its own sources. `catalogue.c` sits one directory down because both builds glob this
+  directory's `*.c` for the wizard, and a link beside them would compile it twice. `CORE` and
+  `APPBOX` in `build.sh` name the links, never the directories they point at, or the build would
+  read files the hash does not cover.
+- **`-I"$APPBOX"` is for `catalogue.c`'s header**, the one header of `kdos-appbox` it needs;
+  nothing else of that program is compiled in.
 - **`sysvinit` is a dependency** for `reboot`, which the installer runs at the end of an install
   that asks for it.
 - **A library added to its compile line must be compiled from source.** One that needs a real

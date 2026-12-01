@@ -1,0 +1,22 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/holds-v0.3 — the ports 0.3 keeps below their newest stable release
+# ---------------------------------
+#
+#   <name> <version> <reason>
+#
+# One port per line: its name, the version its recipe stays at, then why,
+# in words, to the end of the line. A port whose newer release does not
+# build within its build pass goes back to the recipe it had before, is
+# rebuilt from that recipe against this tree's libraries, and is listed
+# here; `kdos-portup --revert <port>` does both, and the next release
+# retries every port listed. The version is the recipe's `version =`: a
+# line whose recipe names another version is stale, and the release's
+# update gate fails on it. A line starting with '#' and a blank line are
+# skipped.
+

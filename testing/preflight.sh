@@ -348,6 +348,20 @@ if python3 script/lib/imageset.py --check > "$SP/imageset" 2>&1; then
 else
     bad "image base" "$(head -3 "$SP/imageset" | tr '\n' ' ')"
 fi
+# ports/sdk seeds the SDK container image 70_image/115_sdk.sh writes, in the
+# same syntax and through the same reader: a misspelt seed leaves a tool out
+# of the image every build inside it then fails to exec. Its switch,
+# KDOS_SDK_IMAGE, is passed by the Makefile and named by exec.sh's env -i,
+# or `make build KDOS_SDK_IMAGE=1` writes no image and says it is off.
+if python3 script/lib/imageset.py --seeds ports/sdk --check > "$SP/imageset-sdk" 2>&1; then
+    note "SDK image" "$(sed 's/^imageset: //' "$SP/imageset-sdk")"
+else
+    bad "SDK image" "$(head -3 "$SP/imageset-sdk" | tr '\n' ' ')"
+fi
+grep -qE '^[[:space:]]*-e KDOS_SDK_IMAGE=' Makefile \
+    || bad "SDK image knob" "the Makefile does not pass KDOS_SDK_IMAGE into the container"
+grep -qE '^[[:space:]]*KDOS_SDK_IMAGE=' script/chroot/exec.sh \
+    || bad "SDK image knob" "exec.sh's env -i does not name KDOS_SDK_IMAGE"
 # ports/buildheaders names the build-only ports a build here installs
 # prebuilt because an installed package's headers include them. A word that
 # is no port is never installed and the build fails on the missing header; a
@@ -2759,12 +2773,13 @@ else
     note "iso boot structure" "skipped — 110_iso.sh not found"
 fi
 
-# THE INSTALLER'S RECIPE HASH LEAVES OUT ITS BACKEND. The kdos-installer
-# package 41_system builds owns build/fs/usr/bin/kinstall, and its hash covers
-# src/system/kdos-installer and src/libs but not src/system/kinstall-core, so an
-# edit to install.c alone, a build, and 70_image produce an ISO carrying the
-# installer from the last time the port was built. Nothing fails: the build is
-# green and the image boots, and only the installed system is wrong.
+# THE BUILT INSTALLER IS THE ONE IN THIS TREE. The kdos-installer package
+# 41_system builds owns build/fs/usr/bin/kinstall, and its recipe hash reaches
+# src/system/kinstall-core only through the port's link `kinstall-core`: a
+# build.sh that named ../kinstall-core instead, or a tree whose 41_system has
+# not run since install.c changed, produces an ISO carrying an older
+# installer. Nothing fails: the build is green and the image boots, and only
+# the installed system is wrong.
 #
 # The check is against a STRING THE SOURCE OWNS. Comparing timestamps cannot
 # work — build/fs is stamped to a fixed epoch for reproducibility — and

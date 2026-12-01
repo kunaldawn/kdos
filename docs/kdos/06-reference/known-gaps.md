@@ -964,8 +964,9 @@ as `/dev/mapper/kdos-root_b`. An encrypted, thin or cached root has not been boo
 a volume group spread over more than one disk. The initramfs carries `thin_check`, `cache_check` and
 the thin, cache and snapshot targets for them. The installer lays out only one shape, a volume group
 of one physical volume on the target disk, with `root_a`, `root_b`, swap and `home` on a disk large
-enough for two slots and `root_a` alone on a smaller one; that layout has not been booted from the
-installer, and its encrypted form not at all; see
+enough for two slots and `root_a` alone on a smaller one. An erase install of the two-slot layout,
+with no swap volume, has booted slot A and then slot B in a virtual machine with UEFI firmware; it has not been booted
+on physical hardware, and its encrypted form not at all; see
 [Activating volume groups](../03-architecture/boot-and-init.md#activating-volume-groups).
 
 ### `lsblk` shows a filesystem's type, label and UUID to root only
@@ -1111,6 +1112,17 @@ that way has not been measured.
 
 ## Boot and updates
 
+### An encrypted root has not been booted from an install
+
+The installer offers `Encrypt the root filesystem (LUKS2)` on the erase plan, and no encrypted
+install, plain or on the two-slot volume group, has been booted end to end with its passphrase
+typed, on UEFI or BIOS firmware, in a virtual machine or on hardware. What is measured is on the
+build host: the initramfs unlock path runs against stub tools with no encrypted volume, and
+rolling from slot B back to A is asserted to hand back A's container. A machine ticked for
+encryption may therefore fail to unlock its root at the first boot, so keep the live medium at hand
+to reinstall from; see
+[Encrypting the root](../02-user-guide/installation.md#encrypting-the-root).
+
 ### A disk-encryption key is typed, not sealed in the TPM
 
 `tpm2-tss` and the `tpm2_*` tools ship, so a key *can* be sealed to the chip by hand, but nothing in
@@ -1177,10 +1189,11 @@ same until it ends.
 release, and the binhost index and slot image manifest through that index (see
 [Publishing a release](../03-architecture/packaging.md#publishing-a-release)). Against the
 published v0.2 release these have run over the internet: the tree's fetch and its signature check,
-the slot image's manifest, the binhost index with the binhost named, and prebuilt installs from it.
-An image update has been applied on an installed A/B machine from a signed local stick image and
-not from a release, so `kdos update apply` has not written a slot from a published release, and
-how long that takes and how much space it needs are not measured. An image built without a release
+the binhost index with the binhost named, and prebuilt installs from it. v0.2's index names no slot
+image, so no published image exists to fetch. An image update has been applied on an installed A/B
+virtual machine from a signed local stick image and not from a release, so `kdos update apply` has
+not written a slot from a published release, and how long that takes and how much space it needs
+are not measured. An image built without a release
 key has an empty `/etc/kdos/keys/tree`, and on it `fetch` stops before the network and reports
 `no-key`; with no key in `/etc/kdos/keys` the binhost and image lanes stop the same way.
 
@@ -1650,16 +1663,12 @@ than the program does. Each of these builds in `43_toolkits`, after GTK and Qt, 
 `kdos-tools` builds in `42_graphics` because `kbd` depends on `libxkbcommon`, which the graphics
 stack provides. A build that stops before those phases has none of them.
 
-### The installer's recipe hash leaves out its backend and the catalogue reader
+### The bootstrap installer is compiled once per tree
 
 The `kinstall` on the image and on the binhost is the `kdos-installer` package, which `41_system`
-builds from `src/system/kdos-installer`, `src/system/kinstall-core` and
-`src/system/kdos-appbox/catalogue.c`. Its recipe hash covers its own directory and `src/libs` but
-neither `kinstall-core` nor `catalogue.c`, so a build counts an edit to either alone as nothing to
-do; name the port, `--rebuild kdos-installer`, for it to be compiled again.
-
-`10_bootstrap`'s `130_kinstall.sh` compiles the same program for the trees before `41_system`, and
-the package adopts the file it installs. That step is skipped whenever
+builds and rebuilds whenever its recipe hash moves, an edit to `kinstall-core` or `catalogue.c`
+included. `10_bootstrap`'s `130_kinstall.sh` compiles the same program for the trees before
+`41_system`, and the package adopts the file it installs. That step is skipped whenever
 `build/mark/bootstrap/kinstall` exists, whatever changed, so those early trees keep the installer
 they were built with until the mark is removed or `--steps 10_bootstrap:130_kinstall.sh` names the
 step, which sets `KDOS_REPLAY=1` for it.

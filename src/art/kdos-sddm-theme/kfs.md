@@ -54,8 +54,8 @@ It changes six things:
   font family changed and the time's no-break spaces made plain ones. `en_US` and other locales
   put U+202F (a narrow no-break space) before AM or PM; JetBrains Mono has no glyph for it, and
   the fallback face's taller line would push the date down.
-- **The footer** carries the credit "KDOS 0.2 · Plasma by KDE", with the running release in place
-  of `0.2` (below), and the lock screen's keyboard-layout button.
+- **The footer** carries the credit "KDOS 0.3 · Plasma by KDE", with the running release in place
+  of `0.3` (below), and the lock screen's keyboard-layout button.
 - **Meta+Alt+S starts Orca**, the screen reader, as it does in a session. The greeter's KWin runs
   without global shortcuts, so the greeter binds the chord itself.
 - **A fade through black.** The screen fades in out of black and back to black on a login, so the
@@ -66,7 +66,7 @@ It changes six things:
   elogind answers `CanHibernate` with `no` and the action row shows Sleep, Restart and Shut Down.
 
 **The footer names the release** in the form `kdos version`, the boot menu and the splash give:
-`VERSION` from `/etc/kdos-release` (`0.2`, or `0.2+<BUILD_ID>` on any build but a release
+`VERSION` from `/etc/kdos-release` (`0.3`, or `0.3+<BUILD_ID>` on any build but a release
 one), or on a root with no record `/etc/os-release`'s `VERSION_ID`, with `+BUILD_ID` when it has
 one. QML reads them with `XMLHttpRequest`, which Qt refuses for a local file unless
 `QML_XHR_ALLOW_FILE_READ=1` is in the environment; `/etc/sddm.conf.d/00-kdos.conf` puts it in

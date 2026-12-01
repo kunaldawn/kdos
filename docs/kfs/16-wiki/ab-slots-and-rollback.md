@@ -500,4 +500,4 @@ or the live medium, and record it again with both UUIDs:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 398.* Previous: [397. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [399. Live persistence](live-persistence.md)
+*Part XVI. System administration, chapter 399.* Previous: [398. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [400. Live persistence](live-persistence.md)

@@ -231,4 +231,4 @@ is enabled; its files are in `/usr/share/fwupd/remotes.d/kdos-snapshot/`, which 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 429.* Previous: [428. Laptops](laptops.md) · [Contents](../README.md) · Next: [430. kpkg](kpkg.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Laptops](laptops.md) · [Contents](../README.md) · Next: [431. kpkg](kpkg.md)

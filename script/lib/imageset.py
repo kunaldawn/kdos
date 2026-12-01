@@ -9,8 +9,9 @@
 #   script/lib/imageset.py — which packages the installation medium carries
 # ---------------------------------
 #
-#   imageset.py [--tree DIR] [--root DIR] (--keep | --drop | --check | --sizes)
-#   imageset.py [--tree DIR] --why PACKAGE
+#   imageset.py [--tree DIR] [--root DIR] [--seeds FILE]
+#               (--keep | --drop | --check | --sizes)
+#   imageset.py [--tree DIR] [--seeds FILE] --why PACKAGE
 #   imageset.py [--tree DIR] [--root DIR] --ledger [--out FILE]
 #   imageset.py [--tree DIR] [--root DIR] --verify [--full DIR] [--needs DIR]
 #               [--all]
@@ -18,17 +19,21 @@
 #   --tree    the repository: ports/, src/ and script/phases/ under it
 #             (default: two levels above this file)
 #   --root    the root whose package database is read (default /)
-#   --keep    print every installed package the image holds, one per line
+#   --seeds   the seed file, in ports/base's syntax, read under the tree when
+#             FILE is relative (default ports/base). ports/sdk is the SDK
+#             image's (70_image/115_sdk.sh)
+#   --keep   print every installed package the image holds, one per line
 #   --drop    print every installed package it does not
-#   --check   read ports/base, ports/buildonly and ports/groups against the
+#   --check   read the seed file, ports/buildonly and ports/groups against the
 #             tree and exit 1 on a name that is not a port, a phase or area
 #             that does not exist, or a group id that is a port's name; needs
 #             no package database
 #   --sizes   the kept and dropped package counts and the bytes their files
 #             take in the root
-#   --why     the shortest dependency path from a ports/base seed to the
-#             package, `seed > dep > ... > package`; exit 1 and "not in the
-#             base" when no path reaches it. Needs no package database
+#   --why     the shortest dependency path from a seed to the package,
+#             `seed > dep > ... > package`; exit 1 and "not in the base"
+#             ("not in FILE" under --seeds) when no path reaches it. Needs
+#             no package database
 #   --ledger  every installed package in the root, largest first: its bytes,
 #             its MiB, its name and its --why path ("-" outside the base),
 #             then a `total` line; to FILE with --out, else to stdout
@@ -42,7 +47,8 @@
 #             provides, and a kept package with no record, are counted, and
 #             listed with --all; neither fails
 #
-# THE SET is ports/base's seeds and their closure over each recipe's first
+# THE SET is the seed file's seeds (ports/base's unless --seeds names
+# another) and their closure over each recipe's first
 # `depends =` line (the line the solver reads), a dependency on a port
 # ports/buildonly lists not followed unless a seed names it. A seed or a
 # dependency with no recipe is skipped: a package installed with no recipe
@@ -79,6 +85,7 @@ import os
 import sys
 
 AREAS = ("system", "art", "desktop", "daemons")
+BASE = "ports/base"
 
 
 def words(path):
@@ -134,28 +141,33 @@ def phase_names(tree, phase):
     return [n for f in files for line in words(f) for n in line]
 
 
-def seeds(tree, ports, errors):
+def seeds(tree, ports, errors, name=BASE):
     out = []
-    for line in words(os.path.join(tree, "ports", "base")):
+    try:
+        lines = words(os.path.join(tree, name))
+    except OSError as e:
+        errors.append(f"{name}: {e.strerror}")
+        return out
+    for line in lines:
         if line[0] == "phase":
             for ph in line[1:]:
                 names = phase_names(tree, ph)
                 if names is None:
-                    errors.append(f"ports/base: no phase list {ph}")
+                    errors.append(f"{name}: no phase list {ph}")
                 else:
                     out += names
         elif line[0] == "src":
             for a in line[1:]:
                 d = os.path.join(tree, "src", a)
                 if a not in AREAS or not os.path.isdir(d):
-                    errors.append(f"ports/base: no src area {a}")
+                    errors.append(f"{name}: no src area {a}")
                     continue
                 out += [n for n in sorted(os.listdir(d))
                         if os.path.isfile(os.path.join(d, n, "kpkgbuild"))]
         else:
             for n in line:
                 if n not in ports:
-                    errors.append(f"ports/base: {n} is not a port")
+                    errors.append(f"{name}: {n} is not a port")
                 out.append(n)
     return out
 
@@ -508,6 +520,7 @@ def main():
     ap = argparse.ArgumentParser(description="the installation medium's packages")
     ap.add_argument("--tree", default=os.path.dirname(os.path.dirname(here)))
     ap.add_argument("--root", default="/")
+    ap.add_argument("--seeds", metavar="FILE", default=BASE)
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--keep", action="store_true")
     mode.add_argument("--drop", action="store_true")
@@ -528,7 +541,7 @@ def main():
 
     errors = []
     ports = recipes(a.tree)
-    seed = seeds(a.tree, ports, errors)
+    seed = seeds(a.tree, ports, errors, a.seeds)
     skip = buildonly(a.tree, ports, errors)
     grp = groups(a.tree, ports, errors)
     if errors:
@@ -543,7 +556,8 @@ def main():
 
     if a.why:
         w = why(paths(ports, seed, skip), a.why)
-        print(w if w else f"{a.why}: not in the base")
+        print(w if w else f"{a.why}: not in "
+              + ("the base" if a.seeds == BASE else a.seeds))
         return 0 if w else 1
     if a.ledger:
         text = ledger(a.root, paths(ports, seed, skip))

@@ -84,10 +84,13 @@ fi
 #
 # In a container because `build/fs` is root-owned: a build runs as root inside
 # one, and reaching for sudo on the host to read it back is the thing CLAUDE.md
-# tells you not to do.
+# tells you not to do. The container is the builder image the build itself ran
+# in (script/lib/sdk.sh builder), so this step needs no image of its own.
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+BUILDER=$(KDOS_ENGINE=$ENGINE script/lib/sdk.sh builder)
 echo "==> packing $TAR"
 rm -f "$TAR"
-docker run --rm -v "$PWD/build:/build" alpine sh -c '
+"$ENGINE" run --rm --pull=never -v "$PWD/build:/build" "$BUILDER" sh -c '
 	set -eu
 	list=/tmp/files
 	: > "$list"
@@ -125,7 +128,8 @@ sed -e "s/^KEEP=0$/KEEP=${KDOS_QUICK_KEEP:-0}/" \
 chmod +x build/quickpatch.gen.sh
 
 echo "==> booting"
-exec docker run --rm --device /dev/kvm -v "$PWD:/kdos" -w /kdos \
+# shellcheck disable=SC2046 # engine.sh prints a list of arguments
+exec "$ENGINE" run --rm --pull=never $(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm) -v "$PWD:/kdos" -w /kdos \
 	kdos-qemu-py:latest python3 testing/vnc-shot.py --size 1280x800 \
 	--data-disk /kdos/build/fix.tar --dismiss-picker \
 	--root-script /kdos/build/quickpatch.gen.sh "$@"

@@ -63,10 +63,10 @@ between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and, on an encry
 `KI_QUIET` is `quiet loglevel=3 vt.global_cursor_default=0`: no kernel message below an error and
 no text cursor is drawn between the splash and the login screen.
 The `%s` at the head of each entry's title becomes `KDOS <version>` from the target's
-`/etc/kdos-release` (`KDOS 0.2`, `KDOS 0.2 (verbose)`, `KDOS 0.2 (single user)`), or plain
+`/etc/kdos-release` (`KDOS 0.3`, `KDOS 0.3 (verbose)`, `KDOS 0.3 (single user)`), or plain
 `KDOS` when the target has no record, and the `%s` in the first entry's comment becomes
-`, KDOS <version>` (`Start this computer (slot A, KDOS 0.2)`) or nothing; the slot B entry's
-title names its release the same way (`KDOS 0.2 (slot B)`).
+`, KDOS <version>` (`Start this computer (slot A, KDOS 0.3)`) or nothing; the slot B entry's
+title names its release the same way (`KDOS 0.3 (slot B)`).
 The next-to-last `%s` is that `/KDOS <version> (slot B)` entry, written only on the A/B layout, which boots the
 second root once with nothing confirmed; the last is the memory test entry.
 
@@ -297,4 +297,4 @@ medium and on a machine whose ESP is not mounted. Check `findmnt /boot/efi`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 395.* Previous: [394. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [396. The initramfs and the rescue shell](initramfs-and-rescue.md)
+*Part XVI. System administration, chapter 396.* Previous: [395. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [397. The initramfs and the rescue shell](initramfs-and-rescue.md)

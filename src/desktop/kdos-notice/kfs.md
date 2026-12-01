@@ -9,7 +9,7 @@ started by the session's autostart (`/usr/share/kdos/xdg/autostart/kdos-notice.d
 |---|---|---|
 | "Firefox ESR and Konsole were updated", or "The desktop was updated" with Log Out | `kdos restarts --json` | yes |
 | "3 known vulnerabilities in installed packages" | `kdos cve --json` | yes |
-| "Running KDOS 0.2 on trial" | `kdos-bootctl status --json` | no |
+| "Running KDOS 0.3 on trial" | `kdos-bootctl status --json` | no |
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
 | "This computer's hardware needs firmware-nvidia", with Install | `kdos firmware sync --dry-run --json` | yes |

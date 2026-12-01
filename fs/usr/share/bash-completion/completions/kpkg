@@ -48,7 +48,7 @@ _kdos_kpkg() {
     esac
 
     if [ "$at" -eq 0 ]; then
-        COMPREPLY=($(compgen -W "install remove list info check facets needs meta fetch verify keygen sign index verify-index verify-pkg delta apply-delta binhost store help --root --keep-cache --force --build-only --commit --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "install remove list info check facets needs meta recipe-hash fetch verify keygen sign index verify-index verify-pkg delta apply-delta binhost store help --root --keep-cache --force --build-only --commit --version" -- "$cur"))
         return
     fi
 
@@ -90,7 +90,7 @@ _kdos_kpkg() {
                 -*) COMPREPLY=($(compgen -W "--repro" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "$(_kdos_kpkg_ports)" -- "$cur")) ;;
             esac ;;
-        meta) COMPREPLY=($(compgen -W "$(_kdos_kpkg_ports)" -- "$cur") $(compgen -d -- "$cur")) ;;
+        meta|recipe-hash) COMPREPLY=($(compgen -W "$(_kdos_kpkg_ports)" -- "$cur") $(compgen -d -- "$cur")) ;;
         fetch) COMPREPLY=($(compgen -W "$(_kdos_kpkg_ports)" -- "$cur")) ;;
         index)
             case "$cur" in

@@ -1227,8 +1227,8 @@ A few habits recur in the tree's application recipes, and a new one should follo
 - **Ship a desktop entry and an icon Plasma can draw.** A graphical program with no entry cannot
   be started from the application launcher; see
   [Desktop entries belong to the port](#desktop-entries-belong-to-the-port). `celluloid`'s recipe
-  writes its own entry. An icon upstream installs as SVG is drawn as it is; nothing needs
-  rasterising.
+  writes its own entry. An icon upstream ships as SVG is installed as SVG and drawn as it is; a
+  recipe does not rasterise it to PNG.
 
 These applications are named in `44_apps`, the phase after the toolkits and libraries they need,
 each in the list file of its shelf. An application another port depends on is named in
@@ -1338,12 +1338,11 @@ such as `plasma-wayland-protocols` and `kirigami-addons`, belong to no set. The 
 first on `testing/fixtures/releaseset`, where moving one port of each set to the next release must
 be refused.
 
-**A bump is the whole set.** Every Plasma recipe carries `group = plasma`, so the version checker
-offers the Plasma modules as one bump (see [Outcomes](#outcomes)). Frameworks and Gear carry no
-`group` key, and `download.kde.org` is not a forge the checker groups by, so each of their ports
-is offered on its own: pass the set's ports to `ports/update` by name and accept every bump in one
-review. A group bump rewrites no `sha256 =` line, so record each member's hashes by hand. A Plasma
-bump also rebuilds and retests the KDOS pieces tied to a Plasma release (see
+**A bump is the whole set.** The version checker groups the three sets by the rule preflight
+applies, so it offers each set as one bump exactly when every member has the same newer release (see
+[Outcomes](#outcomes)): Plasma, the Frameworks and Gear. A group bump rewrites no `sha256 =` line,
+so record each member's hashes by hand. A Plasma bump also rebuilds and retests the KDOS pieces tied
+to a Plasma release (see
 [Writing desktop software](writing-desktop-software.md#pieces-tied-to-a-plasma-release)) and
 rebases every patch carried on a Plasma module.
 
@@ -1906,8 +1905,8 @@ an application that command could delete.
 **An `Icon=` the image can draw.** Plasma resolves an icon name the freedesktop way: a name
 resolves when some installed theme (KDOS, the Breeze theme it inherits from, or `hicolor`) carries
 it as SVG or PNG, at any size and in any context, or when `/usr/share/pixmaps` has it; an absolute
-path must exist. An SVG is drawn as it is, so a port installs upstream's icons and rasterises
-nothing. When a build tree exists, `testing/preflight.sh` resolves every visible entry's `Icon=`
+path must exist. An SVG is drawn as it is, so a port installs upstream's SVG icons and does not
+rasterise them with `rsvg-convert` or any other tool. When a build tree exists, `testing/preflight.sh` resolves every visible entry's `Icon=`
 and `Exec=` by these rules against `build/fs` and names the ones that miss.
 
 **A file name equal to the window's Wayland app id, and a `StartupWMClass=` equal to its X11
@@ -2285,9 +2284,10 @@ the port directory, the cache or the source archive first, and generates it only
 has it. A generated bundle is held to the recipe's hash like a download, and a mismatch (a bundle
 resolved by other toolchain versions, or against a registry that has moved) is refused. Generating
 needs `cargo`, `go`, `npm`, `pip` and `cabal` at the versions this tree compiles with, so by
-default it runs in the `kdos-fetch` container (`ports/Containerfile.fetch`, built with Docker or,
-failing that, Podman), whose toolchains are built at the versions the `rust`, `go`, `nodejs`, `ghc`
-and `cabal-install` recipes name. `KDOS_FETCH_HOST=1` generates with this machine's own toolchains
+default it runs in a container with the engine `KDOS_ENGINE` names: the KDOS SDK when its
+toolchain labels equal the versions the `rust`, `go`, `nodejs`, `ghc` and `cabal-install` recipes
+name, else the `kdos-fetch` container (`ports/Containerfile.fetch`), whose toolchains are built at
+those versions; see [Fetching sources in a container](build-system.md#fetching-sources-in-a-container). `KDOS_FETCH_HOST=1` generates with this machine's own toolchains
 instead.
 
 | `vendoring` | Produces | Build then |
@@ -2776,6 +2776,11 @@ ports/update zlib openssl                      # the same tool, called directly
 | `--jobs <n>` | Run `n` checks at once, 1 to 32. Default 8 |
 | `--selftest` | Replay the recorded responses under `testing/fixtures/portup` and check the tool's own logic, offline |
 | `--fixture <dir>` | Answer every request from a recorded corpus instead of the network |
+| `--revdeps` | Report only, as `--check`, then list for every offered bump how many installed packages link a shared library its package provides. With `--json`, each port carries `consumers` instead |
+| `--root <path>` | The root whose package database `--revdeps` reads (`<path>/var/lib/kpkg/db`); without it, `/var/lib/kpkg/db` or `$KPKG_ROOT`'s |
+| `--revert` | Put the named ports back to a released recipe and hold them; see [Reverting a bump](#reverting-a-bump). Checks nothing |
+| `--reason <text>` | Why `--revert` holds the port, one line, written into the holds file. Required with `--revert` |
+| `--from <ref>` | The git ref `--revert` restores from. Default `v0.2` |
 
 In the review, each offered bump (or [group](#outcomes) of bumps offered together) waits for one
 letter: `y` accepts it, `n` skips it, `d` shows the proved URL and the recipe diff, `a` accepts
@@ -2792,13 +2797,74 @@ and committing stay your decisions.
 
 A group bump is accepted for every member or none: each member's `version =` line is rewritten, each
 is fetched, and a failed fetch for any member puts every member back. The `sha256 =` lines of a
-group bump are not rewritten; record each member's new hashes by hand, as after `--no-fetch`.
+group bump are not rewritten; record each member's new hashes by hand, as after `--no-fetch`. One
+group bump carries at most 512 members (`GROUP_MAX` in `src/devtools/kdos-portup/main.c`); a run
+in which a larger group is ready to bump stops before the review and names it, because offering
+part of it would bump the set by halves.
 
-Exit codes: 0 means every named port is current (or every bump was applied), 1 means `--check`
-found at least one update, and 2 means a fetch failed and putting the old version back failed too,
-leaving a recipe that names a version with no archive on disk. The tool prints the port and both
-versions; edit the recipe back by hand before building. `make updates` passes 0 and 1 and fails on
-2 or anything else.
+Exit codes: 0 means every named port is current (or every bump was applied), 1 means `--check` or
+`--revdeps` found at least one update, and 2 means a fetch failed and putting the old version back
+failed too, leaving a recipe that names a version with no archive on disk. The tool prints the port
+and both versions; edit the recipe back by hand before building. `make updates` passes 0 and 1 and
+fails on 2 or anything else.
+
+### Installed consumers of a bump
+
+A library bump that changes a soname has to rebuild every installed package that links it, and a
+bump that nothing links can be built on its own. `--revdeps` measures which is which:
+
+```sh
+ports/update --revdeps --root build/fs zlib mesa tokei
+```
+
+```
+installed consumers of each offered bump (build/fs/var/lib/kpkg/db)
+  zlib                     1.3.2 -> 1.4.0             330  libz.so.1
+  mesa                     26.2.3 -> 26.3.0            17  libgbm.so.1
+  tokei                    15.0.0 -> 15.1.0             0
+  2446 packages installed, 0 with no needs record and in no count
+```
+
+The review lines for each port come first, as under `--check`. Each count is of installed packages
+whose run-time needs record (`<db>/.needs/<name>`, see [Packaging](../03-architecture/packaging.md))
+names a soname the port's package provides, resolved the way `kpkg needs --resolve` resolves it:
+through the loader's directories to the file, and the file to the package that claims it. The
+sonames after the count are the ones linked. A port not installed in that database reads
+`not installed here`, never 0. A package with no needs record is in no count, and the last line says how
+many there are, so a 0 beside a non-zero figure there is a floor. Only shared libraries are counted:
+a Python module, a QML module or an interpreter another package needs is not.
+
+### Reverting a bump
+
+A bump that does not build in time goes back to the recipe a release shipped, and is held there:
+
+```sh
+ports/update --revert goxel --reason "fails against ICU 79"
+ports/update --revert --from <pass-1-commit> --reason "..." kdenlive
+```
+
+`--revert` restores the port's directory from the git ref (`v0.2` unless `--from` names another)
+with `git restore --source=<ref> --worktree`: every file the ref holds comes back byte for byte,
+and a file the bump added and the ref lacks is removed. It then checks, against an index read from
+the ref alone, that the directory is the ref's, and appends `<port> <version> <reason>` to
+`ports/holds-v0.3`, replacing any earlier line for the port and creating the file, with its
+`# <port> <version> <reason>` header, when it is missing. Several ports may be named at once; a
+port refused is named and the rest still go. Unless `--no-fetch` is given, `ports/fetch` then
+fetches the restored source.
+
+Nothing is changed when the ref names no commit, for a port the ref holds no recipe for (a port new
+since then is removed, not reverted), or for one whose directory holds a file git neither tracks nor
+ignores and the ref does not hold: it would survive the restore and be hashed into the recipe. The
+index is never written, so the reverted directory shows as a change to commit. The reverted port is
+then rebuilt from that recipe against the current libraries, with `KDOS_MAKE_BINHOST=1` so its
+package reaches the binhost:
+
+```sh
+make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases <phase>,70_image --rebuild goxel"
+```
+
+A package the ref's release built is never put back in its place: it links the libraries of that
+release. Exit status 0 means every named port was reverted and held, 1 that one was refused.
 
 ### Steering the checker from a recipe
 
@@ -2810,7 +2876,7 @@ Most ports need nothing: the checker works from the recipe's first `source` URL 
 | `watch` | Upstream lists its releases somewhere nothing reached from the source URL leads: a forge repository, or a page, listing, JSON index or manifest naming the release files. See [Discovery](#discovery) |
 | `series` | The port stays on one line (`21` for `llvm21`, `5.4` for `lua54`), so a release past it is never offered. See [Filtering](#filtering) |
 | `devseries` | Upstream marks development releases by number: `odd-minor`, `preview-minor`, or both. See [Filtering](#filtering) |
-| `group` | Ports the derived grouping would not join must be bumped together: the pairs in [A second build of the same source](#a-second-build-of-the-same-source), the Qt modules, the Plasma modules (`group = plasma`), and the other pairs built from one release (`qca`, `qwt`, `qscintilla`, `mgba`, `supertuxkart`, `webkitgtk`, `texlive`). See [Outcomes](#outcomes) |
+| `group` | Ports the derived grouping would not join must be bumped together: the pairs in [A second build of the same source](#a-second-build-of-the-same-source), the Qt modules, the Plasma modules whose source is not Plasma's release directory (`group = plasma`), and the other pairs built from one release (`qca`, `qwt`, `qscintilla`, `mgba`, `supertuxkart`, `webkitgtk`, `texlive`). See [Outcomes](#outcomes) |
 
 ### Outcomes
 
@@ -2840,15 +2906,18 @@ it; an entry from other logic is checked again, so a changed checker never serve
 predecessor's answers. `--refresh` ignores the cache, and a `--fixture` run neither reads nor
 writes it.
 
-Ports are grouped so that a release family is offered as one bump. The grouping key is the forge
-organisation plus the current version, not a name prefix: a name rule misses the member of a
-family whose repository is named differently, while all of them resolve to the same organisation
-and version. A `group` key overrides the derived one. The pairs in
-[A second build of the same source](#a-second-build-of-the-same-source) set it, and so does a
+Ports are grouped so that a release family is offered as one bump. A KDE release set comes first:
+a port is in Plasma, the Frameworks (`kf6`, or `kf5` for another major) or Gear by
+`testing/preflight.sh`'s own rule, its release directory on `download.kde.org`, the `kf6` shelf or
+`group = plasma` / `group = gear` (see
+[KDE Frameworks, Plasma and Gear](#kde-frameworks-plasma-and-gear)), so the checker offers a set
+whole exactly when preflight would refuse it split. Otherwise a `group` key names the group, and
+without one the grouping key is the forge organisation plus the current version, not a name
+prefix: a name rule misses the member of a family whose repository is named differently, while all
+of them resolve to the same organisation and version. The pairs in
+[A second build of the same source](#a-second-build-of-the-same-source) set the key, and so does a
 family released from a host the derivation does not read, such as the Qt modules from
-`download.qt.io` and the Plasma modules from `download.kde.org`. KDE Frameworks and Gear are not
-grouped: see [KDE Frameworks, Plasma and Gear](#kde-frameworks-plasma-and-gear) for how a whole
-set is bumped.
+`download.qt.io`.
 
 The reasons behind each outcome are under [How the checker decides](#how-the-checker-decides).
 
@@ -3122,7 +3191,9 @@ ports/publish --rehome [--dry-run] [port…]
 ports/publish --retire [--dry-run]
 ports/publish --orphans [--prune=yes-delete]
 ports/publish --freeze <kdos-tag> [--dry-run | --check]
-ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned] [--binhost <dir>] [--image <dir>] [--publish] [--dry-run]
+ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned] [--binhost <dir> | --no-binhost]
+              [--image <dir> | --no-image] [--sdk <path>] [--publish] [--dry-run]
+ports/publish --withdraw <kdos-tag> [--dry-run]
 ```
 
 `ports/publish` uploads every file a `sha256 =` line names that git does not carry and the archive
@@ -3300,7 +3371,8 @@ retries. An upload that meets a 5xx or a dropped connection is retried twice; th
 | `KDOS_PART_SIZE` | `1992294400` (1900 MiB) | A file larger than this is uploaded in parts of this size |
 | `KDOS_LFS_STORE` | `<git dir>/lfs/objects` | The LFS store read for bytes and by `--history` |
 | `KDOS_REPO` | `kunaldawn/kdos` | The repository whose release `--freeze` and `--release` attach to |
-| `KDOS_GITHUB_API`, `KDOS_GITHUB_UPLOADS` | `https://api.github.com`, `https://uploads.github.com` | The two endpoints, replaced to run against a local stand-in |
+| `KDOS_GITHUB_API`, `KDOS_GITHUB_UPLOADS`, `KDOS_GITHUB_WEB` | `https://api.github.com`, `https://uploads.github.com`, `https://github.com` | The three endpoints, replaced to run against a local stand-in; `--publish` reads Latest from the web one |
+| `KDOS_RELEASE_PKGDB` | `build/fs/var/lib/kpkg/db` | The package database of the build `--release`'s binhost gate holds the binhost to |
 
 `KDOS_SOURCES_REPO` and `KDOS_SOURCES_BASE` name the archive as they do for `ports/fetch`; an empty
 `KDOS_SOURCES_BASE`, or one naming a local directory, stops every mode but `--plan` and a plain
@@ -3309,8 +3381,8 @@ retries. An upload that meets a 5xx or a dropped connection is retried twice; th
 ### The pre-push hook
 
 The pre-push hook stops you pushing a tree whose ports layout is broken, a new or changed patch
-that does not say what it changes, books that disagree with the tree, or a recipe whose source is
-not in the archive yet. It is `script/hooks/pre-push`, and it is off until you enable it in your
+that does not say what it changes, books that disagree with the tree, an SDK pin no release holds,
+or a recipe whose source is not in the archive yet. It is `script/hooks/pre-push`, and it is off until you enable it in your
 clone:
 
 ```sh
@@ -3370,8 +3442,18 @@ Only a 404 counts as missing. The hook also refuses the push when it cannot reac
 200 or 404 (`source archive unreachable at <base> (HTTP N)`), and when `KDOS_SOURCES_BASE` is empty
 or names a local directory, which holds a copy of the archive rather than the published one.
 Offline or during an outage, absence cannot be ruled out, and passing silently would let through
-exactly the push the hook exists to stop. `KDOS_SKIP_PUBLISH_CHECK=1 git push …` bypasses the
-archive check and not the layout check.
+exactly the push the hook exists to stop.
+
+The SDK pin is checked before the sources, the same way. Each line of `ports/sdk.idx` at a pushed
+commit, `<sha256> <size> <release> <asset> <image>` in `ports/releaselib.sh`'s entry form, that
+the remote side's `ports/sdk.idx` does not hold must name an asset its release has: an anonymous
+`HEAD` of `https://github.com/kunaldawn/kdos/releases/download/<release>/<asset>`
+(`KDOS_SDK_BASE` replaces the download root) must answer 200, or every fresh clone's pull of the
+SDK fails. A 404 refuses the push with `pre-push: ports/sdk.idx pins <asset> in release <release>,
+which does not hold it`, naming `ports/publish --release <release> --sdk <path>`; a line of another
+shape, an unreachable host and any other status refuse it too. A commit without `ports/sdk.idx` is
+not checked. `KDOS_SKIP_PUBLISH_CHECK=1 git push …` bypasses the SDK and archive checks and not the
+layout check.
 
 ## See also
 

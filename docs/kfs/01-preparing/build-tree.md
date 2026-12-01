@@ -47,7 +47,10 @@ hands every other entry of `build/` back to your user, but not this one, nor the
 of a file clears its setuid bit and rewrites its owner, and the root's setuid programs and its
 `/etc/shadow` must ship exactly as the packages installed them. Reading or removing `build/fs`
 therefore needs root, or a container such as the one in
-[A shell in the container](host-container.md#a-shell-in-the-container).
+[A shell in the container](host-container.md#a-shell-in-the-container). Under a rootless engine the
+container's root is you, so the files the root's packages give to root are yours on your machine,
+and those they give to another user belong to one of your subordinate ids; `podman unshare` reaches
+both without a container.
 
 Its package database, `build/fs/var/lib/kpkg/db`, is the record of what is installed, which recipe
 each package came from, and which files it owns.
@@ -169,7 +172,7 @@ a killed run.
 
 Two targets empty `build/`, and they differ in what they keep:
 
-<!-- kfs:include Makefile lines=290-314 pin=88231f703ea7 -->
+<!-- kfs:include Makefile lines=420-444 pin=88231f703ea7 -->
 
 `make cleanbuild` keeps the snapshots, the compiler cache and the package store, which stay valid
 for the next build. `make clean` removes those too. Both keep `build/keys` and
@@ -182,23 +185,29 @@ the `find` fails on it, the target ignores the failure, and the old root is stil
 next build to run on. The image stage's directories are root's too. Remove them from a container:
 
 ```bash
-docker run --rm -v "$PWD/build:/b" os-dev rm -rf /b/fs /b/image-upper /b/image-work /b/image-root
+docker run --rm --pull=never -v "$PWD/build:/b" "$(script/lib/sdk.sh builder)" rm -rf /b/fs /b/image-upper /b/image-work /b/image-root
 ```
 
 ## Starting from nothing
 
 A build does not empty the tree it finds. Every early step whose marker exists exits at once, and
 every port installed from an unchanged recipe is skipped, which is what makes a second build cheap.
-To build from nothing, remove the three directories that record that progress, from a container,
-and run every phase:
+To build from nothing, remove the three directories that record that progress and what the last
+image steps and logs left, from a container, and run every phase:
 
 ```bash
-docker run --rm -v "$PWD/build:/b" os-dev rm -rf /b/fs /b/mark /b/cross
-make build BUILD_ARGS=--fresh
+docker run --rm --pull=never -v "$PWD/build:/b" "$(script/lib/sdk.sh builder)" rm -rf /b/fs /b/mark /b/cross /b/tmp /b/logs \
+    /b/iso_root /b/iso-build /b/initramfs /b/initramfs.cpio.gz /b/ucode /b/ucode.cpio \
+    /b/image-upper /b/image-work /b/image-root /b/image-stage.ok
+make build KDOS_MAKE_BINHOST=1 BUILD_ARGS=--fresh
 ```
 
-The snapshots, caches and keys are left alone. Budget a day or more for the build that follows; see
-[Building from scratch](../../kdos/05-developer/developing.md#building-from-scratch).
+The snapshots, caches, keys, binhost and releases are left alone; neither cleaning target is used,
+because both delete `build/release` and `build/binhost`. Budget a day or more for the build that
+follows; [Building from scratch](../../kdos/05-developer/developing.md#building-from-scratch) says
+how to drop the old snapshots and which variables every restart repeats. A tree built before, moved
+on by later commits, needs only what `testing/passplan.sh <its commit>` prints; see
+[Everything since a build](../../kdos/05-developer/developing.md#everything-since-a-build).
 
 ## See also
 

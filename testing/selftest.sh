@@ -2132,7 +2132,8 @@ grep -q '^==> app.zathura removed$' "$RX/rmq" && ! grep -q 'pack(s) read\|mime t
     || { echo "  FAIL  an uninstall prints only its own lines"; cat "$RX/rmq"; exit 1; }
 # The last store box's removal says the base it kept, and a removal with a
 # box still over the base, a Debian one among them, says nothing of it.
-KEPT='    kept kdos/base and the debian:trixie-slim it is built on (about 557 MB together), the floor of every store application; `podman rmi kdos/base debian:trixie-slim` gives the space back'
+KEPT='    kept kdos/base and debian:trixie-slim (about 557 MB together),'
+KEPTRMI='    podman rmi kdos/base debian:trixie-slim'
 grep -qxF "$KEPT" "$RX/rmq" && { echo "  FAIL  a removal with a Debian box over the base says nothing of it"; cat "$RX/rmq"; exit 1; }
 rx "$OUT/kdos-appbox" genlaunchers --packs --user 2>&1 | grep -q 'extracted pack(s) read' \
     || { echo "  FAIL  genlaunchers itself reports what it read"; rx "$OUT/kdos-appbox" genlaunchers --packs --user; exit 1; }
@@ -2141,7 +2142,7 @@ echo "  ok    kdos app remove prints its own lines and none of the launcher gene
 : > "$RX/state/c.app.zathura"; : > "$RX/state/i.kdos_app.zathura"
 printf 'base=image:kdos/app.zathura\n' > "$RX/home/.config/kdos/boxes/app.zathura.conf"
 rx "$OUT/kdos-appbox" uninstall app.zathura > "$RX/rmz" 2>&1
-grep -qxF "$KEPT" "$RX/rmz" && grep -q '^==> app.zathura removed$' "$RX/rmz" && test -e "$RX/state/i.kdos_base" \
+grep -qxF "$KEPT" "$RX/rmz" && grep -qxF "$KEPTRMI" "$RX/rmz" && grep -q '^==> app.zathura removed$' "$RX/rmz" && test -e "$RX/state/i.kdos_base" \
     || { echo "  FAIL  the last store app's removal says the base it kept"; cat "$RX/rmz"; exit 1; }
 : > "$RX/state/c.deb.hello"; : > "$RX/state/i.kdos_deb.hello"
 printf 'base=image:kdos/deb.hello\n' > "$RX/home/.config/kdos/boxes/deb.hello.conf"
@@ -3291,6 +3292,78 @@ grep -q '"state": "unknown"' "$OUT/portup-fixture.json" || { echo "  no unknown 
 grep -q '"name": "tokei", "version": "14.0.0", "state": "newer"' "$OUT/portup-fixture.json" || {
     echo "  a cachename::url source was not proved"; exit 1; }
 echo "  7 ports, all three outcomes reproduced from the recorded corpus"
+
+# --revdeps reads the corpus's package database under root/: zlib, newer in
+# the replay, provides the libz.so.1 that curl and openssh link; tokei, newer
+# too, is not installed there and must read as unknown, never as 0.
+set +e
+KDOS_PORTUP_REPO="$PWD" "$OUT/kdos-portup" --revdeps --root "$PWD/testing/fixtures/portup/root" \
+    --fixture "$PWD/testing/fixtures/portup" zlib tokei \
+    > "$OUT/portup-revdeps.txt" 2> "$OUT/portup-revdeps.err"
+rc=$?
+set -e
+[ "$rc" = 1 ] || { echo "  --revdeps exited $rc"; cat "$OUT/portup-revdeps.err"; exit 1; }
+grep -Eq '^  zlib +1\.3\.1 -> 1\.3\.2 +2  libz\.so\.1$' "$OUT/portup-revdeps.txt" &&
+    grep -Eq '^  tokei +14\.0\.0 -> 15\.0\.0 +not installed here$' "$OUT/portup-revdeps.txt" &&
+    grep -q '^  4 packages installed, 1 with no needs record' "$OUT/portup-revdeps.txt" || {
+    echo "  --revdeps did not count the corpus's consumers"; cat "$OUT/portup-revdeps.txt"; exit 1; }
+echo "  --revdeps: 2 consumers of zlib, tokei unknown, 1 package unmeasured"
+
+echo
+echo "==> kdos-portup --revert restores a released recipe byte for byte"
+# A scratch repository with a tag `v0.2`: the port is bumped after the tag,
+# gains a patch git tracks and loses a file, and the revert must give back
+# exactly the tagged directory and hold the tagged version. A port the tag
+# does not hold, and a directory with a file git neither tracks nor ignores,
+# are refused with nothing changed.
+RV="$OUT/revert"
+rm -rf "$RV"
+mkdir -p "$RV/ports/core/s/foo" "$RV/ports/core/s/bar"
+printf 'name        = foo\nversion     = 1.0\nrelease     = 1\n' > "$RV/ports/core/s/foo/kpkgbuild"
+printf 'make\n' > "$RV/ports/core/s/foo/build.sh"
+printf 'About foo.\n' > "$RV/ports/core/s/foo/kfs.md"
+_rg() { git -C "$RV" -c user.name=selftest -c user.email=selftest@kdos.invalid \
+    -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+_rg init -q
+_rg add -A
+_rg commit -qm tagged
+_rg tag v0.2
+printf 'name        = foo\nversion     = 2.0\nrelease     = 1\n' > "$RV/ports/core/s/foo/kpkgbuild"
+printf 'Subject: x\n' > "$RV/ports/core/s/foo/new.patch"
+rm "$RV/ports/core/s/foo/kfs.md"
+printf 'name        = bar\nversion     = 1\nrelease     = 1\n' > "$RV/ports/core/s/bar/kpkgbuild"
+_rg add -A
+_rg commit -qm bumped
+KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason "fails to build" --no-fetch \
+    > "$OUT/revert.out" 2>&1 || { echo "  --revert foo failed"; cat "$OUT/revert.out"; exit 1; }
+mkdir -p "$OUT/revert-ref"
+_rg archive v0.2 ports/core/s/foo | tar -x -C "$OUT/revert-ref"
+diff -r "$OUT/revert-ref/ports/core/s/foo" "$RV/ports/core/s/foo" >/dev/null || {
+    echo "  foo is not v0.2's directory"; diff -r "$OUT/revert-ref/ports/core/s/foo" "$RV/ports/core/s/foo"; exit 1; }
+rm -rf "$OUT/revert-ref"
+[ "$(cat "$RV/ports/holds-v0.3")" = "$(printf '# <port> <version> <reason>\nfoo 1.0 fails to build')" ] || {
+    echo "  ports/holds-v0.3 is not the header and foo's hold"; cat "$RV/ports/holds-v0.3"; exit 1; }
+KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason "again" --no-fetch >/dev/null 2>&1 || {
+    echo "  a second revert, over the files the first restored, failed"; exit 1; }
+[ "$(grep -c '^foo ' "$RV/ports/holds-v0.3")" = 1 ] && grep -q '^foo 1.0 again$' "$RV/ports/holds-v0.3" || {
+    echo "  a second revert did not replace the port's hold"; exit 1; }
+if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert bar --reason x --no-fetch >/dev/null 2>&1; then
+    echo "  a port the tag does not hold was reverted"; exit 1
+fi
+for _ref in v0.9 --orphan; do
+    if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason x --from "$_ref" --no-fetch \
+        > "$OUT/revert.out" 2>&1 || ! grep -q "names no commit" "$OUT/revert.out"; then
+        echo "  --from $_ref, which names no commit, was not refused as such"; cat "$OUT/revert.out"; exit 1
+    fi
+done
+_rg checkout -q HEAD -- ports/core/s/foo
+: > "$RV/ports/core/s/foo/stray"
+if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason x --no-fetch >/dev/null 2>&1; then
+    echo "  a directory holding an untracked file was reverted"; exit 1
+fi
+grep -q '^version *= 2.0$' "$RV/ports/core/s/foo/kpkgbuild" || { echo "  a refused revert changed the recipe"; exit 1; }
+rm -rf "$RV"
+echo "  restored, held, re-held in place; a new port, an unknown ref and an untracked file refused"
 
 echo
 echo "==> kpkgdepends still agrees with the ports tree"
@@ -5360,7 +5433,201 @@ test "$(grep -c '^P:' "$_bhr/repo/PACKAGES")" = 1 && grep -qx 'F:tiny-1.0-1.tar.
 test "$(bash -c '. "$1"; bh_superseded "$2"' _ "$BH/retire.sh" "$_bhr/repo")" = "" \
     || { echo "  the re-indexed binhost still lists a superseded file"; exit 1; }
 rm -rf "$_bhr" "$BH/retire.sh"
+# `kpkg recipe-hash` prints the E: `kpkg index` wrote, and rel_binhost_gate
+# (ports/publish --release, script/release-check.sh) passes the binhost of
+# the build that installed it and refuses each way one is not the release's:
+# a file of other bytes than the build installed, a port with no stanza of
+# its recipe, a port missing, an installed package with no file.
+_bhe=$(awk -v RS= '/(^|\n)P:tiny\n/ { if (match($0, /\nE:[0-9a-f]+/)) print substr($0, RSTART + 3, RLENGTH - 3) }' "$BH/repo/PACKAGES")
+_bhh=$(kpkg_bh kpkg recipe-hash tiny) && test "$_bhh" = "$_bhe tiny" \
+    || { echo "  recipe-hash printed '$_bhh', not the index's E: $_bhe"; exit 1; }
+rc=0; kpkg_bh kpkg recipe-hash tiny nosuch >/dev/null 2>&1 || rc=$?
+test "$rc" = 1 || { echo "  recipe-hash of a port that does not exist exited $rc, not 1"; exit 1; }
+_bg="$BH/gate"
+rm -rf "$_bg"; mkdir -p "$_bg/db/.pkgsha" "$_bg/tree/ports/core/s" "$_bg/tree/src/system"
+printf '1.0 1\n' > "$_bg/db/tiny"
+sha256sum "$BH/repo/tiny-1.0-1.tar.xz" | cut -d' ' -f1 > "$_bg/db/.pkgsha/tiny"
+cp -r "$RP/ports/tiny" "$_bg/tree/ports/core/s/tiny"
+cp -r "$RP/ports/tiny" "$_bg/tree/ports/core/s/held"
+printf '# unbuilt\nheld\n' > "$_bg/tree/ports/unbuilt"
+ln -sf "$OUT/kdos-kpkg" "$_bg/kpkg"
+rel_tree_hashes "$_bg/tree" "$_bg/kpkg" "$_bg/hashes" && test "$(cat "$_bg/hashes")" = "$_bhe tiny" \
+    || { echo "  rel_tree_hashes over a tree of tiny and an unbuilt port wrote:"; cat "$_bg/hashes"; exit 1; }
+_bgate() { rel_binhost_gate "$BH/repo" "$_bg/db" "$_bg/hashes" > "$_bg/out"; }
+_bgate || { echo "  the gate refused the binhost of the build that installed it:"; cat "$_bg/out"; exit 1; }
+test ! -s "$_bg/out" || { echo "  a passing gate printed:"; cat "$_bg/out"; exit 1; }
+printf '%064d\n' 0 > "$_bg/db/.pkgsha/tiny"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^stale *tiny 1.0-1: the binhost file is ' "$_bg/out" \
+    || { echo "  a binhost of other bytes than the build installed passed (rc $rc):"; cat "$_bg/out"; exit 1; }
+rm -f "$_bg/db/.pkgsha/tiny"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^stale *tiny 1.0-1: the build tree recorded no hash' "$_bg/out" \
+    || { echo "  an installed package with no recorded hash passed (rc $rc)"; cat "$_bg/out"; exit 1; }
+sha256sum "$BH/repo/tiny-1.0-1.tar.xz" | cut -d' ' -f1 > "$_bg/db/.pkgsha/tiny"
+printf '%064d tiny\n' 1 > "$_bg/hashes"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^incomplete tiny: no package of its recipe at this tree (E:000000000000); the binhost has 1.0-1 of another$' "$_bg/out" \
+    || { echo "  a binhost of another recipe passed (rc $rc):"; cat "$_bg/out"; exit 1; }
+printf '%s tiny\n%064d gone\n' "$_bhe" 2 > "$_bg/hashes"
+printf '2.0 1\n' > "$_bg/db/extra"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -qx 'incomplete gone: not in the binhost' "$_bg/out" &&
+    grep -qx 'incomplete extra 2.0-1: installed in the build tree; the binhost has no file of it' "$_bg/out" &&
+    test "$(wc -l < "$_bg/out")" = 2 \
+    || { echo "  a missing port and an unindexed install gave (rc $rc):"; cat "$_bg/out"; exit 1; }
+rm -rf "$_bg"
 echo "  signed, verified, and every refusal refused"
+
+echo
+echo "==> ports/binhostcheck refuses a binhost that is not the tree as built"
+# 010_binhost.sh runs it over every binhost it writes. A fixture tree of three
+# ports (two on a shelf, one flat, as /ports/core and src/<area> hold them)
+# and one unbuilt, their database with both sidecars, and an index whose
+# current stanzas match it, beside a superseded file and a delta that neither
+# check may count. Then each defect alone, and each must be refused.
+grep -q '^ports/binhostcheck --unbuilt /ports/unbuilt "\$OUT" /var/lib/kpkg/db' \
+    script/phases/70_image/010_binhost.sh \
+    || { echo "  010_binhost.sh does not run ports/binhostcheck over its binhost"; exit 1; }
+BC="$OUT/bhcheck"
+rm -rf "$BC"
+mkdir -p "$BC/core/shelf/alpha" "$BC/core/shelf/beta" "$BC/core/shelf/omega" \
+    "$BC/src/gamma" "$BC/bh" "$BC/db/.pkgsha" "$BC/db/.recipe"
+for p in alpha beta omega; do : > "$BC/core/shelf/$p/kpkgbuild"; done
+: > "$BC/src/gamma/kpkgbuild"
+printf '# the fixture\n\nomega\n' > "$BC/unbuilt"
+_bch() { printf '%s' "$1" | sha256sum | cut -c1-64; }
+{
+    printf 'K:kdos-index-1\nA:x86_64\nB:%s\n\n' "$(_bch b)"
+    for p in alpha beta gamma; do
+        printf 'P:%s\nV:1.0\nR:1\nA:x86_64\nF:%s-1.0-1.tar.xz\nS:1\nC:%s\nB:%s\nE:%s\nT:t\n\n' \
+            "$p" "$p" "$(_bch "c$p")" "$(_bch b)" "$(_bch "e$p")"
+        printf '1.0 1\n./\n' > "$BC/db/$p"
+        _bch "c$p" > "$BC/db/.pkgsha/$p"
+        _bch "e$p" > "$BC/db/.recipe/$p"
+    done
+    printf 'P:alpha\nV:0.9\nR:1\nA:x86_64\nF:alpha-0.9-1.tar.xz\nS:1\nC:%s\nB:%s\nE:\nT:t\n\n' "$(_bch old)" "$(_bch b)"
+    printf 'P:beta\nV:1.0\nR:1\nA:x86_64\nF:beta-1.0-1--from--beta-0.9-1.kdelta\nO:beta-0.9-1.tar.xz\nS:1\nC:%s\n\n' "$(_bch d)"
+} > "$BC/bh/PACKAGES"
+cp -a "$BC/bh/PACKAGES" "$BC/PACKAGES.good"
+cp -a "$BC/db" "$BC/db.good"
+_bcrun() { ports/binhostcheck --unbuilt "$BC/unbuilt" "$BC/bh" "$BC/db" "$BC/core" "$BC/src" > "$BC/out" 2>&1; }
+_bcreset() { cp "$BC/PACKAGES.good" "$BC/bh/PACKAGES"; rm -rf "$BC/db"; cp -a "$BC/db.good" "$BC/db"; }
+_bcrun || { echo "  a complete, current binhost was refused:"; cat "$BC/out"; exit 1; }
+grep -q '^binhostcheck: 4 port(s)' "$BC/out" \
+    || { echo "  the clean run did not count the four ports:"; cat "$BC/out"; exit 1; }
+# _bcwant <kind> <port> <what>: the run fails, naming that port under that kind.
+_bcwant() {
+    local rc=0
+    _bcrun || rc=$?
+    test "$rc" = 1 && grep -q "^  $1 $2\b" "$BC/out" \
+        || { echo "  $3 was not refused as $1 $2 (exit $rc):"; cat "$BC/out"; exit 1; }
+    _bcreset
+}
+awk -v RS= -v ORS='\n\n' '!/(^|\n)P:gamma\n/' "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant missing gamma "an index with no stanza for a port of the tree"
+sed 's/^E:'"$(_bch egamma)"'$/E:/' "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant missing gamma "a port whose only stanza has an empty E:"
+_bch rebuilt > "$BC/db/.pkgsha/beta"
+_bcwant stale beta "a current package of other bytes than the installed one"
+_bch edited > "$BC/db/.recipe/alpha"
+_bcwant stale alpha "a current package built from another recipe"
+rm -f "$BC/db/.recipe/alpha"
+_bcwant stale alpha "a current package with no recipe record"
+printf '1.1 1\n./\n' > "$BC/db/gamma"
+_bcwant stale gamma "a current package of another version than the installed one"
+rm -f "$BC/db/gamma"
+_bcwant stale gamma "a current package of a port the tree has not installed"
+awk -v RS= -v ORS='\n\n' '/(^|\n)P:beta\n/ && !/(^|\n)O:/ { print; print } !(/(^|\n)P:beta\n/ && !/(^|\n)O:/)' \
+    "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant stale beta "an index with two current stanzas for one port"
+rc=0
+ports/binhostcheck "$BC/bh" "$BC/db" "$BC/core" "$BC/src" > "$BC/out" 2>&1 || rc=$?
+test "$rc" = 1 && grep -q '^  missing omega$' "$BC/out" \
+    || { echo "  without --unbuilt, the unbuilt port was not missing (exit $rc)"; cat "$BC/out"; exit 1; }
+rc=0
+ports/binhostcheck "$BC/bh" "$BC/nodb" "$BC/core" > /dev/null 2>&1 || rc=$?
+test "$rc" = 2 || { echo "  a missing database gave exit $rc, not 2"; exit 1; }
+rm -rf "$BC"
+echo "  a complete binhost passes; a missing port, other bytes, another recipe or version, an uninstalled or doubled one is refused"
+
+echo
+echo "==> kdos-installer's recipe hash covers kinstall-core and the catalogue reader"
+# The port compiles ../kinstall-core and kdos-appbox's catalogue.c through
+# links in its own directory, and kp_recipe_hash follows them. Proved on a
+# copy of the three directories and src/libs, links kept, through the E: that
+# `kpkg index` writes for the port: an edit to each file the links reach moves
+# it, and an unedited copy keeps it.
+KI="$OUT/kihash"
+rm -rf "$KI"
+mkdir -p "$KI/src/system" "$KI/bh"
+cp -a src/system/kdos-installer src/system/kinstall-core src/system/kdos-appbox "$KI/src/system/"
+cp -a src/libs "$KI/src/"
+test -L "$KI/src/system/kdos-installer/kinstall-core" \
+    && test -L "$KI/src/system/kdos-installer/appbox/catalogue.c" \
+    && test -L "$KI/src/system/kdos-installer/appbox/kdos-appbox.h" \
+    || { echo "  src/system/kdos-installer has lost its links to kinstall-core and catalogue.c"; exit 1; }
+_kiv=$(awk -F' *= *' '$1 == "version" { print $2 }' src/system/kdos-installer/kpkgbuild)
+_kir=$(awk -F' *= *' '$1 == "release" { print $2 }' src/system/kdos-installer/kpkgbuild)
+cp "$RP/one.tar.xz" "$KI/bh/kdos-installer-$_kiv-$_kir.tar.xz"
+_kie() {
+    env PORT_REPO="$KI/src/system" KPKG_CONF=/nonexistent PKGDB_DIR=/dev/null \
+        "$OUT/kdos-kpkg" kpkg index "$KI/bh" >/dev/null 2>&1 \
+        || { echo "  kpkg index failed over the kdos-installer copy" >&2; return 1; }
+    sed -n 's/^E://p' "$KI/bh/PACKAGES"
+}
+_ki0=$(_kie)
+test -n "$_ki0" || { echo "  kpkg index wrote no E: for kdos-installer $_kiv-$_kir"; exit 1; }
+test "$(_kie)" = "$_ki0" || { echo "  kdos-installer's E: moved with nothing edited"; exit 1; }
+for f in kinstall-core/probe.c kdos-appbox/catalogue.c kdos-appbox/kdos-appbox.h; do
+    printf '\n' >> "$KI/src/system/$f"
+    _ki1=$(_kie)
+    test -n "$_ki1" && test "$_ki1" != "$_ki0" \
+        || { echo "  a whitespace edit to $f left kdos-installer's E: at ${_ki0:0:12}"; exit 1; }
+    _ki0=$_ki1
+done
+printf '\n' >> "$KI/src/system/kdos-appbox/main.c"
+test "$(_kie)" = "$_ki0" \
+    || { echo "  an edit to kdos-appbox's own main.c moved kdos-installer's E:"; exit 1; }
+rm -rf "$KI"
+echo "  an edit to probe.c, catalogue.c or its header moves the E:; kdos-appbox's other files do not"
+
+echo
+echo "==> make build refuses a release without KDOS_MAKE_BINHOST=1"
+# The Makefile's check-binhost-flag, which `build` runs first, in a scratch
+# repository: on a release/* branch, and on a release tag with no branch, a
+# run without the flag is refused and KDOS_NO_BINHOST lets it through.
+MB="$OUT/mkbinhost"
+rm -rf "$MB"
+mkdir -p "$MB"
+cp Makefile "$MB/"
+git -C "$MB" init -q
+git -C "$MB" symbolic-ref HEAD refs/heads/release/v9.9
+_mbrun() {
+    env -u KDOS_MAKE_BINHOST -u KDOS_NO_BINHOST -u KDOS_GIT_TAG -u MAKEFLAGS \
+        make -s -C "$MB" check-binhost-flag "$@" > "$MB/out" 2>&1
+}
+rc=0; _mbrun || rc=$?
+test "$rc" != 0 && grep -q 'the branch release/v9.9 builds a release' "$MB/out" \
+    || { echo "  a release branch built without the flag (exit $rc)"; cat "$MB/out"; exit 1; }
+rc=0; _mbrun KDOS_MAKE_BINHOST=0 || rc=$?
+test "$rc" != 0 || { echo "  KDOS_MAKE_BINHOST=0 passed on a release branch"; exit 1; }
+_mbrun KDOS_MAKE_BINHOST=1 || { echo "  the flag was refused:"; cat "$MB/out"; exit 1; }
+rc=0; _mbrun KDOS_NO_BINHOST="  " || rc=$?
+test "$rc" != 0 || { echo "  a blank KDOS_NO_BINHOST let a release branch through"; exit 1; }
+_mbrun KDOS_NO_BINHOST="a selftest" && grep -q 'without KDOS_MAKE_BINHOST=1: a selftest$' "$MB/out" \
+    || { echo "  KDOS_NO_BINHOST did not let the run through with its reason:"; cat "$MB/out"; exit 1; }
+git -C "$MB" symbolic-ref HEAD refs/heads/main
+_mbrun || { echo "  a branch that is not a release was refused:"; cat "$MB/out"; exit 1; }
+git -C "$MB" -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@kdos.invalid commit -q --allow-empty -m fixture
+git -C "$MB" tag v9.9
+git -C "$MB" checkout -q --detach
+rc=0; _mbrun || rc=$?
+test "$rc" != 0 && grep -q 'the release tag v9.9 on HEAD builds a release' "$MB/out" \
+    || { echo "  a release tag built without the flag (exit $rc)"; cat "$MB/out"; exit 1; }
+_mbrun KDOS_GIT_TAG=none || { echo "  KDOS_GIT_TAG=none was refused:"; cat "$MB/out"; exit 1; }
+rm -rf "$MB"
+echo "  a release branch or tag needs the flag or a named reason; other branches do not"
 
 echo
 echo "==> kdos update offers only what the signed binhost covers"
@@ -17045,6 +17312,191 @@ grep -qF 'The image carries the base system;' "$_rn/without.md" \
     || { echo "  notes without RELEASE lost a sentence:"; cat "$_rn/without.md"; exit 1; }
 rm -rf "$_rn"
 echo "  with RELEASE the Download section keeps only the ISO and the medium"
+
+echo "==> script/lib/ociimage.py writes one image, byte for byte, from one root"
+# The SDK image is pinned by its sha256 (ports/sdk.idx), so a second run over
+# the same root must give the same bytes whatever the files' times: a writer
+# that leaks an mtime, an owner name or a dict order publishes an image no
+# rebuild can match. The root spells a file through a lib -> usr/lib link, as
+# kpkg manifests do, and the layer must carry it under usr/lib.
+_oi=$(mktemp -d)
+mkdir -p "$_oi/root/usr/bin" "$_oi/root/usr/lib" "$_oi/root/etc" "$_oi/root/tmp"
+chmod 1777 "$_oi/root/tmp"
+printf '#!/bin/sh\necho hi\n' > "$_oi/root/usr/bin/hi"
+chmod 755 "$_oi/root/usr/bin/hi"
+ln -s hi "$_oi/root/usr/bin/hey"
+ln -s usr/lib "$_oi/root/lib"
+echo hello > "$_oi/root/usr/lib/greeting"
+ln "$_oi/root/usr/lib/greeting" "$_oi/root/usr/lib/greeting2"
+echo 'root:x:0:0::/root:/bin/sh' > "$_oi/root/etc/passwd"
+printf './\n./usr/bin/hi\n./usr/bin/hey\n./lib/greeting\n./usr/lib/greeting2\n./lib\n./etc/passwd\n./tmp/\n' > "$_oi/list"
+_oimk() {
+    python3 -I script/lib/ociimage.py --root "$_oi/root" --list "$_oi/list" \
+        --name localhost/kdos-sdk:selftest --out "$1" --epoch 1735689600 \
+        --label org.opencontainers.image.version=selftest --env PATH=/usr/bin \
+        --workdir /workspace --cmd /usr/bin/hi --dir workspace:0755 > /dev/null
+}
+_oimk "$_oi/a.tar.xz" || { echo "  ociimage.py failed"; exit 1; }
+touch -d '2030-06-01 12:00' "$_oi/root/usr/lib/greeting" "$_oi/root/etc/passwd" "$_oi/root/usr/bin"
+_oimk "$_oi/b.tar.xz" || { echo "  ociimage.py failed the second time"; exit 1; }
+cmp -s "$_oi/a.tar.xz" "$_oi/b.tar.xz" \
+    || { echo "  two runs over one root wrote different bytes"; exit 1; }
+xz -dc "$_oi/a.tar.xz" > "$_oi/a.tar" || { echo "  the image is not xz"; exit 1; }
+python3 -I - "$_oi/a.tar" <<'PYEOF' || exit 1
+import hashlib, io, json, sys, tarfile
+def fail(m):
+    print("  " + m); sys.exit(1)
+outer = tarfile.open(sys.argv[1])
+names = outer.getnames()
+if names != sorted(names):
+    fail(f"the archive's names are not sorted: {names}")
+for want in ("index.json", "manifest.json", "oci-layout"):
+    if want not in names:
+        fail(f"the archive has no {want}")
+blob = lambda n: outer.extractfile(n).read()
+for m in outer.getmembers():
+    if (m.uid, m.gid, m.uname, m.gname, m.mtime) != (0, 0, "", "", 1735689600):
+        fail(f"{m.name}: owner or time is not 0/0 at the epoch")
+    if m.isfile() and m.name.startswith("blobs/sha256/") \
+            and hashlib.sha256(blob(m.name)).hexdigest() != m.name.rsplit("/", 1)[1]:
+        fail(f"{m.name}: the blob is not its own sha256")
+dm = json.loads(blob("manifest.json"))
+if dm[0]["RepoTags"] != ["localhost/kdos-sdk:selftest"]:
+    fail(f"manifest.json names {dm[0]['RepoTags']}")
+conf = json.loads(blob(dm[0]["Config"]))
+layer = blob(dm[0]["Layers"][0])
+if conf["rootfs"]["diff_ids"] != ["sha256:" + hashlib.sha256(layer).hexdigest()]:
+    fail("the config's diff_id is not the layer's sha256")
+if conf["config"]["Labels"] != {"org.opencontainers.image.version": "selftest"} \
+        or conf["config"]["WorkingDir"] != "/workspace" or conf["created"] != "2025-01-01T00:00:00Z":
+    fail(f"the config is not what was asked: {conf}")
+idx = json.loads(blob("index.json"))["manifests"][0]
+om = json.loads(blob("blobs/sha256/" + idx["digest"].split(":")[1]))
+if idx["annotations"]["io.containerd.image.name"] != "localhost/kdos-sdk:selftest" \
+        or om["config"]["digest"] != "sha256:" + dm[0]["Config"].rsplit("/", 1)[1]:
+    fail("index.json does not lead to manifest.json's config")
+lt = tarfile.open(fileobj=io.BytesIO(layer))
+got = {m.name: m for m in lt.getmembers()}
+want = ["etc", "etc/passwd", "lib", "tmp", "usr", "usr/bin", "usr/bin/hey", "usr/bin/hi",
+        "usr/lib", "usr/lib/greeting", "usr/lib/greeting2", "workspace"]
+if sorted(got) != want:
+    fail(f"the layer holds {sorted(got)}, not {want}")
+if not got["lib"].issym() or got["lib"].linkname != "usr/lib":
+    fail("lib is not the link to usr/lib")
+if not got["usr/lib/greeting2"].islnk() or got["usr/lib/greeting2"].linkname != "usr/lib/greeting":
+    fail("the hard link is not a link to the first name")
+if got["tmp"].mode != 0o1777 or got["usr/bin/hi"].mode != 0o755:
+    fail("a mode was not kept")
+if any((m.uid, m.gid, m.mtime) != (0, 0, 1735689600) for m in got.values()):
+    fail("a layer entry is not 0/0 at the epoch")
+PYEOF
+echo './usr/lib/absent' >> "$_oi/list"
+_oimk "$_oi/c.tar.xz" 2> "$_oi/err" && { echo "  a listed path the root lacks was not refused"; exit 1; }
+grep -q 'usr/lib/absent' "$_oi/err" || { echo "  the refusal does not name the path:"; cat "$_oi/err"; exit 1; }
+[ ! -e "$_oi/c.tar.xz" ] && [ ! -e "$_oi/c.tar.xz.layer" ] && [ ! -e "$_oi/c.tar.xz.new" ] \
+    || { echo "  a refused run left a file behind"; exit 1; }
+rm -rf "$_oi"
+echo "  two runs are identical; the layer is sorted, 0/0 at the epoch, through the root's links"
+
+echo
+echo "==> passplan names the phase, the forced ports and the 10_bootstrap steps a change needs"
+if ! command -v git >/dev/null 2>&1; then
+    echo "  skipped: no git on this host"
+else
+_pp=$(mktemp -d)
+(
+set -e
+_ppsrc=$PWD
+cd "$_pp"
+mkdir -p testing ports/core/math/gmp ports/core/devel/gcc \
+    src/system/kdos-tools src/system/kdos-installer src/system/kinstall-core \
+    src/system/kdos-doc src/system/kdos-kfs src/libs/libkpkg src/libs/libktui \
+    script/phases/10_bootstrap script/phases/20_selfhost \
+    script/phases/41_system/packages.d script/phases/42_graphics/packages.d \
+    script/phases/70_image script/book docs/kdos docs/kfs fs/etc
+cp "$_ppsrc/testing/passplan.sh" testing/
+for n in gmp gcc; do
+    d=$(ls -d ports/core/*/$n)
+    printf 'name = %s\nversion = 1\nrelease = 1\nsource = https://x/%s-1.tar.gz\nsha256 = 00  %s-1.tar.gz\n' \
+        "$n" "$n" "$n" > "$d/kpkgbuild"
+    echo 'make' > "$d/build.sh"
+done
+echo 'depends = gmp' >> ports/core/devel/gcc/kpkgbuild
+for n in kdos-tools kdos-installer kdos-doc kdos-kfs; do
+    printf 'name = %s\nversion = 1\nrelease = 1\n' "$n" > "src/system/$n/kpkgbuild"
+    echo 'gcc' > "src/system/$n/build.sh"
+done
+echo 'int t;' > src/system/kdos-tools/main.c
+echo 'int i;' > src/system/kdos-installer/main.c
+echo 'int c;' > src/system/kinstall-core/core.c
+echo 'int k;' > src/libs/libkpkg/kp.c
+echo 'int u;' > src/libs/libktui/kt.c
+ln -s ../../../docs/kdos src/system/kdos-doc/kdos
+ln -s ../../../docs/kfs src/system/kdos-kfs/docs
+ln -s ../../../script/book src/system/kdos-kfs/book
+for s in 000_file_system.sh 120_kpkg.sh 130_kinstall.sh; do
+    echo '#!/bin/bash' > "script/phases/10_bootstrap/$s"
+done
+echo '#!/bin/bash' > script/phases/70_image/110_iso.sh
+echo gcc > script/phases/20_selfhost/packages.txt
+printf 'kdos-doc\nkdos-kfs\n  kdos-installer\n' > script/phases/41_system/packages.d/src-system.txt
+echo kdos-tools > script/phases/42_graphics/packages.d/src-system.txt
+echo '# KDOS' > docs/kdos/README.md
+echo '# KFS' > docs/kfs/README.md
+echo 'x' > script/book/kfs.lua
+echo 'NAME=KDOS' > fs/etc/os-release
+echo 'licence' > LICENSE
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q .
+git add -A
+git -c user.name=t -c user.email=t@t commit -qm base
+)
+[ $? -eq 0 ] || { echo "  could not lay out the scratch tree"; exit 1; }
+_ppcase() {   # <what> <file> <expected line>...
+    local what=$1 f=$2 out
+    shift 2
+    echo "/* probe */" >> "$_pp/$f"
+    out=$(cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh HEAD) \
+        || { echo "  $what: passplan failed"; exit 1; }
+    (cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null git checkout -q -- "$f")
+    for want in "$@"; do
+        grep -qxF -- "$want" <<<"$out" || {
+            echo "  $what: no line '$want' in:"; echo "$out"; exit 1; }
+    done
+    grep '^make ' <<<"$out" | grep -v ' KDOS_MAKE_BINHOST=1 ' >/dev/null && {
+        echo "  $what: a command without KDOS_MAKE_BINHOST=1:"; echo "$out"; exit 1; }
+    return 0
+}
+_ppcase "a kdos-tools edit" src/system/kdos-tools/main.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 42_graphics"'
+_ppcase "a libkpkg edit" src/libs/libkpkg/kp.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:120_kpkg.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system"'
+_ppcase "a libktui edit" src/libs/libktui/kt.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"'
+_ppcase "a docs/kdos edit" docs/kdos/README.md \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-kfs"'
+_ppcase "a kinstall-core edit" src/system/kinstall-core/core.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-installer"'
+_ppcase "a dependency no list names" ports/core/math/gmp/build.sh \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 20_selfhost --rebuild kdos-kfs"'
+_ppcase "an fs/ edit" fs/etc/os-release \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:000_file_system.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-kfs"'
+_ppcase "a LICENSE edit" LICENSE \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:000_file_system.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 70_image"'
+for _ppbad in KDOS_MAKE_BINHOST=0 BUILD_ARGS=--fresh 'X=a b'; do
+    _pprc=0
+    (cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh --make "$_ppbad" HEAD >/dev/null 2>&1) || _pprc=$?
+    [ "$_pprc" -eq 2 ] || { echo "  --make '$_ppbad' was not refused"; exit 1; }
+done
+_ppout=$(cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh HEAD)
+grep -q '^make ' <<<"$_ppout" && { echo "  an unchanged tree planned a build:"; echo "$_ppout"; exit 1; }
+rm -rf "$_pp"
+echo "  each edit plans its phase, its forced ports and its 10_bootstrap steps"
+fi
 
 echo
 echo "all good"
