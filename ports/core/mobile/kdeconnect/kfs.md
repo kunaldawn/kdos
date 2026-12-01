@@ -36,9 +36,8 @@ tray, and the `kdeconnect-cli` command. Browsing the phone's files mounts them w
   plugin only when it finds the library, and otherwise drops it without an error.
 
 ## Notes
-`build.sh` renders upstream's SVG logo, `icons/app/sc-apps-kdeconnect.svg`, to PNG icons at 48,
-64, 128 and 256 pixels with `rsvg-convert` from [librsvg](#port-librsvg), so the `kdeconnect`
-icon resolves in hicolor at those sizes whatever icon theme is chosen.
+Upstream installs its logo, `icons/app/sc-apps-kdeconnect.svg`, as the scalable hicolor icon
+`kdeconnect`, so the entries' icon resolves whatever icon theme is chosen.
 
 The three desktop entries are KDOS's own, written over upstream's. KAboutData names each window's
 Wayland app id from the reversed organisation domain and the component name, and each entry's

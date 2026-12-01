@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = upower
-version     = 1.91.4
+version     = 1.91.5
 release     = 1
 source      = https://gitlab.freedesktop.org/upower/upower/-/archive/v$version/upower-v$version.tar.bz2
-sha256      = de2cd848c927e267f37d1aa6b52631857055b0a1fc76c0e10e173723d83abeae  upower-1.91.4.tar.bz2
+sha256      = c465a1c7fc05d00ac2bc7321c19b9b7e479410d8392bd7eb3e714275729629fd  upower-1.91.5.tar.bz2
 description = D-Bus daemon for power-related stats and policy (battery, AC, suspend hints)
 homepage    = https://upower.freedesktop.org/
 license     = GPL-2.0-or-later

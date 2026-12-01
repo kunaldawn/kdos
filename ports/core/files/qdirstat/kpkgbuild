@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qdirstat
-version     = 2.0
+version     = 2.0.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/shundhammer/qdirstat/archive/refs/tags/$version.tar.gz
-sha256      = a0b2ba91caf68ec4ee7705d5063bc542ac8aea4d421451103245c69d272bf19f  qdirstat-2.0.tar.gz
+sha256      = 5d7e3dd5ed7db7d8aa9090c50ee48e699666277196a4d90ad39000de4538a5bf  qdirstat-2.0.1.tar.gz
 description = Disk usage as a tree and a treemap, with cleanup actions
 homepage    = https://github.com/shundhammer/qdirstat
 license     = GPL-2.0-only
-depends     = qt6-qtbase qt6-qt5compat qt6-qtsvg qt6-qtwayland zlib librsvg perl
+depends     = qt6-qtbase qt6-qt5compat qt6-qtsvg qt6-qtwayland zlib perl

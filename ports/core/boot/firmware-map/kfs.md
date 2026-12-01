@@ -1,7 +1,7 @@
 ## About
 
 Which vendor port ships each file of [linux-firmware](#port-linux-firmware):
-`/usr/share/kdos/firmware-map`, one `<port> <path>` line per file and link, 6,576 lines and 321,604
+`/usr/share/kdos/firmware-map`, one `<port> <path>` line per file and link, 7,196 lines and 356,343
 bytes, read by
 [`kdos firmware sync`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-firmware) to turn a
 firmware file a driver asks for into the port to install. It is built from the same tarball by the

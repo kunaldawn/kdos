@@ -40,18 +40,13 @@ one of those ports reaches Node when the library is rebuilt, without rebuilding 
   Rust crates Temporal is written in are vendored in the tarball under `deps/crates`, and
   [rust](#port-rust) is in `depends` for this.
 - `--with-intl=system-icu` — Takes `Intl`, Unicode and time-zone support from the system ICU
-  ([icu](#port-icu)) instead of the ICU subset in `deps/icu-small`. This is what the Temporal
-  patch works around: V8 reaches Temporal's time-zone data through an ICU header that a
-  system ICU does not install.
+  ([icu](#port-icu)) instead of the ICU subset in `deps/icu-small`. Temporal then reads its
+  time-zone rules from the system ICU's `zoneinfo64` resource when it first needs them, and the
+  copy of that file vendored under `deps/crates` is not compiled in.
 
 ## Notes
-The `patch` and `install` lines at the top of `build.sh` belong together. The patch makes V8 compile
-Temporal's time-zone rules into the binary from the `zoneinfo64` crate's `zoneinfo64.res`, and the
-`install` line then replaces that file with the one the icu port compiles from its own source, under
-`/usr/share/icu/<version>/`. The rules Temporal uses are therefore the system ICU's tz release, but
-set when Node is built: an icu update with new time-zone rules reaches `Intl` at once and reaches
-`Temporal` only when this port is rebuilt. The path is read from `pkg-config --modversion icu-uc`,
-so it follows the installed icu without an edit here.
+Temporal and `Intl` take their time-zone rules from the same place, the system ICU's data, read
+at run time. An [icu](#port-icu) update with new rules reaches both without rebuilding this port.
 
 npm installs its manual pages inside its own module, under `/usr/lib/node_modules/npm/man/`, where
 `man` does not look. The loop at the end copies each section into `/usr/share/man`, so

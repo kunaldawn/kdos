@@ -26,7 +26,3 @@ are repeated below, and the two ports install side by side.
 
 ## Patches
 - `x11-include-order.patch` — moves `#include <X11/Xlib.h>` after the WebKit headers in `PointerLockManagerX11.cpp`. Macros from `X11/X.h` collide with definitions in WebKit's bmalloc code, so Xlib must come after them.
-
-## Notes
-With WebDriver off, the WebDriver source is not compiled, so this port does not carry the GTK 3
-build's `webdriver-release-log.patch`.

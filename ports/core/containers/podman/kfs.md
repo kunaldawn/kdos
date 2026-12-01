@@ -69,7 +69,7 @@ not to this package, because buildah and skopeo read it too; the settings are in
 ## Patches
 
 `0001-exclude-systemd-commands-build-tag.patch` adds the `exclude_systemd_commands` build tag.
-Upstream 6.1.2 has no tag or flag that leaves out any of the three systemd commands.
+Upstream 6.2.1 has no tag or flag that leaves out any of the three systemd commands.
 
 The patch puts a `//go:build !exclude_systemd_commands` constraint on
 `cmd/podman/generate/systemd.go` and on `cmd/podman/auto-update.go`. `podman auto-update`

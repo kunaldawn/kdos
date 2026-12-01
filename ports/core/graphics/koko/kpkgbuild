@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = koko
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f7fce0d885ac53ddd3fc30d443cbff694b5432eb0745efae0556dbfe270c5830  koko-26.08.2.tar.xz
+sha256      = 51a91aae40c7c606235c218eee32f59048a528394ba68994a7ce34d26bcf3e5e  koko-26.08.3.tar.xz
 description = Photo and video gallery — browse by folder, place and date, with slideshows and basic image editing
 homepage    = https://apps.kde.org/koko/
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-4.0 AND CC0-1.0

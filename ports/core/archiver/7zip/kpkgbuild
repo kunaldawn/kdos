@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = 7zip
-version     = 26.03
+version     = 26.06
 release     = 2
 source      = $name-$version.tar.gz::https://github.com/ip7z/7zip/archive/refs/tags/$version.tar.gz
-sha256      = 74b11efd8559f9b3dc652e89dc8ebdf4acb66e514a745e44cf75582cdf4512fd  7zip-26.03.tar.gz
+sha256      = 63bbf0ede83e4286ec8a2905ed732a12acc36dd4771984d870b054240ce761fa  7zip-26.06.tar.gz
 description = Packs and unpacks 7z, zip, rar, tar, iso, cab, deb, rpm and disk images, with 7-Zip's 7zz
 homepage    = https://7-zip.org/
 license     = LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR-restriction

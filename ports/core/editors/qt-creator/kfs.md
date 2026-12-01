@@ -41,20 +41,15 @@ QtWebEngine. No port installs any `.qch` file, as QDoc is not built in
 - `-DHELPVIEWER_DEFAULT_BACKEND=litehtml` — Show help pages with litehtml. It is upstream's
   default.
 - `-DCMAKE_REQUIRE_FIND_PACKAGE_Clang=ON` — This switch and the `CMAKE_REQUIRE_FIND_PACKAGE_`
-  switches for `LibArchive`, `yaml-cpp`, `elfutils` and `Zstd` turn each of those optional
-  `find_package` calls into a configure error when the package is missing. Without them a miss is
-  quiet: libarchive and yaml-cpp fall back to the copies in `src/libs/3rdparty`, the perf parser
-  is left out with only a status line when elfutils is missing, and without zstd it reads no
-  compressed perf data.
-- `-DCMAKE_DISABLE_FIND_PACKAGE_LibRustcDemangle=ON`, `-DCMAKE_DISABLE_FIND_PACKAGE_LibDDemangle=ON`
-  — The perf parser can demangle Rust and D symbols through these two libraries. Neither is a
-  port, so neither is looked for.
+  switches for `LibArchive`, `yaml-cpp` and `elfutils` turn each of those optional `find_package`
+  calls into a configure error when the package is missing. Without them a miss is quiet:
+  libarchive and yaml-cpp fall back to the copies in `src/libs/3rdparty`, and without elfutils the
+  profiler builds with no DWARF unwinding and refuses a perf session in DWARF mode.
 
 ## Notes
 
-`no-execinfo.h.patch` and `no-malloc_trim.patch` are Alpine's musl patches. musl has no
-`execinfo.h`, so the backtrace on a failed assertion is compiled out, and no `malloc_trim`, so the
-call that returns freed memory to the system a minute after a key or mouse press is removed.
+`no-execinfo.h.patch` compiles the backtrace on a failed assertion only on glibc: musl has no
+`execinfo.h`.
 
 Code Paster, a front end to paste services, stays built: the version-control plugin names it as a
 recommended plugin, and configure stops if its target is missing.

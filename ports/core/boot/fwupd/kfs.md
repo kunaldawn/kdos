@@ -92,9 +92,6 @@ person uses it, and where the capsule goes on the ESP, is in
   fixed paths at configure time for `usb.ids` and stops with "could not auto-detect
   -Dvendor_ids_dir=" when none holds one.
 
-## Patches
-- `esp-mount-path.patch` — Lets the daemon find the EFI system partition without udisks. Upstream first asks udisks for ESP and then for BDP partitions; when that gives no FAT ESP and no internal FAT BDP, whether because udisks is not running or because it knows of none, the patch reads `EspLocation` from `fwupd.conf` and, if set, describes the filesystem mounted there itself, before upstream's last udisks call, the block-device check that turns "nothing found" into an error: it must be a mount point (its device differs from its parent's), a FAT filesystem, and on a partition; the partition number, start and size are read from `/sys/dev/block/<major>:<minor>`, the device node from its `uevent`, and the partition UUID and type from the udev database under `/run/udev/data`. A partition the udev database does not describe still gives a volume with no UUID, usable for capsule-on-disk and not for a boot entry. The patch adds `fu_volume_new_esp_from_mount_path()` and, when there is no udisks proxy, makes the volume's size, offset and number return the probed values and its block size come from the probed device node.
-
 ## Notes
 - **`EspLocation` and the patch go together.** `build.sh` writes `/etc/fwupd/fwupd.conf` with
   `EspLocation=/boot/efi`, the mount point the installer's `fstab` gives the ESP, and the patch

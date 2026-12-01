@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-tornado
-version     = 6.5.10
+version     = 6.6.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/t/tornado/tornado-$version.tar.gz
-sha256      = a6b1ccd08c04b4a06fb5aeb381be99de5ad1e5375c1785e31d78c880feb57687  python3-tornado-6.5.10.tar.gz
+sha256      = 28e6311402af59c8b02e3fa0f5e7d8eb465b25081381803b127d97e6a4395d5a  python3-tornado-6.6.1.tar.gz
 description = The asynchronous web server and networking library under Jupyter
 homepage    = https://www.tornadoweb.org/
 license     = Apache-2.0

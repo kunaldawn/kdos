@@ -44,9 +44,7 @@ message catalogs, so the package-wide English-only rule (see
 [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy))
 does not reach them.
 
-Upstream installs its icon as SVG only, in `hicolor/scalable`. `build.sh` renders
-`contrib/icons/dosbox-x.svg` with `rsvg-convert` from [librsvg](#port-librsvg) into five PNG sizes
-in the hicolor theme.
+Upstream installs its icon as SVG, in `hicolor/scalable`.
 
 Upstream's desktop entry is replaced: its `StartupWMClass` ends in a space, which no app_id
 matches. SDL's Wayland app_id is the executable's name, `dosbox-x`.

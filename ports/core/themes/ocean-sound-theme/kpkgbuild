@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ocean-sound-theme
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 354f0e7ff7bf7eb90defd4e0609b3a47d2349744aab7cb238ab8e12668c36316  ocean-sound-theme-6.8.2.tar.xz
+sha256      = f13f85e49cac35be429c50e95b21ce281f4a6bba02ecd006a073adcd4f299ab8  ocean-sound-theme-6.8.3.tar.xz
 description = Ocean sound theme — Plasma's login, notification, alert and alarm sounds
 homepage    = https://invent.kde.org/plasma/ocean-sound-theme
 license     = CC-BY-SA-4.0 AND BSD-2-Clause AND CC0-1.0

@@ -1,7 +1,7 @@
 ## About
 
 Broadcom's share of [linux-firmware](#port-linux-firmware): `brcm/` and `cypress/`, the `brcmfmac`
-Wi-Fi and Bluetooth firmware, and `bnx2/`, `bnx2x/` and `tigon/` for NetXtreme Ethernet. 161 files
+Wi-Fi and Bluetooth firmware, and `bnx2/`, `bnx2x/` and `tigon/` for NetXtreme Ethernet. 163 files
 and links, 14,900,487 bytes. It is not on the installation medium; `kdos firmware sync` installs
 it.
 

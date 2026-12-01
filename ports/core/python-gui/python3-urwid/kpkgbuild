@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-urwid
-version     = 4.1.7
+version     = 5.2.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/u/urwid/urwid-$version.tar.gz
-sha256      = e69c299f0e9cdedb839d5ec6d58d31b08fa6895cfc5dfd59c8cb016377aab26f  python3-urwid-4.1.7.tar.gz
+sha256      = 7d2d38178e98ae76e1073795fb60ae89979a96d9d036c1cfac2c514f208bc367  python3-urwid-5.2.1.tar.gz
 description = Console user interface library for python
 homepage    = https://urwid.org/
 license     = LGPL-2.1-or-later

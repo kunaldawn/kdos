@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcmutils
-version     = 6.31.0
+version     = 6.32.0
 release     = 2
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = e7c96296f2cc31b68c323559890df1e197dcb9c663822682dc97737c1b811610  kcmutils-6.31.0.tar.xz
+sha256      = 473395787e6921d37298e191cc1718f8818f630b98bdf312583ad25606f6a09e  kcmutils-6.32.0.tar.xz
 description = KDE Frameworks: configuration modules for widget and QML settings pages
 homepage    = https://invent.kde.org/frameworks/kcmutils
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND GPL-2.0-or-later

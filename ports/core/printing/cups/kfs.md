@@ -82,6 +82,18 @@ writes. The scheduler knows that directive only when it is built for on-demand s
 directive IdleExitTimeout` in `/var/log/cups/error_log`. No configure switch leaves it out:
 `--with-idle-exit-timeout=no` still writes it, as `IdleExitTimeout 0`.
 
+`submission-timeout.patch` is upstream's commit 6c61d23 on the 2.4.x branch, made after 2.4.20:
+the fix for CVE-2026-107885 (GHSA-hhw5-qqmc-p6rg). Without it the scheduler expires no
+incomplete job while any client holds a Send-Document request open, so one client keeps every
+incomplete job alive for as long as it likes; with it, an open Send-Document defers a job's
+expiry only until the job's `MultipleOperationTimeout` has run out.
+Of the other advisories repology matches against 2.4.20, none is in this source:
+CVE-2008-1033 is in Mac OS X 10.5's scheduler and CVE-2009-0032 in Mandriva's packaging, both
+given an unbounded range, and CVE-2022-26691's range is written in Apple's version numbers
+(below 499.4); CUPS fixed it in 2.4.2. The 2.4.x branch
+holds further fixes past 2.4.20 that are not carried here; a release past 2.4.20 carries all of
+them, and this patch with them.
+
 ## Notes
 `build.sh` stages the install with `make BUILDROOT=$PKG install`. `BUILDROOT` is the prefix every
 install path in CUPS's `Makedefs` is built on; it defaults to `$(DSTROOT)$(DESTDIR)`, so setting it

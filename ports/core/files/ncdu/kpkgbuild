@@ -9,14 +9,14 @@
 # ---------------------------------
 
 name        = ncdu
-version     = 2.11.1
+version     = 2.13.0
 release     = 2
 source      = $name-$version.tar.gz::https://github.com/BratishkaErik/ncdu/archive/refs/tags/v$version.tar.gz
-source      = ncdudep-translate_c.tar.gz::https://codeberg.org/vancluever/translate-c/archive/119c5d0551c4b025d7a5d6963cf4dd32f9151a4b.tar.gz
-source      = ncdudep-aro.tar.gz::https://github.com/vancluever/arocc/archive/c32de628ac29c765f8794e86374810ae5fb5c115.tar.gz
-sha256      = 15fdf82c6e5c564ecfc0d794c2b6182972b5d80e37fff9a83c6c4e7af2c31a01  ncdu-2.11.1.tar.gz
-sha256      = 30f9ab7cf21677edfe9bc796f8fbb33cb008325e70154ba928be79aeb0146980  ncdudep-translate_c.tar.gz
-sha256      = 3b5740cf1f122d53589e8d6bbf99e37325b278d4270523367b19842094475cd7  ncdudep-aro.tar.gz
+source      = ncdudep-translate_c.tar.gz::https://codeberg.org/ziglang/translate-c/archive/2.0.2.tar.gz
+source      = ncdudep-aro.tar.gz::https://codeberg.org/ziglang/arocc/archive/630d99ed60fe61ccabe721f1af60881f8b2adde3.tar.gz
+sha256      = 9756eedb8d426d64d62e01afd69254bfa32e86c26c2ce4c7c45c0390326694e6  ncdu-2.13.0.tar.gz
+sha256      = 0055bf8e96089eccb2bd231798d26526b8c99bb0f8c387282f711507b64813c8  ncdudep-translate_c.tar.gz
+sha256      = 0405d59ed5894cb549bc26ea484fa27c48df34d703b25a3cb878a50c299b2609  ncdudep-aro.tar.gz
 description = Disk usage analyser with an ncurses interface
 homepage    = https://github.com/BratishkaErik/ncdu
 license     = MIT

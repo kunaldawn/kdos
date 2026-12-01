@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = rclone
-version     = 1.75.1
+version     = 1.76.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/rclone/rclone/archive/refs/tags/v$version.tar.gz
-sha256      = fcc9351ab3976c73b4824cf7919f98f911f2442a606e2910fc2bd562111da220  rclone-1.75.1.tar.gz
-sha256      = de35ac0ae09dbf992286c0e4c2b9d2f9f2b7c944cd67296cb6a8ab3f790f5042  rclone-vendor-1.75.1.tar.xz
+sha256      = 8cb7e5d576fe9a3aef8b1a0785e2ffc6c1953f8ed109f42000b0b86718f6628b  rclone-1.76.0.tar.gz
+sha256      = 68c6f3acdd86c5c4c7bdfd2d47d071809b2b2f0ab12ce4611e9c7980e2c2b15a  rclone-vendor-1.76.0.tar.xz
 description = Syncs files between local disks and remote storage, and verifies copies with rclone check
 homepage    = https://rclone.org/
 license     = MIT

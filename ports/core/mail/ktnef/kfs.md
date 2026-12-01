@@ -13,5 +13,5 @@ calendar plugins in [kdepim-addons](#port-kdepim-addons) use it.
 
 ## Notes
 
-The configure requires `KPim6CalendarUtils` 6.8.2 or newer, the PIM library version of Gear
-26.08.2's [kcalutils](#port-kcalutils); an older kcalutils stops it.
+The configure requires `KPim6CalendarUtils` 6.8.3 or newer, the PIM library version of Gear
+26.08.3's [kcalutils](#port-kcalutils); an older kcalutils stops it.

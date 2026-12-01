@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-rpds-py
-version     = 2026.6.3
+version     = 2026.9.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/r/rpds-py/rpds_py-$version.tar.gz
-sha256      = 1cebd1337c242e4ec2293e541f712b2da849b29f48f0c293684b71c0632625d4  python3-rpds-py-2026.6.3.tar.gz
-sha256      = b9b13414d67faa6906e78dc00c6289aed05c34b4db8f26c8349b36026e0314b6  python3-rpds-py-vendor-2026.6.3.tar.xz
+sha256      = 4793ef7f78268b124b73fa933440f01d258bbae01de9fa53e9080c9ab0425a12  python3-rpds-py-2026.9.1.tar.gz
+sha256      = 6a5b4565f8eee508ff8f6887d98c775e3bbd85eefa55a52e255a955ec4ecaf00  python3-rpds-py-vendor-2026.9.1.tar.xz
 description = Persistent data structures in Rust, under jsonschema's referencing
 homepage    = https://github.com/crate-py/rpds
 license     = MIT

@@ -18,15 +18,19 @@ carries readers only for the drivers an x86-64 KDOS machine can have
   That driver is not something this tree can build, so the backend would have nothing to load.
 - `-DAMDGPU_SUPPORT=ON` — AMD GPUs through the `amdgpu` kernel driver and
   [libdrm](#port-libdrm).
+- `-DRADEON_SUPPORT=ON` — Older ATI and AMD GPUs through the `radeon` kernel driver.
 - `-DINTEL_SUPPORT=ON` — Intel GPUs through the `i915` and `xe` kernel drivers.
 - `-DMSM_SUPPORT=OFF`, `-DPANFROST_SUPPORT=OFF`, `-DPANTHOR_SUPPORT=OFF`, `-DV3D_SUPPORT=OFF` —
   The Adreno (`msm`), Mali (`panfrost`, `panthor`) and Raspberry Pi (`v3d`) drivers, which exist
   only on Arm systems.
 - `-DROCKCHIP_SUPPORT=OFF` — The Rockchip NPU reader, which upstream enables only on Arm Linux.
-- `-DASCEND_SUPPORT=OFF`, `-DTPU_SUPPORT=OFF`, `-DMETAX_SUPPORT=OFF`, `-DENFLAME_SUPPORT=OFF` —
-  Huawei Ascend NPUs (through `libdcmi.so` from the Ascend driver), Google TPUs (through
-  `libtpuinfo.so`), MetaX GPUs (through `libmxsml`) and Enflame GCUs (through `libefml`). Each
-  vendor library comes from a vendor driver stack that is not a port.
+- `-DASCEND_SUPPORT=OFF`, `-DTPU_SUPPORT=OFF`, `-DMETAX_SUPPORT=OFF`, `-DENFLAME_SUPPORT=OFF`,
+  `-DIXML_SUPPORT=OFF` — Huawei Ascend NPUs (through `libdcmi.so` from the Ascend driver), Google
+  TPUs (through `libtpuinfo.so`), MetaX GPUs (through `libmxsml`), Enflame GCUs (through
+  `libefml`) and Iluvatar CoreX GPUs (through `libixml`). Each vendor library comes from a vendor
+  driver stack that is not a port.
+- `-DTENSTORRENT_SUPPORT=OFF` — Tenstorrent accelerators, read through the out-of-tree `tt-kmd`
+  kernel driver, which the tree's kernel does not carry.
 - `-DUSE_LIBUDEV_OVER_LIBSYSTEMD=ON` — Discover devices through libudev, which
   [eudev](#port-eudev) provides, even if a libsystemd is found. KDOS has no systemd
   ([principles](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)); with the switch

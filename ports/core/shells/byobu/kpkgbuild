@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = byobu
-version     = 7.19
+version     = 7.24
 release     = 1
 source      = https://github.com/dustinkirkland/$name/archive/refs/tags/$version.tar.gz
-sha256      = d246c57ba380b4fa680b783997ff189c51b9f4dd12edf4b719a1f2d84a2e1d2e  byobu-7.19.tar.gz
+sha256      = 84151a9034070cb43de07642eeb37c2f60f8952c3b83526a9e1af1ec86dd4d39  byobu-7.24.tar.gz
 description = Text-based window manager and terminal multiplexer
 homepage    = https://www.byobu.org/
 license     = GPL-3.0-only

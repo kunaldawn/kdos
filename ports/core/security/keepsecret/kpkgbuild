@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = keepsecret
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9dfc788927c536c0a37537ffb1e4b6b4e0dbf2b1e36bfb5fbcc5dcc725a051de  keepsecret-26.08.2.tar.xz
+sha256      = 49addd36539f7d283cd99c8faa31d0951d25d681ef1683b8bdf563e24cbca62f  keepsecret-26.08.3.tar.xz
 description = Secret Service browser — the collections and passwords any provider keeps for the session
 homepage    = https://apps.kde.org/keepsecret/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later

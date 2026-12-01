@@ -9,7 +9,7 @@ points at it; every consumer runs `wayland-scanner` or Qt's generator on the fil
 ## Notes
 
 It has its own version and its own download directory, `stable/plasma-wayland-protocols/`, and is
-not part of the Plasma release set; KWin 6.8.2 requires 1.23.0. `BUILD_TESTING` is on by
+not part of the Plasma release set; KWin 6.8.3 requires 1.23.0. `BUILD_TESTING` is on by
 default here, and its tests would make the configure require `wayland-scanner` and the Wayland
 client library, so `build.sh` turns it off. There is nothing to compile: `cmake --install`
 copies the files straight from the configured tree. [qt6-qtbase](#port-qt6-qtbase) is in

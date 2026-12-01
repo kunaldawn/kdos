@@ -351,9 +351,9 @@ by writing each account's GTK settings; KDOS writes nothing under `~/.config/gtk
 Chromium is built without its Qt theme, so its `initial_preferences` start each new profile on the
 GTK theme and KWin's title bar, where it follows the scheme like any GTK application. A Qt 5
 application has no Plasma integration to read the scheme (there is no KDE Frameworks 5), so it is
-themed by qt5ct: `kdos theme` points qt5ct at the accent's generated palette, and the account
-skeleton sets KeePassXC, which would otherwise replace that palette with its own, to its `classic`
-theme. KTextEditor's editor (Kate, KWrite, KDevelop) takes its colours from a syntax-highlighting
+themed by qt5ct: `kdos theme` points qt5ct at the accent's generated palette. The account
+skeleton sets KeePassXC, which would otherwise replace the scheme's palette with its own, to its
+`classic` theme. KTextEditor's editor (Kate, KWrite, KDevelop) takes its colours from a syntax-highlighting
 theme, not the scheme, and picks the installed theme whose background is exactly the view's
 background, so `kdos-theme` writes one per accent from the same palette. Tk, FLTK and Java's Swing
 and AWT read none of these and draw their own defaults; see

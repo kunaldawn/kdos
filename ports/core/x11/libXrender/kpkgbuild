@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libXrender
-version     = 0.9.12
+version     = 0.9.13
 release     = 1
 source      = https://www.x.org/releases/individual/lib/$name-$version.tar.xz
-sha256      = b832128da48b39c8d608224481743403ad1691bf4e554e4be9c174df171d1b97  libXrender-0.9.12.tar.xz
+sha256      = 3fe88c609df6782e1e7af2e4de36b2563d70cd70ff7dcb1cda561ad64912bb64  libXrender-0.9.13.tar.xz
 description = X11 RENDER extension client library
 homepage    = https://gitlab.freedesktop.org/xorg/lib/libXrender
 license     = HPND-sell-variant

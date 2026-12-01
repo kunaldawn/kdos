@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kiten
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = ee07e3450dd835f86ec15bfdbc00d0b14e8d3030b4173d6650f1a23d2613bc9c  kiten-26.08.2.tar.xz
+sha256      = 2800ee26bcd3d46dcb9a52f3ab0746870f5d93c8dd9a378ab92422ddc234f282  kiten-26.08.3.tar.xz
 description = KDE Japanese reference — EDICT and KANJIDIC dictionary, kanji browser and radical search
 homepage    = https://apps.kde.org/kiten/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GPL-1.0-or-later AND BSD-3-Clause AND LicenseRef-EDRDG AND CC0-1.0

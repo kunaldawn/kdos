@@ -15,14 +15,13 @@ and in this tree [blender](#port-blender),
   cloud compression, both upstream's defaults, named.
 - `-D DRACO_JS_GLUE=OFF` — the JavaScript glue targets, which exist only in an Emscripten build.
   Upstream's default is on; on a native build it changes nothing.
-- `-D DRACO_TESTS=OFF` — with `DRACO_WASM`, `DRACO_UNITY_PLUGIN`, `DRACO_MAYA_PLUGIN` and
-  `DRACO_ANIMATION_ENCODING`, the parts of the tree this build leaves out: the test suite (whose
-  `googletest` submodule is empty too), the WebAssembly decoder, the plugin libraries for Unity and
-  Maya, and animation encoding. Each is off by upstream's default.
+- `-D DRACO_TESTS=OFF` — with `DRACO_WASM`, `DRACO_UNITY_PLUGIN` and `DRACO_MAYA_PLUGIN`, the
+  parts of the tree this build leaves out: the test suite (whose `googletest` submodule is empty
+  too), the WebAssembly decoder, and the plugin libraries for Unity and Maya. Each is off by
+  upstream's default.
 
 ## Notes
-The three patches are Debian's, and each carries its own description. Together they make the
-installed CMake package usable: the headers go to their real paths under `/usr/include/draco`, the
-package configuration goes to `/usr/lib/cmake/draco` rather than under `/usr/share`, and it sets
-`DRACO_LIBRARIES` as well as the `draco::draco` target, so a consumer's `find_package(draco)`
-resolves to the shared library whichever of the two it reads.
+The two patches are Debian's, and each carries its own description. Together they make the
+installed CMake package usable: the package configuration goes to `/usr/lib/cmake/draco` rather
+than under `/usr/share`, and it sets `DRACO_LIBRARIES` as well as the `draco::draco` target, so a
+consumer's `find_package(draco)` resolves to the shared library whichever of the two it reads.

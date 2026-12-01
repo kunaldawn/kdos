@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = skladnik
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2b4f5bd7ea4e0cd78e37285eec237930dce6f646692dbe273b9a37ab635614ad  skladnik-26.08.2.tar.xz
+sha256      = 8f9c12a2325b1655582ee3927ca38966553d627cd284610ffeab5ae02060907e  skladnik-26.08.3.tar.xz
 description = Sokoban: push every gem into the store room
 homepage    = https://apps.kde.org/skladnik/
 license     = GPL-2.0-or-later AND CC-BY-SA-4.0 AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

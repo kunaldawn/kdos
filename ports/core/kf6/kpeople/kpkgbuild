@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kpeople
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 7edf58309c9236877af6fd0c5e335054a8564dfce4407433a6c294c1ac400877  kpeople-6.31.0.tar.xz
+sha256      = 05ed43d73895e5f4bcc0f56076270f4c44a6ad7ffaf7b3bba2ca861ff9618d6c  kpeople-6.32.0.tar.xz
 description = KDE Frameworks: a unified address book of contacts
 homepage    = https://invent.kde.org/frameworks/kpeople
 license     = LGPL-2.1-or-later

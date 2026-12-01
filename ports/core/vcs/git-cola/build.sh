@@ -19,11 +19,7 @@ pip3 install --ignore-installed --no-deps --no-index --find-links=vendor --no-bu
 install -Dm644 "$SRC_ROOT"/cola-man/git-cola.1 "$SRC_ROOT"/cola-man/git-dag.1 \
 	-t "$PKG/usr/share/man/man1"
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s cola/icons/git-cola.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/git-cola.png"
-done
+install -Dm644 cola/icons/git-cola.svg "$PKG/usr/share/icons/hicolor/scalable/apps/git-cola.svg"
 
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/git-cola.desktop" <<'DESKTOP'

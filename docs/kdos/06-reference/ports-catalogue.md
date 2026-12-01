@@ -131,10 +131,10 @@ leaving out any an earlier phase installed.
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
 | `40_lang` | Languages | `packages.d/`, 13 files | 186 | 186 |
-| `41_system` | System | `packages.d/`, 98 files | 1,047 | 1,047 |
+| `41_system` | System | `packages.d/`, 98 files | 1,048 | 1,048 |
 | `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 189 | 189 |
 | `43_toolkits` | Toolkits | `packages.d/`, 56 files | 344 | 344 |
-| `44_apps` | Applications | `packages.d/`, 61 files | 422 | 422 |
+| `44_apps` | Applications | `packages.d/`, 61 files | 421 | 421 |
 | `50_desktop` | Desktop | `packages.txt` | 92 | 92 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
@@ -452,29 +452,29 @@ tooling. 24 ports, under `ports/core/boot/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `acpica` | 20260408 | ACPI Component Architecture tools — the iasl ASL compiler, acpidump and acpixtract | `41_system` |
+| `acpica` | 20260930 | ACPI Component Architecture tools — the iasl ASL compiler, acpidump and acpixtract | `41_system` |
 | `dtc` | 1.8.1 | The device tree compiler, and libfdt — what qemu needs for arm and riscv | `41_system` |
 | `efibootmgr` | 18 | Lists, adds and reorders EFI boot entries | `41_system` |
 | `efivar` | 39 | Read and write EFI variables — the library efibootmgr needs | `41_system` |
-| `firmware-amd` | 20260916 | AMD device firmware from linux-firmware — amdgpu and radeon graphics, the NPU, the security processor, and AMD CPU microcode | `41_system` |
-| `firmware-broadcom` | 20260916 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
-| `firmware-intel` | 20260916 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
-| `firmware-map` | 20260916 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
-| `firmware-mediatek` | 20260916 | MediaTek and Ralink device firmware from linux-firmware — mt76 Wi-Fi and Bluetooth, the Wi-Fi of most AMD laptops | `41_system` |
-| `firmware-misc` | 20260916 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, older Wi-Fi | `41_system` |
-| `firmware-nvidia` | 20260916 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
-| `firmware-qualcomm` | 20260916 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
-| `firmware-realtek` | 20260916 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
-| `fwupd` | 2.1.7 | Daemon and client for updating device firmware | `42_graphics` |
-| `fwupd-efi` | 1.8 | The EFI program fwupd boots into to hand a firmware capsule to the machine's firmware | `41_system` |
+| `firmware-amd` | 20261124 | AMD device firmware from linux-firmware — amdgpu and radeon graphics, the NPU, the security processor, and AMD CPU microcode | `41_system` |
+| `firmware-broadcom` | 20261124 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
+| `firmware-intel` | 20261124 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
+| `firmware-map` | 20261124 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
+| `firmware-mediatek` | 20261124 | MediaTek and Ralink device firmware from linux-firmware — mt76 Wi-Fi and Bluetooth, the Wi-Fi of most AMD laptops | `41_system` |
+| `firmware-misc` | 20261124 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, older Wi-Fi | `41_system` |
+| `firmware-nvidia` | 20261124 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
+| `firmware-qualcomm` | 20261124 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
+| `firmware-realtek` | 20261124 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
+| `fwupd` | 2.1.10 | Daemon and client for updating device firmware | `42_graphics` |
+| `fwupd-efi` | 1.9 | The EFI program fwupd boots into to hand a firmware capsule to the machine's firmware | `41_system` |
 | `fwupd-snapshot` | 20261028 | The LVFS firmware metadata as of a KDOS release, for fwupd's offline kdos-snapshot remote | `42_graphics` |
 | `gnu-efi` | 4.0.4 | GNU EFI library | `41_system` |
-| `intel-ucode` | 20260812 | Intel processor microcode, bundled for early loading | `41_system` |
-| `limine` | 12.9.0 | BIOS and UEFI bootloader and boot manager | `41_system` |
-| `linux` | 7.2.11 | Linux kernel | `60_kernel` |
-| `linux-firmware` | 20260916 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
-| `memtest86plus` | 8.10 | Standalone memory tester that runs outside the operating system | `41_system` |
-| `sof-firmware` | 2026.09.1 | Intel Sound Open Firmware DSP firmware and topologies | `41_system` |
+| `intel-ucode` | 20261110 | Intel processor microcode, bundled for early loading | `41_system` |
+| `limine` | 12.11.3 | BIOS and UEFI bootloader and boot manager | `41_system` |
+| `linux` | 7.3.7 | Linux kernel | `60_kernel` |
+| `linux-firmware` | 20261124 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
+| `memtest86plus` | 9.00 | Standalone memory tester that runs outside the operating system | `41_system` |
+| `sof-firmware` | 2026.09.2 | Intel Sound Open Firmware DSP firmware and topologies | `41_system` |
 | `wireless-regdb` | 2026.09.03 | Signed wireless regulatory database — without it the kernel applies the restrictive world domain | `41_system` |
 
 Notes:
@@ -690,8 +690,8 @@ Notes:
   argument beats the makefile's own assignment where an exported variable does not. luasocket's
   `CFLAGS_linux` is given whole, because upstream's carries `-ggdb3` after `MYCFLAGS`.
 - `nodejs`: `--shared-sqlite` links `node:sqlite` against the system library, which must keep its
-  session extension and column metadata. The Temporal patch compiles the time-zone rules in, from
-  the icu port's `zoneinfo64.res`, copied over the vendored crate's.
+  session extension and column metadata. Temporal reads its time-zone rules from the system ICU
+  at run time, as `Intl` does.
 - `openjdk`: the boot JDK must be the same feature release or the one before, so a bump past a
   feature release bumps `_seed` with it.
 - `rust`: `src` and `rust-analyzer-proc-macro-srv` stay in `tools`: the rust-analyzer port resolves
@@ -746,7 +746,7 @@ ports, under `ports/core/devtools/`.
 | `libtracefs` | 1.8.3 | API for the tracefs filesystem | `40_lang` |
 | `ltrace` | 0.8.1 | Library call tracer | `40_lang` |
 | `massif-visualizer` | 26.08.2 | Viewer for Valgrind Massif heap profiles — memory use over time, peak snapshots and allocation trees | `44_apps` |
-| `perf` | 7.2.11 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
+| `perf` | 7.3.7 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
 | `plasma-sdk` | 6.8.2 | Plasma development tools — plasmoidviewer, lookandfeelexplorer, themeexplorer, iconexplorer, engineexplorer and kqml | `44_apps` |
 | `rizin` | 0.9.1 | Reverse-engineering framework — disassembler and binary analysis in the terminal | `41_system` |
 | `ruff` | 0.16.9 | The Python linter and formatter, as the ruff command and the Python module that runs it | `40_lang` |
@@ -846,7 +846,7 @@ Text editors, IDEs, notebooks and REPLs. 16 ports, under `ports/core/editors/`.
 | `ghostwriter` | 26.08.2 | Markdown editor — distraction-free writing with a live preview, outline, statistics and export | `44_apps` |
 | `helix` | 25.07.1 | Modal terminal text editor with tree-sitter syntax and language-server support (Rust) | `41_system` |
 | `ipython` | 9.17.1 | Interactive Python shell | `41_system` |
-| `jupyterlab` | 4.6.4 | JupyterLab and Jupyter Notebook — computational notebooks served locally to the web browser | `44_apps` |
+| `jupyterlab` | 4.6.4 | JupyterLab and Jupyter Notebook — computational notebooks served locally to the web browser | `41_system` |
 | `kate` | 26.08.2 | KDE advanced text editor — tabs, split views, LSP, projects, search, terminal | `44_apps` |
 | `kdev-php` | 26.08.2 | PHP language support for KDevelop — parser, semantic highlighting, code completion and PHPUnit tests | `44_apps` |
 | `kdev-python` | 26.08.2 | Python 3 language support for KDevelop — parser, code completion, the pdb debugger and documentation files | `44_apps` |
@@ -1695,11 +1695,9 @@ Notes:
   to the 3.x API. Threading is turned on by `threading-pthread.patch` in the installed
   `mbedtls_config.h`, never by a define: `MBEDTLS_THREADING_C` changes the size of the RNG and SSL
   contexts, so a consumer built without it would disagree with the library.
-- `nspr`: `_linux.h` picks libc features by testing `__GLIBC__`, so the `-D_PR_*` flags name poll,
-  IPv6, `inet_ntop`, `gethostbyname2` and `getaddrinfo` for musl; without them the library falls
-  back to `select()` and IPv4-only name lookup. Large files come from `nspr-musl-lfs64.patch`,
-  which makes `_linux.h` define `_PR_HAVE_LARGE_OFF_T` for a C library other than glibc, so the
-  64-bit file calls use plain `open`, `stat` and `lseek` on musl's 64-bit `off_t`.
+- `nspr`: `_linux.h` gives a C library that does not define `__GLIBC__` `poll()`, IPv6 name
+  lookup and the plain 64-bit file calls on its 64-bit `off_t`, so musl needs no `-D_PR_*` flag
+  and no patch. A flag that repeats one of those defines only redefines it.
 - `nss`: the `.chk` files are installed with the libraries, because FIPS mode refuses to load a
   library whose self-test signature is missing.
 - `opensc`: `openssl4.patch` is upstream's commit `8ad96adc5f`, which reads `ASN1_STRING` through
@@ -3209,7 +3207,6 @@ release does. The programs below stay on Qt 5 because no release of theirs build
 |---|---|
 | `candle2` | 2.4 draws through `QGLWidget`, which Qt 6 removed, and there is no later release |
 | `gnuradio` | gr-qtgui on the 3.10 line is Qt 5, PyQt5 and Qwt; the Qt 6 port is on an unreleased branch |
-| `keepassxc` | Its Qt 6 build arrives with 2.8.0, which is released only as a beta |
 | `librecad` | 2.2.1.5 accepts Qt 6 in its project files, but its code still uses `QRegExp`, `QTextCodec`, `QPrinter::PageSize` and `QDesktopWidget` |
 | `lmms` | 1.2.2 is the last stable release; 1.3 is an alpha |
 | `mumble` | The 1.5 series is Qt 5; Qt 6 arrives with 1.6, whose only release is a release candidate |
@@ -4519,9 +4516,9 @@ Notes:
   docbook-xsl by URL, which resolves only through `XML_CATALOG_FILES`; without it xsltproc exits 5.
 - `khard`: `vobject` stays at 0.9.8: 0.9.9 reads its version by importing itself, which needs
   dateutil in the isolated metadata build, and the download fails.
-- `taskwarrior`: `LIBSQLITE3_SYS_USE_PKG_CONFIG` links the system sqlite, and
-  `CMAKE_CXX_STANDARD_LIBRARIES=-lsqlite3` puts it after the Rust archive on every C++ link line, or
-  `task` fails on `sqlite3_*`. cxxbridge is built from the vendor bundle with the workspace's
+- `taskwarrior`: `LIBSQLITE3_SYS_USE_PKG_CONFIG` links the system sqlite, and with it set
+  upstream's CMake adds SQLite to the Rust archive's interface, so the C++ link of `task` names it
+  after the archive. cxxbridge is built from the vendor bundle with the workspace's
   `Cargo.lock`, because corrosion accepts only the exact cxx version and otherwise downloads one.
   `SYSTEM_CORROSION=ON` keeps corrosion from being cloned with FetchContent.
 - `timewarrior`: naming `ASCIIDOCTOR_EXECUTABLE` makes the manual pages rendered rather than copied
@@ -5380,14 +5377,15 @@ Notes:
   dropping the format. With `-flto`, `AR`, `NM` and `RANLIB` must be the `gcc-` wrappers, or the
   static mode library is indexed empty and `import PIL.Image` fails on `getRawModeData`.
 - `python3-pillow-heif`: upstream compiles with `-Werror` and refuses a libheif older than
-  1.23.4, so a libheif header that grows a deprecation warning fails this build.
+  1.23.7, so a libheif header that grows a deprecation warning fails this build.
 - `python3-protobuf`: its version is the `protobuf` port's with a leading 7, and code protoc
   generates checks the runtime against it; the two ports move together.
 - `python3-pydantic-core`: `series` holds it at the exact version the pydantic vendored in
   ocrmypdf pins; a bump of one is a bump of both.
 - `python3-pypdfium2`: the ctypes bindings are generated from `/usr/include/pdfium` by
-  pypdfium2's own ctypesgen fork. Without ctypesgen on `PATH` setup falls back to bindings for
-  another pdfium release, and without `GIVEN_FULLVER` it lists Chromium's tags over the network.
+  pypdfium2's own ctypesgen fork, which the sdist carries under `deps/ctypesgen`. Without
+  `PDFIUM_HEADERS` setup falls back to bindings for another pdfium release, and without
+  `GIVEN_FULLVER` it lists Chromium's tags over the network.
 - `python3-sphinx`: the vendored closure lives under `/usr/lib/python3-sphinx`, because other
   ports put the same modules in site-packages; `import sphinx` from a plain `python3` fails, and
   only the `/usr/bin` launchers reach it. `--ignore-installed` keeps a copy already in the build

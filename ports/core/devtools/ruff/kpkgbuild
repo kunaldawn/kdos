@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = ruff
-version     = 0.16.9
+version     = 0.17.6
 release     = 1
 source      = https://github.com/astral-sh/ruff/archive/$version/ruff-$version.tar.gz
-sha256      = 3b75e09dd9cf0fafbb2ae1fe13bcfdb4d43d3c07cd8578e2c48bee86b2d328e3  ruff-0.16.9.tar.gz
-sha256      = ba238c6920c99d92d73815045bb6afdbf8608cd388e15ffb8d6ebd5088064241  ruff-vendor-0.16.9.tar.xz
+sha256      = 2c7f6831696e0c8653829d8a6ceb02b97ec2d00673385a7931c52471a5fe30a0  ruff-0.17.6.tar.gz
+sha256      = 7dfc9ebd2dce6763714dd71dec28d7f5857eec0352b73f8d7a991e54ab8b1f83  ruff-vendor-0.17.6.tar.xz
 description = The Python linter and formatter, as the ruff command and the Python module that runs it
 homepage    = https://docs.astral.sh/ruff/
 license     = MIT

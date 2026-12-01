@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = powerdevil
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = c663355adcfdfafe9824f48aa15881679fd71b0b16863a603a62ec0bce628d4a  powerdevil-6.8.2.tar.xz
+sha256      = c197615be2f1b203ed715ea038e0bafd09d88f7faf3e7cdb5423a519fcfdfe6e  powerdevil-6.8.3.tar.xz
 description = KDE power management — idle dimming and suspend, lid and power-key policy, brightness, the battery applet and the Power settings
 homepage    = https://invent.kde.org/plasma/powerdevil
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND CC0-1.0 AND LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND GPL-3.0-or-later

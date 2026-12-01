@@ -6,11 +6,10 @@ through it. Besides deflate it reads and writes the bzip2, xz and zstd methods, 
 entries through OpenSSL.
 
 ## Flags
-- `-DENABLE_OPENSSL=ON` — with `-DENABLE_GNUTLS=OFF`, `-DENABLE_MBEDTLS=OFF` and
-  `-DENABLE_COMMONCRYPTO=OFF`: take AES encryption from [openssl](#port-openssl) alone. libzip
-  prefers OpenSSL over GnuTLS and mbed TLS when it finds several, so the two `OFF` switches
-  change which library is used only when OpenSSL is missing; they keep CMake from probing for
-  them. CommonCrypto is Apple's.
+- `-DENABLE_OPENSSL=ON` — with `-DENABLE_GNUTLS=OFF` and `-DENABLE_COMMONCRYPTO=OFF`: take AES
+  encryption from [openssl](#port-openssl) alone. libzip prefers OpenSSL over GnuTLS when it finds
+  both, so `-DENABLE_GNUTLS=OFF` changes which library is used only when OpenSSL is missing; it
+  keeps CMake from probing for GnuTLS. CommonCrypto is Apple's.
 - `-DENABLE_BZIP2=ON` — with `-DENABLE_LZMA=ON` and `-DENABLE_ZSTD=ON`: the bzip2, xz and zstd
   compression methods, each upstream's default, named.
 - `-DCMAKE_REQUIRE_FIND_PACKAGE_OpenSSL=ON` — and the same switch for `BZip2`, `LibLZMA` and

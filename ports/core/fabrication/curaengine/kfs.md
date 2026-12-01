@@ -55,3 +55,7 @@ under `/usr/share/cura/resources`).
 - **Only the binary is installed.** The project has no install rules; upstream's `conanfile.py`
   copies the binary and the static `_CuraEngine` library by hand. `build.sh` builds only the
   `CuraEngine` target and installs the binary.
+- **The recipe stays on the 5 series** with its `series` key: the repository also carries tags
+  from 2015, `15.04.6` among them, which sort above every 5.x release. 5.14.0 adds three
+  libraries `find_package()` requires that are not ports: Ultimaker's `cura-formulae-engine`, and
+  through it `foonathan-lexy` and `zeus_expected`.

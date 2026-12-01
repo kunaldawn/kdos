@@ -11,8 +11,6 @@
 
 patch -p1 -i "$PORT_SRC/dont-export-executables.patch"
 
-patch -p1 -i "$PORT_SRC/openssl4.patch"
-
 cmake -B build -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DCMAKE_BUILD_TYPE=Release \

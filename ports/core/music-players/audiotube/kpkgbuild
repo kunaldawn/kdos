@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = audiotube
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 46d46af51427f6da0cebc217ec2219161dd6f9d8a0d8f25248f3257ee14d4ff7  audiotube-26.08.2.tar.xz
+sha256      = 6b027c5aff24bf6ae0d527818d7f58fec54639d3c4482c872a3aa4c3e4001205  audiotube-26.08.3.tar.xz
 description = YouTube Music client — search, stream and keep a library through ytmusicapi and yt-dlp
 homepage    = https://apps.kde.org/audiotube/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND CC0-1.0

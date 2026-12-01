@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkdegames
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 64f5c1a0c79833057ff23fa246a93873ad65730c825c2ba46296741bc079d3ae  libkdegames-26.08.2.tar.xz
+sha256      = a543fe657621366b4cd9da7cba56a1844f66f8c9cc9fb616f08f0c5513f33d1a  libkdegames-26.08.3.tar.xz
 description = Common code, card decks and sound for the KDE games
 homepage    = https://invent.kde.org/games/libkdegames
 license     = LGPL-2.0-or-later

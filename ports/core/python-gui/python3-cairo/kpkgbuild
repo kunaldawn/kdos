@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-cairo
-version     = 1.29.1
+version     = 1.29.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pycairo/pycairo-$version.tar.gz
-sha256      = 4fbd26b4af24c9787d84cf5448e34eb8dca064b732479aaecd03109520eebd5f  python3-cairo-1.29.1.tar.gz
+sha256      = 3e69fff74fe64f5ba2dfa31f67c6bdf26413342574047437d2ac520d35e9a489  python3-cairo-1.29.2.tar.gz
 description = Cairo drawing for Python, and the cairo half of PyGObject
 homepage    = https://pycairo.readthedocs.io/
 license     = LGPL-2.1-only OR MPL-1.1

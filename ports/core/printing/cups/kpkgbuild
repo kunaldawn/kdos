@@ -10,7 +10,7 @@
 
 name        = cups
 version     = 2.4.20
-release     = 1
+release     = 2
 source      = https://github.com/OpenPrinting/cups/archive/v$version/$name-$version-source.tar.gz
 sha256      = 213084ea7bf4f9fb718a9743eed81ef2600b8c90448ead7fa77cedcf0eadc076  cups-2.4.20.tar.gz
 description = Print spooler and associated utilities

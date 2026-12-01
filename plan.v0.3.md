@@ -57,7 +57,8 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | U1(rclanes) U2 U3 | done, uncommitted | `testing/rclanes.sh`, `testing/updatecompat.sh`, `make updatecompat` in `make check` (passes with no candidate) |
 | D1 S11(compiler claim) | done, uncommitted | stale status/known-gaps/developing/how-kdos-differs/kdos-command/installation pages |
 | Day-0 merge | done | 9 lane patches merged into the checkout (`~/.cache/kdos-portwork/v0.3/lanes/*.patch`); preflight, selftest, docscheck, anchorcheck, booknav, kfscheck, sitecheck, phaseclosure all pass. **Owner: review and commit** |
-| V1–V7 bumps, V3 bundles | next | after the Day-0 lanes land |
+| Day-0 batch | committed | e1d187b51 "v0.3 init" (owner) |
+| V1–V7 version sweep | running | 15 lanes in the main checkout (kernel, toolchain → vendored, Qt, Plasma+KF 6.32, Gear 26.08.3, session, browsers, holds+V13, tail1–5) + keystone test builds; then early-phase test builds. Lists and reports: `~/.cache/kdos-portwork/v0.3/bumps/` |
 | B19 install-method labels, B20 catalogue + groups | queued (Tier 0, owner request) | boxes batch, lands for pass 2 |
 | S4 seed publish, V14 uploads | owner, Thu 3 Dec | |
 | Everything else | not started | per the calendar |

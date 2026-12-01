@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = korganizer
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e0b736e452a0203e265255a1e46c27526fe23d85e8aa8b8b62c40cd79b21dcce  korganizer-26.08.2.tar.xz
+sha256      = 8876d26d6a5528b32ca7aaddfd87a96928fc7b94cf33f1e07accf5f6c72acaa4  korganizer-26.08.3.tar.xz
 description = KDE calendar and scheduler — events, to-dos and journals on Akonadi
 homepage    = https://apps.kde.org/korganizer/
 license     = GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND CC-BY-3.0 AND BSD-3-Clause AND CC0-1.0 AND MIT

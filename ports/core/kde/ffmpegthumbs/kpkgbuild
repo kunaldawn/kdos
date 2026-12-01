@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ffmpegthumbs
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6b39041282341d583eaa90b1892b46ac70c70b24f2fdd9e782c5093ba9bac03c  ffmpegthumbs-26.08.2.tar.xz
+sha256      = e55a6db0c4582648a6912fb2eebbd5a8cc60e6ef50a90dac03c75e7e69eb6347  ffmpegthumbs-26.08.3.tar.xz
 description = KIO thumbnailer for video files, through FFmpeg
 homepage    = https://invent.kde.org/multimedia/ffmpegthumbs
 license     = GPL-2.0-or-later

@@ -10,10 +10,10 @@
 
 
 name        = libwebsockets
-version     = 4.5.8
+version     = 5.1.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/warmcat/libwebsockets/archive/refs/tags/v$version.tar.gz
-sha256      = b6ade658f4af3a823d0dc806ae5ef0623f0f4f5e2aeb895a0f77c4783840c30e  libwebsockets-4.5.8.tar.gz
+sha256      = 9acbba00aaa9e6178ae09c6f920d95449b527c1417e81d2cdd4103bc6d64d13f  libwebsockets-5.1.0.tar.gz
 description = C library for WebSocket and HTTP/1 and HTTP/2 clients and servers
 homepage    = https://libwebsockets.org
 license     = MIT AND BSD-3-Clause AND BSD-2-Clause

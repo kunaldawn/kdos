@@ -242,7 +242,7 @@ container every time it runs, so running it again without the LUKS UUID records 
 unencrypted. It also regenerates the menu, which gains a `KDOS <version> (slot B)` entry, commented
 `The other version, for one boot; nothing changes`, once slot B has a kernel
 and the release record `deploy` writes beside it on the ESP;
-`deploy` reports that kernel as `slot b boots 7.2.11 from EFI/kdos/b`. Until then, `try b`
+`deploy` reports that kernel as `slot b boots 7.3.7 from EFI/kdos/b`. Until then, `try b`
 refuses with
 `` bootctl: slot b has no kernel on the ESP — run `kdos-bootctl deploy <its root> b` first ``.
 

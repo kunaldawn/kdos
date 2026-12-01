@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = gh
-version     = 2.101.0
+version     = 2.106.0
 release     = 1
 source      = https://github.com/cli/cli/archive/v$version.tar.gz
-sha256      = a266fe8575c0e061b987920c1831a15f71bf0036a8729a5ebb93c2fb0164899c  gh-2.101.0.tar.gz
-sha256      = f18d15be16175727302b7df3939029d31e44935ab633cc9a007c110a21ed6230  gh-vendor-2.101.0.tar.xz
+sha256      = ffbaa7f4ba49ca7755ad29c4c92ae28046a969c47476a2218e3ae30183f81346  gh-2.106.0.tar.gz
+sha256      = 3486ff921d0e67ff4de79155db09c121c73c609df79d0ca0f010400dd7e2d44d  gh-vendor-2.106.0.tar.xz
 description = Official GitHub command-line client
 homepage    = https://cli.github.com/
 license     = MIT

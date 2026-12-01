@@ -31,9 +31,6 @@ Python, and the `dbus.mainloop.pyqt6` module, which runs
   they were in the package would depend on build order.
 - `--no-make` — only generate the build directory; `build.sh` runs `make` there itself.
 
-## Patches
-- `qt612-edit-focus.patch` — adds `Qt_6_12_0` to the `%Timeline` in `sip/QtCore/QtCoremod.sip` and wraps `QEvent.EnterEditFocus` and `QEvent.LeaveEditFocus` in `sip/QtCore/qcoreevent.sip` in `%If (- Qt_6_12_0)`. Qt 6.12, the version [qt6-qtbase](#port-qt6-qtbase) builds, does not declare those two event types, so without the patch the generated QtCore code names enumerators the installed headers lack and fails to compile.
-
 ## Notes
 sip-build runs a small configuration test for each Qt module and leaves out, without an error,
 the bindings of any module whose test fails. After the install, `build.sh` checks that each module

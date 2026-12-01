@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kmahjongg
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d104bc6517cd459cf671785e618cfb78c156566d43089012d8d8f57459dac3a1  kmahjongg-26.08.2.tar.xz
+sha256      = 1d6af8403da4f521bf334342317f0fa6fe57551c485327c24681bfb729931c9c  kmahjongg-26.08.3.tar.xz
 description = Mahjong solitaire: clear the board by matching pairs of free tiles
 homepage    = https://apps.kde.org/kmahjongg/
 license     = GPL-2.0-or-later

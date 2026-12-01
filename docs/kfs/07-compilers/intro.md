@@ -140,7 +140,7 @@ linked at the end of this section.
 Rust's recipe shows the shape. The helpers name the seed's date and version, and the seed is three
 more `source =` lines with three more hashes:
 
-<!-- kfs:include ports/core/lang/rust/kpkgbuild lines=15-27 pin=7222ba2ba420 -->
+<!-- kfs:include ports/core/lang/rust/kpkgbuild lines=15-27 -->
 
 The first `sha256 =` line names `rust-<version>.tar.xz`, not the URL's `rustc-…-src.tar.xz`: kpkg
 saves the first source as `<name>-<version>.<ext>` whatever the URL's basename is, and a later one

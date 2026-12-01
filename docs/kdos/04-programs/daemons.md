@@ -1085,7 +1085,7 @@ every method that way, over a private bus, against a polkit stand-in in
 
 The bus face of a KDOS system update. Discover's stock SystemdSysupdate backend is how Plasma shows
 an operating-system update, and this daemon serves `org.freedesktop.sysupdate1` the way Discover
-6.8.2 calls it, so Discover drives a KDOS update with no patch. It does no update work itself:
+6.8.3 calls it, so Discover drives a KDOS update with no patch. It does no update work itself:
 every check, download, install and boot decision is a run of `kdos update` or `kdos-bootctl`,
 executed with an argument vector, both found through the daemon's `PATH`, and the daemon waits for them without blocking the bus. It also
 serves `io.kdos.Slots1` for the System Versions page and the update notifier, and it is the root
@@ -1281,7 +1281,7 @@ failed update is read line by line in syslog under `kdos-sysupdated`.
 
 `46_sysupdated.sh` starts it under `ksvc` with `--restart-with dbus` and `--final-exit 3` and waits
 for `org.freedesktop.sysupdate1`. The interface is tested against Discover's own XML:
-`tests/org.freedesktop.sysupdate1.xml` beside the source is discover-6.8.2's, byte for byte, and
+`tests/org.freedesktop.sysupdate1.xml` beside the source is discover-6.8.3's, byte for byte, and
 `testing/selftest.sh` diffs the daemon's introspection against it and against the Slots1 contract.
 
 ## kdos-mdnsd

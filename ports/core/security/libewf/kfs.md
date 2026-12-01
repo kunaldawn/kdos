@@ -35,13 +35,9 @@ one of the libyal libraries, as are [libbfio](#port-libbfio), [libvhdi](#port-li
   into each image it makes. The switch names a directory rather than `yes` because the pkg-config
   branch of this release's `libuuid.m4` links nothing.
 - `--with-libfuse` — Build `ewfmount` on libfuse. The tree's [fuse](#port-fuse) is libfuse 3, which
-  configure finds, and which `ewfmount` can use only with the patch below.
+  configure finds and `ewfmount` uses through its `HAVE_LIBFUSE3` code.
 - `--disable-rpath` — Link the tools without an `RPATH` to `/usr/lib`.
 - `--disable-python` — Build no `pyewf` module; upstream's default.
-
-## Patches
-
-- `fuse3.patch` — Ports `ewfmount` to the libfuse 3 API. configure detects libfuse 3 and defines `HAVE_LIBFUSE3`, but the sources test only `HAVE_LIBFUSE` and `HAVE_LIBOSXFUSE`, so without the patch `ewfmount` builds with no FUSE support at all. The patch adds `HAVE_LIBFUSE3` to each of those guards, sets `FUSE_USE_VERSION` to 30 for it, creates the session with `fuse_new()` and then `fuse_mount()` instead of libfuse 2's channel calls, unmounts with `fuse_unmount()` before `fuse_destroy()`, and adds the extra arguments libfuse 3 passes to `getattr`, `readdir` and the directory filler.
 
 ## Notes
 

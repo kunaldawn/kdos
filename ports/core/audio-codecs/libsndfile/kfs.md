@@ -27,3 +27,13 @@ Many programs on the host that open a sound file go through it, among them
 - `-DBUILD_PROGRAMS=ON` — build and install the `sndfile-*` commands and their manual pages,
   upstream's default, named.
 - `-DBUILD_EXAMPLES=OFF` — skip the example programs, which upstream builds by default.
+
+## Patches
+The numbered patches are upstream commits made after 1.2.2, which upstream has not released,
+applied in their numbered order; each header names the change. They fix every advisory repology
+matches against 1.2.2: `01`, the patch Alpine carries, CVE-2024-50612 (Ogg Vorbis error
+checking); `02` and `03` CVE-2026-37555 (the IMA ADPCM frame count overflowing `int`, `02` being
+the AIFF-path fix `03` completes); `04` CVE-2025-52194 (an IRCAM sample rate out of `int`'s
+range); `05` CVE-2025-56226 (the MP3 encoder's state leaked when its setup fails); and `06`
+CVE-2024-50613 (non-finite or out-of-range samples tripping LAME's assertions). A release past
+1.2.2 carries them, so a version bump deletes the series.

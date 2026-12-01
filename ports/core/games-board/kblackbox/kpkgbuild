@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kblackbox
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 72eab8cb7f50586193bfd3a9f810450bd770d5d894e867e181aa86a88969aa21  kblackbox-26.08.2.tar.xz
+sha256      = 1aa05fe86c5e00668fd43931e34048679f51daee273a88e4cec14dda9b455213  kblackbox-26.08.3.tar.xz
 description = Black Box logic game: find the hidden balls by firing laser rays into the box
 homepage    = https://apps.kde.org/kblackbox/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

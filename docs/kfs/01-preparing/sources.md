@@ -20,14 +20,14 @@ file on a `sha256 =` line. The recipe of [pv](#port-pv), a small command-line to
 
 The `source =` line is a URL with the recipe's own `$name` and `$version` in it, which kpkg expands
 when it reads the file; a recipe is parsed, never run as a script. The `sha256 =` line pairs a hash
-with a file name, and the hash is what matters. Any copy of `pv-1.12.0.tar.gz` that hashes to
-`31fdbdb4…` is the file the recipe means, wherever it came from, and a copy that does not is
+with a file name, and the hash is what matters. Any copy of `pv-1.12.7.tar.gz` that hashes to
+`5326ed7e…` is the file the recipe means, wherever it came from, and a copy that does not is
 refused, whatever its name says.
 
 The first source of a recipe, when it is a URL ending in a recognised archive extension (`.tar.gz`,
 `.tgz`, `.tar.bz2`, `.tbz2`, `.tar.xz`, `.txz`, `.tar.zst` or `.zip`), is saved under the name
 `<name>-<version>.<extension>`, whatever the rest of the URL says, so that a project that publishes
-`v1.12.0.tar.gz` still arrives as `pv-1.12.0.tar.gz`. The short forms are spelled out in that name:
+`v1.12.7.tar.gz` still arrives as `pv-1.12.7.tar.gz`. The short forms are spelled out in that name:
 `.tgz` is saved as `.tar.gz`, `.tbz2` as `.tar.bz2` and `.txz` as `.tar.xz`. The `sha256 =` line names it that way. Any
 other source keeps the last part of its URL as its name. A line that spells a name out as
 `<file>::<url>` is saved under that name, first or not. The full rules for both keys are in
@@ -73,13 +73,13 @@ directory holds the same file. When the cache and the checkout are on one filesy
 hard links to one copy and the cache costs no extra space. For `pv`:
 
 ```bash
-stat -c '%i %h %s %n' ports/core/cli/pv/pv-1.12.0.tar.gz \
-    ports/.srccache/sha256-31/31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8
+stat -c '%i %h %s %n' ports/core/cli/pv/pv-1.12.7.tar.gz \
+    ports/.srccache/sha256-53/5326ed7ee95ef18039390c0b17891ac28985ac7c7a4235070fab767c1fe37bd8
 ```
 
 ```text
-8428864 2 489837 ports/core/cli/pv/pv-1.12.0.tar.gz
-8428864 2 489837 ports/.srccache/sha256-31/31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8
+8428864 2 493089 ports/core/cli/pv/pv-1.12.7.tar.gz
+8428864 2 493089 ports/.srccache/sha256-53/5326ed7ee95ef18039390c0b17891ac28985ac7c7a4235070fab767c1fe37bd8
 ```
 
 The two names have one inode number, the first column, and a link count of 2: they are one file.
@@ -166,8 +166,8 @@ and so needs the C compiler. It hashes every file a `sha256 =` line names that g
 prints one line for each that is absent or wrong,
 
 ```text
-✗  pv/pv-1.12.0.tar.gz: missing
-✗  pv/pv-1.12.0.tar.gz: does not match its sha256
+✗  pv/pv-1.12.7.tar.gz: missing
+✗  pv/pv-1.12.7.tar.gz: does not match its sha256
 ```
 
 and ends with a count. When there is any problem it exits 1 and says what to run:

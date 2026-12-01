@@ -17,3 +17,5 @@ description = GObject plugin engine, 1.x API — Rhythmbox's plugin loader
 homepage    = https://gitlab.gnome.org/GNOME/libpeas
 license     = LGPL-2.1-or-later
 depends     = meson ninja pkgconf gettext glib gobject-introspection gtk3 python3 python3-gobject vala
+series      = 1
+devseries   = preview-minor

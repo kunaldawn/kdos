@@ -11,8 +11,6 @@
 
 patch -p1 -i "$PORT_SRC/link-fts.patch"
 
-patch -p1 -i "$PORT_SRC/openssl4.patch"
-
 export CARGO_HOME="$SRC_ROOT/.cargo"
 export RUSTFLAGS="-C target-feature=-crt-static"
 export CARGO_NET_OFFLINE=true

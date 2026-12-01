@@ -25,10 +25,14 @@ every component offered on Linux, so the set it asks for is explicit.
 - `-D ENABLE_SONGTRACKING=ON` — fingerprint the collection locally with
   [chromaprint](#port-chromaprint), so a moved or renamed file keeps its play counts and ratings.
 - `-D ENABLE_TAGFETCHER=OFF` — no tag fetcher: it sends fingerprints to AcoustID and MusicBrainz.
+- `-D ENABLE_KWALLET=ON` — keep stored credentials in KWallet over D-Bus, the Plasma session's
+  wallet; `-D ENABLE_GNOME_KEYRING=OFF` and `-D ENABLE_LIBSECRET=OFF` leave out the GNOME Keyring
+  and libsecret backends. Left at their default, libsecret would be linked whenever
+  [libsecret](#port-libsecret) happened to be in the build root.
 - `-D ENABLE_X11_GLOBALSHORTCUTS=OFF` — no global shortcuts grabbed on an X server, which a
   Wayland session never delivers; the media keys arrive over MPRIS.
-- `-D ENABLE_SUBSONIC=OFF` — with `ENABLE_TIDAL`, `ENABLE_SPOTIFY` and `ENABLE_QOBUZ` off: no
-  account-backed streaming services, and with `ENABLE_DISCORD_RPC=OFF` no Discord presence. The
+- `-D ENABLE_SUBSONIC=OFF` — with `ENABLE_TIDAL`, `ENABLE_SPOTIFY`, `ENABLE_QOBUZ`, `ENABLE_PLEX`
+  and `ENABLE_JELLYFIN` off: no account-backed streaming services, and with `ENABLE_DISCORD_RPC=OFF` no Discord presence. The
   collection, playlists, tags and playback all work with no network.
 - `-D ENABLE_TRANSLATIONS=OFF` — with `-D INSTALL_TRANSLATIONS=OFF`: no translations. When on,
   Strawberry compiles them into the binary unless told to install them as files, and KDOS ships

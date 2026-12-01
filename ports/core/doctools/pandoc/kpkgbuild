@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = pandoc
-version     = 3.11
+version     = 3.14
 release     = 1
 source      = $name-$version.tar.gz::https://hackage.haskell.org/package/$name-cli-$version/$name-cli-$version.tar.gz
-sha256      = a9f3fc8c64962c8778b379cc2238c7c554541e1e94fd36a210c3f92e1729e929  pandoc-3.11.tar.gz
-sha256      = 478af84e39d210dedbee49b54beb891df4c24737ef2eb2298ba7664189c2204d  pandoc-vendor-3.11.tar.xz
+sha256      = 2cfb349edcb37acc77818d252de5e591fd47c0cac3b4907ccdbcffbd99ed3108  pandoc-3.14.tar.gz
+sha256      = d6c1fda05e02751d5704f344c51cd8389cddd34c01991ed94c8f397e9f135f4a  pandoc-vendor-3.14.tar.xz
 description = Converts between markup formats — Markdown, HTML, LaTeX, DOCX, ODT, EPUB and more
 homepage    = https://pandoc.org
 license     = GPL-2.0-or-later

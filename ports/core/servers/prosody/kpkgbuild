@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = prosody
-version     = 13.0.6
+version     = 13.0.8
 release     = 1
 _lv         = 5.4
 source      = https://prosody.im/downloads/source/$name-$version.tar.gz
-sha256      = ec696f9cf562c3af4a04b07d3fb36a1cedcc4e69a392fddcfc524bc67d93050f  prosody-13.0.6.tar.gz
+sha256      = 14d8da7369e38d0eef34915ff44099bb842eba4cc5b931cae782e02feb9c6226  prosody-13.0.8.tar.gz
 description = XMPP chat server, written in Lua
 homepage    = https://prosody.im/
 license     = MIT

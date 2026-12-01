@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libmediainfo
-version     = 26.05
+version     = 26.10
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/MediaArea/MediaInfoLib/archive/refs/tags/v$version.tar.gz
-sha256      = f3fa9faa5623a5bacf6bed30c1d4c7434852be1654e655d458f964f597d98b8e  libmediainfo-26.05.tar.gz
+sha256      = 3985db56d18d504b0852c1485cfa9dbaf2733876058e9b8dc1b1411ebeba225d  libmediainfo-26.10.tar.gz
 description = Media file inspection library — codec, profile, bit depth and every track
 homepage    = https://mediaarea.net/en/MediaInfo
 license     = BSD-2-Clause

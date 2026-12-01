@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = karchive
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 95acaf5a459593184104e1c157cef415ec59a33e71674186169e0df33cdacaac  karchive-6.31.0.tar.xz
+sha256      = 30687d9be0aea05a4ef887212abd91d7c4337cb9f166610f98eac2b01407fb1f  karchive-6.32.0.tar.xz
 description = KDE Frameworks: reading and writing compressed archives
 homepage    = https://api.kde.org/frameworks/karchive/html/
 license     = LGPL-2.0-or-later

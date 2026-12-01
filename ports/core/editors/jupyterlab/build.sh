@@ -48,15 +48,6 @@ install -Dm644 /dev/stdin \
 }
 JSON
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	for i in jupyterlab notebook; do
-		rsvg-convert -w $s -h $s \
-			"$PKG/usr/share/icons/hicolor/scalable/apps/$i.svg" \
-			-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/$i.png"
-	done
-done
-
 cat > "$PKG/usr/share/applications/jupyter-notebook.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

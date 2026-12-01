@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kgoldrunner
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = aeb7e82d3163915e0493af4d9cf8045e1f5e5cb98a433ef13697be374b2462d5  kgoldrunner-26.08.2.tar.xz
+sha256      = 87d9a0fb9b71af64acbe5e09c6147cd7990c1ea0b0ecc91a9d16070431dd9a73  kgoldrunner-26.08.3.tar.xz
 description = Lode Runner-style puzzle: collect the gold, dig traps and dodge the enemies
 homepage    = https://apps.kde.org/kgoldrunner/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

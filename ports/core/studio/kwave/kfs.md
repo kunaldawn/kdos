@@ -27,8 +27,8 @@ other uncompressed formats. It is a Qt 6 and KDE Frameworks program.
 
 ## Notes
 
-Upstream installs its icon as SVG only, which the panel does not draw, so the recipe rasterises
-`org.kde.kwave.svg` to PNGs from 32 to 128 pixels. It also writes its own `org.kde.kwave.desktop`:
+Upstream installs its icon as the scalable hicolor SVG `org.kde.kwave`, which Plasma draws as it
+is. The recipe writes its own `org.kde.kwave.desktop`:
 KAboutData sets the desktop file name, so the Wayland app id is `org.kde.kwave`, which the entry
 names in `StartupWMClass`. The entry has no `MimeType` line, so Kwave is offered as the opener of
 no file type.

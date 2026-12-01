@@ -35,3 +35,13 @@ the phase rebuilds the bootstrap's programs as packages are in
 The port names no dependencies, and the switches above keep it that way: it links musl alone, as
 the bootstrap build does, in whichever phase it is rebuilt. `30_foundation` names it again so that
 a changed recipe is rebuilt before that phase's shelf sections use it.
+
+Two advisories repology matches against 1.35 are left open, since neither path is one a KDOS
+tool takes. CVE-2026-18477 is in incremental restore (`--listed-incremental`, `-G`): an archive's
+`X` rename entries can place a temporary directory outside the extraction tree. CVE-2026-18508 is
+in `--one-top-level`: a hard link's target is resolved against the working directory instead of
+the top-level directory. kpkg, `ports/fetch` and the build scripts call tar with neither option,
+so a source or package archive never reaches either. The fixes upstream committed after 1.35 sit on
+its reworked, `openat2`-confined extraction; Fedora carries that rework as some 5,000 lines of
+backported tar and gnulib commits, which need `autoreconf` and are not carried here. A tar
+release past 1.35 carries both fixes.

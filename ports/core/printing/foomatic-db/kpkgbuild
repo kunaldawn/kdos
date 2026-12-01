@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = foomatic-db
-version     = 20260926
+version     = 20261130
 release     = 1
 _series     = 4.0
 source      = $name-$version.tar.xz::https://www.openprinting.org/download/foomatic/$name-$_series-$version.tar.xz
-sha256      = ca3d696ac64f0ba0a724232060b91d4f2552f2990cfeaf7ca42de72a9663e8cd  foomatic-db-20260926.tar.xz
+sha256      = e0eb07c0d0976ac8b6334f156ffb01a5b0b78e8cecc6f44096150dc56c30d82d  foomatic-db-20261130.tar.xz
 description = Foomatic printer database — printer and driver XML plus manufacturer PPDs for CUPS
 homepage    = https://github.com/OpenPrinting/foomatic-db
 license     = GPL-2.0-or-later AND MIT

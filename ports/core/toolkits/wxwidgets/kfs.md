@@ -28,6 +28,9 @@ part of the KDOS desktop links it (see
   on `/dev/dsp`, which exists only while the kernel's `snd-pcm-oss` module is loaded, and nothing
   in KDOS loads it.
 - `-DwxUSE_LIBNOTIFY=ON` — notifications through [libnotify](#port-libnotify).
+- `-DwxUSE_APPINDICATOR=ON` — `wxTaskBarIcon` through
+  [libayatana-appindicator](#port-libayatana-appindicator), the only way its icon reaches the
+  panel tray under Wayland; GTK's own status icon works only on X11.
 - `-DwxUSE_SECRETSTORE=ON` — `wxSecretStore`, which keeps passwords, on
   [libsecret](#port-libsecret).
 - `-DwxUSE_SPELLCHECK=ON` — spell checking in `wxTextCtrl`, through [gspell](#port-gspell).

@@ -33,6 +33,6 @@ otherwise reach the network: the extension manager is `readonly` instead of inst
 `news_url` is null so no announcements feed is fetched, and the update check is
 `jupyterlab.NeverCheckForUpdate`.
 
-Upstream ships both icons only as SVG, which `build.sh` rasterises to PNG for the panel. Both
+Both icons are upstream's SVGs, installed by pip into the `hicolor` scalable directory. Both
 upstream menu entries start a server in a terminal and open it in the web browser. The Notebook
 entry is replaced with one that claims no file types, so only JupyterLab opens notebook files.

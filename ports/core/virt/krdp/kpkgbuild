@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = krdp
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = d4e651aca79f83d6da71de1b36e87d38b123fa8fcf066c2294a55a43b3675de4  krdp-6.8.2.tar.xz
+sha256      = 8a80e5a5e0f3e7b665752a60264ac36367431d6d8865cd5797370010a819a40b  krdp-6.8.3.tar.xz
 description = RDP server library and krdpserver, which shares a Plasma desktop over the Remote Desktop Protocol
 homepage    = https://invent.kde.org/plasma/krdp
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-2-Clause

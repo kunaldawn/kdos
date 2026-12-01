@@ -26,3 +26,8 @@ module.
 ## Notes
 The patch changes an m4 macro, so `build.sh` runs `autoreconf -fi` after it to regenerate
 `configure`; that is why `autoconf`, `automake` and `libtool` are in `depends`.
+
+`series = 0.20` holds the port on ixion 0.20, the API that [labplot](#port-labplot) 2.12 finds:
+its `FindOrcus.cmake` searches for `libixion-0.20` and older and stops the configure without
+it. [liborcus](#port-liborcus) and [mdds](#port-mdds) are held with it, because ixion 0.21
+requires `mdds-4.0`; the three move together once labplot names the newer APIs.

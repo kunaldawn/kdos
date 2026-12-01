@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = khard
-version     = 0.21.0
+version     = 0.22.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/k/khard/khard-$version.tar.gz
-sha256      = 67a99a4655ceec9520ec4bb282845f83cc6c6efd29daf9b3208e5ed50270affb  khard-0.21.0.tar.gz
-sha256      = f922cce30989a64267d6e5d25ea2869a83ab54c57e89e6f22563ad5466f34e0c  khard-vendor-0.21.0.tar.xz
+sha256      = 99f8ce6ab338eafb4840d82881a155b3f13031505123efc92ea42e88e900c6dd  khard-0.22.0.tar.gz
+sha256      = ab048843e7076201e3067649f001d2ce51ede56f5a46e0acde25879b38d2ec72  khard-vendor-0.22.0.tar.xz
 description = Terminal address book over a vdir
 homepage    = https://github.com/lucc/khard
 license     = GPL-3.0-or-later AND Apache-2.0

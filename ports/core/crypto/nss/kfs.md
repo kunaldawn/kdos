@@ -6,7 +6,7 @@ Mozilla programs: [firefox-esr](#port-firefox-esr), [librewolf](#port-librewolf)
 certificate and key database and for PKCS #11 tokens, and [libreoffice](#port-libreoffice)'s
 signing, [volume_key](#port-volume_key) and [libcacard](#port-libcacard) build on it too. It runs
 on [nspr](#port-nspr) and keeps certificate databases in SQLite. The port installs the libraries, the headers, `nss.pc` and `nss-config`, and the tools
-`certutil`, `cmsutil`, `crlutil`, `modutil`, `pk12util`, `signtool`, `signver` and `ssltap`.
+`certutil`, `cmsutil`, `crlutil`, `modutil`, `pk12util`, `signver` and `ssltap`.
 
 ## Flags
 - `BUILD_OPT=1` — An optimised build (`-O2`) without the debug code. NSS's own build system has

@@ -45,9 +45,7 @@ daemon, `transmission-cli`, which downloads on its own, the `transmission-create
 
 ## Notes
 
-Upstream installs the logo as SVG only. The recipe rasterises
-`icons/hicolor_apps_scalable_transmission.svg` to PNGs from 48 to 256 pixels named
-`transmission-qt`, and writes its own
+Upstream installs the logo as SVG only, as `transmission-qt.svg`. The recipe writes its own
 `transmission-qt.desktop`: the window's app id is the binary's name, `transmission-qt`, which the
 entry repeats in `StartupWMClass`. The entry claims no MIME type;
 [qBittorrent](#port-qbittorrent) is the client that claims `.torrent` files and `magnet:` links.

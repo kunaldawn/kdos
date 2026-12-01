@@ -9,37 +9,33 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-autoreconf -f -i
-
 export XML_CATALOG_FILES=/etc/xml/catalog
 
-./configure \
+meson setup build \
 	--prefix=/usr \
-	--libdir=/usr/lib \
-	--disable-static \
-	--without-gtk \
-	--without-qt \
-	--without-java \
-	--without-python \
-	--with-x \
-	--with-xshm \
-	--without-xv \
-	--enable-video \
-	--with-imagemagick \
-	--without-graphicsmagick \
-	--without-gir \
-	--with-jpeg \
-	--with-dbus \
-	--enable-doc \
-	--enable-nls \
-	XMLTO=xmlto \
-	ac_cv_header_libv4l2_h=yes
-if grep -q '^#define X_DISPLAY_MISSING' include/config.h; then
-	echo "zbar: libX11 not found, zbarcam would have no window" >&2
-	exit 1
-fi
-make
-make DESTDIR=$PKG install
+	--libdir=lib \
+	--buildtype=release \
+	-Dlibrary_type=shared \
+	-Dgtk=no \
+	-Dqt=false \
+	-Djava=disabled \
+	-Dpython=no \
+	-Dgir=false \
+	-Dx11=enabled \
+	-Dxshm=enabled \
+	-Dxv=disabled \
+	-Dvideo=true \
+	-Dimagemagick=enabled \
+	-Dgraphicsmagick=disabled \
+	-Djpeg=enabled \
+	-Ddbus=enabled \
+	-Ddoc=true \
+	-Dnls=enabled \
+	-Dbuild_tests=false
+grep -q '^#define HAVE_LIBV4L2_H 1' build/config.h
+meson compile -C build
+DESTDIR=$PKG meson install --no-rebuild -C build
+test -e "$PKG/usr/share/man/man1/zbarimg.1"
 
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/zbarcam.desktop" <<'DESKTOP'

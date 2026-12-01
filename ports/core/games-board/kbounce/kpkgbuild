@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kbounce
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 09a7a6aaa5624475da706a4de0d5162f9a05df14b971730e03f4e6fce89424df  kbounce-26.08.2.tar.xz
+sha256      = c1c8a28c72e743345b8ab88eb219d3dd4a4f480185a298680db2b9b2a4afcb3c  kbounce-26.08.3.tar.xz
 description = Fence off the field while the balls bounce around it
 homepage    = https://apps.kde.org/kbounce/
 license     = LGPL-2.0-or-later

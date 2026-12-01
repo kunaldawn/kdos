@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdav
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = da8e92d3201c5566b9318cf52788a4e9e034fbe556ea1e7a6ca8ee7de03df4d0  kdav-6.31.0.tar.xz
+sha256      = 58c91b163ccc680bf04e2b72112eafef623d51b8b74eec14ab4faad109691612  kdav-6.32.0.tar.xz
 description = KDE Frameworks: WebDAV, CalDAV and CardDAV client jobs
 homepage    = https://invent.kde.org/frameworks/kdav
 license     = LGPL-2.0-or-later AND CC0-1.0

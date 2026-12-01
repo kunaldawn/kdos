@@ -108,3 +108,7 @@ After `make install`, `build.sh` does four more things:
   `/usr/share/gdb/auto-load/usr/lib/`. gdb runs such a script only from its safe auto-load path, so
   beside the library it would be declined and every standard container would print as its
   internals.
+
+The one advisory repology matches against 16.2.0, CVE-2023-4039, does not apply to this build: it
+is a weakness of `-fstack-protector` on AArch64 alone, where dynamically sized locals were laid
+out past the guard, and KDOS builds for x86-64. Its range in repology is a date, not a version.

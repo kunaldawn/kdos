@@ -69,6 +69,8 @@ program is built.
 - `-DWITH_KRB5=ON` — Kerberos authentication through [krb5](#port-krb5), for NLA against a domain.
 - `-DWITH_FUSE=ON` — Copy files through the clipboard, exposed as a [fuse](#port-fuse) file
   system.
+- `-DWITH_RDPECAM_GSTREAMER=OFF` — No camera-redirection back end that plays a GStreamer pipeline
+  as the remote session's camera; a local camera is still redirected through Video4Linux.
 - `-DWITH_JSONC_REQUIRED=ON` — Use [json-c](#port-json-c) for JSON and fail if it is not found;
   without it the build takes the first it finds of Jansson, json-c and cJSON, in that order.
 - `-DWITH_TIMEZONE_ICU=ON` — Map time zones between their Windows and IANA names through

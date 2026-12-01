@@ -11,6 +11,7 @@
 name        = sonnet-qt5
 version     = 5.116.0
 release     = 1
+series      = 5
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/sonnet-$version.tar.xz
 sha256      = 98417080e742829794584a794995c4a08900d22e11b879cb8cc240323b1f4a4a  sonnet-qt5-5.116.0.tar.xz
 description = KDE Frameworks 5 Sonnet — spell checking for Qt 5 widgets, through Hunspell and Aspell

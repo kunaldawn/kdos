@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/sgp4-range-rate.patch"
-
 case "$(uname -m)" in
 	aarch64) _march=armv8-a ;;
 	*) _march=x86-64 ;;
@@ -30,6 +28,8 @@ cmake -B build -G Ninja \
 	-DBUILD_GUI=ON \
 	-DBUILD_SERVER=ON \
 	-DBUILD_BENCH=OFF \
+	-DBUILD_MCP_BRIDGE=OFF \
+	-DBUILD_MCP_BUNDLE=OFF \
 	-DBUNDLE=OFF \
 	-DENABLE_PROFILER=OFF \
 	-DRX_SAMPLE_24BIT=ON \
@@ -58,16 +58,11 @@ cmake -B build -G Ninja \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineCore=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineQuick=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON \
-	-DCCACHE=OFF \
+	-DENABLE_CCACHE=OFF \
 	-Wno-dev
 ninja -C build
 DESTDIR=$PKG ninja -C build install
 
-for s in 48 64 128 256 512; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s cmake/cpack/sdrangel_icon.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/sdrangel_icon.png"
-done
 cat > "$PKG/usr/share/applications/sdrangel.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

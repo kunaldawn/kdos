@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = print-manager
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 648dc29862b49fc9eb62e0bda89016ec6b76e1236f0285f3450c8ea9c5a00cf5  print-manager-6.8.2.tar.xz
+sha256      = b5eb208cabbfc02528d57a72a61ea92928ecfb87f7dd261cf614ce8318533b9a  print-manager-6.8.3.tar.xz
 description = Plasma printing — the Printers page of System Settings, the print queue, the tray applet and new-printer notices
 homepage    = https://invent.kde.org/plasma/print-manager
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND BSD-2-Clause AND CC0-1.0

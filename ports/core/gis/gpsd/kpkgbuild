@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gpsd
-version     = 3.27.5
+version     = 3.28
 release     = 2
 source      = https://download.savannah.gnu.org/releases/$name/$name-$version.tar.xz
-sha256      = dc4a62bad835282bae788772bc7cc8f8bec4c7a48e8dceeb37477a89091c4656  gpsd-3.27.5.tar.xz
+sha256      = a3e76caa74a10929f13addfc89ea3dcf0b6be38ec528817101a6e6bf8cdad06d  gpsd-3.28.tar.xz
 description = GPS daemon that presents receivers as a socket
 homepage    = https://gpsd.io/
 license     = BSD-2-Clause

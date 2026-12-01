@@ -21,10 +21,9 @@ and CMake builds the Rust half through [corrosion](#port-corrosion).
   `.cargo/config.toml` is not found by cargo's upward search.
 - `LIBSQLITE3_SYS_USE_PKG_CONFIG=1` — Link `taskchampion`'s SQLite through pkg-config to the
   [sqlite](#port-sqlite) port rather than the copy `libsqlite3-sys` compiles; the chroot exports
-  the same variable from `40_lang` on, and the recipe states it as well.
-- `-DCMAKE_CXX_STANDARD_LIBRARIES=-lsqlite3` — Add `-lsqlite3` to the link of `task`. The Rust
-  half is a static library that calls SQLite, and with the system library in its place the C++
-  link has to name it.
+  the same variable from `40_lang` on, and the recipe states it as well. CMake reads it too: with
+  it set, `src/taskchampion-cpp/CMakeLists.txt` finds SQLite and adds it to the link of `task`,
+  which the Rust half, a static library that calls SQLite, needs.
 - `-DENABLE_WASM=OFF` — Do not build for WebAssembly. It is the default.
 - `-Wl,--strip-debug` — Have the linker leave debug sections out of every object it writes,
   whatever the objects it links carry. No port ships DWARF; see

@@ -51,7 +51,7 @@ viewport draw with OpenGL or Vulkan.
 - `-DWITH_HARFBUZZ=OFF` — with `-DWITH_FRIBIDI=OFF`: text layout without HarfBuzz and FriBidi.
   Upstream's default, named.
 - `-DWITH_INTERNATIONAL=OFF` — no translations of the interface.
-- `-DWITH_CYCLES_EMBREE=ON` — with `-DWITH_OPENIMAGEDENOISE=ON`: Cycles traces rays with
+- `-DWITH_EMBREE=ON` — with `-DWITH_OPENIMAGEDENOISE=ON`: Cycles traces rays with
   [Embree](#port-embree) and denoises with [OpenImageDenoise](#port-oidn).
 - `-DWITH_DRACO=ON` — with `-DWITH_MESHOPTIMIZER=ON`: glTF mesh compression, through
   [draco](#port-draco) and [meshoptimizer](#port-meshoptimizer).
@@ -72,17 +72,13 @@ viewport draw with OpenGL or Vulkan.
   default linker, and no ccache.
 - `-DWITH_GTESTS=OFF` — no test programs.
 
-## Patches
-- `ffmpeg9-audaspace.patch` — the bundled Audaspace's FFmpeg writer reads `AVCodec`'s `sample_fmts` and `supported_samplerates`, fields the tree's [FFmpeg](#port-ffmpeg) does not have. The patch asks `avcodec_get_supported_config` for both, as Blender's own movie writer does; a null list means the encoder accepts any format or rate.
-
 ## Notes
 The three numbered patches are Alpine's musl fixes, each with its header: the bundled glog claims
 `<execinfo.h>`, which musl does not have; one header uses `uint64_t` without including
 `<cstdint>`; and `readfile.hh` poisons `off_t`, which musl's own headers use after it.
 
-`build.sh` rasterises the scalable icon to 256 by 256 with `rsvg-convert` and removes the SVG. It replaces upstream's desktop entry, whose
-`StartupWMClass=Blender` does not match `blender`, the app_id GHOST gives its Wayland windows, with
-one that carries `StartupWMClass=blender` and starts `blender --offline-mode`. That switch
+`build.sh` replaces upstream's desktop entry, whose `StartupWMClass=Blender` does not match
+`blender`, the app_id GHOST gives its Wayland windows, with one that carries `StartupWMClass=blender` and starts `blender --offline-mode`. That switch
 disallows internet access for the run whatever Blender's "Allow Online Access" preference holds,
 and leaves the preference itself as it is, so the extensions platform offers nothing that needs
 the network.

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libevdev
-version     = 1.13.7
+version     = 1.14.0
 release     = 1
 source      = https://www.freedesktop.org/software/libevdev/libevdev-$version.tar.xz
-sha256      = 0caf824971108f15bb2ad356433bae198d7d3bf1e82d43f63626e069e060bfa6  libevdev-1.13.7.tar.xz
+sha256      = 5a0966c7110648665983848bad696c7acba614a2160d2865d535397101007332  libevdev-1.14.0.tar.xz
 description = Wrapper library for kernel evdev input devices
 homepage    = https://www.freedesktop.org/wiki/Software/libevdev/
 license     = MIT

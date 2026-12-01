@@ -48,3 +48,10 @@ a "zip bomb" built from overlapping entries.
 `29-zipbomb-switch.patch` makes the zip-bomb check switchable: with
 `UNZIP_DISABLE_ZIPBOMB_DETECTION=TRUE` in the environment, `unzip` extracts an archive with
 overlapping entries instead of refusing it.
+
+Every advisory repology matches against 6.0 is fixed by the series, since repology knows only the
+release and not a distribution's patches: CVE-2014-8139, CVE-2014-8140 and CVE-2014-8141 by `10`
+to `12`, CVE-2014-9636 by `13`, CVE-2014-9913 by `14`, CVE-2016-9844 by `15`, CVE-2018-1000035 by
+`16`, CVE-2018-18384 by `17`, CVE-2015-7696 and CVE-2015-7697 by `08`, CVE-2021-4217 by `19`,
+CVE-2022-0529 and CVE-2022-0530 by `20`, and CVE-2019-13232, the overlapping-entry zip bomb, by
+`22` to `28`.

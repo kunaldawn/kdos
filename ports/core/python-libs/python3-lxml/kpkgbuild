@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-lxml
-version     = 6.1.3
+version     = 6.2.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/l/lxml/lxml-$version.tar.gz
-sha256      = 45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21  python3-lxml-6.1.3.tar.gz
+sha256      = 6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6  python3-lxml-6.2.1.tar.gz
 description = libxml2 and libxslt bindings for Python
 homepage    = https://lxml.de/
 license     = BSD-3-Clause

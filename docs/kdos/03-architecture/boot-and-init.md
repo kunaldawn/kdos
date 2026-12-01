@@ -99,7 +99,7 @@ Everything the initramfs prints goes to `/dev/console`, and where that is depend
 
 ## Limine and the kernel command line
 
-The boot loader is [Limine](https://limine-bootloader.org/) (the `limine` port, 12.9.0), and it is
+The boot loader is [Limine](https://limine-bootloader.org/) (the `limine` port, 12.11.3), and it is
 the only one. The same binary, the same configuration file and the same menu serve BIOS and UEFI,
 so what a machine shows at power-on does not depend on how it started. On UEFI the firmware loads
 `EFI/BOOT/BOOTX64.EFI`. On BIOS it runs the boot code in the first sector, which `limine
@@ -1110,7 +1110,7 @@ kernel.
 
 ### A new kernel
 
-The `linux` package (kernel 7.2.11) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
+The `linux` package (kernel 7.3.7) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
 that file until `kdos-bootctl deploy` copies it into its slot's directory on the ESP. Each root
 slot boots its own kernel from `EFI/kdos/<slot>/`, because a kernel's modules exist only in the
 root it was installed into.

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksirk
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 1f2b3fd9031094748b6830e384fafc6a67ab81df0ffb55ab970f05621512e6e3  ksirk-26.08.2.tar.xz
+sha256      = 20b9076dd7123400d4b196ab54e858b5deae1430a0c0281b5402f6555fe5a9e5  ksirk-26.08.3.tar.xz
 description = World-domination strategy game in the style of Risk, with a skin editor
 homepage    = https://apps.kde.org/ksirk/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

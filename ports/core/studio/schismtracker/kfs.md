@@ -21,6 +21,8 @@ recipe builds from upstream's dated tag archive, and the date is the version.
 - `--without-jack` — no JACK support.
 - `--with-flac` — and `--with-avformat`: FLAC samples, and reading samples in the formats
   libavformat ([ffmpeg](#port-ffmpeg)) decodes.
+- `--without-gstreamer` — no second sample loader through GStreamer; libavformat already reads
+  those formats.
 - `--with-zlib` — and `--with-bzip2`, `--with-lzma`, `--with-zstd`: open files compressed with
   gzip, bzip2, xz or zstd.
 - `--disable-tests` — do not build upstream's test program.

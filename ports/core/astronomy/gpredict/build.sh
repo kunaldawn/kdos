@@ -19,12 +19,6 @@ grep -q '^#define HAS_LIBGPS 1' build-config.h
 make
 make DESTDIR=$PKG install
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s icons/gpredict.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/gpredict.png"
-done
-
 cat > "$PKG/usr/share/applications/gpredict.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

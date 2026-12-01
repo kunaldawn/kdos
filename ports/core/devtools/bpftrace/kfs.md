@@ -45,7 +45,3 @@ port builds from its `kdos.config` has all of them, and that port's build stops 
   (`LLVMSupport`, `LLVMObject`, `LLVMDebugInfoDWARF` among them) are then never searched: the link
   fails on `llvm::raw_ostream` and `llvm::object::createBinary`. With every component named, each
   library a binary uses is found, and `--as-needed` still records only those.
-
-## Patches
-
-- `llvm-definitions.patch` — `LLVMConfig.cmake` exports `LLVM_DEFINITIONS` as one space-separated string, and `add_definitions()` takes it as one definition whose value is the rest of the string. The patch splits the string into a list before handing it on. LLVM built against libstdc++ exports `-D_GLIBCXX_USE_CXX11_ABI=1` first, so unpatched, the whole string becomes the value of that one macro and every compile fails under `-Werror=undef`.

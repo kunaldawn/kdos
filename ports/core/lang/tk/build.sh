@@ -29,5 +29,5 @@ make DESTDIR=$PKG install
 
 make DESTDIR=$PKG install-private-headers
 
-ln -sf wish9.0 $PKG/usr/bin/wish
-readelf -d "$PKG/usr/lib/libtcl9tk9.0.so" | grep -q "NEEDED.*libXss"
+ln -sf wish${version%.*} $PKG/usr/bin/wish
+readelf -d "$PKG/usr/lib/libtcl9tk${version%.*}.so" | grep -q "NEEDED.*libXss"

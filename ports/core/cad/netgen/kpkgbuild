@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = netgen
-version     = 6.2.2604
+version     = 6.2.2608
 release     = 1
-_commit     = 3ee489c7d58f
+_commit     = 96e5682f6ea4
 source      = $name-$version.tar.gz::https://github.com/NGSolve/netgen/archive/refs/tags/v$version.tar.gz
-sha256      = 0a614193ee6106c0c276a1516639bef872f2f2371dec159e1b1f6ffcb425954c  netgen-6.2.2604.tar.gz
+sha256      = 64b49bc7407db9a22e61b9f5c9bddf01875df3f0c7c306e77110ba00b2f30813  netgen-6.2.2608.tar.gz
 description = Automatic 3D tetrahedral mesh generator (nglib, OpenCASCADE geometry and the Python module FreeCAD's FEM drives)
 homepage    = https://ngsolve.org/
 license     = LGPL-2.1-only

@@ -286,7 +286,7 @@ thing it builds. Its twenty-two scripts run in this order:
 | Script | Builds or does | Why here |
 |---|---|---|
 | `000_file_system.sh` | The directory skeleton, the merged-`/usr` links (`/bin`, `/sbin`, `/lib` and `/lib64` point into `/usr`), `/var/run` as a link to `/run`, and a copy of the repository's `fs/` overlay, which makes `/usr/lib64` a link to `lib` | Everything later installs into these directories; the overlay carries KDOS's own configuration |
-| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.2.11) into `/usr/include` | The C library is compiled against them |
+| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.3.7) into `/usr/include` | The C library is compiled against them |
 | `020_musl_libc.sh` | musl 1.2.6, the C library | With it, the cross compiler can link a complete program |
 | `030_libstdc++.sh` | The C++ standard library, from the GCC sources | C++ programs, the native GCC among them, need it |
 | `040_ncurses.sh` | ncurses 6.6, after first building a `tic` for the container to compile terminal descriptions | readline and bash link it |
@@ -408,10 +408,10 @@ The port is a directory, `ports/core/cli/pv/`, holding two files git tracks and 
 
 ```ini
 name        = pv
-version     = 1.12.0
+version     = 1.12.7
 release     = 2
 source      = https://codeberg.org/ivarch/pv/releases/download/v$version/$name-$version.tar.gz
-sha256      = 31fdbdb449c7143cd2968567bef7599e9f031950e6158ee7bb76e40aebf6ffb8  pv-1.12.0.tar.gz
+sha256      = 5326ed7ee95ef18039390c0b17891ac28985ac7c7a4235070fab767c1fe37bd8  pv-1.12.7.tar.gz
 description = Pipe viewer — progress, throughput and ETA for any stream
 homepage    = https://www.ivarch.com/programs/pv.shtml
 license     = GPL-3.0-or-later
@@ -441,14 +441,14 @@ and `$version` itself. Only `build.sh` is bash. This is what installing it invol
    `30_foundation`'s list names it again near its top), so it is dropped. `pv` is either not installed,
    or installed from a recipe whose hash differs from the one recorded, so it is built. A `pv`
    installed from this exact recipe would be skipped, which is what makes re-running a phase cheap.
-3. **Verifying.** `kpkg` hashes `pv-1.12.0.tar.gz` in the port directory and refuses to go on if
+3. **Verifying.** `kpkg` hashes `pv-1.12.7.tar.gz` in the port directory and refuses to go on if
    it does not match the `sha256 =` line.
-4. **Building.** It extracts the archive into `/var/cache/kpkg/work/pv/pv-1.12.0`, changes into it,
+4. **Building.** It extracts the archive into `/var/cache/kpkg/work/pv/pv-1.12.7`, changes into it,
    and runs `build.sh` under bash with `set -e` and a handful of variables set: `$PKG` is an empty
    staging directory, `/var/cache/kpkg/work/pv/pkg`. `make DESTDIR=$PKG install` installs into the
    staging directory, not into the live tree. Everything the build prints is the step's log,
    `build/logs/41_system/<N>_pv.install.log`.
-5. **Packaging.** `kpkg` rolls the staging directory into `pv-1.12.0-2.tar.xz`, with sorted names,
+5. **Packaging.** `kpkg` rolls the staging directory into `pv-1.12.7-2.tar.xz`, with sorted names,
    owner 0, a pinned timestamp and a pinned multi-threaded `xz`, so that the same recipe on the same
    tree produces the same bytes. A package the step deletes after installing it is compressed with
    `xz -0`; with `KDOS_MAKE_BINHOST=1` every package is kept and gets `xz -9`.
@@ -552,8 +552,8 @@ dependency graph also puts `podman`, `distrobox` and `qemu` in `43_toolkits`: `p
 `distrobox` because GnuPG's passphrase prompt, which they reach through `gpgme`, builds against Qt;
 `qemu` because its display backend depends on GTK 3 (`gtk3`, `vte3`) directly.
 
-KDE arrives in three releases, each built as one set: KDE Frameworks 6.31 on the `kf6` shelf, the
-Plasma 6.8.2 modules, and KDE Gear 26.08.2. Preflight refuses a tree holding two releases of one
+KDE arrives in three releases, each built as one set: KDE Frameworks 6.32 on the `kf6` shelf, the
+Plasma 6.8.3 modules, and KDE Gear 26.08.3. Preflight refuses a tree holding two releases of one
 of them, so a bump moves a whole family at once. The Frameworks and every library a Gear
 application links are `43_toolkits`, and so are KDE's data ports (`kdeedu-data`, Plasma's sound
 themes and wallpapers), whose ECM configure needs Qt; the two KDE ports with no toolkit below
@@ -629,7 +629,7 @@ tree. The session and KDOS's part in it are described in
 
 ## The kernel: `60_kernel`
 
-`60_kernel` names two ports, `dwarves` and `linux` (Linux 7.2.11), and is the last port phase before
+`60_kernel` names two ports, `dwarves` and `linux` (Linux 7.3.7), and is the last port phase before
 the image. The kernel's recipe depends on `bc`, `bison`, `flex`, `perl`, `openssl`, `elfutils`,
 `zstd`, `kmod`, `dwarves`, `rust`, `bindgen`, `clang` and `cpio`. All of them except `dwarves` are installed
 by this point, so the phase builds `dwarves` (the `pahole` tool that generates BTF, the kernel's

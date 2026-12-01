@@ -25,11 +25,9 @@ own `dsda-doom.wad`, give it a game to play.
 
 The CMake project is in the `prboom2` directory of the source, hence `-S prboom2`.
 
-Upstream installs a desktop entry and a scalable SVG icon. The desktop's icon lookup reads PNGs
-only (see
-[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)),
-so `build.sh` renders a 256-pixel PNG from the SVG with `rsvg-convert` from
-[librsvg](#port-librsvg), and writes its own `dsda-doom.desktop` over upstream's, adding
+Upstream installs a desktop entry and a scalable SVG icon (see
+[Desktop entries belong to the port](../../../../docs/kdos/05-developer/writing-ports.md#desktop-entries-belong-to-the-port)).
+`build.sh` writes its own `dsda-doom.desktop` over upstream's, adding
 `StartupWMClass=dsda-doom`, the window's Wayland app id, which is the program's name. The entry
 keeps upstream's claim on `application/x-doom-wad`, the shared MIME database's type for `*.wad`,
 so a WAD file opens in the game.

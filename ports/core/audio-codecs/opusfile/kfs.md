@@ -12,3 +12,8 @@ format, as [libopusenc](#port-libopusenc) is the write half: `opusdec` and `opus
   [openssl](#port-openssl), which is not in `depends`. `libopusurl` and `opusurl.pc` are installed
   either way.
 - `--disable-doc` — with `--disable-examples`: no Doxygen API reference and no example programs.
+
+## Patches
+`sync-buffer-allocation-failure.patch` is upstream's commit 0a4cd79, made after 0.12, which
+upstream has not released: it fixes CVE-2022-47021, a null-pointer dereference when
+`ogg_sync_buffer()` fails to allocate, and is the patch Alpine carries for it.

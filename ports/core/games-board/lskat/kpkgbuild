@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = lskat
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 157101e69d4c1356129419b4bb820258db2b77eeedb8beb63d79f5bd35a5a73e  lskat-26.08.2.tar.xz
+sha256      = c559acab7e1898a98954d8b28ce690547051557828c972afad0d490e713f3134  lskat-26.08.3.tar.xz
 description = Lieutenant Skat: a card game for two, from the Skat family
 homepage    = https://apps.kde.org/lskat/
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

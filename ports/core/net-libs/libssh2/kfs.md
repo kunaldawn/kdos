@@ -31,3 +31,12 @@ export, and compiles a copy of its own in silence when it finds none; see
   `libssh2.so`. Every library it links is in `/usr/lib`, the loader's default path, and the package
   lint warns on such an entry (see
   [What the package lint refuses](../../../../docs/kdos/05-developer/writing-ports.md#what-the-package-lint-refuses)).
+
+## Patches
+The numbered patches are upstream's security fixes committed after 1.11.1, the set Alpine
+carries, applied in their numbered order: `01` CVE-2026-7598, `02` CVE-2026-55199, `03`
+CVE-2026-55200, `05` CVE-2025-15661, `06` CVE-2026-58050, `07` CVE-2026-58051, `08`
+CVE-2026-66032, `09` CVE-2026-66033, `10` CVE-2026-66034 and `11` CVE-2026-66035. `04` adds the
+`LIBSSH2_UNCONST` macro from upstream's tree, which `05` uses and 1.11.1 lacks. Each header names
+its upstream commit; a release past 1.11.1 carries every one of them, so a version bump deletes
+the series.

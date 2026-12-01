@@ -191,7 +191,7 @@ See [The session](../03-architecture/session.md) and the chapters of
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.2, Frameworks 6.31 and Gear 26.08.2, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running, and `testing/plasma-probe.sh`, which checks that the session is whole, passes in the automatic-login flow. What the session costs in start-up time and memory is unmeasured; `testing/session-cost.sh` is the harness that measures it |
+| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.3, Frameworks 6.32 and Gear 26.08.3, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running, and `testing/plasma-probe.sh`, which checks that the session is whole, passes in the automatic-login flow. What the session costs in start-up time and memory is unmeasured; `testing/session-cost.sh` is the harness that measures it |
 | KDOS's settings pages | In progress | Boxes, Firewall, Health, KDOS Look and System Versions each have a QtTest suite in `make plasmatest`, run against fake daemons that serve the same bus names. The root daemons behind them are asserted by the self-test |
 | The Plasma integration | In progress | `kded-kdos`, the KDOS runner, `kdos-notice`, the library worker, the System Monitor plugin, the privacy and checklist widgets, Transcribe, the key card and the KWin scripts each have their tests: QtTest where they are Qt, the self-test where they are C (`kdos-runner` and `kdos-notice` are). `testing/defaultscheck.py` and `testing/xdgcheck.sh` read every KDOS default for a KDE program back, `testing/lnfcheck.py` holds the global themes and desks to what Plasma reads, and `testing/chordcheck.py` finds a chord bound twice |
 | Discover and system updates | In progress | `kdos-discover`'s backend and notifier have QtTest suites over fixture catalogues and a fake `io.kdos.Slots1`. `kdos-sysupdated` answers a stock Discover's calls over fixture slots in the self-test. Discover starts on the live image and shows the catalogue, and opens with an "Update Issue" dialog there. No update has reached Discover on a booted image |
@@ -266,7 +266,7 @@ and you should get the same number.
 | Catalogue base packs | 2 | `grep -c '^base ' src/system/kdos-appbox/catalogue` |
 | Catalogue `group` lines | 17 | `grep -c '^group ' src/system/kdos-appbox/catalogue` |
 | Catalogue groups | 7 | `awk '$1=="group"{print $2}' src/system/kdos-appbox/catalogue \| sort -u \| wc -l` |
-| Kernel | 7.2.11 | `grep '^version' ports/core/*/linux/kpkgbuild` |
+| Kernel | 7.3.7 | `grep '^version' ports/core/*/linux/kpkgbuild` |
 | C libraries written here | 9 | `ls -d src/libs/*/ \| wc -l` |
 | `kdos` subcommands | 44 | the verbs `kdos_dispatch()` in `src/system/kdos-tools/kdos.c` answers, counting `help` and each spelling once |
 | Names `kdos-tools` answers to | 12 | the `TOOLS[]` table in `src/system/kdos-tools/main.c` |

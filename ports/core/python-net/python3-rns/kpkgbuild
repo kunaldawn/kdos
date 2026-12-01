@@ -10,10 +10,10 @@
 
 
 name        = python3-rns
-version     = 1.5.4
-release     = 2
+version     = 1.6.1
+release     = 1
 source      = https://files.pythonhosted.org/packages/source/r/rns/rns-$version.tar.gz
-sha256      = 578508ef08dedf7c109f73a445065ca89c50a63c6a69ced7b147ed20391ceb15  python3-rns-1.5.4.tar.gz
+sha256      = 7f07563a8b87dd750a5f2f310f837e42ffbeb5818469b22956fe2c60c70efb00  python3-rns-1.6.1.tar.gz
 description = Reticulum encrypted mesh networking over LoRa, packet radio, WiFi or anything that carries bytes
 homepage    = https://reticulum.network/
 license     = LicenseRef-Reticulum

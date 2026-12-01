@@ -566,7 +566,7 @@ testing/devdeps-image.sh -- <command…>         # anything else, with the check
 
 `testing/Dockerfile.devdeps` is Alpine edge, because the target is musl and a feature-test
 difference is better met here than in a phase build, and because only edge carries Plasma 6.8, KDE
-Frameworks 6.31 and Qt 6.11, the release set KDOS builds a point release behind at most. It has
+Frameworks 6.32 and Qt 6.11, the release set KDOS builds a point release behind at most. It has
 three halves:
 
 - **The C half**, exactly what `selftest.sh` probes for: `basu`, `libpng`, `sqlite3`,

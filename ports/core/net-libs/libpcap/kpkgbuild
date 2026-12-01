@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libpcap
-version     = 1.11.0
+version     = 1.11.1
 release     = 1
 source      = https://www.tcpdump.org/release/libpcap-$version.tar.xz
-sha256      = 9237f5bae9dcf3a91823d9963ec43b7c0e2e3374ef2ad57d92c8cd39530f4723  libpcap-1.11.0.tar.xz
+sha256      = ac3b1ee6c6b3a52f77d530b4b54d08f8adcb9929c2c47ac5bfd3db70e73df6da  libpcap-1.11.1.tar.xz
 description = A system-independent interface for user-level packet capture
 homepage    = https://www.tcpdump.org/
 license     = BSD-3-Clause

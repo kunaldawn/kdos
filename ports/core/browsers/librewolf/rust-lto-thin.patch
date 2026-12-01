@@ -1,13 +1,17 @@
-Link gkrust with thin rather than fat LTO.
+Subject: Link the Rust library crates with thin rather than fat LTO
 
---- a/config/makefiles/rust.mk
-+++ b/config/makefiles/rust.mk
-@@ -56,7 +56,7 @@
- cargo_rustc_flags = $(CARGO_RUSTCFLAGS)
- # Enable link-time optimization for release builds.
- ifdef RUST_LIBRARY_LTO
--cargo_rustc_flags += -Clto
-+cargo_rustc_flags += -Clto=thin
- endif
+In `python/mozbuild/mozbuild/rust_commands.py`, which assembles the
+final `cargo rustc` call for each Rust library, links the crates with
+thin LTO, `-Clto=thin`, instead of `-Clto`.
+
+--- a/python/mozbuild/mozbuild/rust_commands.py
++++ b/python/mozbuild/mozbuild/rust_commands.py
+@@ -440,7 +440,7 @@
+         flags += substs.get("MOZ_RUST_LIBRARY_RUSTCFLAGS")
  
- ifdef CARGO_INCREMENTAL
+     if applies_library_lto(cmd.kind, cmd.lto, substs):
+-        flags.append("-Clto")
++        flags.append("-Clto=thin")
+ 
+     flags += invocation.cargo_rustcflags
+ 

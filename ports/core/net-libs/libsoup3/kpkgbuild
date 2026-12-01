@@ -10,10 +10,10 @@
 
 
 name        = libsoup3
-version     = 3.8.0
+version     = 3.8.1
 release     = 1
 source      = $name-$version.tar.xz::https://download.gnome.org/sources/libsoup/${version%.*}/libsoup-$version.tar.xz
-sha256      = bbf08fa3e03a88c31a3d27a0d87cb422e9490f2d08e149211103df6d638a2238  libsoup3-3.8.0.tar.xz
+sha256      = 5013dcef9136f6f861e6529fca578af50c1f52a39219027fb5aff652d1371a04  libsoup3-3.8.1.tar.xz
 description = GNOME HTTP client/server library, the 3.x API (GStreamer's souphttpsrc and adaptivedemux2, GeoClue)
 homepage    = https://gitlab.gnome.org/GNOME/libsoup
 license     = LGPL-2.0-or-later

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kitemviews
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = cf0d9bf175619ed76cda99a20b04d349082a7c0e4bd1b2ce1dcf2631131cabcd  kitemviews-6.31.0.tar.xz
+sha256      = fcd869d9e7cea6e296ae0240a6fab07f31762afcc3f427381db703f9fddaef28  kitemviews-6.32.0.tar.xz
 description = KDE Frameworks: widget add-ons for Qt item views
 homepage    = https://api.kde.org/frameworks/kitemviews/html/
 license     = LGPL-2.0-or-later

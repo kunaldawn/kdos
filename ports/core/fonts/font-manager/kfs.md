@@ -32,8 +32,8 @@ installs it for the current user.
 
 ## Notes
 
-Upstream installs one SVG icon for the two programs. `build.sh` renders it with `rsvg-convert` from
-[librsvg](#port-librsvg) into hicolor PNGs, in four sizes, under both application ids.
+Upstream installs its one SVG icon twice, under `hicolor/scalable/apps`, once for each
+application id.
 
 Upstream's two desktop entries are replaced. Each new entry carries its program's GApplication id,
 `com.github.FontManager.FontManager` or `com.github.FontManager.FontViewer`, as its

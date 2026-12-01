@@ -29,7 +29,10 @@ meson setup build --prefix=/usr --sysconfdir=/etc --libdir=lib \
 	-Dqemu_group=kvm \
 	-Ddriver_network=enabled \
 	-Ddriver_interface=enabled \
-	-Ddriver_secrets=enabled \
+	-Ddriver_secret=enabled \
+	-Ddriver_nodedev=enabled \
+	-Ddriver_nwfilter=enabled \
+	-Ddriver_storage=enabled \
 	-Ddriver_test=enabled \
 	-Ddriver_bhyve=disabled \
 	-Ddriver_ch=disabled \

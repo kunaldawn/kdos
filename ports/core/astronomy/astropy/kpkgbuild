@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = astropy
-version     = 8.0.1
+version     = 8.0.3
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/a/$name/$name-$version.tar.gz
-sha256      = 45ca31d5b91fa294cd590a4791a32db94de7f9c8a343155f4d5877baa82351da  astropy-8.0.1.tar.gz
+sha256      = ac61e25a291a45c1611e7d21cee42bd93484febafe3bc62ecb90d2f56aba9e3f  astropy-8.0.3.tar.gz
 description = Coordinates, times, FITS, WCS and cosmology
 homepage    = https://www.astropy.org/
 license     = BSD-3-Clause

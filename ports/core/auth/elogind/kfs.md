@@ -74,12 +74,14 @@ The daemon is `/usr/lib/elogind/elogind`, started at boot by `/etc/init.d/40_elo
 
 ## Patches
 
-Ten of the patches are Alpine's set for elogind 255.24 on musl, each carried as Alpine has it
+Eight of the patches are Alpine's set for elogind 255.24 on musl, each carried as Alpine has it
 with a `Subject:` line first: `0001` to `0009` make the systemd-derived code compile and behave
 against musl (no `<gshadow.h>`, `sh` instead of `bash` in two generator scripts, the XSI
-`strerror_r`, `getdents`, a `struct stat` field the journal code cannot compile against musl,
-and three include fixes), and `0010` is a backport from systemd that collects a session when its
-leader process dies. `no-runtime-dir.patch` is Chimera Linux's, and is what lets
+`strerror_r` in sd-bus and the journal, `getdents`, a `struct stat` field the journal code cannot
+compile against musl, and two include fixes), and `0010` is a backport from systemd that collects
+a session when its leader process dies. The numbers `0005` and `0007` are absent: 255.27 includes
+`<sys/prctl.h>` and defines a musl `STRERROR` itself, and both of Alpine's versions fail against
+it. `no-runtime-dir.patch` is Chimera Linux's, and is what lets
 [turnstile](#port-turnstile) own the runtime directory (see Notes).
 `lxml-resolve-entities.patch` passes `resolve_entities=True` to the parser in
 `tools/xml_helper.py`: [python3-lxml](#port-python3-lxml) otherwise leaves `custom-entities.ent`
@@ -91,6 +93,12 @@ directory from `bindir`, which on KDOS holds no `udevadm` (see [eudev](#port-eud
 the failed run only at debug level.
 
 ## Notes
+
+**Held to 255.** `series = 255` keeps the version checker on elogind 255. Alpine's musl set covers
+255 only, and 257 does not build on musl with it: its userdb code in `src/shared/userdb.c`
+declares a `struct sgrp` that `0001` does not remove, and `netlink-types-rtnl.c` includes
+`<linux/if_tunnel.h>` without `<netinet/ip.h>`. 257 also adds an NSS module that needs glibc's
+`<nss.h>` (`-Dnss-elogind=false -Duserdb=false` leave it out).
 
 **`/run/user/<uid>` belongs to turnstile.** Unpatched, elogind mounts a tmpfs there at a user's
 first login and unmounts and deletes it with everything in it at the last logout, and

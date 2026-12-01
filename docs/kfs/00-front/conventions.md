@@ -19,7 +19,7 @@ that output is never mistaken for something to type:
 
 ```text
 Package: pv
-Version: 1.12.0-2
+Version: 1.12.7-2
 License: GPL-3.0-or-later
 Files: 19
 ```

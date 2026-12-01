@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkleo
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 70dce52fad62d32a3122542bfb4efa20cd1e0e3de92273bcbaae704f32ed3f32  libkleo-26.08.2.tar.xz
+sha256      = cd95679340af60bdbba0139c039dca4b5a334c03180dbaf7ba520e3d514cb7a7  libkleo-26.08.3.tar.xz
 description = KDE PIM library for key management and cryptography widgets over GnuPG
 homepage    = https://invent.kde.org/pim/libkleo
 license     = GPL-2.0-or-later

@@ -216,7 +216,7 @@ program a person starts with `pkexec` looks like stock KDE.
 ### Qt 5 programs look like Qt 5, not like Breeze
 
 KDE's platform theme and the Breeze widget style exist for Qt 6 only. A Qt 5 program (VLC,
-KeePassXC, LMMS, Mumble and the rest) loads qt5ct under the same platform theme name, `kde`, and
+LMMS, Mumble and the rest) loads qt5ct under the same platform theme name, `kde`, and
 draws in the Fusion style with the accent's palette, the KDOS icons and the desktop's fonts, which
 `kdos theme` keeps in step; its widgets are Fusion's shapes, not Breeze's. Its Open and Save
 dialogs are KDE's: qt5ct's `standard_dialogs=xdgdesktopportal` sends them to the file-chooser
@@ -538,11 +538,11 @@ box limits what an application is offered by the *desktop*, not what it can do t
 `home = private` gives one box a home of its own. See
 [The security model](../03-architecture/security-model.md#what-is-not-protected).
 
-### Twelve applications run on Qt 5, which has no 2026 security fixes
+### Eleven applications run on Qt 5, which has no 2026 security fixes
 
 Qt 5.15.19 is the last Qt 5 the tree can build, and no public patch for a 2026 Qt 5 vulnerability
-exists. Candle, GNU Radio, KeePassXC, LibreCAD, LMMS, Mumble, QSSTV, Quassel, SMPlayer, DB Browser
-for SQLite, VLC and WSJT-X still link it, because no release of any of them builds with Qt 6: each
+exists. Candle, GNU Radio, LibreCAD, LMMS, Mumble, QSSTV, Quassel, SMPlayer, DB Browser for
+SQLite, VLC and WSJT-X still link it, because no release of any of them builds with Qt 6: each
 moves when one does. The reason for each is in
 [the ports catalogue](ports-catalogue.md#qt5). Their TLS goes through QtNetwork, and Mumble's
 certificates and Quassel's channel encryption through their own OpenSSL calls, to the OpenSSL 3.5
@@ -1010,7 +1010,7 @@ NEON stands in, builds all four against the `cm256cc` port.
 
 ### Packet radio has no kernel network interface
 
-Linux 7.2 carries no AX.25, NET/ROM or ROSE stack and none of the hamradio device drivers, so there
+Linux 7.3 carries no AX.25, NET/ROM or ROSE stack and none of the hamradio device drivers, so there
 is no `ax0` interface, no `kissattach` and no connected-mode AX.25 socket. Packet radio runs in
 userspace instead: `direwolf` is the modem, Pat reaches it through its AGW port with the
 `ax25+agwpe` transport, and Xastir through a KISS serial or network interface. A program that needs
@@ -1067,14 +1067,15 @@ on while the other is attached.
 
 ### A virtio-gpu machine is offered no suspend
 
-The kernel's virtio-gpu driver (Linux 7.2.11) has no freeze or restore hook. On a system suspend
+A virtio-gpu driver with no freeze or restore hook does not survive a system suspend. On a suspend
 `virtio_pci` resets the device, and nothing recreates its queues, so after a resume the host never
 sees another command. The screen stays on QEMU's *Display output is not active* frame. KWin's next
 commit waits for ever on a fence. The next blocking console mode set, from a switch to a text
 console or a session ending, then stalls in `drm_atomic_helper_swap_state` holding the console
 lock, and init's reboot and power-off wait on that lock until the machine is reset. This was
-measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks. So
-`40_elogind.sh` writes `AllowSuspend=no` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`
+measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks. Linux
+7.3.7's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`), and no
+resume has been measured on it, so the refusal below stays until one is. `40_elogind.sh` writes `AllowSuspend=no` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`
 whenever a virtio-gpu device is bound, and such a machine has no Sleep in Plasma, at the login
 screen or in PowerDevil's idle and lid actions. Every rig display is virtio-gpu, so
 `testing/flows/05-suspend-resume.sh` asserts that refusal, and the resume path (the flow probe's

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = khealthcertificate
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 328a857c9c2659ce033f93c2097b85263d971de62c9cea0a20a8c927dacff5d1  khealthcertificate-26.08.2.tar.xz
+sha256      = 1d795c1d1fe5a294065e7d093f37fbe3d2059d65979c7aef04bf84ea1be61d7d  khealthcertificate-26.08.3.tar.xz
 description = Library that decodes and verifies digital health and vaccination certificates
 homepage    = https://invent.kde.org/pim/khealthcertificate
 license     = LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT AND Apache-2.0 AND CC-BY-3.0 AND EUPL-1.2 AND W3C-20150513

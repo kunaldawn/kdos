@@ -248,7 +248,7 @@ platform theme, and in the applications that ask the desktop's file-chooser port
 4 applications, GTK 3 applications that use GTK's native chooser (`GtkFileChooserNative`, which the
 login profile's `GTK_USE_PORTAL=1` sends to the portal), Firefox ESR and LibreWolf through their
 shipped preferences, Thunderbird through `GTK_USE_PORTAL`, LibreOffice, and Qt 5 applications
-(SMPlayer, VLC, KeePassXC), whose platform theme, qt5ct, hands its dialogs to the portal. The
+(SMPlayer, VLC), whose platform theme, qt5ct, hands its dialogs to the portal. The
 portal is `xdg-desktop-portal-kde`, so they get KDE's dialog. A GTK 3 application that builds GTK's
 own dialog widget keeps GTK's: GIMP, Inkscape and AbiWord do. A boxed application reaches the same
 portal. Qt applications read the palette, fonts and icons of the global

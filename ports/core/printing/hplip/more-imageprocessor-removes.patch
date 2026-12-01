@@ -1,15 +1,25 @@
+Subject: Remove the prebuilt libImageProcessor from the build and install HPLIP.conf under DESTDIR
+
+Removes every mention of the prebuilt libImageProcessor from Makefile.in
+(as a distributed file, its header as an hpcups source, the library
+hpcups links, and the install rule that copies it to $(libdir) and links
+libImageProcessor.so) and the link from hplipclassdriver.spec. It also
+makes the install put HPLIP.conf in $(DESTDIR)/usr/share/ipp-usb/quirks,
+where upstream copies it to the build machine's
+/usr/share/ipp-usb/quirks only when that directory exists.
+
 --- a/Makefile.in
 +++ b/Makefile.in
 @@ -122,8 +122,6 @@
- @HPLIP_BUILD_TRUE@am__append_12 = libhpip.la
- @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@am__append_13 = prnt/drv/hpijs.drv.in.template \
+ @HPLIP_BUILD_TRUE@am__append_16 = libhpip.la
+ @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@am__append_17 = prnt/drv/hpijs.drv.in.template \
  @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@	prnt/drv/hpcups.drv.in.template \
 -@FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@	prnt/hpcups/libImageProcessor-x86_64.so \
 -@FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@	prnt/hpcups/libImageProcessor-x86_32.so \
  @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@	prnt/ipp-usb/HPLIP.conf
- @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@am__append_14 = dat2drv.py install.py  hplip-install init-suse-firewall init-iptables-firewall class_rpm_build.sh hplipclassdriver.spec createPPD.sh Makefile_dat2drv hpijs-drv
- @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@@HPLIP_CLASS_DRIVER_FALSE@am__append_15 = scan/sane/hpaio.desc \
-@@ -774,8 +772,6 @@
+ @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@am__append_18 = dat2drv.py install.py  hplip-install init-suse-firewall init-iptables-firewall class_rpm_build.sh hplipclassdriver.spec createPPD.sh Makefile_dat2drv hpijs-drv
+ @FULL_BUILD_TRUE@@HPLIP_BUILD_TRUE@@HPLIP_CLASS_DRIVER_FALSE@am__append_19 = scan/sane/hpaio.desc \
+@@ -776,8 +774,6 @@
  am__dist_models_DATA_DIST = data/models/models.dat
  am__dist_noinst_DATA_DIST = prnt/drv/hpijs.drv.in.template \
  	prnt/drv/hpcups.drv.in.template \
@@ -18,7 +28,7 @@
  	prnt/ipp-usb/HPLIP.conf scan/sane/hpaio.desc \
  	installer/text_install.py data/localization/hplip_de.ts \
  	data/localization/hplip_es.ts data/localization/hplip_fr.ts \
-@@ -5360,11 +5356,10 @@
+@@ -5372,13 +5368,12 @@
  @HPCUPS_INSTALL_TRUE@	prnt/hpcups/flate_colorspace.h prnt/hpcups/RunLenEncoding.h prnt/hpcups/common_defines.h \
  @HPCUPS_INSTALL_TRUE@	prnt/hpcups/genPCLm.h \
  @HPCUPS_INSTALL_TRUE@	common/utils.c common/utils.h prnt/hpcups/Hbpl1_Wrapper.cpp prnt/hpcups/genPCLm.cpp \
@@ -26,13 +36,15 @@
 -@HPCUPS_INSTALL_TRUE@	prnt/hpcups/ImageProcessor.h
 +@HPCUPS_INSTALL_TRUE@	prnt/hpcups/genJPEGStrips.cpp prnt/hpcups/RunLenEncoding.cpp
  
- @HPCUPS_INSTALL_TRUE@hpcups_CXXFLAGS = $(APDK_ENDIAN_FLAG) $(DBUS_CFLAGS)
+ @HPCUPS_INSTALL_TRUE@hpcups_CPPFLAGS = -I$(srcdir)/prnt/hpcups -I$(srcdir)/prnt -I$(srcdir)/common -D_GNU_SOURCE
+ @HPCUPS_INSTALL_TRUE@hpcups_CXXFLAGS = $(APDK_ENDIAN_FLAG) $(DBUS_CFLAGS) $(AM_CXXFLAGS)
+ @HPCUPS_INSTALL_TRUE@hpcups_LDFLAGS = $(AM_LDFLAGS)
 -@HPCUPS_INSTALL_TRUE@hpcups_LDADD = -L./prnt/hpcups/ -ljpeg -ldl -lImageProcessor -lcups -lcupsimage -lz $(DBUS_LIBS)
 +@HPCUPS_INSTALL_TRUE@hpcups_LDADD = -L./prnt/hpcups/ -ljpeg -ldl -lcups -lcupsimage -lz $(DBUS_LIBS)
  #else
  #hpcupsdir = $(cupsfilterdir)
  #hpcups_PROGRAMS = hpcups
-@@ -10336,20 +10331,8 @@
+@@ -10292,20 +10287,8 @@
  
  
  install-data-hook:

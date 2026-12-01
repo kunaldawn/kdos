@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = harfbuzz
-version     = 14.6.0
+version     = 15.2.0
 release     = 1
 source      = https://github.com/harfbuzz/harfbuzz/releases/download/$version/harfbuzz-$version.tar.xz
-sha256      = d07a007327277708a2a73ae437887cdbaf282937f6d03ca5467723e9099af586  harfbuzz-14.6.0.tar.xz
+sha256      = e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb  harfbuzz-15.2.0.tar.xz
 description = OpenType text shaping engine
 homepage    = https://harfbuzz.github.io/
 license     = MIT-Modern-Variant

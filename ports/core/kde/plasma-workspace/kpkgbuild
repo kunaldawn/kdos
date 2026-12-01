@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-workspace
-version     = 6.8.2
+version     = 6.8.3
 release     = 5
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 52bee29adbac15d0e2f8db98e6440d4ae042fc38340423ed736ac20189778b64  plasma-workspace-6.8.2.tar.xz
+sha256      = 3f984e2d960c252ee6353ef639807379c7d1bb2777fecedd047943209c52ffcb  plasma-workspace-6.8.3.tar.xz
 description = KDE Plasma workspace — plasmashell, session start and shutdown, KRunner, notifications, the panel applets and the workspace settings
 homepage    = https://invent.kde.org/plasma/plasma-workspace
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT AND LGPL-2.1-or-later AND CC0-1.0 AND LGPL-2.0-only AND BSD-2-Clause AND BSD-3-Clause AND GPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-3.0-or-later AND (LGPL-2.0-only OR GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-3.0-or-later AND ISC

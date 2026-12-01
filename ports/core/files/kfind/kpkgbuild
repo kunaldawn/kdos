@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kfind
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9640e7cd647da25c4b5b1549016f424a3d5b722751b23366d710849cd14d05c5  kfind-26.08.2.tar.xz
+sha256      = 4ce1beae3f9289c685eb2af0e0207a6a5d4baef00d2850b774240e2a501e4d42  kfind-26.08.3.tar.xz
 description = File finder — search by name, type, date, size and contents, with a results view
 homepage    = https://apps.kde.org/kfind/
 license     = GPL-2.0-or-later

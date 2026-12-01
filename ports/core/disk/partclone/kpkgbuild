@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = partclone
-version     = 0.3.50
+version     = 0.3.55
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/Thomas-Tsai/partclone/archive/refs/tags/$version.tar.gz
-sha256      = ba66e6c7b46da3339bc7369ca90d647383660f8e74874a82dd8034a39193876e  partclone-0.3.50.tar.gz
+sha256      = bbef594e5089c7a811da1a05f80fe0b6687c1f06d1f5a201c2fb9bdfd572f39c  partclone-0.3.55.tar.gz
 description = Filesystem-aware imaging — copies the used blocks and skips the rest
 homepage    = https://partclone.org/
 license     = GPL-2.0-or-later

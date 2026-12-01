@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcalutils
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 5e5ca87267867f203a5ffd87c88e1ab97884b66f81ff4e6ce8d0d6c087a0c450  kcalutils-26.08.2.tar.xz
+sha256      = aa1f880da7c0ebdc24708ca94d5930348a709c6241f0ed2b31e2dab7b73e823d  kcalutils-26.08.3.tar.xz
 description = KDE PIM library of calendar utilities: incidence formatting, iCalendar to HTML and date helpers
 homepage    = https://invent.kde.org/pim/kcalutils
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

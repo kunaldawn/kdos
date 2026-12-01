@@ -1,6 +1,26 @@
+Subject: Describe the ESP mounted at EspLocation when udisks reports none
+
+Lets the daemon find the EFI system partition without udisks. Upstream
+first asks udisks for ESP and then for BDP partitions; when that gives
+no FAT ESP and no internal FAT BDP, whether because udisks is not
+running or because it knows of none, the patch reads `EspLocation` from
+`fwupd.conf` and, if set, describes the filesystem mounted there itself,
+before upstream's last udisks call, the block-device check that turns
+"nothing found" into an error: it must be a mount point (its device
+differs from its parent's), a FAT filesystem, and on a partition; the
+partition number, start and size are read from
+`/sys/dev/block/<major>:<minor>`, the device node from its `uevent`, and
+the partition UUID and type from the udev database under
+`/run/udev/data`. A partition the udev database does not describe still
+gives a volume with no UUID, usable for capsule-on-disk and not for a
+boot entry. The patch adds `fu_volume_new_esp_from_mount_path()` and,
+when there is no udisks proxy, makes the volume's size, offset and
+number return the probed values and its block size come from the probed
+device node.
+
 --- a/libfwupdplugin/fu-context.c
 +++ b/libfwupdplugin/fu-context.c
-@@ -2010,6 +2010,19 @@
+@@ -2025,6 +2025,19 @@
  	/* nothing found */
  	if (priv->esp_volumes->len == 0) {
  		g_autoptr(GPtrArray) devices = NULL;
@@ -22,7 +42,7 @@
  		devices = fu_common_get_block_devices(error);
 --- a/libfwupdplugin/fu-volume.c
 +++ b/libfwupdplugin/fu-volume.c
-@@ -18,9 +18,16 @@
+@@ -18,10 +18,17 @@
  #include <sys/mount.h>
  #endif
  
@@ -34,12 +54,13 @@
 +
  #include "fwupd-error.h"
  
+ #include "fu-bytes.h"
  #include "fu-common-private.h"
 +#include "fu-string.h"
  #include "fu-volume-private.h"
  
  /**
-@@ -35,9 +42,13 @@
+@@ -36,9 +43,13 @@
  	GDBusProxy *proxy_fs;
  	GDBusProxy *proxy_part;
  	gchar *mount_path;     /* only when mounted ourselves */
@@ -55,7 +76,7 @@
  };
  
  enum {
-@@ -97,6 +108,7 @@
+@@ -102,6 +113,7 @@
  	g_free(self->mount_path);
  	g_free(self->partition_kind);
  	g_free(self->partition_uuid);
@@ -63,7 +84,7 @@
  	if (self->proxy_blk != NULL)
  		g_object_unref(self->proxy_blk);
  	if (self->proxy_fs != NULL)
-@@ -294,7 +306,7 @@
+@@ -319,7 +331,7 @@
  	g_return_val_if_fail(FU_IS_VOLUME(self), 0);
  
  	if (self->proxy_part == NULL)
@@ -72,7 +93,7 @@
  	val = g_dbus_proxy_get_cached_property(self->proxy_part, "Size");
  	if (val == NULL)
  		return 0;
-@@ -319,7 +331,7 @@
+@@ -344,7 +356,7 @@
  	g_return_val_if_fail(FU_IS_VOLUME(self), 0);
  
  	if (self->proxy_part == NULL)
@@ -81,7 +102,7 @@
  	val = g_dbus_proxy_get_cached_property(self->proxy_part, "Offset");
  	if (val == NULL)
  		return 0;
-@@ -344,7 +356,7 @@
+@@ -369,7 +381,7 @@
  	g_return_val_if_fail(FU_IS_VOLUME(self), 0);
  
  	if (self->proxy_part == NULL)
@@ -90,7 +111,7 @@
  	val = g_dbus_proxy_get_cached_property(self->proxy_part, "Number");
  	if (val == NULL)
  		return 0;
-@@ -593,6 +605,8 @@
+@@ -618,6 +630,8 @@
  
  	g_return_val_if_fail(FU_IS_VOLUME(self), 0);
  
@@ -99,7 +120,7 @@
  	if (self->proxy_blk == NULL) {
  		g_set_error_literal(error,
  				    FWUPD_ERROR,
-@@ -897,6 +911,134 @@
+@@ -951,6 +965,134 @@
  	return g_steal_pointer(&self);
  }
  

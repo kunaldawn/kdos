@@ -14,9 +14,9 @@ through the `dialout` group; see
   pure-Python websockets with only a warning in the build log.
 
 ## Notes
-The `pip install` line installs, with `--no-deps`, esptool itself and the seven distributions of
-its runtime closure that are not ports: bitarray, bitstring, esp-pylib, intelhex, reedsolo,
-rich-click and websockets, all from the vendor bundle that `pypackages` describes. pyserial,
+The `pip install` line installs, with `--no-deps`, esptool itself and the five distributions of
+its runtime closure that are not ports: esp-pylib, intelhex, reedsolo, rich-click and
+websockets, all from the vendor bundle that `pypackages` describes. pyserial,
 cryptography, PyYAML, Pygments, click and rich are ports in `depends`; PyYAML and Pygments are
 named in `pypackages` as well, so the bundle carries their sdists too, and pip installs neither.
 See [The three Python keys](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys).
@@ -24,4 +24,4 @@ See [The three Python keys](../../../../docs/kdos/05-developer/writing-ports.md#
 Build isolation stays on, pointed at the bundle: it also carries the build backends those
 sdists name (setuptools, setuptools-scm, hatchling, poetry-core, flit_core, Cython and their
 own requirements), and pip installs them into each sdist's temporary build environment, never
-into the package. `pypackages` pins bitstring to one release.
+into the package.

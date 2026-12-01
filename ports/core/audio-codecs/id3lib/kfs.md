@@ -32,3 +32,5 @@ a stack overrun and an insecure temporary file. In KDOS, [kwave](#port-kwave) li
   missing it falls back without a warning to its own converter. `nm -D` on the installed
   `libid3-3.8.so.3` must show `iconv_open` as an undefined symbol, so the fallback fails the build
   instead of shipping.
+- **The one advisory repology matches against 3.8.3, CVE-2007-4460, is fixed** by
+  `CVE-2007-4460.patch`; id3lib has made no release since 3.8.3, so repology sees only the version.

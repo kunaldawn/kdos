@@ -17,14 +17,18 @@ host, but no build file compiles it. FFmpeg import and export loads the librarie
   builds.
 - `-D EXTDEPS_OVERRIDE_ALL=SYSTEM` — take every library dependency the engine would otherwise
   fetch prebuilt or rebuild from its port instead: expat, the Ogg, Vorbis, FLAC, Opus, LAME,
-  mpg123, WavPack and libsndfile codecs, PortAudio, libpng, zlib, FreeType, HarfBuzz, pugixml and
-  wxWidgets' base library, each in `depends`. The sources the engine has no system path for are
-  compiled into the program from the tarball's copies: SQLite, soxr, SoundTouch, SBSMS, twolame,
-  the LV2 host stack, Nyquist, pffft, the VST3 SDK the framework always compiles, the
-  loop-tempo-estimator and tft libraries, and the header-only RapidJSON and picojson.
+  mpg123, WavPack and libsndfile codecs, PortAudio, libpng, zlib, FreeType, HarfBuzz, pugixml,
+  wxWidgets' base library, the LV2 host stack ([lv2](#port-lv2), [lilv](#port-lilv),
+  [suil](#port-suil) and [zix](#port-zix)) and the header-only [rapidjson](#port-rapidjson), each
+  in `depends`. The sources the engine has no system path for are compiled into the program from
+  the tarball's copies: SQLite, soxr, SoundTouch, SBSMS, twolame, Nyquist, pffft, the
+  loop-tempo-estimator and tft libraries, and the header-only picojson.
 - `-D EXTDEPS_OVERRIDE_UTFCPP=REBUILD` — a per-dependency override, which wins over the `_ALL` one:
   utf8cpp is header-only and is rebuilt from the tarball's copy, where `SYSTEM` would swap it for
   the CMake package of the [utfcpp](#port-utfcpp) port.
+- `-D EXTDEPS_OVERRIDE_VST3SDK=REBUILD` — the same for the VST3 SDK, which the framework always
+  compiles: under `SYSTEM` the engine looks for an installed SDK under `/usr/src/vst3sdk` or
+  `/usr/share/vst3sdk`, which no port provides, and stops the configure.
 - `-D CMAKE_SKIP_INSTALL_RPATH=ON` — install every binary with no `RPATH`. The bundled
   KDDockWidgets sets `CMAKE_INSTALL_RPATH_USE_LINK_PATH`, which writes the link directories into
   the installed files; Audacity's libraries are in `/usr/lib`, where the loader looks anyway (see

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = cantor
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/cantor-$version.tar.xz
-sha256      = bb56336175e90870290e7432f35049ac50563a4dbbb9102efe7696af807b4377  cantor-26.08.2.tar.xz
+sha256      = 94fedf523327bbfc9cf58d128cfd0503201f449c43f7945abd6e58305c6800d9  cantor-26.08.3.tar.xz
 description = Worksheet front end for Python, R, Octave, Lua, Qalculate and KAlgebra
 homepage    = https://apps.kde.org/cantor/
 license     = GPL-2.0-or-later

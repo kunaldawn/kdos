@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gnutls
-version     = 3.8.13
+version     = 3.8.14
 release     = 1
 source      = https://www.gnupg.org/ftp/gcrypt/gnutls/v${version%.*}/$name-${version}.tar.xz
-sha256      = ffed8ec1bf09c2426d4f14aae377de4753b53e537d685e604e99a8b16ca9c97e  gnutls-3.8.13.tar.xz
+sha256      = 7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a  gnutls-3.8.14.tar.xz
 description = Libraries and userspace tools which provide a secure layer over a reliable transport layer
 homepage    = https://www.gnutls.org/
 license     = LGPL-2.1-or-later AND GPL-3.0-or-later

@@ -501,7 +501,7 @@ about the caller's bus name; the action names are in [The security model](../03-
 `kdos-settingsd` serves the three `org.freedesktop` names with systemd's own methods, properties
 and polkit action names, so the Date & Time, Region and Keyboard pages, `plasma-setup` and KWin's
 keyboard layout all work unchanged. `kdos-sysupdated` serves the sysupdate API exactly as Discover
-6.8.2 calls it, and nothing on `localhost:3129`; the update's size reaches Discover as the download
+6.8.3 calls it, and nothing on `localhost:3129`; the update's size reaches Discover as the download
 size of an artifact of the offered release in the AppStream file it names.
 
 ### On the session bus

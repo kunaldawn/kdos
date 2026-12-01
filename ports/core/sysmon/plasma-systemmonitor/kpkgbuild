@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-systemmonitor
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = d3d795edd70579a967f0b146864610c2cb58379f283356eaadd18fd7e57e4524  plasma-systemmonitor-6.8.2.tar.xz
+sha256      = f368f843bd0d9d0cd261cda627a98b404268fca6a7e15bad9f69d8e050b004ed  plasma-systemmonitor-6.8.3.tar.xz
 description = Plasma System Monitor — sensor pages, history charts and the process table, over ksystemstats
 homepage    = https://invent.kde.org/plasma/plasma-systemmonitor
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND LGPL-3.0-or-later AND BSD-3-Clause AND CC0-1.0

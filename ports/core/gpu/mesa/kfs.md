@@ -71,10 +71,11 @@ are in `depends`. Without `libelf` the build stops, because radeonsi and NVK req
 - `-D vulkan-drivers=amd,intel,intel_hasvk,nouveau,swrast,virtio` — The Vulkan drivers: RADV for
   AMD, ANV and the older-generation `intel_hasvk` for Intel, NVK for NVIDIA, lavapipe on the CPU
   (`swrast`), and Venus for a virtual machine's virtio GPU. It is upstream's `auto` set on x86-64
-  with Venus added.
-- `-D vulkan-layers=device-select,intel-nullhw,overlay,anti-lag` — The Vulkan layers: GPU
-  selection on a machine with more than one, Intel's null-hardware layer for testing, the
-  statistics overlay, and Mesa's implementation of AMD's `VK_AMD_anti_lag` latency extension.
+  with Venus added. Venus builds against the generated headers of the Venus protocol, which Mesa
+  takes from the `venus-protocol` subproject at one exact version; see Notes.
+- `-D vulkan-layers=device-select,intel-nullhw,overlay` — The Vulkan layers: GPU selection on a
+  machine with more than one, Intel's null-hardware layer for testing, and the statistics overlay.
+  `VK_AMD_anti_lag` is RADV's own extension, not a layer.
 - `-D gallium-extra-hud=true` — Add the disk, network and CPU-frequency sources to the Gallium HUD,
   the overlay `GALLIUM_HUD` draws over any GL client; see
   [The overlay, which is already on every machine](../../../../docs/kdos/05-developer/testing.md#the-overlay-which-is-already-on-every-machine).
@@ -112,6 +113,13 @@ The crate blocks have to match the wrap files of the Mesa version being built. A
 moves a crate's version changes the wrap's `directory`, and a block left at the old name leaves
 meson wanting a download the build cannot make; the crate's `source` and `sha256` lines in the
 recipe move with it.
+
+The Venus driver needs `venus-protocol` at exactly the version its wrap names (`== 1.1.3`), and the
+wrap is a `git` one that meson would clone. The recipe carries that release's tag archive as a
+source and links it into `subprojects` under the wrap's `directory`, where meson takes an existing
+directory instead of cloning; it builds only headers, generated with
+[python3-mako](#port-python3-mako). A Mesa bump that moves the wrap's version moves the `source`,
+`sha256` and link lines with it.
 
 The Intel drivers (`iris`, `crocus`, ANV, `intel_hasvk`) and NVK carry compute kernels written in
 OpenCL C, which Mesa compiles at build time with its own `mesa_clc` through

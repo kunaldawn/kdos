@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-ytmusicapi
-version     = 1.12.2
+version     = 1.12.4
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/y/ytmusicapi/ytmusicapi-$version.tar.gz
-sha256      = 8674ab9a02d2c1bdf137166c78dcf4c4568360e46ede1b31549edf6750db530a  python3-ytmusicapi-1.12.2.tar.gz
+sha256      = bb9e827aba9f9dac956583c9c9bb6de738a810721d449ab9fd4bb58457fd6d59  python3-ytmusicapi-1.12.4.tar.gz
 description = Unofficial YouTube Music API for Python: search, library, playlists and uploads
 homepage    = https://ytmusicapi.readthedocs.io/
 license     = MIT

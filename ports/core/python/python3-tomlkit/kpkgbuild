@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-tomlkit
-version     = 0.15.1
+version     = 0.15.3
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/t/tomlkit/tomlkit-$version.tar.gz
-sha256      = e25bbf38843005246210a12982776f27f99cb9be67160e14434d0c0d21ee1e97  python3-tomlkit-0.15.1.tar.gz
+sha256      = b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81  python3-tomlkit-0.15.3.tar.gz
 description = Style-preserving TOML reading and writing — hatchling requires it
 homepage    = https://pypi.org/project/tomlkit/
 license     = MIT

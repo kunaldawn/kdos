@@ -879,16 +879,10 @@ The `rust` port links rustc against the system LLVM (`llvm-config = "/usr/bin/ll
 the configuration its `build.sh` writes), not the copy in its own tarball. When the system LLVM is
 a major version ahead of the one a Rust release was cut against, rustc can name something that
 LLVM does not have: a target feature, a pass, an intrinsic. Upstream's fixes for the newer LLVM
-land on rustc's development branch first, and the port carries those commits as patches beside
-the recipe until a release contains them. The port carries two for LLVM 23:
-
-| Patch | What it fixes |
-|---|---|
-| `rust-llvm23-amx-tf32.patch` | Drops the AMX-TF32 target feature and its intrinsics, which LLVM 23 does not have |
-| `rust-llvm23-assign-guid.patch` | Adds the pass that assigns the global identifiers ThinLTO's summaries are keyed on, where rustc writes ThinLTO bitcode; LLVM 23 does not run it unless the pipeline asks |
-
-Remove a patch from the recipe when the Rust version it targets includes the change; the patch
-then fails to apply, and the build stops at that line.
+land on rustc's development branch first; until a release contains them, the port carries those
+commits as patches beside the recipe, each named for the LLVM series it adapts to
+(`rust-llvm<N>-<what>.patch`). Remove a patch from the recipe when the Rust version it targets
+includes the change; the patch then fails to apply, and the build stops at that line.
 
 ### A crate newer than the toolchain
 

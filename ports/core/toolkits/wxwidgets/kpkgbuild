@@ -10,12 +10,12 @@
 
 
 name        = wxwidgets
-version     = 3.2.9
-release     = 3
+version     = 3.2.12
+release     = 1
 source      = https://github.com/wxWidgets/wxWidgets/releases/download/v$version/wxWidgets-$version.tar.bz2
-sha256      = fb90f9538bffd6a02edbf80037a0c14c2baf9f509feac8f76ab2a5e4321f112b  wxwidgets-3.2.9.tar.bz2
+sha256      = a62719bb5e1dcc41c1a6fc1eecd499c7ee8521f70402c7b1bb3342a1e16344e0  wxwidgets-3.2.12.tar.bz2
 description = wxWidgets on GTK 3 — the native-widget C++ toolkit under KiCad, PrusaSlicer, FileZilla, VeraCrypt and wxPython
 homepage    = https://www.wxwidgets.org/
 license     = LGPL-2.0-or-later WITH WxWindows-exception-3.1
-depends     = cmake ninja pkgconf gtk3 glib pango cairo gdk-pixbuf harfbuzz fontconfig freetype2 libX11 libXext libXtst libxkbcommon wayland mesa libglvnd glu webkitgtk libsoup3 gstreamer gst-plugins-base gst-plugins-bad libnotify gspell libsecret sdl2-compat curl expat libjpeg-turbo libpng libtiff zlib pcre2 xz libmspack
+depends     = cmake ninja pkgconf gtk3 glib pango cairo gdk-pixbuf harfbuzz fontconfig freetype2 libX11 libXext libXtst libxkbcommon wayland mesa libglvnd glu webkitgtk libsoup3 gstreamer gst-plugins-base gst-plugins-bad libnotify gspell libsecret libayatana-appindicator sdl2-compat curl expat libjpeg-turbo libpng libtiff zlib pcre2 xz libmspack
 series      = 3.2

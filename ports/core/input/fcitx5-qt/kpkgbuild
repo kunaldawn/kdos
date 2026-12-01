@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fcitx5-qt
-version     = 5.1.16
+version     = 5.1.17
 release     = 1
 source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
-sha256      = 2d49cb4dfade430e822377beabae5f23da5caf2b2ff49e1eb54213b64dd0840e  fcitx5-qt-5.1.16.tar.zst
+sha256      = 47e5ca4b93489b60e3f51c464b06c15bc9c2447d83a224c6709e5333f7a1df8a  fcitx5-qt-5.1.17.tar.zst
 description = Fcitx 5 input-method module and helper libraries for Qt 6
 homepage    = https://github.com/fcitx/fcitx5-qt
 license     = LGPL-2.1-or-later AND BSD-3-Clause

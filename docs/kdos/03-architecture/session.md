@@ -768,7 +768,7 @@ behind does not choose for the toolkit, and each toolkit then chooses as follows
 | GTK 4 | `text-input-v3` through KWin whenever KWin offers it: GTK's Wayland module registers at priority 100 and fcitx5's at 10, and the choice by priority is made only while the `gtk-im-module` setting is empty. GTK 4 reads that setting from the Settings portal, where `xdg-desktop-portal-gtk` answers GSettings' empty default; with no backend answering it GTK falls back to `simple` and takes no input method. Under Xwayland, where the Wayland module does not apply, fcitx5's module |
 | GTK 3 | `text-input-v3` through KWin: on a compositor that offers `zwp_text_input_manager_v3`, GTK 3 sets `gtk-im-module` to `wayland` for the Wayland display, so its choice by locale, where fcitx5's module would win, never runs. Under Xwayland, fcitx5's module over D-Bus, loaded through `/usr/lib/gtk-3.0/3.0.0/immodules.cache`, which `fcitx5-gtk` installs |
 
-The GTK rows follow GTK 3.24.52's `gtksettings.c` and GTK 4.24.0's `gtkimmodule.c`. To see which
+The GTK rows follow GTK 3.24.52's `gtksettings.c` and GTK 4.24.2's `gtkimmodule.c`. To see which
 route a running session gives GTK, run `gtk-query-settings` and `gtk4-query-settings` in Konsole:
 with `GTK_USE_PORTAL=1` and the Settings portal's GTK backend answering, the first prints
 `wayland` for `gtk-im-module` and the second an empty module, and pinyin typed into a GTK 3

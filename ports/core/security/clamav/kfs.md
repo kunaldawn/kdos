@@ -53,7 +53,6 @@ The package ships no signature database. `clamscan` and `clamd` refuse to scan w
 ## Patches
 
 - `link-fts.patch` — Alpine's patch: adds `fts` to the libraries `clamonacc` links. With `HAVE_SYSTEM_LFS_FTS` set, `clamonacc` calls `fts_open()` and the rest from the system, and on musl those are in `libfts`, not the C library.
-- `openssl4.patch` — Upstream's removal of `cl_ASN1_GetTimeT()` from `libclamav/clamav.h`, `libclamav/crypto.c` and the library's symbol map. The function reads the fields of `ASN1_TIME` directly, which OpenSSL 4 makes opaque, and nothing in ClamAV calls it.
 
 ## Notes
 

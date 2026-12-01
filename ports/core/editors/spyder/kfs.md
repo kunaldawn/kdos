@@ -53,8 +53,8 @@ itself stays, because Spyder lists it to offer languages.
 
 `setup.py`'s data files (a menu entry, a PNG icon and AppStream metadata) are installed under the
 `/usr/lib/spyder` prefix, in `share`, where no desktop search path reaches; `build.sh` removes that
-directory and writes its own `spyder.desktop` and PNG icons rasterised from
-`spyder/images/spyder.svg` under `/usr/share`.
+directory and writes its own `spyder.desktop` under `/usr/share`, and installs
+`spyder/images/spyder.svg` as the `hicolor` scalable icon.
 
 `runtime = python3-sphinx`: Spyder's configuration imports its Help pane's renderer,
 `spyder/plugins/help/utils/sphinxify.py`, which imports `sphinx`, on every start. Sphinx lives in

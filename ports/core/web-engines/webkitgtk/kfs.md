@@ -49,9 +49,8 @@ through the static wxWidgets it builds for itself; and GnuCash. The same source 
 - `-fuse-ld=lld` — added to `LDFLAGS`: link with LLVM's [lld](#port-lld) instead of GNU ld.
 
 ## Patches
-- `webdriver-release-log.patch` — puts the request-logging block of `WebDriverService::handleRequest` under `#if !RELEASE_LOG_DISABLED`. With journald logging off, release logging is off, and `LOG` is off in a release build, so WebDriver's log channels are not declared, and the unguarded `LOG_CHANNEL(WebDriverClassic)` does not compile.
 - `x11-include-order.patch` — moves `#include <X11/Xlib.h>` after the WebKit headers in `PointerLockManagerX11.cpp`. Macros from `X11/X.h` collide with definitions in WebKit's bmalloc code, so Xlib must come after them.
 
 ## Notes
 `webkitgtk` and `webkitgtk6` are built from the same tarball, and their `build.sh` files differ
-only in `-DUSE_GTK4`, `-DENABLE_WEBDRIVER`, the WebDriver patch and the two `.pc` checks.
+only in `-DUSE_GTK4`, `-DENABLE_WEBDRIVER` and the two `.pc` checks.

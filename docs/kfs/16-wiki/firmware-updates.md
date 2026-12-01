@@ -44,7 +44,7 @@ filesystem mounted at `EspLocation` itself, from sysfs and the udev database; a 
 FAT mount point is refused, so a machine with nothing mounted there has no ESP rather than a wrong
 one (`ports/core/boot/fwupd/esp-mount-path.patch`, first hunk):
 
-<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=1-22 pin=ee4a4116b1a2 -->
+<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=21-42 -->
 
 ### The remotes
 

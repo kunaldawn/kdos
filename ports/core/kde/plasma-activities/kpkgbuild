@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-activities
-version     = 6.8.2
+version     = 6.8.3
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 5dfb5ac7658c0315f26fe8bd3cec4abd5c74ba1db34f6ec17c49cc24646938f4  plasma-activities-6.8.2.tar.xz
+sha256      = bdd3c491e74a2c4b1afa3c8074edfbf8b024b6584c945e56ed9f3a28254c80f1  plasma-activities-6.8.3.tar.xz
 description = Client library and QML bindings for Plasma activities, and the plasma-activities-cli6 tool
 homepage    = https://invent.kde.org/plasma/plasma-activities
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND GPL-2.0-or-later AND LGPL-2.0-or-later AND MIT

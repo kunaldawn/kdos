@@ -40,7 +40,6 @@ handbook in every translated language, and kpkg's language rule removes
 not, so the loop in `build.sh` that removes every directory under `/usr/share/man` that is not a
 `man<section>` one finds nothing to remove.
 
-The desktop entry names the icon `org.kde.dolphin`. Upstream installs it as an SVG only, in
-`hicolor/scalable`; the PNGs in its source become the macOS and Windows application icons.
-`build.sh` also renders Breeze's `system-file-manager` SVG with `rsvg-convert` from
-[librsvg](#port-librsvg) into PNGs named `org.kde.dolphin` in three hicolor sizes.
+The desktop entry names the icon `org.kde.dolphin`. Upstream installs it as an SVG in
+`hicolor/scalable`, which Plasma draws as it is; the PNGs in its source become the macOS and
+Windows application icons.

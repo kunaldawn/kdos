@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = assimp
-version     = 6.0.5
+version     = 6.0.6
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/assimp/assimp/archive/refs/tags/v$version.tar.gz
-sha256      = edf3749559c2b7d1f758ffb66fc5bec62186221e623b7f2e8969f17ee46ecb6f  assimp-6.0.5.tar.gz
+sha256      = 5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c  assimp-6.0.6.tar.gz
 description = Reads and writes some 40 3D model formats (glTF, OBJ, FBX, Collada, STL) into one scene graph
 homepage    = https://www.assimp.org
 license     = BSD-3-Clause

@@ -9,17 +9,17 @@
 # ---------------------------------
 
 name        = chromium
-version     = 155.0.8059.84
-release     = 2
-_copium     = 155.2
+version     = 158.0.8127.88
+release     = 1
+_copium     = 158.2
 source      = https://github.com/chromium-linux-tarballs/chromium-tarballs/releases/download/$version/$name-$version-linux.tar.xz
 source      = copium-$_copium.tar.gz::https://codeberg.org/selfisekai/copium/archive/$_copium.tar.gz
-sha256      = 927e7813bbe4c35e28e31b376a1eb17057068d329dc780722ec21b37186a0507  chromium-155.0.8059.84.tar.xz
-sha256      = 75f74472812e6a79efd165b76565b4177701535921ca74e2f1ef3be4722b1531  copium-155.2.tar.gz
-sha256      = 5c8a5ebf33605e59f7fdf16dcf8c3c9f9f324e07f2351f64c9fe66a27ed471ca  chromium-vendor-155.0.8059.84.tar.xz
+sha256      = 603f9ff4a42f7242fdcb2294f98e0ba2eee0486c141c4cc471d82f223d4e5cba  chromium-158.0.8127.88.tar.xz
+sha256      = 318400a33757b9e8977e180ed781b9b3504a2ee062dcb1e89cdb66b6d486719e  copium-158.2.tar.gz
+sha256      = 84cc77897cdcee21a1eba8631900bdcfc9053702d7462efffd4876eae64342cc  chromium-vendor-158.0.8127.88.tar.xz
 description = Chromium web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.chromium.org/Home
 license     = BSD-3-Clause
-depends     = clang lld compiler-rt rust crubit bindgen nodejs python3 gn ninja gperf bison flex perl go esbuild typescript-go pkgconf gtk3 glib at-spi2-core dbus nss nspr cups krb5 alsa-lib libpulse pipewire libva libdrm mesa wayland libxkbcommon libX11 libxcb xcb-proto libXcomposite libXdamage libXext libXfixes libXrandr libXtst libXi libXrender libxshmfence libffi fontconfig freetype2 harfbuzz brotli dav1d double-conversion flac libjpeg-turbo libsecret libusb libwebp openh264 opus zlib zstd pciutils eudev libcap curl minizip
+depends     = clang lld compiler-rt rust crubit bindgen nodejs python3 gn ninja gperf bison flex perl go esbuild typescript-go pkgconf gtk3 glib at-spi2-core dbus nss nspr cups krb5 alsa-lib libpulse pipewire libva libdrm mesa wayland libxkbcommon libX11 libxcb xcb-proto libXcomposite libXdamage libXext libXfixes libXrandr libXtst libXi libXrender libxshmfence libffi fontconfig freetype2 harfbuzz brotli dav1d double-conversion flac libjpeg-turbo libusb libwebp openh264 opus zlib zstd pciutils eudev libcap curl minizip
 vendoring   = rust
 vendordir   = tools/crates/gnrt

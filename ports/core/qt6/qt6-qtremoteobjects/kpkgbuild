@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtremoteobjects
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtremoteobjects
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 54faf680f7cc84d7f54ae9bd5f98255e5d2d7ab2d6f4d0464a3fbe50f8a55509  qt6-qtremoteobjects-6.12.0.tar.xz
+sha256      = be13ec1de1b9362a1112913871f390abb0bc85a61ff239eea3929264ace10ad8  qt6-qtremoteobjects-6.12.1.tar.xz
 description = Qt 6 Remote Objects — QObjects shared between processes
 homepage    = https://www.qt.io
 license     = (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND GPL-3.0-only WITH Qt-GPL-exception-1.0

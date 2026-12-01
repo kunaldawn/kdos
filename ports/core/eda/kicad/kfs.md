@@ -40,12 +40,6 @@ of their own, [kicad-symbols](#port-kicad-symbols), [kicad-footprints](#port-kic
 header is not ordered before its first consumer, so a parallel build can compile a file that
 includes it before it exists.
 
-SWIG from version 4.4 drops the Python 2 style `.next()` method of its iterators, which the
-`pcbnew` bindings call; `fix-swig-iterator-next.patch`, upstream's merge request, calls Python 3's
-`next()` instead. Without it a script that iterates over a board's item or track lists (the
-`std::deque<BOARD_ITEM *>` and `std::deque<PCB_TRACK *>` wrappers in
-`pcbnew/python/swig/board.i`) fails with an `AttributeError`.
-
 Each program's Wayland app id is the name of its desktop entry, `org.kicad.kicad`,
 `org.kicad.eeschema`, `org.kicad.pcbnew`, `org.kicad.gerbview`, `org.kicad.pcbcalculator` and
 `org.kicad.bitmap2component`, which is the only name KWin looks a window's icon up by. KiCad sets
@@ -53,6 +47,11 @@ it through wxWidgets only from wxWidgets 3.3.1, and [wxwidgets](#port-wxwidgets)
 `app-id.patch` sets GTK's program name to the same id there; without it every window takes its
 executable's name and shows the generic icon. An editor opened from the project manager runs in
 its process and takes `org.kicad.kicad`. The patch is to be offered upstream.
+
+The recipe's `devseries = preview-minor` keeps the version check on KiCad's stable releases:
+upstream numbers its development line `x.99` ahead of the next major, so `10.99.0` is a
+development snapshot, never a candidate (see
+[Filtering](../../../../docs/kdos/05-developer/writing-ports.md#filtering)).
 
 The plugin and content manager reads an online repository, so on a machine with no network it
 lists nothing.

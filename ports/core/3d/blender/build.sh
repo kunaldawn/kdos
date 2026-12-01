@@ -13,8 +13,6 @@ patch -p1 -i "$PORT_SRC/0001-musl-fixes.patch"
 patch -p1 -i "$PORT_SRC/0002-fix-includes.patch"
 patch -p1 -i "$PORT_SRC/0004-dont-poison-off_t.patch"
 
-patch -p1 -i "$PORT_SRC/ffmpeg9-audaspace.patch"
-
 _py=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
 
 mkdir build && cd build
@@ -98,7 +96,7 @@ cmake .. -G Ninja -Wno-dev \
 	-DWITH_DRACO=ON \
 	-DWITH_MESHOPTIMIZER=ON \
 	-DWITH_CYCLES=ON \
-	-DWITH_CYCLES_EMBREE=ON \
+	-DWITH_EMBREE=ON \
 	-DWITH_CYCLES_OSL=OFF \
 	-DWITH_CYCLES_PATH_GUIDING=OFF \
 	-DWITH_CYCLES_DEVICE_CUDA=OFF \
@@ -115,10 +113,6 @@ cmake .. -G Ninja -Wno-dev \
 ninja
 DESTDIR=$PKG ninja install
 
-rm -rf "$PKG/usr/share/icons/hicolor/scalable"
-install -d "$PKG/usr/share/icons/hicolor/256x256/apps"
-rsvg-convert -w 256 -h 256 ../release/freedesktop/icons/scalable/apps/blender.svg \
-	-o "$PKG/usr/share/icons/hicolor/256x256/apps/blender.png"
 rm -f "$PKG/usr/share/applications/blender.desktop"
 cat > "$PKG/usr/share/applications/blender.desktop" <<'DESKTOP'
 [Desktop Entry]

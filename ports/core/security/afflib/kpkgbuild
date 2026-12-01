@@ -10,10 +10,10 @@
 
 
 name        = afflib
-version     = 3.7.22
+version     = 3.7.23
 release     = 1
 source      = https://github.com/sshock/AFFLIBv3/archive/refs/tags/v$version.tar.gz
-sha256      = 67481fc520ff927bf61aea0bf2d660feb73e24cc329335bebb064f8f12115dcb  afflib-3.7.22.tar.gz
+sha256      = b09334cd690ebe28ef182b00b59a426db662417b90bb9fd4985b11df5654fca4  afflib-3.7.23.tar.gz
 description = Advanced Forensic Format (AFF) image library, the aff tools and affuse
 homepage    = https://github.com/sshock/AFFLIBv3
 license     = BSD-4-Clause AND LicenseRef-Public-Domain

@@ -25,3 +25,7 @@ wrapper nheko uses. The port installs `liblmdb.so`, `lmdb.h`, the `mdb_stat`, `m
 The library is in `libraries/liblmdb` of an OpenLDAP source archive cut at the `LMDB_<version>`
 tag, so `build.sh` works from that directory. Upstream ships no pkg-config file; `build.sh` writes
 `lmdb.pc` with the recipe's version, for consumers that find LMDB through `pkg-config lmdb`.
+
+The port follows the 0.9 line, which upstream still releases beside 1.0 (`series = 0.9`). LMDB 1.0
+changed the file format, and neither version opens the other's files, so a move to 1.0 makes
+every existing baloo index and nheko store unreadable.

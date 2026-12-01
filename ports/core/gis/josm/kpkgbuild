@@ -9,7 +9,7 @@
 # ---------------------------------
 
 name        = josm
-version     = 19613
+version     = 19722
 release     = 1
 
 _maven      = https://repo1.maven.org/maven2
@@ -76,7 +76,7 @@ sha256      = 142dfd2343429df2aac3e1cfacfacc21c8393112c0e0280d3628648d9b612470  
 sha256      = 1b1f8585037ae1f34afd052013cc36788853bd4ad4ed566fe5f190b63c5008d2  jakarta.json-api-2.1.3-sources.jar
 sha256      = 3c062dd69ea40a8d2c93e2a62f6f3647cd611914abbf51bf2e4865c8d51e5427  javacc-7.0.13-sources.jar
 sha256      = 57f1917823a896138a9ab913331c31407ab75a57e64b2d56022cf4807eb03f29  jmapviewer-2.25-sources.jar
-sha256      = 71ad58ee5e5230ddd52fa88cf07e557b1233b906142500b6e92dd96926e023b9  josm-19613.tar.gz
+sha256      = 4e9284b625249bd8a6cdbf825c169a54dc187edc1a7b4bcf7e4a4aab73dfd778  josm-19722.tar.gz
 sha256      = 10d0c55cbfe150cf6dc4b0856cabc974a7c33f0c068383642dbeb0285d8125b0  jsvg-2.1.0.tar.gz
 sha256      = e1e1494b08e90da072d0c90ce3f807b181e3f0a1f0f464c11ec637612ae8eff1  metadata-extractor-2.19.0-sources.jar
 sha256      = bff6b8f778ee2ad0c53667ccdea907ec7f1715ed63b437a4d9b88028a68af849  org.osgi.namespace.extender-1.0.1-sources.jar

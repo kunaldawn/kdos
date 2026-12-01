@@ -34,10 +34,6 @@ toolkits and the browsers all link it.
 - `-DWITH_TESTS=OFF` — Build none of the regression-test programs; this is the project's own name
   for the choice `-DBUILD_TESTING=OFF` makes elsewhere.
 
-## Patches
-
-- `config-spng-dependency.patch` — makes the installed `libjpeg-turboConfig.cmake` create the `PkgConfig::spng` target, through `find_dependency(PkgConfig)` and `pkg_check_modules`, when the library was built with `WITH_SYSTEM_SPNG`. The exported TurboJPEG targets name `PkgConfig::spng` in their link interface and upstream's file never defines it, so a CMake consumer that links them stops with the target not found.
-
 ## Notes
 
 The recipe leaves `ENABLE_STATIC` at its default, so `libjpeg.a` and `libturbojpeg.a` are installed

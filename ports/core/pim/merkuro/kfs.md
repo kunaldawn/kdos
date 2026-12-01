@@ -20,9 +20,9 @@ QR code. Mail is read with [mimetreeparser](#port-mimetreeparser) and written wi
 
 ## Notes
 
-Upstream asks for every KDE PIM package at 6.8.2 or newer, the PIM version of Gear 26.08.2, so
+Upstream asks for every KDE PIM package at 6.8.3 or newer, the PIM version of Gear 26.08.3, so
 [libkleo](#port-libkleo), [kmbox](#port-kmbox) and [mimetreeparser](#port-mimetreeparser) must be
-at 26.08.2 like the rest of the PIM set, or the configure stops on the version check.
+at 26.08.3 like the rest of the PIM set, or the configure stops on the version check.
 
 The QML the three applications load at run time imports modules the configure never checks:
 `org.kde.kirigami`, `org.kde.kirigamiaddons.*`, `org.kde.kitemmodels`, `org.kde.prison` (the QR

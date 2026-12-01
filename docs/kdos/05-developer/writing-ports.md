@@ -937,7 +937,7 @@ make
 make DESTDIR=$PKG install
 ```
 
-The tree's CMake is 4.4.3, which refuses a project that declares a minimum version below 3.5;
+The tree's CMake is 4.5.1, which refuses a project that declares a minimum version below 3.5;
 `CMAKE_POLICY_VERSION_MINIMUM=3.5` raises that floor without a patch. `-G Ninja` with `ninja` and
 `DESTDIR=$PKG ninja install` works equally well and is common in the tree.
 
@@ -1237,7 +1237,7 @@ on, and `vlc`, which `phonon-backend-vlc` links. [The ports catalogue](../06-ref
 
 #### How Qt 6 is built
 
-Every `qt6-*` module but `qt6-qtwebengine` is one Qt release, and the set moves and is rebuilt
+Every `qt6-*` module but `qt6-qtwebengine` and `qt6-qtwebview` is one Qt release, and the set moves and is rebuilt
 together: the modules use `qt6-qtbase`'s private headers, which carry no compatibility promise
 from one release to the next, so a module left behind fails to compile or breaks at run time.
 Every module other than `qt6-qtbase` inherits its install layout from `qt6-qtbase` through `Qt6BuildInternals`, so no module passes an
@@ -1266,11 +1266,9 @@ Every module other than `qt6-qtbase` inherits its install layout from `qt6-qtbas
 - **Off:** journald (no systemd), libproxy and the GTK 3 platform theme (the session themes Qt
   through `QT_QPA_PLATFORMTHEME=kde`), and every SQL driver but SQLite and PostgreSQL. The
   PostgreSQL driver is Qt 6 only: `libpq` links OpenSSL 4, and a Qt 5 program links OpenSSL 3.
-- **Patches.** `qt6-qtbase` carries six:
+- **Patches.** `qt6-qtbase` carries five:
   - `musl-lfs64.patch` and `musl-dns-resolver.patch`: musl has no `*64` file calls and no `res_n*`
     resolver, so these point Qt at the plain names.
-  - `wayland-cancel-read.patch` pairs a prepared Wayland read with a cancel on shutdown; without
-    it a second reader thread waits forever.
   - `no-source-tree.patch` installs `Qt6BuildInternals` with an empty `QT_SOURCE_TREE`, which
     would otherwise record the build directory under `/var/cache/kpkg` in the package; the recipe
     fails if any file under `/usr/lib/cmake` still names that directory.
@@ -1284,7 +1282,10 @@ Every module other than `qt6-qtbase` inherits its install layout from `qt6-qtbas
 
 Qt WebEngine is released on its own schedule, after the rest of a Qt release or under a version
 of its own, so `qt6-qtwebengine` holds the newest stable Qt WebEngine release and is built against
-whichever `qt6-qtbase` the set is at.
+whichever `qt6-qtbase` the set is at. `qt6-qtwebview` links Qt WebEngine's private libraries and
+stays at Qt WebEngine's version. While Qt has published no Qt WebEngine for the set's release,
+both recipes carry `series =` the newest Qt WebEngine line (`6.11`), so the checker does not offer
+either of them the set's version.
 
 ### KDE Frameworks, Plasma and Gear
 
@@ -2539,7 +2540,7 @@ recipe-hashed archive that git tracks, because sources belong in the archive and
 ### A Rust port's version is pinned by this tree's compiler
 
 Cargo refuses a crate whose declared minimum Rust version is higher than the toolchain, rather than
-degrading. The toolchain is the `rust` port (1.98.1). Pin the port to the newest release that
+degrading. The toolchain is the `rust` port (1.100.1). Pin the port to the newest release that
 builds, because moving past it means bumping the toolchain and regenerating every vendored Rust
 bundle together, which is a project of its own rather than a version bump. The fetch container
 needs no edit of its own: `ports/fetch` builds it with the versions the `rust`, `go`, `nodejs`,
@@ -3098,7 +3099,7 @@ keeping those shaped like the pin.
   not `5.5.0`. A release past it is never a candidate, and a directory walk skips a sibling that
   holds none of the line. The newest such release is remembered: a port with nothing newer in its
   line is *current*, and the answer names what is past it, as in `held to series 21; newest
-  upstream 23.1.2`. The slots (`llvm21`, `clang21`, `lld21`, `lua54`, `openssl3`)
+  upstream 23.1.6`. The slots (`llvm21`, `clang21`, `lld21`, `lua54`, `openssl3`)
   carry it, so do ports held to an upstream major line (`docbook-xml` on 4, `openldap` on 2.6,
   `pngquant` and `zxing-cpp` on 2), and so does a hold a consumer forces (`python3-pydantic-core`, at the one
   version the pydantic vendored in `ocrmypdf` names).

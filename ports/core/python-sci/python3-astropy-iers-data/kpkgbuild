@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-astropy-iers-data
-version     = 0.2026.9.21.0.56.25
+version     = 0.2026.11.30.0.36.9
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/a/astropy-iers-data/astropy_iers_data-$version.tar.gz
-sha256      = d58a7622bd9a21a31cfc9233fdb1a98f150a8bba863f0d2ce6c41f5c59f3938b  python3-astropy-iers-data-0.2026.9.21.0.56.25.tar.gz
+sha256      = 0810c56ba91fb6acdade88f9c74cadce4d44a3489cf4581def36c78d6d9700cd  python3-astropy-iers-data-0.2026.11.30.0.36.9.tar.gz
 description = The IERS Earth-orientation and leap-second tables astropy reads, frozen at release
 homepage    = https://github.com/astropy/astropy-iers-data
 license     = BSD-3-Clause

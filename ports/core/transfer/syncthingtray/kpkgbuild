@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = syncthingtray
-version     = 2.1.7
+version     = 2.1.9
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/Martchus/syncthingtray/archive/refs/tags/v$version.tar.gz
-sha256      = 9448768fb490a4a625d410c3b4b709256b60dc608c6180bd9b4fcbc57cd473ec  syncthingtray-2.1.7.tar.gz
+sha256      = 1ea90b8e92d19989f6e3fd900027b4e11c8e28bf2e1994834df7aeab8924cbca  syncthingtray-2.1.9.tar.gz
 description = Status, folders, devices and control of a local Syncthing from the panel tray (Qt 6)
 homepage    = https://martchus.github.io/syncthingtray/
 license     = GPL-2.0-or-later
-depends     = cmake ninja pkgconf cpp-utilities qtutilities qtforkawesome qt6-qtbase qt6-qtsvg qt6-qttools qt6-qtdeclarative qt6-qtwayland extra-cmake-modules libplasma kconfig kio syncthing librsvg hicolor-icon-theme
+depends     = cmake ninja pkgconf cpp-utilities qtutilities qtforkawesome qt6-qtbase qt6-qtsvg qt6-qttools qt6-qtdeclarative qt6-qtwayland extra-cmake-modules libplasma kconfig kio syncthing hicolor-icon-theme

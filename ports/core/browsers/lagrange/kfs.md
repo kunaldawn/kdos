@@ -1,10 +1,11 @@
 ## About
 
 Lagrange is a browser for the small internet: Gemini, Gopher, Finger, Spartan and Nex. It draws
-its own interface through SDL and does its own text layout. The package installs two programs
-built from the one source, `lagrange`, the windowed browser, and `clagrange`, the same browser in
-a terminal on ncurses. Lagrange builds its own utility library, the_Foundation, and the terminal
-build's curses layer, sealcurses, from copies under `lib/`.
+its own interface through SDL 3 ([sdl3](#port-sdl3)) and renders its text with FreeType, finding
+fonts through fontconfig. The package installs three programs built from the one source,
+`lagrange`, the windowed browser, `clagrange`, the same browser in a terminal on ncurses, and
+`gmget`, a command-line fetcher for Gemini URLs. Lagrange builds its own utility library,
+the_Foundation, and the terminal build's curses layer, sealcurses, from copies under `lib/`.
 
 ## Flags
 
@@ -37,6 +38,9 @@ build's curses layer, sealcurses, from copies under `lib/`.
   [`-march` measured per machine](../../../../docs/kdos/01-philosophy/decisions.md#-march-measured-per-machine-not-chosen-for-a-population)).
 
 ## Notes
+
+`sdl3` is in `depends` because configure builds the windowed program only when it finds SDL 3,
+and leaves it out with a status line, not an error, when it does not.
 
 `zip` is in `depends` because the build packs the interface's fonts, translations and help pages
 into `/usr/share/lagrange/resources.lgr`, which is a zip archive; configure stops without it.

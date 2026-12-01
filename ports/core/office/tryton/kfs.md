@@ -2,8 +2,8 @@
 
 [Tryton]{.idx} is the GTK 3 desktop client of the Tryton business platform, the ERP that GNU
 Health runs on: accounting, stock, sales and the rest, served by a Tryton server elsewhere. This
-port is the client alone. The recipe follows the long-term series that GNU Health runs on, and a
-client speaks only to a server of its own series.
+port is the client alone. The recipe follows the long-term series that GNU Health runs on, held
+by `series = 7.0`, and a client speaks only to a server of its own series.
 
 ## Flags
 
@@ -24,7 +24,7 @@ The bundle also holds the build tools the fetch downloaded with it; `build.sh` i
 [The three Python keys](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys).
 
 Every interface translation under `tryton/data/locale` except the template `tryton.pot` is deleted
-from the package. `build.sh` renders the SVG logo to a 128-pixel PNG with `rsvg-convert` and writes
+from the package. `build.sh` installs upstream's SVG logo as the `hicolor` scalable icon and writes
 the desktop entry, which registers the `tryton://` URL scheme.
 
 The login dialog's Wayland app id is the program name, `tryton`, which the entry's

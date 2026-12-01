@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = breeze
-version     = 6.8.2
+version     = 6.8.3
 release     = 2
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = d6493c5abbcb27b6b1bc42e2e561d64218133ecd2ed56bfc42b1e25d97e216bc  breeze-6.8.2.tar.xz
+sha256      = 1d47a61f9f397f212d7a23d7ed7a7289b026757a050610304bb945dc067937e2  breeze-6.8.3.tar.xz
 description = Breeze widget style, window decoration, colour schemes, cursors and the Next wallpaper
 homepage    = https://invent.kde.org/plasma/breeze
 license     = GPL-2.0-or-later AND MIT AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND LGPL-3.0-or-later AND CC-BY-SA-4.0

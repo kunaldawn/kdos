@@ -21,12 +21,6 @@ cmake -S . -B build -G Ninja \
 cmake --build build
 DESTDIR=$PKG cmake --install build
 
-for s in 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x$s/apps"
-	rsvg-convert -w $s -h $s -o "$PKG/usr/share/icons/hicolor/${s}x$s/apps/org.kde.skanlite.png" \
-		sc-apps-org.kde.skanlite.svg
-done
-
 cat > "$PKG/usr/share/applications/org.kde.skanlite.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

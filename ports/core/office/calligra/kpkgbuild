@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = calligra
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f4b9c11f5957798face6cf29834695d76506c5e28049e21abcb62884ce9cc96c  calligra-26.08.2.tar.xz
+sha256      = 4338a27722d23be7f96cb0cb6fbc0fd523510597cbf28897b47ecfa81e944ab4  calligra-26.08.3.tar.xz
 description = Office suite — Words, Sheets, Stage and Karbon on OpenDocument, with import filters
 homepage    = https://calligra.org/
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-2.0-only AND LGPL-2.1-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-3.0-or-later AND BSD-3-Clause AND BSD-2-Clause

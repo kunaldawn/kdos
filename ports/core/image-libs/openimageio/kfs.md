@@ -24,15 +24,18 @@ system and `ImageBufAlgo` processing. It is Blender's image I/O, and it installs
   port, so none are made.
 - `-DOpenImageIO_BUILD_MISSING_DEPS=` — Empty, upstream's default, so a missing dependency is a
   configure error or a feature left out, never a download.
-- `-DROBINMAP_INCLUDE_DIR` — Points at robin-map, the header-only hash table OIIO compiles in and
-  installs nothing of. It is the recipe's second `source =`, unpacked beside the main tree. OIIO
-  marks robin-map to be built locally whenever it is missing, whatever `BUILD_MISSING_DEPS` says,
-  so without this path its CMake would clone robin-map from GitHub.
+- `-DRobinmap_DIR` — Points at the CMake package files of robin-map, the header-only hash table
+  OIIO compiles in and installs nothing of. It is the recipe's second `source =`, unpacked beside
+  the main tree; the first two commands of `build.sh` install it into `robin-map-stage` inside the
+  source tree, which writes `tsl-robin-mapConfig.cmake`, the only form in which OIIO's configure
+  finds it. OIIO marks robin-map to be built locally whenever it is missing, whatever
+  `BUILD_MISSING_DEPS` says, so without this path its CMake would clone robin-map from GitHub.
 - `-DUSE_EXTERNAL_PUGIXML=ON` — Links the [pugixml](#port-pugixml) port. Upstream's default
   compiles the copy of pugixml it carries in `src/include/OpenImageIO/detail/pugixml` into the
   library.
-- `-DUSE_PYTHON=ON`, `-Dpybind11_DIR` — Builds the Python module, finding pybind11's CMake files
-  through `python3 -m pybind11 --cmakedir`, from [python3-pybind11](#port-python3-pybind11).
+- `-DUSE_PYTHON=ON`, `-DOIIO_PYTHON_BINDINGS_BACKEND=pybind11`, `-Dpybind11_DIR` — Builds the
+  Python module with pybind11, finding its CMake files through `python3 -m pybind11 --cmakedir`,
+  from [python3-pybind11](#port-python3-pybind11). Upstream's default backend is nanobind.
 - `-DUSE_QT=OFF` — Builds no `iv`, the Qt image viewer. Qt is built in a later phase,
   `43_toolkits`, after this port, and upstream uses it whenever it finds it, so a rebuild on a
   finished system would otherwise add `iv` and a Qt dependency the recipe does not name.

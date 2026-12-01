@@ -44,10 +44,17 @@ enrolled reader is accepted before the password is asked.
 
 ## Patches
 
-- `eventlog-mailer-gid.patch` — Makes the child that runs the mailer set its group, and its supplementary groups, to the mail user's before it switches to that user, and exit when any of these calls fails instead of running the mailer anyway. `eventlog_set_mailuid()` becomes `eventlog_set_mailuser()`, taking a group ID beside the user ID.
+- `eventlog-mailer-gid.patch` — Makes the child that runs the mailer set its group, and its supplementary groups, to the mail user's before it switches to that user, and exit when any of these calls fails instead of running the mailer anyway. `eventlog_set_mailuid()` becomes `eventlog_set_mailuser()`, taking a group ID beside the user ID. It is upstream's commit 3e474c2, the fix for CVE-2026-35535.
 
 ## Notes
 
+- **Every advisory repology matches against 1.9.17p2 is fixed here.** CVE-2026-35535 is
+  `eventlog-mailer-gid.patch`. `ignore-user-tz.patch`, upstream's two commits as Alpine carries
+  them, fixes CVE-2026-96512: sudo no longer reads the caller's `TZ`, which shifted the window of
+  a `NOTBEFORE` or `NOTAFTER` rule written without a trailing `Z`. CVE-2025-32462 and
+  CVE-2025-32463 were fixed in 1.9.17p1; repology's range for them, before 1.9.17, matches
+  1.9.17p2 only because it sorts a `p` release before the release it patches. A release past
+  1.9.17p2 carries both patches.
 - **The PAM file tries the finger first.** `/etc/pam.d/sudo` opens with
   `-auth sufficient pam_fprintd.so`; the leading dash skips the line where `fprintd` is not
   installed, and a refused or absent finger falls through to the password in `system-auth`.

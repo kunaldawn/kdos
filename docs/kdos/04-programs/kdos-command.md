@@ -298,10 +298,10 @@ kdos -V
 ```
 KDOS — Kool Desktop Operating System
   release  0.3
-  kernel   7.2.11
+  kernel   7.3.7
   libc     musl
   userland GNU
-  session  Plasma 6.8.2 (Wayland)
+  session  Plasma 6.8.3 (Wayland)
   accent   bone
 ```
 

@@ -9,10 +9,9 @@
 # ---------------------------------
 
 meson setup build --prefix=/usr --libdir=lib --buildtype=release \
-	-Dpgp=enabled -Dpython-plugins=enabled -Dc-plugins=enabled \
+	-Dpgp=enabled -Dplugins=enabled -Dlua-version=lua5.4 \
 	-Dgdk-pixbuf=enabled \
-	-Dnotifications=enabled -Dicons-and-clipboard=disabled \
-	-Dxscreensaver=disabled \
+	-Dnotifications=enabled -Dtray=disabled \
 	-Domemo=enabled -Domemo-backend=libomemo-c -Domemo-qrcode=enabled \
 	-Dspellcheck=enabled -Dotr=disabled -Dtests=false
 meson compile -C build

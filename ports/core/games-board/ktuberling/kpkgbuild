@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ktuberling
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d5b45e7f861d9c22b25877603ac269e630237e29f0a7727894af56a47c41706e  ktuberling-26.08.2.tar.xz
+sha256      = d00cbbe1d50f9729640652b757fd7cab7f5d1e12be42953d3af395c37a2c3318  ktuberling-26.08.3.tar.xz
 description = Potato Guy: a picture-stamping game for children, with sounds and several playgrounds
 homepage    = https://apps.kde.org/ktuberling/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND CC0-1.0

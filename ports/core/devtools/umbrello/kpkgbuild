@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = umbrello
-version     = 26.08.2
+version     = 26.08.3
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3ec1e7e7bf167fde51313a709635cd946fd27fb62e7d3255f1844c76afaa0acf  umbrello-26.08.2.tar.xz
+sha256      = 6395fee2110eb4de73c84aad1128a7c58e4898064bc03d48f38812a0f90bd38a  umbrello-26.08.3.tar.xz
 description = UML modeller — class, sequence, state and entity diagrams, code import and code generation
 homepage    = https://apps.kde.org/umbrello/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-only AND GPL-3.0-only AND GPL-3.0-or-later AND MIT AND BSD-3-Clause AND GFDL-1.2-or-later AND CC0-1.0

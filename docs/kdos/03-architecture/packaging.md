@@ -204,10 +204,10 @@ as one list. A phase has one or the other, never both.
 | `30_foundation` | `packages.txt` | 138 | 127 |
 | `31_compilers` | `packages.txt` | 22 | 22 |
 | `40_lang` | `packages.d/`, 13 files | 186 | 186 |
-| `41_system` | `packages.d/`, 98 files | 1,047 | 1,047 |
+| `41_system` | `packages.d/`, 98 files | 1,048 | 1,048 |
 | `42_graphics` | `packages.d/`, 53 files | 189 | 189 |
 | `43_toolkits` | `packages.d/`, 56 files | 344 | 344 |
-| `44_apps` | `packages.d/`, 61 files | 422 | 422 |
+| `44_apps` | `packages.d/`, 61 files | 421 | 421 |
 | `50_desktop` | `packages.txt` | 92 | 92 |
 | `60_kernel` | `packages.txt` | 2 | 2 |
 
@@ -339,7 +339,7 @@ Plasma in feature and bug-fix releases, and the KDE Gear applications three time
 bug-fix releases between. Plasma's modules require each other at their own version, every Gear
 application is tested against the Gear libraries of its release, and a Framework from another
 month's release breaks the ABI the rest were built against. So the tree holds exactly one release
-of each family: Plasma 6.8.2, Frameworks 6.31 and Gear 26.08.2. A bump of a family is one change
+of each family: Plasma 6.8.3, Frameworks 6.32 and Gear 26.08.3. A bump of a family is one change
 that moves every member and rebuilds them.
 
 `testing/preflight.sh` enforces it. A port belongs to a family by the release directory its source
@@ -2600,12 +2600,12 @@ and regenerating their vendor bundles, so their copies are listed in an inventor
 
 | Port | Crate | Component | Version |
 |---|---|---|---|
-| `iamb` | `aws-lc-sys` 0.45.0 | AWS-LC | 5.7.0 |
+| `iamb` | `aws-lc-sys` 0.46.0 | AWS-LC | 5.11.0 |
 | `termusic` | `aws-lc-sys` 0.38.0 | AWS-LC | 1.69.0 |
-| `chess-tui` | `aws-lc-sys` 0.40.0 | AWS-LC | 1.72.0 |
+| `chess-tui` | `aws-lc-sys` 0.47.0 | AWS-LC | 5.12.0 |
 | `mqttui` | `aws-lc-sys` 0.44.0 | AWS-LC | 5.5.0 |
 | `surfer` | `aws-lc-sys` 0.39.0 | AWS-LC | 1.71.0 |
-| `sniffnet` | `aws-lc-sys` 0.43.0 | AWS-LC | 5.2.0 |
+| `sniffnet` | `aws-lc-sys` 0.47.0 | AWS-LC | 5.12.0 |
 | `kdeplasma-addons` | `hidapi` 2.6.7 | hidapi | 0.15.0 |
 
 `kdos cve` checks each row whose port it checks under the component's name, reports a version

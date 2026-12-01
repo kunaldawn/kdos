@@ -16,18 +16,20 @@ draws from `fastfetch --logo none` beside its own logo. The recipe's second sour
   paths of the video-codec and OpenGL detection; VA-API is still queried over DRM and OpenGL
   through EGL.
 - `-DENABLE_WAYLAND=ON` — and every other `ENABLE_*=ON`: Vulkan, DRM, VA-API over DRM, GIO,
-  D-Bus, SQLite, EGL, ImageMagick 7, chafa, zlib, PulseAudio, ddcutil, libelf and Lua. These are
+  D-Bus, SQLite, EGL, ImageMagick 7, chafa, zlib, libelf and Lua. These are
   upstream's defaults on Linux, named so the recipe states which libraries the binary is built
   for. A switch whose library is missing only prints `Library: missing: <NAME>` and builds without
   it, so the switch does not make the library present; each one turned on has its port in
   `depends`. fastfetch opens almost all of these libraries with `dlopen()` at run time, so the
-  build needs only their headers and pkg-config files.
+  build needs only their headers and pkg-config files. The sound devices are read over PulseAudio's native protocol,
+  which PipeWire serves, and a monitor's brightness over DDC/CI on `/dev/i2c-*`, with no library
+  for either.
 - `-DLUA_INCLUDE_DIR=/usr/include/lua5.4` — and `-DLUA_LIBRARY=/usr/lib/liblua5.4.so`: build the
   Lua scripting against [lua54](#port-lua54). fastfetch opens Lua at run time by the name
   `liblua5.<minor>.so`, which only lua54 installs; the [lua](#port-lua) port names its library
   `liblua.so`, so scripting built against its headers could never load.
 - `-DENABLE_VDPAU=OFF` — and `ENABLE_DCONF`, `ENABLE_EET`, `ENABLE_RPM`, `ENABLE_IMAGEMAGICK6`,
-  `ENABLE_QUICKJS`, `ENABLE_OPENCL`: off. VDPAU, EET, RPM, ImageMagick 6 and QuickJS are not ports.
+  `ENABLE_LIBZFS`, `ENABLE_OPENCL`: off. VDPAU, EET, RPM, ImageMagick 6 and libzfs are not ports.
   [dconf](#port-dconf) and the OpenCL loader [ocl-icd](#port-ocl-icd) are ports, and their
   switches are off all the same, so fastfetch reports no dconf settings and no OpenCL devices.
 - `-DENABLE_SYSTEM_YYJSON=OFF` — use the copy of the yyjson JSON library embedded in fastfetch's

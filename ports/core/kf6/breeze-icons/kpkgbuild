@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = breeze-icons
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 82ab1c13f782cb37176e7c13c5fb2c77536a65f24b85d09127f3575f917fb56d  breeze-icons-6.31.0.tar.xz
+sha256      = 3e14087f180ece104dbf9cb23f2c7140759b9dd7c35d8d9defdfcfdee538628f  breeze-icons-6.32.0.tar.xz
 description = Breeze icon theme, light and dark, and its Qt resource library
 homepage    = https://invent.kde.org/frameworks/breeze-icons
 license     = CC0-1.0 AND LGPL-2.0-or-later AND (LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-or-later AND LicenseRef-KDE-Accepted-LGPL AND CC-BY-SA-4.0 AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

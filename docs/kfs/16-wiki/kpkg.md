@@ -329,7 +329,7 @@ updates keep it and build it here again (see
    ```
 
    The build's output scrolls past, then `==> Package created:
-   /var/cache/kpkg/packages/pv-1.12.0-2.tar.xz`, `==> Installing pv-1.12.0-2`, and
+   /var/cache/kpkg/packages/pv-1.12.7-2.tar.xz`, `==> Installing pv-1.12.7-2`, and
    `==> Package 'pv' installed successfully`. On an eight-thread virtual machine this takes about
    12 seconds. `--keep-cache` keeps the package file for a later `kpkgadd`.
 
