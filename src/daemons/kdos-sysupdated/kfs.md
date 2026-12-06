@@ -26,7 +26,7 @@ AppStream file.
 ## Notes
 
 - **It is tested against Discover's own XML.** `tests/org.freedesktop.sysupdate1.xml` is
-  discover-6.8.2's `libdiscover/backends/SystemdSysupdateBackend/org.freedesktop.sysupdate1.xml`,
+  discover-6.8.4's `libdiscover/backends/SystemdSysupdateBackend/org.freedesktop.sysupdate1.xml`,
   byte for byte, the file Discover generates its proxies from. `testing/selftest.sh` runs the daemon
   on a private bus with `--session --root` over fixture slots and diffs its introspection against
   that file and against the Slots1 contract. The sysupdate1 API is not stable upstream, so every

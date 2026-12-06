@@ -65,16 +65,24 @@ plasma-thunderbolt
 
 # The input method, which KWin starts for the session and speaks to over
 # input-method-v1. Built Wayland-only — no X11 frontend, no cloud pinyin — and
-# the engines are one per language: chinese-addons (pinyin, shuangpin, tables)
-# over libime, anthy for Japanese, hangul for Korean.
+# the engines are one per script: chinese-addons (pinyin, shuangpin, tables)
+# and table-extra's Cangjie, Quick, Wubi 98 and Cantonese tables over libime,
+# anthy for Japanese, hangul for Korean, m17n for the Indic scripts and the
+# rest of m17n-db's keyboards, table-other's Indic, Cyrillic, Arabic, IPA and
+# LaTeX tables, sayura for Sinhala and unikey for Vietnamese.
 fcitx5
 
 libime
 fcitx5-chinese-addons
+fcitx5-table-extra
 anthy-unicode
 fcitx5-anthy
 libhangul
 fcitx5-hangul
+fcitx5-m17n
+fcitx5-table-other
+fcitx5-sayura
+fcitx5-unikey
 
 # Fcitx 5's Qt 6 input-method module, so Qt applications reach the input
 # method KWin starts.

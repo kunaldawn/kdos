@@ -92,25 +92,6 @@ void profile_defaults(Profile *p, const char *box)
 }
 
 /*
- * A box name is a container name, a profile file name, a socket path
- * component and a KWin app id at once. It starts with a letter or a digit: a
- * leading `-` is an option to every program it is handed to, and a leading
- * `.` is a hidden file and the parent directory's spelling.
- */
-int box_name_ok(const char *s)
-{
-	if (!s || !*s || strlen(s) >= 64)
-		return 0;
-	if (*s == '.' || *s == '-')
-		return 0;
-	for (const char *c = s; *c; c++)
-		if (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' &&
-		    *c != '-')
-			return 0;
-	return 1;
-}
-
-/*
  * THE GRANT VOCABULARY, and the one spelling of it in this program. KWin's
  * sandbox policy maps each name onto the globals it opens, and keeper.c maps
  * `secrets` onto the bus; a name in neither table opens nothing, which
@@ -2184,10 +2165,15 @@ int box_create(const Profile *p)
 		kb_argv_add(&a, "/run/cups:/run/cups");
 	}
 	/* KDOS's distribution defaults, read-only at the host's path, for the
-	 * XDG_CONFIG_DIRS every launch sets (pack_box_create says why). */
+	 * XDG_CONFIG_DIRS every launch sets, and the host's fonts where
+	 * fontconfig looks for local ones (pack_box_create says why). */
 	if (kb_is_dir(BOX_KDOS_XDG)) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, BOX_KDOS_XDG ":" BOX_KDOS_XDG ":ro");
+	}
+	if (kb_is_dir("/usr/share/fonts")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
 	}
 	/*
 	 * THE RENDER NODES, FOR A BOX THAT HAS NO /dev OF THE HOST'S.

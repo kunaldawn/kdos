@@ -36,11 +36,14 @@ it is gone at every reboot.
 
 The [sysklogd](#port-sysklogd) port's `build.sh` writes the file:
 
-<!-- kfs:include ports/core/base/sysklogd/build.sh lines=26-45 pin=452c61443245 -->
+<!-- kfs:include ports/core/base/sysklogd/build.sh lines=26-61 pin=b49e8f01ea04 -->
 
 Each rule is a selector, `facility.level`, and a destination; a `-` before a path writes without
 syncing after every message. The routing, the rotation and `secure_mode` are described in
-[Logs](../../kdos/02-user-guide/administration.md#logs). `syslog.conf(5)`, installed by the port,
+[Logs](../../kdos/02-user-guide/administration.md#logs). `notify` runs the script the recipe writes
+after it, `/usr/libexec/sysklogd/rotated`, with the path of each file just rotated; it gives the
+three files `22_syslog.sh` makes `root:wheel` 0640 that owner and mode again, since `syslogd`
+recreates a rotated file as `root:root`. `syslog.conf(5)`, installed by the port,
 is the reference for every directive, `include` among them.
 
 ### /etc/init.d/22_syslog.sh
@@ -68,9 +71,9 @@ Either way every message still reaches the ring buffer and the system log.
 
 | Message | File | Kept |
 |:--|:--|:--|
-| Everything but authentication | [`/var/log/messages`]{.idx} (root only, mode 0600, set by `22_syslog.sh` before `syslogd` starts) | Rotated by size, as `rotate_size` and `rotate_count` say; older copies gzipped |
-| Logins, `sudo`, polkit, other authentication | `/var/log/auth.log` (root only, mode 0600, set by `22_syslog.sh` before `syslogd` starts) | The same |
-| The kernel | [`/var/log/kern.log`]{.idx} (root only, mode 0600, the same way), and `dmesg` | The same; the ring buffer until it wraps |
+| Everything but authentication | [`/var/log/messages`]{.idx} (`root:wheel`, mode 0640, set by `22_syslog.sh` before `syslogd` starts and by `/usr/libexec/sysklogd/rotated` after each rotation) | Rotated by size, as `rotate_size` and `rotate_count` say; older copies gzipped |
+| Logins, `sudo`, polkit, other authentication | `/var/log/auth.log` (`root:wheel`, mode 0640, the same way) | The same |
+| The kernel | [`/var/log/kern.log`]{.idx} (`root:wheel`, mode 0640, the same way), and `dmesg` | The same; the ring buffer until it wraps |
 | The `cron` facility | `/var/log/cron`; nothing on the image logs there | The same |
 | A service script's output at boot | `/run/kdos-init.<service>.log` | Until reboot |
 | A supervised daemon's output | `/run/kdos-svc.<name>.log` (root only, mode 0640), and the system log tagged `<name>` | 64 KiB, one `.old` beside it |
@@ -162,7 +165,8 @@ sudo dmesg --level=err,warn
 The ring buffer holds messages from before `syslogd` started. Reading it takes root, because the
 kernel is built with `CONFIG_SECURITY_DMESG_RESTRICT`, which sets `kernel.dmesg_restrict` to 1;
 `/etc/sysctl.conf` leaves it there. The kernel's messages are also in `/var/log/kern.log` and
-`/var/log/messages`, which are root only for the same reason.
+`/var/log/messages`, which only root and the `wheel` group read for the same reason: `wheel` may
+read them through `sudo` anyway, and the group read lets an administrator's KSystemLog open them.
 
 ### Writing a message
 

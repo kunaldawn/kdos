@@ -249,6 +249,8 @@ static int run_ports_fetch(const char *repo_root, const char *portname)
 typedef struct {
 	char name[64];
 	char version[PU_MAX_VER];
+	char series[64];	/* the recipe's `series` and `devseries` keys */
+	char devseries[64];	/* when the entry was written                 */
 	int state;
 	char candidate[PU_MAX_VER];
 	char url[1024];
@@ -329,6 +331,8 @@ static void cache_load(const char *path, Cache *c)
 		memset(ce, 0, sizeof(*ce));
 		kb_strlcpy(ce->name, e->key, sizeof(ce->name));
 		kb_strlcpy(ce->version, kj_str(e, "version", ""), sizeof(ce->version));
+		kb_strlcpy(ce->series, kj_str(e, "series", ""), sizeof(ce->series));
+		kb_strlcpy(ce->devseries, kj_str(e, "devseries", ""), sizeof(ce->devseries));
 		ce->state = state_from_name(kj_str(e, "state", "current"));
 		kb_strlcpy(ce->candidate, kj_str(e, "candidate", ""), sizeof(ce->candidate));
 		kb_strlcpy(ce->url, kj_str(e, "url", ""), sizeof(ce->url));
@@ -348,18 +352,20 @@ static CacheEntry *cache_find(Cache *c, const char *name)
 	return NULL;
 }
 
-static void cache_upsert(Cache *c, const char *name, const char *version,
-			 const PuResult *r, long long now)
+static void cache_upsert(Cache *c, const PuRecipe *rec, const PuResult *r,
+			 long long now)
 {
-	CacheEntry *ce = cache_find(c, name);
+	CacheEntry *ce = cache_find(c, rec->name);
 	if (!ce) {
 		if (c->n >= (int)(sizeof(c->e) / sizeof(c->e[0])))
 			return;		/* the cache is advisory; dropping one entry costs nothing */
 		ce = &c->e[c->n++];
 		memset(ce, 0, sizeof(*ce));
-		kb_strlcpy(ce->name, name, sizeof(ce->name));
+		kb_strlcpy(ce->name, rec->name, sizeof(ce->name));
 	}
-	kb_strlcpy(ce->version, version, sizeof(ce->version));
+	kb_strlcpy(ce->version, rec->version, sizeof(ce->version));
+	kb_strlcpy(ce->series, rec->series, sizeof(ce->series));
+	kb_strlcpy(ce->devseries, rec->devseries, sizeof(ce->devseries));
 	ce->state = r->state;
 	kb_strlcpy(ce->candidate, r->candidate, sizeof(ce->candidate));
 	kb_strlcpy(ce->url, r->url, sizeof(ce->url));
@@ -379,6 +385,10 @@ static void cache_save(const char *path, const Cache *c)
 		json_escape(&b, e->name);
 		kb_buf_str(&b, ": {\"version\": ");
 		json_escape(&b, e->version);
+		kb_buf_str(&b, ", \"series\": ");
+		json_escape(&b, e->series);
+		kb_buf_str(&b, ", \"devseries\": ");
+		json_escape(&b, e->devseries);
 		kb_buf_str(&b, ", \"state\": ");
 		json_escape(&b, state_name(e->state));
 		kb_buf_str(&b, ", \"candidate\": ");
@@ -397,18 +407,21 @@ static void cache_save(const char *path, const Cache *c)
 	kb_buf_free(&b);
 }
 
-/* A hit needs four things to agree: the port was checked before, by this
+/* A hit needs five things to agree: the port was checked before, by this
  * checker's logic (CACHE_LOGIC), the recipe's version has not moved since (an
- * accepted bump invalidates a cached "current" for the OLD version), and the
- * entry is inside its 24h window. Any of those failing is an ordinary miss,
- * not an error. */
+ * accepted bump invalidates a cached "current" for the OLD version), its
+ * `series` and `devseries` keys are the ones the check filtered by (a hold
+ * added since would otherwise be offered the candidate it exists to refuse),
+ * and the entry is inside its 24h window. Any of those failing is an ordinary
+ * miss, not an error. */
 static int try_cache(Cache *c, const PuRecipe *r, int refresh, long long now,
 		     PuResult *out)
 {
 	if (refresh)
 		return 0;
 	CacheEntry *e = cache_find(c, r->name);
-	if (!e || e->logic != CACHE_LOGIC || strcmp(e->version, r->version))
+	if (!e || e->logic != CACHE_LOGIC || strcmp(e->version, r->version) ||
+	    strcmp(e->series, r->series) || strcmp(e->devseries, r->devseries))
 		return 0;
 	if (now - e->checked >= CACHE_TTL)
 		return 0;
@@ -717,8 +730,19 @@ static int accept_one(const char *repo_root, PortEntry *e, int no_fetch)
 	/* The fetch has the new files on disk now, so this is where the
 	 * recipe's hashes stop naming the old ones. Same operation as the
 	 * version bump from the maintainer's point of view: the tree is never
-	 * left with an archive nothing verifies. */
-	if (!no_fetch && pu_rewrite_sha256(e->r.portdir, old_ver, cand) != 0)
+	 * left with an archive nothing verifies. An empty new file is a fetch
+	 * that fetched nothing, and is reverted like one. */
+	int rh = no_fetch ? 0 : pu_rewrite_sha256(e->r.portdir, old_ver, cand);
+	if (rh == -2) {
+		if (pu_rewrite_version(e->r.portdir, old_ver) != 0) {
+			warn_revert_failed(e, cand, old_ver);
+			return -2;
+		}
+		kb_warn("%s: the fetched %s source is empty, version restored to %s",
+			e->r.name, cand, old_ver);
+		return -1;
+	}
+	if (rh != 0)
 		kb_warn("%s: bumped and fetched, but the sha256 lines could not be rewritten — record them by hand",
 			e->r.name);
 	printf("  accepted %s -> %s\n", e->r.name, cand);
@@ -1333,7 +1357,7 @@ static int discover(const KpConf *conf, const char *kpkg_bin, char names[][64],
 	run_checks(kpkg_bin, g_entries, todo, ntodo, jobs);
 	for (int i = 0; i < ntodo; i++) {
 		PortEntry *e = &g_entries[todo[i]];
-		cache_upsert(cache, e->r.name, e->r.version, &e->res, now);
+		cache_upsert(cache, &e->r, &e->res, now);
 	}
 	free(todo);
 
@@ -1597,13 +1621,13 @@ static void selftest_cache(void)
 	kb_strlcpy(r.url, "https://example.invalid/curl-8.21.0.tar.xz",
 		   sizeof(r.url));
 	r.low_confidence = 1;
-	cache_upsert(c, "curl", "8.17.0", &r, 1000);
+	cache_upsert(c, &(PuRecipe){ .name = "curl", .version = "8.17.0" }, &r, 1000);
 
 	PuResult weird = {0};
 	weird.state = PU_UNKNOWN;
 	kb_strlcpy(weird.reason, "a \"quoted\" host\\path\nwith control bytes",
 		   sizeof(weird.reason));
-	cache_upsert(c, "weird\"name", "1.0", &weird, 1000);
+	cache_upsert(c, &(PuRecipe){ .name = "weird\"name", .version = "1.0" }, &weird, 1000);
 
 	cache_save(tmpl, c);
 
@@ -1646,6 +1670,25 @@ static void selftest_cache(void)
 	st_ok(try_cache(c, &(PuRecipe){ .name = "curl", .version = "8.17.0" },
 			1, 1000, &hit) == 0,
 	      "--refresh always misses");
+	st_ok(try_cache(c, &(PuRecipe){ .name = "curl", .version = "8.17.0",
+					.series = "8.17" }, 0, 1000, &hit) == 0,
+	      "a series added since the check is a miss, never its old candidate");
+	st_ok(try_cache(c, &(PuRecipe){ .name = "curl", .version = "8.17.0",
+					.devseries = "odd-minor" }, 0, 1000, &hit) == 0,
+	      "and so is a devseries added since");
+	PuResult held = { .state = PU_CURRENT };
+	cache_upsert(c, &(PuRecipe){ .name = "nng", .version = "1.11",
+				     .series = "1" }, &held, 1000);
+	cache_save(tmpl, c);
+	Cache *again = kb_calloc(1, sizeof(*again));
+	cache_load(tmpl, again);
+	st_ok(try_cache(again, &(PuRecipe){ .name = "nng", .version = "1.11",
+					    .series = "1" }, 0, 1000, &hit) == 1,
+	      "an entry written under a series round-trips and hits under it");
+	st_ok(try_cache(again, &(PuRecipe){ .name = "nng", .version = "1.11" },
+			0, 1000, &hit) == 0,
+	      "and misses once the series is removed");
+	free(again);
 	CacheEntry *stale = cache_find(c, "curl");
 	stale->logic = CACHE_LOGIC - 1;
 	st_ok(try_cache(c, &(PuRecipe){ .name = "curl", .version = "8.17.0" },
@@ -1720,6 +1763,24 @@ static void selftest_rehash(void)
 		      "every other line is untouched");
 		free(out);
 	}
+
+	/* A server's empty 200 is no source: its digest would verify forever. */
+	char e1[600], e2[600];
+	snprintf(e1, sizeof(e1), "%s/demo-3.0.tar.gz", dir);
+	snprintf(e2, sizeof(e2), "%s/demo-vendor-3.0.tar.xz", dir);
+	kb_write_file(e1, "");
+	kb_write_file(e2, "new vendor\n");
+	char *before = kb_read_all(path, &n);
+	st_ok(pu_rewrite_sha256(dir, "2.0", "3.0") == -2,
+	      "an empty new source refuses the rehash");
+	char *after = kb_read_all(path, &n);
+	st_ok(before && after && !strcmp(before, after),
+	      "and leaves every line as it was");
+	st_ok(!after || !strstr(after, "e3b0c44298fc1c149afbf4c8996fb924"),
+	      "the empty file's digest is never written");
+	free(before);
+	free(after);
+	unlink(e1); unlink(e2);
 	unlink(path); unlink(f1); unlink(f2); rmdir(dir);
 }
 

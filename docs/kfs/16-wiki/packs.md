@@ -372,7 +372,7 @@ A frozen box imports and its box is not created
 ## Known gaps
 
 - [A live session cannot create a persistent box](../../kdos/06-reference/known-gaps.md#a-live-session-cannot-create-a-persistent-box)
-- [A catalogue change reaches an installed application only when it is rebuilt](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-rebuilt)
+- [A catalogue change reaches an installed application only when it is updated](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-updated)
 - A data set built by `kdos app install` is an image and is grafted nowhere; only an imported data
   pack is grafted. See [Grafts and data packs](../../kdos/03-architecture/packs-and-boxes.md#grafts-and-data-packs).
 - No harness exercises the daemon's `rollback`; see the kdos-packd row of

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = systemsettings
-version     = 6.8.3
+version     = 6.8.4
 release     = 4
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 0b4f536509aa030bac53230a625320ec56ea7bb418c27e4a093399cfbf8ce9e6  systemsettings-6.8.3.tar.xz
+sha256      = 08e5995f07aa7cf534f68816b98eea6ee2d2dafcc8dcef2bc0556c9079a3b404  systemsettings-6.8.4.tar.xz
 description = KDE System Settings — the window that hosts every settings module, with its search and KRunner entry
 homepage    = https://invent.kde.org/plasma/systemsettings
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND CC0-1.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND LGPL-2.1-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL)

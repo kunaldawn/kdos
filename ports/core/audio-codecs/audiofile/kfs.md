@@ -4,7 +4,7 @@ The [Audio File Library]{.idx} reads and writes AIFF, AIFF-C, WAVE, NeXT/Sun, IR
 FLAC files through one C API, `libaudiofile`, and installs the `sfconvert` and `sfinfo` commands.
 The patches beside it are Debian's series for this release: overflow, division-by-zero and
 out-of-bounds checks in the decoders and in `sfconvert` and `sfinfo`, and one change that lets it
-compile with GCC 6 and later. In KDOS, [libspectrum](#port-libspectrum) and [kwave](#port-kwave) link it.
+compile with GCC 6 and later. In KDOS, [kwave](#port-kwave) links it.
 
 ## Flags
 

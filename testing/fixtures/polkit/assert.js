@@ -83,6 +83,12 @@ var EXPECT = [
     ["org.freedesktop.udisks2.ata-secure-erase",                "KAAKAA"],
     ["org.freedesktop.udisks2.nvme-sanitize",                   "KAAKAA"],
     ["org.freedesktop.udisks2.nvme-format-namespace",           "KAAKAA"],
+    /* GameMode's helpers: wheel at the machine with no prompt, nobody
+     * else; the GPU clock helper for nobody. */
+    ["com.feralinteractive.GameMode.governor-helper",           "ynnnnn"],
+    ["com.feralinteractive.GameMode.cpu-helper",                "ynnnnn"],
+    ["com.feralinteractive.GameMode.procsys-helper",            "ynnnnn"],
+    ["com.feralinteractive.GameMode.gpu-helper",                "nnnnnn"],
     /* Administrative applications: one password per agent session for
      * wheel at the machine, the defaults everywhere else. */
     ["org.gnome.gparted",                                       "KAAAAA"],
@@ -213,6 +219,9 @@ var RULED = [
     "org.freedesktop.udisks2.open-device",
     "org.freedesktop.udisks2.open-device-system",
     "org.freedesktop.udisks2.modify-device-system",
+    "com.feralinteractive.GameMode.governor-helper",
+    "com.feralinteractive.GameMode.cpu-helper",
+    "com.feralinteractive.GameMode.procsys-helper",
     "org.gnome.gparted",
     "org.kde.k3b.updatepermissions",
     "org.kde.ktexteditor6.katetextbuffer.savefile",

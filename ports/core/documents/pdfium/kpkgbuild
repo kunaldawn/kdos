@@ -9,14 +9,14 @@
 # ---------------------------------
 
 name        = pdfium
-version     = 8138
+version     = 7988
 release     = 1
-_chromium   = 159.0.$version.0
-_build_rev  = 0c62137b8623a3fab2c6aa5d7c94f719b3aa31f6
-_abseil_rev = 56722f9eb6f40fb1a140caffd36e8f1f61b57aaf
+_chromium   = 153.0.$version.0
+_build_rev  = 73c0fa98c5cf963c60ea685c57826fa7ba6253d8
+_abseil_rev = d8e483edd8b44da1845874ee84b42489589bb90f
 source      = https://dev-www.libreoffice.org/src/$name-$version.tar.bz2
-sha256      = 6119ad004b199dc0abdc95757b5fb592cffa7b02aac590b561f892fa239bf430  pdfium-8138.tar.bz2
-sha256      = 12e924d24b3e56f559dff422c0f884247c84bd025b8036b879c364a397d4e657  pdfium-vendor-8138.tar.xz
+sha256      = 0340b2fca57cecdf6e2e0366129a3340f6764c132cb090f57db96d9f0f349855  pdfium-7988.tar.bz2
+sha256      = 4268f9778821e4aa45e21ba2ca21641aacc4657bfa01692232b89ed64ad07546  pdfium-vendor-7988.tar.xz
 description = Chromium's PDF renderer, as a shared library with its C headers
 homepage    = https://pdfium.googlesource.com/pdfium/
 license     = BSD-3-Clause AND Apache-2.0

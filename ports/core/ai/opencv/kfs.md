@@ -104,6 +104,9 @@ moves the eight contrib modules out of `opencv_contrib-<version>/modules/` into 
 Both tarballs carry the same version, and a bump must move both `sha256` lines together, or the
 contrib modules are built against a core they were not released with.
 
+`series = 4` holds the port on the 4.x line its consumers are written against; a later major
+is a change to each of them, not a version bump.
+
 The `test` lines after the install stop the build unless the core and `tracking` libraries,
 `opencv4.pc`, the headers and the `cv2` extension are all in the package, so a contrib module or
 the Python binding that CMake quietly dropped cannot ship.

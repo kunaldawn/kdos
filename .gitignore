@@ -53,6 +53,8 @@ ports/.srccache/
 /ports/core/*/*/*.7z
 /ports/core/*/*/*.part
 /ports/core/*/*/*.jar
+/ports/core/*/*/*.whl
+/ports/core/*/*/*.rpm
 /ports/core/*/*/*.rcc
 /ports/core/*/*/*.onnx
 /ports/core/*/*/*.traineddata

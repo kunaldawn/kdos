@@ -1,0 +1,230 @@
+#compdef kdos kdos-shot kdos-share
+# zsh completion for the kdos umbrella command, kdos-shot and kdos-share.
+#
+# The word lists are the ones the bash completion beside it offers
+# (/usr/share/bash-completion/completions/kdos), and testing/clicheck.py
+# holds both to the verbs kdos dispatches: a verb added to one and not the
+# other fails that check.
+
+_kdos_accents=(phosphor amber ice bone norton borland perfect paper)
+
+_kdos_commands=(
+  'app:applications in boxes - install, launch, remove, export, import'
+  'appid:does every open window have the launcher it claims'
+  'backup:one restic snapshot, as backup.conf says'
+  'checklist:the first-run checklist, which ticks itself'
+  'clone:copy this boot medium onto another, verified by read-back'
+  'cve:offline vulnerability tracking against a vendored database'
+  'desk:lay the panels out as one of the three desks'
+  'doctor:check the machine for the faults KDOS is known to have'
+  'explain:browse the recorded reasons behind the design'
+  'firmware:install the vendor firmware this hardware asks for'
+  'help:the command list and the global shortcuts'
+  'hey:ask KWin about windows, screens and boxes'
+  'hostname:print or set the machine name'
+  'image:make, verify and write signed slot images'
+  'in-vm:is this a virtual machine'
+  'keymap:print or set the console keymap'
+  'locale:print or set the locale'
+  'march:measure whether a processor tuning flag is worth keeping'
+  'menu:open KRunner on a named route'
+  'notify:raise a notification'
+  'oracle:one recorded lesson, picked for today'
+  'panel:hide the panel and bring it back'
+  'persist:keep a live session across a reboot'
+  'phosphor:Phosphor mode - the CRT pass, its motion and its accent'
+  'places:Dolphin places, and the way to add to them'
+  'privacy:who has the microphone, the camera and the screen'
+  'rebuild:rebuild KDOS from the sources on this machine'
+  'report:one redacted bug report of this machine'
+  'remind:schedule a notification for later'
+  'restarts:processes still using code an upgrade replaced'
+  'sandbox:run a native program under a Landlock profile'
+  'season:the holiday look - winter wallpaper, sounds, snow'
+  'search:ports, groups and boxed applications, offline'
+  'settings:System Settings, at a page'
+  'share:send a file to another machine over one code word'
+  'speech:transcribe, read aloud, and manage the models'
+  'status:what this machine is and what it is running'
+  'theme:set and audit the accent'
+  'thumb:a file thumbnail in the shared cache'
+  'tiling:auto-tiling on or off'
+  'timezone:print or set the time zone'
+  'toggle:stay-awake, night light, do-not-disturb, reduced motion'
+  'trash:the desktop trash, from a prompt'
+  'update:check for and apply system updates'
+  'verify:check a file against its checksums and KDOS signature'
+  'version:release, build, kernel, C library, session and accent'
+  'why:what provides a path or a port, and why'
+)
+
+_kdos_update_commands=(
+  'check:what is behind the signed ports tree'
+  'fetch:the newest signed ports tree and its indexes'
+  'apply:write the update into the inactive slot'
+  'install:a port or a group and what it lacks'
+  'remove:a port somebody installed, and what only it needed'
+  'removable:the installed ports remove takes'
+  'prune:downloaded packages no index names any more'
+  'groups:every group of ports and its download'
+  'notes:the release notes of the slot this boot runs'
+  'theme:re-apply the accent to your home directory'
+)
+
+_kdos_app_commands=(
+  'list:the installed applications; --all the whole catalogue'
+  'search:the catalogue, by word'
+  'info:one application and its size'
+  'groups:the application groups'
+  'install:build an application or a group here'
+  'launch:install if needed, then run it'
+  'remove:an application or a group'
+  'update:build an installed application again from the catalogue'
+  'export:a set of applications to one file'
+  'import:a set of applications from one file'
+  'tui:terminal programs in the menu'
+)
+
+# The installed packages: one file per package in the database.
+_kdos_installed() {
+  local -a pkgs
+  pkgs=(/var/lib/kpkg/db/*(N.:t))
+  compadd -a pkgs
+}
+
+_kdos_ports() {
+  local -a ports
+  ports=(/ports/core/*/*/kpkgbuild(N:h:t) /ports/src/*/*/kpkgbuild(N:h:t))
+  compadd -a ports
+}
+
+_kdos_groups() {
+  local -a groups
+  local line
+  [[ -r /ports/groups ]] || return
+  for line in "${(@f)$(</ports/groups)}"; do
+    [[ $line == group[[:space:]]* ]] && groups+=(${${=line}[2]})
+  done
+  compadd -a groups
+}
+
+_kdos_update() {
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'kdos update command' _kdos_update_commands
+    return
+  fi
+  case $words[2] in
+    check) compadd -- --json --out --fetch ;;
+    fetch) _arguments '--from[a URL or directory]:source:_files' '--binhost-only[the binhost index alone]' ;;
+    apply) compadd -- --image --binhost --source --acquire --arm --mount ;;
+    install)
+      if [[ $PREFIX == -* ]]; then
+        compadd -- --prebuilt --source --build-deps=prebuilt --build-deps=source --root --dry-run --dev --deps --pending
+      else
+        _kdos_ports; _kdos_groups
+      fi ;;
+    remove)
+      if [[ $PREFIX == -* ]]; then compadd -- --dry-run; else _kdos_installed; fi ;;
+    removable|groups|notes) compadd -- --json ;;
+  esac
+}
+
+_kdos_app() {
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'kdos app command' _kdos_app_commands
+    return
+  fi
+  case $words[2] in
+    list) compadd -- --all ;;
+    install) compadd -- --dry-run --pending ;;
+    tui) (( CURRENT == 3 )) && compadd add rm ls ;;
+    export|import) _files ;;
+  esac
+}
+
+_kdos() {
+  local curcontext=$curcontext
+  case $service in
+    kdos-shot)
+      (( CURRENT == 2 )) && compadd region screen full window qr --help
+      return ;;
+    kdos-share)
+      _arguments '--clipboard[send the clipboard]' '*:file:_files'
+      return ;;
+  esac
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'kdos command' _kdos_commands
+    return
+  fi
+  local cmd=$words[2]
+  shift words
+  (( CURRENT-- ))
+  curcontext="${curcontext%:*:*}:kdos-$cmd:"
+  case $cmd in
+    update) _kdos_update ;;
+    app) _kdos_app ;;
+    search)
+      compadd -- --ports --groups --apps ;;
+    theme)
+      if [[ $words[CURRENT-1] == style ]]; then _files
+      else compadd -a _kdos_accents; compadd next prev list current style --audit --account --from-plasma; fi ;;
+    phosphor)
+      case $words[CURRENT-1] in
+        phosphor) compadd on off status preset terminus fullscreen collapse unfold degauss ;;
+        preset|--preset) compadd subtle retro ;;
+        terminus|fullscreen) compadd on off ;;
+        status) compadd -- --json ;;
+        *) compadd -- --preset --terminus --no-terminus ;;
+      esac ;;
+    desk)
+      (( CURRENT == 2 )) && compadd kdos dock tiling undo status ;;
+    tiling)
+      (( CURRENT == 2 )) && compadd on off toggle status || compadd -- --only --json ;;
+    toggle)
+      (( CURRENT == 2 )) && compadd stay-awake night-light dnd reduced-motion || compadd on off ;;
+    hey)
+      case $words[CURRENT-1] in
+        hey) compadd list boxes run outputs ;;
+        run) compadd close activate minimize unminimize maximize unmaximize fullscreen unfullscreen keep-above no-keep-above ;;
+        list|outputs) compadd -- --json ;;
+      esac ;;
+    privacy) compadd -- --json --watch mute unmute stop ;;
+    checklist)
+      case $words[CURRENT-1] in
+        checklist) compadd -- --json dismiss restore ;;
+        dismiss) compadd backup phone language box firmware encryption ;;
+      esac ;;
+    backup) compadd run ;;
+    speech)
+      case $words[CURRENT-1] in
+        speech) compadd transcribe say sync list get where remove voice ;;
+        voice) compadd list get remove ;;
+        transcribe) compadd -- --notify; _files ;;
+        say) compadd -- --voice ;;
+        *) _files ;;
+      esac ;;
+    timezone) _files -W /usr/share/zoneinfo ;;
+    settings) compadd appearance look accent colors fonts network wifi bluetooth sound display nightlight power keyboard shortcuts mouse touchpad time region users printers notifications accessibility firewall boxes health about system updates backup autostart defaults ;;
+    menu) compadd summon toggle ;;
+    panel) compadd toggle ;;
+    places) compadd add ;;
+    status) compadd -- --bar ;;
+    doctor) compadd -- --json --cve ;;
+    persist) compadd -- --json create reset --home --system --yes ;;
+    help) compadd -- --keys --pager ;;
+    remind) compadd -- in at tomorrow ls clear --ask ;;
+    notify) compadd -- --time --battery --dnd ;;
+    image)
+      (( CURRENT == 2 )) && compadd make verify unpack carry || _files -/ ;;
+    firmware)
+      if (( CURRENT == 2 )); then compadd sync
+      elif [[ $words[CURRENT-1] == --root ]]; then _files -/
+      else compadd -- --dry-run --json --all --root; fi ;;
+    verify) compadd -- --notify; _files ;;
+    why)
+      (( CURRENT == 2 )) || return
+      if [[ $PREFIX == /* ]]; then _files; else _kdos_installed; fi ;;
+  esac
+}
+
+_kdos "$@"

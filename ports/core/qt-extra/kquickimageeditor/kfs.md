@@ -3,7 +3,7 @@
 KQuickImageEditor is a QML library of image-editing components: cropping, rotating, mirroring and
 resizing, colour adjustment through a shader, and an annotation layer of arrows, shapes, text,
 highlighting, blur and pixelation with undo. Spectacle draws its annotation editor with it, and
-Koko, NeoChat and Skanpage use its crop and adjust tools. The QML module is
+Koko and Skanpage use its crop and adjust tools. The QML module is
 `org.kde.kquickimageeditor`; C++ code finds the library with `find_package(KQuickImageEditor)`.
 
 ## Notes

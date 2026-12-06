@@ -75,27 +75,34 @@ by every surface.
 
 A row reads `<kind> <id> <parent> <apt packages…>`. The parent is a row id, never an image tag; the
 store lane resolves it to the image `kdos/<parent>` that it built for that row. The two bases are
-`base` (Debian) and `alpine`; the seven runtimes are `rt-gtk`, `rt-qt`, `rt-kde` (on top of
-`rt-qt`), `rt-media`, `rt-sci`, `rt-electron` and `rt-wine`; the two data rows are
+`base` (Debian) and `alpine`; the eight runtimes are `rt-gtk`, `rt-qt`, `rt-kde` (on top of
+`rt-qt`), `rt-media`, `rt-sci`, `rt-electron`, `rt-gaming` and `rt-wine` (on `rt-gaming`); the two data rows are
 `data.kicad-packages3d` and `data.tesseract-langs`. Every other line kind decorates a row. The table
 counts every line kind in the shipped file:
 
 | Line | Declares | In the shipped file |
 |---|---|---|
 | `base` | A whole root filesystem | 2 |
-| `runtime` | A layer over the base, shared by many applications | 7 |
-| `app` | One application, as a difference over a runtime or the base | 69 |
+| `runtime` | A layer over the base or another runtime, shared by many applications | 8 |
+| `app` | One application, as a difference over a runtime or the base | 97 |
 | `data` | A dataset, mounted but never composed into a container | 2 |
-| `image` | A base that names its own container image, `image <base> <ref>` | 1 |
+| `image` | A base that names its own container image, `image <base> <ref>` | 2 |
 | `snapshot` | Which Debian archive date the packages come from | 1 |
-| `env` | An environment variable a row needs, `env <row> NAME=VALUE` | 7 |
+| `env` | An environment variable a row needs, `env <row> NAME=VALUE` | 13 |
 | `cmd` | A command a row provides that has no graphical launcher, `cmd <row> <name>` | 24 |
-| `deb` | An application Debian does not carry, `deb <row> <releases-api-url> <asset-pattern>` | 1 |
-| `about` | Licence, author, homepage and description for Discover, for a row no Debian component describes, `about <row> <licence>\|<author>\|<homepage>\|<description>`; read by Discover alone, in any position | 1 |
+| `deb` | An application Debian does not carry, as its publisher's `.deb`: attached to a GitHub release, `deb <row> github <owner>/<repo> <asset> [<tag-prefix>]`, or at a URL, `deb <row> url <https-url> [<sha256>]` | 12: 9 `github`, 3 `url` |
+| `repo` | An application Debian does not carry, from its publisher's apt repository, `repo <row> <uri> <suite> <component\|-> <key-url> <fingerprint>[,…]` | 11 |
+| `bin` | An application its publisher ships as an archive, `bin <row> <tar\|zip\|appimage> <url> [<tail>]` or `bin <row> <format> github <owner>/<repo> <asset> [<tag-prefix>]` | 8 |
+| `sha256`, `sig` | The checksum, or the signing key's fingerprint and URL, a `bin` download must match | 0 and 1 |
+| `entry` | The command and desktop entry written into the image for a download that ships none | 8 |
+| `release` | A Debian suite added for a row and every row built on it, `release <row> <suite>` | 1 |
+| `grant` | What the row's box is granted when the install makes it, `grant <row> <name>…` | 15 |
+| `args` | Arguments a program needs in a box, added to its launchers, `args <row> <program> <flags…>` | 1 |
+| `about` | Licence, author, homepage and description for Discover, for a row no Debian component describes, `about <row> <licence>\|<author>\|<homepage>\|<description>`; read in any position, by Discover for the page and by `kdos-appbox catalogue` for the licence alone, which marks the row proprietary when it is `LicenseRef-proprietary` | 31 |
 | `needs` | A data row an application is useless without, `needs <app> <data>` | 0 |
 | `graft`, `boxgraft` | Where a data row's contents should appear, `graft <data> <path-in-pack> <destination>` | 2 and 1 |
-| `group` | A curated bundle that Discover, the installer and `kdos app install` offer as one choice | 17 lines, 7 groups |
-| `meta` | Display name, category, size estimate and tagline | 80: one for every `base`, `runtime`, `app` and `data` row |
+| `group` | A curated bundle that Discover, the installer and `kdos app install` offer as one choice | 16 lines, 6 groups |
+| `meta` | Display name, category, size estimate and tagline | 109: one for every `base`, `runtime`, `app` and `data` row |
 
 **Rows may stand in any order, with one exception.** The whole file is read before any chain is
 resolved, and a parent is looked up by id wherever it stands. A chain that names a parent the file
@@ -105,16 +112,21 @@ rather than looping. The exception is
 `meta`, which is applied as it is read: a `meta` line placed above the row it describes is dropped
 without a message, and the application presents as its bare id.
 
-**`snapshot` pins the Debian archive.** The shipped value is `snapshot = auto`, which takes the
-date from the base image's own sources file, so what is installed on top cannot disagree with the
-root filesystem under it. A literal date such as `20260824T000000Z` pins explicitly; `off` reads
-the live archive and gives up reproducibility. If `auto` cannot find a date, the build proceeds
-unpinned and prints a warning saying so, because an unpinned build file is otherwise
-indistinguishable from a pinned one.
+**`snapshot` pins the Debian archive, and `image base` the image under it.** The shipped values
+name one date, `snapshot = 20261123T000000Z` and `image base debian:trixie-20261123-slim`, the dated
+image Debian built from that snapshot, so what is installed on top cannot disagree with the root
+filesystem under it and every machine builds what the release tested; the self-test fails while the
+two dates differ. `auto` takes the date from the base image's own sources file at build time
+instead, and `off` reads the live archive and gives up reproducibility. If `auto` cannot find a
+date, the build proceeds unpinned and prints a warning saying so, because an unpinned build file is
+otherwise indistinguishable from a pinned one.
 
 **A group is not a category.** The first `group` line for a group id is its description and every
-later one lists members. The seven groups are `creative`, `dev`, `essential`, `games`, `make`,
-`office` and `science`; `essential` is what `kinstall` preselects. A category is one desktop-entry
+later one lists members. The six groups are `development`, `gaming`, `graphics`, `multimedia`,
+`office` and `science`, and none is preselected: `kinstall` lists them unticked. A group id the
+native groups of `ports/groups` also use is the same group, its boxed half, and carries the same
+title there; `imageset.py --check` refuses two titles for one id, a group id that is a port's name,
+a member that is no row, and an `app` row named after a port. A category is one desktop-entry
 category (`Office`, `Development`, `AudioVideo` and the like) recorded in the row's `meta` line, and
 every application has exactly one. A group is curated, most applications are in none, and bases and runtimes are in none (they arrive through the parent chain
 of whatever is chosen). A word on a member line that does not start with `app.` or `data.` is
@@ -125,7 +137,7 @@ with a missing parent) while the other members still install.
 pipes because a tagline contains spaces. In the shipped file every row has one. On an application
 or data row it is what the surfaces display; on a base or runtime row the size is what Discover
 adds to an application's estimate while that layer is not yet built on the machine. `kdos app list
---all` lists only application and data rows, so it prints 71 entries: the 69 applications and the
+--all` lists only application and data rows, so it prints 99 entries: the 97 applications and the
 2 data rows. A row without a `meta` line presents as its own id, category `Other`, no tagline and
 size 0, so adding software is a one-line change. The size is an estimate and every surface labels
 it as one: what apt resolves on the day depends on the snapshot.
@@ -162,12 +174,16 @@ this machine. A chain is built bottom-up as a **stack of images**, one per catal
 | Row | `FROM` |
 |---|---|
 | A base with an `image` line | That image |
-| Any other base | `debian:trixie-slim` |
+| Any other base | `debian:trixie-slim` (the shipped `base` has an `image` line) |
 | A runtime, an application or a data row | `kdos/<parent>` |
 
 That is what makes a second GTK application one apt pass instead of three: the base and the runtime
-are already images and are skipped. An image already present is never rebuilt; `podman image
-exists` is the whole check, because a catalogue row carries no version.
+are already images and are skipped. An install never rebuilds an image already present; `podman
+image exists` is the whole check. Each image carries the label `io.kdos.row`, its row's digest: the
+SHA-256 of the row below's digest and its own build file, so anything that changes what a row's
+build does moves its digest and those of every row on it. `kdos app update` builds again the rows
+whose label is not their digest, and makes the box again over the new image with its profile
+kept (see [kdos-appbox](../04-programs/kdos-appbox.md#update)).
 
 A base may name its own container image, which is what makes a second, non-Debian base cost one
 line: `image alpine alpine:3.24.1` beside `base alpine -`. Everything the store lane's generated
@@ -184,13 +200,24 @@ adds no files. The `RUN`:
    definition. HTTP is deliberate: the base row is the one that installs `ca-certificates`, and an
    apt repository's integrity comes from the archive signature named by `Signed-By`, not from the
    transport;
-2. enables the `i386` architecture when a package name ends in `:i386` (`wine32:i386` in
-   `rt-wine`);
-3. for a `deb` row, asks the releases URL for the newest release, downloads the first asset whose
-   download URL ends in the pattern, checks that it is a Debian package, and hands it to apt with
-   the rest, so its dependencies resolve normally;
-4. runs `apt-get update` and `apt-get install -y --no-install-recommends`, then removes the apt
-   lists.
+   A `release` row in the chain (`rt-gaming`'s `trixie-backports`) adds that suite of the same
+   archive, and the install takes its packages from it;
+2. enables the `i386` architecture when a package name ends in `:i386` (`mesa-vulkan-drivers:i386`
+   in `rt-gaming`, `wine32:i386` in `rt-wine`);
+3. for a `deb` row, downloads the publisher's `.deb` (a `github` row's from the release its
+   `releases/latest` page redirects to, or the newest with its tag prefix, with no call to GitHub's
+   API; a `url` row's from its URL, checked against its digest when it names one), checks that it
+   is a Debian package, and hands it to apt with the rest, so its dependencies resolve normally;
+   for a `repo` row, fetches the publisher's key, requires every pinned fingerprint in it and adds
+   the repository under a keyring of those keys alone; a `bin` row downloads its publisher's
+   archive from a direct URL, a GitHub release found the same way as a `deb github` row's, or the
+   first URL in a JSON answer, and checks its `sha256` or its signature before anything else;
+4. runs `apt-get update` and `apt-get install -y --no-install-recommends`, each download tried
+   three times (`Acquire::Retries=3`); for a row with a `deb` or `repo` source removes what its
+   install added to the apt sources but the row's own file;
+5. for a `bin` archive, unpacks it under `/opt/<id>`, owned by the box's user, and writes each
+   `entry` row's command and desktop entry into the image; for an application row records which of
+   its programs run on a browser engine; then removes the apt lists and the download.
 
 `kdos-appbox install --dry-run` prints the build files instead of running them.
 
@@ -210,9 +237,19 @@ fourth, because an installed application is not damaged by a later one failing.
 
 A Debian package the catalogue does not name can be installed the same way, as
 `kdos-appbox install deb:<package>`, which is how Discover's Debian lane installs one. The box is
-`deb.<package>` (each `+` written `_`) over an image `kdos/deb.<package>`, the `base` row with that one
-package installed on top. The name reaches apt-get's argument list inside the generated build file,
-so a name outside Debian's own policy for package names is refused before anything is built.
+`deb.<package>` (each `+` written `_`) over an image `kdos/deb.<package>`, that one package installed
+on top of the runtime its toolkit needs: an `apt-get install -s` of the package in the built base
+picks `rt-qt` for a KDE Frameworks 5 or Qt program, `rt-kde` for a Frameworks 6 one, `rt-gtk` for a
+GTK 3 or 4 one and `base` otherwise, and the image's `io.kdos.parent` label records the choice for
+the launch environment and the uninstall. The name reaches apt-get's argument list inside the
+generated build file, so a name outside Debian's own policy for package names is refused before
+anything is built.
+
+An application Debian does not carry comes from its publisher, by a `deb` row (a GitHub release asset, or a
+`.deb` URL with an optional digest) or a `repo` row (the publisher's apt repository, trusted through
+the key fingerprints the row pins). A row whose `about` licence is `LicenseRef-proprietary=<terms>`
+is proprietary software: it is fetched from its vendor by the machine that installs it, under the
+vendor's licence, and the install and Discover say so first. KDOS hosts none of it.
 
 `kdos-appbox uninstall` removes the box, then the application's image, then each runtime image
 above the base that no remaining box's chain still names. The question is asked of the catalogue
@@ -420,6 +457,12 @@ never through a shell.
 | `delta <old> <new> [out.kdelta]` | Write the difference between two packs |
 | `apply <old> <delta> <out.kpack>` | Rebuild a pack from a delta |
 | `keygen <name>` | Make an Ed25519 key pair, `<name>.key` (mode `0600`) and `<name>.pub` |
+| `help` | Print the usage on standard output and exit 0; so do `--help` and `-h` |
+
+A usage error, a missing operand or a bare `kdos-pack`, prints the usage on standard error and exits
+2; an unknown command prints one line, `kdos-pack: unknown command '<word>' — try: kdos-pack help`,
+and exits 2 too, the convention of every KDOS program
+([The kdos command](../04-programs/kdos-command.md#synopsis)).
 
 The icon must be a PNG; anything else is refused at build time, because an unusable picture would
 still take the icon slot and the launcher would never fall back to its glyph. The signature block

@@ -502,7 +502,7 @@ SHOTS = [
      "A portrait of a man's face drawn in ASCII characters on a black terminal, with the start of his biography typed below it."),
     ("limine", "boot/limine.ppm", "The boot menu",
      "The live medium's boot menu, counting down to the live session.",
-     "A black boot menu with the KDOS logo at the top and four entries: KDOS Live, KDOS Live (clean session), KDOS Live (verbose) and Memory Test (memtest86+)."),
+     "A black boot menu with the KDOS logo at the top and five entries: KDOS Live, KDOS Live (screen reader), KDOS Live (clean session), KDOS Live (verbose) and Memory Test (memtest86+)."),
     ("splash", "boot/splash.ppm", "The boot splash",
      "The boot splash names each service as it starts, under a progress bar.",
      "The boot splash: the penguin and a large pixel KDOS logo, the words Kool Desktop Operating System 0.2, a progress bar and lines naming services with OK beside them."),

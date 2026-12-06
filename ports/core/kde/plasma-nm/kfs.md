@@ -12,10 +12,13 @@ Secret Service through [qtkeychain](#port-qtkeychain).
 - `-D KF_SKIP_PO_PROCESSING=ON` — Skips building the interface translations, which the
   package-wide English-only rule would remove anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
-- `-D BUILD_OPENCONNECT=OFF` — No OpenConnect VPN editor. The plugin links
-  [openconnect](#port-openconnect) and Qt WebEngine for its sign-in page, but it only prepares
-  connections for NetworkManager's OpenConnect service plugin, which is not a port, so every
-  connection it saved would fail to start. Upstream turns it on whenever `openconnect` is found.
+- `-D BUILD_OPENCONNECT=ON` — The OpenConnect VPN editor and its login window, for AnyConnect,
+  GlobalProtect, Fortinet, Pulse, F5 and Array. The plugin links
+  [openconnect](#port-openconnect) to read the gateway's login form, and
+  [qt6-qtwebengine](#port-qt6-qtwebengine), which the configure then requires, to show a single
+  sign-on page; the connection it saves is run by
+  [networkmanager-openconnect](#port-networkmanager-openconnect). Upstream turns it on whenever
+  `openconnect` is found, so the switch is named.
 
 ## Notes
 
@@ -27,9 +30,11 @@ after the configure stops the build unless the cache records the module as found
 
 The other VPN editors (OpenVPN, L2TP, PPTP, SSTP, strongSwan, Libreswan, vpnc, Fortinet SSL,
 iodine, SSH) are always built. Each only writes a connection for its NetworkManager plugin, and of
-those plugins only [networkmanager-openvpn](#port-networkmanager-openvpn) is a port. WireGuard is
-part of NetworkManager itself, and its editor is part of the connection editor rather than a
-plugin.
+those plugins [networkmanager-openvpn](#port-networkmanager-openvpn),
+[networkmanager-openconnect](#port-networkmanager-openconnect) and
+[networkmanager-vpnc](#port-networkmanager-vpnc) are ports, all three on the base image beside
+this one. WireGuard is part of NetworkManager itself, and its editor is part of the connection
+editor rather than a plugin.
 
 [kirigami](#port-kirigami), [kirigami-addons](#port-kirigami-addons),
 [kquickcharts](#port-kquickcharts), [kdeclarative](#port-kdeclarative) and

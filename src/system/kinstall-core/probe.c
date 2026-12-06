@@ -2022,8 +2022,8 @@ void ki_apps_collect(void)
 {
 	/* Composed rather than formatted, so the bound is the one checked: a
 	 * group id that would not fit whole is left off, never cut. Nothing
-	 * ticked is the word `none`, because an empty line reads back as the
-	 * default and the default is `essential`. */
+	 * ticked is the word `none`, so a saved answer file says outright that
+	 * no group was chosen. */
 	cfg.apps[0] = '\0';
 	for (int i = 0; i < ki_ngroup; i++) {
 		size_t l = strlen(cfg.apps), il = strlen(ki_group[i].id);
@@ -2046,43 +2046,34 @@ void ki_apps_enter(void)
 		return;
 
 	/*
-	 * THE ANSWER FILE WINS WHERE IT NAMED SOMETHING, and `essential` is
-	 * the default where it did not. An unknown name falls the whole
-	 * selection back to `essential` rather than refusing: this runs before
-	 * the point of no return, and refusing there would leave a machine
-	 * with no operating system on it over one misspelling.
+	 * NOTHING IS TICKED UNLESS SOMEBODY TICKED IT. A boxed application is
+	 * built on the machine after the first login, hundreds of megabytes
+	 * from the network each, and the base image already carries a viewer
+	 * for every common document; a preselected group would queue that
+	 * download for every person who clicks through the page. The answer
+	 * file's ids are ticked where they name a group, and an id no group
+	 * has is dropped rather than refused: this runs before the point of no
+	 * return, and refusing there would leave a machine with no operating
+	 * system on it over one misspelling.
 	 */
-	if (!cfg.apps[0]) {
-		for (int i = 0; i < ki_ngroup; i++)
-			ki_group[i].chosen = !strcmp(ki_group[i].id,
-						     "essential");
+	for (int i = 0; i < ki_ngroup; i++)
+		ki_group[i].chosen = 0;
+	if (!cfg.apps[0] || !strcmp(cfg.apps, "none")) {
 		ki_apps_collect();
 		return;
 	}
-	for (int i = 0; i < ki_ngroup; i++)
-		ki_group[i].chosen = 0;
-	if (!strcmp(cfg.apps, "none"))
-		return;
 	{
 		char want[1024];
 		char *tok, *save;
-		int matched = 0, asked = 0;
 
 		kb_strlcpy(want, cfg.apps, sizeof(want));
 		for (tok = strtok_r(want, " ", &save); tok;
-		     tok = strtok_r(NULL, " ", &save)) {
-			asked++;
+		     tok = strtok_r(NULL, " ", &save))
 			for (int i = 0; i < ki_ngroup; i++)
 				if (!strcmp(ki_group[i].id, tok)) {
 					ki_group[i].chosen = 1;
-					matched++;
 					break;
 				}
-		}
-		if (asked && !matched)
-			for (int i = 0; i < ki_ngroup; i++)
-				ki_group[i].chosen =
-					!strcmp(ki_group[i].id, "essential");
 	}
 	ki_apps_collect();
 }
@@ -2153,6 +2144,12 @@ static int member_ports(const char *dir, const char *name)
 }
 
 int ki_binhost_named;
+int ki_binhost_medium;
+
+int ki_packs_reachable(void)
+{
+	return ki_binhost_named && (ki_sys.network || ki_binhost_medium);
+}
 
 /* One `key = value` line's value in a file, into out; 0 when absent. */
 static int conf_line(const char *path, const char *key, char *out, size_t cap)
@@ -2198,19 +2195,52 @@ static int release_ok(const char *v)
 }
 
 /*
+ * WHETHER THE BOOT MEDIUM'S BINHOST IS RELEASE `v`'s, by the rule update.c's
+ * medium_binhost() applies: the `version` line among the first lines of
+ * /mnt/iso/sources/binhost/kdos-update.idx (under $KDOS_UPDATE_SYSROOT, which
+ * `kdos update` reads too) is `v`. A medium of another release is not taken
+ * by `kdos update`, so it is not counted here either.
+ */
+static int medium_binhost(const char *v)
+{
+	const char *r = getenv("KDOS_UPDATE_SYSROOT");
+	char p[PATH_MAX], line[128];
+	int hit = 0;
+	FILE *f;
+
+	snprintf(p, sizeof(p), "%s/mnt/iso/sources/binhost/kdos-update.idx",
+		 r && *r && strcmp(r, "/") ? r : "");
+	f = fopen(p, "r");
+	if (!f)
+		return 0;
+	for (int i = 0; i < 4 && fgets(line, sizeof(line), f); i++) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strncmp(line, "version ", 8)) {
+			hit = !strcmp(line + 8, v);
+			break;
+		}
+	}
+	fclose(f);
+	return hit;
+}
+
+/*
  * WHETHER A BINHOST IS NAMED, in `kdos update`'s order: `binhost =` in
  * /etc/kdos/update.conf, then $KDOS_UPDATE_BINHOST, then a `version` line in
  * the TREE stamp beside the groups file, which only a published release's
  * tree carries. With none, the Packs step downloads nothing and the chosen
- * groups go to groups-pending, so the step's weight is its short one.
+ * groups go to groups-pending, so the step's weight is its short one. A
+ * release named by the stamp is fetched from the boot medium when the
+ * medium carries its binhost, and *medium says so.
  */
-static int binhost_named(const char *dir)
+static int binhost_named(const char *dir, int *medium)
 {
 	char v[256];
 	const char *e = getenv("KDOS_UPDATE_BINHOST");
 	char *tree;
 	int named;
 
+	*medium = 0;
 	if (conf_line("/etc/kdos/update.conf", "binhost", v, sizeof(v)))
 		return 1;
 	if (e && *e)
@@ -2218,6 +2248,7 @@ static int binhost_named(const char *dir)
 	tree = kb_path_join(dir, "TREE");
 	named = conf_line(tree, "version", v, sizeof(v)) && release_ok(v);
 	free(tree);
+	*medium = named && medium_binhost(v);
 	return named;
 }
 
@@ -2237,7 +2268,7 @@ void probe_groups(void)
 	else
 		kb_strlcpy(dir, ".", sizeof(dir));
 
-	ki_binhost_named = binhost_named(dir);
+	ki_binhost_named = binhost_named(dir, &ki_binhost_medium);
 	ki_nnative = 0;
 	for (char *l = data; l && *l;) {
 		char *nl = strchr(l, '\n');
@@ -2308,13 +2339,15 @@ void ki_groups_collect(void)
 
 /*
  * THE LANGUAGE A CHOICE POINTS AT, one table: an XKB layout, a console keymap
- * or a time zone that is Chinese, Japanese or Korean names that language's
- * group of /ports/groups, which carries the input method and the fonts the
- * base image leaves out. Without it the person who typed in Japanese at the
- * keyboard page logs in to a desktop with no way to type it. The installer
- * asks for no locale (the first login's language is plasma-setup's or the
- * live session's), so the keyboard and the zone are what it has. The
- * keyboard is checked first, so its reason is the one a group reports.
+ * or a time zone that is Chinese, Japanese, Korean or Indian names that
+ * language's group of /ports/groups, which carries the input methods and the
+ * fonts the base image leaves out. Without it the person who typed in
+ * Japanese at the keyboard page logs in to a desktop with no way to type it.
+ * The base carries m17n's Indic input methods; lang-in adds the Indic tables
+ * and Sinhala. The installer asks for no locale (the first login's language
+ * is plasma-setup's or the live session's), so the keyboard and the zone are
+ * what it has. The keyboard is checked first, so its reason is the one a
+ * group reports.
  */
 enum { LANG_XKB, LANG_KEYMAP, LANG_ZONE };
 
@@ -2328,6 +2361,7 @@ static const struct {
 	{ LANG_XKB,    "tw",             "lang-zh", "Chinese"  },
 	{ LANG_XKB,    "jp",             "lang-ja", "Japanese" },
 	{ LANG_XKB,    "kr",             "lang-ko", "Korean"   },
+	{ LANG_XKB,    "in",             "lang-in", "Indian"   },
 	{ LANG_KEYMAP, "jp106",          "lang-ja", "Japanese" },
 	{ LANG_ZONE,   "Asia/Shanghai",  "lang-zh", "Chinese"  },
 	{ LANG_ZONE,   "Asia/Urumqi",    "lang-zh", "Chinese"  },
@@ -2337,6 +2371,7 @@ static const struct {
 	{ LANG_ZONE,   "Asia/Tokyo",     "lang-ja", "Japanese" },
 	{ LANG_ZONE,   "Asia/Seoul",     "lang-ko", "Korean"   },
 	{ LANG_ZONE,   "Asia/Pyongyang", "lang-ko", "Korean"   },
+	{ LANG_ZONE,   "Asia/Kolkata",   "lang-in", "Indian"   },
 };
 
 /* Whether `word` is one of the comma-separated layouts of `list`: an XKB

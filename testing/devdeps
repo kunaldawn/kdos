@@ -1,0 +1,92 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   testing/devdeps — what the development image adds to the KDOS SDK
+# ---------------------------------
+#
+#   <port>...        ports, any number to a line
+#   phase <dir>      every port script/phases/<dir>'s list names
+#   src <area>       every recipe under src/<area>
+#
+# The syntax of ports/base and ports/sdk. testing/devdeps-image.sh installs
+# these and their closure over `depends =` (script/lib/imageset.py --seeds
+# testing/devdeps --closure), each as the package of this tree's recipe from
+# a binhost, over the SDK image testing/Dockerfile.devdeps starts from. A
+# port named here that does not exist fails preflight, and so does a
+# `depends =` of a src/desktop or src/art port that the closure leaves out:
+# testing/plasmatest.sh builds those ports in the image and finds what they
+# link nowhere else. The KDOS ports themselves are not named: plasmatest
+# builds them from the checkout, and an installed copy would answer for the
+# one under test.
+#
+# A line starting with '#' and a blank line are skipped.
+
+# THE C HALF: what testing/selftest.sh probes for — pkg-config's basu,
+# libpng, sqlite3, wayland-client and wayland-protocols, and the commands
+# cpio, dbus-daemon, dbus-run-session, gdbus, node, duk, busctl, xz, zstd.
+basu libpng sqlite wayland wayland-protocols
+dbus glib cpio tar xz zstd duktape elogind nodejs
+fontconfig ttf-dejavu
+
+# THE QT HALF: what a KDOS Qt port's CMakeLists finds — Qt 6 with its
+# private headers, the Frameworks a KCM, plasmoid, KWin plugin or the
+# installer links, and Plasma's own libraries — and what plasmatest.sh runs:
+# ctest, qmllint, kpackagetool6, clang-format, and node for the desk layout
+# scripts.
+qt6-qtbase qt6-qtdeclarative qt6-qtwayland qt6-qttools qt6-qtsvg qt6-qtshadertools
+extra-cmake-modules gettext clang
+karchive kauth kcmutils kcodecs kcolorscheme kconfig kconfigwidgets
+kcoreaddons kcrash kdbusaddons kdeclarative kded kdoctools kglobalaccel
+kguiaddons ki18n kiconthemes kidletime kio kirigami kitemmodels
+kjobwidgets knewstuff knotifications knotifyconfig kpackage krunner
+kservice kstatusnotifieritem ksvg kwidgetsaddons kwindowsystem kxmlgui
+solid bluez-qt networkmanager-qt modemmanager-qt kirigami-addons
+libplasma kwin kdecoration kwayland plasma-workspace plasma-activities
+libksysguard layer-shell-qt kpipewire kscreenlocker
+plasma-wayland-protocols polkit-qt6 qcoro appstream purpose fwupd
+
+# The applications whose QML modules KDOS's QML imports, which qmllint
+# resolves only against an installed module, and whose files KDOS's builds
+# read: plasma-welcome (the Welcome pages, against its patched Utils),
+# plasma-desktop (the Breeze greeter the SDDM theme is made from, and its
+# licence texts), sddm, breeze, and discover, whose exact release
+# kdos-discover's plugin IID names.
+plasma-welcome plasma-desktop sddm breeze breeze-icons discover
+
+# What the KDOS ports name in `depends =` beyond the above, which a port's
+# build finds or its QML imports: the build tools the SDK carries (named, as
+# ports/buildonly's are followed only from a seed), System Settings and the
+# system monitor whose modules the KCMs and the sensor plugin extend, the
+# applications and themes the look and the sounds install over, and the
+# libraries of the art demos.
+cmake ninja pkgconf
+systemsettings plasma-systemmonitor ksystemstats debian-dep11
+konsole qt5ct krohnkite terminus-ttf ocean-sound-theme vorbis-tools
+aalib libmikmod
+
+# The headers other packages' development files point at, which
+# ports/buildonly keeps out of every closure: xorgproto, which libX11's,
+# cairo's and pango's .pc files require and Qt finds X11 through;
+# vulkan-headers, which Qt's Gui config looks for; and opencl-headers, which
+# ocl-icd's .pc requires. testing/Dockerfile.devdeps fails an image where a
+# .pc file requires a package none provides.
+xorgproto vulkan-headers opencl-headers
+
+# The generators of KDOS's packages: cjpeg for the look-and-feel previews,
+# Pillow for the SDDM theme's preview, rsvg-convert for kdos-addons' winter
+# pictures on the login screen, fontTools and the faces of the terminal chain
+# for testing/monofont.py.
+libjpeg-turbo python3-pillow librsvg fonttools
+ttf-jetbrains-mono noto-fonts terminus-font
+
+# THE HEADLESS HALF: testing/atspi/headless.sh's compositor (weston's
+# headless backend and desktop shell), the accessibility bus and its Python
+# client, selenium-webdriver-at-spi's flask, lxml and numpy, and the D-Bus
+# and GObject bindings testing/fixtures/kdos-command/fakesession.py drives.
+# shadow's useradd and su make the unprivileged account the dumps run as.
+weston at-spi2-core python3-pyatspi python3-gobject python3-dbus
+python3-flask python3-lxml numpy shadow

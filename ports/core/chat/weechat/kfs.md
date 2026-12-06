@@ -29,7 +29,7 @@ secured data and the hashing behind the SCRAM mechanisms of IRC SASL come from
   `-DENABLE_GUILE=ON` — The Python, Perl, Lua, Ruby and Scheme plugins, against
   [python3](#port-python3), [perl](#port-perl), [lua](#port-lua), [ruby](#port-ruby) and
   [guile](#port-guile).
-- `-DENABLE_TCL=ON`, `-DTCL_LIBRARY=/usr/lib/libtcl9.0.so`, `-DTCL_INCLUDE_PATH=/usr/include` —
+- `-DENABLE_TCL=ON`, `-DTCL_LIBRARY=/usr/lib/libtcl9.1.so`, `-DTCL_INCLUDE_PATH=/usr/include` —
   The Tcl plugin, with the library and the header directory of [tcl](#port-tcl) named instead of
   left to CMake's `FindTCL` to search for.
 - `-DENABLE_PHP=OFF` — No PHP plugin. It is on by default upstream, and PHP is not in the tree.

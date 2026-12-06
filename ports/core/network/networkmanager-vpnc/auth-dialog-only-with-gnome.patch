@@ -1,0 +1,25 @@
+Subject: Build the GTK auth dialog only --with-gnome
+
+The auth dialog includes GTK, libnma and libsecret headers, which configure
+looks for only --with-gnome, so a --without-gnome (service-only) build stops
+compiling auth-dialog/main.c. Build it under the WITH_GNOME conditional that
+already holds the GTK property editor.
+
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -229,6 +229,7 @@
+ 
+ ###############################################################################
+ 
++if WITH_GNOME
+ libexec_PROGRAMS += auth-dialog/nm-vpnc-auth-dialog
+ 
+ auth_dialog_nm_vpnc_auth_dialog_CPPFLAGS = \
+@@ -245,6 +246,7 @@
+ 	$(LIBNM_LIBS) \
+ 	$(LIBNMA_LIBS) \
+ 	$(LIBSECRET_LIBS)
++endif
+ 
+ ###############################################################################
+ 

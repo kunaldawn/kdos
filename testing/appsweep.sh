@@ -244,9 +244,9 @@ for id in $ids; do
         # failures would move the number in the direction that flatters us
         # while making it mean nothing — and recording them as passes would be
         # worse. `kdos doctor`'s three-state rule, on a different subject.
+        # Xwayland is built with GLX, so a GLX error is the box's or the
+        # driver's and falls through to `fail` with its own line.
         case "$log" in
-            *GLX*|*"GetGLXVersion"*|*"Could not find a decent"*)
-                record "$id" skip "no GLX: Xwayland is built -Dglx=false" - - "$ms" 0 ;;
             *"libGL error"*|*"failed to load driver"*|*"Failed to initialize EGL"*|\
             *"OpenGL 3"*|*"GL context"*|*"does not seem to support OpenGL"*|*"requires OpenGL"*|\
             *"Could not initialize display"*)

@@ -8,7 +8,7 @@
  * NetworkManager 1.58, ModemManager 1.24, udisks2 2.11, fwupd 2.1, bolt
  * 0.9.11, gvfs 1.62, elogind 255.24, accountsservice 26.27, Plasma 6.8, KDE
  * Gear 26.08, KF6 6.31, GParted 1.8, libvirt 12.7, iio-sensor-proxy 3.9,
- * pcsc-lite 2.5.2, Resources 1.10.2 and TLP 1.10.2's tlp-pd.
+ * pcsc-lite 2.5.2, Resources 1.10.2, TLP 1.10.2's tlp-pd and GameMode 1.8.2.
  *
  * KDOS's OWN ACTIONS ARE NOT HERE. testing/selftest.sh reads them from the
  * .policy files under src/ (timedate1, hostname1, locale1, sysupdate1 and the
@@ -201,6 +201,12 @@ d["org.freedesktop.UPower.PowerProfiles.set-loglevel"] = ["auth_admin", "auth_ad
 d["org.freedesktop.UPower.PowerProfiles.switch-profile"] = ["no", "no", "yes"];
 d["org.freedesktop.UPower.PowerProfiles.sync-profile"] = ["auth_admin", "auth_admin", "auth_admin"];
 d["org.freedesktop.UPower.enable-charging-limit"] = ["no", "no", "yes"];
+
+/* GameMode's pkexec helpers */
+d["com.feralinteractive.GameMode.governor-helper"] = ["no", "no", "no"];
+d["com.feralinteractive.GameMode.gpu-helper"] = ["no", "no", "no"];
+d["com.feralinteractive.GameMode.cpu-helper"] = ["no", "no", "no"];
+d["com.feralinteractive.GameMode.procsys-helper"] = ["no", "no", "no"];
 
 /* iio-sensor-proxy */
 d["net.hadess.SensorProxy.claim-sensor"] = ["no", "no", "yes"];

@@ -15,7 +15,7 @@ meson setup build \
 	-Dbuildtype=release \
 	-Dwerror=false \
 	-Dpipelines=ipu3,simple,uvcvideo \
-	-Dipas=ipu3,simple \
+	-Dipas=ipu3,softisp \
 	-Dudev=enabled \
 	-Dgstreamer=enabled \
 	-Dcam=enabled \

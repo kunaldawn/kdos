@@ -66,6 +66,9 @@ lists the image's initramfs and writes the archive of this kernel's modules it a
 
 ## Notes
 
+- **[perf](#port-perf) is built from this tarball.** Its recipe carries this one's version and
+  hash, and both carry `group = linux`, so `ports/update` offers the kernel and its profiler only
+  as one bump.
 - **The panic-screen logo is a file the kernel tarball does not have.** `kdos.config` sets
   `CONFIG_LOGO` and points `CONFIG_LOGO_LINUX_MONO_FILE` at
   `drivers/video/logo/kdos-logo-mono.pbm`, and the logo's makefile names that path as an input of

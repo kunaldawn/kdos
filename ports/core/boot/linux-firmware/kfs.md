@@ -9,13 +9,15 @@ draws with the pixman software renderer and no application gets hardware EGL; `x
 on the Intel graphics that submit work through the GuC, run nothing on the GPU without the GuC
 firmware.
 
-This port is a meta: it installs nothing itself and depends on the eight vendor ports that split
+This port is a meta: it installs nothing itself and depends on the eleven ports that split
 upstream's tree between them, so `kpkg install linux-firmware` or
-`sudo kdos update install linux-firmware` is the whole tree. Each vendor port builds the same
-tarball and keeps its share; [firmware-map](#port-firmware-map) builds it once more and records
+`sudo kdos update install linux-firmware` is the whole tree. Eight are split by vendor, and three
+take a laptop's Wi-Fi, Bluetooth and speaker amplifiers out of their vendor's port, so that the
+medium can carry them without the rest of that vendor. Each port builds the same tarball and keeps
+its share; [firmware-map](#port-firmware-map) builds it once more and records
 which port ships each file, for [`kdos firmware sync`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-firmware).
-The installation medium carries the four vendors most machines need, and every other one is a
-prebuilt package from the release's binary host (see
+The installation medium carries the seven ports most machines and most laptops need, and every
+other one is a prebuilt package from the release's binary host (see
 [The base image](../../../../docs/kdos/03-architecture/packaging.md#the-base-image)).
 
 | Port | Takes | Files and links | Bytes | On the medium |
@@ -24,14 +26,18 @@ prebuilt package from the release's binary host (see
 | [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 1,047 | 49,740,843 | yes |
 | [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files | 135 | 40,039,808 | yes |
 | [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 169 | 10,742,646 | yes |
+| [firmware-atheros](#port-firmware-atheros) | `ath10k/`, `ath11k/`, `ath12k/`, `qca/` | 353 | 70,408,619 | yes |
+| [firmware-brcm](#port-firmware-brcm) | `brcm/`, `cypress/` | 142 | 12,332,752 | yes |
+| [firmware-amplifier](#port-firmware-amplifier) | `cirrus/`, `cs42l43.bin`, `ti/audio/` and the TI amplifier links at the top | 2,929 | 6,136,520 | yes |
 | [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 507 | 114,317,252 | no |
-| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/`, `ar3k/`, `qca/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 468 | 86,103,920 | no |
-| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 163 | 14,900,487 | no |
-| [firmware-misc](#port-firmware-misc) | everything else: Cirrus and TI sound amplifiers, Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 3,882 | 124,307,763 | no |
+| [firmware-qualcomm](#port-firmware-qualcomm) | the other `ath*/`, `ar3k/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 115 | 15,695,301 | no |
+| [firmware-broadcom](#port-firmware-broadcom) | `bnx2/`, `bnx2x/`, `tigon/` | 21 | 2,567,735 | no |
+| [firmware-misc](#port-firmware-misc) | everything else: Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 953 | 118,171,243 | no |
 
 The bytes are the files each package installs, measured from a build of upstream's 20261124
-release; each package also carries the licence texts, about 0.97 MB. The medium's four come to
-279,738,610 bytes and the four left off it to 339,629,422. AMD's CPU microcode is in
+release; each package also carries the licence texts, 1,040,417 bytes. The medium's seven come to
+368,616,501 bytes and the four left off it to 250,751,531; the three laptop ports add
+91,999,142 bytes to the medium, licence texts included. AMD's CPU microcode is in
 firmware-amd, under `amd-ucode/`, and `090_initramfs.sh` concatenates it into the early microcode
 archive (see [Microcode](../../../../docs/kdos/03-architecture/boot-and-init.md#microcode)); the
 medium therefore always carries firmware-amd.
@@ -42,13 +48,13 @@ upstream publishes them rather than compiled here; see
 
 ## Notes
 
-Every vendor port and firmware-map carries `linux-firmware-$version.tar.xz` under this port's
+Every port of the split and firmware-map carries `linux-firmware-$version.tar.xz` under this port's
 file name and checksum, its `version` equals this port's, and all of them carry
 `group = linux-firmware`, so the version checker offers the set only as one bump (see
 [A second build of the same source](../../../../docs/kdos/05-developer/writing-ports.md#a-second-build-of-the-same-source)).
 They share one `build.sh`, byte for byte, and `testing/preflight.sh` fails a port whose copy
-differs from firmware-map's, a vendor the rule names that is not a port, and a vendor port this
-meta's `depends` leaves out. That one script:
+differs from firmware-map's, a vendor the rule names that is not a port, and a port of the split
+this meta's `depends` leaves out. That one script:
 
 1. Installs every file and link upstream's `WHENCE` lists into a staging tree with upstream's own
    `copy-firmware.sh --zstd`, so each `File:` entry lands as `<name>.zst` and each `RawFile:`
@@ -68,8 +74,10 @@ meta's `depends` leaves out. That one script:
    the kernel's driver never asks for: it asks for its supported version, `v4.1`, and falls back
    only to the one before it, `v4.0`.
 3. Fails if any symlink in the staging tree is left without a target.
-4. Gives every file and link to one vendor with `fw_vendor`, a `case` over its path relative to
-   `/lib/firmware`, first match winning, anything unmatched going to firmware-misc. A link is
+4. Gives every file and link to one port with `fw_vendor`, a `case` over its path relative to
+   `/lib/firmware`, first match winning, anything unmatched going to firmware-misc. The laptop
+   ports' patterns come before their vendor's, which would otherwise match the same paths:
+   `ath10k/`, `ath11k/` and `ath12k/` before firmware-qualcomm's `ath[0-9]*/`. A link is
    given to the vendor of the file it resolves to, never by its own path, so the top-level
    `iwlwifi-*` links travel with `intel/iwlwifi/` and the TI amplifier links at the top with
    `ti/audio/`, and no package holds a link to another package's file; the vendor port's build
@@ -92,6 +100,14 @@ the set is rebuilt together, as a version bump does. Each vendor port names `lin
 them instead of being refused, and the meta's own upgrade then installs no files. The meta cannot
 be in the vendor ports' `depends`, which `replaces` otherwise asks for, because it depends on
 them; it owns no path, so installing it again never contends with them.
+
+Each laptop port also names the port its files were split from in `replaces`: firmware-atheros
+names firmware-qualcomm, firmware-brcm names firmware-broadcom and firmware-amplifier names
+firmware-misc. On a root whose older vendor package still owns those paths, the laptop port takes
+them whichever of the two is installed first; the vendor port's own upgrade, which no longer
+ships them, then neither contends for them nor deletes them. The vendor port is not in the laptop
+port's `depends`, because that would put the whole vendor on the medium. Nothing reinstalls an
+older vendor package that still holds the paths, which is the one install the takeover refuses.
 
 The packages install into `/lib/firmware`. `/lib` is a link to `/usr/lib` in the KDOS root, so
 the files land in `/usr/lib/firmware`, the directory the image phase reads microcode from.

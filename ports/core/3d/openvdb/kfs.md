@@ -54,5 +54,7 @@ package carries the core library, the `vdb_print` tool, the NanoVDB headers and 
 
 ## Notes
 
-The version follows the one Blender pins. Cycles compiles against the NanoVDB headers, whose API
-moves between minor releases, so a bump of either port checks the other.
+The version follows the one Blender pins, and `series = 13.0` holds it there. Cycles compiles
+against the NanoVDB headers, whose API moves between minor releases, and OpenVDB 14.0 removes
+`io::File::setCopyMaxBytes`, which Blender calls, so a bump of either port checks the other and
+moves the `series` with it.

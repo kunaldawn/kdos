@@ -2,6 +2,8 @@ Subject: drop the undefined application/x-kalm type from the desktop entry
 
 No shared MIME database file defines the type, so the claim matches no file.
 
+To offer upstream: utilities/kalm.
+
 --- a/org.kde.kalm.desktop
 +++ b/org.kde.kalm.desktop
 @@ -67,7 +67,6 @@

@@ -1,9 +1,8 @@
 ## About
 LMDB, the Lightning Memory-Mapped Database, is an embedded key-value store from the OpenLDAP
 project: a copy-on-write B+tree in one memory-mapped file, with ACID transactions, many readers
-alongside one writer, and reads that copy nothing. [nheko](#port-nheko) keeps its Matrix state in
-it, and [baloo](#port-baloo), KDE's file indexer, its index; [lmdbxx](#port-lmdbxx) is the C++
-wrapper nheko uses. The port installs `liblmdb.so`, `lmdb.h`, the `mdb_stat`, `mdb_copy`,
+alongside one writer, and reads that copy nothing. [baloo](#port-baloo), KDE's file indexer,
+keeps its index in it. The port installs `liblmdb.so`, `lmdb.h`, the `mdb_stat`, `mdb_copy`,
 `mdb_dump` and `mdb_load` tools with their manual pages, and a pkg-config file.
 
 ## Flags
@@ -28,4 +27,4 @@ tag, so `build.sh` works from that directory. Upstream ships no pkg-config file;
 
 The port follows the 0.9 line, which upstream still releases beside 1.0 (`series = 0.9`). LMDB 1.0
 changed the file format, and neither version opens the other's files, so a move to 1.0 makes
-every existing baloo index and nheko store unreadable.
+every existing baloo index unreadable.

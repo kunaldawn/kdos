@@ -19,6 +19,7 @@ sha256      = 318400a33757b9e8977e180ed781b9b3504a2ee062dcb1e89cdb66b6d486719e  
 sha256      = 84cc77897cdcee21a1eba8631900bdcfc9053702d7462efffd4876eae64342cc  chromium-vendor-158.0.8127.88.tar.xz
 description = Chromium web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.chromium.org/Home
+watch       = https://api.github.com/repos/chromium-linux-tarballs/chromium-tarballs/releases/latest
 license     = BSD-3-Clause
 depends     = clang lld compiler-rt rust crubit bindgen nodejs python3 gn ninja gperf bison flex perl go esbuild typescript-go pkgconf gtk3 glib at-spi2-core dbus nss nspr cups krb5 alsa-lib libpulse pipewire libva libdrm mesa wayland libxkbcommon libX11 libxcb xcb-proto libXcomposite libXdamage libXext libXfixes libXrandr libXtst libXi libXrender libxshmfence libffi fontconfig freetype2 harfbuzz brotli dav1d double-conversion flac libjpeg-turbo libusb libwebp openh264 opus zlib zstd pciutils eudev libcap curl minizip
 vendoring   = rust

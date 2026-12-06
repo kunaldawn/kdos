@@ -14,7 +14,11 @@ five things:
   | `kdos-ports` | host software |
   | `kdos-ports-source` | each binhost port not installed, offered built on this computer |
 
-  It also opens a `.ktar` or `.kpack` handed to Discover from a file manager. Every
+  Discover shows each resource's origin as how it installs, one label of five: Prebuilt, Built
+  from source, Box app, Box app · Proprietary or Pack, which `kdos app` and `kdos update install
+  --dry-run` print in the same words; its categories add a page per label and one per group of
+  the catalogue and `/ports/groups` together. It also opens a `.ktar` or `.kpack` handed to
+  Discover from a file manager. Every
   answer comes from the tool that owns it: `kdos-appbox catalogue` says what is installed,
   `kdos-box list` what each box is made of, [kdos-packd](#port-kdos-packd)'s socket what the pack
   store and the medium hold, `kpkg list` which ports are installed, `kdos-box profile` what a box
@@ -22,7 +26,10 @@ five things:
   list of argument vectors and kdos-packd requests, run one transaction at a time, with no shell.
   A catalogue row whose pack is already in the store or on the medium becomes a box over that
   pack, offline; only a row with no pack anywhere is built by the store lane, which reaches the
-  Debian archive and says so before it starts.
+  Debian archive and says so before it starts. When it starts it asks
+  [kdos-sysupdated](#port-kdos-sysupdated)'s `ListJobs` for a system update a Discover before
+  it left running, and shows that job as a "System update" transaction, installing the slot when
+  the acquire ends well.
 - **`KdosNotifier.so`**, in `discover-notifier/`, the plugin that puts the A/B system update in
   Discover's tray. It reads kdos-sysupdated's io.kdos.Slots1 State for the offered version, the
   update job in progress and a slot armed with a newer version and waiting for a restart, with
@@ -65,7 +72,7 @@ together is in [Discover](../../../docs/kdos/04-programs/discover.md).
 ## Notes
 - **It is locked to one discover release.** libdiscover is private: Discover installs no header
   and promises no ABI, and both plugin interfaces carry discover's full version in their IID
-  (`org.kde.discover.6.8.2.AbstractResourcesBackendFactory`). Discover's loaders skip a plugin
+  (`org.kde.discover.6.8.4.AbstractResourcesBackendFactory`). Discover's loaders skip a plugin
   whose IID differs with nothing but a debug line, so a stale build simply vanishes from Discover.
   The discover recipe copies libdiscover's headers to `/usr/include/discover`, and
   `CMakeLists.txt` refuses to configure against any discover but `KDOS_DISCOVER_VERSION`. A

@@ -4,6 +4,8 @@ KGraphViewer takes its app_id from KAboutData, which derives
 org.kde.kgraphviewer, the desktop file name; upstream's class names no
 window KGraphViewer opens.
 
+To offer upstream: graphics/kgraphviewer.
+
 --- a/src/org.kde.kgraphviewer.desktop
 +++ b/src/org.kde.kgraphviewer.desktop
 @@ -51,7 +51,7 @@

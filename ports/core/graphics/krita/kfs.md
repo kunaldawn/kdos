@@ -68,8 +68,8 @@ configure instead (see
 
 ## Patches
 
-- `uic-assistants-class-name.patch` — Removes the leading space from the class name `" QWidget"` of `showDockerOptionsPanel` in `plugins/assistants/Assistants/AssistantsToolOptions.ui`. The tree's `uic` checks every widget class name and stops with `Invalid class name` on one that does not open with a letter or an underscore.
-- `sip-abi.patch` — Makes `cmake/modules/SIPMacros.cmake` give the Qt 6 Python bindings the sip ABI version `13` in place of `13.0`, so sip uses the newest minor version of ABI 13, as PyQt6 itself does. PyQt6 declares a minimum ABI above 13.0, and sip refuses to generate the `krita` module against a pinned 13.0.
+- `uic-assistants-class-name.patch` — Removes the leading space from the class name `" QWidget"` of `showDockerOptionsPanel` in `plugins/assistants/Assistants/AssistantsToolOptions.ui`. The tree's `uic` checks every widget class name and stops with `Invalid class name` on one that does not open with a letter or an underscore. To offer upstream: graphics/krita.
+- `sip-abi.patch` — Makes `cmake/modules/SIPMacros.cmake` give the Qt 6 Python bindings the sip ABI version `13` in place of `13.0`, so sip uses the newest minor version of ABI 13, as PyQt6 itself does. PyQt6 declares a minimum ABI above 13.0, and sip refuses to generate the `krita` module against a pinned 13.0. To offer upstream: graphics/krita.
 
 ## Notes
 

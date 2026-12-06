@@ -93,7 +93,7 @@ per build, default 5), `KDOS_MARCH_LEVEL` (the level to measure against) and `KD
 `KDOS_ISO_SOURCES=1` makes the image's last step copy the tree onto the medium beside the system
 image, and write a stamp `kdos rebuild` prints before it starts:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=214-237 pin=0b3f5e742938 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=227-250 pin=0b3f5e742938 -->
 
 ## Usage
 

@@ -28,5 +28,11 @@ mtdev
 libwacom
 libinput
 
+# The m17n input methods and the library that runs them: Indic, Southeast
+# Asian and some sixty other languages' keyboards, which fcitx5-m17n offers
+# to fcitx5.
+m17n-db
+m17n-lib
+
 # The 3D mouse daemon every libspnav client connects to over /run/spnav.sock.
 spacenavd

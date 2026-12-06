@@ -81,13 +81,12 @@ cat /proc/partitions
 # `apps` takes catalogue GROUP ids. A chosen group is written to the target's
 # /var/lib/kdos/apps-pending and built at the first login, not during the
 # install. `none` is the default because this run exercises the install, not
-# the application lane, and an empty line would read back as `essential`. An
-# application id matches no group, and a line on which nothing matches falls
-# back to `essential`. `groups` takes native group ids (ports/groups),
-# installed prebuilt into the target during the install from the binhost the
-# live system's update.conf names, or recorded in groups-pending when that
-# fails. reboot = 0 because the rig decides when the machine goes down, not
-# the installer.
+# the application lane; an empty line reads back as `none` too. An application
+# id, or any id no group has, is dropped. `groups` takes native group ids
+# (ports/groups), installed prebuilt into the target during the install from
+# the binhost the live system's update.conf names, or recorded in
+# groups-pending when that fails. reboot = 0 because the rig decides when the
+# machine goes down, not the installer.
 say "the answer file"
 cat > "$ANSWERS" <<EOF
 # written by testing/install-to-disk.sh

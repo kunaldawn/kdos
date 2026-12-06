@@ -416,11 +416,15 @@ name being the one in brackets (see [`service`](kdos-command.md#ksvc-and-service
 **Applications.** One list: the native groups first, each marked `native` with its number of
 ports, then the catalogue's boxed groups. Under it, `boxed` is the boxed selection and its
 estimated size, `how` the route the boxed groups take, `native` how many native groups are
-ticked and what happens to them: "downloaded during the install" when a binary host is named
-and there is a network, "recorded; installed after the first boot once there is a network" when
-a binary host is named and there is none, and otherwise "recorded for later (no binary host)";
-the paragraph above the list then says which ("No network was found" or "This system names no
-binary host") with the command that installs them on a line of its own above the list:
+ticked and what happens to them: "installed from this medium during the install" when the
+binary host is the boot medium's own (the
+[full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)), "downloaded during the
+install" when a binary host is named and there is a network, "recorded; installed after the first
+boot once there is a network" when a binary host is named and there is none, and otherwise
+"recorded for later (no package server)"; in the last two cases the paragraph above the list says
+which ("No network was found" or "This system names no package server") with the command that
+installs them on a line of its own above the list. Every text the person reads calls the binary
+host a *package server* and a prebuilt package one *ready to run*. The command is
 `sudo kdos update install --pending` when the account is an administrator or the install is OEM,
 and `su -c 'kdos update install --pending'` when Administrator is unticked. The page reads the network again each time it opens
 (see [Native groups](#native-groups)), and `language`, when the keyboard or the time zone points at
@@ -836,7 +840,7 @@ number (`format_esp`, `luks`, `lvm`, `root_locked`, `alien_apps`, `reboot`), whe
 | `theme` | An accent name | `bone` | One of the eight `libkcolor` schemes. The answers check refuses any other name; the terminal wizard given one draws itself in `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` | The panel layout the first login lays out. The answers check refuses any other name |
 | `alien_apps` | `1` or `0` | `1` | Copy the boxed-application container library |
-| `apps` | Space-separated group ids, or `none` | `essential` | The catalogue's boxed groups. Empty or absent means `essential`. See [The applications step](#the-applications-step) |
+| `apps` | Space-separated group ids, or `none` | `none` | The catalogue's boxed groups. Empty or absent means `none`, and an id no group has is dropped. See [The applications step](#the-applications-step) |
 | `groups` | Space-separated native group ids, or `none` | `none` | The groups of `/ports/groups`, installed during the install. Empty means `none`, and an id no group has is ignored. See [Native groups](#native-groups) |
 | `reboot` | `1` or `0` | `1` | Reboot when an unattended terminal install ends |
 | `services` | Space-separated service names | `networkmanager bluetooth alsa cups` | A listed service is on when its name appears anywhere in the value; every other listed service is disabled |
@@ -917,6 +921,14 @@ One choice sets the console and the session:
   keeps the installer's.
 - Without one, `xkb.conf` is left as the image ships it, with an empty layout, which
   `kdos-settingsd` reads as the layout nearest the console keymap, and no `kxkbrc` is written.
+- The time zone's country sets the formats: `/etc/xdg/plasma-localerc` gets `[Formats]` with
+  `LANG=en_<CC>.UTF-8`, the country `zone.tab` gives the zone, or failing a row there the first
+  code of its `zone1970.tab` row (`ki_zone_country`). startplasma exports the group's keys into
+  every session, so Europe/Berlin gives a 24-hour clock, day-first dates, metric units, A4 paper
+  and the euro, in English; the Region & Language page of System Settings shows it and a person's
+  choice there outranks it. Qt formats by its own locale data, and a country for which it has no
+  English locale gets the United States' formats, as with no file. A zone with no country (UTC)
+  removes the file. Changing the zone later does not rewrite it.
 
 ### An OEM install
 
@@ -966,8 +978,7 @@ Three kinds of mistake fall back rather than fail, because each is read before t
 return, and refusing there would leave nothing installed over a spelling mistake:
 
 - an unknown filesystem becomes `ext4`;
-- an `apps` line that matches no group becomes `essential`, and a `groups` id that names no group
-  is dropped;
+- an `apps` or `groups` id that names no group is dropped;
 - an unknown `plan` becomes `wipe`, and an unknown `swap` becomes `none`. Check these two with
   `--dump plan` before running unattended.
 
@@ -1075,7 +1086,9 @@ graphical installer reads all four, with `--config -` for the answers so far.
   (`groups` in the text form, a `"groups"` array of ids in the JSON, beside `"binhost"`, true when
   `kdos update` has a binhost to fetch them from and false when they would only be recorded, and
   `"network"`, true when the machine has a default route, IPv4 or IPv6, on an interface that is
-  up with a carrier; with a binhost and no network the groups are recorded too, and the Packs
+  up with a carrier, and `"medium"`, true when that binhost is the boot medium's
+  `/mnt/iso/sources/binhost`, whose `kdos-update.idx` names the release the TREE stamp names;
+  with a binhost, no network and no such medium the groups are recorded too, and the Packs
   step's line says so). The probe's text form prints the same as its `network` line. It probes the firmware and the disks
   as the wizard does, so it names the partitions the install will use: the erase plan's ESP, BIOS
   boot partition and root by their device names, and on the reuse plan the disk's own BIOS boot
@@ -1309,20 +1322,26 @@ The installer reads the catalogue from the first of these that exists:
 With no catalogue the page lists the native groups alone, and with no groups of either kind it says
 that nothing can be chosen; the Packs step is skipped when nothing of either kind is chosen.
 
-**It lists groups, not applications.** Seven named bundles is something to read during an
-install; the shipped catalogue's 69 applications is not. The catalogue
+**It lists groups, not applications.** Six named bundles is something to read during an
+install; the shipped catalogue's 97 applications is not. The catalogue
 (`src/system/kdos-appbox/catalogue`, described in [The
-catalogue](../03-architecture/packs-and-boxes.md#the-catalogue)) defines these groups:
+catalogue](../03-architecture/packs-and-boxes.md#the-catalogue)) defines these groups, each the
+boxed half of a group `/ports/groups` also names, under the same title
+([Groups](../02-user-guide/applications.md#groups)):
 
 | Group | Description |
 |---|---|
-| `essential` | What a new machine starts with; ticked by default |
-| `office` | Documents, spreadsheets and reading |
-| `creative` | Images, audio and video |
-| `dev` | Programming and electronics |
-| `science` | Computation, modelling and data |
-| `make` | Three dimensions: model it, slice it, cut it |
-| `games` | Games and emulators |
+| `office` | Office and documents |
+| `graphics` | Graphics, photos and 3D |
+| `multimedia` | Audio and video: players, recording and editing |
+| `development` | Programming, debugging and electronics |
+| `science` | Science, maps and engineering |
+| `gaming` | Game tools, stores and launchers |
+
+**None is ticked.** Each boxed application is built on the installed machine after the first
+login, hundreds of megabytes from the network each, and the base system already carries a viewer
+for every common document, so a preselected group would queue that download for everyone who
+clicks through the page.
 
 Each row shows the number of applications and a size estimate; Space, Enter or a click toggles it.
 The estimate counts each member once and no runtime at all, since shared runtime layers are stored
@@ -1333,9 +1352,10 @@ The base system and the runtimes are not choices, and the page says so in one li
 offering them as rows. Each application pulls in the runtime it needs, so leaving a runtime out
 could only produce applications that cannot start.
 
-In an answer file, `apps` names group ids, or `none` for no boxed applications at all. An application id such as `app.scribus` matches no group and is ignored, and if nothing
-on the line matches, the selection is `essential`. With no `apps` key, or an empty one, the
-selection is `essential`. The page's selection logic runs before planning
+In an answer file, `apps` names group ids, or `none` for no boxed applications at all. An
+application id such as `app.scribus` matches no group and is dropped, as is any other id no group
+has; the ids that do match are ticked. With no `apps` key, or an empty one, nothing is ticked. The
+page's selection logic runs before planning
 on every path that plans without walking the wizard (`--dump plan` and `--unattended`), because the selection is
 what the plan is about.
 
@@ -1350,15 +1370,17 @@ The native groups are read from `/ports/groups` on the live system, the file
 another, for a test): a `group <id> <title>` line, then its member ports. Each row shows the title
 and the number of ports; none is ticked by default, because each one downloads, except the
 language group the answers point at. In an answer file `groups` names their ids, or `none`; it is
-a key of its own beside `apps` because ids such as `office`, `games` and `science` are both a
+a key of its own beside `apps` because ids such as `office` and `science` are both a
 native group and a boxed one. `--save` writes it.
 
 **The language group starts ticked.** The base image carries no Chinese, Japanese or Korean input
-method or fonts; the groups `lang-zh`, `lang-ja` and `lang-ko` do. One table in
+method or fonts; the groups `lang-zh`, `lang-ja` and `lang-ko` do. It carries m17n's Indic input
+methods, and `lang-in` adds the Indic tables and Sinhala. One table in
 `kinstall-core/probe.c` maps a choice to its group: the XKB layout `cn` or `tw`, or the time zones
 `Asia/Shanghai`, `Asia/Urumqi`, `Asia/Hong_Kong`, `Asia/Macau` and `Asia/Taipei`, to `lang-zh`;
 the layout `jp`, the console keymap `jp106` or `Asia/Tokyo` to `lang-ja`; the layout `kr`,
-`Asia/Seoul` or `Asia/Pyongyang` to `lang-ko`. Each layout of a list such as `us,jp` counts. The
+`Asia/Seoul` or `Asia/Pyongyang` to `lang-ko`; the layout `in` or `Asia/Kolkata` to `lang-in`
+("Ticked for the Indian keyboard"). Each layout of a list such as `us,jp` counts. The
 installer asks for no locale, so the keyboard and the time zone are what it has; the keyboard is
 checked first, so its reason is the one shown. The group is ticked only when the answers have no
 `groups` line (an answer file that names `groups`, even `groups = none`, gets what it names, and
@@ -1388,13 +1410,13 @@ later; the file's header comment names the same command. Each of these warnings,
 names the root command in the form the new account can run (`ki_root_cmd`): `sudo <command>` for
 an administrator, and `su -c '<command>'` (root's password) for an account with Administrator
 unticked, which is outside `wheel` and which `sudo` refuses. A failed fetch's warning reads "the
-release's binary host index could not be fetched (/var/log/kinstall.log says why); the chosen
+list of the release's packages could not be fetched (/var/log/kinstall.log says why); the chosen
 groups are recorded and install later with `sudo kdos update install --pending`", and the log holds the fetch's own reason. When the fetch found no network ("the network could not be
-reached"), the warning begins "no network was found, so the release's binary host index could
+reached"), the warning begins "no network was found, so the list of the release's packages could
 not be fetched" instead, and names no log. A medium that names no binary
 host at all, whose `/ports/TREE` names no release and whose `/etc/kdos/update.conf` has no
 `binhost =` line, is no failed fetch: `kdos update fetch` says "no binhost is named", and the
-warning then begins "this image names no binary host" instead.
+warning then begins "this image names no package server" instead.
 
 ### The firmware step
 
@@ -1408,11 +1430,11 @@ chosen, so it runs only after the index arrived. Every line the command prints g
 install log, which is how the log says what went in, followed by `installed the firmware this
 machine's devices name`. When the index cannot be had, when the command fails, or when the medium's
 `kdos` has no `firmware` command, the step ends with a warning saying to run `sudo kdos firmware
-sync` after the first boot, listed on the Install and Done pages (for the index: "the release's
-binary host index could not be fetched (/var/log/kinstall.log says why), so no firmware beyond the
+sync` after the first boot, listed on the Install and Done pages (for the index: "the list of the
+release's packages could not be fetched (/var/log/kinstall.log says why), so no firmware beyond the
 medium's was installed; run `sudo kdos firmware sync` after the first boot", with no network the
-same beginning "no network was found, so the release's binary host index could not be fetched",
-or, on a medium that names no binary host, the same beginning "this image names no binary host"; for an account
+same beginning "no network was found, so the list of the release's packages could not be fetched",
+or, on a medium that names no binary host, the same beginning "this image names no package server"; for an account
 outside `wheel` the command reads `su -c 'kdos firmware sync'` (root's password)); it never fails the install,
 because the machine boots on the medium's firmware.
 
@@ -1421,9 +1443,11 @@ because the machine boots on the medium's firmware.
 The installer builds no boxed application. The ticked boxed group ids are written to
 `/var/lib/kdos/apps-pending` on the installed system; the first session offers them ([Applications chosen during
 installation](../03-architecture/session.md#applications-chosen-during-installation)), and
-[`kdos app install --pending`](kdos-command.md#kdos-app) builds them. The Applications page, the
-Summary and `--dump plan` all say so before anything is written, so nobody discovers at first boot
-that nothing was installed; `--dump apps` and `--dump plan` report the route as `pending`, or
+[`kdos app install --pending`](kdos-command.md#kdos-app) builds them. The Accounts step hands the
+file to the account it creates, so that command, run as the person, can clear it once every
+application has built; an OEM install creates no account and the file stays root's. The
+Applications page, the Summary and `--dump plan` all say so before anything is written, so nobody
+discovers at first boot that nothing was installed; `--dump apps` and `--dump plan` report the route as `pending`, or
 `none` when nothing is ticked.
 
 **`kdos-appbox` has no target root**, which is why the install does not run it. Run from the Packs
@@ -1645,10 +1669,13 @@ The installed system depends on these, and each exists because of the installer:
   resolves the machine's own name from that file before asking DNS, and the shipped line names
   `kdos`.
 - The time zone writes `/etc/profile.d/20-timezone.sh`, links `/etc/localtime`, and writes the
-  Wi-Fi country from `zone.tab` to `/etc/modprobe.d/kdos-regdom.conf` as
-  `options cfg80211 ieee80211_regdom=<CC>`, the files `kdos-settingsd` keeps when the zone is
-  changed later (see [kdos-settingsd](daemons.md#kdos-settingsd)). A zone the image does not carry
-  is logged and leaves the machine on UTC; a zone with no country (UTC) writes no regulatory file.
+  Wi-Fi country from `zone.tab` (or `zone1970.tab`'s first code) to
+  `/etc/modprobe.d/kdos-regdom.conf` as `options cfg80211 ieee80211_regdom=<CC>`, the files
+  `kdos-settingsd` keeps when the zone is changed later (see
+  [kdos-settingsd](daemons.md#kdos-settingsd)). The same country sets the session's formats in
+  `/etc/xdg/plasma-localerc` (see [The keyboard](#the-keyboard)). A zone the image does not carry
+  is logged and leaves the machine on UTC; a zone with no country (UTC) writes no regulatory file
+  and no formats.
 
 ## The event stream
 
@@ -1684,10 +1711,11 @@ about four seconds in all (Packs 2 s, Firmware, Configure, Accounts and Finish 0
 0.2 s, Bootloader 0.8 s), **Copy system** its install size at 90 MiB/s, the box store included
 when it is copied, and **Slot B** the system less the box store, which its copy never enters, at
 190 MiB/s; the live tree's 4.8 GiB took 50 to 56 seconds and slot B 21 to 28. When a binhost is named
-(`binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, or a release named in `/ports/TREE`, the
-order `kdos update` looks in) and the machine has a network, **Packs** adds 1 s for each port of
-the chosen native groups, an allowance no install has measured. With no binhost or no network the
-groups go to `groups-pending`, nothing downloads, and Packs keeps its 2 s. A reader takes a missing
+(`binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's `/sources/binhost` of
+the release named in `/ports/TREE`, or that release, the order `kdos update` looks in) and it can
+be reached, over a network or on the medium itself, **Packs** adds 1 s for each port of
+the chosen native groups, an allowance no install has measured. With no binhost, or no network
+and no binhost on the medium, the groups go to `groups-pending`, nothing downloads, and Packs keeps its 2 s. A reader takes a missing
 weight as 1.
 
 Status 0 is a finished install, 1 a failed one, and 2 answers refused by the answers check before
@@ -1856,12 +1884,16 @@ bar with three tiled windows.
 preselection and then with them, and shows two lists and one choice:
 
 - Under **KDOS applications**, the native groups as checkboxes, each naming how many ports it
-  installs (a meta-port member counted as the ports it depends on). They are downloaded during the
-  install, or only recorded when the medium names no binary host or the plan's `network` is false.
-  In that case the line above them says why. With a binary host named but no network it says no
+  installs (a meta-port member counted as the ports it depends on). They are installed from the
+  medium when the plan's `medium` is true, with a line above them that says no network is needed;
+  otherwise they are downloaded during the install, or only recorded when the medium names no
+  binary host or the plan's `network` is false. In that case the line above them says why. With a binary host named but no network it says no
   network was found and that the groups are installed after the first boot once there is a
-  network; with no binary host named it says the system names none and that the groups are
-  installed once a binary host answers. Either way it gives the command on a line of its own, so
+  network, and a **Connect to a Network…** button under it opens System Settings' network page
+  (`kcmshell6 kcm_networkmanagement`, through QProcess); the plan is asked for again when that
+  window closes, so a network joined there turns the groups back into a download. With no binary
+  host named it says the system names no package server and that the groups are installed once one
+  answers. Either way it gives the command on a line of its own, so
   the label's wrapping never splits it: `sudo kdos update install --pending` when the Account page's
   Administrator is ticked or the install is OEM, `su -c 'kdos update install --pending'`
   otherwise. On a medium that names no binary host, each row's accessible name gives the same
@@ -1883,10 +1915,11 @@ refuses answers the backend would refuse (the answers check, then the target che
 - The swap row gives the plan's `swap_mb` and the kind made (`Backend::swapText`): "a volume in the
   group" when the plan's `lvm.swap_mb` is set (the A/B layout), otherwise "a partition" or "a file
   in the root" by its `swap`.
-- The native groups appear as **KDOS applications**: "downloaded during the install" when the
-  plan's `binhost` is true and its `network` is not false; "recorded; installed after the first
+- The native groups appear as **KDOS applications**: "installed from this medium during the
+  install" when the plan's `binhost` and `medium` are true; "downloaded during the install" when
+  its `binhost` is true and its `network` is not false; "recorded; installed after the first
   boot once there is a network" when a binhost is named and the network is false; otherwise
-  "recorded; this installs it once a binary host answers:" with the command on a line of its own,
+  "recorded; this installs it once a package server answers:" with the command on a line of its own,
   in the form the plan's `wheel` and `oem` say the first account can run.
 - When the plan's `root_free_bytes` is under its `root_low_bytes`, a warning reads "The system will
   have <size> free after the install: too little for application groups or boxed apps".

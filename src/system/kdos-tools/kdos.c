@@ -137,6 +137,7 @@ static void help_body(FILE *o)
 		{ "kdos why <path|port>", "what provides this, and why it is that way" },
 		{ "kdos explain [topic]", "the reasons behind the system's design, browsable" },
 		{ "kdos sandbox <p> -- <cmd>", "run a native app under Landlock" },
+		{ "kdos search <words>", "ports, groups and boxed apps, offline" },
 		{ "kdos app search <t>", "the applications here and on the medium" },
 		{ "kdos app install <id>", "build one application here — also remove" },
 		{ "kdos-box list", "environments: create, enter, freeze, export" },
@@ -145,6 +146,7 @@ static void help_body(FILE *o)
 		{ "kdos theme style <f>", "a style file: accent and CRT tuning, shareable" },
 		{ "kdos theme --audit", "is every generated colour still the palette's?" },
 		{ "kdos phosphor on|off", "Phosphor mode: the CRT pass, motion, retro accent" },
+		{ "kdos season on|off", "the holiday look: winter wallpaper, sounds, snow" },
 		{ "kdos desk kdos|dock|tiling", "lay the panels out again — `undo` puts them back" },
 		{ "kdos tiling on|off", "auto-tiling (Krohnkite) — also toggle, --only <d>" },
 		{ "kdos status", "packages, boxes, exported apps, the session" },
@@ -157,6 +159,7 @@ static void help_body(FILE *o)
 		{ "kdos update install <port>", "one port and what it lacks: prebuilt, or --source" },
 		{ "kdos update notes", "the release notes of the version running" },
 		{ "kdos firmware sync", "the firmware this machine's hardware asks for" },
+		{ "kdos report", "one redacted file for a bug report — sudo adds more" },
 		{ "kdos image unpack", "a signed slot image into a root — also make, verify" },
 		{ "kdos backup run", "one restic snapshot from ~/.config/kdos/backup.conf" },
 		{ "kdos privacy", "who has the microphone, the camera, the screen" },
@@ -2582,6 +2585,8 @@ static int kdos_dispatch(const char *cmd, int argc, char **argv)
 		return kdt_theme_main(rest, restv);
 	if (!strcmp(cmd, "phosphor"))
 		return kdt_phosphor_main(rest, restv);
+	if (!strcmp(cmd, "season"))
+		return kdt_season_main(rest, restv);
 	if (!strcmp(cmd, "desk"))
 		return kdt_desk_main(rest, restv);
 	if (!strcmp(cmd, "tiling"))
@@ -2666,5 +2671,9 @@ static int kdos_dispatch(const char *cmd, int argc, char **argv)
 		return share_main(argc - 1, argv + 1);
 	if (!strcmp(cmd, "remind"))
 		return remind_main(argc - 1, argv + 1);
+	if (!strcmp(cmd, "report"))
+		return report_main(argc - 1, argv + 1);
+	if (!strcmp(cmd, "search"))
+		return kdt_search_main(rest, restv);
 	return KDOS_UNKNOWN_VERB;
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = bluedevil
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 52c3bdbe75f986b796fabf326c4414a07d0fecb5fb066844c5673c0b91fbb36b  bluedevil-6.8.3.tar.xz
+sha256      = f8c62e6cb25c35b6b0fafb9bd555347742d9966b570ffd7cfe2c15f57280b967  bluedevil-6.8.4.tar.xz
 description = Plasma Bluetooth — the tray applet, the settings page, pairing wizard, file sending and OBEX browsing
 homepage    = https://invent.kde.org/plasma/bluedevil
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-3.0-or-later AND BSD-2-Clause AND CC0-1.0

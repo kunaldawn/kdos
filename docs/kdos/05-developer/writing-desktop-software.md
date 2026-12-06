@@ -361,7 +361,9 @@ directories finds; the same entry is the item's row in the menu's Library catego
 ## Testing a piece
 
 KDOS's Qt code is tested where Qt, KDE Frameworks and Plasma's development files are installed,
-which is the development image (`testing/devdeps-image.sh`), not a bare host:
+which is the development image (`testing/devdeps-image.sh`), not a bare host. The image is the
+KDOS SDK with the tree's own builds of those installed over it, from `build/binhost`, so a piece
+is tested against the releases and patches it ships with:
 
 ```sh
 testing/devdeps-image.sh plasmatest                  # every piece, in the development image

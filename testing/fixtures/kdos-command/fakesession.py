@@ -12,6 +12,8 @@
 #   FAKE_NO_KWIN     set: org.kde.KWin is not claimed at all
 #   FAKE_PANELS      a file whose contents answer `kdos desk`'s panels
 #                    description, read at each call (default: empty)
+#   FAKE_SEASON      a file whose contents answer `kdos season on`'s
+#                    wallpaper script, read at each call (default: empty)
 #
 # Night Light's `enabled` is [NightColor] Active in $XDG_CONFIG_HOME/kwinrc,
 # read at every Get as KWin's watcher would have; Toggle Night Color flips
@@ -152,6 +154,12 @@ class Shell(dbus.service.Object):
         panels = os.environ.get('FAKE_PANELS', '')
         if js.startswith('let lost') and panels and os.path.exists(panels):
             with open(panels) as f:
+                return f.read()
+        # `kdos season on` is answered with the desktops it moved, one
+        # `<id>=<Image>` a line, from $FAKE_SEASON.
+        season = os.environ.get('FAKE_SEASON', '')
+        if js.startswith("const season = 'on'") and season and os.path.exists(season):
+            with open(season) as f:
                 return f.read()
         return ''
 

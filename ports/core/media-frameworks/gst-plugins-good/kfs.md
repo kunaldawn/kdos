@@ -5,15 +5,15 @@ The GStreamer "good" plugin set: well-maintained plugins under the LGPL, on top 
 AVI, FLV), RTP and RTSP, the Video4Linux camera source, the PulseAudio sink and source, the HTTP
 source, the HLS, DASH and Smooth Streaming demuxers, and the decoders and encoders for FLAC, MP3,
 WavPack, Speex, VP8 and VP9, PNG and JPEG. Browsers built on WebKitGTK, Rhythmbox, Strawberry,
-Kamoso, Nheko and Dino play and record through it.
+Kamoso and Dino play and record through it.
 
 ## Flags
 
 - `-Dximagesrc=disabled` — No `ximagesrc`, the X11 screen-capture source.
 - `-Dgtk3=enabled` — Build `gtksink` and `gtkglsink`, which draw video into a GTK 3 widget.
 - `-Dqt6=enabled`, `-Dqt5=disabled` — Build `qml6glsink` and the `GstGLQt6VideoItem` type of the
-  `org.freedesktop.gstreamer.Qt6GLVideoItem` QML module, which [kamoso](#port-kamoso) and
-  [nheko](#port-nheko) draw camera and call video into; without it their windows show no picture.
+  `org.freedesktop.gstreamer.Qt6GLVideoItem` QML module, which [kamoso](#port-kamoso) draws its
+  camera picture into; without it its window shows no picture.
   No Qt 5 plugin.
 - `-Dqt-method=qmake` — Find Qt through `qmake6`, so the tools are found where it reports them:
   `qsb` from [qt6-qtshadertools](#port-qt6-qtshadertools) in `QT_HOST_BINS`, `/usr/lib/qt6/bin`,

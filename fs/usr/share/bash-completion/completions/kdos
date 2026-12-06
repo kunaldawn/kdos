@@ -2,6 +2,32 @@
 
 _kdos_accents="phosphor amber ice bone norton borland perfect paper"
 _kdos_kpkg_db=/var/lib/kpkg/db
+_kdos_ports=/ports
+
+# The installed packages: one file per package in kpkg's database, whose
+# dot-named directories are not packages and which the glob skips.
+_kdos_installed() {
+    local d
+    for d in "$_kdos_kpkg_db"/*; do
+        [ -f "$d" ] && printf '%s\n' "${d##*/}"
+    done
+}
+
+# What `kdos update install` takes: a port of the tree the image stages at
+# /ports (<shelf>/<name>/ under core/, <name>/ under each src/ area), or the
+# id of a group in /ports/groups.
+_kdos_update_installable() {
+    local f w id _
+    for f in "$_kdos_ports"/core/*/*/kpkgbuild "$_kdos_ports"/src/*/*/kpkgbuild; do
+        [ -f "$f" ] || continue
+        f=${f%/kpkgbuild}
+        printf '%s\n' "${f##*/}"
+    done
+    [ -f "$_kdos_ports/groups" ] &&
+        while read -r w id _; do
+            [ "$w" = group ] && printf '%s\n' "$id"
+        done < "$_kdos_ports/groups"
+}
 
 _kdos() {
     local cur prev
@@ -9,7 +35,7 @@ _kdos() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "help theme phosphor desk tiling status doctor version app share remind notify toggle settings menu panel places trash thumb verify hey appid privacy checklist backup speech timezone hostname locale keymap in-vm update image firmware cve why explain persist restarts sandbox march rebuild clone oracle" -- "$cur"))
+        COMPREPLY=($(compgen -W "help theme phosphor season desk tiling status doctor version app share remind notify toggle settings menu panel places trash thumb verify hey appid privacy checklist backup speech timezone hostname locale keymap in-vm update image firmware cve why explain persist restarts sandbox march rebuild clone oracle report search" -- "$cur"))
         return
     fi
 
@@ -29,6 +55,13 @@ _kdos() {
                 on) COMPREPLY=($(compgen -W "--preset --terminus --no-terminus" -- "$cur")) ;;
                 status) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "--preset --terminus --no-terminus" -- "$cur")) ;;
+            esac ;;
+        season)
+            case "$prev" in
+                season) COMPREPLY=($(compgen -W "on off status" -- "$cur")) ;;
+                status) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
+                on|--snow|--splash) COMPREPLY=($(compgen -W "--snow --splash" -- "$cur")) ;;
+                *) COMPREPLY=() ;;
             esac ;;
         desk)
             case "$prev" in
@@ -56,6 +89,7 @@ _kdos() {
                 *) COMPREPLY=() ;;
             esac ;;
         privacy)  COMPREPLY=($(compgen -W "--json --watch mute unmute stop" -- "$cur")) ;;
+        in-vm)    [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "--name" -- "$cur")) ;;
         checklist)
             case "$prev" in
                 checklist) COMPREPLY=($(compgen -W "--json dismiss restore" -- "$cur")) ;;
@@ -84,15 +118,55 @@ _kdos() {
         remind)   COMPREPLY=($(compgen -W "in at tomorrow ls clear --ask" -- "$cur")) ;;
         notify)   COMPREPLY=($(compgen -W "--time --battery --dnd" -- "$cur")) ;;
         update)
+            if [ "$COMP_CWORD" -eq 2 ]; then
+                COMPREPLY=($(compgen -W "check fetch apply install remove removable prune groups notes theme" -- "$cur"))
+                return
+            fi
+            # bash splits --build-deps=source at the `=`: right after it the
+            # current word is `=` itself, then the value with `=` before it.
+            if [ "$cur" = "=" ] && [ "$prev" = --build-deps ]; then
+                COMPREPLY=($(compgen -W "prebuilt source" -- ""))
+                return
+            fi
+            if [ "$prev" = "=" ] && [ "${COMP_WORDS[COMP_CWORD-2]}" = --build-deps ]; then
+                COMPREPLY=($(compgen -W "prebuilt source" -- "$cur"))
+                return
+            fi
             case "$prev" in
-                update) COMPREPLY=($(compgen -W "check fetch apply install groups notes theme" -- "$cur")) ;;
+                --out) COMPREPLY=($(compgen -f -- "$cur")); return ;;
+                --from|--root) COMPREPLY=($(compgen -d -- "$cur")); return ;;
+                --progress) COMPREPLY=(); return ;;
+            esac
+            # One line per verb, its options in one word list:
+            # testing/clicheck.py compares each with the options update.c
+            # parses for that verb.
+            case "${COMP_WORDS[2]}" in
+                check) COMPREPLY=($(compgen -W "--json --fetch --out" -- "$cur")) ;;
+                fetch) COMPREPLY=($(compgen -W "--from --binhost-only" -- "$cur")) ;;
+                apply) COMPREPLY=($(compgen -W "--image --binhost --source --acquire --arm --mount --dry-run --root --in-place --progress" -- "$cur")) ;;
+                install)
+                    case "$cur" in
+                        -*) compopt -o nospace 2>/dev/null
+                            COMPREPLY=($(compgen -W "--prebuilt --source --build-deps= --root --dry-run --pending --dev --deps" -- "$cur"))
+                            [ "${#COMPREPLY[@]}" -eq 1 ] && [ "${COMPREPLY[0]}" != --build-deps= ] &&
+                                COMPREPLY=("${COMPREPLY[0]} ") ;;
+                        *) COMPREPLY=($(compgen -W "$(_kdos_update_installable)" -- "$cur")) ;;
+                    esac ;;
+                remove)
+                    case "$cur" in
+                        -*) COMPREPLY=($(compgen -W "--dry-run" -- "$cur")) ;;
+                        *) COMPREPLY=($(compgen -W "$(_kdos_installed)" -- "$cur")) ;;
+                    esac ;;
+                prune) COMPREPLY=($(compgen -W "--dry-run" -- "$cur")) ;;
+                removable|groups|notes) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
                 *) COMPREPLY=() ;;
             esac ;;
         app)
             case "$prev" in
-                app) COMPREPLY=($(compgen -W "list search info groups install launch remove export import tui" -- "$cur")) ;;
+                app) COMPREPLY=($(compgen -W "list search info groups install launch remove update export import tui" -- "$cur")) ;;
                 list) COMPREPLY=($(compgen -W "--all" -- "$cur")) ;;
                 install) COMPREPLY=($(compgen -W "--dry-run --pending" -- "$cur")) ;;
+                update) COMPREPLY=($(compgen -W "--all --dry-run" -- "$cur")) ;;
                 tui) COMPREPLY=($(compgen -W "add rm ls" -- "$cur")) ;;
                 export|import) COMPREPLY=($(compgen -f -- "$cur")) ;;
                 *) COMPREPLY=() ;;
@@ -109,6 +183,13 @@ _kdos() {
                 *) COMPREPLY=($(compgen -W "--dry-run --json --all --root" -- "$cur")) ;;
             esac ;;
         verify)   COMPREPLY=($(compgen -W "--notify" -- "$cur") $(compgen -f -- "$cur")) ;;
+        report)
+            case "$prev" in
+                --out) COMPREPLY=($(compgen -f -- "$cur")) ;;
+                --root) COMPREPLY=($(compgen -d -- "$cur")) ;;
+                *) COMPREPLY=($(compgen -W "--out --root" -- "$cur")) ;;
+            esac ;;
+        search)   COMPREPLY=($(compgen -W "--ports --groups --apps" -- "$cur")) ;;
         why)
             # An absolute path, or an installed port: the package database
             # holds one file per installed package. `kdos why` takes only a
@@ -120,11 +201,7 @@ _kdos() {
                 COMPREPLY=($(compgen -f -- "$cur"))
                 return
             fi
-            local ports="" d
-            for d in "$_kdos_kpkg_db"/*; do
-                [ -f "$d" ] && ports="$ports ${d##*/}"
-            done
-            COMPREPLY=($(compgen -W "$ports" -- "$cur")) ;;
+            COMPREPLY=($(compgen -W "$(_kdos_installed)" -- "$cur")) ;;
         *)        COMPREPLY=() ;;
     esac
 }

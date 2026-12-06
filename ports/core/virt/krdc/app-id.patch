@@ -3,6 +3,8 @@ Subject: name the Wayland app_id org.kde.krdc in StartupWMClass
 KAboutData gives the window the app_id org.kde.krdc, the entry's own desktop
 file name; the class upstream writes, krdc, matches no window KRDC opens.
 
+To offer upstream: network/krdc.
+
 --- a/org.kde.krdc.desktop.cmake
 +++ b/org.kde.krdc.desktop.cmake
 @@ -176,7 +176,7 @@

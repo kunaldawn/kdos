@@ -53,7 +53,7 @@ out, and then removed from the package. See also
 - **The TLS module, SPAKE, PKINIT and the keyring are named, not probed.** Left to `configure`,
   each is dropped without an error when its probe misses.
 - **The configure script is in `src`.** Everything above it in the tarball is documentation, so
-  `build.sh` changes directory before it configures.
+  `build.sh` changes directory after the patch, which is written against the top.
 - **What is removed after the install.** The server programs (`krb5kdc`, `kadmind`,
   `kadmin.local`, `kdb5_util`, `kprop`, `kpropd`, `kproplog`) and their manual pages; the
   tutorial servers and their clients (`sserver`/`sclient`, `gss-server`/`gss-client`,

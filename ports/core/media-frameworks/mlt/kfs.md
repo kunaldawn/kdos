@@ -31,9 +31,10 @@ command line. Almost everything it can do lives in modules, loadable libraries u
 - `-DMOD_GLAXNIMATE_QT6=ON` — the producer that plays Glaxnimate and Lottie vector animations.
   It compiles the copy of Glaxnimate's own source that ships under
   `src/modules/glaxnimate/glaxnimate`, against Qt 6. Off by upstream's default.
-- `-DMOD_OPENCV=ON` — the `opencv.tracker` filter, which follows an object across frames. It needs
-  OpenCV's `tracking` module, which [opencv](#port-opencv) builds from its contrib sources. Off by
-  upstream's default.
+- `-DMOD_OPENCV=OFF` — no `opencv.tracker` filter, so Kdenlive has no Motion Tracker effect and
+  Shotcut no object tracking. The filter needs OpenCV's `tracking` module, and
+  [opencv](#port-opencv), with the numerical libraries it brings, would make Kdenlive too large
+  for the installation medium, which carries it. Upstream's default, named.
 - `-DMOD_SPATIALAUDIO=ON` — the ambisonic audio filters, through
   [libspatialaudio](#port-libspatialaudio). Off by upstream's default.
 - `-DMOD_JACKRACK=ON` — with `-DUSE_LV2=ON` and `-DUSE_VST2=ON`: the `jackrack` directory, where

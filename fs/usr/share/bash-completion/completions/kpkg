@@ -72,7 +72,7 @@ _kdos_kpkg() {
             esac ;;
         check)
             case "$cur" in
-                -*) COMPREPLY=($(compgen -W "--root --all --brief --log" -- "$cur")) ;;
+                -*) COMPREPLY=($(compgen -W "--root --all --brief --log --jobs" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "$(_kdos_kpkg_installed)" -- "$cur")) ;;
             esac ;;
         facets)

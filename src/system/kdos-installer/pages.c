@@ -1855,7 +1855,7 @@ static void system_draw(KRect b)
 	y += ktui_para(b.x + 4, y, b.w - 4,
 		  "The live session's Podman store: the container images "
 		  "this session has pulled or built, often none — the medium "
-		  "ships no prebuilt images. Leaving it out does not stop "
+		  "ships no ready-made images. Leaving it out does not stop "
 		  "applications being installed later.", KT_MID);
 	y++;
 
@@ -1892,18 +1892,18 @@ static Page page_system = {
 /* ════════════════════════════════════════════════════════════════════════
  * 8 · APPLICATIONS
  *
- * A page listing the application GROUPS this medium knows how to build, with
- * `essential` already ticked. Nothing is baked onto the medium — what ships is
- * a catalogue, and an application is built by podman on the installed machine.
+ * A page listing the application GROUPS this medium knows how to build, none
+ * of them ticked. Nothing is baked onto the medium — what ships is a
+ * catalogue, and an application is built by podman on the installed machine.
  *
  * NOTHING IS WRITTEN HERE. Every tick sets a flag in `ki_group[]`, exactly as
  * every other page fills `cfg` and only `cfg`; the work happens in the install
  * step, after the summary, which is this program's first design decision.
  *
- * THE UNIT IS A GROUP, not an application. Seven named bundles is a thing to
- * read during an install; a row per application is not. An answer file names
- * groups too: ki_apps_enter() matches group ids only, and a line naming none
- * falls back to `essential`.
+ * THE UNIT IS A GROUP, not an application. A handful of named bundles is a
+ * thing to read during an install; a row per application is not. An answer
+ * file names groups too: ki_apps_enter() matches group ids only, and drops a
+ * name no group has.
  *
  * AND THE PAGE SAYS HOW THEY WILL ARRIVE: recorded, and offered by the first
  * login. Nothing is built during the install (kinstall-core.h says why). A
@@ -1991,26 +1991,33 @@ static void apps_draw(KRect b)
 		return;
 	}
 
-	/* With no binary host named, or no network, nothing is downloaded
-	 * during the install, so the paragraph says the groups are only
-	 * recorded, and why, and names the command that installs them. The
-	 * command stands on a line of its own: the paragraph wraps at a
-	 * space, and a wrap inside it splits the command a reader types. */
-	if (ki_binhost_named && ki_sys.network) {
-		y += ktui_para(b.x, y, b.w,
-			  "A native group is downloaded prebuilt into the new "
-			  "system during the install, when the network "
-			  "answers. A boxed group is built by podman from the "
-			  "catalogue after the first login. Space toggles a "
-			  "group.", KT_MID);
+	/* With no binary host named, or one the network cannot reach,
+	 * nothing is downloaded during the install, so the paragraph says the
+	 * groups are only recorded, and why, and names the command that
+	 * installs them. The command stands on a line of its own: the
+	 * paragraph wraps at a space, and a wrap inside it splits the command
+	 * a reader types. A medium carrying its release's binhost (the full
+	 * offline ISO) needs no network. */
+	if (ki_packs_reachable()) {
+		y += ktui_para(b.x, y, b.w, ki_binhost_medium
+			  ? "A native group is installed ready to run into the "
+			    "new system during the install, from this medium, "
+			    "with no network. A boxed group is built by podman "
+			    "from the catalogue after the first login. Space "
+			    "toggles a group."
+			  : "A native group is downloaded ready to run into the new "
+			    "system during the install, when the network "
+			    "answers. A boxed group is built by podman from the "
+			    "catalogue after the first login. Space toggles a "
+			    "group.", KT_MID);
 	} else {
 		y += ktui_para(b.x, y, b.w, ki_binhost_named
 			  ? "No network was found, so a native group is only "
 			    "recorded; this installs it after the first boot "
 			    "once there is a network:"
-			  : "This system names no binary host, so a native group "
-			    "is only recorded; this installs it once a binary "
-			    "host answers:", KT_MID);
+			  : "This system names no package server, so a native "
+			    "group is only recorded; this installs it once one "
+			    "answers:", KT_MID);
 		ktui_draw_text(b.x + 2, y++, b.w - 2,
 			       cfg.user_wheel || cfg.oem
 			       ? "sudo kdos update install --pending"
@@ -2046,14 +2053,16 @@ static void apps_draw(KRect b)
 		 kb_human_size(ki_apps_bytes()),
 		 nchosen, nchosen == 1 ? "" : "s");
 	int nn = ki_groups_chosen();
-	/* With no binary host named, or no network, the install records
-	 * the groups and the Packs step's warning says so; this line says
+	/* With no binary host named, or one it cannot reach, the install
+	 * records the groups and the Packs step's warning says so; this line says
 	 * it first. The command that installs them is on its own line
 	 * above. */
-	if (nn && ki_binhost_named && ki_sys.network)
+	if (nn && ki_packs_reachable())
 		snprintf(native, sizeof(native),
-			 "%d group%s, downloaded during the install",
-			 nn, nn == 1 ? "" : "s");
+			 "%d group%s, %s during the install",
+			 nn, nn == 1 ? "" : "s",
+			 ki_binhost_medium ? "installed from this medium"
+					   : "downloaded");
 	else if (nn && ki_binhost_named)
 		snprintf(native, sizeof(native),
 			 "%d group%s, recorded; installed after the first "
@@ -2061,7 +2070,7 @@ static void apps_draw(KRect b)
 			 nn, nn == 1 ? "" : "s");
 	else if (nn)
 		snprintf(native, sizeof(native),
-			 "%d group%s, recorded for later (no binary host)",
+			 "%d group%s, recorded for later (no package server)",
 			 nn, nn == 1 ? "" : "s");
 	else
 		kb_strlcpy(native, "none", sizeof(native));

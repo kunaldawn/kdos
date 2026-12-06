@@ -1,11 +1,12 @@
 # VPN
 
 This page is for anyone who needs to connect a KDOS machine to a [VPN]{.idx} (virtual private
-network). It covers the three kinds KDOS can join: [OpenVPN]{.idx} and [WireGuard]{.idx}, which
-NetworkManager manages and the network applet in the system tray lists, and the corporate VPNs
-[`openconnect`]{.idx} speaks (AnyConnect, GlobalProtect, Fortinet, Pulse and others), which run
-from a terminal. It gives the files each one reads, how to bring a tunnel up and down, and where
-its name servers go.
+network). It covers the kinds KDOS can join, each of which NetworkManager manages and the network
+applet in the system tray lists: [OpenVPN]{.idx}, [WireGuard]{.idx}, the corporate VPNs
+[`openconnect`]{.idx} speaks (AnyConnect, GlobalProtect, Fortinet, Pulse, F5 and Array), and
+Cisco IPsec through [`vpnc`]{.idx}. `wg-quick`, `openconnect` and `vpnc` also run from a terminal.
+It gives the files each one reads, how to bring a tunnel up and down, and where its name servers
+go.
 
 ## Installation
 
@@ -17,14 +18,17 @@ Every port here is part of the base system, so the live medium and every install
 | [networkmanager-openvpn](#port-networkmanager-openvpn) | NetworkManager's OpenVPN plugin: `nmcli connection import type openvpn`, and the service that runs `openvpn` for a profile |
 | [wireguard-tools](#port-wireguard-tools) | `wg` and [`wg-quick`]{.idx} |
 | [openconnect](#port-openconnect) | `openconnect`, the client for AnyConnect, GlobalProtect, Fortinet, Pulse, F5 and Array |
-| [vpnc-script](#port-vpnc-script) | The script `openconnect` runs to give a tunnel its routes and name servers |
+| [networkmanager-openconnect](#port-networkmanager-openconnect) | NetworkManager's OpenConnect plugin: the service that runs `openconnect` for a profile |
+| [vpnc](#port-vpnc) | `vpnc`, the client for Cisco IPsec (EasyVPN) concentrators, and `pcf2vpnc` |
+| [networkmanager-vpnc](#port-networkmanager-vpnc) | NetworkManager's vpnc plugin: the service that runs `vpnc` for a profile |
+| [vpnc-script](#port-vpnc-script) | The script `openconnect` and `vpnc` run to give a tunnel its routes and name servers |
 
 WireGuard support in NetworkManager is part of the [networkmanager](#port-networkmanager) port
 itself and needs no plugin. The kernel side is two modules of the [linux](#port-linux) port:
 `wireguard`, loaded when the first WireGuard device is created, and `tun`, the device OpenVPN and
-`openconnect` use, which `/etc/modules-load.d/kdos-containers.conf` loads at every boot. No VPN has
-a service script. A NetworkManager profile comes up when you start it, `wg-quick` and `openconnect`
-run when you run them, and [Starting a tunnel on its own](#starting-a-tunnel-on-its-own) covers
+`openconnect` and `vpnc` use, which `/etc/modules-load.d/kdos-containers.conf` loads at every
+boot. No VPN has a service script. A NetworkManager profile comes up when you start it,
+`wg-quick`, `openconnect` and `vpnc` run when you run them, and [Starting a tunnel on its own](#starting-a-tunnel-on-its-own) covers
 bringing one up without being asked.
 
 ## Configuration
@@ -45,6 +49,18 @@ for by the session's secret agent, plasma-nm's (see
 `--disable-pkcs11` leaves out PKCS#11, so a certificate on a smart card or a hardware token cannot
 authenticate an OpenVPN connection. Certificates and keys kept in files, and passwords, are not
 affected.
+
+### The OpenConnect and vpnc plugins
+
+Both are built service-only (`--without-gnome`), like the OpenVPN plugin: the profile editors are
+plasma-nm's, and so is every question a connection asks. An OpenConnect login, a gateway's form or
+its single sign-on page, opens in plasma-nm's OpenConnect window, which renders the page with Qt
+WebEngine; a vpnc profile's group and user passwords are asked for by plasma-nm's secret agent.
+The OpenConnect package's `postinstall.sh` creates the `nm-openconnect` account, which the service
+makes the tunnel device's owner and runs `openconnect` as; without it `openconnect` runs as root.
+Each plugin hands its client a helper of its own in place of `vpnc-script`, which passes the
+tunnel's addresses, routes and name servers to NetworkManager, and the vpnc plugin runs
+`/usr/sbin/vpnc`.
 
 ### WireGuard
 
@@ -76,7 +92,8 @@ disconnect:
 <!-- kfs:include ports/core/network/vpnc-script/vpnc-script lines=814-829 pin=4d927636d216 -->
 
 The script also sources every file in `/etc/vpnc/<hook>.d/` (such as `connect.d` and
-`disconnect.d`) when that directory exists; none is shipped.
+`disconnect.d`) when that directory exists; none is shipped. `vpnc` run from a terminal uses the
+same script, whose path is compiled into it.
 
 ## Usage
 
@@ -146,6 +163,21 @@ A `DNS=` line is handed to `resolvconf` as the tunnel's only servers (`resolvcon
 them; `wg-quick down` removes them, and the file names the servers it named before.
 `nmcli device status` lists the tunnel as `connected (externally)`, and the network applet shows it as a WireGuard row: NetworkManager reports it and does
 not manage it, so take it down with `wg-quick down`.
+
+### A corporate VPN in the network applet
+
+1. Open **System Settings → Wi-Fi & Internet**, press **+**, and pick the VPN type: one of the
+   types whose name ends in *(openconnect)*, by the protocol your gateway speaks, or *Cisco
+   Compatible VPN (vpnc)* for an IPsec concentrator. A Cisco `.pcf` profile is imported from the
+   same list.
+2. Give the gateway's address (and, for vpnc, the group name and the group password), and save.
+3. Connect from the profile's row in the network applet. For OpenConnect a window opens with the
+   gateway's login, its own form or its single sign-on page, and the tunnel comes up when it is
+   done; for vpnc the passwords the profile does not keep are asked for in a dialog.
+
+From a terminal, `nmcli connection add type vpn vpn-type openconnect con-name work vpn.data
+"gateway=vpn.example.com,protocol=gp"` makes the same OpenConnect profile, and
+`nmcli --ask connection up work` logs in on the terminal.
 
 ### A corporate VPN with `openconnect`
 
@@ -234,9 +266,15 @@ kded module; from a terminal, use `nmcli --ask connection up <profile>`.
 
 **`nmcli connection import` says "failed to load VPN plugin".**
 The whole message names the type, as in *Error: failed to load VPN plugin: unknown VPN plugin
-"org.freedesktop.NetworkManager.vpnc".* `openvpn` is the only VPN type with a NetworkManager
-plugin here (its file is `/usr/lib/NetworkManager/VPN/nm-openvpn-service.name`); `wireguard`
-needs none. There is no plugin for openconnect or vpnc: use `openconnect` from a terminal.
+"org.freedesktop.NetworkManager.l2tp".* The VPN types with a NetworkManager plugin here are
+`openvpn`, `openconnect` and `vpnc`, each with its file in `/usr/lib/NetworkManager/VPN/`;
+`wireguard` needs none. Another type, L2TP, PPTP, SSTP, strongSwan or Libreswan among them, has
+an editor in plasma-nm and no plugin to run it.
+
+**An OpenConnect profile fails right after the login window closes.**
+`sudo grep nm-openconnect /var/log/messages` shows the service's lines, and `openconnect`'s own
+reason. `grep '^nm-openconnect:' /etc/passwd` should print the account its `postinstall.sh`
+creates; without it the connection still comes up, with `openconnect` running as root.
 
 **The tunnel is up and names do not resolve.**
 `resolvconf -l` shows whether the tunnel's servers reached `resolvconf`. For a NetworkManager
@@ -255,7 +293,6 @@ not load. `sudo modprobe wireguard` loads it, or prints the reason it cannot.
 
 ## Known gaps
 
-- [A corporate VPN is a terminal program](../../kdos/06-reference/known-gaps.md#a-corporate-vpn-is-a-terminal-program)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   the `glib-networking`/`openconnect` row (no PAC proxy configuration)
 

@@ -44,6 +44,18 @@ parsing text:
 
 Where a subcommand differs, its section says so.
 
+The other KDOS command lines keep the same split, with no exception for an unknown command:
+`kpkg`, `ksvc` and `service`, `kdos-pack`, `kdos-appbox` and `kdos-box`, and `kdos-boxsock` print
+their usage on standard output and exit 0 for `help`, `--help` and `-h`, and print on standard
+error and exit 2 for a usage error: no command, an unknown command or option, a missing operand.
+An unknown command is one line naming it and the way to the usage, `kpkg: unknown command 'x' —
+try: kpkg help`, rather than the whole usage, which would bury it. Every error goes to standard
+error, so a script reading a program's output reads only its answer. `kpkg`'s `install`,
+`remove`, `fetch` and `binhost` keep exit 1 for a missing operand: an installed machine's
+`kdos update` runs those four, and the statuses it reads stay as that release knows them.
+`testing/clicheck.py` holds every one of these programs to the convention
+([Testing](../05-developer/testing.md#clicheckpy)).
+
 Every subcommand that changes the desktop does it through the program that owns the setting:
 Plasma's own command-line tools and `kwriteconfig6` for configuration, KWin, plasmashell, KRunner
 and kglobalaccel over the session bus, and `kdos-settingsd`, `kdos-sysupdated` and `kdos-powerd`
@@ -82,8 +94,11 @@ rules, and the settings page that shows the value would show something else.
 | [`privacy`](#kdos-privacy) | Who has the microphone, the camera and the screen |
 | [`rebuild`](#kdos-rebuild) | Rebuild KDOS from the sources on this machine, offline |
 | [`remind`](#kdos-remind) | Schedule a notification for later |
+| [`report`](#kdos-report) | One redacted file to attach to a bug report |
 | [`restarts`](#kdos-restarts) | Which running processes still use code an upgrade replaced |
 | [`sandbox`](#kdos-sandbox) | Run a native program under a Landlock profile |
+| [`search`](#kdos-search) | Find a port, a group or a boxed application by word, offline |
+| [`season`](#kdos-season) | The holiday look: winter wallpaper, sounds and snow, on and off |
 | [`settings`](#kdos-settings) | System Settings, at a page |
 | [`share`](#kdos-share) | Send a file to another machine over one code word |
 | [`speech`](#kdos-speech) | Transcribe, read aloud, and manage the models |
@@ -104,17 +119,28 @@ and the rest) are covered in [The other names on this binary](#the-other-names-o
 
 ### Tab completion
 
-Press `Tab` after `kdos` in bash and it offers the 44 subcommands in the table above. The
-completion file is `/usr/share/bash-completion/completions/kdos`. After the first word it
-completes what each subcommand takes:
+Press `Tab` after `kdos` in bash or zsh and it offers the 47 subcommands in the table above. The
+completion files are `/usr/share/bash-completion/completions/kdos` and
+`/usr/share/zsh/site-functions/_kdos`. After the first word they complete what each subcommand
+takes:
 
 - the accents after `theme`, the presets after `phosphor preset`, the desks after `desk`, the
   four switches after `toggle`, the window actions after `hey run`, the checklist items after
   `checklist dismiss`, the page words after `settings`, and the zone names under
   `/usr/share/zoneinfo` after `timezone`;
-- `check`, `fetch`, `apply`, `install`, `groups`, `notes` and `theme` after `update`;
-- `list`, `search`, `info`, `groups`, `install`, `launch`, `remove`, `export`, `import` and `tui`
-  after `app`, with `--all` after `app list`, `--dry-run` and `--pending` after `app install`,
+- `check`, `fetch`, `apply`, `install`, `remove`, `removable`, `prune`, `groups`, `notes` and
+  `theme` after `update`, then the options of the verb given: `--json`, `--fetch` and `--out` (then a
+  file) after `check`; `--from` (then a directory) and `--binhost-only` after `fetch`; the lane,
+  half, `--mount`, `--dry-run`, `--root`, `--in-place` and `--progress` options after `apply`;
+  `--prebuilt`, `--source`, `--build-deps=` (then `prebuilt` or `source`), `--root`,
+  `--dry-run`, `--pending`, `--dev` and `--deps` after `install`, or a port of `/ports` or a
+  group of `/ports/groups`; `--dry-run` or an installed package after `remove`; `--dry-run` after `prune`; and `--json`
+  after `removable`, `groups` and `notes`;
+- `--out` and `--root`, each then a path, after `report`;
+- `--ports`, `--groups` and `--apps` after `search`;
+- `list`, `search`, `info`, `groups`, `install`, `launch`, `remove`, `update`, `export`, `import`
+  and `tui` after `app`, with `--all` after `app list`, `--dry-run` and `--pending` after `app
+  install`, `--all` and `--dry-run` after `app update`,
   `add`, `rm` and `ls` after `app tui`, and file names after `app export` and `app import`;
 - `make`, `verify`, `unpack` and `carry` after `image`, then directories;
 - after `why`, the installed packages (the files of `/var/lib/kpkg/db`), or absolute paths once
@@ -135,7 +161,7 @@ the program's own usage text and then the names a verb takes:
 | `kpkg` | The commands and the options before them; installed packages after `remove`, `info`, `check`, `facets` and `needs`; ports (the `kpkgbuild` directories under `/ports`, where the trees are, and the installed packages) after `install`, `fetch`, `meta`, `verify` and `binhost`; directories after `--root`, `index`, `verify-index` and `store gc`; files after `sign`, `verify-pkg`, `delta` and `apply-delta` |
 | `kdos-box` | The verbs; box names (the profiles under `~/.config/kdos/boxes` and the containers `podman ps --all` lists, which is where `kdos-box list` reads them) after the verbs that take one; the profile keys as `key=` after `create <name>` and `profile <name>`; `--window`, `--force` and `--purge`, `--dry-run` and `--session-end` where those verbs take them |
 | `kdos-appbox` | The commands and `--box`, `--launcher`, `--verbose`; the commands `kdos-appbox apps` lists after `run`; store ids and groups from `kdos-appbox catalogue` after `install`, `export` and `import`, the installed ones after `uninstall`; files after `open` and `throwaway`; box names after `--box` |
-| `kdos-bootctl` | The commands; `a` and `b` after `select`, `set-slot`, `try`, `unfill` and `deploy <root>`; `short`, `pretty` and `off` after `list --json=`; the accents after `palette` and `theme`; `phosphor` and `modern` after `splash` |
+| `kdos-bootctl` | The commands; `a` and `b` after `select`, `set-slot`, `try`, `unfill` and `deploy <root>`; `short`, `pretty` and `off` after `list --json=`; the accents after `palette` and `theme`; `phosphor`, `snow` and `modern` after `splash` |
 | `kinstall` | Its options; `probe`, `plan`, `apps` and `look` after `--dump`, the accents after `--theme`, files after `--config` and `--save` |
 
 bash-completion ships its own `service` completion, written for SysV init: it expects the name
@@ -143,6 +169,24 @@ before the verb and skips every `*.sh` script, so it would offer nothing useful 
 startup file `/usr/share/bash-completion/startup/ksvc.bash`, which bash-completion runs after
 loading its own completions, therefore sources the `ksvc` file, and `service` gets KDOS's verbs
 and names. The other files load on demand by name.
+
+zsh has completion files for `kdos` (with `kdos-shot` and `kdos-share`), `kpkg`, and `ksvc` with
+`service`, in `/usr/share/zsh/site-functions`, a directory on zsh's default `fpath`. They offer
+the same words as the bash files, and the subcommands with a line saying what each does. zsh's
+completion system is off until a startup file turns it on, and the `zsh` port's
+`/etc/zsh/zshrc` does not, so add these two lines to `~/.zshrc`:
+
+```sh
+autoload -Uz compinit
+compinit
+```
+
+zsh is a port and not on the base image: `sudo kdos update install zsh` installs it.
+`testing/clicheck.py` compares the verbs of `kdos`, `kdos update`, `kdos app`, `kpkg`, `ksvc`,
+`kdos-appbox`, `kdos-box` and `kdos-bootctl` with what their bash and zsh files offer, and the
+subcommands of `kdos` with the table above, and each `kdos update` verb's options and `kinstall`'s
+with the options their source parses, so a verb or an option added to a program and not to its
+completion fails the check ([Testing](../05-developer/testing.md#clicheckpy)).
 
 ### Keyboard shortcuts
 
@@ -238,10 +282,10 @@ The name may hold only letters, digits and `._-/`, in the page and the anchor al
 so it can only name a page under the book's directory. It exits 1 when the page is not in the
 book, 2 on bad usage, 0 when it printed the path, and otherwise with the viewer's status.
 
-`man 7 kdos` says where the book is and lists its chapters. Every `kdos-*` command has a manual
-page, `man kdos-appbox` for example, and so do the commands of ours without the prefix: `kpkg` and
-its four other names, `ksvc` and `service` (section 8), `kinstall` and `xdg-terminal-exec`.
-`apropos kdos` lists the `kdos-*` pages.
+`man kdos` is this chapter, as `kdos(1)`. `man 7 kdos` says where the book is and lists its
+chapters. Every `kdos-*` command has a manual page, `man kdos-appbox` for example, and so do the
+commands of ours without the prefix: `kpkg` and its four other names, `ksvc` and `service`
+(section 8), `kinstall` and `xdg-terminal-exec`. `apropos kdos` lists the `kdos-*` pages.
 
 The manual pages are generated from this book, so a page and the book cannot disagree:
 
@@ -266,7 +310,7 @@ Center then lists it second. The `kdos-kfs` port writes both from `docs/kfs` and
 
 ```sh
 kdos status
-kdos status --bar            # one line: running boxes and exported applications
+kdos status --bar      # one line: running boxes, exported applications
 ```
 
 Prints what this machine is and what it is running:
@@ -301,7 +345,7 @@ KDOS — Kool Desktop Operating System
   kernel   7.3.7
   libc     musl
   userland GNU
-  session  Plasma 6.8.3 (Wayland)
+  session  Plasma 6.8.4 (Wayland)
   accent   bone
 ```
 
@@ -386,8 +430,9 @@ warning.
 ### kdos theme
 
 ```sh
-kdos theme                    # print the accent in force (also: show, current)
-kdos theme <name>             # phosphor amber ice bone norton borland perfect paper
+kdos theme                    # the accent in force; also show, current
+kdos theme <name>             # phosphor amber ice bone norton borland
+                              #   perfect paper
 kdos theme list | next | prev
 kdos theme style <file>
 kdos theme --audit [accent]   # also: audit
@@ -419,7 +464,9 @@ this order:
 3. **The wallpaper** of the desktop, over the session bus, because a global theme does not change a
    running desktop's picture, and of the lock screen, in `~/.config/kscreenlockerrc`, because no
    global theme carries that one at all. Only a desktop showing a KDOS wallpaper, or the theme's
-   default, is moved, and only a lock screen whose picture is a KDOS one or none.
+   default, is moved, and only a lock screen whose picture is a KDOS one or none. While the
+   [holiday look](#kdos-season) is on, the winter pictures it placed, and the one behind Snowfall,
+   move to the new accent's winter picture.
 4. **Konsole**: the profile a new tab opens in, and every open tab whose profile is one of KDOS's.
    A tab on a profile you made keeps it. QMLKonsole's colour scheme (`colorScheme` in
    `~/.config/qmlkonsolerc`) moves to the accent's `KDOS-<Title>` scheme while it names a KDOS one.
@@ -577,7 +624,68 @@ is the command's own sentence, and `refusal` is for a front end that says it in 
 | 4 | A motion was asked for while the mode is off |
 
 When `kdos-powerd` does not answer, the mode still turns on and a line says
-`boot splash unchanged (kdos-powerd did not answer)`.
+`boot splash unchanged (kdos-powerd did not answer)`. `off` sets the splash back to Modern, or to
+`snow` while [`kdos season`](#kdos-season) holds it.
+
+### kdos season
+
+```sh
+kdos season on [--snow] [--splash]
+kdos season off
+kdos season status [--json]
+```
+
+The switch for the holiday look. It is off on every machine, nothing turns it on by date, and the
+December page of the welcome tour only offers it. `on` changes only values that are KDOS's own:
+
+| What | Moved when | To |
+|---|---|---|
+| Each desktop's wallpaper | It shows a `KDOS-<Title>` accent picture, or none (the theme's default) | The accent's winter picture, `org.kdos.winter.<accent>` from [kdos-addons](../06-reference/ports-catalogue.md); with `--snow`, the Snowfall wallpaper over that picture |
+| The lock screen's picture | It is a `KDOS-<Title>` picture | The accent's winter picture |
+| The sound theme (`kdeglobals [Sounds] Theme`) | It is `kdos`, or unset | `kdos-winter`, sleigh bells for the login, the log-out and notifications |
+| The boot splash and the login screen | `--splash` was given | `kdos-power splash snow`: snow behind the mark while the machine starts, and the winter picture behind the login. See [kdos-powerd](daemons.md#splash) |
+
+A wallpaper, lock screen or sound theme you chose yourself is left as it is.
+
+**Off puts back what on found.** The configuration keys are recorded in `~/.config/kdos/season`
+before the first change, as `kdos phosphor` records its own, and written back raw, so
+`kdeglobals` and `kscreenlockerrc` come back byte for byte; a sound theme or lock-screen picture you
+changed again while the look was on is yours, and is kept. The desktops live in plasmashell's own
+file, which plasmashell rewrites, so they are moved through its scripting interface: `on` records
+each desktop it moved and the picture it had, and `off` gives each one back its wallpaper unless
+you have since picked another there. A desktop that had an accent picture gets the accent in
+force, so an accent picked while the look was on is kept, and [`kdos theme`](#kdos-theme) moves
+the winter pictures to the new accent while it is on. `on` with other options than the ones in
+force takes the look off and puts it on again.
+
+**Phosphor mode's CRT splash comes first.** With [Phosphor mode](#kdos-phosphor) on, `--splash` is
+recorded and the splash stays the CRT; Phosphor mode's `off` then sets `snow` rather than Modern.
+
+**After the season you are asked once.** On 7 January, or any later day before December, a
+machine still wearing the look gets one notice, "Put the holiday look away?", whose Put Away
+button runs `kdos season off`; see [kdos-notice](plasma-shell.md#kdos-notice). Dismissed, it is not
+asked again that year.
+
+| Verb | Does |
+|---|---|
+| `on` | Turns the look on, prints `the holiday look is on`, or `the holiday look is already on` |
+| `off` | Puts everything back and prints `the holiday look is off`, or `the holiday look is already off`. Outside a Plasma session the keys go back, the desktops keep the winter picture, the record stays for an `off` in a session, and it exits 1 |
+| `status` | `holiday look: on` or `off`, and while on whether Snowfall and the splash are, and how many desktops moved |
+
+`status --json` prints `{"on", "snow", "splash", "desktops", "accent"}`, `accent` being the one the
+winter pictures are in (`null` while off). The welcome tour's page and kdos-notice read it.
+
+| Exit | Means |
+|---|---|
+| 0 | Done |
+| 1 | A key or the wallpaper could not be written or put back |
+| 2 | Bad usage, or `on` with no Plasma session (`the holiday look needs a running Plasma session`) |
+
+Snowfall is a Plasma wallpaper of its own, `org.kdos.snowfall`, also offered on the Wallpaper page
+all year: flakes drawn in the colour scheme's text colour on a dark ground and in its highlight on
+a light one, falling over the winter picture of the accent it names. With reduced motion on
+(`AnimationDurationFactor=0`) the picture stands still, and while a maximised or full-screen window
+covers the screen the snow is paused.
 
 ### kdos desk
 
@@ -771,7 +879,7 @@ exits 1. Any other argument exits 2.
 
 ```sh
 kdos menu summon <route>     # KRunner on a named place
-kdos menu toggle [<route>]   # the same, or KRunner's own toggle with no route
+kdos menu toggle [<route>]   # the same; with no route, KRunner's toggle
 ```
 
 A route is a name for a place in the system, such as `setup.network`, defined in
@@ -1024,6 +1132,55 @@ was reached; 2 for an unknown action or bad usage.
 
 ## Applications
 
+### kdos search
+
+```sh
+kdos search [--ports | --groups | --apps] [--] <word>...
+```
+
+Finds what this machine can install, by word, in the three places that hold it, and prints each
+under its own heading with the command that installs it:
+
+| Heading | Read from | Installed with |
+|---|---|---|
+| `PORTS` | The recipes of the ports tree at `/ports`: each port's name, its `description`, its version and whether it is installed | `sudo kdos update install <port>` |
+| `GROUPS OF PORTS` | The tree's `groups` file: each group's id and title, and how many ports it names | `sudo kdos update install <group>` |
+| `BOXED APPLICATIONS` | The boxed catalogue, through `kdos-appbox catalogue`: id, name, category and tagline | `kdos app install <id>` |
+| `GROUPS OF APPLICATIONS` | The catalogue's groups, through `kdos-appbox catalogue --groups` | `kdos app install <group>` |
+
+```text
+$ kdos search postscript interpreter
+PORTS                      sudo kdos update install <port>
+  ghostscript        10.08.0    installed PostScript and PDF interpreter
+$ kdos search handwritten notes
+BOXED APPLICATIONS         kdos app install <id>
+  app.xournalpp      Office     available Take handwritten notes
+$ kdos search --groups office
+GROUPS OF PORTS            sudo kdos update install <group>
+  office             Office and documents (3 ports)
+```
+
+Each row is the name, then the version or category and whether it is installed, then the whole
+description, however wide the terminal.
+
+Every word must appear, ignoring case, in a row's name or description, so each further word
+narrows the answer. Ports are listed with the exact name first, then names that start with the
+first word, then names that hold any word, then the ports that match only by description,
+alphabetically within each. `--ports`, `--groups` and `--apps` limit the search to one place each,
+and may be combined; `--apps` covers both the catalogue's applications and its groups. A word
+after `--` is a word even when it starts with `-`.
+
+Nothing is fetched. The ports are the tree already on the machine, read through the repositories
+`kpkg.conf` names (`$PORT_REPO` overrides them, as it does for `kpkg`), and the groups are that
+tree's `groups` file, read the way `kdos update install` reads it. A tree that has not been
+updated lists the ports of the release this machine came from; `kdos update fetch` brings the
+newest. A place that cannot be read is said to be missing rather than left empty: `no ports tree
+at /ports` without a tree, `no groups file at /ports/groups` without its groups, and `no
+catalogue on this machine` when `kdos-appbox catalogue` reads none.
+
+It exits 0 when anything matched, 1 with `nothing matches '<word>'` when nothing did, and 2 on bad
+usage. [`kdos app search`](#kdos-app) searches the boxed catalogue alone.
+
 ### kdos app
 
 ```sh
@@ -1034,6 +1191,8 @@ kdos app groups
 kdos app install <id|group>... [--dry-run]
 kdos app install --pending
 kdos app launch <id>
+kdos app update <id|group|deb:package>... [--dry-run]
+kdos app update --all [--dry-run]
 kdos app remove <id|group>...
 kdos app export <file.ktar> <id|group>...
 kdos app import <file.ktar> [<id>...]
@@ -1049,12 +1208,13 @@ guide is [Applications](../02-user-guide/applications.md), the program that does
 
 | Verb | Does |
 |---|---|
-| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). `--all` lists the whole catalogue: 71 entries, the 69 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it |
+| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). An installed application whose image the catalogue would build differently today shows the state `update` (from `kdos-appbox catalogue --updates`). `--all` lists the whole catalogue: 99 entries, the 97 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it. The `METHOD` column is the label Discover gives each row, `Box app`, or `Box app · Proprietary` for a row its vendor's licence governs |
 | `search` | Entries whose id, name, category or tagline contain the text, ignoring case; exit 1 when none do, with the line ``a port by that name: `kdos update install --dry-run <text>` shows what installing it takes``, because a native program is a port and not in this catalogue |
-| `info` | One entry: name, category, state, the row it is built on, and its size labelled an estimate. For an application not installed, the size also gives the total with the base and runtime rows its install would build first, and names them: `8.6M (an estimate), 595M with rt-gtk and base, which this computer has not built`. An unknown id gets the same port line as `search` |
-| `groups` | The catalogue's named groups, which `install`, `remove` and `export` accept in place of an id |
-| `install` | Builds the application on this machine, which needs a network. `--dry-run` shows what would be built. Installing an application that is already installed rebuilds nothing: each image in its chain prints `kdos/<id> is already here`, the box create is refused because the box exists, and the command reports `<id>: the image built and the box did not` and exits non-zero. To take a newer build, `remove` the application and `install` it again, which rebuilds its own image and any runtime image no remaining box uses. There is no update verb |
-| `install --pending` | Installs what the installer was asked for and could not install itself, listed in `/var/lib/kdos/apps-pending`. The command deletes the file after a clean run, but the installer writes it as root and `kdos app` runs as the user, so the deletion fails and the file stays; a second run builds the whole list again |
+| `info` | One entry: name, category, method (`Box app` or `Box app · Proprietary`, as Discover labels it), state, the row it is built on, and its size labelled an estimate. For an application not installed, the size also gives the total with the base and runtime rows its install would build first, and names them: `8.6M (an estimate), 595M with rt-gtk and base, which this computer has not built`. An unknown id gets the same port line as `search` |
+| `groups` | The catalogue's named groups, which `install`, `remove` and `export` accept in place of an id. Each is the boxed half of the native group of the same id, which `kdos update install <group>` installs ([Groups](../02-user-guide/applications.md#groups)) |
+| `install` | Builds the application on this machine, which needs a network. `--dry-run` shows what would be built. An application whose catalogue row names its licence says it before anything is downloaded, `<id>: licence <licence>, from <author>`; a proprietary one says instead that it is proprietary software, downloaded from its vendor onto this computer under the vendor's licence (the terms' URL), and that KDOS does not host or redistribute it. Installing an application that is already installed rebuilds nothing, prints `==> <id> is already installed` and counts as installed, exit 0; a box of that name over another base, one you made yourself, stops that application with a line naming it. A newer build is `update`'s |
+| `update` | Builds an installed application again from today's catalogue and makes its box again over the new image, keeping its profile and the files it wrote; a running copy is closed first. Only the rows whose image is out of date are built, and the application's own row every time when its download follows its publisher's newest release (a `deb github` row, a `deb url` or `bin` row with no `sha256`, or a `repo` row). A group updates its installed members and skips the rest; `deb:<package>` names a Debian-lane box; `--all` updates every store box that is out of date or follows a publisher's release. `--dry-run` says which rows would be built again. Runs `kdos-appbox update`; see [kdos-appbox](kdos-appbox.md#update) |
+| `install --pending` | Builds the boxed applications chosen in the installer, which records them and builds none, listed in `/var/lib/kdos/apps-pending`. After a clean run the command clears the file: it removes it when run as root, and otherwise empties it, which it can because the installer hands the file to the account it creates; an empty file is nothing pending. After a failure the file is kept, and a second run installs the rest, reporting the applications already there as installed. On an OEM install the file stays root's and `sudo rm` clears it |
 | `launch` | Installs the application if needed, then runs it from the rows of `~/.local/share/kdos/alien-apps` whose pack column is the id. A row with a launcher column runs as its Start-menu entry does, `kdos-appbox -b <pack> -l <launcher> run <command>`, the command split as a desktop entry's `Exec` (a quoted word stays one argument, field codes such as `%F` dropped), so its window takes the launcher id; of several, the one whose launcher id is the pack id or whose name is the id less `app.` goes first. An application with only command rows runs its shim from `~/.local/bin` |
 | `remove` | Uninstalls. An id with no box, no profile and no image prints `==> <id> is not installed` and exits 0, and a group's members that are not installed are skipped the same way |
 | `export` | Writes the named applications into one `.ktar` set for another machine |
@@ -1089,6 +1249,10 @@ so a path with a space in it survives. Every `%` in the command is written doubl
 `%` starts a field code in a desktop entry. An entry added this way opens its program; it is not a
 file handler.
 
+`ls` lists the entries `add` wrote, one per line as the file name without `.desktop` and the entry's name; with none it says so
+and prints the `add` command, since the `setup.tui` route opens it in a Konsole window that has no
+shell to type into.
+
 `rm` accepts the slug with or without the `kdos-tui-` prefix, and deletes an entry only if it
 carries `X-KDOS-TUI=true`, so it cannot delete an application the image shipped. The prefix keeps
 new entries from shadowing shipped ones: a file in your data directory with the same name as one
@@ -1100,7 +1264,8 @@ in `/usr/share/applications` would take the shipped entry off the menu.
 ### kdos sandbox
 
 ```sh
-kdos sandbox [profile] [--read P] [--write P] [--no-network] [--tcp PORT] -- <cmd> [args...]
+kdos sandbox [profile] [--read P] [--write P] [--no-network]
+             [--tcp PORT] -- <cmd> [args...]
 kdos sandbox [profile] [options] --explain
 ```
 
@@ -1366,6 +1531,60 @@ version behind a recorded fix is a finding named `<port>/<component>`, and every
 | 1 | At least one package is behind a recorded fix |
 | 2 | No database at the expected path, a second port name, or an unknown option |
 
+### kdos report
+
+```sh
+kdos report [--out FILE] [--root DIR]
+sudo kdos report
+```
+
+One text file to attach to a bug report, written `0600` into your home as
+`kdos-report-<date>-<time>.txt` (`--out` names another path). That name is always made new: a file
+already there under it is refused, so a link left in the home is never written through. Its one line on standard output is
+the path it wrote; everything said to you goes to standard error. Each part is under a
+`==== <title> ====` line:
+
+- `/etc/os-release`, `kdos version` and `kdos doctor --json`;
+- `kinstall --dump probe`, `kdos-bootctl status --json` and `/run/kdos/slot.json`;
+- the kernel command line, `lspci -nnk` and `lsusb`;
+- the last 400 lines of `dmesg` and of `/var/log/messages`, the last 200 of `/var/log/sddm.log`,
+  the last 300 of your session's `~/.local/share/sddm/wayland-session.log`, and the last 50 of
+  every system service's `/run/kdos-svc.<name>.log` and every user service's log under
+  `$XDG_RUNTIME_DIR/ksvc`;
+- `kdos firmware sync --dry-run`.
+
+A part that cannot be read says why in its place. A command that has not finished in 60 seconds
+is stopped and its part says so, and each part keeps at most its last 256 KiB.
+
+**Redaction.** Before anything is written, every part, its title included, has these replaced:
+
+| Replaced | By | Found in |
+|---|---|---|
+| The user names and full names of the people in `/etc/passwd` (uid 1000 to 59999), your own, and sudo's caller | `<user>` | `/etc/passwd`, `$USER`, `$SUDO_USER` |
+| Their home directories | `<home>` | the same |
+| The host name | `<host>` | `/etc/hostname`, `uname` |
+| MAC addresses | `<mac>` | any `aa:bb:cc:dd:ee:ff` or `aa-bb-…`, and any longer run of such pairs, such as a firewall log's `MAC=` field |
+| IPv4 and IPv6 addresses, except `127.x`, `0.0.0.0` and `::1` | `<ip>`, `<ip6>` | any address, an IPv6 one ending in an IPv4 address (`::ffff:192.0.2.1`) included |
+| Wi-Fi network names | `<ssid>` | NetworkManager's connection files (root only), `nmcli`'s connection names and the networks in range from its last scan, and any value a line labels `ssid` |
+
+The shipped user and host name, `kdos`, are not replaced, since they say nothing about anybody,
+and a name shorter than three letters is replaced only inside a home path. Read the file before you
+attach it: a secret in a form not on this list, a password typed into a log, say, is not
+recognised.
+
+**Without root**, a log only root can read is named with the advice to run `sudo kdos report`,
+and `dmesg` may be refused. **Under sudo** the report adds those parts, runs `kdos version` and
+`kdos doctor` as you against your session, reads your session's logs, and writes the file into
+your home, owned by you. The Health page's Save Bug Report button runs it
+([KDOS settings](kdos-settings.md#health)). `--root DIR` reads the system's files under `DIR`
+instead of `/`, which is how the self-test runs it on a fixture with planted secrets.
+
+| Exit | Means |
+|---|---|
+| 0 | The file was written |
+| 1 | The file could not be written |
+| 2 | An unknown option |
+
 ---
 
 ## The system
@@ -1375,14 +1594,18 @@ version behind a recorded fix is a finding named `<port>/<component>`, and every
 ```sh
 kdos update [check [--json] [--out PATH] [--fetch]]
 kdos update fetch [--from URL|DIR] [--binhost-only]
-kdos update apply [--image | --binhost | --source] [--acquire | --arm] [--mount]
-                  [--dry-run] [--root DIR] [--in-place] [--progress FD]
-kdos update install [--dry-run] [--prebuilt | --source] [--build-deps=prebuilt|source]
-                    [--root DIR] <port|group>
+kdos update apply [--image | --binhost | --source]
+                  [--acquire | --arm] [--mount] [--dry-run] [--root DIR]
+                  [--in-place] [--progress FD]
+kdos update install [--dry-run] [--prebuilt | --source]
+                    [--build-deps=prebuilt|source] [--root DIR]
+                    <port|group>
 kdos update install [--dry-run] [--prebuilt | --source] --pending
-kdos update install [--dry-run] --dev [--deps] [--root DIR] <port|group>...
+kdos update install [--dry-run] --dev [--deps] [--root DIR]
+                    <port|group>...
 kdos update remove [--dry-run] <port>
 kdos update removable [--json]
+kdos update prune [--dry-run]
 kdos update groups [--json]
 kdos update notes [--json]
 kdos update theme
@@ -1440,6 +1663,7 @@ counts.
 | `install` | Puts one port, or a group, and what it lacks into the running root |
 | `remove` | Takes out a port somebody installed, with the packages it brought |
 | `removable` | Lists what `remove` would take, and what it would keep and why |
+| `prune` | Empties the binary-host cache of the packages this root has installed |
 | `groups` | Lists the tree's groups and what installing each would add |
 | `notes` | Prints the release notes of the version running |
 | `theme` | Applies the accent in force again |
@@ -1494,8 +1718,8 @@ fetch --binhost-only` when the ring now holds keys and the refusal was `no-key`.
 
 When the index in place came from another base (its `ORIGIN` is not the base named now, as after
 `binhost =` changes and the fetch of the new base found nothing), a warning line says so:
-`binhost: the index in place is from <origin>, not <base> that <update.conf, $KDOS_UPDATE_BINHOST or
-this tree's release> names; the last fetch of <base>: <detail>; installs still read the index in
+`binhost: the index in place is from <origin>, not <base> that <update.conf, $KDOS_UPDATE_BINHOST,
+the boot medium or this tree's release> names; the last fetch of <base>: <detail>; installs still read the index in
 place`, where the detail is `the last fetch of <base> found no binhost there` or `no fetch of <base>
 is recorded`. The index is kept, and `install` and `apply` keep reading it: it is signed by a
 trusted key, and each package is still checked against this tree's recipe hashes.
@@ -1747,6 +1971,23 @@ it>"},"left":[...]}`, `needed` holding the installed world packages not of the i
 removable and `left` the packages left by removals; Discover's backend reads it at each refresh.
 Exit 0.
 
+**`prune`** frees the binary-host cache, `/var/lib/kdos/binhost`. Every `fetch` of a binhost index
+already removes the files that index does not name, so the cache holds at most one release's
+packages, but it keeps every package an install or an apply downloaded, the whole world set after
+an A/B apply from the binhost. `prune` removes, with each one's signature and any cut download:
+
+- a package installed on this root at the version the index names, and a delta to such a package;
+- an older package that is only the base of a delta to one;
+- a file the index does not name.
+
+What stays is what an install or an apply here would still read: a package not installed, or
+installed at another version. The cost is a later download: a delta a next release publishes
+from a removed package fetches the whole package instead, and `install --dev` downloads the
+package again. With no index in place it removes nothing and says so. Each file is printed as it
+goes, then the count and the size freed. `--dry-run` lists them and removes nothing, and needs no
+root; without it the verb needs root and takes the update lock. Exit 0 done, 1 not root or
+locked, 2 usage.
+
 **`groups`** lists every group of the tree's `groups` file: whether all of it is installed, how many
 of its members are not, how many packages installing it would add, and, with the signed
 binary-host index in place and every one of those packages prebuilt, their download size. With no
@@ -1823,8 +2064,10 @@ overlay's read-only lower layer, which cannot be renamed, so there the old entri
 the new ones moved in one at a time.
 
 **Where the binary host comes from.** The binary-host index and its packages are read from
-`binhost =` in `/etc/kdos/update.conf`, else `$KDOS_UPDATE_BINHOST`, else the release the tree
-names: `/ports/TREE`'s `version <tag>` line gives
+`binhost =` in `/etc/kdos/update.conf`, else `$KDOS_UPDATE_BINHOST`, else, for a tree whose
+`/ports/TREE` names its release with a `version <tag>` line, the boot medium's
+`/mnt/iso/sources/binhost` when its `kdos-update.idx` names that same `<tag>` (the
+[full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) carries one), else
 `https://github.com/kunaldawn/kdos/releases/download/<tag>`. An image built from a clean checkout of
 a tagged commit names its release that way, and so does every published tree, so either finds its
 binary host with no configuration. Any other image's `TREE` names only its commit; there prebuilt
@@ -1846,8 +2089,9 @@ reads.
 | `builds` | How many of `behind` the update builds here rather than downloads |
 | `offer`, `lane` | The version an update would make this system, and from where: `image` or `binhost` |
 | `signed_by`, `verified`, `binhost`, `image` | The key that signed what is offered, when it was verified, and where the index in place (its `ORIGIN`) and the image come from |
-| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST` or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and Discover names it in its warning |
+| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's binhost of the tree's release, or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and Discover names it in its warning |
 | `channel`, `notes`, `checked` | The tree source in effect, the tree's release notes, and the time of this check |
+| `dropped` | The packages of the world set the tree has no port for, each a name: nothing updates them and a slot image is written without them. Discover says so when no problem is reported; the human form's `dropped:` line names the same |
 | `problem`, `detail` | The worst recorded problem |
 
 It answers in JSON even when it cannot answer: no tree is `"behind":0` with
@@ -1940,7 +2184,7 @@ anyway`, because its root is an overlay in RAM; `--in-place` updates the session
 
 | Lane | What `apply` does |
 |---|---|
-| Image | Writes the signed slot image into the slot with [`kdos image unpack`](#kdos-image)'s synchroniser, seeded from the running root, so only what changed is downloaded. A slot image is the base alone, so the world set follows it: every world package and each dependency it lacks goes into the slot from the same release's binary host, or is built there when its origin is `source`. Before the slot is written every world package and its dependencies are walked, and one by the prebuilt route that the binary host does not cover refuses the image lane with `N package(s) of what was installed on purpose is/are not in release X's binhost (…)`, nothing written. What the running root keeps whole follows too: under `FACETS=run`, a package with development or documentation files and no [facet record](#development-files), as `install --dev` or a build here leaves one, is installed whole in the slot, by the world step when it installs the package and again whole after it when the image brought the package stripped, prebuilt or built here again by its origin. One by the prebuilt route the binary host does not cover refuses the lane before the slot is written, with `N package(s) this system keeps whole is/are not in release X's binhost (…)`, and `--dry-run` lists each as `<pkg> kept whole: <file>` or `built here again`. A machine with neither a world set nor a package kept whole has no such step |
+| Image | Writes the signed slot image into the slot with [`kdos image unpack`](#kdos-image)'s synchroniser, seeded from the running root, so only what changed is downloaded. A slot image is the base alone, so the world set follows it: every world package and each dependency it lacks goes into the slot from the same release's binary host, or is built there when its origin is `source`. Before the slot is written every world package and its dependencies are walked, under the release's build configuration (the `B:` of the signed index's header, which the slot's own `chroot.env` holds once the image is written), and one by the prebuilt route that the binary host does not cover refuses the image lane with `N package(s) of what was installed on purpose is/are not in release X's binhost (…)`, nothing written. A world package the tree has no port for is printed as `left out: … (…); the slot is written without it/them`, the slot is written without it, and the slot lists it in `/var/lib/kdos/dropped`; its world line stays. A bundle download that is cut off or stalls is continued from the byte it reached with a Range request, and three tries in a row that bring nothing end the run. What the running root keeps whole follows too: under `FACETS=run`, a package with development or documentation files and no [facet record](#development-files), as `install --dev` or a build here leaves one, is installed whole in the slot, by the world step when it installs the package and again whole after it when the image brought the package stripped, prebuilt or built here again by its origin. One by the prebuilt route the binary host does not cover refuses the lane before the slot is written, with `N package(s) this system keeps whole is/are not in release X's binhost (…)`, and `--dry-run` lists each as `<pkg> kept whole: <file>` or `built here again`. A machine with neither a world set nor a package kept whole has no such step |
 | Binhost | Takes each package by the route its [origin](#install-routes-and-groups) records: a prebuilt one has its file and delta fetched and checked against the signed index and is installed under `KPKG_REQUIRE_SIG`, and a `source` one has its sources fetched and is built with `kpkg install`. Every file and source is fetched before the first install, and all of it is installed inside a chroot of the slot, dependencies first. Into a slot, what the running root keeps whole is installed whole there, as in the image lane. Only the prebuilt packages need the index; one it does not cover refuses the lane |
 | Source | Fetches every source with [`kpkg fetch`](../03-architecture/packaging.md#fetching-sources-on-a-machine), from the `sources-<N>` archive first, then upstream, before it builds anything, then builds and installs each package with `kpkg install -f` in a chroot of the slot (`/proc`, `/sys`, `/dev`, the ports tree, the source cache and `/etc/resolv.conf` bound in, each a slave of the running root's mounts, so unmounting them leaves the running system's `/dev/pts`, `/sys/fs/cgroup` and efivarfs in place), so every package compiles against the slot's own libraries. Hours on a large set |
 
@@ -2089,12 +2333,18 @@ line per package and a total:
 <pkg> prebuilt <file> <bytes>
 <pkg> source <version>-<release>
 total <prebuilt-count> <bytes> <source-count>
+method <label>: installs <prebuilt-count> prebuilt,
+    builds <source-count> from source
 installed <bytes>
 build-space <bytes>
 ```
 
-The `installed` line is the sum of the prebuilt packages' `I:` sizes, 0 when the index carries
-none. The `build-space` line is printed only when something is built here. A package line's bytes are
+The `method` line, one line wrapped here, is the plan for a person, in the words Discover labels the port with and repeats
+in its confirmation: `<label>` is `Prebuilt`, or `Built from source` under `--source` (or
+`install = source`), and a count of none is left out, so a prebuilt install of three packages reads
+`method Prebuilt: installs 3 prebuilt` and one with nothing to do `method Prebuilt: nothing to
+install`. A reader of the other lines skips it by its first word. The `installed` line is the sum of
+the prebuilt packages' `I:` sizes, 0 when the index carries none. The `build-space` line is printed only when something is built here. A package line's bytes are
 its file's size; the total's bytes are what is still to download: nothing for a file the cache
 holds, and for one cut off only the rest its `<file>.part` lacks. That is what a resumed download
 asks for; a server that cannot serve a range, or a delta that fails and takes the part with it,
@@ -2122,16 +2372,20 @@ where it goes into the RAM overlay and is gone at the next restart. The groups t
 | `kde-network` | KTorrent, KRDC, Krfb, kio-gdrive, the online-account providers, Samba sharing |
 | `kde-system` | Filelight, Sweeper, KFind, KSystemLog, KWalletManager, KCharSelect, KHelpCenter; the base image already carries Filelight, KFind, KWalletManager and KCharSelect |
 | `kde-artwork` | The KDE wallpaper collection, Oxygen |
+| `kde-extras` | Krusader, Kid3, KPhotoAlbum |
+| `everyday` | LibreOffice, Thunderbird |
 | `office` | LibreOffice, calibre, TeXstudio |
-| `graphics` | GIMP, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi |
-| `games` | SuperTuxKart, Wesnoth, Xonotic, Luanti, ScummVM, RetroArch |
+| `graphics` | GIMP, gimp-help, Krita, Inkscape, darktable, Blender |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch, RetroArch's assets and libretro-database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, GDB, Valgrind, strace, LLDB |
+| `development` | Rust, Go, Node.js, Zig, GDB, Valgrind, strace, LLDB, podman-compose |
 | `windows` | Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
 | `build-tools` | GCC, binutils, make, CMake, Meson, Ninja, pkgconf, autoconf, automake, libtool, bison, flex, fortify-headers |
 | `lang-zh`, `lang-ja`, `lang-ko` | fcitx5's Chinese addons, Anthy or Hangul, with fcitx5-gtk and Noto CJK |
+| `lang-in` | fcitx5's Indic and other tables and Sinhala Sayura, with fcitx5-gtk; the m17n engine is on the base |
 
 `build-tools` is a toolchain, not only a set of ports. Every member it adds goes in whole
 (`KPKG_FACETS=all`), and after the last member the install restores, as `--dev` would, the
@@ -2238,8 +2492,9 @@ names the `sudo kdos update install --dev <pkg>` that restores it.
 ### kdos image
 
 ```sh
-kdos image make ROOT OUTDIR --version V [--tree C] [--time T] [--key FILE]
-                [--prev DIR [--prev-root DIR]]... [--exclude PATH]... [--level N] [--part-mb N]
+kdos image make ROOT OUTDIR --version V [--tree C] [--time T]
+                [--key FILE] [--prev DIR [--prev-root DIR]]...
+                [--exclude PATH]... [--level N] [--part-mb N]
 kdos image verify DIR [--keys DIR]
 kdos image unpack DIR|URL TARGET [--seed ROOT] [--keys DIR]
 kdos image carry RUNNING SLOT [--root-dev UUID=…]
@@ -2293,8 +2548,9 @@ kdos firmware sync [--root DIR] [--dry-run [--json]] [--all]
 ```
 
 The vendor firmware this machine's hardware asks for and has not got, installed prebuilt.
-Upstream's `linux-firmware` is split into eight packages, and the installation medium carries
-Intel's, AMD's, MediaTek's and Realtek's (see
+Upstream's `linux-firmware` is split into eleven packages, and the installation medium carries
+Intel's, AMD's, MediaTek's and Realtek's and the laptop Wi-Fi, Bluetooth and speaker amplifier
+packages `firmware-atheros`, `firmware-brcm` and `firmware-amplifier` (see
 [The base image](../03-architecture/packaging.md#the-base-image)); this is how the rest reach a
 machine that needs them.
 
@@ -2314,7 +2570,7 @@ error and never guessed at, and so is a path that climbs out of `/lib/firmware`.
 
 | Option | Does |
 |---|---|
-| `--dry-run` | Prints one `<port> <reason>` line per port, sorted, and installs nothing; needs no root. The reason is the first evidence found, the kernel log first: `the kernel could not load ath11k/WCN6855/hw2.0/amss.bin` or `module nouveau, pci 0000:01:00.0` |
+| `--dry-run` | Prints one `<port> <reason>` line per port, sorted, and installs nothing; needs no root. The reason is the first evidence found, the kernel log first: `the kernel could not load bnx2x/bnx2x-e2-7.13.21.0.fw` or `module nouveau, pci 0000:01:00.0` |
 | `--json` | With `--dry-run`: `{"ports":[{"port","reason"}],"unshipped":[paths],"kernel_log":bool,"modules":bool}`, which `kdos-notice` reads; `kernel_log` is false where the log could not be read |
 | `--all` | Every vendor port the map names that `DIR` has not got, whatever the hardware |
 | `--root DIR` | Checks and installs into the root at `DIR`, which must be absolute: its `/lib/firmware`, its package database, and its firmware map, or this system's when `DIR` has none. The devices and the kernel modules are this machine's. What the installer runs into the new disk |
@@ -2345,6 +2601,7 @@ kdos hostname [name]            # print, or set, the static host name
 kdos locale [NAME=value...]     # print, or replace, the locale settings
 kdos keymap [map]               # print, or set, the console keymap
 kdos in-vm                      # exit 0 inside a virtual machine
+kdos in-vm --name               # and print which hypervisor it is
 ```
 
 The machine's name, clock and language, through the same services System Settings uses:
@@ -2359,8 +2616,11 @@ without a codeset, or `C`, because SDDM hands the file to every session. The ter
 checked: `ja_JP.UTF-8`, which plasma-setup's language page sends, is taken although `locale -a`
 does not list it, and selects Japanese translations and formats in KDE programs. A person's own
 formats on System Settings → **Region & Language** are not limited by this rule. `in-vm` prints
-nothing and
-exits 0 inside a virtual machine and 1 otherwise.
+nothing and exits 0 inside a virtual machine and 1 otherwise, deciding by the DMI vendor string
+(`/sys/class/dmi/id/sys_vendor`). `in-vm --name` decides the same way and prints the hypervisor's
+name: `qemu` (QEMU and KVM), `virtualbox`, `vmware`, `hyperv`, `parallels`, `bochs`, `amazon`
+or `google`. The guest-tool service scripts start on those words, `58_spice-vdagentd` on `qemu`
+and `58_vmtoolsd` on `vmware`. `$KDOS_IN_VM_SYSROOT` moves `/sys`, for the self-test's fixture.
 
 Exit 0 done, 1 when the service refused or did not answer (its message is printed:
 `InvalidArgs` means the zone, name or map is not one, or the locale names a language this system does not know), 2 on bad
@@ -2404,7 +2664,7 @@ password), or 1 for a refusal here, 2 for bad usage, 127 with no restic.
 ### kdos checklist
 
 ```sh
-kdos checklist --json        # {"version":1,"items":[{id,done,dismissed}…]}
+kdos checklist --json        # {"version":1,"items":[…]}
 kdos checklist dismiss <id>  # hide one item for good
 kdos checklist restore       # bring every hidden one back
 ```
@@ -2431,18 +2691,16 @@ failure, with one line a person can read; 2 on bad usage.
 ### kdos march
 
 ```sh
-kdos march [probe]           # which x86-64 levels this processor supports (the default verb)
+kdos march [probe]           # the x86-64 levels this processor has
 kdos march run <port>...     # build each port twice and measure
 kdos march report            # the ledger
 kdos march decide <baseline> <optimised> <noise%>
 ```
 
-```
-$ kdos march run lz4
-lz4                      x86-64-v3  baseline 0.321s  -march=x86-64-v3 0.302s  +5.9% (noise 16.7%) -> reverted
-                           the win is inside the noise; that is not a win
-                           this machine's noise floor is 16.7% — close things down or raise KDOS_MARCH_RUNS
-```
+`kdos march run lz4` prints one line per port, then why its verdict is what it is:
+`lz4  x86-64-v3  baseline 0.321s  -march=x86-64-v3 0.302s  +5.9% (noise 16.7%) -> reverted`,
+then `the win is inside the noise; that is not a win` and `this machine's noise floor is 16.7% —
+close things down or raise KDOS_MARCH_RUNS`, each indented under the first.
 
 Asks whether building a port for this processor's instruction-set level (`-march=x86-64-v2`,
 `-v3` or `-v4`) makes it faster here. `probe` reads `/proc/cpuinfo` for the flags each level
@@ -2534,7 +2792,8 @@ A developer medium, one that carries the sources, is made and used in four steps
 
 1. On a build machine, in a checkout of the repository, run `make fetch` and then
    `make build KDOS_ISO_SOURCES=1`.
-2. Write the ISO to a USB stick and boot it.
+2. Write the ISO it makes, `build/iso-build/kdos-full.iso`, to a USB stick and boot it. A release's
+   [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) is such a medium.
 3. Mount a real disk with at least 25 GB free (not tmpfs and not an overlay), for example at
    `/mnt/disk`.
 4. Run `sudo kdos rebuild /mnt/disk/work`.
@@ -2565,9 +2824,9 @@ medium has been run through every phase; see
 ### kdos persist
 
 ```sh
-kdos persist [--json]                                  # report
-sudo kdos persist create [<device>] [--yes]            # -y also works
-sudo kdos persist reset [--home | --system] [--yes]    # from the clean session
+kdos persist [--json]                                # report
+sudo kdos persist create [<device>] [--yes]          # -y also works
+sudo kdos persist reset [--home | --system] [--yes]  # from a clean one
 ```
 
 ```
@@ -2736,15 +2995,15 @@ compared, and a failed verify prints both.
 ### kdos speech
 
 ```sh
-kdos speech transcribe [--notify] [--] FILE...   # a .txt beside each file
-kdos speech say [--voice NAME] [--] [TEXT...]    # read TEXT, or standard input, aloud
-kdos speech sync                                 # Klipper's Read Aloud action
-kdos speech list              # the transcription models, and which are here
+kdos speech transcribe [--notify] [--] FILE...  # a .txt beside each
+kdos speech say [--voice NAME] [--] [TEXT...]   # TEXT, or stdin, aloud
+kdos speech sync              # Klipper's Read Aloud action
+kdos speech list              # the transcription models, which are here
 kdos speech get [NAME]        # fetch one; base.en when no name is given
-kdos speech where             # the directories searched, and the models in each
+kdos speech where             # the directories searched, their models
 kdos speech remove NAME
 kdos speech voice list        # the Piper voices, and which are here
-kdos speech voice get [NAME]  # fetch one; en_US-lessac-medium when no name is given
+kdos speech voice get [NAME]  # fetch one; en_US-lessac-medium unnamed
 kdos speech voice remove NAME
 ```
 
@@ -2756,9 +3015,10 @@ runs `say`.
 None of the programs or models is on the image. Each is a port:
 
 ```sh
-sudo kdos update install whisper.cpp             # whisper-cli, for get and transcribe
-sudo kdos update install whisper-model-base-en   # base.en in /usr/share/whisper.cpp/models
-sudo kdos update install piper                   # for voice get and say
+sudo kdos update install whisper.cpp     # whisper-cli: get, transcribe
+sudo kdos update install whisper-model-base-en
+                       # base.en in /usr/share/whisper.cpp/models
+sudo kdos update install piper           # for voice get and say
 ```
 
 `get` and `transcribe` need `whisper-cli`, and `voice get` and `say` need `piper`. A verb whose
@@ -2901,6 +3161,14 @@ and `service start <Tab>` (or any verb that takes a name) those full names, from
 (letters, digits, `_`, `-` and `.`, at most 64 characters) is refused, because a name placed into
 a file pattern could match anything.
 
+`help`, `--help` and `-h` print the usage on standard output and exit 0. A usage error prints one
+line on standard error and exits 2: no verb (which prints the usage instead), an unknown verb
+(`service: unknown command 'x' — try: service help`, judged before any name is asked for), a verb
+without its name, or a name that is not a plain name. A name that no script matches prints
+`service: no service '<name>' — try: service list` on standard error and exits 1. Every message
+names the program as it was started, `ksvc` or `service`. `ksvc stop-supervised` and `ksvc check`
+without a name are usage errors too.
+
 **Your own services.** `--user` works on a second table: the scripts in `/etc/kdos/user-services`
 (the session bus, PipeWire, WirePlumber, pipewire-pulse, mpd, your timers and your boxes), which
 turnstile's `ksvc` backend starts at your first login and stops at your last, with their pid,
@@ -3027,7 +3295,7 @@ treated as absent, never as partial.
 | `crypt <fs-uuid>` | Print the LUKS container recorded for the slot whose root filesystem has that UUID; asked by the initramfs after `select`, silent with exit 1 when there is none |
 | `deploy <root> [<a\|b>]` | Copy the kernel and initramfs from a slot's root into that slot's directory on the ESP, with the root's identity as `EFI/kdos/<slot>/release`. Deploying into the unfilled slot clears the mark and rewrites the menu, so its entry comes back. The installer writes each slot's first `release` record itself, `a` and, on an A/B install, `b`, so both slots carry a version from the first boot |
 | `theme [--print] [<accent>]` | Write the accent's console palette to `/etc/vtrgb` and rewrite the theme lines of `limine.conf` (the default accent when none is named); a machine with no `limine.conf` keeps its boot menu and still exits 0. `--print` prints the `limine.conf` lines and writes nothing |
-| `splash phosphor\|modern` | The boot splash's motion, as `kdos.splash=` on every KDOS entry |
+| `splash phosphor\|snow\|modern` | The boot splash's motion, as `kdos.splash=` on every KDOS entry |
 | `palette [<accent>]` | Print the console palette (the `/etc/vtrgb` format) for an accent, the default one when none is named |
 
 `status --json` prints one line. `configured`, `live`, `active`, `trying`, `slot_a`, `slot_b`, `crypt_a`,
@@ -3231,10 +3499,11 @@ treated as a tarball; anything else as a plain binary.
 ### kdos-sfx
 
 ```sh
-kdos-sfx login | notify | error | degauss | logout | warning
-kdos-sfx complete | added | removed
+kdos-sfx [--voice kdos|winter] login | notify | error | degauss
+kdos-sfx [--voice kdos|winter] logout | warning | complete
+kdos-sfx [--voice kdos|winter] added | removed
 kdos-sfx --route
-kdos-sfx render <dir> [--format oga|wav]
+kdos-sfx render <dir> [--format oga|wav] [--voice kdos|winter]
 ```
 
 The machine's sounds, synthesised from square and triangle waves in the program itself, so there
@@ -3247,6 +3516,14 @@ same numbers. Played by name, a sound goes through `pw-cat` when PipeWire is run
 `--route` prints which it would use. With no audio device, no player or no session it exits 0
 without a word, because a decoration that prints an error at every login is one people remove.
 `$KDOS_NO_SFX` set to anything mutes it.
+
+There are two voices. `kdos`, the default, has every sound. `winter` has three, made of bells: the
+opening phrase of "Jingle Bells" (James Lord Pierpont, 1857, in the public domain) for the login, a
+falling three-bell figure for the log-out and one high bell for a notification. Played, a sound the
+winter voice lacks is the kdos voice's. Rendered with `--voice winter`, only those three files are
+written, into the `kdos-winter` theme (`/usr/share/sounds/kdos-winter/`), which inherits `kdos` for
+the rest and is what [`kdos season`](#kdos-season) selects; it is also listed on the System Sounds
+page.
 
 ### kdos-mpctl
 
@@ -3314,7 +3591,8 @@ list.
 - [Discover](discover.md): the graphical side of `kdos update` and `kdos app`
 - [The daemons](daemons.md): what `doctor` checks and `ksvc` supervises
 - [Theming](../02-user-guide/theming.md): `kdos theme` and `kdos phosphor` from the user's side
-- [Applications](../02-user-guide/applications.md): `kdos app` from the user's side
+- [Applications](../02-user-guide/applications.md): `kdos app` and `kdos search` from the user's
+  side
 - [kdos-appbox](kdos-appbox.md): the program `kdos app` drives
 - [Boot and init](../03-architecture/boot-and-init.md): A/B slots, persistence and service scripts
 - [Packaging](../03-architecture/packaging.md#updating-a-machine): what an update is, in full

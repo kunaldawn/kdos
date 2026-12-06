@@ -8,8 +8,8 @@
 #   ports/srclib.sh — the source archive's addressing, shared
 # ---------------------------------
 #
-# Sourced by ports/fetch, ports/publish, script/hooks/pre-push and
-# testing/preflight.sh. Nothing here downloads or uploads; it answers "where
+# Sourced by ports/fetch, ports/publish, ports/sfmirror, script/hooks/pre-push
+# and testing/preflight.sh. Nothing here downloads or uploads; it answers "where
 # does this hash live", "which hashes does this port name" and "is this index
 # well-formed", so the callers cannot disagree about any of them.
 #

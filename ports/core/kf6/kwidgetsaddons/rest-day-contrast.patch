@@ -1,5 +1,7 @@
 Subject: Draw rest days in the red that contrasts most with the calendar's ground, dimmed in a disabled table
 
+To offer upstream: frameworks/kwidgetsaddons.
+
 --- a/src/kdatetable.cpp
 +++ b/src/kdatetable.cpp
 @@ -25,6 +25,63 @@

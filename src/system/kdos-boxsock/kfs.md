@@ -27,15 +27,18 @@ toolkit. Its arguments, its lock and its exit codes are in
 
 ## Notes
 
-- **It uses none of KDOS's own libraries.** The build compiles `main.c` with the protocol code
-  `wayland-scanner` generates and links `wayland-client`, nothing else.
+- **It compiles in libkbase and links `wayland-client`.** The build compiles `main.c` with the
+  protocol code `wayland-scanner` generates and `src/libs/libkbase/*.c`, for `kb_name_ok`, the one
+  name rule `kdos-appbox` checks a box name with; a private copy could accept a name the box was
+  never created under.
 - **The protocol comes from wayland-protocols' `staging/` directory**, found through
   `pkg-config --variable=pkgdatadir wayland-protocols`. The scanner writes the client header and
   the `private-code` glue into the work directory, and `-I.` is what lets `main.c` include the
   header.
-- **The compile line passes no `-D_GNU_SOURCE`.** `main.c` defines it itself, guarded by
-  `#ifndef`, because `testing/selftest.sh` compiles the same file with the define on its command
-  line and `-Werror`, where an unguarded second definition is an error.
+- **The compile line passes `-std=gnu11 -D_GNU_SOURCE`**, which libkbase's sources need, as every
+  program that compiles them passes. `main.c` defines `_GNU_SOURCE` itself as well, guarded by
+  `#ifndef`, so the define on the command line is not a second definition under
+  `testing/selftest.sh`'s `-Werror`.
 - **The socket's path has to fit a Unix socket address**, 108 bytes:
   `$XDG_RUNTIME_DIR/kdos/box/<box>/wl[.<stem>]@<display>`. A box name long enough to overflow it
   is refused with that reason rather than bound under a shortened name the box could not find.

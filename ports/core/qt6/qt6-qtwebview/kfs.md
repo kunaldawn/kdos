@@ -2,7 +2,7 @@
 Qt WebView for Qt 6 shows web content in a Qt Quick item through the platform's own web engine.
 On Linux that engine is Qt WebEngine, so the module is a thin layer over
 [qt6-qtwebengine](#port-qt6-qtwebengine): the `WebView` QML type and a plugin that renders it
-with a `WebEngineView`. [neochat](#port-neochat) requires it, and [tokodon](#port-tokodon) uses it.
+with a `WebEngineView`. [tokodon](#port-tokodon) uses it.
 
 ## Flags
 - `-DFEATURE_webview_webengine_plugin=ON` — build the Qt WebEngine plugin, the only backend Qt

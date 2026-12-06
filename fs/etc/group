@@ -16,6 +16,7 @@ at:x:15:
 cdrom:x:16:kdos
 man:x:17:
 dial:x:18:
+clock:x:19:
 games:x:20:
 render:x:28:kdos
 input:x:29:kdos

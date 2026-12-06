@@ -62,7 +62,7 @@ device when the store is on the boot disk:
 
 The menu entry that skips the store:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=399-404 pin=2aed62e4ba8e -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=426-431 pin=2aed62e4ba8e -->
 
 ## Usage
 

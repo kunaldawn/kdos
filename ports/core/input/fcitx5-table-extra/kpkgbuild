@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = fcitx5-table-extra
+version     = 5.1.13
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = c5f6f841279bb9597d8f075169b2eab44e7904b131fddd81a4369cb3e0c01ffd  fcitx5-table-extra-5.1.13.tar.zst
+description = Chinese table input methods for fcitx5: Cangjie, Quick, Array 30, Boshiamy, Zhengma, Wubi 98 and Cantonese
+homepage    = https://github.com/fcitx/fcitx5-table-extra
+license     = GPL-3.0-or-later
+depends     = cmake extra-cmake-modules fcitx5 fcitx5-chinese-addons libime gettext

@@ -21,3 +21,19 @@
 # skipped.
 
 icu 78.3 ICU 79 (Unicode 18) aborts V8's gen-regexp-special-case in nodejs 26.10.0 and 26.13.1 (Check failed: ch <= 0xffff); lifts when nodejs carries V8 main's RemoveSupplementary change
+python3 3.14.10 Python 3.15 removes PyWeakref_GetObject(), which python3-pyqt5 5.15.11 (its last release) calls, so pyqt5 and its consumers (gnuradio, gr-osmosdr, python3-pyqtgraph) do not build; 3.14.10 is the newest 3.14
+python3-tkinter 3.14.10 built from the python3 source (group python3), held with it
+zls 0.16.0 needs zig 0.17 (minimum_zig_version 0.17.0); zig is held at 0.16.0 because zig 0.17 needs LLVM 22, which has no slot port
+ncdu 2.11.1 needs zig 0.17 (minimum_zig_version 0.17.0); zig is held at 0.16.0 because zig 0.17 needs LLVM 22, which has no slot port
+spirv-llvm-translator 23.1.2 23.1.3 and 23.1.4 pin SPIRV-Headers commits newer than its newest release (1.202609.0 lacks CapabilityBFloat16ArithmeticEXT and OpSubgroupBitcastShuffleINTEL); 23.1.2 builds against the released headers
+pdfium 7988 8138's standalone build compiles core/fxcrt against third_party/dragonbox/src, which its vendor bundle does not carry; it also needs gn's --script-executable, pdf_use_libyuv = false, the brotli unbundle shim and a fix to fxcodec's libjpeg_turbo dependency
+ghc 9.12.4 cabal-install 3.18.2.0, the newest, has bootstrap plans for GHC 9.6.7 to 9.12.4 only, so on GHC 9.14.1 cabal-install, pandoc and shellcheck do not build; GHC 9.14.1's hadrian bootstrap has no plan for the 9.10.3 seed either
+zig 0.16.0 zig 0.17 does find_package(llvm 22), and the tree has slot ports only for LLVM 21 and the system LLVM 23
+orcaslicer 2.4.2 2.5.3 reworks its dependency build: CGAL 6.2.1, OCCT 8.0.1, OpenCV 4.14, a new wxWidgets fork commit, and newly vendored FFmpeg, Assimp, libdatachannel, SolveSpaceLib, an embedded CPython and wxInspector, with the musl and OCCT patches to rebase
+cura 5.13.0 5.14.0 needs curaengine and uranium 5.14.0 with it
+curaengine 5.13.0 5.14.0 requires cura-formulae-engine, which pulls in foonathan-lexy and zeus_expected; none of the three is a port
+uranium 5.13.0 released with cura at one version; held with cura at 5.13 (series = 5.13)
+bat 0.26.1 delta 0.23.0, the newest, vendors the bat crate at 0.26.1 and its build stops unless the installed bat reports the same version; lifts when delta vendors bat 0.27
+python3-pydantic-core 2.46.5 the pydantic 2.13.5 vendored in ocrmypdf 17.13.0 pins pydantic-core 2.46.5 exactly; 2.50.5 moves with ocrmypdf 17.14 and pydantic 2.14.4
+ocrmypdf 17.13.0 17.14.x needs pydantic 2.14, which pins pydantic-core 2.50.5, and python3-pydantic-core is held at 2.46.5
+python3-pyqt6-webengine 6.11.0 6.140.1 built over Qt 6.12 enables its QtWebEngine_6_12_0 bindings, which name API that Qt WebEngine 6.11.3 lacks; moves with qt6-qtwebengine (series = 6.11), for which Qt has published no 6.12

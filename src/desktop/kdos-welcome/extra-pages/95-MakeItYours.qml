@@ -25,10 +25,17 @@
  *
  * A GROUP WITH NO SIZE IS NOT OFFERED. The size is null when the signed
  * binhost index is not in /var/lib/kdos/binhost, or when some package of the
- * group is not prebuilt, and a prebuilt install refuses both. Fetching the
- * index needs root and this page has no root path but the helper's, so with
- * no index at all the page says to connect and press Refresh on Discover's
- * Updates page, which fetches it, and offers to look again. When the command
+ * group is not prebuilt, and a prebuilt install refuses both. With no index
+ * at all the page fetches it once as it opens, the way Discover's Refresh
+ * does: kdos-sysupdated's CheckNew on the system bus (org.freedesktop.
+ * sysupdate1, its host target), which polkit allows the active session with
+ * no password and which fetches the release's binhost index, with the tree
+ * on a machine with two slots, before it answers; the groups are read again
+ * when it answers, whatever it says. A fetch that still leaves no index (no
+ * network, or one asked for within the daemon's hour since the last) says
+ * so, with a button for the network settings and Look Again, which asks
+ * again. The daemon fetches at most once an hour unless its last fetch found
+ * no network, so Look Again after connecting fetches. When the command
  * also says nothing names a binhost for this tree and no refresh can name one
  * (`binhost` false: the last refresh found none, the published tree is older,
  * or there is no second slot to take a tree into), the page says instead that
@@ -80,6 +87,9 @@ Welcome.ScrollablePage {
     readonly property bool noIndex: Groups.noIndex(page.groups)
     readonly property bool noBinhost: Groups.noBinhost(page.groups)
     readonly property bool installing: page.job !== null
+    // CheckNew is running; fetched is set once one has answered.
+    property bool fetching: false
+    property bool fetched: false
     readonly property real downloadBytes: Groups.bytes(page.groups, page.chosen)
 
     function refresh(): void {
@@ -87,6 +97,24 @@ Welcome.ScrollablePage {
             page.groups = Groups.rows(value);
             page.loaded = true;
             page.chosen = page.chosen.filter(id => page.groups.some(g => g.id === id && Groups.installable(g)));
+            if (page.noIndex && !page.noBinhost && !page.fetched) {
+                page.fetchIndex();
+            }
+        });
+    }
+
+    // The binhost index, through kdos-sysupdated; the groups are read
+    // again once it answers.
+    function fetchIndex(): void {
+        if (page.fetching) {
+            return;
+        }
+        page.fetching = true;
+        run.systemCall("org.freedesktop.sysupdate1", "/org/freedesktop/sysupdate1/target/host",
+                       "org.freedesktop.sysupdate1.Target.CheckNew", [], (code, text) => {
+            page.fetching = false;
+            page.fetched = true;
+            page.refresh();
         });
     }
 
@@ -159,20 +187,27 @@ Welcome.ScrollablePage {
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
+            type: Kirigami.MessageType.Information
+            visible: page.fetching
+            text: i18ndc("kdos-welcome", "@info:status", "Fetching the list of ready-made packages…")
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
-            visible: page.loaded && page.noIndex && !page.noBinhost
-            text: i18ndc("kdos-welcome", "@info", "This computer does not have the list of ready-made packages yet. Connect to the internet, open Discover, press Refresh on its Updates page, then look again here.")
+            visible: page.loaded && page.fetched && !page.fetching && page.noIndex && !page.noBinhost
+            text: i18ndc("kdos-welcome", "@info", "The list of ready-made packages could not be fetched. Connect to the internet, then look again.")
             actions: [
                 Kirigami.Action {
-                    text: i18ndc("kdos-welcome", "@action:button", "Open Discover")
-                    icon.name: "plasmadiscover"
-                    onTriggered: Welcome.Utils.launchApp("org.kde.discover")
+                    text: i18ndc("kdos-welcome", "@action:button", "Connect to a Network…")
+                    icon.name: "network-wireless"
+                    onTriggered: run.launch(["kcmshell6", "kcm_networkmanagement"], null)
                 },
                 Kirigami.Action {
                     text: i18ndc("kdos-welcome", "@action:button", "Look Again")
                     icon.name: "view-refresh"
-                    enabled: !page.installing
-                    onTriggered: page.refresh()
+                    enabled: !page.installing && !page.fetching
+                    onTriggered: page.fetchIndex()
                 }
             ]
         }
@@ -181,7 +216,7 @@ Welcome.ScrollablePage {
             Layout.fillWidth: true
             type: Kirigami.MessageType.Information
             visible: page.loaded && page.noBinhost
-            text: i18ndc("kdos-welcome", "@info", "This release names no binary host, so no group can be installed ready-made. Discover can build programs on this computer.")
+            text: i18ndc("kdos-welcome", "@info", "This release names no package server, so no group can be installed ready-made. Discover can build programs on this computer.")
             actions: [
                 Kirigami.Action {
                     text: i18ndc("kdos-welcome", "@action:button", "Open Discover")

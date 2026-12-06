@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = mangohud
+version     = 0.8.4
+release     = 1
+source      = $name-$version.tar.xz::https://github.com/flightlessmango/MangoHud/releases/download/v$version/MangoHud-v$version-Source.tar.xz
+sha256      = bbe5a2b976313c53f21dc24b98bbed03226589460a0cce20d923cb2c36c9d8b0  mangohud-0.8.4.tar.xz
+description = MangoHud — a Vulkan and OpenGL overlay showing frame rate, frame times and CPU and GPU load
+homepage    = https://github.com/flightlessmango/MangoHud
+license     = MIT
+depends     = meson ninja pkgconf python3 python3-mako glslang spdlog dbus libX11 wayland libxkbcommon vulkan-loader

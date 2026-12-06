@@ -5,6 +5,8 @@ under [KDE Action Restrictions] ghns=false and opens a dialog that only
 says it is not allowed. The action now takes the visibility KNewStuff's
 own actions take from the same kiosk check.
 
+To offer upstream: education/klettres.
+
 --- a/src/klettres.cpp
 +++ b/src/klettres.cpp
 @@ -23,6 +23,7 @@

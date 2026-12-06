@@ -5,8 +5,8 @@ runtime under `/usr/lib/libreoffice`. Like every application it is ported with t
 is written for, and this build carries three front ends: the GTK 3 plugin, the Qt 6 plugin and
 the KDE Frameworks 6 plugin built on it, which a Plasma session uses. Writer, Calc, Impress,
 Draw and Math are the programs the shipped file associations open office documents in. It is
-built from three sources: its own, a separate help tarball, and a vendor bundle of the libraries
-it builds itself. See
+built from two sources: its own and a vendor bundle of the libraries it builds itself. It is not
+on the installation medium; the `everyday` group installs it with Thunderbird in one step. See
 [Applications bring their own toolkit](../../../../docs/kdos/01-philosophy/principles.md#applications-bring-their-own-toolkit).
 
 ## Flags
@@ -23,8 +23,17 @@ it builds itself. See
 - `--with-external-tar="$SRC_ROOT/externals"`, `--disable-fetch-external` — Find the bundled
   third-party tarballs in `externals/`, which is where the vendor bundle unpacks, and never
   download one: a file missing from the bundle is a build error.
-- `--with-help=html` — Build the help as local HTML pages from the help tarball, which unpacks
-  as `helpcontent2` inside the source tree, where configure looks for it.
+- `--without-help` — No local help: F1 and the Help menu open the online help at
+  help.libreoffice.org in the web browser. Upstream's default, named. The local HTML help is 63 MiB
+  installed and needs a third source, the help tarball.
+- `--with-theme="breeze breeze_dark breeze_svg breeze_dark_svg colibre"` — Install only these icon
+  themes, not upstream's twenty. LibreOffice draws its toolbars with Breeze or Breeze Dark in a
+  Plasma session, following the colour scheme, and with Colibre, upstream's own theme, where no
+  desktop names one; the others are a choice under Tools, Options, View that few make, and each
+  is a zipped icon set of 2 to 16 MiB, about 60 MiB for the fifteen left out.
+- `--with-galleries=no`, `--with-templates=no` — No clip-art galleries and no document templates,
+  23 MiB installed. The Gallery sidebar opens empty, and Impress's Select a Template
+  dialog has no templates to offer; a new presentation starts from the blank layout.
 - `--without-java`, `--without-junit` — No Java components, and so none of the parts written in
   Java: the HSQLDB embedded database, the report builder, and the BeanShell and Rhino script
   providers. `--without-junit` drops the JUnit tests, which need Java anyway.

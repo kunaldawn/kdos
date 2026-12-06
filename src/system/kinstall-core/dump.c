@@ -688,12 +688,15 @@ static void plan_dump(int json)
 			kb_json_str(&b, ki_native[i].id);
 		}
 	}
-	/* Whether `kdos update` has a binhost to fetch them from, and
-	 * whether there is a network to fetch over (probe.c): with either
-	 * missing they are recorded, and a front end says which. */
-	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s",
+	/* Whether `kdos update` has a binhost to fetch them from, whether
+	 * there is a network to fetch over, and whether that binhost is the
+	 * boot medium's, which needs none (probe.c): with no binhost, or with
+	 * neither a network nor the medium, they are recorded, and a front
+	 * end says which. */
+	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s, \"medium\": %s",
 		      ki_binhost_named ? "true" : "false",
-		      ki_sys.network ? "true" : "false");
+		      ki_sys.network ? "true" : "false",
+		      ki_binhost_medium ? "true" : "false");
 	kb_buf_str(&b, ",\n  \"services_off\": [");
 	if (svc.n)
 		kb_buf_str(&b, svc.p);

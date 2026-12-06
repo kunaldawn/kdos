@@ -35,6 +35,11 @@
 
 void tracef(const char *fmt, ...);
 void notify(const char *summary, const char *body);
+/* A usage error: the message on stderr and exit 2, the status every KDOS
+ * program gives a command line it cannot take (kb_die's 1 is the status of a
+ * command that ran and failed). */
+void usage_die(const char *fmt, ...)
+	__attribute__((noreturn, format(printf, 1, 2)));
 unsigned long long proc_start_time(long pid);
 
 /* Where writes to `path` land, asked of its nearest existing directory. A
@@ -179,10 +184,11 @@ int  box_lane(const Profile *p);
 int  profile_granted(const Profile *p, const char *name);
 /* The `x11` key resolved: 1 when the box is handed the session's display. */
 int  profile_x11(const Profile *p);
-/* 1 when the profile is valid for a container name, a profile file name and
- * a socket path component. BOX_NAME_RULE is that rule as a person reads it,
- * the one wording every refusal of a name prints. */
-int  box_name_ok(const char *s);
+/* A box name is libkbase's one name rule, kb_name_ok: a container name, a
+ * profile file name, a socket path component and a KWin app id at once.
+ * BOX_NAME_RULE is that rule as a person reads it, the one wording every
+ * refusal of a name prints. */
+#define box_name_ok kb_name_ok
 #define BOX_NAME_RULE "a box name is 1 to 63 of the characters A-Z a-z 0-9 . _ -, " \
 		      "starting with a letter or a digit"
 
@@ -566,7 +572,84 @@ int cat_chain(const char *id, const CatPack *out[CAT_CHAIN_MAX]);
 int cat_env(const char *id, char out[][256], int max);
 int cat_cmds(const char *id, char out[][64], int max);
 int cat_needs(const char *id, char out[][CAT_ID_MAX], int max);
-int cat_deb(const char *id, char *url, size_t un, char *pat, size_t pn);
+
+/*
+ * Where a row's own package comes from when Debian does not carry it:
+ *   CAT_SRC_GITHUB   `deb <id> github <owner>/<repo> <asset> [<tag-prefix>]`
+ *   CAT_SRC_URL      `deb <id> url <https-url> [<sha256>]`
+ *   CAT_SRC_REPO     `repo <id> <uri> <suite> <component|-> <key-url>
+ *                     <fingerprint>[,<fingerprint>…]`
+ * A GitHub `asset` is the file name with `{tag}` and `{version}` standing for
+ * the release's tag and the tag less its prefix. CAT_SRC_BAD is a row that
+ * names a source in a form the build refuses: a value outside its alphabet
+ * would otherwise reach a RUN line.
+ */
+enum { CAT_SRC_NONE, CAT_SRC_GITHUB, CAT_SRC_URL, CAT_SRC_REPO, CAT_SRC_BAD };
+typedef struct {
+	int  kind;
+	char url[512];		/* URL: the .deb; REPO: the repository URI */
+	char repo[128];		/* GITHUB: <owner>/<repo>                  */
+	char asset[128];	/* GITHUB: the asset's file-name template  */
+	char prefix[32];	/* GITHUB: "" when the row names no prefix */
+	char sha256[65];	/* URL: "" when the download is not pinned */
+	char suite[64];		/* REPO                                    */
+	char component[64];	/* REPO: "" for a flat repository          */
+	char key[512];		/* REPO: the signing key, over https       */
+	char fpr[256];		/* REPO: the pinned fingerprints           */
+} CatSource;
+int cat_source(const char *id, CatSource *out);
+
+/* `grant <id> <name>…`, joined with commas for `kdos-box create grant=`. */
+int cat_grant(const char *id, char *out, size_t n);
+/* `args <id> <program> <flags…>`: -1 when no row names `program`. */
+int cat_args(const char *id, const char *program, char *out, size_t n);
+/* The licence and author of an `about` row; -1 when the row has none. */
+int cat_about(const char *id, char *licence, size_t ln, char *author,
+	      size_t an);
+/* An `about` licence of this prefix (AppStream's own spelling) marks a row
+ * whose software is proprietary: fetched from its vendor on this machine,
+ * under the vendor's licence, and never hosted by KDOS. */
+#define CAT_PROPRIETARY "LicenseRef-proprietary"
+/* 1 when the row's `about` licence is CAT_PROPRIETARY, alone or with
+ * `=<url>`. */
+int cat_proprietary(const char *id);
+/*
+ * A row's publisher download, out of its `bin` row and the `sha256` and `sig`
+ * rows beside it: an archive or an AppImage unpacked under /opt/<id>. A
+ * GitHub row names `repo`, `asset` (with `{tag}` and `{version}`) and
+ * `prefix`, as a `deb github` row does; otherwise `tmpl` is "" when `url` is
+ * the download itself, and any other `tmpl` is the file-name tail of the
+ * first URL the `url` answer lists.
+ */
+typedef struct {
+	char format[12];		/* tar | zip | appimage             */
+	char url[512];
+	char tmpl[512];
+	char repo[128];			/* GitHub: <owner>/<repo>           */
+	char asset[128];		/* GitHub: the file-name template   */
+	char prefix[32];		/* GitHub: "" for no tag prefix     */
+	char sha256[72];		/* "" when the row pins none        */
+	char sigfpr[72];		/* "" when the row checks none      */
+	char sigkey[512];
+} CatBin;
+int cat_bin(const char *id, CatBin *out);
+
+/* An `entry` row: the launcher written into the image for a download that
+ * ships none, and the command on the box's PATH that it runs. */
+typedef struct {
+	char cmd[64];
+	char name[128];
+	char program[256];		/* under /opt/<id>, with its arguments */
+	char icon[512];			/* a path under /opt/<id>, an https URL
+					   or an icon-theme name            */
+	char cats[256];
+	char mime[512];
+} CatEntry;
+int cat_entries(const char *id, CatEntry *out, int max);
+
+/* The Debian suite a `release` row adds for this row and every row built on
+ * it, nearest first; "" when the chain names none. */
+int cat_release(const char *id, char *out, size_t n);
 /* `box` selects boxgraft over graft. */
 int cat_grafts(const char *id, int box, char from[][256], char to[][256],
 	       int max);
@@ -597,18 +680,35 @@ int  cat_selftest(void);
  * An image per catalogue row, each FROM the one below, so a runtime's layers
  * are stored once however many applications sit on it.
  */
+/* The image a base row with no `image` row builds FROM; the shipped
+ * catalogue names a dated tag for its `base` instead (store_base_image). */
 #define STORE_BASE_IMAGE "debian:trixie-slim"
 /* KDOS's distribution XDG defaults, bound read-only into every box at the
  * same path and named last in each launch's XDG_CONFIG_DIRS. */
 #define BOX_KDOS_XDG "/usr/share/kdos/xdg"
+/* Where every box sees the host's /usr/share/fonts, read-only: the local
+ * fonts directory fontconfig's default configuration reads, which a box's
+ * own packages never install into. */
+#define BOX_HOST_FONTS "/usr/local/share/fonts"
 #define STORE_IMG_PREFIX "kdos/"
 /* An EMPTY build context. Nothing is COPY'd in, and handing podman a real
  * directory makes it read and hash whatever is there for nothing. */
 #define STORE_EMPTY_CTX  "/var/empty"
+/* Where a `repo` row's pinned keyring and its sources file go in its image:
+ * <prefix><id>.gpg and <prefix><id>.sources. */
+#define STORE_VENDOR_KEYRING "/etc/apt/keyrings/kdos-"
+#define STORE_VENDOR_SOURCES "/etc/apt/sources.list.d/kdos-"
+/* An application image's record of its programs that run on a browser engine,
+ * one `chromium <program>` or `electron <program>` line each, written as the
+ * image is built and read by the launcher generator. Under usr/share, so the
+ * copy-out of a store box's entries and an exported pack both carry it. */
+#define STORE_ENGINES_DIR "/usr/share/kdos-appbox"
+#define STORE_ENGINES     STORE_ENGINES_DIR "/engines"
 
 /* The Containerfile for one row. Pure — no network, no podman, no filesystem —
  * which is why it is the seam --selftest drives. -1 when it would not fit:
- * half a Containerfile builds an image missing whatever the tail installs. */
+ * half a Containerfile builds an image missing whatever the tail installs;
+ * -2 when the row's vendor source is CAT_SRC_BAD. */
 int store_containerfile(const CatPack *p, const CatPack *parent,
 			const char *snapshot, char *out, size_t n);
 
@@ -625,8 +725,24 @@ int store_install_many(const char *const *ids, int n, int dry);
  * 1 refused or failed. */
 #define STORE_DEB_PREFIX "deb."
 int store_deb_install(const char *spec, int dry);
+/* The catalogue row a `deb.<P>` box's image is built on: the image's
+ * STORE_PARENT_LABEL, or "base" for an image without one. Its chain is the
+ * box's, for the launch environment and for what an uninstall keeps. */
+#define STORE_PARENT_LABEL "io.kdos.parent"
+void store_deb_parent(const char *box, char *out, size_t n);
 int store_deb_uninstall(const char *spec);
 int store_uninstall_many(const char *const *ids, int n);
+/* Each row's digest, base-first: the SHA-256 of the row below's and the row's
+ * own Containerfile, which a built image carries as its io.kdos.row label.
+ * -1 when a row has no Containerfile. */
+int store_chain_digests(const CatPack *const *chain, int n, char dig[][65]);
+/* Build again what is out of date under each id (a catalogue id, a group or
+ * deb:<package>), or under every store box with `all`, and make each box again
+ * over its new image with its profile kept. Returns how many failed. */
+int store_update_many(const char *const *ids, int n, int all, int dry);
+/* `catalogue --updates`: one line per store box whose image is not its
+ * chain's digest. */
+int store_list_updates(void);
 /* Regenerate the user's launchers, shims and mime cache from every store box
  * and every installed app pack. The pack walk cannot see a store box: it is an
  * IMAGE and kdos-packd has never heard of it, so an application installed here

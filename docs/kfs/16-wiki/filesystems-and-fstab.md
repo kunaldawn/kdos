@@ -75,7 +75,7 @@ line of the table names. Every key and line is described in
 **The installer's lines.** On an installed system the installer puts its own lines in front of the
 image's, keeping every shipped one, from `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=2939-2973 pin=3700d7bc6497 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=2938-2972 pin=3700d7bc6497 -->
 
 So an installed `fstab` holds, in order:
 

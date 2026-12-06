@@ -40,13 +40,13 @@ another disk's live `KDOS` entry is kept.
 The medium's menu is a heredoc in the ISO step, written into the ISO tree and never into the root
 filesystem:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=345-412 pin=1eea241a2323 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=359-439 pin=327b291417b4 -->
 
 `$BOOT_THEME` is the output of `kdos-bootctl theme --print` for the [accent]{.idx} the image is built in;
 `$WALLPAPER` and `$FONT_LINES` name the backdrop and the converted Terminus face, when the build
 found them. The memory test entry is appended after it:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=426-440 pin=7b1027ac2506 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=453-467 pin=7b1027ac2506 -->
 
 The medium is ISO9660 and read-only, so this file cannot be edited on a written stick. A change
 for one boot is made in Limine's editor (see [Usage](#usage)); a lasting change is a change to
@@ -58,7 +58,7 @@ for one boot is made in Limine's editor (see [Usage](#usage)); a lasting change 
 between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and, on an encrypted install,
 `cryptdevice=UUID=<luks>:kdosroot`, from `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4009-4041 pin=d3c3c16c8cf7 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4019-4051 pin=d3c3c16c8cf7 -->
 
 `KI_QUIET` is `quiet loglevel=3 vt.global_cursor_default=0`: no kernel message below an error and
 no text cursor is drawn between the splash and the login screen.
@@ -131,10 +131,10 @@ described on [Microcode and firmware](microcode-and-firmware.md#the-regulatory-d
 | Live medium | Installed machine |
 |---|---|
 | `KDOS Live` | `KDOS <version>` |
-| `KDOS Live (clean session)`: adds `nopersist` | `KDOS <version> (verbose)`: `loglevel=7`, no `quiet` and no splash |
-| `KDOS Live (verbose)`: `loglevel=7`, no `quiet` and no splash | `KDOS <version> (single user)`: `loglevel=7 single`, no splash |
-| `Memory Test (memtest86+)`, UEFI only | `KDOS <version> (slot <X>)`, when the other root slot has a root and a kernel and is not marked `unfilled` |
-| | `Memory Test (memtest86+)`, UEFI only |
+| `KDOS Live (screen reader)`: adds `kdos.screenreader`, and Orca speaks from the start of the session | `KDOS <version> (verbose)`: `loglevel=7`, no `quiet` and no splash |
+| `KDOS Live (clean session)`: adds `nopersist` | `KDOS <version> (single user)`: `loglevel=7 single`, no splash |
+| `KDOS Live (verbose)`: `loglevel=7`, no `quiet` and no splash | `KDOS <version> (slot <X>)`, when the other root slot has a root and a kernel and is not marked `unfilled` |
+| `Memory Test (memtest86+)`, UEFI only | `Memory Test (memtest86+)`, UEFI only |
 
 The live medium's quiet entries carry `console=tty0 console=ttyS0,115200n8`. The kernel prints its
 messages on both, and the last one named, the serial line at 115200 baud, becomes `/dev/console`, where the

@@ -80,7 +80,12 @@ is in the `src-art` group below. How SDDM is started and when it gives way to a 
 [fcitx5](#port-fcitx5) comes with its engines: [libime](#port-libime) and
 [fcitx5-chinese-addons](#port-fcitx5-chinese-addons) for Chinese,
 [anthy-unicode](#port-anthy-unicode) and [fcitx5-anthy](#port-fcitx5-anthy) for Japanese, and
-[libhangul](#port-libhangul) and [fcitx5-hangul](#port-fcitx5-hangul) for Korean, then
+[libhangul](#port-libhangul) and [fcitx5-hangul](#port-fcitx5-hangul) for Korean,
+[fcitx5-m17n](#port-fcitx5-m17n) over [m17n-lib](#port-m17n-lib) and [m17n-db](#port-m17n-db)
+for the Indic scripts and the rest of m17n's languages, the tables of
+[fcitx5-table-other](#port-fcitx5-table-other) and [fcitx5-table-extra](#port-fcitx5-table-extra),
+[fcitx5-sayura](#port-fcitx5-sayura) for Sinhala and [fcitx5-unikey](#port-fcitx5-unikey) for
+Vietnamese, then
 [fcitx5-qt](#port-fcitx5-qt), [fcitx5-gtk](#port-fcitx5-gtk) and
 [fcitx5-configtool](#port-fcitx5-configtool).
 [plasma-keyboard](#port-plasma-keyboard) is the on-screen keyboard. fcitx5 is built for Wayland

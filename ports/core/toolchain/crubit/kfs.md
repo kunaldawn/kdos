@@ -39,3 +39,13 @@ The commit in `_commit` has to be the `CRUBIT_REVISION` that Chromium's
 `tools/rust/update_rust.py` names. The headers the tool writes include the support library
 installed beside it, and Chromium's build is written against that revision of both, so a version
 change of the `chromium` port reads that line from the new release and moves `_commit` with it.
+`version` is `0.` followed by that commit's date, so a newer commit always sorts higher.
+
+The program uses the compiler's internal crates, which change without notice between Rust
+releases, so a new commit has to compile against the tree's [rust](#port-rust), not only against
+the nightly Chromium pins. Check that before moving `_commit` by building the tool against that
+Rust version with its `rustc-dev` component. The source's `rust-toolchain.toml` asks for
+`nightly`. No rustup runs in the chroot, so the build ignores it, and `ports/fetch` overrides it
+with `RUSTUP_TOOLCHAIN` set to the tree's Rust version when it writes the vendor bundle. A
+check done by hand with rustup needs the same override, or it builds with whatever nightly is
+current.

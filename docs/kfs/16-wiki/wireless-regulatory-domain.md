@@ -41,11 +41,13 @@ signature check in silence and leaves the radio exactly where it was, on the wor
 One setting, `options cfg80211 ieee80211_regdom=<CC>`, where `<CC>` is a two-letter country code;
 the file kdos-settingsd writes puts a two-line comment naming the zone above it. The image ships
 no such file; two programs write it from the [time zone]{.idx}, looking the zone up in
-tzdata's `zone.tab`, which gives each zone one country.
+tzdata's `zone.tab`, which gives each zone one country. The installer's lookup,
+`ki_zone_country()`, takes the first code of the zone's `zone1970.tab` row for a zone `zone.tab`
+does not list, and the same country sets the installed system's formats.
 
 The installer writes it from the zone chosen on its *Time* page:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3074-3082 pin=5a0dbdc98892 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3060-3068 pin=3184ffec99de -->
 
 kdos-settingsd writes it whenever the time zone is changed later, and runs `iw reg set` so the
 running radio follows at once; for a zone with no country, such as `UTC`, it runs `iw reg set 00`,

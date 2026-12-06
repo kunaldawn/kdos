@@ -5,6 +5,8 @@ Make the AI auto-tools, aesthetic detection and auto-tagging default to off in
 from files.kde.org; they can still be switched on in the settings, which then
 asks for the models.
 
+KDOS-only: a first start offers no model download from files.kde.org, a default KDOS chooses.
+
 --- a/core/utilities/setup/misc/systemsettings.cpp
 +++ b/core/utilities/setup/misc/systemsettings.cpp
 @@ -64,9 +64,9 @@

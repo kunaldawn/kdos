@@ -19,7 +19,7 @@
 #   ports/publish --freeze <kdos-tag> [--dry-run | --check]
 #   ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned]
 #                 [--binhost <dir> | --no-binhost] [--image <dir> | --no-image]
-#                 [--sdk <path>] [--publish] [--dry-run]
+#                 [--sdk <path>] [--full-iso <path>] [--publish] [--dry-run]
 #   ports/publish --withdraw <kdos-tag> [--dry-run]
 #
 # THE ARCHIVE is a run of numbered volumes on $KDOS_SOURCES_REPO, GitHub
@@ -135,8 +135,9 @@
 #               release installs machines that never find this release's
 #               prebuilt packages, so it is refused.
 #               It uploads the ISO (--iso, default build/iso-build/kdos.iso) as
-#               kdos-<tag>.iso, or in parts kdos-<tag>.iso.partNN when it is
-#               larger than $SRC_PART_SIZE bytes; sources.sha256; the tag's
+#               kdos-<tag>.iso, or in parts kdos-<tag>.iso.partNN of
+#               $SRC_PART_SIZE bytes when it is $ISO_ASSET_MAX bytes or
+#               more, past what GitHub stores as one asset; sources.sha256; the tag's
 #               recipe-only ports tree as kdos-ports.tar.xz, which
 #               `kdos update fetch` installs, and its kdos-ports.tar.xz.sig; a
 #               SHA256SUMS over the whole ISO, each part and the rest;
@@ -181,6 +182,19 @@
 #               least seven hex digits, either the other's prefix): an SDK
 #               of another commit builds a tree other than the one the
 #               release names.
+#               THE FULL OFFLINE ISO (--full-iso, the image a
+#               KDOS_ISO_SOURCES=1 build writes as
+#               build/iso-build/kdos-full.iso) goes up as
+#               kdos-full-<tag>.iso.part01 … partNN, always in parts of
+#               $SRC_PART_SIZE bytes, with the tag's script/kdos-get-full.sh
+#               as kdos-get-full.sh, which fetches and joins them. It is
+#               checked as the ISO is, and its /sources/binhost/kdos-update.idx
+#               must name version <tag> and, when the binhost lane goes up,
+#               be that lane's index byte for byte; the script's KEYID must
+#               be the signing key's id. SHA256SUMS names the whole image,
+#               each part and the script, and the notes give the join
+#               command, the SourceForge mirror ports/sfmirror fills and
+#               the script.
 #               Then the release's own
 #               kdos-update.idx is written into the system release: one line
 #               per file, `<sha256> <size> <release> <asset> <path>`, with the
@@ -211,7 +225,13 @@
 #               with the token and page by page, refusing a draft still
 #               named `untagged-<hex>` and a second release titled
 #               `KDOS <tag>`. Assets are append-only here too: a same-name
-#               asset with other bytes stops the run with exit 2. --dry-run
+#               asset with other bytes stops the run with exit 2, except
+#               SHA256SUMS and SHA256SUMS.sig while the release is a draft,
+#               which this run replaces, since a run that adds the full
+#               ISO lists more files than the run before it. A public
+#               release whose SHA256SUMS differs is refused before any
+#               upload, and so is a run without --full-iso on a release
+#               that holds the full ISO's parts. --dry-run
 #               prints the plan and writes notes.md, with no network and no
 #               token; a refusal the real run would make is printed as
 #               FAILED and exits 1.
@@ -259,7 +279,8 @@
 #
 # KDOS_GITHUB_API, KDOS_GITHUB_UPLOADS and KDOS_GITHUB_WEB (where Latest is
 # read) replace the three GitHub endpoints, for running this against a local
-# stand-in.
+# stand-in. KDOS_ASSET_MAX replaces 2 GiB, so a test can make a small ISO
+# need parts, and KDOS_SF_PROJECT the SourceForge project the notes name.
 
 set -e
 
@@ -283,6 +304,10 @@ GH_UPLOADS="${KDOS_GITHUB_UPLOADS:-https://uploads.github.com}"
 GH_WEB="${KDOS_GITHUB_WEB:-https://github.com}"
 KDOS_REPO="${KDOS_REPO:-kunaldawn/kdos}"
 DELAY="${KDOS_PUBLISH_DELAY:-8}"
+# GitHub stores a release asset only when it is under 2 GiB.
+ISO_ASSET_MAX="${KDOS_ASSET_MAX:-2147483648}"
+# Where ports/sfmirror puts a release's ISO and parts on SourceForge.
+SF_PROJECT="${KDOS_SF_PROJECT:-kdos-linux}"
 LFS_POINTER='^version https://git-lfs.github.com/spec/v1'
 
 die() { echo "ports/publish: $*" >&2; exit 1; }
@@ -298,14 +323,14 @@ usage: ports/publish [--dry-run | --check] [--history] [--all | port…]
        ports/publish --freeze <kdos-tag> [--dry-run | --check]
        ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned]
                      [--binhost <dir> | --no-binhost] [--image <dir> | --no-image]
-                     [--sdk <path>] [--publish] [--dry-run]
+                     [--sdk <path>] [--full-iso <path>] [--publish] [--dry-run]
        ports/publish --withdraw <kdos-tag> [--dry-run]
 EOF
 }
 
 DRY=0 CHECK=0 HISTORY=0 ALL=0 DESCRIBE=0 FREEZE="" REHOME=0 ORPHANS=0 PRUNE="" PLAN=0 RETIRE=0
 RELEASE="" ISO="" KEY="" UNSIGNED=0 PUBLISH=0 BINHOST_DIR="" IMAGE_DIR=""
-NO_BINHOST=0 NO_IMAGE=0 SDK="" WITHDRAW=""
+NO_BINHOST=0 NO_IMAGE=0 SDK="" FULL_ISO="" WITHDRAW=""
 PORTS=()
 while [ $# -gt 0 ]; do
     case $1 in
@@ -337,6 +362,8 @@ while [ $# -gt 0 ]; do
         --no-image) NO_IMAGE=1 ;;
         --sdk)      [ -n "${2:-}" ] || die "--sdk needs a path"
                     SDK=$2; shift ;;
+        --full-iso) [ -n "${2:-}" ] || die "--full-iso needs a path"
+                    FULL_ISO=$2; shift ;;
         --withdraw) [ -n "${2:-}" ] || die "--withdraw needs a tag"
                     WITHDRAW=$2; shift ;;
         --publish)  PUBLISH=1 ;;
@@ -354,9 +381,9 @@ if [ -n "$PRUNE" ]; then
     [ "$ORPHANS" = 1 ] || die "--prune works only with --orphans"
     [ "$PRUNE" = yes-delete ] || die "--prune=$PRUNE: deleting orphans takes exactly --prune=yes-delete"
 fi
-if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR$SDK" ] || [ "$UNSIGNED" = 1 ] ||
+if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR$SDK$FULL_ISO" ] || [ "$UNSIGNED" = 1 ] ||
                           [ "$PUBLISH" = 1 ] || [ "$NO_BINHOST" = 1 ] || [ "$NO_IMAGE" = 1 ]; }; then
-    die "--iso, --key, --unsigned, --binhost, --no-binhost, --image, --no-image, --sdk and --publish go with --release"
+    die "--iso, --key, --unsigned, --binhost, --no-binhost, --image, --no-image, --sdk, --full-iso and --publish go with --release"
 fi
 [ -z "$BINHOST_DIR" ] || [ "$NO_BINHOST" = 0 ] || die "--binhost and --no-binhost contradict each other"
 [ -z "$IMAGE_DIR" ] || [ "$NO_IMAGE" = 0 ] || die "--image and --no-image contradict each other"
@@ -2089,6 +2116,75 @@ sdk_check() {
     fi
 }
 
+# iso_nparts <bytes> — how many assets the live ISO goes up as: one below
+# $ISO_ASSET_MAX, GitHub's per-asset limit, and otherwise parts of
+# $SRC_PART_SIZE bytes. The threshold is the asset limit and not
+# $SRC_PART_SIZE: a live ISO under the 2,040 MiB size gate is larger than one
+# part and still fits one asset, which is what people download.
+iso_nparts() {
+    if [ "$1" -lt "$ISO_ASSET_MAX" ]; then
+        echo 1
+    else
+        echo $(( ($1 + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    fi
+}
+
+# The script a release publishes beside the full ISO's parts, from the tag.
+GETFULL=script/kdos-get-full.sh
+
+# full_check <iso> <tag> <commit> — every reason <iso> is not the full
+# offline ISO of <tag>, each through fail(); sets full_size and
+# full_nparts. It is the tag's image as the live ISO must be (iso_check);
+# it carries the sources a KDOS_ISO_SOURCES=1 build puts under /sources; its
+# binhost names <tag>, which is the version `kdos update` matches against
+# the medium's tree before it installs from the medium, and is the binhost
+# this run publishes, byte for byte, when that lane goes up; and the tag
+# carries the script that joins it.
+full_check() {
+    local f=$1 t=$2 c=$3 off v
+    if [ ! -f "$f" ]; then
+        fail "no full ISO at $f"
+        return
+    fi
+    full_size=$(stat -L -c %s "$f")
+    full_nparts=$(( (full_size + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    [ "$full_nparts" -le 99 ] ||
+        fail "$f is $(human "$full_size"): $full_nparts parts of $(human "$SRC_PART_SIZE"); a file has at most 99"
+    off=$(iso_sfs_offset "$f")
+    if [ -z "$off" ]; then
+        fail "$f has no /system.sfs: it is not a KDOS live image"
+    else
+        iso_check "$f" "$off" "$t" "$c"
+    fi
+    rm -rf "$TMP/full"; mkdir -p "$TMP/full"
+    xorriso -osirrox on -indev "$f" -extract /sources/SOURCES "$TMP/full/SOURCES" >/dev/null 2>&1 ||
+        fail "$f carries no /sources/SOURCES: build it with KDOS_ISO_SOURCES=1"
+    if ! xorriso -osirrox on -indev "$f" -extract /sources/binhost/kdos-update.idx "$TMP/full/idx" >/dev/null 2>&1; then
+        fail "$f carries no /sources/binhost/kdos-update.idx: build it with KDOS_MAKE_BINHOST=1 as well"
+    else
+        v=$(awk '$1 == "version" { print $2; exit }' "$TMP/full/idx")
+        [ "$v" = "$t" ] ||
+            fail "$f's /sources/binhost names version ${v:-(none)}, not $t: kdos update would not install from it"
+        if [[ " ${LANES[*]} " == *" binhost "* ]] && ! cmp -s "$TMP/full/idx" "$bhdir/$REL_INDEX_FILE"; then
+            fail "$f's /sources/binhost is not ${bhdir#"$REPO_ROOT"/}, the binhost this release publishes"
+        fi
+    fi
+    git -C "$REPO_ROOT" cat-file -e "$c:$GETFULL" 2>/dev/null ||
+        fail "$t has no $GETFULL to publish beside the full ISO's parts"
+}
+
+# getfull_keyid_check <key id> — 0 when the tag's kdos-get-full.sh trusts
+# <key id>, the key SHA256SUMS is signed with; a script trusting another
+# would refuse the release it is published in.
+getfull_keyid_check() {
+    local want
+    want=$(git -C "$REPO_ROOT" show "$commit:$GETFULL" 2>/dev/null |
+           sed -n 's/^KEYID=\([0-9a-f]\{16\}\)$/\1/p' | head -n 1)
+    [ "$want" = "$1" ] && return 0
+    fail "$GETFULL at $tag trusts key ${want:-(none)}, but SHA256SUMS is signed with $1"
+    return 1
+}
+
 # release_notes — the release page's body, from the --release run's state.
 # It leads with the tag's ports/RELEASE, the same text `kdos update notes`
 # and What's New show on a machine running the release, under "About this
@@ -2184,6 +2280,26 @@ release_notes() {
         echo "A key downloaded beside the file it vouches for proves only that the two agree; compare the key id with one you obtained another way."
         echo
     fi
+    if [ -n "$full_name" ]; then
+        local sf="https://sourceforge.net/projects/$SF_PROJECT/files/$tag/"
+        echo "## The full offline ISO"
+        echo
+        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with every prebuilt package of this release and the source of every port on the medium, under \`/sources\`. The live session, the installer and a system installed from it install applications from the medium with no network. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`, and the same parts are mirrored on SourceForge at <$sf>."
+        echo
+        echo "\`kdos-get-full.sh\` downloads every part, from SourceForge when GitHub fails, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
+        echo
+        echo '```'
+        echo "sh kdos-get-full.sh $tag"
+        echo '```'
+        echo
+        echo "By hand, with every part and \`SHA256SUMS\` in one folder:"
+        echo
+        echo '```'
+        echo "cat $full_name.part* > $full_name"
+        echo "sha256sum -c SHA256SUMS --ignore-missing"
+        echo '```'
+        echo
+    fi
     echo "## Updating an installed system"
     echo
     echo "\`kdos-ports.tar.xz\` is the recipe tree at $tag: every recipe, patch and program of our own, and no source. \`kdos update fetch\` downloads it from the latest release, checks \`kdos-ports.tar.xz.sig\` against the keys in \`/etc/kdos/keys/tree\` and installs it as \`/ports\`."
@@ -2213,8 +2329,9 @@ release_notes() {
 
 # ── --release ─────────────────────────────────────────────────────────────
 #
-# A system release is the GitHub release of a KDOS tag: the ISO (in parts
-# when it is larger than $SRC_PART_SIZE, since GitHub refuses an asset of 2 GiB),
+# A system release is the GitHub release of a KDOS tag: the ISO (in parts of
+# $SRC_PART_SIZE bytes when it is $ISO_ASSET_MAX bytes or more, since GitHub
+# refuses an asset of 2 GiB; iso_nparts()),
 # the tag's sources.sha256, a SHA256SUMS over all of them, and that list's
 # signature with the public key that checks it. Every asset goes up
 # append-only: a same-name asset with other bytes stops the run, because
@@ -2260,8 +2377,7 @@ if [ -n "$RELEASE" ]; then
     [ -f "$iso" ] || die "no ISO at $iso (build one, or pass --iso <path>)"
     iso_name="kdos-$safe.iso"
     iso_size=$(stat -L -c %s "$iso")
-    nparts=1
-    [ "$iso_size" -lt "$SRC_PART_SIZE" ] || nparts=$(( (iso_size + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    nparts=$(iso_nparts "$iso_size")
 
     # The ISO and the tag are checked against each other before anything is
     # hashed or sent; --dry-run reports what the real run refuses.
@@ -2321,6 +2437,11 @@ if [ -n "$RELEASE" ]; then
         sdk_name="kdos-sdk-$safe.tar.xz"
         sdk_check "$SDK" "$tag" "$commit"
     fi
+    full_name="" full_size=0 full_nparts=0
+    if [ -n "$FULL_ISO" ]; then
+        full_name="kdos-full-$safe.iso"
+        full_check "$FULL_ISO" "$tag" "$commit"
+    fi
     [ "$RC" = 0 ] || [ "$DRY" = 1 ] || die "the release of $tag is refused; nothing was uploaded"
 
     if [ "$DRY" = 1 ]; then
@@ -2335,6 +2456,16 @@ if [ -n "$RELEASE" ]; then
                 [ "$i" -lt "$nparts" ] || sz=$(( iso_size - (nparts - 1) * SRC_PART_SIZE ))
                 printf '  asset    %-28s %s\n' "$(src_part_name "$iso_name" "$i")" "$(human "$sz")"
             done
+        fi
+        if [ -n "$full_name" ] && [ "$full_size" -gt 0 ]; then
+            printf '  full ISO %-28s %s, in %d parts of at most %s\n' "$full_name" "$(human "$full_size")" \
+                "$full_nparts" "$(human "$SRC_PART_SIZE")"
+            for i in $(seq 1 "$full_nparts"); do
+                sz=$SRC_PART_SIZE
+                [ "$i" -lt "$full_nparts" ] || sz=$(( full_size - (full_nparts - 1) * SRC_PART_SIZE ))
+                printf '  asset    %-28s %s\n' "$(src_part_name "$full_name" "$i")" "$(human "$sz")"
+            done
+            printf '  asset    %-28s %s at %s\n' kdos-get-full.sh "$GETFULL" "$tag"
         fi
         [ -z "$sdk_name" ] || [ "$sdk_size" = 0 ] ||
             printf '  asset    %-28s %s, the SDK%s\n' "$sdk_name" "$(human "$sdk_size")" "${sdk_ref:+ ($sdk_ref)}"
@@ -2365,6 +2496,7 @@ if [ -n "$RELEASE" ]; then
         fi
         keyid="(key id)"
         [ "$UNSIGNED" = 1 ] || [ ! -f "$pub" ] || keyid=$(pub_keyid "$pub")
+        [ -z "$full_name" ] || [ "$UNSIGNED" = 1 ] || [ ! -f "$pub" ] || getfull_keyid_check "$keyid" || RC=1
         mkdir -p "$out"
         release_notes > "$out/notes.md"
         echo "==> the release notes would be ${out#"$REPO_ROOT"/}/notes.md"
@@ -2374,6 +2506,8 @@ if [ -n "$RELEASE" ]; then
     if [ "$UNSIGNED" = 0 ]; then
         [ -f "$key" ] || die "no release key at $key; make one: kpkg keygen build/keys/kdos-release, or pass --unsigned"
         [ -f "$pub" ] || die "no public key beside $key (expected $pub)"
+        [ -z "$full_name" ] || getfull_keyid_check "$(pub_keyid "$pub")" ||
+            die "the release of $tag is refused; nothing was uploaded"
     fi
 
     # The parts are 2 GiB copies of the ISO; they are cut again on every run
@@ -2396,6 +2530,23 @@ if [ -n "$RELEASE" ]; then
             [ -f "$out/$p" ] || die "splitting $iso did not give $p"
             ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
         done
+    fi
+    full_hash=""
+    if [ -n "$full_name" ]; then
+        avail=$(df -B1 --output=avail "$out" | tail -n 1 | tr -dc 0-9)
+        [ -z "$avail" ] || [ "$avail" -gt "$full_size" ] ||
+            die "${out#"$REPO_ROOT"/} has $(human "$avail") free; the parts of $full_name need $(human "$full_size")"
+        echo "==> hashing $FULL_ISO ($(human "$full_size")) and cutting it into $full_nparts parts"
+        full_hash=$(sha256sum "$FULL_ISO" | cut -d' ' -f1)
+        split -b "$SRC_PART_SIZE" -d -a 2 --numeric-suffixes=1 "$FULL_ISO" "$out/$full_name.part"
+        for i in $(seq 1 "$full_nparts"); do
+            p=$(src_part_name "$full_name" "$i")
+            [ -f "$out/$p" ] || die "splitting $FULL_ISO did not give $p"
+            ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
+        done
+        git -C "$REPO_ROOT" show "$commit:$GETFULL" > "$out/kdos-get-full.sh" ||
+            die "cannot read $GETFULL at $tag"
+        ASSETS+=("kdos-get-full.sh|$out/kdos-get-full.sh|$(sha256sum "$out/kdos-get-full.sh" | cut -d' ' -f1)|text/plain")
     fi
     if [ -n "$SDK" ]; then
         echo "==> hashing $SDK ($(human "$sdk_size"))"
@@ -2455,6 +2606,7 @@ if [ -n "$RELEASE" ]; then
     # is what `sha256sum -c` checks after the parts are joined.
     ( cd "$out"
       printf '%s  %s\n' "$iso_hash" "$iso_name"
+      [ -z "$full_name" ] || printf '%s  %s\n' "$full_hash" "$full_name"
       for a in "${ASSETS[@]}"; do
           IFS='|' read -r n _ h _ <<< "$a"
           [ "$n" = "$iso_name" ] || printf '%s  %s\n' "$h" "$n"
@@ -2485,6 +2637,42 @@ if [ -n "$RELEASE" ]; then
     printf '{"tag_name":"%s","target_commitish":"%s","name":"KDOS %s","draft":true,"prerelease":false,"body":%s}' \
         "$tag" "$commit" "$tag" "$(json_text "$out/notes.md")" > "$TMP/create.json"
     release_by_tag_any "$tag" "$TMP/create.json"
+    # Listed first, so a rerun adopts every asset already stored instead of
+    # sending 2 GiB again only to be told the name is taken.
+    release_assets "$KDOS_REPO" "$REL_ID" || die "cannot list the assets of release $tag"
+
+    # Hashed again here: an ISO rebuilt since SHA256SUMS was written would
+    # otherwise go up under a list it does not match.
+    if [ "$nparts" -gt 1 ]; then
+        src_hash_ok "$iso" "$iso_hash" || die "$iso changed while the release was prepared"
+    fi
+    [ -z "$full_name" ] || src_hash_ok "$FULL_ISO" "$full_hash" ||
+        die "$FULL_ISO changed while the release was prepared"
+    # A public release's SHA256SUMS is what people have checked their
+    # downloads against: one listing other files than this run's is refused
+    # before a byte goes up, not after parts are stored under a list that
+    # does not name them.
+    if [ "$REL_DRAFT" = 0 ]; then
+        info=$(asset_info "$REL_ID" SHA256SUMS)
+        if [ -n "$info" ]; then
+            IFS=$'\037' read -r _ _ digest _ _ _ <<< "$info"
+            [ -z "$digest" ] || [ "$digest" = null ] ||
+                [ "$digest" = "sha256:$(sha256sum "$out/SHA256SUMS" | cut -d' ' -f1)" ] || {
+                echo "ports/publish: $tag is public and its SHA256SUMS lists other files than this run's;" >&2
+                echo "               a public release's assets are never replaced, so nothing was uploaded" >&2
+                exit 2
+            }
+        fi
+    fi
+    # A release that holds the full offline ISO's parts keeps them listed: a
+    # run without --full-iso would write a SHA256SUMS and notes that leave
+    # them out, and replace the draft's with them.
+    if [ -z "$full_name" ]; then
+        while IFS= read -r k; do
+            [[ $k == "kdos-full-${safe,,}.iso.part"[0-9][0-9] ]] &&
+                die "release $tag holds the parts of kdos-full-$safe.iso; pass --full-iso <path> again, or SHA256SUMS and the notes would leave them out"
+        done <<< "${RA_KEYS[$REL_ID]:-}"
+    fi
     # The notes follow the assets while the release is a draft; once it is
     # public they are left as whoever published it last wrote them.
     if [ "$REL_DRAFT" = 1 ]; then
@@ -2495,20 +2683,15 @@ if [ -n "$RELEASE" ]; then
         [ "$HTTP" = 200 ] || die "writing the notes of $tag: HTTP $HTTP $(json_str message)"
     fi
 
-    # Listed first, so a rerun adopts every asset already stored instead of
-    # sending 2 GiB again only to be told the name is taken.
-    release_assets "$KDOS_REPO" "$REL_ID" || die "cannot list the assets of release $tag"
-
-    # Hashed again here: an ISO rebuilt since SHA256SUMS was written would
-    # otherwise go up under a list it does not match.
-    if [ "$nparts" -gt 1 ]; then
-        src_hash_ok "$iso" "$iso_hash" || die "$iso changed while the release was prepared"
-    fi
     for a in "${ASSETS[@]}"; do
         IFS='|' read -r n f h ct <<< "$a"
         src_hash_ok "$f" "$h" || die "$n changed on disk before its upload"
-        rc=0 PUT_NAME=""
-        put_asset "$KDOS_REPO" "$REL_ID" "$n" "$f" "$h" "$ct" 0 || rc=$?
+        # SHA256SUMS and its signature list this run's files: while the
+        # release is a draft, a run that adds the full ISO replaces the
+        # pair an earlier run stored.
+        rc=0 PUT_NAME="" owned=0
+        case $n in SHA256SUMS|SHA256SUMS.sig) owned=$REL_DRAFT ;; esac
+        put_asset "$KDOS_REPO" "$REL_ID" "$n" "$f" "$h" "$ct" "$owned" || rc=$?
         case $rc in
             0) [ -z "$PUT_NAME" ] || [ "$PUT_NAME" = "$n" ] ||
                    die "GitHub stored $n as $PUT_NAME; SHA256SUMS names $n"

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kinfocenter
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = f14e80ce9c634ed5316dba727e3216ef734c7f0827dd2140596215009ba31a03  kinfocenter-6.8.3.tar.xz
+sha256      = 42a806cf7c70a0c8c205d9a77664596f554c4003027a2718d2939057b51198a0  kinfocenter-6.8.4.tar.xz
 description = Info Center — the hardware, graphics, firmware security, network, energy and distribution pages of System Settings
 homepage    = https://invent.kde.org/plasma/kinfocenter
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND LGPL-2.1-or-later

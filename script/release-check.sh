@@ -41,6 +41,11 @@
 #               season's advisories
 #   ISO         build/iso-build/kdos.iso is at most KDOS_ISO_MAX bytes, the
 #               size one release asset holds
+#   record      the image stage's /var/lib/kdos/image/MANIFEST and .sig are
+#               build/release/<tag>/image's manifest and signature, byte
+#               for byte, and the ISO was written after them: the record a
+#               machine installed from the ISO takes the next release's
+#               delta by (script/lib/imagerecord.sh, run by 110_iso.sh)
 #   update      testing/updatecompat.sh, the v0.2 client, takes the
 #               candidate's three lanes (tree/, binhost/ and image/ under
 #               build/rc, which testing/rclanes.sh writes). A candidate
@@ -60,7 +65,7 @@ TAG=$1
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${KDOS_BUILD_DIR:-$ROOT/build}
 CAND=${KDOS_RELEASE_CANDIDATE:-$BUILD/rc}
-ISO_MAX=${KDOS_ISO_MAX:-1992294400}
+ISO_MAX=${KDOS_ISO_MAX:-2139095040}
 SECDB_DAYS=120
 cd "$ROOT" || exit 2
 # shellcheck source=ports/srclib.sh
@@ -174,6 +179,19 @@ elif [ "$(stat -L -c %s "$ISO")" -gt "$ISO_MAX" ]; then
     bad ISO "$(stat -L -c %s "$ISO") bytes, over KDOS_ISO_MAX ($ISO_MAX)"
 else
     ok ISO "$(stat -L -c %s "$ISO") bytes, within $ISO_MAX"
+fi
+
+# record
+REC=$BUILD/image-upper/var/lib/kdos/image/MANIFEST
+IMG=$BUILD/release/$TAG/image/kdos-image.manifest
+if [ ! -f "$IMG" ]; then
+    bad record "no $IMG: make release-image TAG=$TAG, then 70_image's 110_iso.sh again"
+elif ! cmp -s "$IMG" "$REC" || ! cmp -s "$IMG.sig" "$REC.sig"; then
+    bad record "the ISO's /var/lib/kdos/image/MANIFEST is not the manifest of $IMG: run 70_image's 110_iso.sh again"
+elif [ -f "$ISO" ] && [ "$REC" -nt "$ISO" ]; then
+    bad record "$ISO is older than its image record: run 70_image's 110_iso.sh again"
+else
+    ok record "the ISO records slot image $TAG's signed manifest"
 fi
 
 # update

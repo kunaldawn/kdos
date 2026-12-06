@@ -8,6 +8,8 @@ greyed out. Both now take the visibility KNewStuff's own kiosk check gives,
 and the context menu item collapses to no height while hidden, as an
 invisible item in a QtQuick.Controls Menu otherwise keeps its row.
 
+To offer upstream: plasma/plasma-systemmonitor.
+
 --- a/src/GlobalMenu.qml
 +++ b/src/GlobalMenu.qml
 @@ -37,6 +37,7 @@

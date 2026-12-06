@@ -5,8 +5,9 @@ System in System Settings, and the six KDOS rows of About this System itself. Th
 `kdos doctor --json` and shows one row per check under doctor's own section headings: passed,
 not checked on this machine, or needing attention, the last in the negative colour and named
 "Needs attention" to a screen reader. Check Again runs doctor again, Copy to Clipboard copies
-the report as `kdos doctor` prints it, and a filter narrows the rows. It changes nothing, so it
-has no Apply.
+the report as `kdos doctor` prints it, and a filter narrows the rows. Save Bug Report runs
+`kdos report`, which writes one redacted file into the home for an issue, and names that file
+with a Show in Folder action. It changes nothing on the machine, so it has no Apply.
 
 The rows of About this System are six POSIX shell scripts installed in `/usr/libexec/kdos`:
 

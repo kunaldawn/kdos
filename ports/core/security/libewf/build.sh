@@ -25,7 +25,7 @@
 	--with-adler32=zlib \
 	--with-bzip2 \
 	--with-openssl \
-	--with-libuuid=/usr \
+	--with-libuuid \
 	--with-libfuse \
 	--with-libcerror=no \
 	--with-libcthreads=no \

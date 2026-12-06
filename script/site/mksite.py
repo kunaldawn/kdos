@@ -30,8 +30,11 @@
 # page's text as HTML, dressed by site/style.css and site/site.js, each
 # address in it relative to the page, so it opens alike at /NAME/ and at
 # /NAME/index.html. DIR/404.html, robots.txt and sitemap.xml, which lists
-# every page, are written beside them. README.md is the pages whose front
-# matter gives a readme: position, in that order, as GitHub-flavoured
+# every page, are written beside them, and DIR/news/feed.xml, an Atom feed
+# of the release pages that every page's head names; either mode builds and
+# checks the feed, so --check fails on one a reader would reject. README.md
+# is the pages whose front matter gives a readme: position, in that order,
+# as GitHub-flavoured
 # Markdown that github.com renders with no script and no stylesheet; a page
 # after the first has its headings set one level down there. A README
 # edited by hand is a second copy that goes stale, so --check fails on any
@@ -2971,6 +2974,77 @@ def sitemap(out, site, book_pages):
     return len(body)
 
 
+FEED = 'news/feed.xml'
+ATOM_NS = 'http://www.w3.org/2005/Atom'
+
+
+def atom_feed(site):
+    """/news/feed.xml: every release page as an Atom entry, newest first.
+    A release page states only the day it was published, so each entry is
+    stamped at midnight UTC of that day, and the feed's own <updated> is the
+    newest entry's: the file changes only when a release does, never with
+    the day the site was built. An entry's id is its page's address, which a
+    tag never changes, so a reader that has seen a release never shows it as
+    new again."""
+    news = site.news()
+    if not news:
+        return None
+
+    def stamp(p):
+        return p.date + 'T00:00:00Z'
+
+    entries = []
+    for p in news:
+        entries.append(
+            '  <entry>\n'
+            '    <title>%s</title>\n'
+            '    <id>%s</id>\n'
+            '    <link rel="alternate" type="text/html" href="%s"/>\n'
+            '    <published>%s</published>\n'
+            '    <updated>%s</updated>\n'
+            '    <summary>%s</summary>\n'
+            '  </entry>\n'
+            % (esc(p.heading), esc(p.url), esc(p.url), stamp(p), stamp(p),
+               esc(plain(p.meta['description']))))
+    text = ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<feed xmlns="%s">\n'
+            '  <title>KDOS news</title>\n'
+            '  <subtitle>%s</subtitle>\n'
+            '  <id>%snews/</id>\n'
+            '  <link rel="self" type="application/atom+xml" href="%s%s"/>\n'
+            '  <link rel="alternate" type="text/html" href="%snews/"/>\n'
+            '  <updated>%s</updated>\n'
+            '  <author><name>%s</name></author>\n'
+            '  <icon>%sassets/art/favicon-32.png</icon>\n'
+            % (ATOM_NS, esc(plain(site.pages['news'].meta['description'])), CANONICAL,
+               CANONICAL, FEED, CANONICAL, stamp(news[0]), esc(site.values['AUTHOR']),
+               CANONICAL)
+            + ''.join(entries) + '</feed>\n')
+    check_feed(text, news)
+    return text
+
+
+def check_feed(text, news):
+    """The feed parses as XML, is Atom, and holds one entry per release page
+    in the order site.news() gives: a feed a reader rejects, or one that
+    lost a release, fails the run that wrote it, --check included."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(text.encode('utf-8'))
+    except ET.ParseError as e:
+        die('%s: not well-formed XML: %s' % (FEED, e))
+    if root.tag != '{%s}feed' % ATOM_NS:
+        die('%s: the root is %s, not an Atom <feed>' % (FEED, root.tag))
+    ids = [e.findtext('{%s}id' % ATOM_NS) for e in root.findall('{%s}entry' % ATOM_NS)]
+    if ids != [p.url for p in news]:
+        die('%s: its entries %s are not the release pages %s, newest first'
+            % (FEED, ids, [p.url for p in news]))
+    for e in root.findall('{%s}entry' % ATOM_NS):
+        for tag in ('title', 'updated', 'summary'):
+            if not (e.findtext('{%s}%s' % (ATOM_NS, tag)) or '').strip():
+                die('%s: the entry %s has no <%s>' % (FEED, e.findtext('{%s}id' % ATOM_NS), tag))
+
+
 # The terminal names the address asked for once site.js has read it from
 # location.pathname into each data-404-path; {path} is what it says before.
 NOT_FOUND = '''<header class="pagehead"><div class="wrap"><div class="pagehead__main">
@@ -3028,6 +3102,8 @@ def render_pages(site):
             'page_slug': slug,
             'body': body_html,
             'crt_pairs': ' '.join(site.pairs),
+            'feed': ('<link rel="alternate" type="application/atom+xml" title="KDOS news" '
+                     'href="%s%s">' % (base, FEED)) if site.news() else '',
         })
         return s
 
@@ -3051,9 +3127,11 @@ def render_pages(site):
     return out
 
 
-def build_site(out, site, pages):
+def build_site(out, site, pages, feed):
     for name, text in pages.items():
         write(os.path.join(out, name), text)
+    if feed:
+        write(os.path.join(out, FEED), feed)
     copy_assets(out, site)
     write(os.path.join(out, 'robots.txt'),
           'User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n' % CANONICAL)
@@ -3124,6 +3202,7 @@ def main():
         assets = Assets()
         site = Site(values, assets, schemes, default, pairs)
         pages = render_pages(site)
+        feed = atom_feed(site)
         readme = Readme(site).render()
         bar_markup(site, '')
         site.verify({slug: set(re.findall(r'\sid="([^"]+)"', pages[out_path(slug)]))
@@ -3142,9 +3221,10 @@ def main():
             write(README, readme)
         out = a.out if a.out else (None if a.check else os.path.join(ROOT, 'build', 'site'))
         if out:
-            stubs, bars, urls = build_site(out, site, pages)
+            stubs, bars, urls = build_site(out, site, pages, feed)
             print('mksite: %s: %d pages, %d redirect stubs, %d book pages with the bar, '
-                  '%d sitemap entries' % (out, len(site.pages), stubs, bars, urls))
+                  '%d sitemap entries, %d feed entries'
+                  % (out, len(site.pages), stubs, bars, urls, len(site.news()) if feed else 0))
         if not a.check:
             print('mksite: README.md written')
         elif not rc:

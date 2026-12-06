@@ -160,12 +160,16 @@ kdos_session_boxes() {
 # profile naming any layout but the machine's would then put that layout
 # under the lock screen, which checks a password typed on the wrong keys.
 # So the profile is written here, before
-# KWin starts, from /etc/kdos/xkb.conf (the argument replaces that path): the
-# first entry of XKBLAYOUT's and of XKBVARIANT's comma lists, and when the
-# layout is empty, the one locale1 serves, which follows the console keymap;
-# `us` when neither names one. A value outside xkb.conf's character set
-# (letters, digits, `_+:.-`) is not used. The group is the four input methods
-# the image carries: the layout, then pinyin, anthy and hangul.
+# KWin starts, from /etc/kdos/xkb.conf (the first argument replaces that
+# path): the first entry of XKBLAYOUT's and of XKBVARIANT's comma lists, and
+# when the layout is empty, the one locale1 serves, which follows the console
+# keymap; `us` when neither names one. A value outside xkb.conf's character
+# set (letters, digits, `_+:.-`) is not used. The group is the layout, then
+# pinyin, anthy and hangul, the engines of the lang-zh, lang-ja and lang-ko
+# groups, then, when fcitx5-m17n's addon is installed (m17n.conf in
+# /usr/share/fcitx5/addon, a directory the second argument replaces), m17n's
+# Hindi Inscript and Tamil 99. fcitx5 offers an item only when its engine is
+# installed.
 #
 # An existing profile is never touched, so the Input Method page's choices,
 # and a layout a person picked, stand. The file is written whole under a
@@ -193,15 +197,22 @@ kdos_session_fcitx5_profile() {
 	_fx_v=$(kdos_session_xkb_first "$_fx_v")
 	[ -n "$_fx_l" ] || { _fx_l=us; _fx_v=; }
 	[ -n "$_fx_v" ] && _fx_l=$_fx_l-$_fx_v
-	if mkdir -p "$_fx_dir" 2>/dev/null && printf '%s\n' \
-		'[Groups/0]' '# Group Name' 'Name=Default' '# Layout' \
-		"Default Layout=$_fx_l" '# Default Input Method' \
-		"DefaultIM=keyboard-$_fx_l" '' \
-		'[Groups/0/Items/0]' '# Name' "Name=keyboard-$_fx_l" '# Layout' 'Layout=' '' \
-		'[Groups/0/Items/1]' '# Name' 'Name=pinyin' '# Layout' 'Layout=' '' \
-		'[Groups/0/Items/2]' '# Name' 'Name=anthy' '# Layout' 'Layout=' '' \
-		'[Groups/0/Items/3]' '# Name' 'Name=hangul' '# Layout' 'Layout=' '' \
-		'[GroupOrder]' '0=Default' > "$_fx_dir/.profile.kdos.$$" 2>/dev/null; then
+	if mkdir -p "$_fx_dir" 2>/dev/null && {
+		printf '%s\n' \
+			'[Groups/0]' '# Group Name' 'Name=Default' '# Layout' \
+			"Default Layout=$_fx_l" '# Default Input Method' \
+			"DefaultIM=keyboard-$_fx_l" '' \
+			'[Groups/0/Items/0]' '# Name' "Name=keyboard-$_fx_l" '# Layout' 'Layout=' '' \
+			'[Groups/0/Items/1]' '# Name' 'Name=pinyin' '# Layout' 'Layout=' '' \
+			'[Groups/0/Items/2]' '# Name' 'Name=anthy' '# Layout' 'Layout=' '' \
+			'[Groups/0/Items/3]' '# Name' 'Name=hangul' '# Layout' 'Layout=' '' &&
+		if [ -e "${2:-/usr/share/fcitx5/addon}/m17n.conf" ]; then
+			printf '%s\n' \
+				'[Groups/0/Items/4]' '# Name' 'Name=m17n_hi_inscript' '# Layout' 'Layout=' '' \
+				'[Groups/0/Items/5]' '# Name' 'Name=m17n_ta_tamil99' '# Layout' 'Layout=' ''
+		fi &&
+		printf '%s\n' '[GroupOrder]' '0=Default'
+	} > "$_fx_dir/.profile.kdos.$$" 2>/dev/null; then
 		mv -f "$_fx_dir/.profile.kdos.$$" "$_fx_dir/profile" 2>/dev/null || \
 			rm -f "$_fx_dir/.profile.kdos.$$"
 	else

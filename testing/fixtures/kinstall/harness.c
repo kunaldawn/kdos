@@ -11,7 +11,10 @@
  *       the A/B decision for an erase plan on a disk of that size:
  *       `ab=<0|1> slot=<MiB> swap=<MiB> part_swap=<n> part_root=<n>`
  *   harness write <answers> <root>
- *       the login, look and keyboard writers into a fixture root
+ *       the login, look, keyboard and formats writers into a fixture root
+ *   harness zone <zoneinfo> <zone>
+ *       the country ki_zone_country gives <zone>, and exit 0; exit 1 with
+ *       nothing printed for none
  *   harness seed <answers> <root> <home> <kdos>
  *       the Theme step's account run into <root><home>, with <kdos> as the
  *       program: its output, then `rc=<exit status>`
@@ -189,11 +192,20 @@ int main(int argc, char **argv)
 		}
 		ki_log_hook = say;
 		if (ki_write_keyboard(argv[3], err, sizeof(err)) ||
+		    ki_write_formats(argv[3], err, sizeof(err)) ||
 		    ki_write_login(argv[3], err, sizeof(err)) ||
 		    ki_write_look(argv[3], err, sizeof(err))) {
 			fprintf(stderr, "harness: %s\n", err);
 			return 1;
 		}
+		return 0;
+	}
+	if (argc == 4 && !strcmp(argv[1], "zone")) {
+		char cc[3];
+
+		if (!ki_zone_country(argv[2], argv[3], cc))
+			return 1;
+		printf("%s\n", cc);
 		return 0;
 	}
 	if (argc == 5 && !strcmp(argv[1], "seed")) {

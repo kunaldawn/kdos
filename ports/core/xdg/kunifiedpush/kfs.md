@@ -2,7 +2,7 @@
 
 KUnifiedPush is KDE's implementation of UnifiedPush, the open standard for push notifications
 without Google's servers. It has three parts: the client library an application links to register
-for pushes (NeoChat, Tokodon and Itinerary do), `kunifiedpush-distributor`, the per-user D-Bus
+for pushes (Tokodon and Itinerary do), `kunifiedpush-distributor`, the per-user D-Bus
 service that keeps one connection to a push server (ntfy, Gotify, NextPush or Mozilla's Autopush)
 and hands each message to the application it is for, and the Push Notifications page in System
 Settings, which chooses the server and lists the registered applications.

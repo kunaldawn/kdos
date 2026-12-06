@@ -1,5 +1,7 @@
 Subject: Release mimeData()'s deferred clipboard locks before joining the clipboard thread
 
+To offer upstream: frameworks/kguiaddons.
+
 --- a/src/systemclipboard/waylandclipboard.cpp	2026-10-02 18:49:35.000000000 +0530
 +++ b/src/systemclipboard/waylandclipboard.cpp	2026-11-11 13:26:02.210313146 +0530
 @@ -82,6 +82,22 @@

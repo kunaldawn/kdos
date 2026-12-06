@@ -38,7 +38,7 @@ why the bootstrap builds the GNU userland rather than relying on a smaller one i
 
 These are the `Makefile`'s lines that choose both:
 
-<!-- kfs:include Makefile lines=184-215 pin=1c4fd9751659 -->
+<!-- kfs:include Makefile lines=193-224 pin=1c4fd9751659 -->
 
 ### The meaning of the settings
 
@@ -162,7 +162,7 @@ network: it pulls the Alpine image and its packages.
 
 This is the whole of the `make build` target, with the release tag it works out first:
 
-<!-- kfs:include Makefile lines=258-345 pin=ed36836fbd65 -->
+<!-- kfs:include Makefile lines=272-361 pin=5093ffb1d383 -->
 
 ### The meaning of the switches
 
@@ -179,11 +179,11 @@ This is the whole of the `make build` target, with the release tag it works out 
     so the binhost's gate would fail the next run with it. `KDOS_NO_BINHOST='<reason>'` lets one
     run through and prints the reason; a blank reason is refused.
 
-The first four `case` lines
+The first five `case` lines
 :   Refuse a `KDOS_IMAGE` that is not `base` or `full`, a `KDOS_JOBS` that is not a positive
-    whole number, a `KDOS_ISO_GATE` that is not `0` or `1` and a `KDOS_ISO_MAX` that is not a
-    positive number of bytes, before anything else runs. An empty `KDOS_JOBS`, the default,
-    passes.
+    whole number, a `KDOS_ISO_GATE` that is not `0` or `1`, a `KDOS_ISO_MAX` that is not a
+    positive number of bytes and a `KDOS_ISO_SOURCES_MAX` that is neither `0` nor one, before
+    anything else runs. An empty `KDOS_JOBS`, the default, passes.
 
 The three tag lines
 :   Work out which release this image is. A release tag is a git tag named `v` followed by a
@@ -263,11 +263,12 @@ The builder lines
     the tree is clean (see
     [The recipe tree](../15-image/105-ports.md#the-stamp-and-the-key)).
 
-`-e KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_IMAGE`
+`-e KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX`, `KDOS_IMAGE`
 :   Switches that change what the image phase produces. All are off or at their defaults unless you
     set them on the `make` command line: `KDOS_IMAGE` is `base`, an ISO of the base alone (see
     [The image stage](../15-image/017-stage.md)), and `KDOS_ISO_GATE` is `1`, which fails a base
-    ISO larger than `KDOS_ISO_MAX`, 1,900 MiB (see [The ISO](../15-image/110-iso.md#the-size-gate)). The table in
+    ISO larger than `KDOS_ISO_MAX`, 2,040 MiB, and `KDOS_ISO_SOURCES_MAX` is `0`, no limit on a
+    `KDOS_ISO_SOURCES=1` image (see [The ISO](../15-image/110-iso.md#the-size-gate)). The table in
     [The first build](../../kdos/05-developer/developing.md#the-first-build) gives each.
 
 `-e KDOS_CCACHE`, `KDOS_PKG_STORE`, `KDOS_PKG_STORE_MAX`

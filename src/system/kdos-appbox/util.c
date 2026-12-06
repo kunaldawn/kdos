@@ -52,6 +52,18 @@ unsigned long long proc_start_time(long pid)
 	return 0;
 }
 
+void usage_die(const char *fmt, ...)
+{
+	va_list ap;
+
+	fflush(stdout);
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	fputc('\n', stderr);
+	exit(2);
+}
+
 /* Stage timings, so "why did that take so long" stays answerable afterwards. */
 void tracef(const char *fmt, ...)
 {

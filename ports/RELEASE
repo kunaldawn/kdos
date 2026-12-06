@@ -1,8 +1,60 @@
-KDOS 0.2 is a KDE Plasma desktop on a small, signed base system. The image
-carries the base; applications, games, language packs and firmware install
+KDOS 0.3, the Winter edition, is a KDE Plasma desktop on a small, signed
+base system. The image carries the base and applications to work and play
+with: Calligra (Words, Sheets, Stage), GIMP, Kdenlive, Kwave, Kamoso,
+KTorrent, eight KDE games, Luanti, and the emulators RetroArch, Stella and
+DOSBox Staging, with no games. LibreOffice and Thunderbird install in one
+step as the `everyday` group, and the larger free games as the `games`
+group. Every other application, game, language pack and firmware installs
 prebuilt from this release's packages: one at a time in Discover, as a group
 in the installer or on Welcome Center's Make It Yours page, or by name or
 group with `sudo kdos update install`.
+
+## What's new in 0.3
+
+- Every port at its newest stable release: Linux 7.3.7, Plasma 6.8.4, KDE
+  Frameworks 6.32, KDE Gear 26.08.3, Qt 6.12.1 and Firefox ESR 153. A few
+  stay one line back where the newest does not build yet, among them Python
+  3.14, ICU 78 and QtWebEngine 6.11.
+- Applications on the live medium, listed above, so the live session is
+  ready to work in before anything is installed.
+- One-click groups: Everyday apps (`everyday`), Games (`games`) and Game
+  tools (`gaming`: GameMode, MangoHud, Wine and winetricks), in the
+  installer and on Make It Yours.
+- Boxed applications show their licence before anything is downloaded, and
+  a labelled proprietary set joins the catalogue: Google Chrome, Microsoft
+  Edge, Opera, Visual Studio Code, Sublime Text, JetBrains Toolbox,
+  Postman, Discord, Slack, Zoom, Spotify, Obsidian, 1Password and Steam.
+  Each is downloaded from its vendor by the machine that installs it, under
+  the vendor's terms; KDOS hosts none of them. Steam, Heroic and Lutris run
+  in boxes with 32-bit support.
+- The full offline ISO: the live system with every prebuilt package of the
+  release and every source, in parts on GitHub and SourceForge.
+  `kdos-get-full.sh` downloads, checks and joins them. The live session, the
+  installer and an installed system install from it with no network.
+- Laptop hardware on the medium: Qualcomm Atheros and Broadcom Wi-Fi and
+  Bluetooth, and the Cirrus and TI speaker amplifiers.
+- Virtual machines: under QEMU with SPICE and under VMware, the guest tools
+  start by themselves, so the screen follows the window and the clipboard
+  is shared.
+- Indian languages: Hindi, Tamil, Bengali and the other Indic scripts type
+  from the live session through the m17n engine, and the installer ticks
+  `lang-in`, the Indic tables, for an Indian keyboard or time zone.
+- VPNs in System Settings: OpenVPN, WireGuard, Cisco IPsec through vpnc,
+  and AnyConnect, GlobalProtect, Fortinet and the other corporate VPNs
+  through OpenConnect.
+- `kdos report` writes one file for a bug report, with names, addresses
+  and network names taken out; the issue form on GitHub asks for it.
+  `kdos search <words>` finds ports, groups and boxed applications in one
+  list, each with the command that installs it.
+- The winter extras, off unless you turn them on: a winter picture for every
+  accent, the animated Snowfall wallpaper, the `kdos-winter` sound theme and
+  a snowy boot splash and login. The welcome tour offers them in December,
+  and `kdos season on` (with `--snow`, `--splash`) and `kdos season off`
+  switch them; `off` puts back exactly what was there. Nothing changes by
+  date.
+- KDOS builds itself: `kdos-sdk-v0.3.tar.xz`, in the release, is its
+  compilers and libraries as a container image, and `make build` runs in it
+  with no other distribution underneath.
 
 ## What it needs
 
@@ -13,9 +65,11 @@ group with `sudo kdos update install`.
 - For an install, about 24.5 GiB of disk for the two system slots updates
   switch between, with the default 4 GiB swap (20.5 GiB with none). A smaller
   disk gets one slot and no rollback, down to about 8 GiB with no swap.
-- The medium carries Intel, AMD, MediaTek and Realtek firmware. Other Wi-Fi
-  cards and GPUs (Qualcomm, Atheros, Broadcom, NVIDIA) need a network first,
-  over Ethernet or a supported card, then `sudo kdos firmware sync`.
+- The medium carries Intel, AMD, MediaTek and Realtek firmware, the
+  Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops, and the
+  Cirrus and TI speaker amplifiers. NVIDIA GPUs from the GeForce GTX 950 on
+  and less common devices need a network first, over Ethernet or a supported
+  card, then `sudo kdos firmware sync`.
 
 The live session logs in as `kdos`. The password of `kdos` and of `root` on
 the live medium is `kdos`; an installed system has the accounts and passwords
@@ -51,3 +105,52 @@ uses it from the next restart. There is no previous version to go back to.
 
 What's New shows these notes after an update or a rollback; `kdos update
 notes`, or Release Notes in the menu, shows them at any time.
+
+## Known issues
+
+- KDOS is an early release by one person, tested mostly in virtual
+  machines: on your hardware you may be the first to see a fault.
+- VirtualBox gets no guest additions: its screen does not follow the window
+  and the clipboard is not shared. Set the resolution in System Settings.
+- Phosphor mode, the CRT look, needs hardware OpenGL, and a virtual machine
+  without it cannot turn it on.
+- The proprietary applications and the others that come from their
+  publishers are checked to download and install, but few have been opened
+  on a KDOS machine yet.
+- A boxed application that asks for your location is given it without a
+  question.
+- A KDE program that crashes is restarted where it can be, with no crash
+  dialog and no report to send.
+
+## Coming from 0.2
+
+- The update to 0.3 is a whole new system of about 2 GiB, written into the
+  other slot, plus the applications you installed. Plug the machine in and
+  give it time on a slow connection.
+- Once Discover's Refresh or `sudo kdos update fetch` has brought in 0.3,
+  installing a program on 0.2 is refused with "apply the system update
+  first": the machine has 0.3's recipes but still runs 0.2. Apply the
+  update, restart, and install from 0.3. A machine started back on 0.2
+  stays that way until an update to 0.3 succeeds.
+- On a machine with one slot, Discover does not offer the update.
+  `sudo kdos update fetch` and then `sudo kdos update apply` install it in
+  place, with no previous version to go back to; copy your home folder
+  somewhere safe first.
+- PostgreSQL is now 19, which does not start on a database cluster 0.2's
+  PostgreSQL 18 made. Before updating, dump every database into your home
+  folder, which both versions share:
+  `sudo -u postgres pg_dumpall > ~/postgres-18.sql`. After the update, move
+  any old cluster aside with
+  `sudo mv /var/lib/postgres/data /var/lib/postgres/data-18`, make a new one
+  with `sudo -u postgres initdb -D /var/lib/postgres/data`, start it with
+  `sudo service start postgresql`, and load the dump with
+  `sudo -u postgres psql -d postgres -f - < ~/postgres-18.sql`.
+- Kdenlive and Shotcut have no Motion Tracker effect: MLT, their engine, is
+  built without OpenCV, so that Kdenlive fits on the image.
+- GIMP no longer installs its manual with it, nor RetroArch its menu artwork
+  and game database: `sudo kdos update install gimp-help` (or
+  `retroarch-assets`, `libretro-database`) installs one on purpose.
+- Nheko and NeoChat are not in 0.3: the encryption library both
+  are built on is unmaintained and has security flaws that will not be
+  fixed. Element, a Matrix client, installs as a box app from Discover or
+  with `kdos app install app.element`.

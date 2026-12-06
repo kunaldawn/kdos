@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = spectacle
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 2c412a5e3bd4ecfc5a0a251acb04876030acc6224e08973b0d980d3611b4cb59  spectacle-6.8.3.tar.xz
+sha256      = 4418a8b7e0fafcbf3360c9d431804be812abb22ee6f3e5eacba94c5a611db419  spectacle-6.8.4.tar.xz
 description = Screenshot and screen recording tool — regions, windows, annotations, OCR and video
 homepage    = https://apps.kde.org/spectacle/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR LGPL-2.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.1-or-later AND BSD-3-Clause AND CC0-1.0 AND GFDL-1.2-or-later

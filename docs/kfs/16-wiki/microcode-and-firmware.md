@@ -16,7 +16,7 @@ the firmware choices are in [Hardware](../../kdos/02-user-guide/administration.m
 | Port | Provides | Where it lands |
 |---|---|---|
 | [intel-ucode](#port-intel-ucode) | Intel CPU microcode, as one bundle | `/usr/lib/firmware/intel-ucode.bin` |
-| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eight vendor ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek) and [firmware-realtek](#port-firmware-realtek) on the image, [firmware-nvidia](#port-firmware-nvidia), [firmware-qualcomm](#port-firmware-qualcomm), [firmware-broadcom](#port-firmware-broadcom) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
+| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eleven ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek), [firmware-realtek](#port-firmware-realtek) and the laptop ports [firmware-atheros](#port-firmware-atheros), [firmware-brcm](#port-firmware-brcm) and [firmware-amplifier](#port-firmware-amplifier) on the image, [firmware-nvidia](#port-firmware-nvidia), [firmware-qualcomm](#port-firmware-qualcomm), [firmware-broadcom](#port-firmware-broadcom) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
 | [firmware-map](#port-firmware-map) | Which vendor port ships each firmware file, for `kdos firmware sync` | `/usr/share/kdos/firmware-map` |
 | [sof-firmware](#port-sof-firmware) | Intel Sound Open Firmware: the audio DSP firmware and its topology files | `/usr/lib/firmware/intel/` |
 | [wireless-regdb](#port-wireless-regdb) | The signed table of radio channels and power levels per country | `/usr/lib/firmware/regulatory.db` and `regulatory.db.p7s` |
@@ -24,7 +24,7 @@ the firmware choices are in [Hardware](../../kdos/02-user-guide/administration.m
 | [fwupd-efi](#port-fwupd-efi) | The EFI program that hands a UEFI capsule to the firmware at the next boot | Placed on the ESP by `fwupd` when it stages an update |
 
 `/lib` is a link to `/usr/lib` on KDOS, so the two spellings name the same files. All of these
-but the four vendor ports left off the image are installed on it. None of them has a service script: the kernel reads firmware files when a
+but the four firmware ports left off the image are installed on it. None of them has a service script: the kernel reads firmware files when a
 driver asks, the microcode is read before any filesystem exists, and `fwupd` is started by the
 system bus on first use.
 
@@ -50,12 +50,13 @@ The image build turns both vendors' files into the uncompressed archive the earl
 ### Device firmware
 
 [`linux-firmware`]{.idx} is installed with upstream's own script, so the alias links drivers ask for
-exist, and then the firmware for hardware an x86 kernel cannot drive is removed. Every vendor port
-runs the same `build.sh`, which gives each file and link to one vendor by its path (a link by the
-file it resolves to) and keeps its own share; [firmware-map](#port-firmware-map) records the
-whole split instead:
+exist, and then the firmware for hardware an x86 kernel cannot drive is removed. Every port of the
+split runs the same `build.sh`, which gives each file and link to one port by its path (a link by
+the file it resolves to), the first matching pattern winning, so `ath10k/`, `ath11k/` and
+`ath12k/` go to firmware-atheros before firmware-qualcomm's `ath[0-9]*/` is tried, and keeps its
+own share; [firmware-map](#port-firmware-map) records the whole split instead:
 
-<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-51 pin=21c1587ddd08 -->
+<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-54 -->
 
 The SOF firmware and topologies, without which an Intel DSP loads and makes no sound:
 
@@ -130,7 +131,7 @@ carries it: the live medium of that image loads it, and so does a machine instal
 
 1. Ask for the plan: `sudo kdos firmware sync --dry-run`. It prints one line per vendor port the
    devices' drivers or the kernel's failed loads need, such as
-   `firmware-qualcomm the kernel could not load ath11k/WCN6855/hw2.0/amss.bin`, and
+   `firmware-broadcom the kernel could not load bnx2x/bnx2x-e2-7.13.21.0.fw`, and
    `sudo kdos firmware sync` installs them, prebuilt. Without `sudo` the kernel log is not
    readable and only the drivers decide. The same plan is what the session's notice names.
 2. Look for the driver's request: `dmesg | grep -i firmware`. A missing file is named there.
@@ -219,9 +220,8 @@ check that `/boot/efi` is mounted (`findmnt /boot/efi`) and that `rcS` mounted `
 
 **A GPU, Wi-Fi or Bluetooth adapter comes up without its firmware.** Run
 `sudo kdos firmware sync`, then read the file name from `dmesg` and check it as in
-[A device that needs firmware](#a-device-that-needs-firmware). On the live medium a Qualcomm or
-Broadcom Wi-Fi card has no firmware until then, so the command needs Ethernet or a USB-tethered
-phone. A file that is absent although its vendor port is installed, and that
+[A device that needs firmware](#a-device-that-needs-firmware). On the live medium an older Atheros USB
+Wi-Fi stick has no firmware until then, so the command needs Ethernet or a USB-tethered phone. A file that is absent although its vendor port is installed, and that
 `kdos firmware sync --dry-run` reports as one no port ships, is either one of the families the recipe
 [leaves out](../../kdos/06-reference/known-gaps.md#linux-firmware-leaves-out-what-an-x86-kernel-cannot-load),
 or newer than the upstream release the recipe pins.
@@ -229,7 +229,7 @@ or newer than the upstream release the recipe pins.
 ## Known gaps
 
 - [`linux-firmware` leaves out what an x86 kernel cannot load](../../kdos/06-reference/known-gaps.md#linux-firmware-leaves-out-what-an-x86-kernel-cannot-load)
-- [The installation medium carries four vendors' firmware](../../kdos/06-reference/known-gaps.md#the-installation-medium-carries-four-vendors-firmware)
+- [The installation medium leaves NVIDIA's and the less common firmware out](../../kdos/06-reference/known-gaps.md#the-installation-medium-leaves-nvidias-and-the-less-common-firmware-out)
 - [A UEFI firmware (capsule) update has not been applied](../../kdos/06-reference/known-gaps.md#a-uefi-firmware-capsule-update-has-not-been-applied)
 - [`kdos doctor` cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal)

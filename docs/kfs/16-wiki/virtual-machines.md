@@ -33,8 +33,12 @@ The emulator and the management stack are ports:
 | [passt](#port-passt) | User-mode networking with no tap device and no privilege |
 | [spice-gtk](#port-spice-gtk), [gtk-vnc](#port-gtk-vnc) | The SPICE and VNC console widgets Virtual Machine Manager draws a guest's screen with |
 | [libosinfo](#port-libosinfo), [osinfo-db](#port-osinfo-db) | The operating-system facts `virt-install` and Virtual Machine Manager choose defaults from |
+| [virglrenderer](#port-virglrenderer) | A guest's OpenGL and Vulkan drawn on the host's GPU; see [3D for a guest](#3d-for-a-guest) |
 
-None of the ports in the table but passt is in the base the ISO carries. Install the ones you
+None of the ports in the table but passt is in the base the ISO carries. The guest side, for KDOS
+itself running in a virtual machine, is in the base:
+[spice-vdagent](#port-spice-vdagent) and [open-vm-tools](#port-open-vm-tools); see
+[Running KDOS as a guest](#running-kdos-as-a-guest). Install the ones you
 need, on an installed machine or on the live medium (where they go into the overlay in RAM), with
 `kdos update install`; see [Installing software](updating.md#installing-software):
 
@@ -67,7 +71,7 @@ power-off, unless you put it on a mounted disk.
 The libvirt recipe writes both scripts as heredocs. They run their daemon under `ksvc supervise`,
 in the foreground, so the supervisor restarts it after a crash:
 
-<!-- kfs:include ports/core/virt/libvirt/build.sh lines=145-163 pin=66465bf63e11 -->
+<!-- kfs:include ports/core/virt/libvirt/build.sh lines=148-166 pin=66465bf63e11 -->
 
 `62_virtlogd` has the same shape. Each gives its daemon a pid file under `/run/libvirt`, libvirt's
 own run directory; the supervisor's is `/run/kdos-svc.<name>.pid`. `-Dremote_default_mode=legacy` makes clients connect to the
@@ -81,7 +85,7 @@ A connection to `qemu:///system` asks polkit for `org.libvirt.unix.manage`. For 
 password, and keeps the answer for a few minutes, so one password covers the connections Virtual
 Machine Manager makes in that time:
 
-<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=126-140 pin=a187d717353f -->
+<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=139-153 pin=a187d717353f -->
 
 Every other request falls through to the rules after it. libvirt installs its own,
 `/usr/share/polkit-1/rules.d/50-libvirt.rules`, which grants the action to members of the
@@ -106,7 +110,7 @@ Who polkit asks for a password, and which actions KDOS's rule grants without one
 The libvirt package adds a fragment to the firewall. It forwards the traffic of libvirt's NAT
 bridges (`virbr0` and the rest) and lets guests reach the network's [`dnsmasq`]{.idx} for DHCP and DNS:
 
-<!-- kfs:include ports/core/virt/libvirt/build.sh lines=109-120 pin=3abe04949ded -->
+<!-- kfs:include ports/core/virt/libvirt/build.sh lines=112-123 pin=3abe04949ded -->
 
 It is installed as [`/etc/nftables.d/40-libvirt.nft`]{.idx} and loaded with the rest of the ruleset; see
 [The firewall](../../kdos/02-user-guide/administration.md#the-firewall).
@@ -317,7 +321,7 @@ certificates.
 A KDOS image runs under QEMU on any host with [KVM]{.idx}. The build tree's `make run` target is the
 command line KDOS is developed against; it is in the repository's `Makefile`:
 
-<!-- kfs:include Makefile lines=379-384 pin=f6593b8c0706 lang=make -->
+<!-- kfs:include Makefile lines=395-400 pin=f6593b8c0706 lang=make -->
 
 That target runs on the build machine and expects its OVMF at `/usr/share/ovmf/OVMF.fd`; on a KDOS
 host, use the firmware paths from [Running a guest with QEMU directly](#running-a-guest-with-qemu-directly).
@@ -338,14 +342,26 @@ What the guest does differently from real hardware:
   so these keys are what keeps a guest awake; see
   [Session and environment](session-and-environment.md#where-the-kdos-defaults-live).
 - A viewer that resizes its window resizes the guest's screen on QEMU's virtio GPU, which reports
-  the window's size to the guest as its display's preferred mode; KWin follows the new size. KDOS
-  ships no SPICE agent (`spice-vdagent`) and no VirtualBox guest utilities, so on QXL and on
-  VirtualBox the screen keeps its size, and the shared clipboard and drag and drop do not work.
-  Set the size in System Settings → Display Configuration, or with `kscreen-doctor`
-  (`kscreen-doctor -o` names the output, `kscreen-doctor output.<name>.mode.1920x1080@60` sets it).
-- On QEMU's virtio GPU the session offers no Sleep. The kernel's virtio-gpu driver does not survive
-  a resume, after which the screen stays dark and the console and a reboot hang, so `40_elogind.sh`
-  turns suspend off when that device is present; see
+  the window's size to the guest as its display's preferred mode; KWin follows the new size. On
+  QXL and on VirtualBox the screen keeps its size: set it in System Settings → Display
+  Configuration, or with `kscreen-doctor` (`kscreen-doctor -o` names the output,
+  `kscreen-doctor output.<name>.mode.1920x1080@60` sets it).
+- The guest tools on the medium each start only under their own hypervisor, which
+  `kdos in-vm --name` names (`qemu`, `vmware`, …):
+
+  | Hypervisor | Service | What it gives the guest |
+  |---|---|---|
+  | QEMU with a SPICE agent channel (`com.redhat.spice.0`, which virt-manager adds to a SPICE display) | `58_spice-vdagentd`, and the session agent `spice-vdagent` from `/etc/xdg/autostart` | The clipboard shared with the SPICE viewer |
+  | VMware | `58_vmtoolsd` | The clock kept with the host's, the guest's name and addresses shown to the host, the host's power buttons, the screen following the window through the `vmwgfx` driver, and `vmhgfs-fuse` for shared folders |
+
+  On another machine each script prints `[SKIP]` and starts nothing. KDOS ships no VirtualBox guest
+  utilities, so a VirtualBox guest has no shared clipboard, drag and drop or shared-folder
+  automount. SPICE's session agent shares the clipboard through Xwayland, which KWin bridges to
+  Wayland programs; drag and drop does not cross.
+- On QEMU's virtio GPU the session offers no Sleep. A virtio-gpu driver without freeze and restore
+  hooks leaves the screen dark and the console and a reboot hanging after a resume, and no resume
+  has been measured on the kernel's driver, which has both, so `40_elogind.sh` turns suspend off
+  when that device is present; see
   [Power management](power-management.md#elogind).
 - PipeWire runs a larger quantum under a hypervisor:
 
@@ -392,6 +408,22 @@ The ISO boots on VirtualBox 7 with these settings, chosen by hand in the New VM 
 KDOS ships no VirtualBox guest utilities: the screen does not follow the window (*Auto-resize Guest
 Display* stays greyed out), and there is no shared clipboard, drag and drop or shared-folder
 automount. The resolution is set inside the guest, as for QXL above.
+
+### 3D for a guest
+
+QEMU is built with [virglrenderer](#port-virglrenderer), so a guest whose Mesa has the
+`virgl` driver, KDOS among them, draws OpenGL on the host's GPU:
+
+```bash
+qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
+  -device virtio-vga-gl -display gtk,gl=on \
+  -cdrom installer.iso
+```
+
+The device needs a display with OpenGL: `gtk,gl=on`, `sdl,gl=on`, `egl-headless`, or SPICE with
+`gl=on`. `-device virtio-vga-gl,venus=on,blob=on,hostmem=4G` also gives the guest Vulkan, through
+Venus, where the host has a Vulkan driver. In virt-manager the same is the video model **Virtio**
+with **3D acceleration**, and the SPICE display's **OpenGL** box.
 
 ## Tips
 

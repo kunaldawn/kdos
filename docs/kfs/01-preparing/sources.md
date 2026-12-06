@@ -62,7 +62,8 @@ upstream host does.
 tree, so it wants a C compiler there (`$CC`, default `cc`). Without one, `make fetch` runs the
 whole fetch in the container described under [Vendor bundles](#vendor-bundles).
 
-`make fetch FETCH_JOBS=4` works on four ports at once instead of one. Run `make fetch` again after
+`make fetch` works on eight ports at once; `FETCH_JOBS=N` sets another number, and `FETCH_JOBS=1`
+works on one port at a time with every line printed as it happens. Run `make fetch` again after
 every pull or branch switch: it downloads only files no earlier fetch has placed, so on a tree
 whose recipes have not changed it does nothing but check.
 

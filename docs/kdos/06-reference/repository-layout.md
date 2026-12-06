@@ -34,6 +34,8 @@ kdos/
 ├── README.md              the front door, written by script/site/mksite.py from site/home.md
 │                          and the site pages marked for it
 ├── CLAUDE.md              the contributor briefing read by coding assistants
+├── CONTRIBUTING.md        the contributor's front door: the rules, the checks, how a change lands
+├── SECURITY.md            the supported releases and how to report a vulnerability privately
 ├── CNAME                  kdos.dev, the domain GitHub Pages serves the site under
 ├── Makefile               every build and run target
 ├── Dockerfile             the build container
@@ -42,6 +44,8 @@ kdos/
 ├── kdos.png, kdos.xcf     the mascot, from which the splash, logos and marks derive
 ├── .github/workflows/books.yml   builds kdos.dev (the homepage and both books), deploys it to
 │                                 GitHub Pages, and attaches KDOS from Scratch to each release
+├── .github/workflows/checks.yml  the checks that need no build, on every push and pull request
+├── .github/ISSUE_TEMPLATE/       the bug, hardware and feature forms, and the links beside them
 │
 ├── docs/
 │   ├── kdos/              this book
@@ -181,7 +185,7 @@ kdos/
 │                              session's shared shell code and the user timers; lib/turnstile:
 │                              ksvc, the user-service backend script;
 │                              share/{applications,bash-completion,desktop-directories,fwupd,
-│                              glib-2.0,kdos}; KDOS's defaults for KDE programs are in
+│                              glib-2.0,kdos,zsh}; KDOS's defaults for KDE programs are in
 │                              share/kdos/xdg, boot artwork in share/kdos/boot; lib64 is a link
 │                              to lib
 │
@@ -229,6 +233,7 @@ kdos/
 │   ├── booknav.py            the chapter footers of both books, and KDOS from Scratch's contents
 │   ├── kfscheck.py           KDOS from Scratch against the tree: notes, patch headers, kernel table, stamp
 │   ├── phaseclosure.py       every package phase installs exactly the ports its list names
+│   ├── clicheck.py           each command's verbs and options against its bash completion
 │   ├── passplan.sh           the make commands that carry the changes since a commit onto a
 │   │                         tree built from it
 │   ├── rclanes.sh            a built tree's tree, binhost and slot image, as a release candidate
@@ -259,7 +264,9 @@ kdos/
 │   ├── flows/                the login paths end to end, one boot of the rig each: autologin,
 │   │                         the greeter, logout, lock, suspend, VT switching, no tty leak
 │   ├── qemu-hw/              the containerised emulator with accelerated graphics
-│   ├── devdeps-image.sh      builds kdos-devdeps, where nothing in selftest skips
+│   ├── devdeps-image.sh      builds kdos-devdeps, where nothing in selftest skips: the
+│   │                         KDOS SDK with the tree's packages of testing/devdeps over it
+│   ├── devdeps               the ports the development image adds to the SDK
 │   ├── Dockerfile.qemu, Dockerfile.devdeps   what those two images are
 │   ├── install-to-disk.sh    run the installer into a disk image
 │   ├── packlane.sh           exercise the pack lane (installing a signed pack into a box)
@@ -614,12 +621,16 @@ delete them from inside a container rather than with `sudo`.
 |---|---|
 | `README.md` | The front door: what KDOS is, how to get, install and use it, and where the books are. It is written by `script/site/mksite.py` from `site/home.md` and the site pages whose front matter gives a `readme:` position, the same source as kdos.dev's pages, so it is edited there; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
+| `CONTRIBUTING.md` | The contributor's front door, which GitHub links from every new issue and pull request: where to read first, the hard rules every change keeps, `core.hooksPath`, the checks, and that the maintainer commits what lands |
+| `SECURITY.md` | The security policy GitHub shows on the repository's Security tab: which releases get fixes, private vulnerability reporting, what is in scope, and fixes shipped as point releases |
 | `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
 | `Dockerfile` | The Alpine builder image, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need, which `make build` runs in with `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins no KDOS SDK |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |
 | `.gitattributes` | Declares that no path goes through a filter |
-| `.github/workflows/books.yml` | The one CI workflow. On a push to `main` it builds kdos.dev and deploys it to GitHub Pages: the homepage from `site/home.md` at the root, each page of `site/pages/` and each release page of `site/news/`, the KDOS book under `book/`, *KDOS from Scratch* under `kfs/` with `kfs/kfs.pdf`, and at the root a stub for each page of the KDOS book that sends the reader on to it under `book/`. On a `v*` tag, or when that release is published, it renders *KDOS from Scratch* from the tag and attaches `kfs.pdf` and `kfs-html.tar.zst` to the release once it exists; the site is never deployed from a tag. Pages must deploy from GitHub Actions, since the tree holds no Jekyll configuration. See [Developing](../05-developer/developing.md#rebuilding-one-thing) |
+| `.github/workflows/checks.yml` | The checks that need no built tree, on every push to any branch and every pull request: `selftest.sh`, `preflight.sh`, `docscheck.sh`, `anchorcheck.py`, `booknav.py`, `kfscheck.py`, the `sitecheck`, `phaseclosure.py` and `clicheck.py`. See [Testing](../05-developer/testing.md#continuous-integration) |
+| `.github/ISSUE_TEMPLATE/` | The issue forms: `bug.yml` (the release, live, installed or virtual machine, and the `kdos report` file), `hardware.yml` (one machine and what works on it), `feature.yml`, and `config.yml`, which turns off blank issues and links Known gaps, the FAQ, Discussions and private vulnerability reporting |
+| `.github/workflows/books.yml` | The site workflow. On a push to `main` it builds kdos.dev and deploys it to GitHub Pages: the homepage from `site/home.md` at the root, each page of `site/pages/` and each release page of `site/news/`, the KDOS book under `book/`, *KDOS from Scratch* under `kfs/` with `kfs/kfs.pdf`, and at the root a stub for each page of the KDOS book that sends the reader on to it under `book/`. On a `v*` tag, or when that release is published, it renders *KDOS from Scratch* from the tag and attaches `kfs.pdf` and `kfs-html.tar.zst` to the release once it exists; the site is never deployed from a tag. Pages must deploy from GitHub Actions, since the tree holds no Jekyll configuration. See [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 | `CNAME` | `kdos.dev`, the custom domain the site is served under |
 | `LICENSE` | The licence |
 | `kdos.png`, `kdos.xcf` | The mascot; `fs/usr/share/kdos/kdos.png` is a byte-identical copy shipped on the target |

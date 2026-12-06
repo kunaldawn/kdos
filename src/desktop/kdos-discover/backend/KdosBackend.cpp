@@ -12,11 +12,13 @@
 #include "KdosBackend.h"
 #include "KdosPackd.h"
 #include "KdosResource.h"
+#include "KdosSystemJob.h"
 #include "KdosTransaction.h"
 #include "libdiscover_kdos_debug.h"
 
 #include <Category/Category.h>
 #include <Category/CategoryModel.h>
+#include <Transaction/TransactionModel.h>
 #include <appstream/AppStreamUtils.h>
 #include <resources/StandardBackendUpdater.h>
 
@@ -196,6 +198,25 @@ static QString updateProblemText()
     return i18nc("@info:status %1 is a sentence saying what failed, %2 is the update tool's own words", "%1 (%2)", said, detail);
 }
 
+// What the Updates page says when the update document names packages
+// installed on purpose that the ports tree has no port for (update.c's
+// world_dropped): nothing updates them, and a system update writes the next
+// slot without them, so a person learns it before pressing Update rather
+// than after the restart. Empty when none is dropped.
+static QString updateDroppedText()
+{
+    QFile f(updateDocumentPath());
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    const QStringList dropped = droppedPackages(f.readAll());
+    if (dropped.isEmpty())
+        return {};
+    return i18ncp("@info:status %2 is a list of package names",
+                  "%2, which you installed, is not part of this release of KDOS: it gets no updates, and a system update leaves it out.",
+                  "%1 packages you installed are not part of this release of KDOS (%2): they get no updates, and a system update leaves them out.",
+                  dropped.size(), dropped.join(u", "_s));
+}
+
 // The release's signed binary host, which `kdos update fetch` keeps and
 // `kdos update install` installs from. It holds its AppStream catalogue as a
 // catalogue root, swcatalog/xml/kdos-binhost.xml, origin kdos-binhost: the
@@ -241,6 +262,14 @@ static QSet<QString> readDebianExclude()
     return out;
 }
 
+// The native groups: /ports/groups on the image, $KDOS_GROUPS for a test,
+// the file `kdos update groups` and the installer read.
+static QString nativeGroupsPath()
+{
+    const QString env = qEnvironmentVariable("KDOS_GROUPS");
+    return env.isEmpty() ? u"/ports/groups"_s : env;
+}
+
 // The catalogue roots: /usr/share/swcatalog, which holds Debian's DEP-11
 // catalogue and the image's kdos-ports one, or KDOS_SWCATALOG's
 // colon-separated list in its place for a test.
@@ -266,6 +295,7 @@ struct KdosBackend::Snapshot {
     bool listingOk = false;
     QList<CatalogueGroup> groups;
     QHash<QString, ChainRow> chain; // base and runtime rows, from --chain
+    QHash<QString, CatalogueUpdate> updates; // store boxes out of date, from --updates
     QList<BoxRow> boxes;
     QList<PackRow> packs;
     QString packdError;
@@ -384,6 +414,7 @@ KdosBackend::KdosBackend(QObject *parent)
     m_context.live = rootIsLive();
 
     m_debianExclude = readDebianExclude();
+    readNativeGroups();
 
     QFile pending(pendingPath());
     if (pending.open(QIODevice::ReadOnly)) {
@@ -427,6 +458,22 @@ KdosBackend::KdosBackend(QObject *parent)
 
     loadPool();
     refresh();
+
+    // An update a Discover before this one started may still be running in
+    // kdos-sysupdated; it is shown, and finished, as this Discover's own.
+    if (m_valid)
+        listSystemJobs(this, sysupdateBus(), [this](const SysupdateJob &job) {
+            adoptSystemJob(job);
+        });
+}
+
+void KdosBackend::adoptSystemJob(const SysupdateJob &job)
+{
+    auto *t = new KdosSystemJob(this, sysupdateBus(), job);
+    connect(t, &KdosSystemJob::armed, this, [this] {
+        m_updater->setNeedsReboot(true);
+    });
+    TransactionModel::global()->addTransaction(t);
 }
 
 // The tools and the packd requests still running are ended before any
@@ -486,25 +533,6 @@ int KdosBackend::fetchingUpdatesProgress() const
 PlanContext KdosBackend::planContext() const
 {
     return m_context;
-}
-
-QString KdosBackend::originName(const QString &origin)
-{
-    if (origin == "kdos-packs"_L1)
-        return i18nc("@info:source", "KDOS packs");
-    if (origin == "medium"_L1)
-        return i18nc("@info:source", "KDOS medium");
-    if (origin == "kdos-store"_L1)
-        return i18nc("@info:source", "Debian, built in a box");
-    if (origin == "kdos-boxes"_L1)
-        return i18nc("@info:source", "Boxes");
-    if (origin == "kdos-ports"_L1)
-        return i18nc("@info:source", "KDOS system");
-    if (origin == "kdos-ports-source"_L1)
-        return i18nc("@info:source", "KDOS, built on this computer");
-    if (origin == "local"_L1)
-        return i18nc("@info:source", "File");
-    return origin;
 }
 
 // ── the AppStream pool ──────────────────────────────────────────────────
@@ -928,6 +956,37 @@ static QString hostPackageOf(const QString &key)
     return {};
 }
 
+void KdosBackend::readNativeGroups()
+{
+    m_nativeGroups.clear();
+    const QString path = nativeGroupsPath();
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QDir core(QFileInfo(path).absolutePath() + u"/core"_s);
+    const QStringList shelves = core.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    auto recipeOf = [&core, &shelves](const QString &name) -> QByteArray {
+        for (const QString &shelf : shelves) {
+            QFile r(core.filePath(shelf + u'/' + name + u"/kpkgbuild"_s));
+            if (r.open(QIODevice::ReadOnly))
+                return r.readAll();
+        }
+        return {};
+    };
+    for (NativeGroup g : parseNativeGroups(f.readAll())) {
+        QStringList members;
+        for (const QString &m : std::as_const(g.members)) {
+            const QStringList pulled = metaPortMembers(recipeOf(m));
+            for (const QString &p : pulled.isEmpty() ? QStringList{m} : pulled) {
+                if (isSafeId(p) && !members.contains(p))
+                    members << p;
+            }
+        }
+        g.members = members;
+        m_nativeGroups << g;
+    }
+}
+
 // m_hostIds and m_hostNames hold the keys and names of both catalogues, the
 // binhost's included: a program the release's binary host can add is
 // offered as that port, never in a box.
@@ -1023,10 +1082,11 @@ static QString hicolorFile(const QString &name)
     return {};
 }
 
-// The first stored icon file the component names, else its stock name when
-// the icon theme has it, else that name's file in hicolor: Debian's icons
-// are not installed on the host, and a name the theme lacks is drawn as
-// Discover's missing-icon fallback.
+// The first stored icon file the component names (a Debian component's
+// cached 64x64 icon, which debian-dep11 installs beside its catalogue), else
+// its stock name when the icon theme has it, else that name's file in
+// hicolor: a name the theme lacks is drawn as Discover's missing-icon
+// fallback.
 static QString iconOf(const AppStream::Component &c)
 {
     QString stock, file;
@@ -1269,7 +1329,7 @@ void KdosBackend::refresh(std::function<void()> then)
             cb();
     };
 
-    snap->outstanding = 7;
+    snap->outstanding = 8;
     runTool(this, u"kdos-appbox"_s, {u"catalogue"_s}, [snap, landed](const QByteArray &out, bool ok) {
         snap->listing = parseCatalogueListing(out);
         snap->listingOk = ok;
@@ -1281,6 +1341,14 @@ void KdosBackend::refresh(std::function<void()> then)
     });
     runTool(this, u"kdos-appbox"_s, {u"catalogue"_s, u"--chain"_s}, [snap, landed](const QByteArray &out, bool) {
         snap->chain = parseChainListing(out);
+        landed();
+    });
+    // Which store boxes the catalogue would build differently today: each
+    // one listed is "update available", and its update is `kdos-appbox
+    // update`. An answer that did not come marks none.
+    runTool(this, u"kdos-appbox"_s, {u"catalogue"_s, u"--updates"_s}, [snap, landed](const QByteArray &out, bool ok) {
+        if (ok)
+            snap->updates = parseUpdateListing(out);
         landed();
     });
     runTool(this, u"kdos-box"_s, {u"list"_s, u"--json"_s}, [snap, landed](const QByteArray &out, bool) {
@@ -1469,6 +1537,9 @@ void KdosBackend::apply(const Snapshot &snap)
         // A row's own `about` comes first; a Debian component below fills
         // only what it leaves empty.
         e.vendorDeb = row.vendorDeb;
+        e.proprietary = l.proprietary;
+        e.vendorRepo = row.vendorRepo;
+        e.vendorDownload = row.vendorDownload;
         e.license = row.license;
         e.author = row.author;
         e.homepage = row.homepage;
@@ -1507,10 +1578,20 @@ void KdosBackend::apply(const Snapshot &snap)
             claimedBoxes.insert(l.id);
         }
         const bool here = l.installed || (inStore && e.kind == "data"_L1);
-        if (here && inStore && m != medium.constEnd() && compareVersions(m->version, s->version) > 0)
+        // A box the store built is out of date when its image is not the
+        // digest the catalogue gives its chain now; the versions shown are
+        // the two digests' heads, the only versions an image of Debian
+        // packages has.
+        const auto stale = snap.updates.constFind(l.id);
+        if (here && inStore && m != medium.constEnd() && compareVersions(m->version, s->version) > 0) {
             e.state = EntryState::Upgradeable;
-        else
+        } else if (here && !inStore && stale != snap.updates.constEnd()) {
+            e.state = EntryState::Upgradeable;
+            e.installedVersion = stale->built.isEmpty() ? u"-"_s : stale->built.left(12);
+            e.availableVersion = stale->wanted.left(12);
+        } else {
             e.state = here ? EntryState::Installed : EntryState::None;
+        }
         installed.insert(l.id, here);
 
         for (const QString &p : row.packages) {
@@ -1552,6 +1633,12 @@ void KdosBackend::apply(const Snapshot &snap)
         for (const QString &mid : g.members) {
             if (m_catalogue.rows.value(mid).vendorDeb)
                 e.vendorDeb = true;
+            for (const CatalogueListing &l : snap.listing) {
+                if (l.id == mid && l.proprietary)
+                    e.proprietary = true;
+            }
+            if (m_catalogue.rows.value(mid).vendorDownload)
+                e.vendorDownload = true;
         }
         e.categories = {u"kdos-set"_s, u"kdos-set:"_s + g.id};
         if (m_chosenAtInstall.contains(g.id))
@@ -1684,7 +1771,14 @@ void KdosBackend::apply(const Snapshot &snap)
     // replaces the second.
     readHostCatalogues();
     {
-        auto portEntry = [this, &snap](const QString &pkg, const AppStream::Component &c) {
+        // A port is on the page of every native group that installs it,
+        // beside the same group's boxed applications.
+        QHash<QString, QStringList> nativeGroupsOf;
+        for (const NativeGroup &g : std::as_const(m_nativeGroups)) {
+            for (const QString &m : g.members)
+                nativeGroupsOf[m] << g.id;
+        }
+        auto portEntry = [this, &snap, &nativeGroupsOf](const QString &pkg, const AppStream::Component &c) {
             Entry e;
             e.lane = Lane::Port;
             e.id = pkg;
@@ -1722,6 +1816,8 @@ void KdosBackend::apply(const Snapshot &snap)
             // name none is filed under Other rather than left off it.
             if (e.categories.isEmpty() && c.kind() == AppStream::Component::KindDesktopApp)
                 e.categories << u"Other"_s;
+            for (const QString &g : nativeGroupsOf.value(pkg))
+                e.categories << u"kdos-set:"_s + g;
             return e;
         };
         auto searchTerms = [](const AppStream::Component &c) {
@@ -1822,13 +1918,17 @@ void KdosBackend::apply(const Snapshot &snap)
     }
     m_context.mediumPacks = mediumPacksDir();
     // Said again only when it changes: Discover keeps one message for every
-    // backend, and posting the same one again would flicker it.
+    // backend, and posting the same one again would flicker it. A problem
+    // goes before the dropped packages, which the page says once nothing
+    // failed.
     static const char ProblemShown[] = "kdosUpdateProblem";
     const QString problem = updateProblemText();
-    if (problem != property(ProblemShown).toString()) {
-        setProperty(ProblemShown, problem);
-        Q_EMIT inlineMessageChanged(problem.isEmpty() ? QSharedPointer<InlineMessage>()
-                                                      : QSharedPointer<InlineMessage>::create(InlineMessage::Warning, u"dialog-warning"_s, problem));
+    const QString notice = problem.isEmpty() ? updateDroppedText() : problem;
+    if (notice != property(ProblemShown).toString()) {
+        setProperty(ProblemShown, notice);
+        Q_EMIT inlineMessageChanged(notice.isEmpty()       ? QSharedPointer<InlineMessage>()
+                                        : problem.isEmpty() ? QSharedPointer<InlineMessage>::create(InlineMessage::Information, u"dialog-information"_s, notice)
+                                                            : QSharedPointer<InlineMessage>::create(InlineMessage::Warning, u"dialog-warning"_s, notice));
     }
     Q_EMIT contentsChanged();
     Q_EMIT updatesCountChanged();
@@ -2080,6 +2180,10 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
         QVector<StreamResult> found;
         QSet<KdosResource *> have;
         const bool source = preferSource();
+        // A "By how it installs" page lists each port by the method it
+        // names, so the twin `install =` would leave out is the one it wants.
+        const QStringList involved = filter.category ? filter.category->involvedCategories() : QStringList();
+        const bool byMethod = std::any_of(involved.cbegin(), involved.cend(), isMethodMarker);
         auto consider = [&](KdosResource *res) {
             if (have.contains(res))
                 return;
@@ -2096,7 +2200,7 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
             if ((e.lane == Lane::Archive && e.packOrigin != "medium"_L1) || e.lane == Lane::PackFile)
                 continue;
             // A list browsed by origin names every resource of that origin.
-            if (filter.origin.isEmpty() && isSecondTwin(res, source))
+            if (filter.origin.isEmpty() && !byMethod && isSecondTwin(res, source))
                 continue;
             consider(res);
         }
@@ -2391,16 +2495,25 @@ QList<std::shared_ptr<Category>> KdosBackend::category() const
         return {};
     QByteArray xml = file.readAll();
 
-    // One subcategory of Sets per catalogue group, so a group added to the
-    // catalogue is a page here without a change to this file.
+    // One page of Groups per group, the catalogue's and /ports/groups' as one
+    // list: a group both name is one page, its native ports and its boxed
+    // applications together, each labelled by how it installs. The page is
+    // named by the group's title, which both files give alike; a group added
+    // to either is a page here without a change to this file.
     QByteArray sets;
-    for (const CatalogueGroup &g : m_catalogue.groups) {
-        if (!isSafeId(g.id))
-            continue;
-        const QString title = i18nc("@title a catalogue group installed as one", "%1 set", titleCase(g.id)).toHtmlEscaped();
-        sets += "<Menu><Name>" + title.toUtf8() + "</Name><Icon>package-x-generic</Icon><Include><Category>kdos-set:" + g.id.toUtf8()
+    QSet<QString> named;
+    auto page = [&sets, &named](const QString &id, const QString &title) {
+        if (!isSafeId(id) || named.contains(id))
+            return;
+        named.insert(id);
+        const QString name = (title.isEmpty() ? titleCase(id) : title).toHtmlEscaped();
+        sets += "<Menu><Name>" + name.toUtf8() + "</Name><Icon>package-x-generic</Icon><Include><Category>kdos-set:" + id.toUtf8()
             + "</Category></Include></Menu>\n";
-    }
+    };
+    for (const CatalogueGroup &g : m_catalogue.groups)
+        page(g.id, g.description);
+    for (const NativeGroup &g : std::as_const(m_nativeGroups))
+        page(g.id, g.title);
     xml.replace("<!-- kdos-sets -->", sets);
     // The Boxes page exists only while a box does. Discover reads the
     // categories once, when the backend loads and before the first refresh

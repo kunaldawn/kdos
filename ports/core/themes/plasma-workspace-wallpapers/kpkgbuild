@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-workspace-wallpapers
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = fa4ff783f41c8fa08a58d32f094d7acc6c5ac268e23354bd49a40a35617463d6  plasma-workspace-wallpapers-6.8.3.tar.xz
+sha256      = 49ae80af2ff660e9da764eae66c86e6bea6aab174da3951d1956d13735e97d69  plasma-workspace-wallpapers-6.8.4.tar.xz
 description = Plasma wallpapers — the artwork of every Plasma release, at every screen size
 homepage    = https://invent.kde.org/plasma/plasma-workspace-wallpapers
 license     = LGPL-3.0-only AND CC-BY-SA-4.0 AND GPL-2.0-or-later

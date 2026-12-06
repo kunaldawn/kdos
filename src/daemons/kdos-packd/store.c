@@ -211,19 +211,6 @@ static void kd_sweep(const char *id)
 	kb_strv_free(names);
 }
 
-int kd_id_ok(const char *s)
-{
-	if (!s || !*s || strlen(s) >= KPK_ID_MAX)
-		return 0;
-	if (*s == '.' || *s == '-')
-		return 0;
-	for (const char *c = s; *c; c++)
-		if (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' &&
-		    *c != '-')
-			return 0;
-	return 1;
-}
-
 static int has_suffix(const char *s, const char *suf)
 {
 	size_t a = strlen(s), b = strlen(suf);

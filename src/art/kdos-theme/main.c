@@ -5,7 +5,7 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   kdos-theme — one binary, seven generators
+ *   kdos-theme — one binary, eight generators
  *
  * Run by the identity ports' build.sh, at build time, never by a session:
  * every file it writes is installed by a package, so what a machine shows is
@@ -33,6 +33,7 @@ static void usage(FILE *to)
 		" [--size WxH]...\n"
 		"       kdos-theme greeter-globals <file|-> [accent]\n"
 		"       kdos-theme greeter-globals --sddm <outdir> [accent]\n"
+		"       kdos-theme greeter-picture <src.png> <dst.png> <accent>\n"
 		"       kdos-theme contrast        [-q] FILE...\n"
 		"       kdos-theme accents         [--long | --default]\n"
 		"\n"
@@ -105,6 +106,13 @@ int main(int argc, char **argv)
 		if (first >= argc)
 			kb_die("usage: kdos-theme contrast [-q] FILE...");
 		return kth_contrast(argc - first, argv + first, quiet);
+	}
+
+	if (!strcmp(cmd, "greeter-picture")) {
+		if (argc != 5)
+			kb_die("usage: kdos-theme greeter-picture <src.png> "
+			       "<dst.png> <accent>");
+		return kth_greeter_picture(argv[2], argv[3], argv[4]);
 	}
 
 	const char *pos[2] = { NULL, NULL };

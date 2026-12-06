@@ -112,6 +112,12 @@ revision. A tool this step does not link is a tool the build cannot find; the `e
 `crubit` ports are pinned to the versions this Chromium names (see
 [the ports catalogue](../../../../docs/kdos/06-reference/ports-catalogue.md)).
 
+The port follows the stable channel. The tarball repository tags every channel, and its tags are
+what the version checker would otherwise read, so it would offer the newest dev release.
+`watch` points the checker at that repository's `releases/latest` in the GitHub API, which names
+only the newest stable release (see
+[Discovery](../../../../docs/kdos/05-developer/writing-ports.md#discovery)).
+
 Chromium compiles Rust's standard library itself, from GN rules that its `gnrt` tool generates.
 `gnrt` is a Rust program in `tools/crates/gnrt`, and its crates are the port's vendor bundle
 (`vendoring = rust`, `vendordir = tools/crates/gnrt`, see

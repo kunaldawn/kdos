@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = networkmanager-openconnect
+version     = 1.2.10
+release     = 1
+source      = https://download.gnome.org/sources/NetworkManager-openconnect/${version%.*}/NetworkManager-openconnect-$version.tar.xz
+sha256      = 844b6bf64ecadb97b4a68c776db89aa5e6ee7e59bd24b0180228406863136464  networkmanager-openconnect-1.2.10.tar.xz
+description = NetworkManager VPN plugin for OpenConnect: AnyConnect, GlobalProtect, Fortinet, Pulse, F5 and Array
+homepage    = https://gitlab.gnome.org/GNOME/NetworkManager-openconnect
+license     = GPL-2.0-or-later
+depends     = networkmanager openconnect glib libxml2 autoconf automake libtool intltool gettext

@@ -104,11 +104,14 @@ These come before the command word, and apply only under the name `kdos-appbox`.
 | `-b NAME`, `--box NAME` | Run in the box `NAME` instead of the application's own box |
 | `-l ID`, `--launcher ID` | The launcher id the launch's windows take: the box, or the box and one more component. Every generated launcher passes one; see [The launch path](#the-launch-path) |
 | `-v`, `--verbose` | Let the container engine print to standard error, and a store build print its steps and `RUN` output to the terminal. By default a child's standard error is discarded, so a click never sprays container messages at the desktop, and a store build's output goes to its build log |
-| `-h`, `--help` | Print the usage summary to standard error and exit 0 |
+| `-h`, `--help` | Print the usage summary to standard output and exit 0; so does the command `help` |
 
-An unknown option exits 1 with a message. With no command, or with a command it does not know,
-`kdos-appbox` prints its usage and exits 1. `kdos-box` with no command, an unknown one or one missing
-its arguments prints its own usage and exits 2. `kdos-appbox keeper <box>` is started by a launch
+`kdos-appbox` keeps the command-line convention of every KDOS program
+([The kdos command](kdos-command.md#synopsis)): a usage error prints on standard error and exits 2.
+With no command it prints its usage there; an unknown option, an unknown command, a `--box` or
+`--launcher` with nothing after it, and a command missing its operand print one line naming the
+problem, such as `kdos-appbox: unknown command 'x' — try: kdos-appbox help`. `kdos-box` with no
+command, an unknown one or one missing its arguments prints its own usage and exits 2. `kdos-appbox keeper <box>` is started by a launch
 and is not a command a person types; see [The keeper](#the-keeper).
 
 ## Description
@@ -140,7 +143,8 @@ lines, and a shell between them and the program would turn any of them into a wa
 commands. Everything is executed through an argument-vector builder instead. The one shell command
 this program runs itself runs *inside* a box, over a fixed string: `kdos-box apps` listing a
 directory. The `RUN` line of a generated Containerfile is also shell, interpreted by the image build
-over text taken from the shipped catalogue: its package lists, `deb` URLs and asset patterns.
+over text taken from the shipped catalogue: its package lists and its `deb` rows' repositories,
+asset templates and tag prefixes, each refused unless it is a plain name.
 
 The program is compiled together with the sources of four KDOS libraries, `libkbase`, `libktui`,
 `libkcolor` and `libkxdg`, and links no library of anybody else's. Desktop notifications go over the
@@ -230,6 +234,7 @@ a tree without the chooser would run. With no handler at all there are no `candi
 kdos-appbox catalogue
 kdos-appbox catalogue --groups
 kdos-appbox catalogue --chain
+kdos-appbox catalogue --updates
 kdos-appbox catalogue --selftest
 ```
 
@@ -237,14 +242,27 @@ With no option it prints one tab-separated line for each `app` and `data` row:
 
 ```text
 <id> <name> <category> <bytes> <parent> <installed|available> <tagline>
+    <box|proprietary>
 ```
 
-The separator is a tab because a tagline contains spaces and every other table in this tree splits
-on tab. `<parent>` is `-` for a row with none. `--groups` prints one line per named group instead:
+The line is shown wrapped; it is one line. The separator is a tab because a tagline contains
+spaces and every other table in this tree splits on tab. `<parent>` is `-` for a row with none. The last field says how the row installs:
+`proprietary` when its `about` row's licence is `LicenseRef-proprietary` (alone or as
+`LicenseRef-proprietary=<url>`), which its vendor's licence governs, and `box` otherwise. Discover
+labels the first *Box app · Proprietary* and the second *Box app*, and `kdos app` prints the same
+words; a reader takes the method off the end, so a tagline holding a tab keeps it. `--groups` prints one line per named group instead:
 `<id>`, tab, `<description>`, tab, then the member ids separated by spaces. `--chain` prints one
 line per `base` and `runtime` row, `<id>  <bytes>  <parent>  <built|absent>`, where `built` means
 the engine lists the image `kdos/<id>` and a machine with no container engine reports every row
 `absent`; Discover adds the bytes of each `absent` row up an application's chain to its estimate.
+`--updates` prints one line per store box with any image of its chain out of date,
+`<id>  <top image digest|->  <catalogue digest>`, where `<id>` is the catalogue id or
+`deb:<package>`, `-` stands for a top image that carries no digest, and the catalogue digest is the
+top row's. It asks what [update](#update) asks, row by row from the base up, so an application
+installed over a runtime image that was already out of date is listed even though its own image
+carries today's digest; a box whose every image carries its row's digest is not listed. A machine with no
+container engine lists nothing and exits 1. Discover shows each listed application as having an
+update, and `kdos app list` shows its state as `update`.
 
 This command is the only place that decides what is installed. Discover's KDOS backend and
 `kdos app` both ask it, so they cannot disagree. `kinstall` compiles the same catalogue reader into
@@ -258,10 +276,52 @@ so it runs in a build container. `testing/selftest.sh` runs it against
 `testing/fixtures/catalogue/catalogue` and then reads the shipped catalogue with and without
 `--groups`. See [Testing](../05-developer/testing.md).
 
-The shipped catalogue carries 69 `app` rows and 2 `data` rows, built on 2 base rows (`alpine` and
-`base`) and 7 runtimes (`rt-gtk`, `rt-qt`, `rt-kde`, `rt-media`, `rt-sci`, `rt-electron`,
-`rt-wine`), and groups them into 7 named groups: `essential`, `office`, `creative`, `dev`,
-`science`, `make` and `games`. Every runtime sits on `base` except `rt-kde`, which sits on `rt-qt`.
+The shipped catalogue carries 97 `app` rows and 2 `data` rows, built on 2 base rows (`alpine` and
+`base`) and 8 runtimes (`rt-gtk`, `rt-qt`, `rt-kde`, `rt-media`, `rt-sci`, `rt-electron`,
+`rt-gaming`, `rt-wine`), and groups them into 6 named groups: `office`, `graphics`, `multimedia`,
+`development`, `science` and `gaming`. Every runtime sits on `base` except `rt-kde`, which sits on
+`rt-qt`, and `rt-wine`, which sits on `rt-gaming`. No group is preselected anywhere, and none holds a
+GTK 4 application, a proprietary one or one that duplicates an application of the base system. Every
+group is also a native group of `/ports/groups`, with the same title; see
+[Groups](../02-user-guide/applications.md#groups).
+
+### update
+
+```sh
+kdos-appbox update <id|group|deb:package>... [--dry-run]
+kdos-appbox update --all [--dry-run]
+```
+
+Builds an installed application's images again from today's catalogue and makes its box again over
+the new top image, keeping the box's profile. For each application it walks the chain base-first,
+reads each image's `io.kdos.row` label, and builds again the first row whose label is not that
+row's digest, and every row above it, since each is built `FROM` the one below. Whatever changes
+what a row's build does changes its digest and the digest of every row on it: its packages, its
+`deb`, `repo`, `bin`, `sha256`, `sig`, `entry` or `release` rows, its parent, the `snapshot` pin, and the
+generator in `kdos-appbox` itself. An `env`, `cmd`, `meta`, `about`, `grant` or `args` row changes
+nothing an image holds, and moves no digest. An image with no label is out of date.
+
+A row whose download follows its publisher's newest release — a `deb github` row, a `deb url` or
+`bin` row with no `sha256`, or a `repo` row — is the same row text from one release to the next, so its digest cannot show that a
+newer release exists. `update` builds such an application's own row again each time it is named,
+with podman's layer cache off for that row, so the download is fetched again.
+
+Every image is built before the box is touched: a build that fails leaves the box on its old image,
+which retagging does not move, and says `<id>: <row> did not build; the box is as it was`. The box
+is then stopped, removed with its profile kept, and created again over `kdos/<id>`; the files the
+application wrote are under the box's home, outside the image, and stay. The old images go last,
+top first, each removed only if podman allows it: an old runtime another box still runs on stays,
+and is released by that box's own update. The room check counts every row it builds again, at the
+same rates as install, since the old images stay until the new box exists.
+
+An argument is a catalogue id, a group, whose members that are not installed are said and skipped,
+or `deb:<package>` for a Debian-lane box. A named application that is not installed is a failure.
+`--all` takes every store box the engine lists (catalogue applications and `deb.<package>` boxes)
+whose image is out of date, and every one whose download follows its publisher's newest release.
+The lines it prints are install's: `    kdos/<row> is already here` for each row kept,
+`==> building kdos/<row>` for each built, then `==> <id> updated`, or `==> <id> is up to date`
+when nothing is out of date. `--dry-run` prints which rows are current and which would be built
+again, and builds nothing. It exits with the number of applications that did not update.
 
 ### install and uninstall
 
@@ -270,35 +330,87 @@ kdos-appbox install <id|group|deb:package>... [--dry-run]
 kdos-appbox uninstall <id|group|deb:package>...
 ```
 
-An argument is a catalogue id (`app.hugin`) or a group name (`creative`); a group expands to its
+An argument is a catalogue id (`app.hugin`) or a group name (`graphics`); a group expands to its
 members and duplicates are dropped. An argument that is neither, or that names a base or runtime
 row, stops the command before anything is built.
 
 An argument `deb:<package>` names one Debian package that no catalogue row describes; it is the
 lane Discover uses for Debian's own packages. The image and the box are both named
 `deb.<package>`, with each `+` of the package name written as `_`, since a box name cannot hold
-`+`: it builds the image `kdos/deb.<package>` under that spelling, the catalogue's `base` row with
-that package installed on top, and the box over it. A name outside Debian's own package-name rule
+`+`: it builds the image `kdos/deb.<package>` under that spelling, that package installed on top of
+the runtime its toolkit needs, and the box over it. A name outside Debian's own package-name rule
 (a lower-case letter or digit first, then lower-case letters, digits, `.`, `+` and `-`, at most 63
 characters) is refused before anything is built.
+
+The runtime is chosen from what installing the package would pull in. Once `kdos/base` is built,
+the install runs `apt-get update` and `apt-get install -s --no-install-recommends <package>` in a
+throwaway container of it, every word an argument of its own, and reads the `Inst` lines:
+
+| The package pulls in | Built on | Why |
+|---|---|---|
+| a KDE Frameworks 5 library (`libkf5…`) | `rt-qt` | `plasma-integration` is Qt 6 only; a Frameworks 5 program, KStars among them, takes the `gtk3` platform theme. One that also pulls a Frameworks 6 library through a helper is still one |
+| a KDE Frameworks 6 library (`libkf6…`) | `rt-kde` | Breeze and the `kde` platform theme |
+| Qt 5 or Qt 6 widgets | `rt-qt` | The `gtk3` platform theme and the Breeze GTK theme it reads |
+| GTK 3 or GTK 4 | `rt-gtk` | The Breeze GTK theme the session names |
+| none of these | `base` | |
+
+Without the right runtime a Qt program comes up in Qt's built-in light palette and a GTK one in
+Adwaita under every accent. A runtime the catalogue does not carry is no choice. When the
+simulation cannot run, the install says `<package>: apt could not say what it pulls in, so it goes
+on the base` and builds on `base`; a dry run on a machine with no `kdos/base` previews `base`. The
+choice prints `<package> is built on <runtime>`, then that runtime's chain is built like any
+other, and the package's image is labelled `io.kdos.parent=<runtime>`, which is how the launch
+environment and an uninstall find its chain again.
 
 Install builds each application's chain bottom-up as a stack of images, one per catalogue row, each
 `FROM` the one below: `kdos/base`, then `kdos/rt-gtk`, then `kdos/app.hugin`. A second GTK
 application is therefore one apt pass rather than three, because the base and the runtime images
 already exist and are skipped. The image build context is `/var/empty`, since nothing is copied in.
 
-An image that exists is never rebuilt. `podman image exists` is the whole check: the catalogue
-carries no version per row, so an image is current until it is removed, and an existing image prints
-`kdos/<id> is already here`. The generated Containerfile has an `ENV DEBIAN_FRONTEND=noninteractive`
-and a single `RUN`, so each image adds exactly one content layer over its parent. A row with no
-packages gets no `RUN` at all, which is what lets a non-Debian base such as `alpine` exist, and a
-package list containing `:i386` enables that architecture first.
+An application already installed — a box of its id over `image:kdos/<id>` — is reported as
+`==> <id> is already installed` and counts as installed, so installing it again, or a group or
+`--pending` that names it, exits 0; a `deb:<package>` box is treated the same. A box of that name
+over any other base is somebody's own: the install stops for that application, naming the box and
+its base and asking for `kdos-box remove <id>` first, and builds nothing.
+
+Install never rebuilds an image that exists: `podman image exists` is the whole check, and an
+existing image prints `kdos/<id> is already here`. Building one again is [update](#update)'s job.
+Each image carries the label `io.kdos.row`, its row's digest: the SHA-256 of the digest of the row
+below it and its own generated Containerfile, written with the catalogue's `snapshot` as the file
+says it. The generated Containerfile has an `ENV DEBIAN_FRONTEND=noninteractive` and a single
+`RUN`, so each image adds exactly one content layer over its parent. A row with no packages, no
+vendor source, no download and no entry gets no `RUN` at all, which is what lets a non-Debian base
+such as `alpine` exist, and a package list containing `:i386` enables that architecture first. An
+application row's `RUN` ends by writing its [engine record](#browser-engines).
+
+Before it builds anything for an application whose row has an `about` licence, install prints that
+licence: `<id>: licence <licence>, from <author>`, or, for a proprietary row,
+`<id> is proprietary software. It is downloaded from <author> onto this computer under its licence,
+<terms URL>; KDOS does not host or redistribute it.` The line is indented and not a `==>` line, so
+Discover's meter does not count it. The box is then made with the row's
+[`grant`](#the-catalogue-file) names, as `kdos-box create <id> base=image:kdos/<id>
+grant=<names>`, and `kdos-box profile <id> grant=` takes them back.
 
 A data row an application needs comes with it: a `needs <app> <data>` row makes installing the
 application build the data set too, as a box of its own, unless its image already exists. The
 shipped catalogue has no `needs` row. `--dry-run` prints the generated Containerfiles instead of
 building. It tracks what the same run has already covered, so a preview of two GTK applications
 shows the runtime once, as a real install would build it.
+
+A row with a `bin` row (see [The catalogue file](#the-catalogue-file)) adds its publisher's download
+to the same `RUN`, in this order: the download URL is resolved and the file fetched; a `sha256`
+row's checksum or a `sig` row's signature is checked; apt installs the row's packages (and a `deb`
+download with them); an archive is unpacked under `/opt/<id>` and given to uid 1000, the box's user
+under `--userns keep-id`, so an application that updates itself into its own directory can; and
+each `entry` row writes `/usr/local/bin/<command>` and `/usr/share/applications/<command>.desktop`
+into the image, with its icon under `/usr/share/icons/hicolor`. The store copies those out like any
+package's, so the launcher, the shim and the window rule come from them. A catalogue word that would
+put a quote, a `$`, a backslash or a shell operator into the `RUN` line makes no Containerfile, and
+the install says the row has none.
+
+A row whose chain has a `release` row (`rt-gaming`'s `trixie-backports`) gets that suite of the same
+archive, at the same snapshot, added to its sources, and its packages installed with
+`apt-get -t <suite>`; every row built on it does the same.
 
 #### Is there room?
 
@@ -315,15 +427,19 @@ A row's size is what its image adds on disk over its parent's, and for a base it
 base and runtime sizes are `du` of each built image on Debian trixie. The application and data
 sizes are the summed `Installed-Size` of every package the row's chain installs and its parent's
 chain does not, as `apt-get install -s --no-install-recommends` resolves them at the catalogue's
-snapshot, plus, for the `deb` row, the package's own `Installed-Size`. `testing/catsizes.py`
-computes them and, with `--write`, rewrites the application and data rows' `meta` lines.
+snapshot, plus, for a row with a `deb` source, the package's own `Installed-Size`; a `repo` row's
+repository is added under its pinned key first, so apt sizes the vendor's packages with Debian's.
+`testing/catsizes.py` computes them and, with `--write`, rewrites the application and data rows'
+`meta` lines. A vendor index that carries no `Installed-Size` (Spotify's) is reported, and that
+row's figure is the unpacked package's, measured by hand.
 
 When the estimate is more than the free space, install builds nothing for that application and
 prints `<id>: not enough room — the build needs about <N> and <M> is free where podman keeps its
 images`. On a live session, where that space is the memory overlay, the sentence adds that
 everything the session writes shares it, and suggests installing on an installed system, on a live
 session with a persistent store (`kdos persist`), or on a machine with more memory. A
-`deb:<package>` install makes the same check for its base row.
+`deb:<package>` install makes the same check for its base row, and again for the runtime chain it
+chooses.
 
 #### When a build fails
 
@@ -412,13 +528,15 @@ Otherwise `uninstall` works in this order:
 3. **The launchers**, regenerated from what remains.
 
 The base image is never removed: it is every chain's floor, and the next install would build it
-again. When no remaining box stands on it (a `deb.<package>` box counts, being built on the `base`
-row), the uninstall, a `deb:<package>` one included, says so:
+again. A `deb:<package>` uninstall reads the row its image stands on from the image's
+`io.kdos.parent` label before removing it, then removes that runtime chain's images top down by the
+same rule, and a `deb.<package>` box counts as standing on that chain. When no remaining box stands
+on the base, the uninstall, a `deb:<package>` one included, says so:
 
 ```text
-kept kdos/base and debian:trixie-slim (about <size> together),
+kept kdos/base and debian:trixie-20261123-slim (about <size> together),
 the floor of every store application; to give the space back:
-podman rmi kdos/base debian:trixie-slim
+podman rmi kdos/base debian:trixie-20261123-slim
 ```
 
 The line names the image the catalogue's `base` row is built `FROM`, and the size podman gives the
@@ -427,22 +545,27 @@ when podman cannot say.
 
 #### The Debian snapshot
 
-The catalogue's `snapshot` line pins the Debian archive the packages come
-from. `snapshot = auto`, which is what ships, runs `debian:trixie-slim` once per process and reads
-the date out of its `/etc/apt/sources.list.d/debian.sources`, so the packages installed on top cannot
-disagree with the root filesystem under them. The date is taken from a comment line of this form in
-that file:
+The catalogue's `snapshot` line pins the Debian archive the packages come from, and its `image
+base` row the Debian image the base is built `FROM`. What ships names one date in both:
+`snapshot = 20261123T000000Z` and `image base debian:trixie-20261123-slim`, the dated tag Debian
+built from that snapshot, so the packages installed on top cannot disagree with the root filesystem
+under them and every machine builds what the release's sweep tested. A release moves both in one
+change, to Debian's newest dated `trixie-<date>-slim` tag and the date its sources file names;
+`testing/selftest.sh` fails while the two dates differ.
+
+`snapshot = auto` instead runs the base image once per process and reads the date out of its
+`/etc/apt/sources.list.d/debian.sources`, from a comment line of this form:
 
 ```text
-# https://snapshot.debian.org/archive/debian/20260824T000000Z
+# https://snapshot.debian.org/archive/debian/20261123T000000Z
 ```
 
-A literal date such as `20260824T000000Z` pins explicitly, and `off` reads the live archive. With a
-pin, each `RUN` writes its own `debian.sources` naming `http://snapshot.debian.org/archive/debian/`
+`off` reads the live archive. With a pin, each `RUN` writes its own `debian.sources` naming `http://snapshot.debian.org/archive/debian/`
 and `…/debian-security/` at that date, and turns off `Acquire::Check-Valid-Until`, because a
 snapshot's release file is stale by definition. The URL is plain HTTP because the base row is the
 one that installs `ca-certificates`; the archive's integrity comes from its signature, not the
-transport.
+transport. Both `apt-get` calls of the `RUN` pass `-o Acquire::Retries=3`, because
+`snapshot.debian.org` is one archive with no mirror and drops a busy client's connections.
 
 If the comment line is missing or has a different form, `auto` cannot be resolved: the install warns
 that it is building against the live archive and carries on unpinned rather than refusing to
@@ -564,10 +687,16 @@ and counts it as a failure.
 
 ### store --selftest
 
-`kdos-appbox store --selftest` checks the Containerfile generator and the `SELECTION` writer and
-reader offline, against the catalogue named by `$KDOS_CATALOGUE`. Like the catalogue self-test, it
-needs no container engine. `testing/selftest.sh` also runs `install essential --dry-run` over the
-shipped catalogue with the snapshot pinned.
+`kdos-appbox store --selftest` checks the Containerfile generator, the row digests and the
+`SELECTION` writer and reader offline, against the catalogue named by `$KDOS_CATALOGUE`: among
+them, that a download is fetched before apt and unpacked after it, that a checksum or a signature is
+checked before the unpack, that a URL with a shell character or an entry whose program holds one
+gets no Containerfile, and that a runtime's change moves its own digest and its children's and not
+its parent's. Like the catalogue self-test, it needs no container engine. `testing/selftest.sh` also
+runs `install <every group> --dry-run`, and an `install --dry-run` of every `app` row, over the
+shipped catalogue, so a row the generator refuses fails the suite by name, checks that its
+`snapshot` and its `image base` name one date, and drives `update` and `catalogue --updates` over a
+fake podman that keeps each image's label in a file.
 
 ## The catalogue file
 
@@ -581,15 +710,25 @@ tagline may contain one.
 | `meta` | `meta <id> <name>\|<category>\|<bytes>\|<tagline>` | What Discover and `kdos app` show. Optional: a row with none presents as its own id, category `Other`, size 0 and no tagline. A category written as `A;B;` shows as `A`. A category the catalogue writes is one main desktop-entry category, `AudioVideo`, `Development`, `Education`, `Game`, `Graphics`, `Network`, `Office`, `Science`, `Settings`, `System` or `Utility`, so Discover can show its icon for an application with none of its own; `testing/selftest.sh` refuses any other. The tagline is the card's second line and the page's heading, under the name, so an application's or data row's tagline says what it does without repeating its name: `testing/selftest.sh` refuses one that holds the name anywhere or opens with the name's first word, each as a whole word, and one whose parenthesised aside spells the one to three words before it again (`VS Code (vscode)`) |
 | `group` | `group <id> <description>`, then `group <id> <member ids …>` | The first line for a group is its description; later lines list members, recognised by the `app.` or `data.` prefix |
 | `snapshot` | `snapshot = auto` \| `<date>` \| `off` | Which Debian archive the packages come from. See [The Debian snapshot](#the-debian-snapshot) |
-| `image` | `image <base-id> <ref>` | A base built `FROM` that image instead of `debian:trixie-slim`. `alpine` is `alpine:3.24.1` |
+| `image` | `image <base-id> <ref>` | A base built `FROM` that image instead of `debian:trixie-slim`. `base` is `debian:trixie-20261123-slim`, of the snapshot's date, and `alpine` is `alpine:3.24.1`. `snapshot = auto` reads its date from `base`'s image |
 | `env` | `env <id> NAME=VALUE` | A variable for every launch of a store box whose chain contains this row, and an `env =` line in an exported pack's metadata. See [The environment a box gets](#the-environment-a-box-gets) |
 | `needs` | `needs <app-id> <data-id> …` | Data rows installed together with the application |
-| `deb` | `deb <id> <releases-api-url> <asset-pattern>` | A package Debian does not carry: the first download URL in the API's answer that ends in the pattern (so `amd64.deb` never takes the `amd64.deb.sha256` beside it) is fetched, checked with `dpkg-deb --info` and handed to apt. An answer with no such URL — the query failed, GitHub refused it (it answers 60 unauthenticated queries an hour from one address), or the release has none — stops the build with `<id>: no release asset ends in <pattern>. The query failed, was refused (GitHub answers 60 unauthenticated queries an hour) or lists none: <url>`, which the build's last lines show. The pattern may hold only letters, digits and `. _ + -`; another character, or a `'` in the URL, makes no Containerfile. The shipped row, `app.vscodium`, asks the API for the latest release |
-| `about` | `about <id> <licence>\|<author>\|<homepage>\|<description>` | What Discover shows on the page of an application no Debian component describes, such as a `deb` row's; a component fills only the fields it leaves empty. The description is the rest of the line, as plain text. Read by Discover alone, in any position; kdos-appbox, `kinstall` and `kdos app` skip it |
+| `deb` | `deb <id> github <owner>/<repo> <asset> [<tag-prefix>]` | A package Debian does not carry, attached to a GitHub release. The tag is the one `https://github.com/<owner>/<repo>/releases/latest` redirects to; when that tag does not start with `<tag-prefix>`, it is the newest tag with the prefix in the repository's release feed (`releases.atom`), which picks one product of a repository that releases several, such as Bitwarden's `desktop-v`. No request goes to GitHub's API, which answers 60 unauthenticated queries an hour from one address. `<asset>` is the file name, with `{tag}` standing for the tag and `{version}` for the tag less the prefix; `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` is fetched, checked with `dpkg-deb --info` and handed to apt. No tag stops the build with `<id>: no release[ tagged <prefix>] of <owner>/<repo> could be read: GitHub could not be reached, or it lists none`, which the build's last lines show. Owner, repository and prefix may hold only letters, digits and `. _ -`, and the asset those and `+`, ending in `.deb`; anything else makes no Containerfile. Nine shipped rows are of this form, `deb app.vscodium github VSCodium/vscodium codium_{version}_amd64.deb` among them |
+| `deb … url` | `deb <id> url <https-url> [<sha256>]` | A vendor's own `.deb`, by a URL that may redirect to its current release (`app.discord`, `app.zoom`, `app.steam`). A digest pins the bytes: any other download stops the build with `<id>: <url> is not the pinned download (sha256 <digest>)`. Without one the download is as good as the vendor's TLS, which is what a `latest` URL has to be |
+| `repo` | `repo <id> <uri> <suite> <component\|-> <key-url> <fingerprint>[,<fingerprint>…]` | A vendor's apt repository, `-` for a flat one; eleven shipped rows. The build fetches the key over https into a throwaway keyring, stops with `<id>: the key at <key-url> does not hold the pinned key <fingerprint>` unless every pinned fingerprint is in it, and gives apt a keyring of those keys alone, `/etc/apt/keyrings/kdos-<id>.gpg`, named by `/etc/apt/sources.list.d/kdos-<id>.sources`. The row's packages are then the vendor's, resolved with the snapshot's, and the repository stays in the image's sources. The repository may be `http`, as the snapshot is, since apt checks it against the key; the key URL is `https`. In the image of any row with a `deb` or `repo` source, every file the row's build adds under `/etc/apt/sources.list.d` but the row's own `kdos-<id>.sources` is removed after the install, which takes away the entry a vendor's own install script writes (Chrome's `google-chrome.list`) and keeps what the parent images hold: a second entry for the same repository under another key is `Conflicting values set for option Signed-By` on the next apt pass |
+| `grant` | `grant <id> <name>[,<name>…]` | What the application's box is granted when the install makes it, every row's names joined into one `grant=` argument. `secrets` is the Secret Service, where Electron and Chromium keep their logins |
+| `args` | `args <id> <program> <flags…>` | Arguments the program needs in a box, added to its launchers before their field code, ahead of the [browser-engine](#browser-engines) arguments, which are not repeated |
+| `bin` | `bin <id> <format> <url> [<tail>]`, `bin <id> <format> github <owner>/<repo> <asset> [<tag-prefix>]` | An application its publisher ships as an archive. `<format>` is `tar` (any compression GNU tar reads; zstd needs the row to name the `zstd` package), `zip` or `appimage`, unpacked under `/opt/<id>`; a `.deb` is a `deb` row. A `github` row finds its release and fills `{tag}` and `{version}` in `<asset>` exactly as a `deb github` row does, with no API query. Otherwise, with no `<tail>`, `<url>` is the download, redirects followed; a `<tail>` is a file-name tail: the download is the first quoted `https://` URL in `<url>`'s answer that ends in it, and an answer with none stops the build with `<id>: no download ends in <tail>. …`. URLs must begin `https://` and hold only letters, digits and `: / . _ - ? = & % + ~ , @`. A row with both a `deb` or `repo` row and a `bin` row makes no Containerfile |
+| `sha256` | `sha256 <id> <hex>` | The checksum a `bin` download must have, checked with `sha256sum -c` before anything unpacks. A row with one is a download that never moves, so `update` treats it like a Debian row |
+| `sig` | `sig <id> <fingerprint> <key-url>` | A detached signature check: `<download>.asc` is fetched, the key at `<key-url>` is imported into a keyring of the build's own, and the build stops with `<id>: the download is not signed by <fingerprint>` unless gpg reports a good signature whose primary key is that fingerprint (40 hex digits, either case) |
+| `entry` | `entry <id> <command>\|<name>\|<program> [args]\|<icon>\|<categories>[\|<mime types>]` | The launcher a download does not ship, written into the image: `/usr/local/bin/<command>` runs `/opt/<id>/<program>` (or `<program>` when it is absolute) with the arguments, and `<command>.desktop` runs `<command> %U`. `<icon>` is a `.png` or `.svg` under `/opt/<id>`, an `https://` URL to one, or an icon-theme name; a file is placed under `hicolor/256x256` (`.png`) or `hicolor/scalable` (`.svg`) as `<command>`. The command is letters, digits, `.`, `_` and `-`; the program and its arguments may add `/`, `+`, `=`, `,`, `:` and spaces and nothing else |
+| `release` | `release <id> <suite>` | A suite of the same Debian archive, at the same snapshot, added for this row and every row built on it, whose packages are installed with `apt-get -t <suite>`. The shipped row is `rt-gaming`'s `trixie-backports`. With `snapshot = off` the suite is a sources file of its own on `deb.debian.org` |
+| `about` | `about <id> <licence>\|<author>\|<homepage>\|<description>` | What Discover shows on the page of an application no Debian component describes, such as a vendor row's; a component fills only the fields it leaves empty. The description is the rest of the line, as plain text. Read in any position. `kdos-appbox install` prints the licence and author before it downloads anything. Its licence also decides the row's label: `LicenseRef-proprietary`, alone or as `LicenseRef-proprietary=<url of the vendor's terms>` (AppStream's spelling), makes `kdos-appbox catalogue` report the row `proprietary`, which Discover and `kdos app` label *Box app · Proprietary*, and the install and Discover's page both say it is downloaded from its vendor under the vendor's licence and that KDOS does not host it. `kinstall` does not read the row, and `kdos app install` shows the line because it runs `kdos-appbox install` |
 | `cmd` | `cmd <id> <name>` | A command the application provides. Each becomes a shim and a table row when your launchers are regenerated from the store boxes, and a `command =` line in an exported pack |
 | `graft`, `boxgraft` | `graft <id> <from> <to>`, `boxgraft <id> <from> <to>` | Where a data row's files land, on the host and inside a box. They travel as `graft =` and `boxgraft =` lines in the data row's exported pack, and `kdos-packd` lands them when `import` installs that pack; a data row the store builds is an image and is grafted nowhere |
 
-Pack rows, `group`, `image`, `env`, `cmd`, `needs`, `deb`, `about`, `graft` and `boxgraft` rows may appear
+Pack rows, `group`, `image`, `env`, `cmd`, `needs`, `deb`, `repo`, `bin`, `sha256`, `sig`, `entry`, `release`, `grant`, `args`, `about`, `graft` and
+`boxgraft` rows may appear
 in any order: the whole file is read before any chain is resolved, and a parent or a base is looked
 up by id wherever it stands. A `meta` row is the exception. It is applied as it is read, so it must
 come after the pack row it describes; one placed above that row is dropped without a message, and
@@ -736,7 +875,8 @@ map before that.
 
 | Flags | Why |
 |---|---|
-| `--name <box>`, `--hostname=<box>.<host>`, `--label manager=kdos-box` | Identity |
+| `--name <box>`, `--label manager=kdos-box` | Identity |
+| `--hostname=<host>` | The machine's own host name. KWin shows an X11 window's client machine in its title whenever it differs from the machine's, so under any other name every Xwayland window of the box would end in `<@name>`. It is set when the container is created, and a container keeps it until it is made again |
 | `--cgroup-parent <scope>` | A pack box only: a scope named `app-kdos-<box>-<n>.scope` in the current login's delegated cgroup subtree, so `memory`, `cpus` and `pids` are enforced. Omitted when the login has no subtree the box can be moved into. See [Memory and grants](#memory-and-grants) |
 | `--user root:root --userns keep-id`, `--annotation run.oci.keep_original_groups=1` | Container uid 1000 is host uid 1000, so the files in `$HOME` belong to the box's user and the box runs as a real non-root account; applications that refuse to run as root start |
 | `--security-opt label=disable`, `--security-opt apparmor=unconfined` | The host runs neither, and a profile that is not loaded is a denial rather than a policy |
@@ -755,6 +895,7 @@ map before that.
 | `/run/cups` bound in | When the CUPS socket exists at create time, so a boxed application's own print dialog works |
 | `/var/lib/kdos/packs/mnt` bound in read-only | When it exists, so a data pack's grafted links resolve inside the box |
 | `/usr/share/kdos/xdg` bound in read-only | KDOS's configuration defaults, which every launch puts on `XDG_CONFIG_DIRS` after the box's own `/etc/xdg` |
+| `/usr/share/fonts` bound read-only at `/usr/local/share/fonts` | The host's fonts, where fontconfig's default configuration looks for local ones, so the faces the session names (the monospace face, colour emoji, the CJK faces a language group installs) are in the box. Bound at the host's own path it would hide the box's own `/usr/share/fonts` |
 | `/usr/libexec/kdos/kdos-boxinit` bound to `/usr/libexec/kdos-boxinit`, as the entrypoint | The box's `/usr` is Debian's; a static init from the host runs there |
 | `KDOS_BOX`, `KDOS_BOX_USER`, `KDOS_BOX_UID`, `KDOS_BOX_GID`, `KDOS_BOX_HOME`, `container=podman` | What `kdos-boxinit` needs to create the user |
 
@@ -773,7 +914,8 @@ included, reaches the terminal. `Creating '<box>' using image <ref>` is shown wh
 is being made, and its `[ OK ]` follows when it is. The only way in that the create prints is
 `kdos-box enter <box>`. The create adds `--unshare-netns`, `--unshare-ipc`, `--unshare-devsys`, `--unshare-process`,
 `--init` and `--home <dir>` as the profile asks, `/run/cups` bound in when its socket exists,
-and `/dev/dri` bound in for private devices with `gpu = yes`.
+`/usr/share/kdos/xdg` and the host's fonts bound in read-only as for a pack box, and `/dev/dri`
+bound in for private devices with `gpu = yes`.
 
 ## Confinement
 
@@ -970,10 +1112,15 @@ whose id is the box's name.
 A store box (`base=image:kdos/<id>`, named after its catalogue row) has no vendor label to carry
 the fact, so it gets the catalogue's `env <row> NAME=VALUE` rows for its whole chain, base first:
 `rt-qt` sets `QT_QPA_PLATFORMTHEME=gtk3` and `QT_STYLE_OVERRIDE=Fusion`, `rt-kde` sets
-`QT_QPA_PLATFORMTHEME=kde`, `app.heaptrack` sets the `rt-qt` pair again (`rt-qt` carries the
-Breeze GTK theme that `gtk3` platform theme reads; without it the theme falls back to a light
-palette), `rt-media` points
-`LD_LIBRARY_PATH` at PipeWire's JACK library, and `app.surf` sets `GDK_BACKEND=x11`.
+`QT_QPA_PLATFORMTHEME=kde`, and `app.heaptrack`, `app.okteta` and `app.kstars`, the Qt 5 programs
+on `rt-kde`, whose Qt 6 `plasma-integration` they cannot load, set the `rt-qt` pair again (`base`
+carries the Breeze GTK theme the `gtk3` platform theme reads; without it the theme falls back to a
+light palette). `rt-media` and `app.sonicpi`, a Qt 5 program on `rt-qt` whose SuperCollider server
+is a JACK client, point `LD_LIBRARY_PATH` at PipeWire's JACK library, `rt-electron` sets
+`ELECTRON_OZONE_PLATFORM_HINT=auto`, and `app.surf` sets `GDK_BACKEND=x11`. A Debian-lane box,
+`deb.<package>`, takes the chain of the row its image is built on, which the image's
+`io.kdos.parent` label names (one podman question per launch of such a box); an image without the
+label is on `base`.
 
 Any other image box is themed from its image's labels: `QT_QPA_PLATFORMTHEME=kde` when it carries
 `kdos.qt-kde-theme`, otherwise `QT_QPA_PLATFORMTHEME=gtk3`, with `QT_STYLE_OVERRIDE=Fusion` added
@@ -1115,10 +1262,8 @@ and `X-KDOS-Upstream=<upstream desktop id>`.
   Xwayland carries no socket tag and the Task Manager matches its window to an entry by its
   `WM_CLASS`: the `WMCLASS` table's class for the program, otherwise upstream's own
   `StartupWMClass`, otherwise the launcher id. A tagged Wayland window is matched by its launcher
-  id whatever this says. KWin adds the box's host name to an X11 window's title, as
-  `ImageJ <@app.imagej.<host>>`: a box's host name is `<box>.<host>`, which differs from the
-  machine's, and KWin shows a window's client machine whenever it differs. A Wayland window's
-  title carries no suffix.
+  id whatever this says. A box answers to the machine's own host name, so KWin adds no client
+  machine to an X11 window's title: it shows one only when it differs from the machine's.
 - A shim is named after the program its entry runs, through the one function that decides which
   program a command line runs (it skips an `env` prefix and looks inside an `sh -c` wrapper). A
   reverse-DNS entry therefore gets a shim named after the real program. The `RENAME` table wins
@@ -1145,15 +1290,15 @@ These live in `launchers.c`.
 | `RENAME` | 60 upstream ids or programs people do not use, mapped to the names they do: `firefox-esr` → `firefox`, `org.inkscape.Inkscape` → `inkscape`, the program `codium` → `vscodium`, and 57 more |
 | `WMCLASS` | The X11 class of a boxed program whose entry does not name it, by shim name: `imagej` → `ij-ImageJ`, `jmol` → `org-openscience-jmol-app-jmolpanel-JmolPanel`, `pymol` → `PyMOL`, `surf` → `Surf` |
 | `RESERVED` | Names no shim may take and the sweep must not delete: shell and system tools, `kdos`, `konsole`, the native `git`, `gnuplot` and `mpv`, SoX's `sox`, `soxi`, `play` and `rec`, the package tools, several KDOS commands, and this program's own three names |
-| `EXEC_EXTRA` | Arguments needed only because the application is containerised, inserted before any field code and keyed on the program the `Exec` runs, not on the desktop id, which upstream renames: the program `codium` (VSCodium, whose entry is `com.visualstudio.CodeOSS.desktop`) gets `--no-sandbox --ozone-platform-hint=auto --disable-gpu-compositing` |
+| `ENGINE_CHROMIUM`, `ENGINE_ELECTRON` | The arguments a program on a browser engine needs in a box, inserted before any field code; see [Browser engines](#browser-engines) |
 | `SKIP_HOST_ONLY` | `org.kde.spectacle`. Spectacle captures through KWin's screenshot interface on the session bus, which a box's bus filter hides, so a boxed copy opens on an error; the host's Spectacle is the screenshot tool |
 | `SKIP_ROOTLESS_INERT` | GParted, GSmartControl, GNOME Disks, TestDisk, Baobab-as-root and Timeshift: they need raw block devices, which a rootless container cannot give. Use the native recovery tools instead |
 | `SKIP_PREFIXES`, `SKIP_BASENAMES` | Entries that are not applications: settings panels, helpers, URL handlers (VSCodium's `com.visualstudio.CodeOSS.UrlHandler`), secondary tools of a suite, and KDE's own daemons' entries; the entries a dependency drops into the image (`debian-xterm` and `debian-uxterm` from xterm under Grace and GRASS, `tkcon-console` under DS9); a second entry for one program (ParaView's plain `paraview`, ZynAddSubFX's ALSA, OSS and multi-channel variants); and the 185 `in.lsp_plug.*` entries, one JACK host per LSP plugin |
 | `X11_FORCING` | `GDK_BACKEND=x11`, `CLUTTER_BACKEND=x11`, `QT_QPA_PLATFORM=xcb`, `SDL_VIDEODRIVER=x11`, `MOZ_ENABLE_WAYLAND=0`, `ELECTRON_OZONE_PLATFORM_HINT=x11`, stripped from an `env` prefix on an `Exec` line. The catalogue's `env` rows are where an application that has a Wayland backend but must not use it records so (`app.surf` sets `GDK_BACKEND=x11`); see [Box profiles](#box-profiles) |
 
 Both `COMMANDS` and `ENTRIES` need the binary in the tree being read, as an installed pack has it.
-A store install copies only `usr/share/applications` and the icons out of the image, so a store box
-has no `usr/bin` to probe: it gets an `ENTRIES` entry when its catalogue row's own package list names
+A store install copies only `usr/share/applications`, the icons and the engine record out of the
+image, so a store box has no `usr/bin` to probe: it gets an `ENTRIES` entry when its catalogue row's own package list names
 the entry's package, which is how `app.surf` gets its launcher, shim and URL handler, and it never
 gets the `wine` shims, which would shadow the host's own `wine` on the path.
 
@@ -1180,6 +1325,33 @@ real Debian lines quoted above.
 When `genlaunchers` rewrites a line it keeps `%f`, `%F`, `%u` and `%U` and drops every other field
 code. A shim run from a terminal expands the field codes to nothing and appends your own arguments
 after the command.
+
+### Browser engines
+
+A Chromium build or an Electron application in a box needs arguments on its command line that it
+would not need on the host, and its desktop entry does not say what it is. The image says instead.
+Every application row's build ends by writing `/usr/share/kdos-appbox/engines`: it looks for
+Chromium's setuid helper (`chrome-sandbox`, or Edge's `msedge-sandbox` and Opera's
+`opera_sandbox`) and `resources/app.asar` up to four levels under `/opt`, `/usr/lib` and
+`/usr/share`, takes each directory that holds one as an engine (Electron when it also holds
+`resources/app.asar` or `resources/app`, Chromium otherwise), and writes one line per executable in
+that directory or its `bin/`, and per `/usr/bin` entry that resolves into it: `chromium <name>` or
+`electron <name>`. An image with no engine gets an empty file. The store copies the file out with
+the desktop entries, and an exported pack carries it in its tree.
+
+`genlaunchers` matches each entry's program, by its file name, against that record and adds, before
+the field code:
+
+| Engine | Arguments | Why |
+|---|---|---|
+| Chromium | `--disable-setuid-sandbox` | Chromium's setuid helper is not setuid in a box, and a build that tries it exits. The namespace sandbox stays on: a rootless box lets its user create user namespaces, which is all it needs |
+| Electron | `--disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing` | The same, plus Wayland for an Electron older than 38, and no GPU compositing: without it an Electron renderer in a box dies with `create_immed failed and produced an invalid wl_buffer` |
+
+A catalogue `args <id> <program> <flags…>` row adds its flags first, and an engine argument it
+already names is not repeated. `app.discord` has one: Discord's package is a launcher that fetches
+the Electron client into the home directory when it first runs, so its image has no engine to
+record. `rt-electron` also sets `ELECTRON_OZONE_PLATFORM_HINT=auto` for a program started from a
+prompt or a script.
 
 ## The open path
 
@@ -1500,7 +1672,8 @@ in KWin's carried `sandbox-policy.patch`, described in
 ## kdos-box
 
 `kdos-box` is the same binary under a second name, managing boxes directly. A box name, and a
-snapshot tag, is 1 to 63 characters from `A-Z a-z 0-9 . _ -` and does not start with `.` or `-`;
+snapshot tag, is 1 to 63 characters from `A-Z a-z 0-9 . _ -`, the first a letter or a digit
+(libkbase's `kb_name_ok`, the rule podman applies to a container name);
 any other name is refused with a one-line message stating the rule. `kdos-box --help` (or `-h`, or `help`)
 prints the usage on standard output and exits 0, and so does `kdos-box <verb> --help` (or `-h`)
 whatever the first word, a verb or not, since no box name starts with `-`; no verb, or an unknown
@@ -1934,7 +2107,7 @@ absolute link to `/usr/local/bin/kdos-appbox`, which dispatches on its own name.
 looked up in the name-to-command tables like any shim; `export` writes no row for it, so the lookup
 misses and the name is split at its last `@` into a command and a box, and the shim runs what
 `kdos-box run <box> <command>` runs, with its own arguments appended. The box part must be a box
-name (`[A-Za-z0-9._-]`, not starting with `.` or `-`) and the command part must be non-empty; any
+name (1 to 63 of `[A-Za-z0-9._-]`, the first a letter or a digit) and the command part must be non-empty; any
 other miss answers "unknown alien app". The shim is also a link the launcher sweep recognises as
 its own, so the next `kdos-appbox install`, `uninstall` or `import` deletes it; the desktop entry,
 which carries no `X-KDOS-Alien` key, is kept.

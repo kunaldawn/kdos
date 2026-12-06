@@ -142,8 +142,8 @@ Then choose one of three ways in:
 
 1. **From the boot menu, on an installed system.** Pick the `KDOS <version> (single user)` entry. `rcS` runs
    as on every boot, so every enabled service starts, and `sulogin` runs after it. The live medium's
-   menu has no such entry: its entries are `KDOS Live`, `KDOS Live (clean session)`,
-   `KDOS Live (verbose)` and the memory test.
+   menu has no such entry: its entries are `KDOS Live`, `KDOS Live (screen reader)`,
+   `KDOS Live (clean session)`, `KDOS Live (verbose)` and the memory test.
 2. **From a running system.** This ends every console, the desktop session on `tty1` and the
    serial console with them:
 

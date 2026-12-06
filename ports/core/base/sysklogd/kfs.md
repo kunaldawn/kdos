@@ -18,9 +18,11 @@ comes up, with three options:
   first byte alone in the file, the file is no longer valid UTF-8, and `grep` reports
   `binary file matches` for the whole of `/var/log/messages`.
 
-The script also makes `/var/log/auth.log` mode 0600 before `syslogd` opens it: `syslogd` creates
-a missing file 0644, readable by every account, and keeps whatever mode a file has when it
-rotates it. Which messages go to which file is in
+The script also makes `/var/log/auth.log`, `/var/log/kern.log` and `/var/log/messages` owned by
+`root:wheel`, mode 0640, before `syslogd` opens them: `syslogd` creates a missing file 0644,
+readable by every account. The group read lets an administrator's KSystemLog, which runs as that
+person, open them; an account outside `wheel` reads none of them. Which messages go to which file
+is in
 [Logs](../../../../docs/kdos/02-user-guide/administration.md#logs).
 
 ## Flags
@@ -44,6 +46,11 @@ file sees. Two of its rules are easy to get wrong when editing it:
   rotates at 1 MB and keeps six old copies (`.0`, then `.1.gz` to `.5.gz`: `rotate_count 5` counts
   the compressed ones), so no `logrotate` job exists; on the live medium `/var/log` is in RAM, and an unbounded log would
   use up memory.
+- `notify /usr/libexec/sysklogd/rotated` runs that script, which the recipe writes, with a file's
+  path after each rotation. `syslogd` recreates a rotated file with the old one's mode but as
+  `root:root`, so without it the three files above would lose their `wheel` group at the first
+  rotation and KSystemLog could read them only until then. The script touches those three paths
+  alone.
 - `secure_mode 2` opens no network socket at all. Without it, and with no `listen` line,
   `syslogd` opens UDP port 514 and writes any host's messages into these files; `secure_mode 1`
   stops the listening but keeps forwarding to a remote `@host` action.

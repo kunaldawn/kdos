@@ -15,7 +15,11 @@ It is a front end and nothing more:
   and answers kinstall would refuse are refused there.
 
 The Disk page's "Partition Manager…" opens Partition Manager and probes the disks again when it
-closes. One window runs per session: the program is unique on the session bus as
+closes. Where the plan finds no network and the medium names a package server, the Applications
+page's "Connect to a Network…"
+opens System Settings' network page, `kcmshell6 kcm_networkmanagement` from
+[kcmutils](#port-kcmutils) and [plasma-nm](#port-plasma-nm), and asks for the plan again when it
+closes, so the native groups become a download once a network is joined. One window runs per session: the program is unique on the session bus as
 `io.kdos.kdos-installer-gui` through KDBusAddons, and a second launch raises the first window.
 
 The port is KDOS's own code with no upstream source, C++ and QML built with CMake against

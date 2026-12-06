@@ -10,7 +10,7 @@
  *   kdos firmware sync [--root DIR] [--dry-run [--json]] [--all]
  *
  *   firmware-nvidia module nouveau, pci 0000:01:00.0
- *   firmware-qualcomm the kernel could not load ath11k/WCN6855/hw2.0/amss.bin
+ *   firmware-broadcom the kernel could not load bnx2x/bnx2x-e2-7.13.21.0.fw
  *
  * linux-firmware is split by vendor (firmware-intel, firmware-amd, …), and
  * the installation medium carries only the common ones. This finds the

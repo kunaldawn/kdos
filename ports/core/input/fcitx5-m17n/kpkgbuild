@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = fcitx5-m17n
+version     = 5.1.9
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = 15d31e53d24e8d642699a2e0c7ba3915dd7345ed5c2cdbd1b61cfd25aaa68b80  fcitx5-m17n-5.1.9.tar.zst
+description = m17n input for fcitx5: Indic, Southeast Asian and 60 other languages' input methods
+homepage    = https://github.com/fcitx/fcitx5-m17n
+license     = LGPL-2.1-or-later
+depends     = cmake extra-cmake-modules fcitx5 m17n-lib m17n-db gettext

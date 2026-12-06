@@ -1,10 +1,10 @@
-# KDOS v0.3 — the Christmas edition: release plan
+# KDOS v0.3 — the Winter edition: release plan
 
 > For agentic workers: run the plan lane by lane (Workflow, ultracode). Every task has an id, a
 > tier, the build pass it rides, its files and its proof. Steps use `- [ ]`. Read **Global
 > constraints**, **Tree discipline** and **R10 (pass commands)** before touching anything.
 
-**Goal:** publish KDOS 0.3, "Christmas edition", on **Thu 24 Dec 2026**. It brings:
+**Goal:** publish KDOS 0.3, "Winter edition", on **Thu 31 Dec 2026**. It brings:
 
 - every port at its latest stable release, on kernel 7.3;
 - a KDOS SDK image that builds KDOS with no foreign container;
@@ -58,8 +58,12 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | D1 S11(compiler claim) | done, uncommitted | stale status/known-gaps/developing/how-kdos-differs/kdos-command/installation pages |
 | Day-0 merge | done | 9 lane patches merged into the checkout (`~/.cache/kdos-portwork/v0.3/lanes/*.patch`); preflight, selftest, docscheck, anchorcheck, booknav, kfscheck, sitecheck, phaseclosure all pass. **Owner: review and commit** |
 | Day-0 batch | committed | e1d187b51 "v0.3 init" (owner) |
-| V1–V7 version sweep | running | 15 lanes in the main checkout (kernel, toolchain → vendored, Qt, Plasma+KF 6.32, Gear 26.08.3, session, browsers, holds+V13, tail1–5) + keystone test builds; then early-phase test builds. Lists and reports: `~/.cache/kdos-portwork/v0.3/bumps/` |
-| B19 install-method labels, B20 catalogue + groups | queued (Tier 0, owner request) | boxes batch, lands for pass 2 |
+| V1–V7 version sweep | done | 1,037 ports bumped; 485 test-built in an overlay (476 pass, 7 fixed, 3 reverted: zls, ncdu, pdfium); held: ICU 78 (Node/V8 vs Unicode 18), Python 3.14.10 (PyQt5 has no 3.15); zlib 1.4 and OpenSSL 4.1 taken. First half committed 3caa704d3; the rest is in the checkout. Hand-offs: `bumps/HANDOFFS.md` |
+| Batch 2 | integrated, verified, applied to the checkout (uncommitted) | 293 files; preflight, selftest (+ASan), kfscheck, anchorcheck, booknav, phaseclosure, sitecheck, clicheck pass; docscheck fails only on the 1,014 stale catalogue versions (fixed by `bookcounts.py --write` after the sweep); plasmatest failures are pre-existing or image-only. Merge notes: `merge2-scratch/integration.md`. **Owner: review and commit** |
+| Pre-pass-1 batch | mostly done (stopped 2026-12-02 by the usage limit) | done: Plasma 6.8.4 + Discover adapted (not compiled), T9 (110 KDE patches marked), misc hand-offs, owner decisions (PostgreSQL 19, olm users dropped, perf → boot), chromium crubit, checker fixes, L2/L3/L5/L6 + ledger, signed `kdos-sdk-v0.2` seed (`sdk-seed/`), publish list |
+| Resume round (2026-12-06) | running | PyQt6 6.12.1 + Qt preflight rule, N6 firmware split, S5 proof, release text + news page + privacy + Atom feed, release-image via the engine, X13 dual boot, X14 marks/icon; then a full verify and a fresh publish list |
+| L1–L7 live ISO apps | decided (Calligra + Firefox, gate 2,040, games/mail in groups) | L1 in batch 2 (fix the value to 2,040 at merge); L3 and L5 by Thu 3 Dec; L2 after the RC0 ledger |
+| O1–O5 full offline ISO | queued (Tier 1) | GitHub parts + SourceForge mirror at `kdos-linux`; SSH key verified (user `kunaldawn`, passed to `ports/sfmirror` as `SF_USER`, not stored in the tree) |
 | S4 seed publish, V14 uploads | owner, Thu 3 Dec | |
 | Everything else | not started | per the calendar |
 
@@ -67,7 +71,7 @@ Each task's evidence lives in those files. This plan carries the decisions.
 
 | Topic | Decision |
 |---|---|
-| **Date** | Thu 24 Dec, fixed. The cut is the tag push on Thu 17 Dec; the upload starts Fri 18 Dec. What misses goes to **v0.4** |
+| **Date** | Thu 31 Dec (moved from 24 Dec on 2026-12-06). The cut is the tag push on Wed 23 Dec; the upload starts Thu 24 Dec. What misses goes to **v0.4** |
 | **Festive look** | Opt-in extras only: winter wallpapers, a December Welcome page with an on/off switch, an animated snow wallpaper, a winter sound theme, and an opt-in snow boot splash (cut if RC1's UEFI and BIOS boots are not clean by Tue 15 Dec). The normal look stays the default everywhere. Nothing switches by date |
 | **v0.2 → v0.3** | In-place update must work, on two-slot **and** one-slot installs. VM-tested: install, update, reboot, roll back. A release gate |
 | **Self-hosting** | One KDOS image, published in the GitHub release, runs `make build`, `make fetch` **and the dev image (Tier 0)**. Alpine stays only as the bootstrap fallback when no image exists. The rigs stay: QEMU on Debian, GPU on Ubuntu |
@@ -82,6 +86,8 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | **VM guests** | VirtualBox guest utilities, spice-vdagent and open-vm-tools, each started only in its own hypervisor |
 | **Indian-language input** | m17n, m17n-db and fcitx5-m17n on the base. The installer preselects `lang-in` for an Indian keyboard or locale |
 | **Community** | Issue forms, plus GitHub Discussions (the owner flips the setting) |
+| **Live ISO apps** | One ISO; the gate rises to **2,040 MiB** (GitHub cap 2,048). Measured set: Calligra (documents, spreadsheets, slides) with Firefox ESR, GIMP without its help files, Kdenlive (mlt without OpenCV), eight KDE games, Kwave, small retro emulators (RetroArch without its assets + 5 cores, Stella, DOSBox Staging), Kamoso, KTorrent, Luanti. Elisa, Okular, Haruna, KolourPaint, Gwenview and Spectacle are already there. LibreOffice (lean), Thunderbird, SuperTux and Neverball go into one-click "Everyday apps" and "Games" groups and onto the full offline ISO. Frozen Bubble and Pingus are dropped: no port, dead upstream. Late growth is taken from the last app admitted |
+| **Full offline ISO** | In v0.3 (Tier 1): the live system plus every prebuilt package and the sources, ~20 GB+. Published as signed parts under 2 GiB each in the GitHub release, and the same parts mirrored on SourceForge (SourceForge cannot serve a file over 10 GB). The normal ISO is mirrored on SourceForge too. Users join the parts with a documented `cat` + `sha256sum`, or with a signed `kdos-get-full.sh` |
 
 ## Calls made without the owner (check these)
 
@@ -124,13 +130,13 @@ Each task's evidence lives in those files. This plan carries the decisions.
    v0.3.1 takes 6.34.
 8. **Steam, the proprietary rows and `kdos app update` are Tier 2.** They ride pass 2 only if
    proven by Thu 10 Dec. Steam's proof is on the owner's desktop on Tue 8 or Wed 9 Dec.
-9. **The tag is `v0.3`.** "Christmas edition" appears in the release title, `ports/RELEASE`, the
+9. **The tag is `v0.3`.** "Winter edition" appears in the release title, `ports/RELEASE`, the
    news page and `PRETTY_NAME`. Fixes after publishing are new tags, never replaced assets.
 10. **Tag, publish, then merge.**
     - `v0.3` is tagged on the `release/v0.3` commit, and built and published from it.
     - The PR merges to main only after `release-publish`, because `books.yml` deploys kdos.dev
       from main.
-11. **Security respins are allowed until the owner pushes the `v0.3` tag (Thu 17 Dec).** Later
+11. **Security respins are allowed until the owner pushes the `v0.3` tag (Wed 23 Dec).** Later
     security fixes go to v0.3.1, which exists anyway for kernel 7.4.
 12. **`kdos report` is Tier 0**, because the new bug form asks for its file.
 13. **binhost-v0.2-NN stays published until v0.4.** One-slot v0.2 machines, and machines that have
@@ -224,25 +230,24 @@ Each task's evidence lives in those files. This plan carries the decisions.
 
 ## Calendar
 
+Rescheduled on 2026-12-06 after a two-day stop; the owner moved the release to Thu 31 Dec and renamed it the Winter edition. Where a task body names an earlier date, this table wins.
+
 | When | Machine | Lanes and owner |
 |---|---|---|
-| **Mon 30 Nov** | idle | Branch `release/v0.3` (done), this plan |
-| **Tue 1 Dec (Day 0)** | after R1: V1 keystone builds and test builds of early-phase and ISO-set bumps, on an overlay | **Owner:** approve R1's reclaim, back up the keys. **Lanes:** R1, S1, R2 (with os-release), S2 + S3, R3–R6, R10, X16. Bump lanes V2–V7 start. Rolling shelf commits from the evening |
-| **Wed 2 Dec** | V1 keystone go/no-go by evening; test builds continue | Bumps continue, with rolling commits; V3 rebuilds the vendor bundles |
-| **Thu 3 Dec** | S5 proof overnight | Last shelves and V3's bundles by **18:00**; a shelf not committed by then stays at v0.2 for pass 1 and is retried for pass 2 if it is a leaf, otherwise in v0.4. **Owner:** commit; publish `sdk-v0.2` (S4); start the V14 source uploads (they run in the background for days) |
-| **Fri 4 → Sun 6 Dec** | **Pass 1** (R10): from empty, inside `kdos-sdk-v0.2`, ~53 h | Time-box: if 43_toolkits has not finished by **Sat 5 Dec 20:00**, every bumped 44_apps port not yet built is reverted (R6). Any failure after **Sun 6 Dec 08:00** is reverted, not debugged. Code lanes work in worktrees |
-| **Mon 7 Dec** | 70_image with `KDOS_ISO_GATE=0` → **RC0** | R7 ledger; U1's `release-image.sh` over the real root; `testing/rclanes.sh` (U1) |
-| **Mon 7 → Thu 10 Dec** | **rig on RC0** | U2 on RC0; **U4 rehearsal v0.2 → RC0, two-slot and one-slot**; X11; X3; X1; X8; X9; B8 sweep 1; X7 (existing surfaces); F3's llvmpipe cost. **Owner, Tue 8 or Wed 9:** Steam on the desktop with RC0 (B15). Rolling commits |
-| **Thu 10 Dec 18:00** | — | Last commit for pass 2: Gear 26.12.0 recipes (V8), V10, B6 and every landed lane. Tier 2 go/no-go |
-| **Fri 11 → Sun 13 Dec** | **Pass 2** (R10): the R8 bootstrap steps, then `--continue-from` R8's phase | Gear 26.12.0 (**go/no-go Sat 12 Dec 18:00**), browsers if Mozilla or Chromium moved, all landed code |
-| **Mon 14 Dec** | 70_image with `KDOS_SDK_IMAGE=1` → **RC1** and `kdos-sdk` RC1 | |
-| **Mon 14 → Thu 17 Dec** | **release gate on RC1** | U5 (a), B8 sweep 2 (`--gl`), X12, X15, X7 (F2's page), the F5 boots. **Owner:** H1 laptop and desktop, H2 VirtualBox and VMware. Fixes ride narrow rebuilds |
-| **Thu 17 Dec** | cut build (D5) | **Owner:** commit D2–D4, tag `v0.3`, push the tag. This closes the respin window |
-| **Fri 18 Dec** | upload | **Owner:** `make release TAG=v0.3`, about 13 h |
-| **Sat 19 → Mon 21 Dec** | rig | **U5 (b): the full v0.2 → v0.3 update on the uploaded bytes**, two-slot and one-slot. One spare day for a 422 resume |
-| **Tue 22 Dec** | — | **Owner:** `make release-publish`; U5 (c) smoke; merge the PR (kdos.dev goes live); DistroWatch (D6) |
-| **Thu 24 Dec** | — | The Christmas edition announcement. Buffer |
-| **mid-January** | — | v0.3.1: kernel 7.4, Gear 26.12.1, Plasma 6.8.5, KF 6.34, security fixes |
+| **Sun 6 → Mon 7 Dec** | S5 proof (overnight) | Finish PyQt6 6.12.1 and N6, then a full verify. **Owner:** commit the batch, publish the sources (`prepass1/PUBLISH-SOURCES.md`) and the seed `sdk-v0.2` (`sdk-seed/PUBLISH.md`), commit `ports/sdk.idx` |
+| **Tue 8 → Thu 10 Dec** | **Pass 1** (R10): from empty, inside `kdos-sdk-v0.2`, ~53 h | Time-boxes: 43_toolkits by Wed 9 20:00, or the unbuilt 44_apps bumps are reverted; after Thu 10 08:00 failures are reverted, not debugged |
+| **Thu 10 Dec** | 70_image (`KDOS_ISO_GATE=0`) → **RC0** | Gear 26.12.0 is public: V8 recipes prepared |
+| **Fri 11 → Mon 14 Dec** | **rig on RC0** | U1 (`release-image.sh` over the real root, rclanes), U2, **U4 rehearsal v0.2 → RC0** (two-slot and one-slot), X1, X3, X7, X8, X9, X11, B8 sweep 1, F3 cost, the L ledger on the real ISO. **Owner:** H0 Steam on the desktop. Rolling commits |
+| **Mon 14 Dec 18:00** | — | Last commit for pass 2; Tier 2 go/no-go |
+| **Tue 15 → Thu 17 Dec** | **Pass 2** (R8/R10) | Gear 26.12.0 (**go/no-go Wed 16 18:00**), browsers if newer, landed code |
+| **Fri 18 Dec** | 70_image (`KDOS_SDK_IMAGE=1`) → **RC1** | |
+| **Fri 18 → Tue 22 Dec** | **release gate on RC1** | U5 (a), B8 sweep 2 (`--gl`), X12, X15, the F5 boots, O1 offline ISO boot. **Owner:** H1 laptop and desktop, H2 VirtualBox and VMware |
+| **Wed 23 Dec** | cut build (D5) | **Owner:** commit D2–D4, tag `v0.3`, push the tag; the respin window closes |
+| **Thu 24 → Fri 25 Dec** | upload | **Owner:** `make release TAG=v0.3` (~13 h) with the SDK and the offline-ISO parts; `ports/sfmirror v0.3` (SF_USER=kunaldawn) |
+| **Sat 26 → Mon 28 Dec** | rig | **U5 (b) on the uploaded bytes**, two-slot and one-slot; spare days for a 422 resume |
+| **Tue 29 Dec** | — | **Owner:** `make release-publish`; U5 (c); merge the PR (kdos.dev goes live); DistroWatch (D6) |
+| **Thu 31 Dec** | — | The Winter edition announcement; Wed 30 is buffer |
+| **mid-January** | — | v0.3.1: kernel 7.4, Gear 26.12.1 (if 26.12.0 missed), Plasma 6.8.5, KF 6.34, security fixes |
 
 ## Tiers (the cut line)
 
@@ -269,6 +274,7 @@ Each task's evidence lives in those files. This plan carries the decisions.
   - **library bumps and the Qt and Plasma sets land by Thu 3 Dec for pass 1, or are held**;
   - after pass 1, only leaf bumps (`kdos-portup --revdeps` = 0) and browser respins ride pass 2;
 - the festive set, splash included;
+- the live ISO apps (L2, L3) and the full offline ISO (O1–O5);
 - laptop firmware, VM guests, Indian-language input;
 - box robustness;
 - the new ports N1–N11;
@@ -318,7 +324,7 @@ Each task's evidence lives in those files. This plan carries the decisions.
   - **`fs/etc/os-release` now:**
     - `VERSION="0.3"`;
     - `VERSION_ID="0.3"`: `70_image/045_identity.sh` refuses a mismatch with the tag;
-    - a `PRETTY_NAME` naming the Christmas edition.
+    - a `PRETTY_NAME` naming the Winter edition.
 
     The release candidates then report `0.3+<commit>`.
 - [ ] **R3 · Binhost gates (Tier 0, 0.5 d)**
@@ -1186,7 +1192,7 @@ Test-build each in the dev image first (memory `musl-port-traps`).
   - Confirm that Pages stays on GitHub Actions.
 - [ ] **P3 · Site (Tier 0 / 1)**
   - Tier 0:
-    - `site/news/v0.3.md`, presenting the Christmas edition and the festive opt-in;
+    - `site/news/v0.3.md`, presenting the Winter edition and the festive opt-in;
     - the download and specs facts (`make site`);
     - a "Tested on" list from H1, on `site/pages/specs.md` and `status.md`.
   - Tier 1: a privacy statement (no telemetry).
@@ -1239,6 +1245,68 @@ Test-build each in the dev image first (memory `musl-port-traps`).
 - [ ] **D6 · DistroWatch and the announcement (Tier 0, owner, Tue 22 Dec)**
   - Once `/news/v0.3/` is live, email `distro@distrowatch.com` with the version, the announcement
     link and the ISO link.
+
+## L — The live ISO's everyday apps (owner, 2026-12-01, revised after measurement)
+
+The measurements are in `~/.cache/kdos-portwork/v0.3/liveapps/`: `measure.md`, `upstream.md`, `options.md` (variant V2), and the tool `bin/optset.py`. The budget: the v0.3 base is ~1,843 MiB before apps (v0.2's 1,698, plus ~105 planned in R7, plus ~40 of version growth), which leaves ~197 MiB under the 2,040 MiB gate.
+
+- [ ] **L1 · Gate and split threshold (Tier 0)**
+  - Set `KDOS_ISO_MAX` to 2,040 MiB (`Makefile`, `110_iso.sh`, `release-check.sh`, developing.md, filesystem-and-ipc.md).
+  - **Give the ISO its own split threshold.** Today `ports/publish` (`:2264`, `:2393`) splits any ISO at `SRC_PART_SIZE` (1,900 MiB, `srclib.sh:118`). The ISO must be split only at ≥ 2,147,483,648 B, so that a 2,040 MiB ISO stays one file. Update the release-notes text at `publish:2128`.
+  - The batch-2 lane wrote 1,990 MiB; the integrator changes it to 2,040.
+- [ ] **L2 · Seeds on the base, in this order (Tier 1; the final cut line is set on RC0 and again on RC1)**
+  - Kwave (2.2), eight KDE games (21.8), GIMP (30.9), Calligra (51.3), Kdenlive (29.4), retro (6.6 + 6.7), Kamoso and KTorrent (6.4), Luanti (12.0). Each number is the MiB it adds to the ISO.
+  - Changing `ports/base` changes no recipe hash, so admitting and cutting needs no build pass, only 70_image.
+  - If growth exceeds the estimate, cut from the last row upward.
+  - Verify: `imageset.py --sizes` and the ISO size on RC0 and RC1; X12's use-sweep opens, edits and saves in each new app.
+- [ ] **L3 · LibreOffice lean (Tier 1, ~4 h of build, rides pass 1 if in by Thu 3 Dec)**
+  - Only the Breeze and Colibre icon themes, no local help, no galleries or templates. The binhost package shrinks to match.
+  - It is not on the ISO: it installs in one click from the Everyday apps group (L6).
+  - No switch drops Impress alone, so there is no "LibreOffice without Impress".
+- [ ] **L5 · Recipe trims (Tier 1, by Thu 3 Dec for pass 1, at the latest Thu 10 Dec)**
+  - gimp: `gimp-help` leaves `depends` and becomes installable separately.
+  - mlt: `-DMOD_OPENCV=OFF`. This rebuilds kdenlive, shotcut and krita, and loses Kdenlive's motion tracker: say so in `kfs.md` and the release text.
+  - retroarch: its assets and database leave `depends`, with RGUI as the default menu.
+- [ ] **L6 · One-click groups (Tier 1, folded into B20)**
+  - Groups `everyday` (LibreOffice lean, Thunderbird) and `games` (SuperTux, Neverball, Wesnoth, the other free games).
+  - Offered by the installer, by Welcome's Make It Yours page and by `kdos update install everyday`. The full offline ISO carries them, so they install without a network.
+- [ ] **L7 · Free game content (Tier 2, only if RC0 leaves ≥ 30 MiB)**
+  - Freely licensed homebrew ROMs (MIT/CC-BY, GPL-3, Zlib) for the bundled emulators.
+  - ScummVM with an engine subset and its freeware games (~25–30 MiB).
+  - No content whose licence is not verified.
+- [ ] **L4 · Docs (Tier 0, with D2)**
+  - The download page's "What is on the ISO", `specs.md`, `applications.md` and the release text name the apps, the two groups, and Kdenlive's lost motion tracker.
+
+## O — The full offline ISO (owner, 2026-12-01; Tier 1)
+
+- [ ] **O1 · Build (1 d + a ~20 GB image at the cut)**
+  - A second ISO, `kdos-full-<tag>.iso`, built from the same tag with `KDOS_ISO_SOURCES=1`, which puts the tree and the binhost on the medium under `/sources`.
+  - The live session and the installer install apps from `/mnt/iso/sources/binhost` with no network:
+    - confirm that `kdos update install` and Discover read it (the docs lane left this unverified);
+    - if they do not, add the medium as a binhost source (kdos-tools, Discover), as small as it can be.
+  - No size gate applies to this image, so `110_iso.sh` takes a separate setting for it.
+  - Verify on the rig:
+    - boot it with the network off;
+    - install GIMP from the medium in the live session;
+    - install to disk with a group selected, offline;
+    - the installed system installs another app from the medium.
+- [ ] **O2 · Parts and signing (0.5 d)**
+  - `ports/publish --release --full-iso <path>` splits the image into parts under 2 GiB (`kdos-full-<tag>.iso.part01`…), with the `SRC_PART_SIZE` rule. It lists every part and the whole image's sha256 in the signed `SHA256SUMS` and uploads the parts into the release (well under 1,000 assets).
+  - The release notes give the join command.
+- [ ] **O3 · SourceForge mirror (0.5 d; project `kdos-linux`, https://sourceforge.net/projects/kdos-linux/)**
+  - New `ports/sfmirror <tag>` rsyncs the normal ISO, the parts, `SHA256SUMS` and its `.sig` to `frs.sourceforge.net:/home/frs/project/kdos-linux/<tag>/`. It resumes, and refuses any file over 10 GB, because SourceForge's mirrors drop those.
+  - It is an outward step: the owner runs it, or says yes.
+  - Verify: one part downloaded from a SourceForge mirror has the same sha256 as the GitHub copy.
+- [ ] **O4 · `kdos-get-full.sh` (0.5 d)**
+  - A POSIX script, published in the release and listed in `SHA256SUMS`. It:
+    - downloads the parts from GitHub, falling back to SourceForge per part, resuming each;
+    - verifies `SHA256SUMS` against the release key, as the download page's OpenSSL procedure does;
+    - checks each part, joins them and checks the whole image.
+  - Verify: kill it mid-part and rerun; a corrupted part is fetched again.
+- [ ] **O5 · Site and docs (0.25 d)**
+  - The download page gets a "Full offline ISO" section: what it is for, its size, the two sources, the script and the manual commands.
+  - Also `developing.md` (the second image, the publish flags) and `packaging.md`.
+- **Schedule:** built in D5 after step 7, uploaded after the normal release (+~3–6 h to GitHub, the same again to SourceForge), and published with the release on Tue 22 Dec. If it is not ready by then, it follows within days. Disk: ~45 GB at the peak (the image plus its parts).
 
 ## H — Owner hardware
 

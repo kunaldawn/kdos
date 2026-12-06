@@ -15,6 +15,8 @@ The update size is asked of http://localhost:3129 once per resource; when
 nothing answers, the size stays 0 and sizeDescription() is empty, which
 hides the page's size row instead of spinning a busy indicator for ever.
 
+To offer upstream: plasma/discover.
+
 diff --git a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
 index 77325f7..00120f1 100644
 --- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp

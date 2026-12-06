@@ -13,9 +13,11 @@ convergent set.
 
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KHealthCertificate=ON` — Make the health-certificate manager's
   library a requirement. Upstream looks for it quietly and drops the manager without it.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_QuotientQt6=ON` — Make [libquotient](#port-libquotient) a
-  requirement, for sharing a trip or a location into a Matrix room. Upstream treats it as
-  optional.
+- `-D CMAKE_DISABLE_FIND_PACKAGE_QuotientQt6=ON` — Never look for libQuotient, the Matrix library
+  behind sharing a trip or a location into a Matrix room, which upstream treats as optional. It is
+  not a port: its encryption is built on libolm, which is unmaintained and has advisories that
+  will never be fixed. Pinning the search off means a copy that appears in the build root later
+  cannot change this build.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Solid=ON` — With `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Crash=ON`,
   `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6FileMetaData=ON` and `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6KIO=ON`:
   make the four frameworks upstream asks for as optional components requirements. Solid drives

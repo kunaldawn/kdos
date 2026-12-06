@@ -41,9 +41,27 @@ int getty_main(int argc, char **argv);		/* kdos-getty               */
 /* A/B root slots (bootctl.c). The initramfs runs `select`, the end of rcS runs
  * `mark-good`, and everything else is administration. */
 int bootctl_main(int argc, char **argv);	/* kdos-bootctl             */
+/* Other systems' EFI loaders as Limine chainload entries (loaders.c): the
+ * block for every loader on the ESP at `esp` and on every other ESP, and
+ * `conf` with its old such entries replaced by `block` after the last /KDOS
+ * entry. */
+int kdt_loaders_block(const char *esp, KbBuf *b);
+void kdt_loaders_merge(const char *conf, const char *block, KbBuf *out);
 /* 1 when `/` is the live medium's overlay, which an installed root never is.
  * $KDOS_MOUNTS names another mount table, for a test. */
 int kdt_root_is_live(void);
+
+/*
+ * How a piece of software installs, in the words Discover labels it with
+ * (kdos-discover's methodLabel): `kdos app` names a catalogue row's, and
+ * `kdos update install --dry-run` a port's. KDT_METHOD_WIDTH is the longest
+ * one's width in columns, for a table.
+ */
+#define KDT_METHOD_PREBUILT "Prebuilt"
+#define KDT_METHOD_SOURCE "Built from source"
+#define KDT_METHOD_BOX "Box app"
+#define KDT_METHOD_BOX_PROPRIETARY "Box app \xc2\xb7 Proprietary"
+#define KDT_METHOD_WIDTH 21
 
 /* `kdos rebuild` (rebuild.c): the stick rebuilding the stick. Finds the sources
  * an ISO built with KDOS_ISO_SOURCES=1 carries, checks the machine can do the
@@ -135,6 +153,28 @@ char *kdt_reason_header(const char *text, const char *key, int nth);
  * handed `kdos theme`'s own entry point rather than reimplementing it.
  */
 int kdt_update(int argc, char **argv, int (*theme)(int, char **));
+
+/*
+ * The groups of the tree whose root is `root` (/ports): its `groups` file, a
+ * `group <id> <title>` line and then the member ports, read the one way
+ * `kdos update install <group>` reads them (update.c). At most 64 groups;
+ * returns how many, and *out is never NULL. kdt_groups_free the result.
+ */
+typedef struct {
+	char id[64];
+	char title[160];
+	char **ports;
+	int n;
+} KdtGroup;
+int kdt_groups_read(const char *root, KdtGroup **out);
+void kdt_groups_free(KdtGroup *g, int n);
+
+/*
+ * `kdos search` (search.c): ports, groups and the boxed catalogue, matched
+ * against every word given, read from the tree and the catalogue already on
+ * this machine and never from a network.
+ */
+int kdt_search_main(int argc, char **argv);
 
 /*
  * `kdos image` (image.c): a whole root slot as one signed manifest and the
@@ -336,6 +376,40 @@ int kdt_kcfg_set(const char *file, const char *group, const char *key,
 void kdt_ini_set(const char *path, const char *section, const char *key,
 		 const char *value);
 
+/* ── a toggle's record of what it changed (keyrec.c) ───────────────────
+ *
+ * One file under $XDG_CONFIG_HOME, sections of `key=value` lines, written
+ * whole in `order` (NULL-ended). [Saved] and [Unset] hold the KConfig keys a
+ * toggle changed, by file/group/key, as the person's own file had them. */
+typedef struct {
+	char *sec, *key, *val;
+} KdtRecRow;
+
+typedef struct {
+	KdtRecRow *r;
+	int n, cap;
+	char *path;
+	const char *const *order;
+} KdtRec;
+
+void kdt_rec_load(KdtRec *s, const char *rel, const char *const *order);
+int kdt_rec_save(KdtRec *s);
+void kdt_rec_free(KdtRec *s);
+KdtRecRow *kdt_rec_find(KdtRec *s, const char *sec, const char *key);
+const char *kdt_rec_get(KdtRec *s, const char *sec, const char *key);
+void kdt_rec_set(KdtRec *s, const char *sec, const char *key, const char *val);
+/* `key` NULL deletes the whole section. */
+void kdt_rec_del(KdtRec *s, const char *sec, const char *key);
+/* Record a key before its first change; a key already recorded keeps the
+ * value from before that first change. */
+void kdt_rec_save_key(KdtRec *s, const char *file, const char *group,
+		      const char *key);
+/* Every recorded key whose id starts with `prefix` ("" for all) written
+ * back, and forgotten when `forget`; 0, or -1 when a write failed. */
+int kdt_rec_restore(KdtRec *s, const char *prefix, int forget);
+/* Records dropped without being written back. */
+void kdt_rec_forget(KdtRec *s, const char *prefix);
+
 /* ── the accent (theme.c) ─────────────────────────────────────────────── */
 
 int kdt_theme_main(int argc, char **argv);	/* kdos theme               */
@@ -378,6 +452,13 @@ int kdt_phosphor_main(int argc, char **argv);	/* kdos phosphor            */
 int kdt_phosphor_terminus_active(void);
 int kdt_phosphor_terminus_profile(const KcolScheme *sc);
 int kdt_desk_main(int argc, char **argv);	/* kdos desk                */
+int kdt_season_main(int argc, char **argv);	/* kdos season              */
+/* The holiday look is on with its splash: the motion to rest on is snow. */
+int kdt_season_splash(void);
+/* `kdos theme`'s step for the holiday look: the winter pictures it placed
+ * move to `sc`'s. `b` NULL moves the lock screen's alone; 0 when the look
+ * is off or everything moved. */
+int kdt_season_follow(KdtBus *b, const KcolScheme *sc);
 int kdt_tiling_main(int argc, char **argv);	/* kdos tiling              */
 
 /*
@@ -424,7 +505,7 @@ int share_main(int argc, char **argv);
 int remind_main(int argc, char **argv);
 
 /* `kdos timezone|hostname|locale|keymap` (machine.c), through the
- * timedate1, hostname1 and locale1 services; `kdos in-vm`. */
+ * timedate1, hostname1 and locale1 services; `kdos in-vm [--name]`. */
 int kdt_machine_main(const char *verb, int argc, char **argv);
 
 /* `kdos help --keys` (keys.c): the global shortcuts in force, grouped as the
@@ -444,5 +525,8 @@ int kdt_checklist_main(int argc, char **argv);
  * missing or all installed, 1 a dry run naming a port or an install that
  * failed, 2 usage, 3 no firmware map. */
 int kdt_firmware_main(int argc, char **argv);
+/* `kdos report` (report.c): one redacted text file for a bug report. Prints
+ * the path written; 0 written, 1 not, 2 usage. */
+int report_main(int argc, char **argv);
 
 #endif /* KDOS_TOOLS_H */

@@ -36,7 +36,7 @@ an internal disk, another user's mount and a raw device. KDOS's rule
 `/etc/polkit-1/rules.d/50-kdos.rules`, from `fs/`, grants a member of `wheel` at the machine those
 too, without a password:
 
-<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=102-124 pin=abfdaaae8881 -->
+<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=103-125 pin=abfdaaae8881 -->
 
 For everyone else, and for a member of `wheel` over SSH, udisks2's own policy applies, and where it
 asks for a password, Plasma's authentication agent asks. The whole rule file is explained in

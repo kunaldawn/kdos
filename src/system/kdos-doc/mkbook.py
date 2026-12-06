@@ -38,8 +38,10 @@
 # to, each link in it to another page of the book printed as the `kdos-doc`
 # command that opens that page. A manual page written by hand beside
 # the book would be a second description going stale; this one is the book's
-# own words. --html writes the first output alone, straight into DEST, which
-# is how the published site is made. Every page is <html lang="en">.
+# own words. kdos(1) is the row of `kdos` itself, whose link is the whole of
+# The kdos command, so `man kdos` is that chapter. --html writes the first
+# output alone, straight into DEST, which is how the published site is made.
+# Every page is <html lang="en">.
 #
 # DOCS IS TWO LINKS IN THE PORT, NOT ONE TO docs/: the recipe hash follows
 # every link in a port's directory, so a link to the whole of docs/ would
@@ -73,8 +75,8 @@ NAME_RE = re.compile(r'^`([a-z][a-z0-9-]*)`$')
 # index also names upstream programs (ping, getent, init), whose own packages
 # install their manual pages, and a second page at the same path is a file
 # conflict kpkg refuses.
-OURS = {"kpkg", "kpkgadd", "kpkgdel", "kpkgbuild", "kpkgdepends", "ksvc",
-        "service", "kinstall", "xdg-terminal-exec"}
+OURS = {"kdos", "kpkg", "kpkgadd", "kpkgdel", "kpkgbuild", "kpkgdepends",
+        "ksvc", "service", "kinstall", "xdg-terminal-exec"}
 HTAG_RE = re.compile(r'<h([1-6])(?:\s+id="[^"]*")?>')
 DOC_RE = re.compile(r'^\[[^\]]*\]\(([^)#]+)(#[^)]*)?\)$')
 # What a NAME line must not leave to lowdown. The line is plain text taken
@@ -528,10 +530,10 @@ def main():
           "# DESCRIPTION\n\n"
           f"The whole KDOS book is installed as HTML under *{DOCROOT}*; open "
           f"*{DOCROOT}/index.html* in a browser for its title page, reading "
-          "paths and table of contents. Every **kdos-**\\* command, and "
-          "**kpkg**, **ksvc**, **service**, **kinstall** and "
-          "**xdg-terminal-exec**, has a manual page taken from the section "
-          "of the book that documents it.\n\n## Chapters\n\n" + toc + "\n\n"
+          "paths and table of contents. **kdos** and every **kdos-**\\* "
+          "command, and **kpkg**, **ksvc**, **service**, **kinstall** and "
+          "**xdg-terminal-exec**, have a manual page taken from the section "
+          "of the book that documents them.\n\n## Chapters\n\n" + toc + "\n\n"
           "# SEE ALSO\n\n" + cmds + "\n")
     write(os.path.join(dest, "usr/share/man/man7/kdos.7"),
           lowdown(MAN_ARGS + ["-M", "title=KDOS", "-M", "section=7",

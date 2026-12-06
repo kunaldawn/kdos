@@ -465,8 +465,11 @@ The file defines two devices and a default:
 | `kdos_card` | `empty`, a pass-through, onto `sysdefault`: the card directly | "Sound Card (no sound server)" |
 | `pcm.!default` | Whichever PCM `$KDOS_ALSA_DEFAULT` names; `kdos_pipewire` when unset | |
 
-A shell with no user services has no PipeWire: an ssh login, or root on the serial console. A
-program run there with `KDOS_ALSA_DEFAULT=kdos_card` plays straight to the card:
+A shell with no user services has no PipeWire: an ssh login, or root on the serial console; nor
+has the login screen, whose `sddm` account gets a bus alone. A program run there with
+`KDOS_ALSA_DEFAULT=kdos_card` plays straight to the card. The login screen's environment sets it
+(`GreeterEnvironment` in `/etc/sddm.conf.d/00-kdos.conf`), so the screen reader started there
+speaks through the card:
 
 ```sh
 KDOS_ALSA_DEFAULT=kdos_card kdos-bb
@@ -722,8 +725,11 @@ fcitx5  ──input-method──▶  KWin  ──text-input──▶  the applic
                                                   (host or boxed)
 ```
 
-The engine is `fcitx5`, with the Chinese (`fcitx5-chinese-addons`), Anthy (Japanese) and Hangul
-(Korean) add-ons. KWin starts it itself, as the session's input method:
+The engine is `fcitx5`, with the Chinese (`fcitx5-chinese-addons`), Anthy (Japanese), Hangul
+(Korean), m17n (the Indic scripts and some sixty other languages, through `m17n-lib` and
+`m17n-db`), table (`fcitx5-table-other`, `fcitx5-table-extra`), Sayura (Sinhala) and Unikey
+(Vietnamese) add-ons. The m17n add-on is on the base image; the others come with a language group
+or by name. KWin starts it itself, as the session's input method:
 `/usr/share/kdos/xdg/kwinrc` sets `[Wayland] InputMethod=/usr/share/applications/org.fcitx.Fcitx5.desktop`.
 KWin offers the input-method protocol to that one process and to no other client, host or boxed. The
 engines are set on System Settings' Input Method page (`fcitx5-configtool`), and the Virtual
@@ -753,7 +759,9 @@ fcitx5 writes it. `/etc/skel` carries no `~/.config/fcitx5/profile`; at a login 
 `kdos-session-wrapper` and the Plasma environment script write one before KWin starts fcitx5
 (`kdos_session_fcitx5_profile` in `session-common.sh`), whose group's layout and first item are
 `/etc/kdos/xkb.conf`'s first layout and variant (`de-nodeadkeys`, `keyboard-de-nodeadkeys`),
-locale1's when the file names none, and `us` when neither does. An existing profile is never
+locale1's when the file names none, and `us` when neither does. Its other items are `pinyin`,
+`anthy` and `hangul`, the engines of the `lang-zh`, `lang-ja` and `lang-ko` groups, then, when
+fcitx5-m17n is installed, `m17n_hi_inscript` and `m17n_ta_tamil99`. An existing profile is never
 rewritten, so the Input Method page's choices stand.
 
 An application reaches the engine one of two ways. Through KWin's text-input protocol: Qt 6, GTK 3

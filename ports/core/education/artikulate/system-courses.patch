@@ -6,6 +6,8 @@ It now also scans <datadir>/artikulate/courses below every system data
 directory, so a distribution can ship courses and the trainer has one to
 offer where KNewStuff is unavailable or disabled by kiosk.
 
+To offer upstream: education/artikulate.
+
 --- a/src/core/resourcerepository.cpp
 +++ b/src/core/resourcerepository.cpp
 @@ -15,6 +15,12 @@

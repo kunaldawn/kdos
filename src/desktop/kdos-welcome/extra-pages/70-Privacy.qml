@@ -27,6 +27,16 @@
  * switched-off subsystem. Live is the --live-environment argument Welcome
  * Center's kded module and the live medium's launcher entry pass, the one
  * 35-Persist.qml reads.
+ *
+ * CAPTIVE-PORTAL DETECTION IS OFFERED HERE AND OFF UNTIL TURNED ON. The
+ * networkmanager port's 20-kdos-connectivity.conf names KDE's check URL with
+ * the check disabled, so a hotel's sign-in page is never noticed and nothing
+ * is fetched. The point reads NetworkManager's ConnectivityCheckAvailable and
+ * ConnectivityCheckEnabled properties on the system bus and is shown only
+ * where the check is available; its button sets ConnectivityCheckEnabled,
+ * which polkit allows the active session without a password and which
+ * NetworkManager keeps across restarts in its own state file. The text says
+ * what turning it on fetches, from where and how often.
  * ---------------------------------
  */
 
@@ -54,12 +64,42 @@ Welcome.ScrollablePage {
     readonly property bool live: Qt.application.arguments.indexOf("--live-environment") >= 0
     property string autologinUser: ""
     property string failure: ""
+    // NetworkManager can check for a captive portal, and whether it does.
+    property bool portalAvailable: false
+    property bool portalCheck: false
+
+    readonly property string nmName: "org.freedesktop.NetworkManager"
+    readonly property string nmPath: "/org/freedesktop/NetworkManager"
 
     function open(argv: list<string>): void {
         run.launch(argv, (code, text) => page.failure = text);
     }
 
-    Component.onCompleted: run.config("/etc/sddm.conf.d/kde_settings.conf", "Autologin", "User", "", user => page.autologinUser = user)
+    function readPortal(): void {
+        run.systemBool(page.nmName, page.nmPath, "org.freedesktop.DBus.Properties.Get",
+                       ["string:" + page.nmName, "string:ConnectivityCheckAvailable"], available => {
+            page.portalAvailable = available;
+            if (available) {
+                run.systemBool(page.nmName, page.nmPath, "org.freedesktop.DBus.Properties.Get",
+                               ["string:" + page.nmName, "string:ConnectivityCheckEnabled"], on => page.portalCheck = on);
+            }
+        });
+    }
+
+    function setPortal(on: bool): void {
+        run.systemCall(page.nmName, page.nmPath, "org.freedesktop.DBus.Properties.Set",
+                       ["string:" + page.nmName, "string:ConnectivityCheckEnabled", "variant:boolean:" + (on ? "true" : "false")], (code, text) => {
+            if (code !== 0) {
+                page.failure = text;
+            }
+            page.readPortal();
+        });
+    }
+
+    Component.onCompleted: {
+        run.config("/etc/sddm.conf.d/kde_settings.conf", "Autologin", "User", "", user => page.autologinUser = user);
+        page.readPortal();
+    }
 
     view: Kdos.Flick {
         Kirigami.InlineMessage {
@@ -78,6 +118,19 @@ Welcome.ScrollablePage {
             action: i18ndc("kdos-welcome", "@action:button", "Firewall…")
             actionIcon: "security-high"
             onTriggered: page.open(["kcmshell6", "kcm_kdos_firewall"])
+        }
+
+        Kdos.Point {
+            visible: page.portalAvailable
+            icon: "network-wireless"
+            title: i18ndc("kdos-welcome", "@title", "Sign-in pages of hotel and café networks")
+            text: page.portalCheck
+                ? i18ndc("kdos-welcome", "@info", "On: when a network connects, and every five minutes, NetworkManager fetches http://networkcheck.kde.org/ to see whether it reaches the internet, so a network that wants you to sign in first is noticed and the network icon offers its sign-in page. KDE's server sees this computer's address each time.")
+                : i18ndc("kdos-welcome", "@info", "Off: nothing checks whether a network reaches the internet, so a network that wants you to sign in first shows no sign-in page until you open a web page in the browser. Turned on, NetworkManager fetches http://networkcheck.kde.org/ when a network connects and every five minutes, and the network icon offers the sign-in page.")
+            action: page.portalCheck ? i18ndc("kdos-welcome", "@action:button", "Turn Off") : i18ndc("kdos-welcome", "@action:button", "Turn On")
+            actionIcon: page.portalCheck ? "network-disconnect" : "network-connect"
+            actionEnabled: !run.busy
+            onTriggered: page.setPortal(!page.portalCheck)
         }
 
         Kdos.Point {

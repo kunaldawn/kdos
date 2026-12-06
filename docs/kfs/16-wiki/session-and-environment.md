@@ -43,7 +43,7 @@ unless the medium has a persistence store; see [Live persistence](live-persisten
 SDDM reads `/etc/sddm.conf.d/00-kdos.conf`. Its `[Wayland]` group names the greeter's compositor
 and the command a session is started with, and its `[X11]` group offers no X session at all:
 
-<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=46-64 pin=4e0a28063e89 -->
+<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=54-72 pin=4e0a28063e89 -->
 
 SDDM runs `kdos-session-wrapper` as the user, after PAM has opened the session, with the
 `Exec=` line of `plasma.desktop` as its one argument. The wrapper re-runs itself as a login shell

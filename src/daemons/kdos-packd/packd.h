@@ -14,6 +14,7 @@
 
 #include <sys/types.h>
 
+#include "kbase.h"
 #include "kpack.h"
 
 #define KD_SOCKET   "/run/kdos-packd.sock"
@@ -99,9 +100,11 @@ void kd_scan(void);
 
 int kd_find(const char *id);
 
-/* `[A-Za-z0-9._-]+`, no slash, no leading dot. Every id that reaches this
- * daemon is a filename it will join onto a directory it owns. */
-int kd_id_ok(const char *s);
+/* libkbase's one name rule (kb_name_ok): 1 to 63 of [A-Za-z0-9._-], the
+ * first a letter or a digit. Every id that reaches this daemon is a filename
+ * it will join onto a directory it owns, and the box name of the pack's
+ * box. */
+#define kd_id_ok kb_name_ok
 
 int kd_install(const char *staged, const char *index, char *msg, size_t n);
 int kd_remove(const char *id, char *msg, size_t n);

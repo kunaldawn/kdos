@@ -131,7 +131,7 @@ build every hit anyway and compare.
 
 ### The command, in an empty environment
 
-<!-- kfs:include script/chroot/exec.sh lines=253-281 pin=3e8b1fe1a32f -->
+<!-- kfs:include script/chroot/exec.sh lines=255-284 pin=5d467222de22 -->
 
 `chroot` makes `build/fs` the root and runs the tree's own `/usr/bin/env -i`, which clears the
 environment completely and sets only the variables listed. Then the tree's bash changes to `/kdos`,
@@ -169,9 +169,10 @@ The variables that cross into the chroot:
     `017_stage.sh` reads it again and does nothing under `full`, and `110_iso.sh` gates only a
     `base` ISO.
 
-`KDOS_ISO_MAX`, `KDOS_ISO_GATE`
-:   The release size gate of `110_iso.sh`: the largest base ISO in bytes, empty for 1,900 MiB, and
-    `1`, the default, to enforce it, or `0` for a developer image.
+`KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX`
+:   The release size gate of `110_iso.sh`: the largest base ISO in bytes, empty for 2,040 MiB, and
+    `1`, the default, to enforce it, or `0` for a developer image; and the largest
+    `KDOS_ISO_SOURCES=1` image, `0` (the default) for no limit.
 
 `KDOS_CCACHE`
 :   Whether CMake ports compile through the cache in `build/ccache`.

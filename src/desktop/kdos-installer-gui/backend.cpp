@@ -709,6 +709,43 @@ void Backend::openPartitionManager()
 }
 
 /*
+ * THE NETWORK PAGE RUNS AS THE SESSION'S USER, in a window of its own, and
+ * NetworkManager asks polkit for what it changes as it would for any other
+ * program of the session. Closing it is the signal to ask for the plan again:
+ * the plan's `network` is what the Applications page says the install can
+ * download over, and a network joined in the page is one it now has.
+ */
+void Backend::openNetworkSettings()
+{
+    if (m_networkSettings) {
+        return;
+    }
+    const QString kcmshell = QStandardPaths::findExecutable(QStringLiteral("kcmshell6"));
+    if (kcmshell.isEmpty()) {
+        setError(i18n("The network settings could not be opened: kcmshell6 is not installed."));
+        return;
+    }
+    m_networkSettings = new QProcess(this);
+    connect(m_networkSettings, &QProcess::finished, this, [this]() {
+        m_networkSettings->deleteLater();
+        m_networkSettings = nullptr;
+        Q_EMIT networkSettingsRunningChanged();
+        checkPlan();
+    });
+    connect(m_networkSettings, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart || !m_networkSettings) {
+            return;
+        }
+        m_networkSettings->deleteLater();
+        m_networkSettings = nullptr;
+        Q_EMIT networkSettingsRunningChanged();
+        setError(i18n("The network settings could not be opened."));
+    });
+    m_networkSettings->start(kcmshell, {QStringLiteral("kcm_networkmanagement")});
+    Q_EMIT networkSettingsRunningChanged();
+}
+
+/*
  * THE INSTALL, AS ROOT, THROUGH pkexec. The polkit action io.kdos.installer.run
  * names /usr/bin/kinstall; on the live medium a rule grants it to the local
  * active session without a password, and anywhere else polkit asks for an

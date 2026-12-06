@@ -105,6 +105,14 @@ both from locale1 for such an account. Without KWin on the session bus the two v
 answer, and without either the list starts at `us`. The rows are added through the layout model,
 so the page asks for Apply. It is to be offered upstream.
 
+`lockscreen-osk-button.patch` shows the lock screen's **Virtual Keyboard** button only while KWin
+has an input method and that input method draws a keyboard, which
+[plasma-workspace](#port-plasma-workspace)'s `osk-draws-keyboard.patch` reports as
+`KWinVirtualKeyboard.drawsKeyboard`. KDOS's input method is fcitx5, which draws only its candidate
+panel, so upstream's button, shown whenever KWin has any input method, opens nothing; with Plasma
+Keyboard chosen on System Settings → Keyboard → Virtual Keyboard it is shown and works. It is to be
+offered upstream with the plasma-workspace half.
+
 ## Notes
 
 Two of the settings modules talk to system services that this package does not provide. Date & Time

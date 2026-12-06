@@ -17,8 +17,8 @@ unpack_zig_dep() {
 	tar xf "$PORT_SRC/ncdudep-$1.tar.gz" --strip-components=1 \
 		-C "$ZIG_GLOBAL_CACHE_DIR/p/$2"
 }
-unpack_zig_dep translate_c translate_c-2.0.2-Q_BUWvBNBwBgPKQJPblip6M7AHNK_IPNPmyv4rSIQMQc
-unpack_zig_dep aro         aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn
+unpack_zig_dep translate_c translate_c-0.0.0-Q_BUWgpXBwDWbTJQO9Ul01ZN4NJ4CEqQ4ZX1vLrcy38W
+unpack_zig_dep aro         aro-0.0.0-JSD1QrExOgBF8ySFOvEaZfP1LBTjgwg58Y7UHoGJ3nOd
 
 unset PKG_CONFIG_PATH
 zig build --system "$ZIG_GLOBAL_CACHE_DIR/p" -fsys=ncurses -fsys=zstd \

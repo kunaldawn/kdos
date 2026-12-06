@@ -38,7 +38,7 @@ A few programs use a library's header without compiling any of its sources. `lib
 is an X-macro (a macro that expands a table once per consumer at compile time; see
 [libkcolor](#libkcolor)), so `kdos-splash` includes `kcolor.h` for the colour table and links none
 of `libkcolor`'s code, and `kdos-addons`' generator, `genaddons.py`, reads the same table out of the
-header as text. Many of KDOS's own ports use no `libk*` code at all: `kdos-bb`, `kdos-boxsock`, the
+header as text. Many of KDOS's own ports use no `libk*` code at all: `kdos-bb`, the
 artwork ports and every Qt unit under `src/desktop` that has no C helper.
 
 Two consequences follow from compiling the sources into each program:
@@ -100,7 +100,7 @@ either by calling them or by using a type or macro from their header.
 
 | Library | Header | Prefix | Owns | Built on | Used by |
 |---|---|---|---|---|---|
-| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, and the freedesktop trash | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb`, `kdos-boxsock`, `kdos-doc` and the key card's build-time generator `kdos-keycard-gen`; this includes `kpkg`, `kdosbuild` and `kdos-portup` |
+| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, and the freedesktop trash | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb`, `kdos-doc` and the key card's build-time generator `kdos-keycard-gen`; this includes `kpkg`, `kdosbuild` and `kdos-portup` |
 | `libkcolor` | `kcolor.h` | `kcol_` | The palette table, colour-space conversion, mixing, contrast, the readable muted colour, a scheme's sixteen terminal colours, the hue-family classifier, the nearest of the 256 indexed colours, and the generated boot-menu look and console palette | `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox`, `kdos-tools`, `kdos-theme`, `kdos-powerd`, `kdos-runner`; its header alone is used by `kdos-splash` and read by `kdos-addons` |
 | `libktui` | `ktui.h` | `ktui_` | Terminal ownership, the cell buffer and its diff, key and mouse decoding, character width, paste, immediate-mode widgets, the draw-and-key views, menus, modals, the selection rule rows are drawn with, the three glyph tiers, charts, the sprite table, offscreen rendering, and announcements | `libkcolor` (its palette macro and `kcol_theme_name()`), `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox` |
 | `libkxdg` | `kxdg.h` | `kxdg_` | Desktop entries, the MIME glob table, what handles a type, the one correct way to turn a command line into an argument vector, and recent files | `libkbase` | `kdos-appbox`, `kdos-tools`, `kdos-runner`, `kdos-notice` |
@@ -222,6 +222,12 @@ produce a cache no other program could share. It is a file name, never a securit
   `kde-mimeapps.list` is found.
 - `kb_in_vm()` reads the DMI vendor string, for the programs whose defaults differ in a virtual
   machine.
+- `kb_name_ok()` is the one name rule: 1 to 63 characters of `[A-Za-z0-9._-]`, the first a letter
+  or a digit (`KB_NAME_MAX` is 63). `kdos-appbox` checks a box name with it, `kdos-packd` a pack
+  id, `kdos-boxsock` the box it serves and `ksvc` a service name. Each of those names is a
+  container name, a file name and a path component at once, and podman refuses a container name
+  that does not start with a letter or a digit, so a second private rule would let one program
+  write files under a name the next one refuses.
 
 The freedesktop trash lives here too (`kb_trash_put`, `kb_trash_list`, `kb_trash_restore` and
 their neighbours). It follows the specification Dolphin's Delete key follows, so `kdos trash` at a

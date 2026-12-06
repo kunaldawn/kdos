@@ -13,7 +13,7 @@
  * runs Acquire then Install, showing progress for the first. KDOS has no
  * systemd-sysupdated and no systemd; it has `kdos update` and kdos-bootctl.
  * This daemon is the bus face of those two, so a stock Discover drives a KDOS
- * update with no patch. It serves the API Discover 6.8.2 calls — the XML is
+ * update with no patch. It serves the API Discover 6.8.4 calls — the XML is
  * vendored in tests/ and the selftest diffs this daemon against it — and owns
  * no other systemd name.
  *

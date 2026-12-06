@@ -314,6 +314,11 @@ int pu_rewrite_version(const char *portdir, const char *newv)
  * A line whose file is not on disk is LEFT ALONE rather than guessed at — the
  * caller reverts on a failed fetch, and a half-rewritten hash list would
  * survive that revert.
+ *
+ * AN EMPTY FILE IS NO DOWNLOAD. A server can answer 200 with no body for a
+ * file it does not have, and its digest (e3b0c442…) verifies as well as any
+ * other, so a recipe would name nothing and pass every check. One empty file
+ * returns -2 with the recipe unwritten, and the caller reverts the bump.
  */
 int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 {
@@ -362,6 +367,12 @@ int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 		snprintf(nf, sizeof(nf), "%.*s%s%s", (int)(sub - file), file,
 			 newv, sub + strlen(oldv));
 		snprintf(full, sizeof(full), "%s/%s", portdir, nf);
+		struct stat st;
+		if (stat(full, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 0) {
+			free(text);
+			kb_buf_free(&out);
+			return -2;
+		}
 		if (kb_sha256_file(full, hash) != 0) {
 			kb_buf_printf(&out, "%s\n", line);
 			continue;

@@ -338,8 +338,8 @@ static int m_set_splash(sd_bus_message *m, void *userdata, sd_bus_error *ret)
 		return r;
 	if (!kp_splash_ok(motion))
 		return sd_bus_error_setf(ret, KP_ERR_NO_MOTION,
-					 "%s is not a splash motion (phosphor "
-					 "or modern)", motion);
+					 "%s is not a splash motion (phosphor, "
+					 "snow or modern)", motion);
 	return pk_ask(m, OP_SPLASH, motion, 0);
 }
 

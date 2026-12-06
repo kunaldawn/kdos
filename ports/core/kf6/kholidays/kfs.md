@@ -14,6 +14,14 @@ clock's calendar shows holidays through it, and [korganizer](#port-korganizer),
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy))
   would remove every catalogue in another language.
 
+## Patches
+
+`system-flexlexer.patch` deletes the copy of `FlexLexer.h` the plan2 parser carries, so the
+scanner [flex](#port-flex) generates is compiled against the header that same flex installed.
+The copy predates flex 2.7, and `holidayscannerplan_p.h`, beside it, would include it ahead of
+the system's: a 2.7 scanner then stops at its own version check against the copy ("FlexLexer.h
+version mismatch"), and the members it calls (`yyread()`, `yy_hold_ptr`) are not declared.
+
 ## Notes
 
 The holiday plan files are written in a small language whose parser the build generates with

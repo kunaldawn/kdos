@@ -34,7 +34,7 @@ gone at power-off unless a persistence store exists; see
 Written by the `sudo` port's `build.sh`. The first line tries an enrolled finger, and the leading
 `-` skips the line when `pam_fprintd.so` is missing:
 
-<!-- kfs:include ports/core/auth/sudo/build.sh lines=36-54 pin=8ee863bc4592 -->
+<!-- kfs:include ports/core/auth/sudo/build.sh lines=37-55 pin=8ee863bc4592 -->
 
 `system-auth`, which it includes, is written by the `pam` port's `build.sh`:
 
@@ -88,7 +88,7 @@ machine reaches every reader with no password, and an SSH login or a session swi
 reaches none. The comment at the head of the rule file says so, from
 `fs/etc/polkit-1/rules.d/50-kdos.rules`:
 
-<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=37-43 pin=2258ea67bb76 -->
+<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=38-44 pin=2258ea67bb76 -->
 
 The whole rule file is explained in
 [What `50-kdos.rules` changes](../../kdos/03-architecture/security-model.md#what-50-kdosrules-changes).

@@ -29,6 +29,8 @@ bool StepMeter::feed(const QString &line)
     static const QRegularExpression building(u"^==> building \\S+$"_s);
     static const QRegularExpression already(u"^\\s+\\S+ is already here$"_s);
     static const QRegularExpression installed(u"^==> (\\S+) installed$"_s);
+    // An update's closing line: rebuilt, or nothing to rebuild.
+    static const QRegularExpression updated(u"^==> (\\S+) (updated|is up to date)$"_s);
     static const QRegularExpression imported(u"^==> ([A-Za-z0-9_][A-Za-z0-9._-]*)$"_s);
     static const QRegularExpression importDone(u"^==> \\d+ imported, \\d+ failed$"_s);
 
@@ -42,7 +44,7 @@ bool StepMeter::feed(const QString &line)
             // The last unit is the box and the launchers, which only the
             // closing line accounts for.
             m_done = qMin(m_done + 1, m_units - 1);
-        } else if (installed.match(line).hasMatch()) {
+        } else if (installed.match(line).hasMatch() || updated.match(line).hasMatch()) {
             m_done = m_units;
             m_finished = true;
         }

@@ -207,7 +207,9 @@ _release=
 #   KDOS_ISO_MAX,      the release size gate in 70_image/110_iso.sh: the
 #   KDOS_ISO_GATE      largest ISO in bytes, and 1 to enforce it on a base
 #                      image or 0 for a developer one; unset, the limit is
-#                      1,900 MiB and the gate is on
+#                      2,040 MiB and the gate is on
+#   KDOS_ISO_SOURCES_MAX the largest KDOS_ISO_SOURCES=1 image in bytes, which
+#                      KDOS_ISO_MAX does not gate; unset or 0, none
 #   KDOS_IMAGE         base or full: read here first, to choose the stage
 #                      above, and by 70_image/017_stage.sh, which does
 #                      nothing under full
@@ -263,6 +265,7 @@ exec chroot "$CHROOT_DIR" /usr/bin/env -i \
     KDOS_ISO_BLOCK="${KDOS_ISO_BLOCK:-}" \
     KDOS_ISO_MAX="${KDOS_ISO_MAX:-}" \
     KDOS_ISO_GATE="${KDOS_ISO_GATE:-1}" \
+    KDOS_ISO_SOURCES_MAX="${KDOS_ISO_SOURCES_MAX:-0}" \
     KDOS_IMAGE="$KDOS_IMAGE" \
     KDOS_CCACHE="${KDOS_CCACHE:-1}" \
     KPKG_KEEP_CACHE="${KDOS_MAKE_BINHOST:-0}" \

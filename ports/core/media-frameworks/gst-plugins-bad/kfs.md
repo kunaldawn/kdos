@@ -4,7 +4,7 @@ The GStreamer "bad" plugin set: plugins upstream considers less mature or less r
 libraries other GStreamer components build on, among them `gstreamer-play`, the VA-API, Vulkan
 and Wayland video libraries, WebRTC (`webrtcbin`), and the HLS and DASH elements. [gtk4](#port-gtk4)
 plays video through its `gstreamer-play` library, and the WebKitGTK ports, Qt 5 and Qt 6
-Multimedia, wxWidgets, Nheko, Dino, Kamoso, AudioTube and Strawberry depend on it.
+Multimedia, wxWidgets, Dino, Kamoso, AudioTube and Strawberry depend on it.
 
 ## Flags
 

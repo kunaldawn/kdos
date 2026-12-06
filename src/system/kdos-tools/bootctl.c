@@ -33,9 +33,12 @@
  *   kdos-bootctl theme <accent>        repaint the boot menu and the text
  *                                      consoles in that scheme
  *   kdos-bootctl theme --print <name>  the theme block, to stdout
- *   kdos-bootctl splash phosphor|modern
+ *   kdos-bootctl splash phosphor|snow|modern
  *                                      the boot splash's motion, as
  *                                      kdos.splash= on every KDOS entry
+ *   kdos-bootctl loaders [--print] [<limine.conf>]
+ *                                      an entry for each other system's EFI
+ *                                      loader on any ESP (loaders.c)
  *   kdos-bootctl palette [<name>]      that scheme's setvtrgb table, to
  *                                      stdout — the default scheme's is what
  *                                      `fs/etc/vtrgb` has to be
@@ -1125,12 +1128,15 @@ static int write_if_changed(const char *path, const char *text)
 /*
  * `kdos.splash=<motion>` on the command line of every /KDOS entry of one
  * limine.conf: dropped wherever it stands, then added at the end of the line
- * for `phosphor`; Modern is its absence. kdos-splash reads the LAST such word
- * of /proc/cmdline, so one per line keeps the file and the boot in step.
+ * for `phosphor` or `snow`; Modern is its absence. A word Limine passes on
+ * untouched, so a 12.9.0 menu parses it like any other, and a splash that
+ * does not know `snow` (an older slot's) draws Modern. kdos-splash reads the
+ * LAST such word of /proc/cmdline, so one per line keeps the file and the
+ * boot in step.
  * menu_template carries the word into every regenerated entry, which is what
  * keeps it across `try`, `deploy` and the slot entries.
  */
-static int splash_rewrite(const char *path, int phosphor)
+static int splash_rewrite(const char *path, const char *motion)
 {
 	char *data = kb_read_all(path, NULL);
 	const char *cur = data;
@@ -1167,8 +1173,10 @@ static int splash_rewrite(const char *path, int phosphor)
 			kb_buf_str(&out, " ");
 			kb_buf_add(&out, w, wn);
 		}
-		if (phosphor)
-			kb_buf_str(&out, " kdos.splash=phosphor");
+		if (motion) {
+			kb_buf_str(&out, " kdos.splash=");
+			kb_buf_str(&out, motion);
+		}
 		if (l.full > l.n)
 			kb_buf_str(&out, "\n");
 	}
@@ -1180,7 +1188,7 @@ static int splash_rewrite(const char *path, int phosphor)
 }
 
 /*
- * `kdos-bootctl splash phosphor|modern`: the boot splash's motion, machine
+ * `kdos-bootctl splash phosphor|snow|modern`: the boot splash's motion, machine
  * wide, because the splash runs before any user exists. The ESP's menu and a
  * pending trial's copy beside the trial binary both carry it, or a trial boot
  * would play the other motion. 1 with one line on stderr when the menu cannot
@@ -1190,10 +1198,12 @@ static int splash_rewrite(const char *path, int phosphor)
 static int cmd_splash(int argc, char **argv)
 {
 	const char *m = argc > 2 ? argv[2] : "";
-	int phosphor = !strcmp(m, "phosphor");
+	const char *word = !strcmp(m, "phosphor") || !strcmp(m, "snow") ? m
+			   : NULL;
 
-	if (!phosphor && strcmp(m, "modern")) {
-		fprintf(stderr, "usage: kdos-bootctl splash phosphor|modern\n");
+	if (!word && strcmp(m, "modern")) {
+		fprintf(stderr, "usage: kdos-bootctl splash "
+				"phosphor|snow|modern\n");
 		return 2;
 	}
 	const char *path = limine_path();
@@ -1202,7 +1212,7 @@ static int cmd_splash(int argc, char **argv)
 			"the boot splash is unchanged\n", path);
 		return 1;
 	}
-	if (splash_rewrite(path, phosphor) != 0) {
+	if (splash_rewrite(path, word) != 0) {
 		fprintf(stderr, "bootctl: cannot rewrite %s: %s\n", path,
 			strerror(errno));
 		return 1;
@@ -1214,14 +1224,76 @@ static int cmd_splash(int argc, char **argv)
 		*slash = 0;
 		snprintf(trial, sizeof(trial), "%s/" TRIAL_DIR "/limine.conf",
 			 dir);
-		if (kb_path_exists(trial) && splash_rewrite(trial, phosphor)) {
+		if (kb_path_exists(trial) && splash_rewrite(trial, word)) {
 			fprintf(stderr, "bootctl: cannot rewrite %s: %s\n",
 				trial, strerror(errno));
 			return 1;
 		}
 	}
-	printf("boot splash is now %s\n", phosphor ? "phosphor" : "modern");
+	printf("boot splash is now %s\n", word ? word : "modern");
 	return 0;
+}
+
+/*
+ * THE OTHER SYSTEMS' ENTRIES (loaders.c), into the limine.conf named, else
+ * the one at the root of the ESP. The ESP searched first is the directory
+ * that file is in, so the installer names the target's own. Nothing is
+ * written when nothing changed; --print writes only the block, to stdout.
+ * The A/B rewrite above leaves these entries where this puts them.
+ */
+static int cmd_loaders(int argc, char **argv)
+{
+	int print = 0;
+	const char *path = NULL;
+
+	for (int i = 2; i < argc; i++) {
+		if (!strcmp(argv[i], "--print"))
+			print = 1;
+		else if (!path && argv[i][0] != '-')
+			path = argv[i];
+		else {
+			fprintf(stderr, "usage: kdos-bootctl loaders [--print] "
+					"[<limine.conf>]\n");
+			return 2;
+		}
+	}
+	if (!path)
+		path = limine_path();
+	char esp[PATH_MAX];
+	kb_strlcpy(esp, path, sizeof(esp));
+	char *slash = strrchr(esp, '/');
+	if (slash == esp)
+		esp[1] = 0;
+	else if (slash)
+		*slash = 0;
+	else
+		kb_strlcpy(esp, ".", sizeof(esp));
+
+	KbBuf block = {0};
+	int n = kdt_loaders_block(esp, &block);
+	if (print) {
+		fputs(block.p, stdout);
+		kb_buf_free(&block);
+		return 0;
+	}
+	char *conf = kb_read_all(path, NULL);
+	if (!conf) {
+		fprintf(stderr, "bootctl: cannot read %s\n", path);
+		kb_buf_free(&block);
+		return 1;
+	}
+	KbBuf out = {0};
+	kdt_loaders_merge(conf, block.p, &out);
+	int rc = strcmp(out.p, conf) ? esp_write(path, out.p) : 0;
+	if (rc != 0)
+		fprintf(stderr, "bootctl: cannot write %s\n", path);
+	else
+		printf("%d other system%s in the boot menu\n", n,
+		       n == 1 ? "" : "s");
+	kb_buf_free(&out);
+	kb_buf_free(&block);
+	free(conf);
+	return rc ? 1 : 0;
 }
 
 static int ident_from_esp(const char *esp, int i, SlotIdent *id);
@@ -3459,6 +3531,8 @@ static int bootctl_run(int argc, char **argv)
 		return cmd_theme(argc, argv);
 	if (!strcmp(cmd, "splash"))
 		return cmd_splash(argc, argv);
+	if (!strcmp(cmd, "loaders"))
+		return cmd_loaders(argc, argv);
 	/*
 	 * THE CONSOLE PALETTE ON ITS OWN, WRITTEN NOWHERE. `fs/etc/vtrgb` is
 	 * generated and committed, so the tree carries a second copy of the
@@ -3776,7 +3850,8 @@ static int bootctl_run(int argc, char **argv)
 		"                     unfill <a|b>|\n"
 		"                     deploy <root> [<a|b>]|\n"
 		"                     palette [<accent>]|\n"
-		"                     splash phosphor|modern|\n"
+		"                     splash phosphor|snow|modern|\n"
+		"                     loaders [--print] [<limine.conf>]|\n"
 		"                     theme [--print] <accent>}\n");
 	return 2;
 }

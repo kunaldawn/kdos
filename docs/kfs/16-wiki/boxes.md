@@ -47,15 +47,17 @@ service; a box made from packs needs `packd`.
 application is a row that names its parent row (the runtime it is built on) and the Debian
 packages it adds. `kdos app`, Discover's KDOS backend and the
 installer all read this one file. Its `snapshot` line pins the Debian archive date the packages
-come from:
+come from, and the `image base` line the Debian image of the same date the base is built on:
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=34-38 pin=3dc0c4b7b7fa -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=34-46 pin=6095bbf66842 -->
+
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=214-216 pin=cd25091603ba -->
 
 An application row and its description, as an example:
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=337-337 pin=db241a9ade70 -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=520-520 pin=db241a9ade70 -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=562-562 pin=99e82cb5ee08 -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=833-833 pin=99e82cb5ee08 -->
 
 The format of every line kind is in
 [The catalogue file](../../kdos/04-programs/kdos-appbox.md#the-catalogue-file).
@@ -129,17 +131,19 @@ The rest are in [Files and variables](../../kdos/04-programs/kdos-appbox.md#file
 ```bash
 kdos app list --all            # the whole catalogue
 kdos app search panorama       # by id, name, category or tagline
-kdos app info app.hugin        # one entry, its state and its size estimate
+kdos app info app.hugin        # one entry, its label, its state and its size estimate
 kdos app groups                # the named groups install takes in place of an id
 kdos app list                  # what is installed
 ```
 
-`kdos app groups` names the catalogue's groups of boxed applications. The groups of ports KDOS
-compiles, some with the same ids, are a separate list, `kdos update groups`; see
+`kdos app groups` names the catalogue's groups of boxed applications. A group the ports KDOS
+compiles also name, in `kdos update groups`, is the same group, its boxed half under the same
+title; see [Groups](../../kdos/02-user-guide/applications.md#groups) and
 [Installing software](updating.md#installing-software).
 
-`kdos app list --all` prints a table of id, category, state, estimated size and tagline, one row
-per application and data pack. `kdos app info app.hugin` names the runtime row the application is
+`kdos app list --all` prints a table of id, category, state, estimated size, the label Discover
+gives the row (`Box app`, or `Box app · Proprietary` for one its vendor's licence governs) and
+tagline, one row per application and data pack. `kdos app info app.hugin` names the runtime row the application is
 `built on` (here `rt-gtk`, the GTK runtime). On a fresh machine `kdos app list` answers
 ``nothing installed — `kdos app list --all` ``.
 
@@ -153,12 +157,14 @@ per application and data pack. `kdos app info app.hugin` names the runtime row t
    kdos app install app.hugin --dry-run
    ```
 
-   With the catalogue's `snapshot = auto`, the Debian archive date is read by running
-   `debian:trixie-slim`, which is pulled first when it is not in your image store. When that run
-   fails (no network, or podman cannot start a container), or the image's sources file carries no
-   snapshot line, the dry run and the install both warn
-   `could not read the snapshot date out of debian:trixie-slim — building against the live archive,
-   which is not reproducible` and build unpinned.
+   The shipped catalogue pins the Debian archive date (`snapshot = 20261123T000000Z`) and the
+   base image of the same date (`image base debian:trixie-20261123-slim`), so the dry run prints
+   the build files without running anything. With `snapshot = auto` instead, the date is read by
+   running the base image, which is pulled first when it is not in your image store; when that
+   run fails (no network, or podman cannot start a container), or the image's sources file
+   carries no snapshot line, the dry run and the install both warn `could not read the snapshot
+   date out of <image> — building against the live archive, which is not reproducible` and build
+   unpinned.
 
 2. Install it, by id or by group. This builds a stack of images on this machine, one per catalogue
    row: `kdos/base`, then the runtime, then the application. An image already built is skipped:
@@ -454,7 +460,7 @@ remaining box is built on, then regenerates the launchers. The base image is nev
 neither is the box's profile. When you remove the last box built on the base, including a box
 made from Debian packages (a `deb:` base), the command says
 the base was kept, names the image it is built on and their size, and gives the
-`podman rmi kdos/base debian:trixie-slim` that frees the space.
+`podman rmi kdos/base debian:trixie-20261123-slim` that frees the space.
 
 The box is removed with `kdos-box remove`, which refuses a running box. In that case the command
 prints `kdos-appbox: app.hugin was not uninstalled` and touches no image; stop the box first with
@@ -462,9 +468,16 @@ prints `kdos-appbox: app.hugin was not uninstalled` and touches no image; stop t
 
 ### Updating an application
 
-There is no update verb. `kdos app remove` and then `kdos app install` rebuild the application's
-image and create its box again, as [Installing an application](#installing-an-application) says;
-see [Updating](updating.md#updating-boxed-applications).
+```bash
+kdos app list                 # an application with an update shows the state `update`
+kdos app update app.hugin
+kdos app update --all
+```
+
+The update builds again every image of the application's chain that the catalogue now describes
+differently, from the first such row up, then stops the box, removes it with its profile kept and
+creates it again over the new image; the files the application wrote stay. When a build fails the
+box is left on its old image. See [Updating](updating.md#updating-boxed-applications).
 
 ### On the live medium and on an installed system
 
@@ -566,7 +579,7 @@ A profile change has no effect
 
 - [A box can be granted only the nine named groups of Wayland globals](../../kdos/06-reference/known-gaps.md#a-box-can-be-granted-only-the-nine-named-groups-of-wayland-globals)
 - [A boxed application is given your location without being asked](../../kdos/06-reference/known-gaps.md#a-boxed-application-is-given-your-location-without-being-asked)
-- [A catalogue change reaches an installed application only when it is rebuilt](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-rebuilt)
+- [A catalogue change reaches an installed application only when it is updated](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-updated)
 - [A live session cannot create a persistent box](../../kdos/06-reference/known-gaps.md#a-live-session-cannot-create-a-persistent-box)
 - [A box is not a security boundary against you](../../kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you)
 - [A running GTK 4 or libadwaita program takes a new accent only at its next start](../../kdos/06-reference/known-gaps.md#a-running-gtk-4-or-libadwaita-program-takes-a-new-accent-only-at-its-next-start)

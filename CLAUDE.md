@@ -115,8 +115,10 @@ stale-pessimistic one makes them re-verify something that already works.
    Applications may be ported natively with GTK 3/4, libadwaita, Qt 5/6, KDE
    Frameworks, wxWidgets, FLTK or Tk, built with their Wayland backend as the
    run-time default. A `.patch` against a KDE module is allowed under rule 9
-   when no flag exists; it is offered upstream at the same time, and its
-   `kfs.md` names the merge request. Why, and what is ported, is in
+   when no flag exists; it is offered upstream at the same time, and one
+   line of its description says where it stands (`Offered upstream: <MR>`,
+   `To offer upstream: <group>/<repo>` or `KDOS-only: <reason>`), which
+   `kfscheck` enforces. Why, and what is ported, is in
    [`principles.md`](docs/kdos/01-philosophy/principles.md#the-desktop-is-kde-plasma)
    and [`applications.md`](docs/kdos/02-user-guide/applications.md).
 
@@ -358,7 +360,11 @@ tree. The ISO is the pristine shipped system.
   `.service` file names on its first call, so a port that installs either
   changes what every login runs; a recipe deletes the ones KDOS does not want.
 - **AT-SPI goldens and `plasmatest.sh` run only in the development image**
-  (`testing/devdeps-image.sh`), not on a bare host.
+  (`testing/devdeps-image.sh`), not on a bare host. It is the SDK with the
+  tree's own packages over it, so it needs a binhost holding every port of
+  `testing/devdeps`'s closure at its recipe's hash: `build/binhost` from a
+  build with `KDOS_MAKE_BINHOST=1`, or `KDOS_DEVDEPS_BINHOST`. A port changed
+  since that build stops it, named, until a narrow build rebuilds it.
 
 Everything else about the harnesses is in
 [`testing.md`](docs/kdos/05-developer/testing.md).

@@ -19,9 +19,11 @@ profiles, read for the engine io.kdos.appbox from
 a client of any other engine is granted nothing. wp_security_context_manager_v1
 and kde_lockscreen_overlay_v1 are never granted.
 
+To offer upstream: plasma/kwin, the half that keeps the security context's engine and instance id on the client connection; the box-profile grants are KDOS-only.
+
 diff -ruN a/src/wayland/clientconnection.cpp b/src/wayland/clientconnection.cpp
---- a/src/wayland/clientconnection.cpp	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland/clientconnection.cpp	2026-10-29 03:40:03.195312553 +0530
+--- a/src/wayland/clientconnection.cpp
++++ b/src/wayland/clientconnection.cpp
 @@ -69,6 +69,8 @@
      gid_t group = 0;
      QString executablePath;
@@ -56,8 +58,8 @@ diff -ruN a/src/wayland/clientconnection.cpp b/src/wayland/clientconnection.cpp
  {
      return static_cast<ClientConnection *>(wl_client_get_user_data(native));
 diff -ruN a/src/wayland/clientconnection.h b/src/wayland/clientconnection.h
---- a/src/wayland/clientconnection.h	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland/clientconnection.h	2026-10-29 03:40:03.194407351 +0530
+--- a/src/wayland/clientconnection.h
++++ b/src/wayland/clientconnection.h
 @@ -137,6 +137,21 @@
      QString securityContextAppId() const;
  
@@ -81,9 +83,9 @@ diff -ruN a/src/wayland/clientconnection.h b/src/wayland/clientconnection.h
       */
      static ClientConnection *get(wl_client *native);
 diff -ruN a/src/wayland/display.cpp b/src/wayland/display.cpp
---- a/src/wayland/display.cpp	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland/display.cpp	2026-10-29 03:40:03.196306503 +0530
-@@ -242,12 +242,14 @@
+--- a/src/wayland/display.cpp
++++ b/src/wayland/display.cpp
+@@ -227,12 +227,14 @@
      wl_display_set_default_max_buffer_size(d->display, max);
  }
  
@@ -99,7 +101,7 @@ diff -ruN a/src/wayland/display.cpp b/src/wayland/display.cpp
  {
      qCDebug(KWIN_CORE) << "Adding listen fd for" << appId;
  
-@@ -282,7 +284,7 @@
+@@ -267,7 +269,7 @@
          return;
      }
  
@@ -109,8 +111,8 @@ diff -ruN a/src/wayland/display.cpp b/src/wayland/display.cpp
  
  void SecurityContext::onCloseFdActivated()
 diff -ruN a/src/wayland/display_p.h b/src/wayland/display_p.h
---- a/src/wayland/display_p.h	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland/display_p.h	2026-10-29 03:40:03.195565514 +0530
+--- a/src/wayland/display_p.h
++++ b/src/wayland/display_p.h
 @@ -58,7 +58,7 @@
      Q_OBJECT
  
@@ -130,8 +132,8 @@ diff -ruN a/src/wayland/display_p.h b/src/wayland/display_p.h
  
  } // namespace KWin
 diff -ruN a/src/wayland/securitycontext_v1.cpp b/src/wayland/securitycontext_v1.cpp
---- a/src/wayland/securitycontext_v1.cpp	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland/securitycontext_v1.cpp	2026-10-29 03:40:03.196451940 +0530
+--- a/src/wayland/securitycontext_v1.cpp
++++ b/src/wayland/securitycontext_v1.cpp
 @@ -143,7 +143,7 @@
      m_committed = true;
  
@@ -142,8 +144,8 @@ diff -ruN a/src/wayland/securitycontext_v1.cpp b/src/wayland/securitycontext_v1.
  
  void SecurityContextV1Interface::wp_security_context_v1_destroy_resource(Resource *resource)
 diff -ruN a/src/wayland_server.cpp b/src/wayland_server.cpp
---- a/src/wayland_server.cpp	2026-10-27 16:57:35.000000000 +0530
-+++ b/src/wayland_server.cpp	2026-10-29 03:40:52.592221088 +0530
+--- a/src/wayland_server.cpp
++++ b/src/wayland_server.cpp
 @@ -104,7 +104,9 @@
  
  // Qt

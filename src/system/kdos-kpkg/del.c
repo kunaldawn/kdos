@@ -303,7 +303,7 @@ int del_main(int argc, char **argv)
 	}
 
 	if (!n) {
-		printf("Usage: kpkgdel [--root <path>] <package>...\n");
+		fprintf(stderr, "Usage: kpkgdel [--root <path>] <package>...\n");
 		free(names);
 		return 1;
 	}

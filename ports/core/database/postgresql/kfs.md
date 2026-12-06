@@ -55,3 +55,14 @@ sessions to end and then writes a checkpoint, and the supervisor's default five 
 and gives that directory to it at mode `0700`. The package carries the directory at that mode
 already, but `kpkgadd` creates every directory `0755`, so the hook sets it again; see
 [postinstall.sh](../../../../docs/kdos/05-developer/writing-ports.md#postinstallsh).
+
+A major release of PostgreSQL does not start on a cluster an earlier major wrote: the server
+refuses the data directory, and `76_postgresql` keeps restarting it. KDOS 0.2 carried PostgreSQL
+18 and this release carries 19, so a 0.2 cluster comes across by dump and restore. Before the
+update, as 18, dump every database into a home folder, which both system versions share:
+`sudo -u postgres pg_dumpall > ~/postgres-18.sql`. After it, move any cluster still at
+`/var/lib/postgres/data` aside (`sudo mv /var/lib/postgres/data /var/lib/postgres/data-18`), make
+a new one with `sudo -u postgres initdb -D /var/lib/postgres/data`, start it with `sudo service
+start postgresql`, and load the dump with `sudo -u postgres psql -d postgres -f -
+< ~/postgres-18.sql`. `pg_upgrade` would need both majors' binaries installed at once, and the
+port installs one.

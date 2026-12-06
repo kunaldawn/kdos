@@ -1,5 +1,7 @@
 Subject: Layout list A to Z until a search and best match first during one, plain layout first among its variants, and both lists highlight the applied layout after every re-sort; landing wallpaper and headline from plasmasetuprc, headline on a scrim; keyboard subtitle without language; account avatar a plain Avatar in the accent colour; time page preselects only a zone on the map; variant list follows the applied variant after a click; no Ctrl+F hover tooltip on the keyboard search
 
+To offer upstream: plasma/plasma-setup, less the KDOS headline text, which is plasmasetuprc's.
+
 --- a/files/plasmasetuprc
 +++ b/files/plasmasetuprc
 @@ -11,6 +11,19 @@

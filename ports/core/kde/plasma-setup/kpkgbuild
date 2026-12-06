@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-setup
-version     = 6.8.3
+version     = 6.8.4
 release     = 4
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 12c3562051fe099521b47f408633c649c8d96cc726f1629a81129ec12f895657  plasma-setup-6.8.3.tar.xz
+sha256      = 5184f6f0e7f813832b317801847eff98b7ea1cdcd70654263bd0869a331fda96  plasma-setup-6.8.4.tar.xz
 description = First-boot setup wizard — creates the first account and sets keyboard, time zone and network
 homepage    = https://invent.kde.org/plasma/plasma-setup
 license     = LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND GPL-3.0-or-later

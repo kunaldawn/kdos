@@ -11,13 +11,14 @@ The pages, in the order the tour shows them:
 | Page | What it offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion, sticky, slow, bounce and mouse keys and dwell click; the Fonts page for text size; the two high-contrast accents; the zoom chords |
+| Holiday Look | In December only: the switch for `kdos season`, with falling snow and the snow at the boot and the login screen as options |
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
 | Desk | The three desks, with undo |
 | Your System | The system slots and the previous version, when there is one |
 | Software and Boxes | Discover, where every program comes from, and boxes |
 | Offline Library | Encyclopaedias, manuals and maps searched from one place, and the books |
 | Keys | The few chords that do most of the work, from the bindings in force |
-| Privacy and Network | What is fetched and when, the firewall, the wallet |
+| Privacy and Network | What is fetched and when, the captive-portal check, the firewall, the wallet |
 | Help | The KDOS book on this machine, and KDOS from Scratch |
 | Getting Started | A checklist for a new machine, which stays in the system tray until done |
 | Make It Yours | Installs groups of programs prebuilt |
@@ -55,7 +56,7 @@ by any page. `groups.js` is imported by its path and needs no line.
 splits one string on spaces and starts the program directly, with no shell. `kdos/Run.qml` takes
 an argument list and refuses to run one with an empty or space-holding argument, which would
 otherwise arrive as different arguments. Every switch runs the command that owns the setting:
-`kdos theme`, `kdos phosphor`, `kdos desk`, `kdos tiling` and `kdos persist` from
+`kdos theme`, `kdos phosphor`, `kdos season`, `kdos desk`, `kdos tiling` and `kdos persist` from
 [kdos-tools](#port-kdos-tools), `kreadconfig6` and `kwriteconfig6 --notify` for the KDE keys
 Plasma watches, and `dbus-send` for the screen reader and KWin's effects, as KDE's own desktop
 files call them. A command that changes a setting is counted until it exits, and the page greys its
@@ -97,8 +98,12 @@ password covers the whole queue.
 
 A group whose size the command gives as null is not offered. The size is null when the signed
 binhost index is not on the machine, or when a package of the group is not prebuilt, and a
-prebuilt install refuses both. The page has no root path to fetch the index, so when there is none
-it sends the person to the Refresh button on Discover's Updates page and offers to look again.
+prebuilt install refuses both. When there is none the page fetches it once as it opens, as
+Discover's Refresh does: [kdos-sysupdated](#port-kdos-sysupdated)'s `CheckNew`, called on the
+system bus with `dbus-send` (`Run.qml`'s `systemCall`, which waits five minutes for the reply),
+fetches the signed binhost index as root, and polkit allows the call to the active session without
+a password. The groups are read again when it answers. If there is still no index, the page offers
+the network settings and Look Again, which calls `CheckNew` again.
 
 When every row's `binhost` is false, nothing names a binhost for this tree and no refresh can give
 it one: the last binhost step found none named, the last fetch refused the published tree as
@@ -149,6 +154,10 @@ Welcome Center was started with `--live-environment`, which its kded module pass
 `plasma-welcomerc` says `LiveEnvironment=true`; `show` is read the moment a page is made, so the
 page reads the argument rather than waiting on a command.
 
+The holiday page, `05-Season.qml`, shows when the machine's local month is December, read the
+same way, at the moment the page is made. It only offers the switch: the look stays off until a
+person turns it on there or with `kdos season on`, and nothing in the tour turns it off by date.
+
 The launcher entry passes the argument too, on the live medium alone:
 `/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop` (from the `fs/` tree) is
 upstream's entry with that `Exec`, and `kdos_session_live_data` puts the directory in front of
@@ -160,6 +169,14 @@ whose `xdg-live/kwalletrc` turns the wallet off, its wallet paragraph says the l
 no wallet and an installed system's asks for its own password, and it offers no Wallet Settings
 button, which would open on the switched-off subsystem; elsewhere the paragraph shows only on a
 machine that logs in automatically.
+
+The Privacy page also offers NetworkManager's captive-portal check, which
+[networkmanager](#port-networkmanager)'s `20-kdos-connectivity.conf` names and leaves off. It reads
+the `ConnectivityCheckAvailable` and `ConnectivityCheckEnabled` properties with `dbus-send
+--system` and shows the point only where the check is available; Turn On and Turn Off set
+`ConnectivityCheckEnabled`, which polkit allows the active session without a password and
+NetworkManager keeps across restarts. The text names the address the check fetches and how often,
+and selftest fails when it and the configuration name different addresses.
 
 What's New sets `show: false`, so it is never in the tour. It is opened as
 `plasma-welcome --pages 90-WhatsNew.qml`, which shows a page whatever `show` says: by

@@ -51,7 +51,7 @@ built and who maintains it:
 |---|---|---|---|
 | Core | `ports/core/`, about 2,400 recipes | musl, the GNU userland, sysvinit, the toolchains, the libraries, the services, KDE Plasma and its frameworks, the kernel and its firmware, and the natively ported applications, KDE Gear among them | Compiled here from upstream source archives, each pinned by its sha256 |
 | Desktop | `src/`, a few dozen recipes | KDOS's own software: the package manager, the `kdos` command, the root daemons, the installer, the pack and box tools, the Plasma components that reach them (settings pages, plasmoids, the Discover backend, KWin effects and the look packages) and the nine C libraries they share | Compiled here from source written for KDOS; `kpkg` and the installer by two bootstrap scripts |
-| Outer | `src/system/kdos-appbox/catalogue` | 69 graphical and command-line applications over 7 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
+| Outer | `src/system/kdos-appbox/catalogue` | 97 graphical and command-line applications over 8 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
 
 The core ring starts from [musl](https://musl.libc.org/), the small C library KDOS uses in place
 of glibc, and the GNU tools (coreutils, grep, sed, gawk, findutils), each a program of its own,
@@ -104,8 +104,8 @@ and the first userland, and nothing from it is installed. Every recipe that a ph
 (`script/phases/*/packages.txt` or `packages.d/`) names is built and installed into the build
 tree, together with everything those recipes depend on, and that reaches every upstream recipe.
 The ISO carries part of what the build made, the *base*: the ports
-[`ports/base`](../../../ports/base) names and their dependencies, about 900 of the build's about 2,450 packages, with the session, the core KDE
-applications, Firefox ESR, networking, printing and the box stack among them, and no compiler. Every
+[`ports/base`](../../../ports/base) names and their dependencies, about 1,000 of the build's about 2,450 packages, with the session, the core KDE
+applications, Firefox ESR, an office suite, GIMP, Kdenlive, games and emulators, networking, printing and the box stack among them, and no compiler. Every
 package the build made, the base's included, goes into the release's signed package host, the
 *binhost*, from which a machine installs the rest. A *phase* is
 defined in the [Glossary](../06-reference/glossary.md#phase). [How KDOS is
@@ -212,7 +212,8 @@ held this way, and what it costs, is in [Decisions](decisions.md#upstream-archiv
 
 KDOS ports the applications a machine needs natively, with the toolkit each is written in: a
 browser, an office suite, graphics and media tools, maps, CAD and an offline library. The base on
-the ISO carries Firefox ESR and the core KDE applications; every other port is prebuilt in the
+the ISO carries Firefox ESR, the core KDE applications and a set of everyday ones (Calligra, GIMP,
+Kdenlive, games and emulators); every other port is prebuilt in the
 release's binhost and installs with one download, one port at a time or as one of the groups in
 `ports/groups`, or is built on the machine from its recipe. These are ordinary recipes under
 `ports/core`, filed on shelves named for what they are for, such as `browsers`, `mail`, `office`,
@@ -225,14 +226,15 @@ catalogue](../06-reference/ports-catalogue.md) lists every application by shelf.
 
 Discover is the one place to find all of it: the native ports, the catalogue's boxes and packs,
 updates of the system and firmware, through backends KDOS adds for its own kinds of software.
-A native port not yet installed appears under two origins, *KDOS system* (prebuilt) and *KDOS,
-built on this computer*. There is no Flathub and no "Get New…": everything Discover offers is
+Every application says how it installs: a native port not yet installed appears as *Prebuilt*
+and *Built from source*, and a boxed one as *Box app*. There is no Flathub and no "Get New…":
+everything Discover offers is
 described in this repository and built from it, or, for a boxed application, from Debian packages
 the catalogue names.
 
-The outer ring is a catalogue of 69 applications. Each is declared as a chain of packages rather
-than shipped as bytes: an application row sits on one of 7 shared runtimes (GTK, Qt, KDE, media,
-scientific Python, Electron and Wine) or directly on the base, and podman builds the chain on
+The outer ring is a catalogue of 97 applications. Each is declared as a chain of packages rather
+than shipped as bytes: an application row sits on one of 8 shared runtimes (GTK, Qt, KDE, media,
+scientific Python, Electron, gaming and Wine) or directly on the base, and podman builds the chain on
 the machine that asks for it, storing each runtime once however many applications share it. An
 installed application runs in its own rootless container and behaves like ordinary system
 software: it appears in the launcher under its own icon, registers as a handler for its file
@@ -317,7 +319,7 @@ counts are kept in [Status](../06-reference/status.md#scale) and
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
 | Kernel | Linux 7.3.7 |
-| Applications in the catalogue | 69 |
+| Applications in the catalogue | 97 |
 | Shared runtimes beneath them | 7 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |
 | Catalogue data sets | 2 |
@@ -336,11 +338,11 @@ classes.
 Code that runs on a DSP, a GPU, a microcontroller, a radio or a guest (a virtual or emulated
 machine, or a Windows program under Wine), rather than as a host program, is shipped as upstream
 built it. For most of it no source is published; the rest needs a cross toolchain this tree does
-not carry. These ports are nothing else, `linux-firmware`'s eight vendor ports counted as one:
+not carry. These ports are nothing else, `linux-firmware`'s eleven ports counted as one:
 
 | Port | Version | Download | What it is |
 |---|---|---|---|
-| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
+| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-brcm`, `firmware-qualcomm`, `firmware-atheros`, `firmware-amplifier`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eleven | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor, with a laptop's Wi-Fi, Bluetooth and speaker amplifiers in ports of their own; `linux-firmware` is the meta that installs all eleven |
 | `intel-ucode` | 20261110 | 18 MiB | Upstream's whole Intel microcode set, concatenated into one bundle that sits in front of the initramfs for the kernel's early loader |
 | `sof-firmware` | 2026.09.2 | 17 MiB | Intel SOF audio DSP firmware and topologies. They are not part of `linux-firmware`, and Tiger Lake and newer machines have no sound without them |
 | `meshtastic-firmware` | 2.7.26 | 260 MiB | Meshtastic's release images for ESP32, nRF52840, RP2040, RP2350 and STM32 boards, installed for flashing a radio, not for running here |
@@ -352,7 +354,7 @@ The firmware tree is not curated by guessing at hardware. Pruning that way is a 
 hardware the machine turns out to have, and losing that bet is silent: the kernel's
 `request_firmware()` finds nothing and the device does not work, which looks like broken hardware
 rather than a missing file. Every vendor's firmware is built and published; the installation
-medium carries the four most machines need, and `kdos firmware sync` asks the machine for the rest
+medium carries the seven most machines and laptops need, and `kdos firmware sync` asks the machine for the rest
 (its devices' drivers and the kernel's failed loads) rather than guessing, and the live session
 says so when it finds one. The recipes leave out only an explicit list of firmware no x86 driver
 requests: the arm64 Qualcomm SoC images, superseded Mellanox Spectrum images and Marvell Prestera
@@ -511,6 +513,7 @@ own, as `cncjs` carries, and upstream's bundler, so each ships as upstream relea
 | `yarn` | `cli-dist`'s `yarn.js`, one bundled script run by `node`, which inlines an emscripten build of libzip |
 | `ghostwriter` | The React and MathJax bundles its preview loads |
 | `arianna` | foliate-js, the renderer that draws its pages, and the built `pdf.js`, `zip.js`, `fflate.js` and `jszip.min.js`, compiled into its resources |
+| `python3-yt-dlp-ejs` | yt-dlp's YouTube challenge solvers, `core.min.js` and `lib.min.js`, from upstream's wheel: upstream bundles them with rollup, whose parser is a native module npm fetches prebuilt for the build host |
 
 ### Third-party code under `src/`
 
@@ -528,10 +531,14 @@ part is always the version the tree builds.
 
 ### The application catalogue is Debian
 
-The 69 applications, the 7 runtimes and the default base beneath them are Debian trixie
-packages, built on `debian:trixie-slim`, with one exception: VSCodium comes from the `.deb` its
-upstream publishes on GitHub, fetched by a `deb` row in the catalogue and handed to apt so that its
-dependencies resolve from Debian. The catalogue also carries a second, empty base on
+The 97 applications, the 8 runtimes and the default base beneath them are Debian trixie
+packages, built on Debian's dated `debian:trixie-20261123-slim` image from the snapshot archive of
+the same date, except the applications Debian does not carry. Those come from their publishers,
+fetched on the machine that installs them: a `.deb` (VSCodium, Heroic, Steam and the rest) or the
+publisher's apt repository (Signal, or a proprietary one such as Google Chrome), handed to apt so
+that its dependencies resolve from Debian, or an archive (Telegram, Zotero, Tor Browser and the
+rest) unpacked into the box over Debian's libraries. The gaming runtime takes its Mesa from
+trixie-backports. The catalogue also carries a second, empty base on
 `alpine:3.24.1`, a scratch userland for trying something in a box. Nothing in the catalogue is
 compiled by this repository and none of it is in the base or the binhost: the catalogue
 records which packages an application is made of, and podman builds it on the machine that asks.

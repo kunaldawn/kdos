@@ -21,17 +21,19 @@ carry `group = tlp`, and its `version` must equal `tlp`'s, because it runs the `
   line, repeated so the generated scripts are byte for byte the ones `tlp` builds. `install-pd`
   puts `tlp-pd` in `TLP_SBIN` and `tlpctl` in `TLP_BIN`; `tlp-pd` runs `tlp` from `PATH` and
   reads the last profile `tlp` applied from its run directory, the one path generated into it.
+- `TLP_NO_INIT=1` — Install no SysV `/etc/init.d/tlp-pd`, which `install-pd` otherwise installs
+  with its defaults file; KDOS's own `56_tlppd.sh` starts the daemon.
 
 ## Notes
 
-`install-pd` installs `tlp-pd.service` into `TLP_SYSD` whatever `TLP_WITH_SYSTEMD` says, and
-D-Bus activation files for both bus names whose `Exec=` is `/bin/false` and whose
-`SystemdService=` names that unit. `build.sh` removes `/usr/lib/systemd`, then the empty
-`/usr/lib`, and `/usr/share/dbus-1/system-services`: the package lint refuses a systemd unit, and
-an activation file that runs `/bin/false` would turn a call made before the daemon is up into a
-failed activation. tlp-pd is started at boot instead, by `56_tlppd.sh` under `ksvc`, after
-`55_tlp.sh` has applied the boot profile it reads back. The manual page `tlp-pd.service(8)`,
-which documents the unit, is removed with it; `tlp-pd(8)` and `tlpctl(1)` ship.
+With `TLP_WITH_SYSTEMD=0`, `install-pd` installs no `tlp-pd.service`, but it still installs D-Bus
+activation files for both bus names whose `Exec=` is `/bin/false` and whose `SystemdService=`
+names that unit. `build.sh` removes `/usr/share/dbus-1/system-services`: an activation file that
+runs `/bin/false` would turn a call made before the daemon is up into a failed activation.
+tlp-pd is started at boot instead, by `56_tlppd.sh` under `ksvc`, after `55_tlp.sh` has applied
+the boot profile it reads back. `install-man-pd` still installs the manual page
+`tlp-pd.service(8)`, which documents the unit, and `build.sh` removes it; `tlp-pd(8)` and
+`tlpctl(1)` ship.
 
 The D-Bus policies under `/usr/share/dbus-1/system.d` let only root own the two names and let any
 client call them; changing the profile is the polkit action in `tlp-pd.policy`.

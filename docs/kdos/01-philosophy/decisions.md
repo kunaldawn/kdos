@@ -130,9 +130,10 @@ Two needs show where the line falls:
   desktop-shell interfaces and lets a box's profile grant one back by name.
 
 The cost is a rebase of every patch at every Plasma release, and a set of KDOS plugins tied to
-KWin's internal interfaces that are rebuilt with it. Each patch is meant for upstream: the KWin
-port's notes name its merge request when there is one, and a patch upstream accepts is dropped at
-the release that carries it.
+KWin's internal interfaces that are rebuilt with it. Each patch's description says where it stands
+with upstream: the sandbox patches are to be offered, and name their merge request once it is open;
+the CRT effect is KDOS's own, and upstream is to be offered a generic screen-shader effect in its
+place. A patch upstream accepts is dropped at the release that carries it.
 
 ## SDDM with a Wayland greeter
 
@@ -202,16 +203,18 @@ KWin's scripting interface, pinned to a release and tested again at every Plasma
 The installation medium carries the *base*: the ports [`ports/base`](../../../ports/base) names and
 their dependency closure, which `script/lib/imageset.py` computes over each recipe's `depends =`
 line without following it into a compiler `ports/buildonly` lists. That is the Plasma session, the
-core KDE applications, Firefox ESR, networking, printing and scanning, the box stack and every
-program of KDOS's own, with no compiler (the toolchain is the `build-tools` group, installed
-prebuilt before a build on the machine), about 900 of the about 2,450 packages a
-build makes. The build compiles every port all the same, and the release publishes every package
+core KDE applications, Firefox ESR, applications to work and play with (Calligra, GIMP, Kdenlive,
+Kwave, eight KDE games, Luanti and a set of emulators), networking, printing and scanning, the box
+stack and every program of KDOS's own, with no compiler (the toolchain is the `build-tools` group,
+installed prebuilt before a build on the machine), about 1,000 of the about 2,450 packages a
+build makes. The applications are seeded in an order, and the last seeds leave first when the
+image outgrows its size gate. The build compiles every port all the same, and the release publishes every package
 it made on its signed [binhost](../06-reference/glossary.md#binhost), so the rest of the native
-ports (KDE Gear but five modules that cannot run here, LibreOffice, GIMP, Blender, Wine and the other applications
+ports (KDE Gear but five modules that cannot run here, LibreOffice, Krita, Blender, Wine and the other applications
 [The ports catalogue](../06-reference/ports-catalogue.md) lists by shelf) are one download away:
 `kdos update install` takes a port or one of the groups `ports/groups` names, and Discover
-offers each port under *KDOS system*. Any port can instead be built on the machine from its recipe
-(`kdos update install --source`, or Discover's *KDOS, built on this computer*), with what it lacks
+offers each port labelled *Prebuilt*. Any port can instead be built on the machine from its recipe
+(`kdos update install --source`, or Discover's *Built from source*), with what it lacks
 downloaded prebuilt or built too. `/var/lib/kdos/origin` records which way each package came, and
 an update keeps it that way.
 
@@ -222,10 +225,12 @@ per row in its chain, each `FROM` the one below, and creates a
 the top one. The catalogue file installs to `/usr/share/kdos/appstore/catalogue`, and it is what
 Discover's KDOS backend, kinstall (the installer) and `kdos app` all read, so adding an application
 to KDOS is one line in a text file. Discover lists the catalogue beside the native ports, and
-kinstall offers it by group — seven of them, from one application each in `essential`, `creative`,
-`make` and `games` to six in `science` — so choosing the six science applications is one choice
-rather than six. kinstall offers the native groups on the same page, and installs them into the new
-system from the binhost while it installs.
+kinstall offers it by group — six of them, from two applications in `office` to seven each in
+`development` and `science`, none ticked — so choosing the seven science applications is one
+choice rather than seven. kinstall offers the native groups on the same page, and installs them
+into the new system from the binhost while it installs. A catalogue group and a native group of
+one id are one group, its boxed and its native half, so `science` means the same job on both lists
+and in Discover.
 
 Carrying every native port on the medium was rejected: a whole-tree ISO is about 20 GB, eleven times
 the base's, and most of it is software a given machine never runs. Building every port on the
@@ -285,8 +290,8 @@ packs on an attached medium or opened from a file; with its `sysupdate1` backend
 Flatpak, Snap, PackageKit and KNewStuff backends are not built, and there is no Flathub: every
 source Discover offers is described in this repository, and every native one is built from it
 ([Principles](principles.md#offline-by-construction)). A native port that is not installed is
-listed once with two origins, *KDOS system* (prebuilt) and *KDOS, built on this computer*, and the
-catalogue's boxes fill Flathub's role under KDOS's own confinement.
+listed once with two origins, *Prebuilt* and *Built from source*, and the catalogue's boxes, each
+labelled *Box app*, fill Flathub's role under KDOS's own confinement.
 
 A software centre of KDOS's own was the alternative, and it would understand packs and boxes with
 no translation. It was not taken because it would be a second place to look, beside the one every
@@ -307,7 +312,7 @@ or a family of libraries that many applications sit on), and one flattened
 an application disturbs nothing else, and in the store a shared runtime's image is stored once
 however many applications sit on it.
 
-The question was how the catalogue's 69 applications (the `app` rows in
+The question was how the catalogue's 97 applications (the `app` rows in
 `src/system/kdos-appbox/catalogue`) reach a machine: as one container image, or as separate
 artefacts.
 
@@ -331,17 +336,18 @@ root is assembled.
 
 ## Debian inside boxes, not Alpine
 
-The application catalogue is built on `debian:trixie-slim`, with every row installed from a pinned
-Debian snapshot archive.
+The application catalogue is built on Debian's dated `debian:trixie-<date>-slim` image, with every
+row installed from the Debian snapshot archive of the same date.
 
 The question was which base distribution the catalogue should use. KDOS itself uses musl as its C
 library and would pair naturally with Alpine.
 
 The catalogue decided it. Its purpose is to offer the strongest free application in each segment
 it covers — office, creative work, development, science, CAD and 3D printing, games — and Debian
-packages and patches nearly all of them, where Alpine's repositories lack a number of them. The one
-application the catalogue carries that Debian does not package, VSCodium, is fetched as a `.deb`
-from its own releases by a `deb` line in the catalogue, and apt resolves its dependencies. An
+packages and patches nearly all of them, where Alpine's repositories lack a number of them. An
+application Debian does not package, VSCodium or a proprietary one such as Google Chrome, is a
+Debian package all the same: its publisher ships it as a `.deb` or from an apt repository, which a
+`deb` or `repo` line in the catalogue fetches, and apt resolves its dependencies from Debian. An
 all-musl system would be more consistent and its images far smaller, and neither buys anything for
 a user who wants to open a CAD file.
 
@@ -1009,9 +1015,11 @@ over VNC by krfb and over RDP by krdp, which reach the screen the same way.
 
 ### Nothing downloads at run time
 
-Nothing downloads a component at run time. `winetricks` is not in the catalogue, because it
-fetches Windows runtimes from the network when it runs, and for the same reason Wine gets no
-Microsoft core fonts: a Windows program that wants a specific proprietary font gets a substitute.
+Nothing downloads a component at run time on its own. Wine gets no Microsoft core fonts, which
+would be fetched from Microsoft's servers, so a Windows program that wants a specific proprietary
+font gets a substitute. `winetricks`, which fetches Windows runtimes from their vendors, is a
+native port in the `gaming` group and downloads only the runtime a person names; it is not in the
+box catalogue, and nothing on the base runs it.
 KDE's "Get New…" service, KNewStuff, is switched off for every program (`ghns=false` under
 `[KDE Action Restrictions]` in the distribution's `kdeglobals`), so no settings page offers to
 fetch a theme, a wallpaper or a script from store.kde.org; what KDOS offers instead is a curated

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = aurorae
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = cb9f38c36f32587a2821ec539974243d85f9c82909b8e4618b8fffd33761d299  aurorae-6.8.3.tar.xz
+sha256      = 6d91de8d57fdbbc52848aeda4338a5f7b1cd08b674e586dd42b28cf4952fd526  aurorae-6.8.4.tar.xz
 description = Themeable SVG window decoration engine for KWin, with the Plastik theme
 homepage    = https://invent.kde.org/plasma/aurorae
 license     = GPL-2.0-or-later AND CC0-1.0 AND MIT

@@ -1,5 +1,7 @@
 Subject: processcore: count processes of a scope's descendant cgroups
 
+To offer upstream: plasma/libksysguard.
+
 diff --git a/processcore/cgroup.cpp b/processcore/cgroup.cpp
 index 953620b..bb2907d 100644
 --- a/processcore/cgroup.cpp

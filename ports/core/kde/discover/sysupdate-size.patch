@@ -7,6 +7,8 @@ artifact of the release whose version is the one offered. size() now
 reads that first and asks the size service only when no such artifact
 names a size.
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateResource.cpp
 +++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateResource.cpp
 @@ -8,7 +8,9 @@

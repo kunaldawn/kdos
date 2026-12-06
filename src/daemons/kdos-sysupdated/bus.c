@@ -8,7 +8,7 @@
  *   bus.c — org.freedesktop.sysupdate1 and io.kdos.Slots1
  *
  * THE CALL ORDER IS DISCOVER'S, and this file is shaped by it (Discover
- * 6.8.2, libdiscover/backends/SystemdSysupdateBackend):
+ * 6.8.4, libdiscover/backends/SystemdSysupdateBackend):
  *
  *   Ping                       is the backend valid at all
  *   Manager.ListTargets        one target, host

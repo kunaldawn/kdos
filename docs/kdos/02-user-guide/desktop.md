@@ -375,7 +375,7 @@ from Kickoff, offers every other mode, and `kdos-shot` takes the same shots from
 
 | Key | Action |
 |---|---|
-| `Meta+Alt+S` | The Orca screen reader on or off, on the desktop and on the login screen (silent there; see [Known gaps](../06-reference/known-gaps.md#the-screen-reader-at-the-login-screen-has-no-sound)) |
+| `Meta+Alt+S` | The Orca screen reader on or off, on the desktop and on the login screen |
 | `Meta+=`, `Meta+-`, `Meta+0` | Zoom in, zoom out, back to actual size |
 
 The rest is in [Accessibility](accessibility.md).
@@ -478,9 +478,9 @@ applications unless a ported application is clearly better at the job: folders o
 PDF in Okular, text in Kate, pictures in Gwenview, music in Elisa, video in Haruna and web links
 in Firefox ESR; the installation medium carries all of them, and VLC, which Elisa plays through,
 takes video when Haruna is removed. E-books open in Calibre's viewer once it is
-installed. Office documents open in LibreOffice and mail links in Thunderbird once those are
-installed; nothing on the medium handles either, so until then opening one shows a note naming the
-group to install. The
+installed. Office documents open in LibreOffice once it is installed, and until then in Calligra,
+which the medium carries. Mail links open in Thunderbird once it is installed; nothing on the
+medium handles them, so until then opening one shows a note naming the group to install. The
 full table is in
 [Default applications](applications.md#default-applications). Right-click a file for **Open With**
 and *Other Application…*, where *Set as default app to open … files* makes the choice the default

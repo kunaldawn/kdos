@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksystemstats
-version     = 6.8.3
+version     = 6.8.4
 release     = 2
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 7126e4174d064e48652e95d2f534daffb03b439c78b16385ed350616efa812e0  ksystemstats-6.8.3.tar.xz
+sha256      = 393a014fc24f6d9093e4ff1170f9d4de3667fd1ee367f9ac17ff2d55b9fdb1f0  ksystemstats-6.8.4.tar.xz
 description = Plasma's sensor daemon — CPU, memory, disks, network, GPUs, power and hardware sensors over D-Bus
 homepage    = https://invent.kde.org/plasma/ksystemstats
 license     = GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL

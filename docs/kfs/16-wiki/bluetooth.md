@@ -21,8 +21,9 @@ The desktop's side is [bluedevil](#port-bluedevil): the Bluetooth applet in the 
 **Bluetooth** page of System Settings with its pairing wizard, file sending and receiving, and the
 pairing agent the session registers with the daemon. The audio side, the Bluetooth plugin and its codecs, is
 [pipewire](#port-pipewire)'s, with [wireplumber](#port-wireplumber) choosing the profile. Adapter
-firmware comes from the vendor's port of [linux-firmware](#port-linux-firmware): Intel's, Realtek's
-and MediaTek's are on the installation medium, and `sudo kdos firmware sync` installs any other the
+firmware comes from the vendor's port of [linux-firmware](#port-linux-firmware): Intel's, Realtek's,
+MediaTek's, Qualcomm's (`qca/`, in [firmware-atheros](#port-firmware-atheros)) and Broadcom's (in
+[firmware-brcm](#port-firmware-brcm)) are on the installation medium, and `sudo kdos firmware sync` installs any other the
 adapter asks for.
 
 The service script is part of the base filesystem, `fs/etc/init.d/60_bluetooth.sh`. The service is

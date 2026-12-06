@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = union
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = cebe4d33d23ee3125191ea11130db41f19d4fb9d82fea8c50518906a7ca5279a  union-6.8.3.tar.xz
+sha256      = 4a6df78894c1d6b6591316e291a69bf2451d6d3059e632a52e99921c1ba2f615  union-6.8.4.tar.xz
 description = Union — KDE's CSS-driven style engine for Qt Widgets, Qt Quick and Kirigami
 homepage    = https://invent.kde.org/plasma/union
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND BSD-2-Clause AND LGPL-2.0-or-later AND MIT

@@ -251,7 +251,7 @@ kdos-power suspend|poweroff|reboot
 kdos-power ping
 kdos-power firewall list|knocks|<service> on|off
 kdos-power accent <scheme>
-kdos-power splash phosphor|modern
+kdos-power splash phosphor|snow|modern
 ```
 
 `suspend`, `poweroff` and `reboot` never reach the daemon. The client replaces itself with
@@ -380,7 +380,10 @@ It writes only root-owned files and the login screen's own:
   account's `~/.config/kdeglobals`, `plasmarc` and `kcminputrc` and the picture
   `~/kdos-background.png`. One set per accent is built into `/usr/share/kdos/greeter/<accent>/`, a
   light accent's carrying its dark partner because the greeter never follows day and night, and
-  the daemon copies the accent's set into the `sddm` home. The copy runs in a child with the
+  the daemon copies the accent's set into the `sddm` home. While the snow splash is chosen (see
+  [splash](#splash)) the picture copied is the set's `winter.png`, the accent's winter picture
+  from kdos-addons dimmed like the rest, in place of `background.png`; a set without one keeps
+  `background.png`. The copy runs in a child with the
   `sddm` account's uid and gid and no other group, so a link the account left in place of a file
   is never followed as root. A set missing a file leaves the greeter as it was, and each file is
   replaced by a rename.
@@ -396,13 +399,23 @@ where everything else recolours correctly.
 
 ### splash
 
-`splash phosphor|modern` sets the boot splash's motion: a CRT power-on with Phosphor mode, a flat
-mark without it. The splash runs in the initramfs before any root filesystem is mounted, so the
-kernel command line is the one thing it can read; the verb runs `kdos-bootctl splash <motion>`,
-which writes `kdos.splash=<motion>` on every KDOS entry in `limine.conf`. Any other word is refused
-with `err not a splash motion (phosphor or modern)`. On a machine whose boot menu cannot be written
-the answer is `ok <motion> (boot menu unchanged)`, for the accent's reason. `kdos phosphor on` and
-`off` send it.
+`splash phosphor|snow|modern` sets the boot splash's motion: a CRT power-on with Phosphor mode, a
+flat mark without it, and the flat mark with snow falling behind it for the holiday look. The
+splash runs in the initramfs before any root filesystem is mounted, so the kernel command line is
+the one thing it can read; the verb runs `kdos-bootctl splash <motion>`, which writes
+`kdos.splash=<motion>` on every KDOS entry in `limine.conf` (nothing for `modern`). Any other word
+is refused with `err not a splash motion (phosphor, snow or modern)`. On a machine whose boot menu
+cannot be written the answer is `ok <motion> (boot menu unchanged)`, for the accent's reason.
+`kdos phosphor on` and `off` send it, and so do `kdos season on --splash` and its `off`.
+
+`snow` is the whole holiday look before a login, the boot and the login screen as one machine
+choice. The verb keeps `/etc/kdos/season` while the motion is `snow` and removes it for any other,
+and whenever that file is made or removed it copies the login screen again, the winter picture
+while the file is there (see [accent](#accent)); an accent switch while it is there keeps the
+winter picture. The answer then also names a login screen that could not be written, as `accent`'s
+does. A machine that never chose snow is never touched by this step. A slot of an earlier release,
+whose splash does not know the word, draws Modern for it, and the word is one Limine passes on
+untouched, so a boot menu of an older Limine reads it like any other.
 
 ### firewall
 
@@ -489,7 +502,7 @@ kdos-powerd --explain <user>
 kdos-powerd --firewall list|knocks
 kdos-powerd --firewall <service> <on|off>
 kdos-powerd --accent <scheme>
-kdos-powerd --splash phosphor|modern
+kdos-powerd --splash phosphor|snow|modern
 kdos-powerd --file-sharing
 ```
 
@@ -804,8 +817,9 @@ reports the mount route. `kdos app install` and `kdos app remove` build and dele
 and ask this daemon nothing. No program on the system sends `unmount` or `rollback`; those verbs
 are reached only by a client that speaks the socket directly.
 
-An id is at most 63 characters from `[A-Za-z0-9._-]` and does not begin with `.` or `-`; anything
-else is refused before it is looked up.
+An id is 1 to 63 characters from `[A-Za-z0-9._-]`, the first a letter or a digit; anything else
+is refused before it is looked up. This is libkbase's one name rule, `kb_name_ok`, which
+`kdos-appbox`, `kdos-boxsock` and `ksvc` apply to a box name and a service name too.
 
 Paths:
 
@@ -1085,7 +1099,7 @@ every method that way, over a private bus, against a polkit stand-in in
 
 The bus face of a KDOS system update. Discover's stock SystemdSysupdate backend is how Plasma shows
 an operating-system update, and this daemon serves `org.freedesktop.sysupdate1` the way Discover
-6.8.3 calls it, so Discover drives a KDOS update with no patch. It does no update work itself:
+6.8.4 calls it, so Discover drives a KDOS update with no patch. It does no update work itself:
 every check, download, install and boot decision is a run of `kdos update` or `kdos-bootctl`,
 executed with an argument vector, both found through the daemon's `PATH`, and the daemon waits for them without blocking the bus. It also
 serves `io.kdos.Slots1` for the System Versions page and the update notifier, and it is the root
@@ -1281,7 +1295,7 @@ failed update is read line by line in syslog under `kdos-sysupdated`.
 
 `46_sysupdated.sh` starts it under `ksvc` with `--restart-with dbus` and `--final-exit 3` and waits
 for `org.freedesktop.sysupdate1`. The interface is tested against Discover's own XML:
-`tests/org.freedesktop.sysupdate1.xml` beside the source is discover-6.8.3's, byte for byte, and
+`tests/org.freedesktop.sysupdate1.xml` beside the source is discover-6.8.4's, byte for byte, and
 `testing/selftest.sh` diffs the daemon's introspection against it and against the Slots1 contract.
 
 ## kdos-mdnsd
@@ -1356,11 +1370,16 @@ kdos-boxsock [-s confined|tagged] <box> [<launcher-id>]
 What it does:
 
 1. Checks the box name: 1 to 63 characters from `[A-Za-z0-9._-]`, the first a letter or a digit,
-   so an option is never taken for a name. The launcher id is the box itself, the box plus one more
+   libkbase's `kb_name_ok`, the rule `kdos-appbox` creates a box under, so an option is never
+   taken for a name. The launcher id is the box itself, the box plus one more
    component (one launcher of a box with several, `<box>.<stem>`), or the box less its last
    component (a throwaway box, `<launcher-id>.tw<n>`, whose windows are its application's); it
-   defaults to the box. `-s` is `confined` unless given. `-h` or `--help` alone prints the usage and
-   exits 0; bad usage exits 2.
+   defaults to the box. `-s` is `confined` unless given. `-h` or `--help` alone prints the usage on
+   standard output and exits 0. Bad usage (a word starting with `-` other than `-s`, a state that is
+   neither, too few or too many words) prints the usage on standard error and exits 2, the
+   convention of every KDOS program. A malformed name is a refusal like the others below:
+   `error bad box name: 1 to 63 characters from [A-Za-z0-9._-], the first a letter or a digit`, and
+   exit 1.
 2. Checks that the box's private runtime directory, `$XDG_RUNTIME_DIR/kdos/box/<box>`, exists and is
    this user's alone. `kdos-appbox` makes it; a box sees it as its whole `/run/user/<uid>`, so a
    socket bound anywhere else is one the box cannot reach.
@@ -1411,7 +1430,8 @@ It is a separate program for two reasons:
   Wayland. Speaking Wayland would add a client library and generated protocol code to a program
   whose short dependency list is a deliberate property.
 
-The port is `src/system/kdos-boxsock`, built in the `42_graphics` phase with `libwayland-client`.
+The port is `src/system/kdos-boxsock`, built in the `42_graphics` phase with `libwayland-client`
+and libkbase's sources compiled in.
 
 ## The other services ksvc runs
 

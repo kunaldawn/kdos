@@ -58,9 +58,9 @@ kdos-doc
 kdos-doc 02-user-guide/theming
 ```
 
-KDOS's own commands, the `kdos-*` programs, `kpkg` (the package manager), `ksvc` (the service
-supervisor) and `kinstall` (the installer), have manual pages made from the book's text;
-`man 7 kdos` points into the book, and `kdos help` lists the `kdos` commands.
+KDOS's own commands, `kdos` itself, the `kdos-*` programs, `kpkg` (the package manager), `ksvc`
+(the service supervisor) and `kinstall` (the installer), have manual pages made from the book's
+text; `man 7 kdos` points into the book, and `kdos help` lists the `kdos` commands.
 `sudo kdos update install kdos-kfs` puts *KDOS from Scratch* on the machine too.
 [The kdos command](book:04-programs/kdos-command.md#manual-pages-and-the-book)
 says where each copy lives.

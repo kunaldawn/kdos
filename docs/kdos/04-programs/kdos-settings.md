@@ -18,7 +18,7 @@ of this chapter (see [Help](#help)).
 |---|---|---|---|
 | [Boxes](#boxes) | Security & Privacy → Application Permissions | `kcm-kdos-boxes` | `kdos-box` and `kdos-appbox`, as the user |
 | [Firewall](#firewall) | Networking | `kcm-kdos-firewall` | `io.kdos.Power1` on the system bus, served by `kdos-powerd` |
-| [Health](#health) | System, and Info Center | `kcm-kdos-health` | nothing; it runs `kdos doctor --json` |
+| [Health](#health) | System, and Info Center | `kcm-kdos-health` | nothing; it runs `kdos doctor --json`, and `kdos report` when asked |
 | [KDOS Look](#kdos-look) | Appearance & Style → Colors & Themes | `kcm-kdos-look` | `kdos theme` and `kdos phosphor`, as the user |
 | [System Versions](#system-versions) | System | `kcm-kdos-system` | `io.kdos.Slots1` on the system bus, served by `kdos-sysupdated` |
 | [Backups](#backups) | System | `kup`, with a KDOS backend | Kup's daemon, as the user |
@@ -275,7 +275,10 @@ one of:
 - **needs attention**, in the negative colour and named "Needs attention" to a screen reader.
 
 Check Again (F5) runs doctor again, Copy to Clipboard copies the report as `kdos doctor` prints it
-in a terminal, and a filter narrows the rows. The page changes nothing, so it has no Apply.
+in a terminal, and a filter narrows the rows. Save Bug Report runs
+[`kdos report`](kdos-command.md#kdos-report), which writes one redacted file into your home to attach
+to an issue; a message names the file, with Show in Folder, or says why it could not be written.
+The page changes nothing on the machine, so it has no Apply.
 
 Doctor exits 1 when a check warned, and the page shows that as a report like any other. It shows an
 error only for another exit status, output that is not a report, or a `kdos` command that cannot
@@ -535,8 +538,8 @@ button, Install KDOS, starts `kdos-installer-gui`.
 
 They are what [`kdos update install`](kdos-command.md#install-routes-and-groups) does from a
 terminal when no flag names a route, and what a build gets for each dependency the machine lacks.
-Discover offers both routes for every program the binary host holds, through its two origins,
-"KDOS system" and "KDOS, built on this computer", and opens the one the first choice names
+Discover offers both routes for every program the binary host holds, labelled "Prebuilt" and
+"Built from source", and opens the one the first choice names
 ([Discover](discover.md#host-software)). A program keeps the route it came by at every update.
 Apply sends both with `SetInstallRoute`, and Defaults sets both to prebuilt.
 

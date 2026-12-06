@@ -433,6 +433,7 @@ own C, a client of `org.freedesktop.Notifications` linked to basu, started by
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
 | "Software chosen during install is not installed yet", with the command that installs it (described after this table) | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, which the installer writes, and `/ports/groups` for the titles | yes |
 | "This computer's hardware needs firmware-nvidia", with the device in the body and Install | `kdos firmware sync --dry-run --json` | yes |
+| "Put the holiday look away?", with Put Away, which runs `kdos season off`; asked once a year, on 7 January or a later day before December, and only while the look is on | `kdos season status --json` | yes |
 
 **The software-still-to-install notice.** The installer records two kinds of choice it did not
 install: boxed applications, which Discover lists under "Selected during install" and installs from
@@ -621,6 +622,7 @@ which puts the KDOS mark and the "Plasma by KDE" credit on its first page.
 | Page | Offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion, sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
+| Holiday Look | Only in December, by the machine's date: one switch for the holiday look, [`kdos season`](kdos-command.md#kdos-season), with falling snow and the snow at the boot and the login screen as options. It only offers; nothing turns the look on by date |
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
 | Desk | The three [desks](#the-desks), with undo and the backup's path |
 | Your System | The two system slots and the version each holds; on a one-slot install, that `sudo kdos update fetch` downloads an update and `sudo kdos update apply` writes it over the running system, used from the next restart, and there is no previous version; on the live medium, that it has no slots |
@@ -628,7 +630,7 @@ which puts the KDOS mark and the "Plasma by KDE" credit on its first page.
 | Software and Boxes | Discover, boxes and packs |
 | Offline Library | What the library holds, and searching it with the `lib` palette verb; that the KDOS book is on this machine, and whether *KDOS from Scratch* is, naming `sudo kdos update install kdos-kfs` when it is not; the search point names KRunner's chord by the Keys page's rule (Meta+Space while it is bound, else the first bound chord with a modifier); launchers for the library applications installed (Kiwix, Help Center, Organic Maps, Zeal, Marble), under an "On this machine" heading shown only when one of them is |
 | Keys | The KDOS chords and the key card: for each action the chord KDOS teaches while it is bound, otherwise the first bound chord with a modifier |
-| Privacy and Network | The privacy lamps, the firewall and what reaches the network |
+| Privacy and Network | The privacy lamps, the firewall and what reaches the network, with a switch for NetworkManager's captive-portal check, off until turned on |
 | Help | This book and *KDOS from Scratch* in the browser; the *KDOS from Scratch* button is greyed, with `sudo kdos update install kdos-kfs` beside it, while `kdos-kfs` is not installed, which the page looks at when it loads |
 | Getting Started | The [checklist](#getting-started) |
 | Make It Yours | The groups of programs of `/ports/groups`, from `kdos update groups --json`: each one installed or not, and what installing it downloads; ticked ones are installed prebuilt, one at a time, with a line saying which and how far; then Discover for everything else. The last KDOS page; Plasma's own Enjoy It! page follows it and ends the tour. See [Make It Yours](#make-it-yours) |
@@ -703,18 +705,23 @@ when the release's signed binhost index (the list of packages the release's bina
 not in `/var/lib/kdos/binhost`, or when some package of the group is not prebuilt; a prebuilt
 install would refuse both. What the page shows then depends on why:
 
-- **No group has a size, and a refresh can fetch the index.** The page says the package list is not
-  on the computer yet, and asks for a network connection and **Refresh** on Discover's Updates page,
-  with **Open Discover** and **Look Again** buttons. Refresh makes kdos-sysupdated fetch the
-  release's binhost index through Discover's `CheckNew`, on a machine with one system slot as on
-  one with two (see [kdos-sysupdated](daemons.md#kdos-sysupdated)). The page cannot fetch the index
-  itself, because that needs root.
+- **No group has a size, and a refresh can fetch the index.** The page fetches it once as it
+  opens, saying "Fetching the list of ready-made packages…" meanwhile: it calls kdos-sysupdated's
+  `CheckNew` on the system bus (`dbus-send --system` to `org.freedesktop.sysupdate1`,
+  `/org/freedesktop/sysupdate1/target/host`, with a five-minute reply timeout), the call Discover's
+  Refresh makes, which polkit allows the active session without a password and which fetches the
+  release's binhost index, on a machine with one system slot as on one with two (see
+  [kdos-sysupdated](daemons.md#kdos-sysupdated)), before it answers. The groups are read again when
+  it answers. When there is still no index, the page says the list could not be fetched and asks
+  for a network connection, with **Connect to a Network…** (System Settings' network page) and
+  **Look Again**, which calls `CheckNew` again. The daemon fetches at most once an hour, except
+  after a fetch that found no network, so a Look Again after connecting fetches.
 - **Nothing names a binary host for this tree** (every row's `binhost` is false). There is no
   `binhost =` in `update.conf`, no `$KDOS_UPDATE_BINHOST` and no release-named `TREE`, and no
   refresh can supply one: the last binhost step found none named, the last fetch refused the
   published tree as older than this machine's, or the machine has no second slot, whose refresh
   fetches the index alone and never a tree that names its release. The page says instead that this
-  release names no binary host, that no group can be installed ready-made, and that Discover can
+  release names no package server, that no group can be installed ready-made, and that Discover can
   build programs on this computer, with **Open Discover**. Its header then drops "downloaded ready
   to run" and says only that Discover has every program and can build them here.
 - **The index is in place but a group has no size.** One of its packages is not prebuilt, and the

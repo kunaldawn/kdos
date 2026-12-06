@@ -23,6 +23,8 @@
  *                                 icon of each, and the withdrawal; `ok`
  *                                 or `FAIL` lines, exit 1 on a failure
  *   decidetest firmware FILE      `kdos firmware sync --dry-run --json`
+ *   decidetest season FILE YYYY-MM-DD
+ *                                 `kdos season status --json` on that date
  *   decidetest action KIND ACTION the vector an action runs
  *
  * $KDOS_NOTICE_ADMIN_GROUP stands for `wheel`; pending-cases sets it for
@@ -559,7 +561,7 @@ int main(int argc, char **argv)
 
 	kb_set_progname("decidetest");
 	if (argc < 3) {
-		fprintf(stderr, "usage: decidetest restarts|cve|boot|oom|pending|pending-cases|firmware|action ...\n");
+		fprintf(stderr, "usage: decidetest restarts|cve|boot|oom|pending|pending-cases|firmware|season|action ...\n");
 		return 2;
 	}
 	kn_state_load(&st);
@@ -631,6 +633,19 @@ int main(int argc, char **argv)
 		kn_parse_firmware(j, &f);
 		printf("firmware ok=%d ports=%d\n", f.ok, f.n);
 		apply(kn_decide_firmware(&f, &st, &p), KN_FIRMWARE, &p);
+		free(j);
+	} else if (!strcmp(argv[1], "season") && argc > 3) {
+		KnSeason se;
+		int y = 0, m = 0, d = 0;
+		char *j = slurp(argv[2]);
+
+		if (sscanf(argv[3], "%d-%d-%d", &y, &m, &d) != 3) {
+			fprintf(stderr, "decidetest: season wants YYYY-MM-DD\n");
+			return 2;
+		}
+		kn_parse_season(j ? j : "", &se);
+		printf("season ok=%d on=%d\n", se.ok, se.on);
+		apply(kn_decide_season(&se, y, m, d, &st, &p), KN_SEASON, &p);
 		free(j);
 	} else if (!strcmp(argv[1], "action") && argc > 3) {
 		KbArgv a;

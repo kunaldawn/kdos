@@ -181,6 +181,7 @@ lists everything preflight checks.
 | A submodule directory present but empty | [An empty submodule in a release archive](#an-empty-submodule-in-a-release-archive) |
 | A downloaded archive that does not exist, or unpacks oddly | [Source URLs and archive layouts](#source-urls-and-archive-layouts) |
 | Preflight: `release set` fails, `<family> is more than one release` | [A KDE family at two releases](#a-kde-family-at-two-releases) |
+| Preflight: `Qt set` fails, `the Qt set is more than one release`, `Qt WebEngine and Qt WebView are two releases` or `not at the Qt set minor version` | [The Qt 6 set at two releases](#the-qt-6-set-at-two-releases) |
 | `Could not find a configuration file for package "KF6<Name>" that is compatible with requested version` | [A Frameworks version the configure refuses](#a-frameworks-version-the-configure-refuses) |
 | `module "org.kde.<name>" is not installed` at run time, or a QML module under `RUNTIME packages have not been found` | [A QML module missing at run time](#a-qml-module-missing-at-run-time) |
 | `fatal error: qwayland-<name>.h: No such file or directory`, or another generated protocol header, in a parallel build | [A generated Wayland header missing in a parallel build](#a-generated-wayland-header-missing-in-a-parallel-build) |
@@ -1335,6 +1336,21 @@ tests `TARGET Qt6::<Module>Private`.
 Qt keeps each private module in its own package, `Qt6<Module>Private`, and finding the public one
 does not load it. `-DQT_FIND_PRIVATE_MODULES=ON` makes every Qt module found load its private
 counterpart too (`labplot`).
+
+### The Qt 6 set at two releases
+
+```text
+  Qt set                                                     FAIL
+      the Qt set is more than one release: 1 at 6.12.0 (qt6-qtsvg); 28 at 6.12.1
+```
+
+Every `qt6-*` module but `qt6-qtwebengine` and `qt6-qtwebview` builds against `qt6-qtbase`'s
+private headers, which change from one Qt release to the next, so preflight refuses a tree whose
+modules are at two versions and names the ones apart from the rest. Qt WebEngine and Qt WebView are
+held to one version of their own (`Qt WebEngine and Qt WebView are two releases`), and
+`python3-pyside6` to the set's first two version components (`not at the Qt set minor version`).
+Bump the set in one change; [How Qt 6 is built](writing-ports.md#how-qt-6-is-built) says what moves
+with it.
 
 ### Eigen without its legacy variables
 

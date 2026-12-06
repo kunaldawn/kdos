@@ -558,10 +558,12 @@ session's settings portal:
 The GTK row holds because the theme is named outright: every launch exports `GTK_THEME` as the
 theme `~/.config/gtk-3.0/settings.ini` names, with `:dark` when that file prefers the dark variant,
 and the variable wins over the theme name the settings portal hands a boxed GTK program and over the
-box's GSettings, a key file that holds none. The theme is in the box because the `rt-gtk`
-runtime every GTK application of the catalogue sits on carries Debian's Breeze GTK theme (light and
-dark, for GTK 2, 3 and 4), and the session's colours come from the `colors.css` the bridge writes
-beside it. A running boxed GTK program keeps the theme and the colours it started with: an accent
+box's GSettings, a key file that holds none. The theme is in the box because the catalogue's `base`
+image, under every runtime and every Debian-lane application, carries Debian's Breeze GTK theme
+(light and dark, for GTK 2, 3 and 4), and the session's colours come from the `colors.css` the
+bridge writes beside it. The Qt row without KDE's integration reads the same theme: the GTK platform
+theme takes its palette from it. The three Qt 5 applications on the KDE runtime (Okteta, KStars and
+Heaptrack) take that row too, since Debian's KDE platform integration is for Qt 6 alone. A running boxed GTK program keeps the theme and the colours it started with: an accent
 switch, or a switch between dark and light, reaches it at its next start (see
 [known gaps](../06-reference/known-gaps.md#a-running-boxed-gtk-program-takes-a-new-accent-only-at-its-next-start)).
 A GTK 3 program that builds GTK's own file dialog shows GTK's dialog in a box too (see
@@ -585,6 +587,7 @@ comes from libkcolor's table and nothing else:
 | `qt5ct-colors` | `KDOS-<Title>.conf`, the Qt 5 palette per accent | `kdos-plasma-look`, into `/usr/share/qt5ct/colors` |
 | `wallpaper` | `KDOS-<Title>/`, a Plasma wallpaper package per accent, from the master artwork | `kdos-wallpapers`, into `/usr/share/wallpapers` |
 | `greeter-globals` | The colour groups merged into a `kdeglobals`, and per accent the files the login screen reads | `kdos-plasma-look`, into `/usr/share/kdos/xdg` and `/usr/share/kdos/greeter/<accent>` |
+| `greeter-picture` | Any picture dimmed for an accent's login screen as its own is | `kdos-addons`, the winter picture into `/usr/share/kdos/greeter/<accent>/winter.png` |
 | `contrast` | A table of every role against its floor; exit 1 when one is below | Run by `kdos-plasma-look` as a gate on every scheme it installs, and by `kdos theme --audit` |
 | `accents` | The accent names, for a build that makes one file per accent | |
 

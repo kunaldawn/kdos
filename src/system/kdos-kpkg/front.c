@@ -42,6 +42,14 @@
  * facet
  * left out, and refuses naming `sudo kdos update install --dev <pkg>...`: a
  * configure that cannot find a header fails far from the reason.
+ *
+ * THE COMMAND-LINE CONVENTION every KDOS program keeps (testing/clicheck.py
+ * holds it): `help`, `--help` and `-h` print the usage on stdout and exit 0;
+ * a usage error (no command, an unknown command or option, a missing
+ * operand) prints on stderr and exits 2; every error goes to stderr. FOUR
+ * VERBS KEEP EXIT 1 for a missing operand: install, remove, fetch and
+ * binhost are what an installed release's `kdos update` runs, and their
+ * statuses are part of the contract that machine updates through.
  * ---------------------------------
  */
 
@@ -56,9 +64,9 @@
 
 #define VERSION "1.0-kdos"
 
-static void usage(void)
+static void usage(FILE *o)
 {
-	printf("kpkg version %s - Minimal package manager for KDOS\n"
+	fprintf(o, "kpkg version %s - Minimal package manager for KDOS\n"
 	       "\n"
 	       "Usage: kpkg [--root <path>] <command> [options]\n"
 	       "\n"
@@ -86,7 +94,8 @@ static void usage(void)
 	       "                     edited /etc (not a failure) and\n"
 	       "                     (--all) unowned files; --brief prints\n"
 	       "                     only faults and counts, --log <file>\n"
-	       "                     keeps every line\n"
+	       "                     keeps every line, --jobs <n> hashes\n"
+	       "                     with n processes\n"
 	       "  facets --strip [<pkg>...]  Remove the development and\n"
 	       "                     documentation files of installed packages\n"
 	       "                     (all when none is named), as FACETS=run\n"
@@ -294,8 +303,8 @@ static void store_after(const KpConf *c, const char *pkg, const char *key,
 static int cmd_store(int argc, char **argv)
 {
 	if (argc != 3 || strcmp(argv[0], "gc")) {
-		printf("Usage: kpkg store gc <dir> <max-size>\n");
-		return 1;
+		fprintf(stderr, "Usage: kpkg store gc <dir> <max-size>\n");
+		return 2;
 	}
 	char *end = NULL;
 	unsigned long long cap = strtoull(argv[2], &end, 10);
@@ -577,7 +586,7 @@ static int cmd_install(KpConf *c, int argc, char **argv)
 	}
 
 	if (!nwant) {
-		printf("Usage: kpkg install <package>...\n");
+		fprintf(stderr, "Usage: kpkg install <package>...\n");
 		return 1;
 	}
 	if (build_only_mode && commit_mode) {
@@ -1300,8 +1309,8 @@ int front_main(int argc, char **argv)
 	kp_conf_load(&c);
 
 	if (argc < 2) {
-		usage();
-		return 1;
+		usage(stderr);
+		return 2;
 	}
 
 	/* The options before the command word are the ones the usage lists
@@ -1334,7 +1343,7 @@ int front_main(int argc, char **argv)
 				fprintf(stderr, "kpkg: option '--root' needs a "
 						"path — try: kpkg help\n");
 				free(gopt);
-				return 1;
+				return 2;
 			}
 			groot = argv[at + 1];
 			kb_strlcpy(c.root, groot, sizeof(c.root));
@@ -1350,12 +1359,12 @@ int front_main(int argc, char **argv)
 		}
 		fprintf(stderr, "kpkg: unknown option '%s' — try: kpkg help\n", o);
 		free(gopt);
-		return 1;
+		return 2;
 	}
 	if (at >= argc) {
 		free(gopt);
-		usage();
-		return 1;
+		usage(stderr);
+		return 2;
 	}
 
 	const char *cmd = argv[at];
@@ -1386,7 +1395,7 @@ int front_main(int argc, char **argv)
 		fprintf(stderr, "kpkg: option '%s' is for install only — try: "
 				"kpkg help\n", gopt[0]);
 		free(gopt);
-		return 1;
+		return 2;
 	}
 	free(gopt);
 
@@ -1401,7 +1410,7 @@ int front_main(int argc, char **argv)
 			if (!strcmp(cmd, rootless[i])) {
 				fprintf(stderr, "kpkg: option '--root' is not for "
 						"'%s' — try: kpkg help\n", cmd);
-				return 1;
+				return 2;
 			}
 		}
 	}
@@ -1440,16 +1449,16 @@ int front_main(int argc, char **argv)
 
 	if (!strcmp(cmd, "meta")) {
 		if (!rest) {
-			printf("Usage: kpkg meta <package|portdir>\n");
-			return 1;
+			fprintf(stderr, "Usage: kpkg meta <package|portdir>\n");
+			return 2;
 		}
 		return cmd_meta(&c, restv[0]);
 	}
 
 	if (!strcmp(cmd, "recipe-hash")) {
 		if (!rest) {
-			printf("Usage: kpkg recipe-hash <package|portdir>...\n");
-			return 1;
+			fprintf(stderr, "Usage: kpkg recipe-hash <package|portdir>...\n");
+			return 2;
 		}
 		return cmd_recipe_hash(&c, rest, restv);
 	}
@@ -1485,8 +1494,8 @@ int front_main(int argc, char **argv)
 				who = restv[i];
 		}
 		if (!who) {
-			printf("Usage: kpkg verify [--repro] <package>\n");
-			return 1;
+			fprintf(stderr, "Usage: kpkg verify [--repro] <package>\n");
+			return 2;
 		}
 		return cmd_verify(&c, who, repro);
 	}
@@ -1503,20 +1512,20 @@ int front_main(int argc, char **argv)
 				who = restv[i];
 		}
 		if (!who) {
-			printf("Usage: kpkg info [--json] <package>\n");
-			return 1;
+			fprintf(stderr, "Usage: kpkg info [--json] <package>\n");
+			return 2;
 		}
 		return cmd_info(&c, who, json);
 	}
 
 	if (!strcmp(cmd, "help") || !strcmp(cmd, "--help") ||
 	    !strcmp(cmd, "-h")) {
-		usage();
+		usage(stdout);
 		return 0;
 	}
 
 	/* One line on stderr, not the usage: sixty lines of it bury the one
 	 * that says the word was not a command. */
 	fprintf(stderr, "kpkg: unknown command '%s' — try: kpkg help\n", cmd);
-	return 1;
+	return 2;
 }

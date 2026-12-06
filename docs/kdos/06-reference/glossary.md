@@ -289,13 +289,16 @@ A word with two unrelated meanings, which the book keeps apart.
   GitHub, Codeberg, sr.ht or a GitLab instance, together with the version. Most recipes that set
   the key are pairs built from one upstream release, such as `glib` and
   `glib-introspection` (`group = glib`) or `gcc-arm-none-eabi` and `libstdcxx-arm-none-eabi`
-  (`group = gcc-arm-none-eabi`). The larger groups are the ten firmware ports cut from one
+  (`group = gcc-arm-none-eabi`). The larger groups are the thirteen firmware ports cut from one
   `linux-firmware` release, the Qt modules (`group = qt6`, `group = qt5`), which `download.qt.io`
   releases together, and Plasma's modules (`group = plasma`);
   [The ports catalogue](ports-catalogue.md#how-the-catalogue-is-organised) lists them all. The
   members of one group are filed on one *shelf*, except Plasma's, which are filed by what each
   module does. See [Packaging](../03-architecture/packaging.md#the-group-key).
-- A *catalogue* row of type `group` is a set of applications installed together.
+- A **group of software**, picked for one job and installed in one step: native ports named in
+  `ports/groups`, boxed applications named on the *catalogue*'s `group` rows, or both, since a
+  group id the two share is one group with one title. See
+  [Groups](../02-user-guide/applications.md#groups).
 
 A *shelf* is a third thing, distinct from both: the subject directory a port is filed under, by
 which the *package lists* are also grouped.
@@ -569,7 +572,7 @@ first-run checklist. See [The Plasma shell](../04-programs/plasma-shell.md#the-s
 
 One piece of host software as this repository describes it: a directory holding a *kpkgbuild* and a
 `build.sh` (the build, run by bash with the unpacked source as its working directory). There are
-five port repositories in one format, holding 2,446 recipes: the upstream ports in
+five port repositories in one format, holding 2,456 recipes: the upstream ports in
 `ports/core/`, each on a *shelf*, and KDOS's own in four *areas*: `src/system/`, `src/art/`,
 `src/desktop/` and `src/daemons/` ([The ports catalogue](ports-catalogue.md#ports-per-shelf) counts
 them). (`src/system/kdos-kpkg` has no recipe; `10_bootstrap` compiles it by script.) A port is known by its bare name, which is unique

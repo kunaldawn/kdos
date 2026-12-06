@@ -19,17 +19,15 @@
  * whole screen) and the three motion effects that replace KWin's `login` and
  * `sessionquit`; the phosphor accent in place of bone or paper, which are the
  * two that do not read as a CRT (B19); with the Terminus option, the fixed
- * face and a Terminus Konsole profile; and the boot splash's motion. Off by
- * default on every new user (D2), and no chord.
+ * face and a Terminus Konsole profile; and the boot splash's motion, which
+ * `off` gives back as the holiday look's snow when `kdos season` holds it
+ * and as Modern otherwise. Off by default on every new user (D2), and no
+ * chord.
  *
  * OFF PUTS BACK WHAT ON FOUND, KEY FOR KEY. Before it changes anything, `on`
- * writes $XDG_CONFIG_HOME/kdos/phosphor: the raw value of every key it is
- * about to change AS THE PERSON'S OWN FILE HAD IT — never the cascaded value
- * — under [Saved], or the key's name under [Unset] when the file had none.
- * `off` writes each back through kwriteconfig6, so a file KConfig last wrote
- * comes back byte for byte. A toggle that restored the cascaded value instead
- * would leave a copy of /etc/xdg's choice in the person's file, where it would
- * outrank every later change to the machine's default.
+ * records in $XDG_CONFIG_HOME/kdos/phosphor the raw value of every key it is
+ * about to change AS THE PERSON'S OWN FILE HAD IT, and `off` writes each back
+ * (keyrec.c), so a file KConfig last wrote comes back byte for byte.
  *
  * SOFTWARE RENDERING IS REFUSED BEFORE ANYTHING IS WRITTEN. The effect's
  * supported() is false on llvmpipe, where a full-screen pass per frame would
@@ -79,273 +77,35 @@ static const struct {
 	{ "retro", 55, 60, 30 },
 };
 
-/* ── the state file ────────────────────────────────────────────────────── */
+/* ── the state file (keyrec.c) ─────────────────────────────────────────── */
 
-typedef struct {
-	char *sec, *key, *val;
-} Row;
+static const char *const ORDER[] = { "Settings", "State", "Saved",
+				     "Unset", NULL };
 
-typedef struct {
-	Row *r;
-	int n, cap;
-} State;
-
-static char *state_path(void)
+static void st_load(KdtRec *s)
 {
-	return kdt_cfg_home("kdos/phosphor");
+	kdt_rec_load(s, "kdos/phosphor", ORDER);
 }
 
-static void st_free(State *s)
+static int st_on(KdtRec *s)
 {
-	for (int i = 0; i < s->n; i++) {
-		free(s->r[i].sec);
-		free(s->r[i].key);
-		free(s->r[i].val);
-	}
-	free(s->r);
-	memset(s, 0, sizeof(*s));
+	return kdt_kcfg_bool(kdt_rec_get(s, "State", "On"), 0);
 }
 
-static Row *st_find(State *s, const char *sec, const char *key)
+static int st_terminus(KdtRec *s)
 {
-	for (int i = 0; i < s->n; i++)
-		if (!strcmp(s->r[i].sec, sec) && !strcmp(s->r[i].key, key))
-			return &s->r[i];
-	return NULL;
-}
-
-static const char *st_get(State *s, const char *sec, const char *key)
-{
-	Row *r = st_find(s, sec, key);
-
-	return r ? r->val : NULL;
-}
-
-static void st_set(State *s, const char *sec, const char *key,
-		   const char *val)
-{
-	Row *r = st_find(s, sec, key);
-
-	if (r) {
-		free(r->val);
-		r->val = kb_strdup(val);
-		return;
-	}
-	if (s->n == s->cap) {
-		s->cap = s->cap ? s->cap * 2 : 16;
-		s->r = kb_realloc(s->r, (size_t)s->cap * sizeof(*s->r));
-	}
-	s->r[s->n].sec = kb_strdup(sec);
-	s->r[s->n].key = kb_strdup(key);
-	s->r[s->n].val = kb_strdup(val);
-	s->n++;
-}
-
-static void st_del(State *s, const char *sec, const char *key)
-{
-	for (int i = 0; i < s->n; i++) {
-		if (strcmp(s->r[i].sec, sec) ||
-		    (key && strcmp(s->r[i].key, key)))
-			continue;
-		free(s->r[i].sec);
-		free(s->r[i].key);
-		free(s->r[i].val);
-		s->r[i] = s->r[--s->n];
-		i--;
-	}
-}
-
-/* The file is ours and written whole; a value is stored exactly as the line
- * held it, so a saved raw KConfig value round-trips untouched. Keys hold a
- * `/` and a group may hold `][`, so a key runs to the first `=`. */
-static void st_load(State *s)
-{
-	char *p = state_path(), *data = kb_read_all(p, NULL);
-	char sec[128] = "";
-
-	free(p);
-	for (char *line = data, *next; line && *line; line = next) {
-		char *nl = strchr(line, '\n'), *eq;
-
-		next = nl ? nl + 1 : NULL;
-		if (nl)
-			*nl = '\0';
-		if (line[0] == '[') {
-			char *end = strrchr(line, ']');
-
-			if (end && end > line + 1) {
-				*end = '\0';
-				kb_strlcpy(sec, line + 1, sizeof(sec));
-			}
-			continue;
-		}
-		if (!*sec || line[0] == '#' || !(eq = strchr(line, '=')))
-			continue;
-		*eq = '\0';
-		st_set(s, sec, line, eq + 1);
-	}
-	free(data);
-}
-
-static int st_save(State *s)
-{
-	static const char *const ORDER[] = { "Settings", "State", "Saved",
-					     "Unset" };
-	char *p = state_path();
-	KbBuf b = { 0 };
-	int rc;
-
-	for (size_t o = 0; o < sizeof(ORDER) / sizeof(ORDER[0]); o++) {
-		int head = 0;
-
-		for (int i = 0; i < s->n; i++) {
-			if (strcmp(s->r[i].sec, ORDER[o]))
-				continue;
-			if (!head) {
-				kb_buf_printf(&b, "%s[%s]\n", b.n ? "\n" : "",
-					      ORDER[o]);
-				head = 1;
-			}
-			kb_buf_printf(&b, "%s=%s\n", s->r[i].key, s->r[i].val);
-		}
-	}
-	kdt_mkparent(p);
-	rc = kb_write_file_atomic(p, b.n ? b.p : "");
-	kb_buf_free(&b);
-	free(p);
-	return rc;
-}
-
-static int st_on(State *s)
-{
-	return kdt_kcfg_bool(st_get(s, "State", "On"), 0);
-}
-
-static int st_terminus(State *s)
-{
-	return kdt_kcfg_bool(st_get(s, "Settings", "Terminus"), 0);
+	return kdt_kcfg_bool(kdt_rec_get(s, "Settings", "Terminus"), 0);
 }
 
 int kdt_phosphor_terminus_active(void)
 {
-	State s = { 0 };
+	KdtRec s = { 0 };
 	int on;
 
 	st_load(&s);
 	on = st_on(&s) && st_terminus(&s);
-	st_free(&s);
+	kdt_rec_free(&s);
 	return on;
-}
-
-/* ── saving and putting back one key ───────────────────────────────────── */
-
-static void spec(char *out, size_t n, const char *file, const char *group,
-		 const char *key)
-{
-	snprintf(out, n, "%s/%s/%s", file, group, key);
-}
-
-/* Record what the person's own file holds for this key, once: a key already
- * recorded keeps the value from before the FIRST change, which is the one
- * `off` must put back. */
-static void save_key(State *s, const char *file, const char *group,
-		     const char *key)
-{
-	char id[256], *path, *raw;
-
-	spec(id, sizeof(id), file, group, key);
-	if (st_find(s, "Saved", id) || st_find(s, "Unset", id))
-		return;
-	path = kdt_cfg_home(file);
-	raw = kdt_kcfg_get_raw(path, group, key);
-	if (raw)
-		st_set(s, "Saved", id, raw);
-	else
-		st_set(s, "Unset", id, "true");
-	free(raw);
-	free(path);
-}
-
-/* Put one recorded key back and forget it. `id` is file/group/key: the file
- * runs to the first `/` and the key from the last, and the group is what is
- * between, so a nested group's `][` survives. */
-static int restore_key(State *s, const char *id)
-{
-	const char *a = strchr(id, '/'), *z = strrchr(id, '/');
-	char file[64], group[160], key[96];
-	const char *raw = st_get(s, "Saved", id);
-	int rc;
-
-	if (!a || a == z || (size_t)(a - id) >= sizeof(file) ||
-	    (size_t)(z - a - 1) >= sizeof(group) ||
-	    strlen(z + 1) >= sizeof(key))
-		return -1;
-	memcpy(file, id, (size_t)(a - id));
-	file[a - id] = '\0';
-	memcpy(group, a + 1, (size_t)(z - a - 1));
-	group[z - a - 1] = '\0';
-	kb_strlcpy(key, z + 1, sizeof(key));
-
-	if (raw) {
-		char *v = kdt_kcfg_unescape(raw);
-
-		rc = kdt_kcfg_set(file, group, key, v,
-				  !strcmp(file, "kdeglobals"));
-		free(v);
-	} else {
-		rc = kdt_kcfg_set(file, group, key, NULL,
-				  !strcmp(file, "kdeglobals"));
-	}
-	return rc;
-}
-
-/* Every recorded key whose id starts with `prefix` (all of them for ""),
- * written back; forgotten too when `forget`, and kept otherwise so a later
- * `off` can still put back the value from before the first change. */
-static int restore_some(State *s, const char *prefix, int forget)
-{
-	int rc = 0;
-	char **ids = NULL;
-	int n = 0;
-
-	for (int i = 0; i < s->n; i++)
-		if ((!strcmp(s->r[i].sec, "Saved") ||
-		     !strcmp(s->r[i].sec, "Unset")) &&
-		    !strncmp(s->r[i].key, prefix, strlen(prefix))) {
-			ids = kb_realloc(ids, (size_t)(n + 1) * sizeof(*ids));
-			ids[n++] = kb_strdup(s->r[i].key);
-		}
-	for (int i = 0; i < n; i++) {
-		if (restore_key(s, ids[i]) != 0)
-			rc = -1;
-		if (forget) {
-			st_del(s, "Saved", ids[i]);
-			st_del(s, "Unset", ids[i]);
-		}
-		free(ids[i]);
-	}
-	free(ids);
-	return rc;
-}
-
-static int restore_all(State *s, const char *prefix)
-{
-	return restore_some(s, prefix, 1);
-}
-
-/* Records forgotten without being written back. */
-static void forget_all(State *s, const char *prefix)
-{
-	for (int i = 0; i < s->n; i++)
-		if ((!strcmp(s->r[i].sec, "Saved") ||
-		     !strcmp(s->r[i].sec, "Unset")) &&
-		    !strncmp(s->r[i].key, prefix, strlen(prefix))) {
-			free(s->r[i].sec);
-			free(s->r[i].key);
-			free(s->r[i].val);
-			s->r[i] = s->r[--s->n];
-			i--;
-		}
 }
 
 /* ── KWin ──────────────────────────────────────────────────────────────── */
@@ -512,7 +272,7 @@ static const char *terminus_pair_key(const char *accent)
 
 /* Step (g): the face, the profile, and the open tabs. Every key it may move
  * is recorded before the first write. */
-static int terminus_apply(KdtBus *b, State *s)
+static int terminus_apply(KdtBus *b, KdtRec *s)
 {
 	const KcolScheme *sc = kcol_find(kdt_current_accent());
 	char *cur;
@@ -524,11 +284,11 @@ static int terminus_apply(KdtBus *b, State *s)
 	 * is on, `kdos theme` moves the light or the dark half to the Terminus
 	 * profile as the accent changes side, and `off` can only put back what
 	 * was recorded. */
-	save_key(s, "konsolerc", "Desktop Entry", "DefaultProfile");
-	save_key(s, "konsolerc", "LightDarkTheme", "DarkThemeProfile");
-	save_key(s, "konsolerc", "LightDarkTheme", "LightThemeProfile");
-	save_key(s, "kdeglobals", "General", "fixed");
-	if (st_save(s) != 0)
+	kdt_rec_save_key(s, "konsolerc", "Desktop Entry", "DefaultProfile");
+	kdt_rec_save_key(s, "konsolerc", "LightDarkTheme", "DarkThemeProfile");
+	kdt_rec_save_key(s, "konsolerc", "LightDarkTheme", "LightThemeProfile");
+	kdt_rec_save_key(s, "kdeglobals", "General", "fixed");
+	if (kdt_rec_save(s) != 0)
 		return -1;
 	if (kdt_kcfg_set("kdeglobals", "General", "fixed", "Terminus (TTF),12",
 			 1) != 0)
@@ -552,7 +312,7 @@ static int terminus_apply(KdtBus *b, State *s)
 		free(pv);
 	}
 	free(cur);
-	if (st_save(s) != 0)
+	if (kdt_rec_save(s) != 0)
 		rc = -1;
 	if (b)
 		kdt_konsole_retarget(b, "KDOS ", "KDOS Terminus");
@@ -581,21 +341,21 @@ static void terminus_tabs_back(KdtBus *b)
  * `kdos theme` would, and `off` still puts back the value from before the
  * mode.
  */
-static int terminus_revert(KdtBus *b, State *s)
+static int terminus_revert(KdtBus *b, KdtRec *s)
 {
 	int rc = 0;
 	char *dst;
 
-	if (restore_all(s, "kdeglobals/General/fixed") != 0 ||
-	    restore_some(s, "konsolerc/", 0) != 0)
+	if (kdt_rec_restore(s, "kdeglobals/General/fixed", 1) != 0 ||
+	    kdt_rec_restore(s, "konsolerc/", 0) != 0)
 		rc = -1;
-	if (st_save(s) != 0 || kdt_theme_konsole_follow(b) != 0)
+	if (kdt_rec_save(s) != 0 || kdt_theme_konsole_follow(b) != 0)
 		rc = -1;
 	terminus_tabs_back(b);
 	dst = kdt_data_home("konsole/KDOS-Terminus.profile");
 	unlink(dst);
 	free(dst);
-	if (st_save(s) != 0)
+	if (kdt_rec_save(s) != 0)
 		rc = -1;
 	return rc;
 }
@@ -683,7 +443,7 @@ static int cmd_on(int argc, char **argv)
 {
 	const char *preset = NULL;
 	int terminus = -1, rc, pair = 0, pi = -1;
-	State s = { 0 };
+	KdtRec s = { 0 };
 	KdtBus *b;
 	char accent[32];
 
@@ -716,9 +476,9 @@ static int cmd_on(int argc, char **argv)
 		if (pi >= 0 && write_preset(b, pi) != 0)
 			goto write_failed;
 		if (terminus >= 0) {
-			st_set(&s, "Settings", "Terminus",
+			kdt_rec_set(&s, "Settings", "Terminus",
 			       terminus ? "true" : "false");
-			if (st_save(&s) != 0)
+			if (kdt_rec_save(&s) != 0)
 				goto write_failed;
 			if (terminus && !was && terminus_apply(b, &s) != 0)
 				goto write_failed;
@@ -726,7 +486,7 @@ static int cmd_on(int argc, char **argv)
 				goto write_failed;
 		}
 		printf("phosphor mode on (%s)\n", preset_name());
-		st_free(&s);
+		kdt_rec_free(&s);
 		kdt_bus_close(b);
 		return 0;
 	}
@@ -735,31 +495,31 @@ static int cmd_on(int argc, char **argv)
 	 * the Plugins keys, and — when the accent is paired — the keys the
 	 * accent switch itself moves, so `off` can put them back exactly. */
 	if (terminus >= 0)
-		st_set(&s, "Settings", "Terminus", terminus ? "true" : "false");
+		kdt_rec_set(&s, "Settings", "Terminus", terminus ? "true" : "false");
 	pair = !strcmp(accent, "bone") || !strcmp(accent, "paper");
-	st_set(&s, "State", "On", "true");
+	kdt_rec_set(&s, "State", "On", "true");
 	if (pair)
-		st_set(&s, "State", "PreviousAccent", accent);
+		kdt_rec_set(&s, "State", "PreviousAccent", accent);
 	else
-		st_del(&s, "State", "PreviousAccent");
+		kdt_rec_del(&s, "State", "PreviousAccent");
 	for (int i = 0; i < NPLUGINS; i++)
-		save_key(&s, "kwinrc", "Plugins", PLUGINS[i].key);
+		kdt_rec_save_key(&s, "kwinrc", "Plugins", PLUGINS[i].key);
 	if (pair || st_terminus(&s)) {
-		save_key(&s, "konsolerc", "Desktop Entry", "DefaultProfile");
-		save_key(&s, "konsolerc", "LightDarkTheme", "DarkThemeProfile");
-		save_key(&s, "konsolerc", "LightDarkTheme",
+		kdt_rec_save_key(&s, "konsolerc", "Desktop Entry", "DefaultProfile");
+		kdt_rec_save_key(&s, "konsolerc", "LightDarkTheme", "DarkThemeProfile");
+		kdt_rec_save_key(&s, "konsolerc", "LightDarkTheme",
 			 "LightThemeProfile");
 	}
 	if (pair) {
-		save_key(&s, "kdeglobals", "KDE", "DefaultDarkLookAndFeel");
-		save_key(&s, "kdeglobals", "KDE", "LookAndFeelPackage");
+		kdt_rec_save_key(&s, "kdeglobals", "KDE", "DefaultDarkLookAndFeel");
+		kdt_rec_save_key(&s, "kdeglobals", "KDE", "LookAndFeelPackage");
 	}
 	if (st_terminus(&s))
-		save_key(&s, "kdeglobals", "General", "fixed");
-	if (st_save(&s) != 0) {
+		kdt_rec_save_key(&s, "kdeglobals", "General", "fixed");
+	if (kdt_rec_save(&s) != 0) {
 		fprintf(stderr, "kdos phosphor: cannot write the state file: "
 				"%s\n", strerror(errno));
-		st_free(&s);
+		kdt_rec_free(&s);
 		kdt_bus_close(b);
 		return 1;
 	}
@@ -769,20 +529,20 @@ static int cmd_on(int argc, char **argv)
 	for (int i = 0; i < NPLUGINS; i++)
 		if (kdt_kcfg_set("kwinrc", "Plugins", PLUGINS[i].key,
 				 PLUGINS[i].on, 0) != 0) {
-			restore_all(&s, "");
-			st_del(&s, "State", NULL);
-			st_save(&s);
+			kdt_rec_restore(&s, "", 1);
+			kdt_rec_del(&s, "State", NULL);
+			kdt_rec_save(&s);
 			goto write_failed;
 		}
 	if (load_effects(b) != 0) {
 		/* KWin said yes to supported() and no to loading: undo all of
 		 * it, and say the one thing a person can act on. */
-		restore_all(&s, "");
-		st_del(&s, "State", NULL);
-		st_save(&s);
+		kdt_rec_restore(&s, "", 1);
+		kdt_rec_del(&s, "State", NULL);
+		kdt_rec_save(&s);
 		unload_effects(b);
 		fprintf(stderr, "%s\n", REFUSE_GPU);
-		st_free(&s);
+		kdt_rec_free(&s);
 		kdt_bus_close(b);
 		return 3;
 	}
@@ -809,21 +569,21 @@ static int cmd_on(int argc, char **argv)
 	splash("phosphor");
 
 	printf("phosphor mode on (%s)\n", preset_name());
-	st_free(&s);
+	kdt_rec_free(&s);
 	kdt_bus_close(b);
 	return 0;
 
 write_failed:
 	fprintf(stderr, "kdos phosphor: kwriteconfig6 could not write the "
 			"settings\n");
-	st_free(&s);
+	kdt_rec_free(&s);
 	kdt_bus_close(b);
 	return 1;
 }
 
 static int cmd_off(int argc, char **argv)
 {
-	State s = { 0 };
+	KdtRec s = { 0 };
 	KdtBus *b;
 	char prev[32] = "";
 	int rc = 0, paired_back;
@@ -834,7 +594,7 @@ static int cmd_off(int argc, char **argv)
 	st_load(&s);
 	if (!st_on(&s)) {
 		printf("phosphor mode is already off\n");
-		st_free(&s);
+		kdt_rec_free(&s);
 		return 0;
 	}
 	b = kdt_bus_open(0);
@@ -842,13 +602,13 @@ static int cmd_off(int argc, char **argv)
 		kdt_bus_close(b);
 		b = NULL;
 	}
-	if (st_get(&s, "State", "PreviousAccent"))
-		kb_strlcpy(prev, st_get(&s, "State", "PreviousAccent"),
+	if (kdt_rec_get(&s, "State", "PreviousAccent"))
+		kb_strlcpy(prev, kdt_rec_get(&s, "State", "PreviousAccent"),
 			   sizeof(prev));
 
 	/* The mode is off from here: a `kdos theme` run below must not take
 	 * the Terminus profile for the one in force. */
-	st_del(&s, "State", NULL);
+	kdt_rec_del(&s, "State", NULL);
 
 	/* An accent the person picked while the mode was on is theirs, and so
 	 * are the global theme keys it wrote: bone's put back under it would
@@ -857,11 +617,11 @@ static int cmd_off(int argc, char **argv)
 	 * Konsole keys follow the accent in force below. */
 	paired_back = *prev && !strcmp(kdt_current_accent(), "phosphor");
 	if (*prev && !paired_back)
-		forget_all(&s, "kdeglobals/KDE/");
+		kdt_rec_forget(&s, "kdeglobals/KDE/");
 
-	if (restore_all(&s, "") != 0)
+	if (kdt_rec_restore(&s, "", 1) != 0)
 		rc = 1;
-	if (st_save(&s) != 0)
+	if (kdt_rec_save(&s) != 0)
 		rc = 1;
 	terminus_tabs_back(b);
 	{
@@ -884,13 +644,13 @@ static int cmd_off(int argc, char **argv)
 	} else if (kdt_theme_konsole_follow(b) != 0) {
 		rc = 1;
 	}
-	splash("modern");
+	splash(kdt_season_splash() ? "snow" : "modern");
 
-	st_del(&s, "Saved", NULL);
-	st_del(&s, "Unset", NULL);
-	if (st_save(&s) != 0)
+	kdt_rec_del(&s, "Saved", NULL);
+	kdt_rec_del(&s, "Unset", NULL);
+	if (kdt_rec_save(&s) != 0)
 		rc = 1;
-	st_free(&s);
+	kdt_rec_free(&s);
 	kdt_bus_close(b);
 	if (rc) {
 		fprintf(stderr, "kdos phosphor: kwriteconfig6 could not put "
@@ -951,7 +711,7 @@ static int cmd_fullscreen(int argc, char **argv)
 
 static int cmd_terminus(int argc, char **argv)
 {
-	State s = { 0 };
+	KdtRec s = { 0 };
 	KdtBus *b = NULL;
 	int want, was, rc = 0;
 
@@ -960,15 +720,15 @@ static int cmd_terminus(int argc, char **argv)
 	want = !strcmp(argv[0], "on");
 	st_load(&s);
 	was = st_terminus(&s);
-	st_set(&s, "Settings", "Terminus", want ? "true" : "false");
-	if (st_save(&s) != 0)
+	kdt_rec_set(&s, "Settings", "Terminus", want ? "true" : "false");
+	if (kdt_rec_save(&s) != 0)
 		rc = 1;
 	if (!rc && st_on(&s) && want != was) {
 		b = kdt_bus_open(0);
 		rc = (want ? terminus_apply(b, &s) : terminus_revert(b, &s))
 		     ? 1 : 0;
 	}
-	st_free(&s);
+	kdt_rec_free(&s);
 	kdt_bus_close(b);
 	if (rc) {
 		fprintf(stderr, "kdos phosphor: the Terminus setting could not "
@@ -1014,7 +774,7 @@ static int cmd_status(int argc, char **argv)
 	int loaded[4] = { 0 };
 	const char *reason = NULL, *refusal = NULL;
 	char *phase = NULL;
-	State s = { 0 };
+	KdtRec s = { 0 };
 	KdtBus *b;
 	const char *prev, *preset = preset_name();
 
@@ -1027,7 +787,7 @@ static int cmd_status(int argc, char **argv)
 	st_load(&s);
 	on = st_on(&s);
 	term = st_terminus(&s);
-	prev = st_get(&s, "State", "PreviousAccent");
+	prev = kdt_rec_get(&s, "State", "PreviousAccent");
 	tuning(&strength, &scanlines, &curve, &full);
 
 	b = kdt_bus_open(0);
@@ -1108,7 +868,7 @@ static int cmd_status(int argc, char **argv)
 			printf("phase: %s\n", phase);
 	}
 	free(phase);
-	st_free(&s);
+	kdt_rec_free(&s);
 	return 0;
 }
 

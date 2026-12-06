@@ -385,17 +385,17 @@ installs graphical applications as Flatpaks and uses Toolbx containers for comma
 Gentoo and Arch users build or install applications into the base system like everything else.
 
 KDOS ports graphical applications natively: a browser, an office suite, media and graphics tools,
-maps, CAD and an offline library. The live ISO carries Firefox ESR and the core KDE applications in
-its base; every other port is prebuilt in the release's signed binhost, installed one at a time or
+maps, CAD and an offline library. The live ISO carries Firefox ESR, the core KDE applications and a
+set of everyday ones (Calligra, GIMP, Kdenlive, games and emulators) in its base; every other port is prebuilt in the release's signed binhost, installed one at a time or
 in groups by Discover or `kdos update install`, or built on the machine from its recipe. That is the
 mainstream binary distribution's model with a source distribution's second route beside it, the same
 signed recipe tree under both. They are ordinary recipes in the ports tree, filed on shelves named
 for what they are for and built mostly in the `43_toolkits` and `44_apps` phases, with those that
 need no toolkit, such as mpv, in `42_graphics`; [The ports
 catalogue](../06-reference/ports-catalogue.md) lists them. Beside them, the catalogue of boxed
-applications lists 69 applications, each declared as a few Debian trixie packages over a shared
-Debian base and, for most of them, one of seven shared runtimes (GTK, Qt, KDE, media, science,
-Electron and Wine). Installing one makes podman build a container image on the machine that asked,
+applications lists 97 applications, each declared as a few Debian trixie packages, or its
+publisher's own package or download, over a shared Debian base and, for most of them, one of eight
+shared runtimes (GTK, Qt, KDE, media, science, Electron, gaming and Wine). Installing one makes podman build a container image on the machine that asked,
 layer by layer over the shared runtime, pinned to a snapshot of the Debian archive, and creates a
 rootless container, a *box*, over the top image. The application then behaves like native software:
 it has a launcher entry, a command on your `PATH`, file-type associations and the desktop's theme,

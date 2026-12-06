@@ -52,6 +52,11 @@ The shipped [`/etc/group`]{.idx}. The `kdos` account is in `wheel`, which admini
 On the image `id kdos` lists one group more, `brlapi`, which the brltty package creates and adds
 the account to when it is installed, so that a screen reader can reach the braille display server.
 
+`clock` (gid 19) has no member. eudev's `50-udev-default.rules` gives it the real-time clocks,
+`/dev/rtc*` with mode 0660, and the PTP clocks, `/dev/ptp*` with mode 0664, so setting either
+clock stays root's and a PTP clock is readable by every account. A group a rule names that
+`/etc/group` lacks does not fail the rule: `udevd` logs it as unknown and leaves the node to root.
+
 What each hardware group makes usable, and what removing it stops, is in
 [Users and groups](../../kdos/02-user-guide/administration.md#users-and-groups).
 

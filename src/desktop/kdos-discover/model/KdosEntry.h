@@ -69,7 +69,10 @@ struct Entry {
     QStringList members; // what a Set or an Archive installs
     QString kind; // a pack's kind: app, runtime, base or data; for a Port or PortSource, the AppStream kind of the component it is listed by (desktop-application, console-application, addon, ...)
     QString packOrigin; // store or medium, for a Pack or a Catalogue row; empty for none
-    bool vendorDeb = false; // a Catalogue row built from its publisher's own .deb release (a `deb` row); a Set with such a member
+    bool vendorDeb = false; // a Catalogue row built from its publisher's own package (a `deb` or `repo` row); a Set with such a member
+    bool vendorRepo = false; // a Catalogue row whose publisher's package comes from its apt repository (a `repo` row)
+    bool vendorDownload = false; // a Catalogue row built from its publisher's own archive (a `bin` row); a Set with such a member
+    bool proprietary = false; // a Catalogue row `kdos-appbox catalogue` reports `proprietary`; a Set with such a member
     QString signature; // what kdos-pack verify answered, for a PackFile
     QString path; // the file behind an Archive or a PackFile
     QString box; // the box the resource runs in; empty for none
@@ -90,5 +93,31 @@ struct Entry {
 // outside the catalogue are kdos-store. A host port is kdos-ports,
 // and the same port built on this computer is kdos-ports-source.
 QString originOf(Lane lane, const QString &packOrigin = {});
+
+// HOW IT INSTALLS, the one label every application carries: in Discover's
+// list rows, beside the Install button and as a page under "By how it
+// installs", and in `kdos app` and `kdos update install --dry-run`, which
+// print the same words (kdos-tools.h's KDT_METHOD_*).
+enum class Method {
+    Prebuilt, // a port from the release's signed binhost
+    Source, // a port built on this computer
+    Box, // built from Debian packages in a box of its own
+    BoxProprietary, // the same, from its vendor and under the vendor's licence
+    Pack, // composed from a pack in the store, on the medium or in a file
+};
+
+// The method of an entry: its lane, and for a catalogue row whether its pack
+// is already here and whether its licence is its vendor's.
+Method methodOf(const Entry &entry);
+// "Prebuilt", "Built from source", "Box app", "Box app · Proprietary", "Pack".
+QString methodLabel(Method method);
+// The one line under the label on the application's page.
+QString methodExplanation(Method method);
+// The category marker a "By how it installs" page includes, kdos-method:<word>.
+// A proprietary box application carries the box marker too, so the Box apps
+// page lists it.
+QStringList methodMarkers(Method method);
+// True for a marker methodMarkers can give.
+bool isMethodMarker(const QString &category);
 
 }

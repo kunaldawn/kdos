@@ -59,6 +59,8 @@ STL and VRML. In KDOS it is there for other programs: [FreeCAD](#port-freecad), 
   `defined(__linux__) && defined(__GLIBC__)` in this release's `OSD::SetFloatingSignal`. The two
   lines it edits read `#ifdef __linux__ && defined(__GLIBC__)`, and `#ifdef` takes one name: the
   compiler warns about the extra tokens and tests `__linux__` alone, as before the patch.
+- **The 7.x line.** `series = 7` holds the port there. OCCT 8.0 changes its API in ways that
+  break source compatibility, and none of the consumers above builds against it yet.
 - **The Draco check.** The last line of `build.sh` requires `libTKDEGLTF.so`, the glTF toolkit,
   to have `libdraco` among its `NEEDED` entries, so a configure that did not find Draco stops the
   build instead of installing a glTF reader that cannot open compressed meshes.

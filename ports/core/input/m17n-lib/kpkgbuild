@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = m17n-lib
+version     = 1.8.7
+release     = 1
+source      = https://download.savannah.gnu.org/releases/m17n/$name-$version.tar.gz
+sha256      = a72cf78e40198020aa05217b9839dd260b94d4f2dc59a5a8d60bae7b84104caa  m17n-lib-1.8.7.tar.gz
+description = Multilingual text library: the m17n input method engine and text layout over m17n-db
+homepage    = https://www.nongnu.org/m17n/
+license     = LGPL-2.1-or-later
+depends     = m17n-db libxml2 fribidi libthai freetype2 fontconfig gettext

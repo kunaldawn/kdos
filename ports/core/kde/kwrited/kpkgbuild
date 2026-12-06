@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwrited
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = f3038d5bdee825475ba3ef6c61a63279d7e725c64e6dc00a39eb46759ff9d4ea  kwrited-6.8.3.tar.xz
+sha256      = 6e5140351320135d70257474e52b3d994a22bf52148b19c686c9f4510c63fbb4  kwrited-6.8.4.tar.xz
 description = KDE write daemon — shows messages sent with write and wall as desktop notifications
 homepage    = https://invent.kde.org/plasma/kwrited
 license     = CC0-1.0 AND GPL-2.0-or-later

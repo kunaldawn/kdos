@@ -24,7 +24,7 @@ sudo kdos update install dasher kmouth kontrast piper
 
 | Need | What KDOS offers | Where |
 |---|---|---|
-| A screen reader | Orca reads the panel, menus, System Settings, KDOS's own pages and the applications, on `Meta+Alt+S`; on the login screen it starts and is silent | [The screen reader](#the-screen-reader) |
+| A screen reader | Orca reads the panel, menus, System Settings, KDOS's own pages and the applications, on `Meta+Alt+S`, on the login screen as in a session | [The screen reader](#the-screen-reader) |
 | Braille on the desktop | Orca drives a braille display through BRLTTY | [The screen reader](#the-screen-reader) |
 | Braille or speech at a text console | BRLTTY, on `tty2`, the installer's text front end and any other console | [Braille and speech at a text console](#braille-and-speech-at-a-text-console) |
 | Magnification | KWin's zoom, on `Meta+=`, and its magnifier | [The magnifier](#the-magnifier) |
@@ -92,8 +92,8 @@ once each time the focus moves into it ("KDOS Look panel").
 
 `Meta+Alt+S` starts and stops Orca, from the first login, as do the Screen Reader page of System
 Settings → Accessibility and the Welcome tour's Accessibility page. The same chord starts Orca on
-the login screen, but there it has no sound to speak through (see
-[Known gaps](../06-reference/known-gaps.md#the-screen-reader-at-the-login-screen-has-no-sound)). Orca speaks through Speech Dispatcher and eSpeak NG, and
+the login screen, which speaks straight to the sound card, since no sound server runs before a
+login; the card is the session's again a few seconds after you log in. Orca speaks through Speech Dispatcher and eSpeak NG, and
 drives a braille display through BRLTTY's client interface, BrlAPI, when BRLTTY is running (see
 [Programs that talk to BRLTTY](#programs-that-talk-to-brltty)). Orca's own settings, voices, key
 echo and verbosity among them, are in its preferences dialog.
@@ -101,6 +101,12 @@ echo and verbosity among them, are in its preferences dialog.
 Whether Orca is on is your setting: the chord, the System Settings page and the Welcome switch
 each write it to `[ScreenReader] Enabled` in your `~/.config/kaccessrc`, and Orca starts at every
 login while it says so.
+
+The live medium's boot menu has an entry that starts with Orca on: **KDOS Live (screen reader)**,
+the second entry, so pressing Down once and then Enter before the ten-second countdown ends
+reaches it without seeing the screen. It writes the same setting for the live account before the
+session starts, so Orca speaks from the first moment of the desktop; on a medium with a
+persistence store the setting is kept for later boots, and `Meta+Alt+S` turns it off.
 
 ## Braille and speech at a text console
 
@@ -359,9 +365,9 @@ Method → **Add Input Method…**, after unticking **Only Show Current Language
 English session hides every Chinese, Japanese and Korean engine) or after typing the engine's name
 in the list's **Search…** field.
 
-While fcitx5 is the input method, the **Virtual Keyboard** button on the lock screen does nothing:
-fcitx5 draws no keyboard, and the button is shown whenever KWin has an input method at all.
-Choose Plasma Keyboard first to type on the lock screen without a keyboard.
+The lock screen shows a **Virtual Keyboard** button only while the input method draws a keyboard:
+with fcitx5, which draws none, there is no button. Choose Plasma Keyboard first to type on the lock
+screen without a keyboard.
 
 The login screen has Plasma Keyboard whatever the session's input method is: its own KWin starts
 it. It appears when the password field is touched, and the **Virtual Keyboard** button at the

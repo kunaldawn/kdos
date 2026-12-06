@@ -7,6 +7,8 @@ pages. A NoDisplay entry stays in the model and is shown when it is a
 choice for the file, from the request or the MIME associations, and is
 left out of the list of all applications and its search.
 
+To offer upstream: plasma/xdg-desktop-portal-kde.
+
 --- a/src/appchooserdialog.cpp
 +++ b/src/appchooserdialog.cpp
 @@ -202,6 +202,11 @@

@@ -213,7 +213,7 @@ ships 35 routes under eight verbs: `setup` (10), `system` (9), `style` (4), `cap
 | `setup.printers` | `systemsettings kcm_printer_manager` |
 | `setup.users` | `systemsettings kcm_users` |
 | `setup.time` | `systemsettings kcm_clock` |
-| `setup.tui` | `kdos app tui` |
+| `setup.tui` | `konsole --hold -e kdos app tui ls` |
 | `setup.applications` | `plasma-discover` |
 | `style.theme` | `systemsettings kcm_kdos_look` |
 | `style.font` | `systemsettings kcm_fonts` |
@@ -636,7 +636,7 @@ System Versions page writes `install` and `build-deps` through `kdos-sysupdated`
 | Key | Default | Means |
 |---|---|---|
 | `tree` | `https://github.com/kunaldawn/kdos/releases/latest/download` | Where `kdos-ports.tar.xz` and `kdos-ports.tar.xz.sig` are: an `https://` or `file:///` URL, or a directory such as a USB stick or an NFS mount. `kdos update` fetches with curl `--proto =https,file`, so an `http://` address fails, and System Versions (`io.kdos.Slots1.SetChannel`) refuses one. It moves only the tree: `binhost` and `image` keep their own lines |
-| `binhost` | the release `<version>` of a tree whose stamp names its release | Where the *binhost*, the host of prebuilt packages that `kdos update apply` and `kdos update install` take, is found: the place that holds its signed release index, `kdos-update.idx`. An `https://` or `file:///` URL, or a directory such as `build/binhost` copied to a stick. An `http://` address fails, and `kdos update fetch` says `binhost takes an https:// URL or a directory`. When the last fetch found no binhost at the address, `kdos update check` reports a `binhost-absent` problem and tells you to publish one there or name another here. A result is kept with the address it was fetched from, so after you change or remove this line `check` reports only on the address named now. A tree names its release when it is a published one or the image was built from a clean checkout of a tagged commit; on any other image prebuilt installs need this line, or `$KDOS_UPDATE_BINHOST` |
+| `binhost` | for a tree whose stamp names its release, the boot medium's `/mnt/iso/sources/binhost` when its index names that release, else the release `<version>` | Where the *binhost*, the host of prebuilt packages that `kdos update apply` and `kdos update install` take, is found: the place that holds its signed release index, `kdos-update.idx`. An `https://` or `file:///` URL, or a directory such as `build/binhost` copied to a stick. An `http://` address fails, and `kdos update fetch` says `binhost takes an https:// URL or a directory`. When the last fetch found no binhost at the address, `kdos update check` reports a `binhost-absent` problem and tells you to publish one there or name another here. A result is kept with the address it was fetched from, so after you change or remove this line `check` reports only on the address named now. A tree names its release when it is a published one or the image was built from a clean checkout of a tagged commit; on any other image prebuilt installs need this line, or `$KDOS_UPDATE_BINHOST` |
 | `image` | the latest KDOS release | Where the signed release index is through which the slot image and its manifest are found, for `kdos update apply --image`: a URL, or a directory such as the one `script/release-image.sh` wrote |
 | `carry` | — | A path, relative to the root, that an armed slot keeps from the running one beyond what is always carried; repeatable. Never under `/etc`, which is carried file by file anyway |
 | `install` | `prebuilt` | The route `kdos update install` takes with neither `--prebuilt` nor `--source`: `prebuilt` from the release binhost, or `source`, built on this machine. Discover does not read it: each of its two origins names its route |
@@ -648,7 +648,7 @@ same way:
 | Key | Looked up in this order |
 |---|---|
 | `tree` | `kdos update fetch --from`, then `$KDOS_UPDATE_TREE`, then this file, then the latest release |
-| `binhost` | This file, then `$KDOS_UPDATE_BINHOST`, then the release the tree names |
+| `binhost` | This file, then `$KDOS_UPDATE_BINHOST`, then the boot medium's binhost of the release the tree names, then that release |
 | `image` | `--from`, then this file, then `$KDOS_UPDATE_IMAGE`, then the latest release |
 
 So `$KDOS_UPDATE_TREE` overrides a `tree =` line, while `$KDOS_UPDATE_BINHOST` and
@@ -726,7 +726,7 @@ elogind's settings, as drop-ins over its own `logind.conf` and `sleep.conf`.
 | `HandlePowerKey` | `poweroff` | The power button shuts down |
 | `InhibitDelayMaxSec` | `5` | How long a program holding a delay lock may hold up a suspend |
 | `AllowHibernation`, `AllowSuspendThenHibernate`, `AllowHybridSleep` | `no` | Suspend to RAM only. KDOS swaps to zram, which is memory and holds nothing across a power-off, so there is no disk image to resume from; with these off, PowerDevil and the Leave menu offer no action that would lose the session |
-| `AllowSuspend` | `no` on a virtio-gpu display, unset elsewhere | Written by `40_elogind.sh` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf` before elogind starts. The kernel's virtio-gpu driver does not survive a resume, after which the console and a reboot hang, so such a machine is offered no Sleep |
+| `AllowSuspend` | `no` on a virtio-gpu display, unset elsewhere | Written by `40_elogind.sh` to `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf` before elogind starts. A virtio-gpu driver without freeze and restore hooks hangs the console and a reboot after a resume; the kernel's driver has both hooks, and until a resume is measured on it such a machine is offered no Sleep |
 
 Applies at the next start of elogind, which is the next boot. Inside a Plasma session PowerDevil
 takes the lid and power-key inhibitors and its own settings decide; these keys apply at the login
@@ -996,8 +996,9 @@ applications. Their files are in every home all the same, so a program you add l
 | `~/.config/lf/lfrc`, `~/.config/lf/preview` | The terminal file manager `lf` | |
 | `~/.config/GIMP/3.0/gimprc` | GIMP | Selects the system theme; without it GIMP keeps its own |
 | `~/.config/keepassxc/keepassxc.ini` | KeePassXC | Selects the `classic` theme, so the KDOS colour scheme applies; without it KeePassXC draws its own grey or light style in every accent |
-| `~/.config/fcitx5/profile` | The input method `fcitx5` | Not in `/etc/skel`: the session writes it at the first login, before KWin starts fcitx5, when the home has none (`kdos_session_fcitx5_profile` in `/usr/local/lib/kdos/session-common.sh`). One group, `Default`, whose `Default Layout` is the system layout from `/etc/kdos/xkb.conf` — the first entry of `XKBLAYOUT`, with the first of `XKBVARIANT` after a dash, such as `de-nodeadkeys`; locale1's layout when the file names none, else `us` — and the four input methods the image carries: `keyboard-<layout>`, `pinyin`, `anthy` and `hangul`. With *Allow Overriding System XKB Settings* on, fcitx5 writes the group's layout into `~/.config/kxkbrc`, so a profile naming another layout would replace the system's in the session and at the lock screen; `/etc/xdg/fcitx5/conf/wayland.conf` turns that option off, and the Input Method page can turn it back on. A profile that exists is never rewritten |
+| `~/.config/fcitx5/profile` | The input method `fcitx5` | Not in `/etc/skel`: the session writes it at the first login, before KWin starts fcitx5, when the home has none (`kdos_session_fcitx5_profile` in `/usr/local/lib/kdos/session-common.sh`). One group, `Default`, whose `Default Layout` is the system layout from `/etc/kdos/xkb.conf` — the first entry of `XKBLAYOUT`, with the first of `XKBVARIANT` after a dash, such as `de-nodeadkeys`; locale1's layout when the file names none, else `us` — and its items: `keyboard-<layout>`, `pinyin`, `anthy` and `hangul`, then `m17n_hi_inscript` and `m17n_ta_tamil99` when fcitx5-m17n's add-on is installed. With *Allow Overriding System XKB Settings* on, fcitx5 writes the group's layout into `~/.config/kxkbrc`, so a profile naming another layout would replace the system's in the session and at the lock screen; `/etc/xdg/fcitx5/conf/wayland.conf` turns that option off, and the Input Method page can turn it back on. A profile that exists is never rewritten |
 | `~/.config/vlc/vlcrc` | VLC | `qt-privacy-ask=0` under `[qt]`, so the first-run privacy dialog never opens, and `metadata-network-access=0` under `[core]`, so no album art or track details are fetched, the dialog's own default. VLC rewrites the file whole, without its comments, when its preferences are saved |
+| `/etc/yt-dlp/config` | `yt-dlp`, and Haruna, mpv and PlasmaTube through it | Not in `/etc/skel`: the system-wide file every run of the `yt-dlp` command reads; a program that imports yt-dlp as a Python module, AudioTube among them, reads no configuration file. `--js-runtimes quickjs`, so yt-dlp solves YouTube's JavaScript challenges with `qjs` from quickjs-ng and the solver scripts of python3-yt-dlp-ejs; without a runtime most YouTube videos list no playable format. A `~/.config/yt-dlp/config` of your own adds to it, and `--ignore-config` skips both |
 | `~/.config/mimeapps.list` | Your own choices of which application opens which file type | Ships with an empty `[Default Applications]` section. This file outranks the system tables, and the *Open With* dialog's *Remember* writes to it |
 | `~/.config/tealdeer/config.toml` | The `tldr` client `tealdeer` | Installed into `/etc/skel` by the `tealdeer` package. `cache_dir` is `/usr/share/tldr`, where the pages ship, so nothing is downloaded. `tldr --update` needs a `cache_dir` you can write |
 | `~/.bashrc`, `~/.bash_profile` | bash | `.bashrc` reads `/etc/bash.bashrc` — through `/run/host` inside a box, since `$HOME` is shared with every box — and `kdos/ls-colors` under `$XDG_CONFIG_HOME` (`~/.config` when unset), the file `kdos theme` writes. `.bash_profile` reads `.bashrc` |
@@ -1148,6 +1149,12 @@ Typed at a prompt, `lazydocker` reaches the socket only while a service is runni
 `DOCKER_HOST` that `podman-docker.sh` exports; `kdos-podman-api lazydocker` starts one first. A bare
 `podman-tui` has no connection at all, running service or not, unless it runs through
 `kdos-podman-api` or you add one with `podman system connection add`.
+
+**Compose files run through `podman-compose`**, from the `development` group or `kdos update
+install podman-compose`. `podman compose` hands its arguments to the first compose provider it finds
+on `$PATH` (`compose_providers` in `containers.conf`, unset here, keeps upstream's list), and
+`podman-compose` is the one KDOS ports. It starts each service through the podman command, so it
+needs no API socket; `docker-compose`, which talks to the socket, is not a port.
 
 ### Mail, calendar and contacts
 

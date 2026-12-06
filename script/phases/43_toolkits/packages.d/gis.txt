@@ -32,3 +32,4 @@ kopeninghours
 kosmindoormap
 kpublictransport
 kweathercore
+marble

@@ -6,6 +6,8 @@ and the include directory comes only from the KF6::TextAutoGenerateText target,
 which is linked only when OPTION_ADD_AUTOGENERATETEXT finds the library. With
 the option off the include fails and the build stops.
 
+To offer upstream: pim/pim-sieve-editor.
+
 --- a/src/sieveeditormainwidget.cpp
 +++ b/src/sieveeditormainwidget.cpp
 @@ -11,7 +11,9 @@

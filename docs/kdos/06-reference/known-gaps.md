@@ -99,21 +99,12 @@ each within a minute of its start, SDDM stops restarting it. A greeter that neve
 black `tty1` and nothing for `kdos-dm` to see. `tty2` is the recovery console for that:
 `Ctrl+Alt+F2`, log in, and read `/var/log/sddm.log`.
 
-### The screen reader at the login screen has no sound
-
-`Meta+Alt+S` at the greeter starts Orca, as it does in a session. The greeter's session bus brings
-up the accessibility bus, the AT-SPI registry and speech-dispatcher with it, but the `sddm`
-account runs no PipeWire, and ALSA's default device is PipeWire's, so speech-dispatcher cannot
-open an audio device and Orca says nothing. Inside a Plasma session Orca speaks: it reads System
-Settings, Dolphin and the window `Alt+Tab` switches to. See
-[Accessibility](../02-user-guide/accessibility.md).
-
 ### The overview is silent under the screen reader, and the lock screen only partly read
 
 KWin's overview (`Meta+W`) draws its windows, desktops and search field in a scene inside KWin that
 publishes nothing on the accessibility bus, so Orca echoes the keys pressed there and says nothing
-else. The lock screen publishes its password field and its Show Password, Virtual Keyboard and user
-buttons, which Orca reads, but `Tab` also stops on one control that Orca announces with nothing,
+else. The lock screen publishes its password field and its Show Password and user buttons, and
+its Virtual Keyboard button where an on-screen keyboard is chosen, which Orca reads, but `Tab` also stops on one control that Orca announces with nothing,
 and never reaches the Sleep and Switch User buttons. Both are upstream behaviour of KWin and of the
 screen locker; nothing in KDOS changes them. See
 [The screen reader](../02-user-guide/accessibility.md#the-screen-reader).
@@ -297,13 +288,6 @@ program that uses GTK's native chooser, which `GTK_USE_PORTAL=1` sends to the po
 KDE's dialog. A GTK 3 program that builds GTK's own dialog widget never asks the portal: the Open
 dialogs of GIMP, Inkscape and AbiWord are GTK's. Nothing short of changing the program moves it.
 
-### A corporate VPN is a terminal program
-
-`openconnect` ships and speaks AnyConnect, GlobalProtect, Fortinet and Pulse, with `vpnc-script`
-giving the tunnel its routes, but NetworkManager's openconnect plugin is not a port, so the Networks
-applet and System Settings offer no such connection. Neither is its vpnc plugin. WireGuard and
-OpenVPN are the VPN types that appear there.
-
 ### Nerd Font icons are blank on `tty1`, and the shipped configurations turn them off everywhere
 
 They are private-use characters, and the console font cannot carry them, for the reason given under
@@ -318,39 +302,24 @@ and `serif`, so Konsole can draw one. What turns them off is each program's own 
 configuration, draws none by default. To turn them back on, configure those four programs one at a
 time, knowing the same shell on `tty1` will show holes.
 
-### The `setup.tui` route shows nothing
-
-`setup.tui` in `/etc/kdos/menu.conf` runs `kdos app tui` with no subcommand, which prints a usage
-message to standard error and exits with status 2. KRunner and `kdos menu summon` start a route
-with no terminal attached, so choosing it shows nothing. Adding a terminal program as an
-application takes `kdos app tui add` run in a terminal. See the route table under
-[`/etc/kdos/menu.conf`](configuration.md#etckdosmenuconf-merged-under-configkdosmenuconf).
-
 ### The on-screen keyboard does not vibrate
 
 `plasma-keyboard` gives haptic feedback through feedbackd's session service, which is not a port, so
 a key press is silent to the touch.
-
-### The lock screen's Virtual Keyboard button does nothing while fcitx5 is the input method
-
-Plasma's lock screen shows a **Virtual Keyboard** button whenever KWin has an input method, and
-KDOS's default input method is fcitx5, which draws no keyboard, so the button opens nothing.
-Choosing Plasma Keyboard on System Settings → Keyboard → Virtual Keyboard makes it work; see
-[The on-screen keyboard](../02-user-guide/accessibility.md#the-on-screen-keyboard).
 
 ### Info Center has no X Server and no GLX page
 
 They show what `xdpyinfo` and `glxinfo` print, and neither ships: there is no X server outside
 Xwayland, and `mesa-demos` is built without X11.
 
-### KSystemLog shows only the cron log
+### KSystemLog's kernel tab is empty
 
-`/var/log/messages`, `/var/log/kern.log` and `/var/log/auth.log` are root's, and `dmesg` is
-restricted to root, while KSystemLog runs as you: a root graphical program reaches no display on
-the Wayland session, where `kdesu` loses the session's runtime directory. Its system and
-authentication tabs say the file cannot be read and its kernel tab is empty, so it opens on the cron
-log. Read the others with `sudo less /var/log/messages`, `sudo less /var/log/auth.log` or
-`sudo dmesg`.
+The kernel tab shows what `dmesg` prints, and `dmesg` is restricted to root, while KSystemLog runs
+as you: a root graphical program reaches no display on the Wayland session, where `kdesu` loses the
+session's runtime directory. The kernel's lines are in the system tab too, which reads
+`/var/log/messages`; that file, `/var/log/kern.log` and `/var/log/auth.log` are readable by the
+`wheel` group, so an administrator's KSystemLog shows them and an account outside `wheel` sees only
+the cron tab. `sudo dmesg` prints the ring buffer.
 
 ### The Help Center cannot search manual pages
 
@@ -468,15 +437,33 @@ their limits are unenforced](#boxes-are-measured-by-their-processes-and-their-li
 [The session](../03-architecture/session.md#portals) and
 [Containers](../03-architecture/security-model.md#containers).
 
-### A catalogue change reaches an installed application only when it is rebuilt
+### A catalogue change reaches an installed application only when it is updated
 
 The application catalogue (see [kdos-appbox](../04-programs/kdos-appbox.md#the-catalogue-file)) is
 a list of rows, each naming an image and the packages it adds. An installed application is a built
-image, so editing its row changes nothing a running system can see until `kdos app install <id>`
-builds it again. For example, the base image's row carries `libva` and the VA-API driver set; a
-boxed browser built before the row carried them reports no hardware decoder and decodes every
-frame on the CPU. Nothing tells you a row changed: the catalogue has no per-row version, so an image
-counts as current until somebody removes it.
+image, so editing its row changes nothing a running system can see until `kdos app update <id>`
+builds it again. Each image carries its row's digest, so a changed row is seen: `kdos app list`
+shows the application's state as `update`, and Discover offers the update. Nothing builds it on its
+own, and nothing notifies.
+
+A download that follows its publisher's newest release (every `deb github` row, VSCodium's,
+Heroic's and Lutris's among them, every `deb url` and `bin` row with no `sha256`, Steam's among
+them, and every `repo` row) is the same row text from one release to the next, so no digest shows that a newer release exists; `kdos app update
+<id>` fetches it again whenever it is run. An application that updates itself (Telegram, Tor
+Browser, the JetBrains Toolbox, Steam's client) does so inside its box, and `kdos app update`
+replaces that with a fresh download. A Debian-lane `deb.<package>` box is updated from the command
+line only: Discover's Debian lane shows no update for it.
+
+### A boxed game draws through the box's Mesa, in a sandbox that cannot mount its own /proc
+
+The `gaming` group's launchers reach the graphics card through `rt-gaming`'s own Mesa, from
+trixie-backports; none of the host's graphics libraries is in a box, so a game in a box drives the
+card only as far as that Mesa does. Steam's games run in Valve's container runtime,
+pressure-vessel, nested inside the rootless box. A sandbox nested there gets a user namespace of
+its own and can bind the box's `/proc`, but cannot mount a new `/proc` for a process namespace of
+its own, because podman masks parts of the box's `/proc`: in a box, bubblewrap's
+`--bind /proc /proc` runs and `--unshare-pid --proc /proc` is refused with `Can't mount proc`. A
+game whose runtime asks for a process namespace of its own fails at that step.
 
 ### A live session cannot create a persistent box
 
@@ -501,11 +488,11 @@ machine under 8 GB. Install the system, or give the live medium a persistent sto
 
 ### A boxed X11 window finds its launcher only when its class is known
 
-A boxed program that has no Wayland path draws through Xwayland, so its window carries no box tag. The Task Manager matches such a window to its launcher by its `WM_CLASS` against the launcher's `StartupWMClass`. `kdos-appbox genlaunchers` writes the class from its `WMCLASS` table (ImageJ, Jmol, PyMOL, Surf), or else upstream's own `StartupWMClass`, or else the launcher id. A Java, Tk or Xt program that is in neither source gets a generic icon, and its pin never lights. Such a window's title also ends in `<@<box>.<host>>`, because KWin shows an X11 window's client machine whenever it differs from the machine's own. It has no box colour either; see [Xwayland](../../kfs/16-wiki/xwayland-and-x11-apps.md).
+A boxed program that has no Wayland path draws through Xwayland, so its window carries no box tag. The Task Manager matches such a window to its launcher by its `WM_CLASS` against the launcher's `StartupWMClass`. `kdos-appbox genlaunchers` writes the class from its `WMCLASS` table (ImageJ, Jmol, PyMOL, Surf), or else upstream's own `StartupWMClass`, or else the launcher id. A Java, Tk or Xt program that is in neither source gets a generic icon, and its pin never lights. It has no box colour either; see [Xwayland](../../kfs/16-wiki/xwayland-and-x11-apps.md).
 
 ### A catalogue application's size is apt's, not its built layer's
 
-The `meta` bytes of `app` and `data` rows come from `testing/catsizes.py`, which sums each package's `Installed-Size` at the catalogue's snapshot. That sum leaves out what maintainer scripts write when a box is built (byte-compiled Python, a JVM's class archive, caches the layer copies up whole), so a built layer can be up to twice the figure (Jmol: about 441 MB counted, about 850 MB built). The store's room check adds 128 MiB per row to make up for it. VSCodium's `deb` row follows the newest release, so its figure is right only for the release that was measured (1.143.17232) until the script is run again.
+The `meta` bytes of `app` and `data` rows come from `testing/catsizes.py`, which sums each package's `Installed-Size` at the catalogue's snapshot. That sum leaves out what maintainer scripts write when a box is built (byte-compiled Python, a JVM's class archive, caches the layer copies up whole), so a built layer can be up to twice the figure (Jmol: about 441 MB counted, about 850 MB built). The store's room check adds 128 MiB per row to make up for it. A row whose package comes from its publisher (a `deb` or `repo` row, 20 of them) follows the publisher's newest release, so its figure is right only for the release that was measured until the script is run again. Discord's package is a launcher that downloads the client into the home directory at its first start, so its figure leaves the client out altogether.
 
 ### Launching a boxed program from Discover says nothing when it exits at once
 
@@ -525,6 +512,20 @@ pkexec ends with the same 127 and "Not authorized" line when KDE's polkit agent 
 measured is its start, lock and idle-restart logic against a stand-in engine, not either tool
 connecting to a real service. Pods and `--init` rely on `catatonit`, which is measured to build
 statically and run a command, not to start a pod.
+
+### The applications from their publishers have been built, not run, on KDOS
+
+The 19 catalogue rows whose package comes from its publisher besides VSCodium (Joplin, Bruno,
+LocalSend, Vesktop, Bitwarden, Brave, Signal, Element and the eleven proprietary ones) are measured
+on a development host: each one's source resolves, Discord's `.deb` URL and the Chrome and Sublime
+Text repositories build under their pins, and a wrong digest or fingerprint stops the build. None
+has yet been installed and opened in a box on a KDOS machine. The browser-engine arguments are
+measured the same way: in a rootless podman container with the box's security options, Chrome and
+an Electron application start with `--disable-setuid-sandbox` and their renderers run in user
+namespaces of their own, the namespace sandbox. A KDOS kernel or podman that refused a box's user a
+nested user namespace would stop every such program at start. Bitwarden's row takes the newest of
+the 30 releases the API lists whose asset is named `oss-Bitwarden-…-amd64.deb`; when Bitwarden
+names its desktop asset otherwise, the build stops with the row's no-asset sentence.
 
 ### A box is not a security boundary against you
 
@@ -557,6 +558,26 @@ resolves each library's calls into the other, and the first such call can fail o
 program is affected only when it loads one of those seven modules and also imports `ssl` or
 `hashlib`, directly or through a library; `from PyQt5 import Qt`, which GNU Radio's gr-qtgui runs,
 loads all seven. A Python program that needs both uses PyQt6, whose Qt links OpenSSL 4.
+
+### AudioTube cannot solve YouTube's JavaScript challenges
+
+YouTube hides most stream addresses behind JavaScript challenges, which yt-dlp solves by running
+the scripts of `python3-yt-dlp-ejs` in a JavaScript engine. The `yt-dlp` command is told to use
+quickjs-ng's `qjs` by `/etc/yt-dlp/config`, so Haruna, mpv and PlasmaTube play YouTube. AudioTube
+imports yt-dlp as a Python module and builds its downloader with no options; that route reads no
+configuration file, and yt-dlp's built-in default looks only for Deno, which is not a port. A song
+whose stream needs a challenge solved therefore fails to play in AudioTube. Closing it takes a
+change to AudioTube that passes yt-dlp a JavaScript runtime.
+
+### The only graphical Matrix client is a boxed one
+
+NeoChat and Nheko are not ports. Both reach Matrix's end-to-end encryption through libolm, which its
+maintainers have declared unsupported and which carries three advisories that will never be fixed
+(CVE-2024-45191, CVE-2024-45192 and CVE-2024-45193). libQuotient, the library under NeoChat, has no
+build without libolm, and its release on vodozemac, the maintained implementation, is still a beta.
+Element runs as a box app from its publisher's repository (`kdos app install app.element`), and
+`iamb` is a terminal client whose encryption is vodozemac. Itinerary is built without its action
+that shares a trip into a Matrix room, for the same reason.
 
 ### Copying from `iamb` or `atuin` has not been confirmed to reach the clipboard manager
 
@@ -702,10 +723,11 @@ build only](#build-times-and-snapshot-sizes-are-measured-for-part-of-the-build-o
 
 ### Discover cannot install a native group
 
-Discover's Sets are the box catalogue's sets, which install boxed applications. The native groups
-of ports in `/ports/groups`, such as `office`, `graphics` and `internet`, have no resource in
-Discover, so a group is installed with `sudo kdos update install <group>`, on Welcome Center's Make It Yours page or in the installer
-([Native groups](../02-user-guide/applications.md#native-groups)); Discover installs each member
+Discover shows every group of `/ports/groups`, such as `office`, `graphics` and `internet`, as a
+page under Groups with its ports and the same group's boxed applications, but only a group's boxed
+half has a resource that installs it in one step, its set. A native group is installed with
+`sudo kdos update install <group>`, on Welcome Center's Make It Yours page or in the installer
+([Native groups](../02-user-guide/applications.md#native-groups)); Discover installs each port
 from its own page.
 
 ### A Debian application's summary can be in another language
@@ -921,15 +943,18 @@ drivers request: `aic100` and `aic200` (`qaic`), and `qdu100`, the `sdx*` modems
 Spectrum revision than the recipe keeps finds no file and leaves the switch on the firmware in its
 flash.
 
-### The installation medium carries four vendors' firmware
+### The installation medium leaves NVIDIA's and the less common firmware out
 
-The medium has Intel's, AMD's, MediaTek's and Realtek's firmware and SOF; NVIDIA's, Qualcomm's and
-Atheros', Broadcom's and the rest (`firmware-misc`, which holds the Cirrus Logic and TI amplifiers
-of many laptops' speakers) are prebuilt packages in the release's binary host. A live session on
-such hardware has, until `sudo kdos firmware sync` has run, no Wi-Fi on a Qualcomm or Broadcom
-card, software rendering on an NVIDIA GPU from second-generation Maxwell (the GeForce GTX 950) on,
-and silent speakers behind those
-amplifiers, and the command needs a network to fetch the packages: Ethernet, a USB-tethered phone,
+The medium has Intel's, AMD's, MediaTek's and Realtek's firmware, SOF, the `ath10k`, `ath11k`,
+`ath12k` and Qualcomm Bluetooth firmware (`firmware-atheros`), Broadcom's and Cypress' Wi-Fi and
+Bluetooth firmware (`firmware-brcm`) and the Cirrus Logic and TI speaker amplifiers'
+(`firmware-amplifier`). NVIDIA's, the older Qualcomm and Atheros chips' (`firmware-qualcomm`),
+Broadcom's NetXtreme Ethernet (`firmware-broadcom`) and the rest (`firmware-misc`) are prebuilt
+packages in the release's binary host. A live session on such hardware has, until
+`sudo kdos firmware sync` has run, software rendering on an NVIDIA GPU from second-generation
+Maxwell (the GeForce GTX 950) on, and no use of the device on the less common hardware, such as an
+`ath9k_htc` USB Wi-Fi stick or a server network card, and the command needs a network to fetch
+the packages: Ethernet, a USB-tethered phone,
 or a supported Wi-Fi card. The live session's notice names the port; the installer runs the
 command into the new disk when it has a network.
 
@@ -1099,8 +1124,9 @@ guest cannot resize and greys out *Auto-resize Guest Display*. The guest's resol
 it is when the window changes size, and there is no shared clipboard, no drag and drop and no
 shared-folder automount. The `vboxguest` and `vboxsf` modules are built, but nothing uses them.
 Set the resolution in System Settings → Display Configuration, or with
-`kscreen-doctor output.<name>.mode.1920x1080@60` (`kscreen-doctor -o` names the output). QXL has
-the same limit, because no SPICE agent (`spice-vdagent`) is ported.
+`kscreen-doctor output.<name>.mode.1920x1080@60` (`kscreen-doctor -o` names the output). QXL keeps
+its size too: the SPICE session agent, `spice-vdagent`, sets a new size through X11, which in a
+Plasma session reaches Xwayland and not KWin's outputs. QEMU's virtio GPU follows the window.
 
 ### What a machine under the memory minimum does has not been measured
 
@@ -1137,9 +1163,13 @@ Neither the window nor `kinstall` offers to shrink a partition or to install alo
 operating system. Its partitions are resized first in Partition Manager (`ntfsresize`, `ntfs-3g`
 and `parted` ship) and then reused, as
 [Installation](../02-user-guide/installation.md#beside-another-system) describes. The Limine menu
-lists only KDOS and has no entry for the other system: on UEFI it starts from the firmware's boot
-menu, and on legacy BIOS, where Limine replaces the disk's boot code, it does not start from that
-disk at all.
+starts another system only on UEFI, and only through a loader the
+[search](../03-architecture/boot-and-init.md#other-systems-loaders) knows: Windows Boot Manager, or
+a shim, GRUB, systemd-boot or rEFInd in its vendor directory, on an ESP of a GPT disk. An ESP on a
+dos (MBR) disk, a loader under another name and the firmware's fallback `EFI/BOOT` of another disk
+get no entry, and the entries change only when the installer or `kdos-bootctl loaders` runs, never
+by themselves. On legacy BIOS, where Limine replaces the disk's boot code, the other system does
+not start from that disk at all: no BIOS chainload entry is written.
 
 ### Only an LVM erase install gets a second root slot
 
@@ -1198,8 +1228,9 @@ are not measured. An image built without a release
 key has an empty `/etc/kdos/keys/tree`, and on it `fetch` stops before the network and reports
 `no-key`; with no key in `/etc/kdos/keys` the binhost and image lanes stop the same way.
 
-One defect is known: a Discover started again while an update is downloading does not pick the running job back up; the System Versions page shows it. See
-[Discover](../04-programs/discover.md#system-updates).
+A Discover opened again while an update runs takes the job up through `ListJobs`
+([Discover](../04-programs/discover.md#system-updates)); that path is proved against a fake daemon
+in `systemjobtest`, not yet in a booted session.
 
 ### Without automatic login, a desktop that breaks only after a login is not rolled back
 
@@ -1241,11 +1272,13 @@ machine has no such line until it is built, so its room is checked only by the b
 estimate, and the development files restored to a package already installed are counted only as
 downloads.
 
-### The binary host cache is never pruned on an installed machine
+### The binary host cache is emptied only when asked
 
-`/var/lib/kdos/binhost` keeps every package it downloaded, on the root slot, as delta bases. An
-install counts its new downloads against the root when the two share a filesystem, but nothing
-frees what earlier installs left there.
+`/var/lib/kdos/binhost` is on the root slot. Each binhost index `fetch` removes the files the new
+index does not name, but every package an install or an A/B apply downloaded stays until the next
+release's index, as a delta base, which after an apply from the binhost is the whole world set.
+`sudo kdos update prune` removes the ones this root has installed
+([The kdos command](../04-programs/kdos-command.md#kdos-update)); nothing runs it on its own.
 
 ### The installer's overall bar weighs Slot B by the live system
 
@@ -1533,14 +1566,13 @@ see [Testing](../05-developer/testing.md).
 | `picard` | Installing plug-ins from git | pygit2 | service |
 | `pipewire` | ROC streaming, LC3plus, LDAC decoding, spandsp | roc-toolkit, lc3plus, an LDAC decoder, spandsp | one feature each |
 | `plasma-keyboard` | Haptic feedback | feedbackd | hardware |
-| `plasma-nm` | OpenConnect and vpnc connections | NetworkManager's openconnect and vpnc plugins | one feature each; `openconnect` runs in a terminal |
 | `powerman` | Genders node lists and TCP wrappers | genders, tcp_wrappers | one feature, superseded |
 | `printrun` | `pronterface` and `plater`, the wx front ends | pyglet, puremagic | one feature; `printcore` and `pronsole` run |
 | `profanity` | OTR encryption | libotr | superseded: OMEMO is built |
 | `python3-meshtastic` | `mesh-analysis`, the web dashboard over a node's log | dash, dash-bootstrap-components, plotly, pyarrow | large; the `meshtastic` command is whole without it |
 | `python3-nbconvert` | The web-PDF exporter | Playwright | large; the LaTeX PDF exporter runs |
 | `python3-pyqt5` | The QtBluetooth, QtNfc, QtLocation, QtPositioning, QtSensors, QtWebChannel, QtRemoteObjects, QtTextToSpeech, QtXmlPatterns, QtQuick3D and QtWebKit bindings | those Qt 5 modules | one feature each |
-| `qemu` | Guest 3D (`virtio-vga-gl`), the manual pages | virglrenderer, sphinx_rtd_theme | one feature each; a guest renders in software |
+| `qemu` | The manual pages, and rutabaga's gfxstream 3D | sphinx_rtd_theme, rutabaga_gfx | one feature each; virgl 3D (`virtio-vga-gl`, Venus) is built |
 | `qgis` | GRASS, Oracle and SAP HANA | GRASS GIS, the Oracle and SAP client libraries | large, vendor |
 | `qt6-qtquick3d` | Timeline animations in `balsam` imports | Qt Quick Timeline | one feature |
 | `qt6-qtspeech`, `webkitgtk`, `webkitgtk6` | The Flite engine and Spiel; gamepads in WebKit | Flite, Spiel, libmanette | one feature each; speech-dispatcher is the engine |
@@ -1612,9 +1644,9 @@ python3-lsp-server, scikit-build-core).
 
 ### No boot is timed per codec
 
-`110_iso.sh` fails a base ISO over 1,900 MiB. A base ISO with Orca, BRLTTY,
+`110_iso.sh` fails a base ISO over 2,040 MiB. A base ISO with Orca, BRLTTY,
 plocate, ISO Image Writer and Adwaita measures about 1,700 MiB (1,699 MiB measured) in the default
-zstd:19 (see [The codec](../05-developer/build-system.md#the-codec)), about 200 MiB under the gate,
+zstd:19 (see [The codec](../05-developer/build-system.md#the-codec)), about 340 MiB under the gate,
 with the noto-fonts-extra that `ports/base` also names (Indic and Southeast Asian scripts, 13 MB
 unpacked, 2.9 MB as an xz package) counted in it. The ledger
 `088_ledger.sh` writes names the largest packages and why each is there, `KDOS_ISO_COMP=xz-bcj` is
@@ -1757,7 +1789,11 @@ that:
 
 Without it, a push can carry a layout no build resolves, a patch *KDOS from Scratch* cannot
 describe, a book or README that does not match the tree, or a source nobody has published, and
-every other clone's `make fetch` then depends on upstream still serving that file. Setting
+every other clone's `make fetch` then depends on upstream still serving that file. GitHub runs the
+tree checks on every push and pull request
+([Continuous integration](../05-developer/testing.md#continuous-integration)), so the first four
+are marked on the commit once it is pushed, but that run refuses nothing, and it cannot check the
+archive: an unpublished source is caught only by the hook. Setting
 `core.hooksPath` replaces `.git/hooks` as a whole, so git-lfs's hooks, or any other hooks
 installed there, stop running in that clone.
 

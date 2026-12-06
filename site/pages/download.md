@@ -43,10 +43,11 @@ button: Install | #install
   {{DISK_ONE}} without swap, gets one slot and no undo
 - a network for software beyond the ISO, and for firmware the ISO does not carry. *Firmware* is
   the small program a device loads from the system before it works. The ISO has Intel's, AMD's,
-  MediaTek's and Realtek's. An NVIDIA graphics card from the GeForce GTX 950 on, a Qualcomm,
-  Atheros or Broadcom Wi-Fi card and many laptops' speakers need `sudo kdos firmware sync` first,
-  over Ethernet, a USB-tethered phone or a Wi-Fi card that already works; the installer adds it to
-  the new system when it has a network
+  MediaTek's and Realtek's, the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops,
+  and the Cirrus and TI amplifiers of laptop speakers. An NVIDIA graphics card from the GeForce
+  GTX 950 on and less common devices need `sudo kdos firmware sync` first, over Ethernet, a
+  USB-tethered phone or a Wi-Fi card that already works; the installer adds it to the new system
+  when it has a network
 
 ## Download and install
 
@@ -165,25 +166,45 @@ left ticked as they are by default, sets up the slots that let an update be undo
 
 The installer does not shrink another system's partition for you; to keep Windows or another
 Linux, [make the room first](book:02-user-guide/installation.md#beside-another-system), and that
-install gets one slot. KDOS's boot menu lists only KDOS: on UEFI, start the other system from the
-firmware's boot menu; on legacy BIOS, where KDOS's boot loader takes the disk's boot code, the
-other system does not start from that disk.
+install gets one slot. On UEFI, KDOS's boot menu gets an entry for the other system's loader; on
+legacy BIOS, where KDOS's boot loader takes the disk's boot code, the other system does not start
+from that disk.
 [Installation](book:02-user-guide/installation.md) goes through every page.
 :::
 
+## What is on the ISO
+
+Beside the Plasma desktop, the KDE applications every desk pins and Firefox ESR, the ISO carries
+applications to work and play with. They run in the live session with no network, and the
+installer copies them to the new system:
+
+| For | On the ISO |
+|---|---|
+| Documents, spreadsheets, presentations | Calligra Words, Sheets and Stage; Okular for PDFs |
+| Images | GIMP, KolourPaint, Gwenview |
+| Video | Kdenlive to edit, Haruna to watch. Kdenlive has no Motion Tracker effect: KDOS builds its engine without the OpenCV library it needs |
+| Audio | Kwave to edit, Elisa to listen |
+| Webcam, torrents | Kamoso, KTorrent |
+| Games | KPatience, KMines, KSudoku, KMahjongg, KBlocks, KBreakout, KNetWalk, Kapman and Luanti |
+| Retro games | RetroArch with NES, SNES, Mega Drive, Game Boy and Game Boy Advance cores, Stella for the Atari 2600, and DOSBox Staging. They come with no games |
+
+Two groups add the rest in one step, from the installer's application page, from the Welcome
+tour's Make It Yours page, or with `sudo kdos update install <group>`: `everyday` is LibreOffice
+and Thunderbird, and `games` is SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD and
+other free games.
+
 ## Adding software
 
-The ISO carries the desktop, the core KDE applications and Firefox; everything else is a download
-away. KDOS packages software as *ports*: a port is a program KDOS compiles from a recipe in its
+Everything the ISO does not carry is a download away. KDOS packages software as *ports*: a port is a program KDOS compiles from a recipe in its
 own repository. Software comes three ways, and Discover, the software centre, shows all three side
 by side once it has fetched the release's package index, which it does when it opens with a
 network:
 
 | Way | What it is | From a terminal |
 |---|---|---|
-| **Native, prebuilt** | Any of the {{PORTS}} ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover calls it *KDOS system* | `sudo kdos update install <name>` |
-| **Native, built here** | The same port, compiled on your machine from its recipe. Discover calls it *KDOS, built on this computer* | `sudo kdos update install --source <name>` |
-| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the {{APPS}} applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](book:06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover calls it *Debian, built in a box* | `kdos app install <id>` |
+| **Native, prebuilt** | Any of the {{PORTS}} ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
+| **Native, built here** | The same port, compiled on your machine from its recipe. Discover labels it *Built from source* | `sudo kdos update install --source <name>` |
+| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the {{APPS}} applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](book:06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
 
 Each native application with a menu entry has been started on KDOS, but they have
 [not been used in earnest](book:06-reference/known-gaps.md#the-native-applications-have-been-opened-not-used),
@@ -193,13 +214,49 @@ Ports also come in {{GROUPS}} groups, so a set installs in one step:
 
 ```sh
 kdos update groups                     # every group, whether it is installed, and its download size
-sudo kdos update install office        # a group: LibreOffice, Calibre and TeXstudio
-sudo kdos update install gimp          # one program, prebuilt
+sudo kdos update install everyday      # a group: LibreOffice and Thunderbird
+sudo kdos update install krita         # one program, prebuilt
 kdos app search scribus                # the boxed catalogue
 kdos app install app.scribus           # a boxed application
 ```
 
 [Applications](book:02-user-guide/applications.md) covers every way in full.
+
+## The full offline ISO
+
+For a computer with no network, or a slow one, the release also has a *full offline ISO*,
+`kdos-full-{{TAG}}.iso`: the same live system, with every native prebuilt package of the release
+and the source of every port on the medium. Started from it, the live session, Discover, the
+installer's groups and `sudo kdos update install` take native software from the stick with no
+network, and an installed system does too once the stick is mounted at `/mnt/iso`
+([The full offline ISO](book:03-architecture/packaging.md#the-full-offline-iso)). Boxed
+applications still come from Debian over the network.
+
+It is many times the size of the live ISO, so it is stored in parts of under 2 GB each,
+`kdos-full-{{TAG}}.iso.part01` onwards; the [release page]({{RELEASE_URL}}) gives the exact size and
+the number of parts, and needs a USB stick at least that large. The same parts are on GitHub and on
+the [SourceForge mirror](https://sourceforge.net/projects/kdos-linux/files/{{TAG}}/), and
+`SHA256SUMS` lists every part and the whole image.
+
+The script [`kdos-get-full.sh`]({{DOWNLOAD}}/kdos-get-full.sh) does it all on Linux: it
+checks `SHA256SUMS` against the release key `{{KEYID}}` as [Check it](#check-it) does by hand,
+downloads each part from GitHub, or from SourceForge when GitHub fails, picks up where a stopped
+download left off, checks every part, joins them and checks the image. It needs curl or wget,
+OpenSSL 3 and `xxd`:
+
+```sh
+sh kdos-get-full.sh {{TAG}}
+```
+
+By hand, download every part, `SHA256SUMS`, `SHA256SUMS.sig` and `kdos-release.pub` into one
+folder, check the signature as in [Check it](#check-it), and then:
+
+```sh
+cat kdos-full-{{TAG}}.iso.part* > kdos-full-{{TAG}}.iso
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+It must print `kdos-full-{{TAG}}.iso: OK`.
 
 ## Staying up to date
 

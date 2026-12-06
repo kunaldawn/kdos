@@ -46,13 +46,16 @@ piece of software), or one piece of KDOS's desktop code, can be rebuilt on its o
 ## Help and contributing
 
 On a KDOS machine, `kdos doctor` checks the system for the things that commonly break, and
-`kdos version` says which release it runs. For a bug or a question, open an
-[issue on GitHub]({{ISSUES}}) with the output of both. Read
-[Known gaps](book:06-reference/known-gaps.md) first: what it lists is already known.
+`kdos version` says which release it runs. For a bug, open an [issue on GitHub]({{ISSUES}}) with
+the bug form, which asks for the file `kdos report` writes; ask a question in
+[GitHub Discussions]({{REPO}}/discussions). Read [Known gaps](book:06-reference/known-gaps.md)
+first: what it lists is already known. A security problem is reported privately, as
+[the security policy](repo:SECURITY.md) says.
 
 The easiest way to contribute is a port, a recipe for one piece of software.
 [Writing ports](book:05-developer/writing-ports.md) explains the format and walks through adding
-one, and [Testing](book:05-developer/testing.md) the checks a change has to pass.
+one, [Testing](book:05-developer/testing.md) the checks a change has to pass, and
+[CONTRIBUTING.md](repo:CONTRIBUTING.md) the rules every change keeps and how one lands.
 
 ## Licence
 

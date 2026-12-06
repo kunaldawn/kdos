@@ -2,7 +2,8 @@
 
 This page covers typing languages a
 [keyboard layout](locale-and-console.md#changing-the-keyboard-layout-of-the-consoles-and-the-desktop)
-alone cannot type, Chinese, Japanese and Korean among them, through [fcitx5]{.idx}: which engines
+alone cannot type, Chinese, Japanese, Korean and the Indic scripts among them, through
+[fcitx5]{.idx}: which engines
 ship, how KWin starts them, the files and the settings page they are configured through, switching
 between them, and what to check when typing comes out as Latin. How the engine, KWin and the
 application are wired together is in
@@ -16,22 +17,31 @@ application are wired together is in
 | [fcitx5-chinese-addons](#port-fcitx5-chinese-addons), over [libime](#port-libime) | `pinyin`, `shuangpin` and the table methods such as `wbx` (Wubi) and `cangjie` |
 | [fcitx5-anthy](#port-fcitx5-anthy), over [anthy-unicode](#port-anthy-unicode) | `anthy`, for Japanese |
 | [fcitx5-hangul](#port-fcitx5-hangul), over [libhangul](#port-libhangul) | `hangul`, for Korean |
+| [fcitx5-m17n](#port-fcitx5-m17n), over [m17n-lib](#port-m17n-lib) and [m17n-db](#port-m17n-db) | `m17n_<language>_<method>`, such as `m17n_hi_inscript`, `m17n_hi_itrans`, `m17n_ta_tamil99` and `m17n_bn_inscript`: the Indic scripts, Sinhala, Thai, Lao, Khmer, Tibetan, Amharic and more |
+| [fcitx5-table-other](#port-fcitx5-table-other) | Table methods typed by fcitx5-chinese-addons' table engine: Indic tables such as Tamil Remington and Malayalam phonetic, Amharic, Arabic, Cyrillic, IPA, LaTeX and emoji |
+| [fcitx5-sayura](#port-fcitx5-sayura) | `sayura`, for Sinhala |
+| [fcitx5-table-extra](#port-fcitx5-table-extra) | More Chinese tables: Cangjie 3 and 5, Quick, Array 30, Boshiamy, Zhengma, Wubi 98 and Cantonese |
+| [fcitx5-unikey](#port-fcitx5-unikey) | `unikey`, for Vietnamese: Telex, VNI and VIQR |
 | [fcitx5-qt](#port-fcitx5-qt) | fcitx5's Qt 6 module, for Qt 6 programs that do not use the Wayland text-input route |
 | [fcitx5-gtk](#port-fcitx5-gtk) | fcitx5's GTK 3 and GTK 4 modules, which reach fcitx5 over D-Bus: the route of a GTK program under Xwayland |
 | [fcitx5-configtool](#port-fcitx5-configtool) | System Settings → **Input Method**, and `fcitx5-config-qt` |
 | [kwin](#port-kwin) | Starts fcitx5 for the session and relays it to applications over `text-input` |
 | [plasma-keyboard](#port-plasma-keyboard) | The on-screen keyboard, the other input method KWin can start |
 
-All of them are built by `50_desktop`. The base the ISO carries holds the framework and its
-pieces, fcitx5, fcitx5-qt, fcitx5-configtool, kwin and plasma-keyboard, but no language engine:
-each engine comes with its language group, which also brings fcitx5-gtk and the fonts the
-language needs:
+All of them are built by `50_desktop`, but for m17n-lib and m17n-db, which `41_system` builds.
+The base the ISO carries holds the framework and its pieces, fcitx5, fcitx5-qt, fcitx5-configtool,
+kwin and plasma-keyboard, and one engine, fcitx5-m17n with its two libraries, whose Indic
+scripts the base's fonts already draw. Every other engine comes with its language group, which
+also brings fcitx5-gtk and the fonts the language needs, or is installed by name:
 
 | Group | Engine | Install |
 |:--|:--|:--|
 | `lang-zh` | fcitx5-chinese-addons | `sudo kdos update install lang-zh` |
 | `lang-ja` | fcitx5-anthy | `sudo kdos update install lang-ja` |
 | `lang-ko` | fcitx5-hangul | `sudo kdos update install lang-ko` |
+| `lang-in` | fcitx5-table-other and fcitx5-sayura, with fcitx5-chinese-addons for the table engine | `sudo kdos update install lang-in` |
+| — | fcitx5-unikey | `sudo kdos update install fcitx5-unikey` |
+| — | fcitx5-table-extra | `sudo kdos update install fcitx5-table-extra` |
 
 Installing a group is in [Groups](updating.md#groups). There is
 no service script and no autostart entry: KWin starts fcitx5 as the session's input method and
@@ -52,13 +62,15 @@ Which engines a key can reach. `/etc/skel` carries none: the session writes it a
 login, before KWin starts fcitx5, from the system keyboard layout in `/etc/kdos/xkb.conf`. It is
 one group, `Default`, whose `Default Layout` is the first layout of `XKBLAYOUT` with the first
 variant of `XKBVARIANT` after a dash (`de-nodeadkeys`), and whose items are `keyboard-<layout>`,
-then `pinyin`, `anthy` and `hangul`, the engines of the three language groups; an engine whose
-group is not installed is in the list but cannot be reached. With no layout in `xkb.conf`
+then `pinyin`, `anthy` and `hangul`, the engines of the three CJK language groups, then, when
+fcitx5-m17n's add-on is installed, as it is on the base, `m17n_hi_inscript` (Hindi Inscript) and
+`m17n_ta_tamil99` (Tamil 99); fcitx5 offers an item only when its engine is installed. With no
+layout in `xkb.conf`
 it takes the one locale1 serves, which follows the console keymap, and `us` when that names none
 either. A profile that exists is never rewritten. From `fs/usr/local/lib/kdos/session-common.sh`,
 which `kdos-session-wrapper` and the Plasma environment script both call:
 
-<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=154-211 pin=787320f78c94 -->
+<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=154-222 pin=de6189f7070e -->
 
 The layout can matter beyond fcitx5: with *Allow Overriding System XKB Settings* on, fcitx5
 writes the group's layout into `~/.config/kxkbrc`, which outranks `/etc/xdg/kxkbrc` (the
@@ -127,18 +139,20 @@ service:
 A boxed application reaches fcitx5 through KWin, never directly. `kdos-appbox` sets one variable
 for it (`src/system/kdos-appbox/main.c`):
 
-<!-- kfs:include src/system/kdos-appbox/main.c lines=526-538 pin=afbe7df0b3c1 -->
+<!-- kfs:include src/system/kdos-appbox/main.c lines=529-541 pin=afbe7df0b3c1 -->
 
 ## Usage
 
 ### Typing in another language
 
 1. Install the language's group, if you have not: `sudo kdos update install lang-zh` (or
-   `lang-ja`, `lang-ko`), then log out and in again so fcitx5 loads the new engine.
+   `lang-ja`, `lang-ko`, `lang-in`), then log out and in again so fcitx5 loads the new engine.
+   The m17n engine, for Hindi, Tamil and the other Indic scripts, is already installed.
 2. Click into a text field of an application, host or boxed.
 3. Press `Ctrl+Space` to turn the input method on. fcitx5 switches from the layout item (`keyboard-de` on a German
    machine) to the engine used last; the first time, that is the first installed engine after it
-   in the profile (`pinyin`, then `anthy`, then `hangul`).
+   in the profile (`pinyin`, then `anthy`, then `hangul`, then `m17n_hi_inscript`), so on a
+   machine with no CJK group it is Hindi Inscript.
 4. Type. The text being composed is shown in the field, and the numbered candidates appear in
    fcitx5's candidate window beside it; choose a candidate with its number key.
 5. Press `Ctrl+Space` again to go back to plain typing.
@@ -153,7 +167,8 @@ typing and back. The input method's tray icon shows which engine is in use.
 2. **Add Input Method**. The list opens with **Only Show Current Language** ticked, and the
    session's language is always English, so it holds only English keyboard layouts: untick it,
    or type the engine's name in the list's **Search…** field. Pick the engine, for example
-   **Shuangpin**, **Wubi** or **Anthy**, and **Add**.
+   **Shuangpin**, **Wubi**, **Anthy**, or one of the m17n methods, whose names end in *(M17N)*,
+   and **Add**.
 3. **Apply**. fcitx5 reloads, and the engine is in the group at once.
 
 The same page sets the hotkeys and, through each engine's configure button, its options.
@@ -213,10 +228,12 @@ memory, so a changed profile lasts until power-off unless a persistence store ex
    the Virtual Keyboard page, and `grep -A1 Wayland ~/.config/kwinrc` for an `InputMethod` of your
    own that names something else.
 2. `fcitx5-remote -n` while the field has the focus. The layout item, such as `keyboard-us`, after
-   `Ctrl+Space` means no engine is installed: the input method profile names pinyin, anthy and
-   hangul, but each comes only with its language group. `kdos update groups` shows which groups
-   are installed; install the one you need with `sudo kdos update install lang-zh` (or `lang-ja`,
-   `lang-ko`), then log out and back in.
+   `Ctrl+Space` means no engine in the profile is installed: the profile names pinyin, anthy and
+   hangul, each of which comes only with its language group, and the m17n methods only when
+   fcitx5-m17n was installed at the first login. `kdos update groups` shows which groups are
+   installed; install the one you need with `sudo kdos update install lang-zh` (or `lang-ja`,
+   `lang-ko`, `lang-in`), then log out and back in, and add an engine the profile does not name
+   on the Input Method page.
 3. Check the application in another program: if it works in another GTK or Qt program and not in
    this one, the toolkit is the cause.
 

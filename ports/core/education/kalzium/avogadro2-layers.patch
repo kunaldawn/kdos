@@ -10,6 +10,8 @@ reapplies it on every new molecule. The view also takes an opaque
 background from the palette's Base colour, since the scene default is
 transparent and shows the window behind it on Wayland.
 
+To offer upstream: education/kalzium.
+
 --- a/compoundviewer/kalziumglwidget.cpp
 +++ b/compoundviewer/kalziumglwidget.cpp
 @@ -8,6 +8,8 @@

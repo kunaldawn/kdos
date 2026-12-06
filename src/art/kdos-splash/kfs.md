@@ -1,6 +1,7 @@
 ## About
 `kdos-splash` is the boot animation, drawn straight to `/dev/fb0`: the KDOS mark fading in from
 black, or with `kdos.splash=phosphor` on the kernel command line Phosphor mode's CRT power-on,
+or with `kdos.splash=snow` the holiday look's flakes falling behind the mark for the first seconds,
 then the list of boot stages under a progress bar, until `rcS` hands the screen to the display
 manager. One process covers the whole boot. The initramfs starts it, it survives `switch_root`,
 and later stages reach it through the FIFO `/dev/.kdos-splash`. What it draws, the commands it
@@ -99,7 +100,13 @@ under a running splash through the same stand-in for `/dev`.
 The motion comes from the kernel command line because the power-on runs in the initramfs, before
 any root filesystem with a setting in it is mounted. `KDOS_SPLASH_CMDLINE` names a file read in
 its place, and `kdos-splash preview` takes the motion and then an accent as optional last
-arguments, so both motions and every scheme can be rendered and compared on a development host.
+arguments, so every motion and every scheme can be rendered and compared on a development host.
+
+The snow is drawn from each flake's index through an integer hash, so a boot and a `preview` at the
+same second draw the same flakes, and it falls only in the band above the rule, never over the
+stage list. Flakes start for six seconds and each falls once more, so the frame a hand-off holds,
+which KSplash starts from, is Modern's, and the self-test compares the two pixel for pixel. The
+frames come every 66 ms while flakes can still be falling and every 90 ms after, as in Modern.
 
 The line under the wordmark names the release: `Kool Desktop Operating System 0.3`, with
 `+<BUILD_ID>` on any build but a release one. It comes from a root's `/etc/kdos-release` (its

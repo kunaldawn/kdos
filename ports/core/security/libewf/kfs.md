@@ -31,9 +31,10 @@ one of the libyal libraries, as are [libbfio](#port-libbfio), [libvhdi](#port-li
   the Adler-32 checksums from zlib rather than from libewf's own implementation.
 - `--with-bzip2` — Build libewf's bzip2 chunk compression on [bzip2](#port-bzip2), for `Ex01` images
   whose chunks are bzip2-compressed. Upstream's README lists bzip2 compression of `Ex01` as not supported, a work in progress.
-- `--with-libuuid=/usr` — Generate image GUIDs with util-linux's `libuuid`; `ewfacquire` writes one
-  into each image it makes. The switch names a directory rather than `yes` because the pkg-config
-  branch of this release's `libuuid.m4` links nothing.
+- `--with-libuuid` — Generate image GUIDs with util-linux's `libuuid`, found through its
+  pkg-config file; `ewfacquire` writes one into each image it makes. The switch names no
+  directory: given one, this release's `libuuid.m4` finds the library and then fails configure,
+  because it tests that result for a `yes` that it never sets.
 - `--with-libfuse` — Build `ewfmount` on libfuse. The tree's [fuse](#port-fuse) is libfuse 3, which
   configure finds and `ewfmount` uses through its `HAVE_LIBFUSE3` code.
 - `--disable-rpath` — Link the tools without an `RPATH` to `/usr/lib`.

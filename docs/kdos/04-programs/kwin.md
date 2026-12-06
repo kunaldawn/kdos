@@ -68,7 +68,7 @@ logs `Failed to gain real time thread priority` and composites at normal priorit
 
 ## What the port builds
 
-The `kwin` port builds KWin 6.8.3 with its X11 window management on, for Xwayland, and makes each
+The `kwin` port builds KWin 6.8.4 with its X11 window management on, for Xwayland, and makes each
 optional feature KDOS relies on a requirement of the configure rather than something CMake drops
 in silence: activities, emulated input through libei (the RemoteDesktop and InputCapture portals,
 KDE Connect's remote input), the zoom's AT-SPI focus and caret trackers, the handbooks of

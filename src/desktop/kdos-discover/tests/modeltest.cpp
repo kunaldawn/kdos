@@ -42,7 +42,10 @@ private Q_SLOTS:
     void catalogueChains();
     void catalogueListing();
     void groupListing();
+    void nativeGroups();
+    void methods();
     void chainListing();
+    void updateListing();
     void packd();
     void meta();
     void boxesJson();
@@ -88,6 +91,11 @@ void ModelTest::catalogueFile()
     // `deb` above its pack row, and an `about` may come before or after it.
     const CatalogueRow maxima = cat.rows.value(u"app.maxima"_s);
     QVERIFY(maxima.vendorDeb);
+    QVERIFY(!maxima.vendorRepo);
+    // A `repo` row is its publisher's own package too, from an apt
+    // repository.
+    QVERIFY(cat.rows.value(u"app.tool"_s).vendorDeb);
+    QVERIFY(cat.rows.value(u"app.tool"_s).vendorRepo);
     QCOMPARE(maxima.license, u"MIT"_s);
     QCOMPARE(maxima.author, u"Maxima Team"_s);
     QCOMPARE(maxima.homepage, u"https://maxima.example/"_s);
@@ -115,6 +123,18 @@ void ModelTest::catalogueFile()
     const Catalogue late = parseCatalogue("base base -\napp app.a base a\ngroup g app.a\ngroup g Described late\ngroup g Not this one\n");
     QCOMPARE(late.group(u"g"_s)->members, QStringList{u"app.a"_s});
     QCOMPARE(late.group(u"g"_s)->description, u"Described late"_s);
+
+    // A `bin` row is its publisher's archive; a .deb is a `deb` row's.
+    const Catalogue bins = parseCatalogue(
+        "base base -\napp app.d base -\napp app.t base -\n"
+        "deb app.d url https://x.example/d.deb\n"
+        "bin app.t tar github x/t t-{version}.tar.gz\n"
+        "bin app.none tar https://x.example/n.tar.gz\n");
+    QVERIFY(bins.rows.value(u"app.d"_s).vendorDeb);
+    QVERIFY(!bins.rows.value(u"app.d"_s).vendorDownload);
+    QVERIFY(bins.rows.value(u"app.t"_s).vendorDownload);
+    QVERIFY(!bins.rows.value(u"app.t"_s).vendorDeb);
+    QVERIFY(!bins.rows.contains(u"app.none"_s));
 }
 
 void ModelTest::catalogueChains()
@@ -138,6 +158,90 @@ void ModelTest::catalogueListing()
     QCOMPARE(l[1].tagline, u"Page layout\twith a tab"_s);
     QVERIFY(!l[1].installed);
     QCOMPARE(l[2].bytes, quint64(30000000));
+    // The method is the last field: `proprietary` marks the row, `box` and
+    // a row of seven fields do not, and a tagline with a tab keeps it.
+    QVERIFY(l[1].proprietary);
+    QVERIFY(!l[0].proprietary);
+    QVERIFY(!l[2].proprietary);
+    QVERIFY(!l[3].proprietary);
+    QCOMPARE(l[3].tagline, u"Text recognition"_s);
+}
+
+void ModelTest::nativeGroups()
+{
+    const QList<NativeGroup> g = parseNativeGroups(
+        "# a comment\n"
+        "group kde-games KDE games\n"
+        "kde-gear-games\n"
+        "\n"
+        "group graphics Graphics, photos and 3D   # a trailing comment\n"
+        "gimp krita\n"
+        "inkscape gimp\n"
+        "group bare\n"
+        "group -bad Not an id\n"
+        "stray\n");
+    QCOMPARE(g.size(), 3);
+    QCOMPARE(g[0].id, u"kde-games"_s);
+    QCOMPARE(g[0].title, u"KDE games"_s);
+    QCOMPARE(g[0].members, QStringList{u"kde-gear-games"_s});
+    QCOMPARE(g[1].title, u"Graphics, photos and 3D"_s);
+    QCOMPARE(g[1].members, (QStringList{u"gimp"_s, u"krita"_s, u"inkscape"_s}));
+    // A group with no title is called by its id; one whose id is no id
+    // takes its members with it.
+    QCOMPARE(g[2].title, u"bare"_s);
+    QVERIFY(g[2].members.isEmpty());
+
+    // A meta port is a recipe with no `source =`: it installs its depends.
+    QCOMPARE(metaPortMembers("name = kde-gear-games\nversion = 1\ndepends = kpat  kmines\n"), (QStringList{u"kpat"_s, u"kmines"_s}));
+    QVERIFY(metaPortMembers("name = gimp\nsource = gimp.tar.xz\ndepends = gtk3\n").isEmpty());
+    QVERIFY(metaPortMembers("# depends = x\nname = y\n").isEmpty());
+    QVERIFY(metaPortMembers(QByteArray()).isEmpty());
+}
+
+// Every lane has its label, the plan's five words, and its explanation.
+void ModelTest::methods()
+{
+    const QList<std::pair<Lane, Method>> lanes{
+        {Lane::Port, Method::Prebuilt},
+        {Lane::PortSource, Method::Source},
+        {Lane::Catalogue, Method::Box},
+        {Lane::Set, Method::Box},
+        {Lane::Debian, Method::Box},
+        {Lane::Box, Method::Box},
+        {Lane::Pack, Method::Pack},
+        {Lane::Archive, Method::Pack},
+        {Lane::PackFile, Method::Pack},
+    };
+    for (const auto &[lane, method] : lanes) {
+        Entry e;
+        e.lane = lane;
+        QCOMPARE(methodOf(e), method);
+        QVERIFY(!methodExplanation(method).isEmpty());
+    }
+    Entry e;
+    e.lane = Lane::Catalogue;
+    e.proprietary = true;
+    QCOMPARE(methodOf(e), Method::BoxProprietary);
+    e.lane = Lane::Set;
+    QCOMPARE(methodOf(e), Method::BoxProprietary);
+    // A catalogue row whose pack is here installs from the pack, whatever
+    // its licence.
+    e.lane = Lane::Catalogue;
+    e.packOrigin = u"medium"_s;
+    QCOMPARE(methodOf(e), Method::Pack);
+    e.packOrigin = u"store"_s;
+    QCOMPARE(methodOf(e), Method::Pack);
+
+    QCOMPARE(methodLabel(Method::Prebuilt), u"Prebuilt"_s);
+    QCOMPARE(methodLabel(Method::Source), u"Built from source"_s);
+    QCOMPARE(methodLabel(Method::Box), u"Box app"_s);
+    QCOMPARE(methodLabel(Method::BoxProprietary), u"Box app · Proprietary"_s);
+    QCOMPARE(methodLabel(Method::Pack), u"Pack"_s);
+
+    QCOMPARE(methodMarkers(Method::BoxProprietary), (QStringList{u"kdos-method:box"_s, u"kdos-method:proprietary"_s}));
+    QCOMPARE(methodMarkers(Method::Source), QStringList{u"kdos-method:source"_s});
+    QVERIFY(isMethodMarker(u"kdos-method:pack"_s));
+    QVERIFY(!isMethodMarker(u"kdos-set:office"_s));
 }
 
 void ModelTest::groupListing()
@@ -164,6 +268,23 @@ void ModelTest::chainListing()
     QCOMPARE(unbuiltChainBytes(c, u"base"_s), quint64(0));
     QCOMPARE(unbuiltChainBytes(c, u"rt-unknown"_s), quint64(0));
     QCOMPARE(unbuiltChainBytes(c, QString()), quint64(0));
+}
+
+void ModelTest::updateListing()
+{
+    const QString d = u"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"_s;
+    const QHash<QString, CatalogueUpdate> u = parseUpdateListing(
+        "app.kcalc\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "app.scribus\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\tfedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+        "deb:gimp\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "app.short\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "app.bad\t-\tnot-a-digest\n");
+    QCOMPARE(u.size(), 2);
+    // An image with no digest has none to show.
+    QVERIFY(u.value(u"app.kcalc"_s).built.isEmpty());
+    QCOMPARE(u.value(u"app.kcalc"_s).wanted, d);
+    QCOMPARE(u.value(u"app.scribus"_s).built, d);
+    QCOMPARE(u.value(u"app.scribus"_s).wanted, u"fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"_s);
 }
 
 void ModelTest::packd()
@@ -282,6 +403,12 @@ void ModelTest::trayRules()
     QCOMPARE(v, u"0.2.14"_s);
     QVERIFY(!updateOffer(fixture("update-none.json")));
     QVERIFY(!updateOffer(""));
+
+    // `dropped`: the names a package may have, each once, in order.
+    QCOMPARE(droppedPackages(R"({"dropped":["gone-app","x; y","gone-app",".hidden","libsigc++3"]})"),
+             (QStringList{u"gone-app"_s, u"libsigc++3"_s}));
+    QVERIFY(droppedPackages(fixture("update-offer.json")).isEmpty());
+    QVERIFY(droppedPackages("").isEmpty());
 
     const auto armed = QJsonDocument::fromJson(fixture("bootctl-armed.json")).object().toVariantMap();
     const auto trial = QJsonDocument::fromJson(fixture("bootctl-trial.json")).object().toVariantMap();
@@ -410,7 +537,7 @@ void ModelTest::installPreview()
     QCOMPARE(p.restores, 1);
     QCOMPARE(p.built, (QStringList{u"libfoo"_s, u"bat"_s}));
     said = installPreviewText(p);
-    QVERIFY(said.startsWith(u"Builds 2 packages here and installs 1 prebuilt and restores the development files of 1 installed package, downloading 1"_s));
+    QVERIFY(said.startsWith(u"Installs 1 prebuilt and builds 2 from source and restores the development files of 1 installed package, downloading 1"_s));
     QVERIFY(said.contains(u"building can take hours"_s));
     QVERIFY(said.contains(u"Built here: libfoo, bat"_s));
 
@@ -429,7 +556,7 @@ void ModelTest::installPreview()
     QCOMPARE(p.builds, 1);
     QCOMPARE(p.built, QStringList{u"ktimer"_s});
     said = installPreviewText(p);
-    QVERIFY(said.startsWith(u"Builds 1 package here and installs 1 prebuilt and restores the development files of 229 installed packages, downloading 1"_s));
+    QVERIFY(said.startsWith(u"Installs 1 prebuilt and builds 1 from source and restores the development files of 229 installed packages, downloading 1"_s));
     QVERIFY(!said.contains(u"230"_s));
     QVERIFY(said.contains(u"building can take hours"_s));
     QVERIFY(said.contains(u"Built here: ktimer"_s));
@@ -438,10 +565,10 @@ void ModelTest::installPreview()
     QCOMPARE(p.restores, 229);
     QCOMPARE(p.builds, 2);
     QCOMPARE(p.built, (QStringList{u"ktimer"_s, u"c"_s}));
-    QVERIFY(installPreviewText(p).startsWith(u"Builds 2 packages here and installs 3 prebuilt and restores the development files of 229 installed packages, downloading"_s));
+    QVERIFY(installPreviewText(p).startsWith(u"Installs 3 prebuilt and builds 2 from source and restores the development files of 229 installed packages, downloading"_s));
     // Restores alone, built and not, and from the cache.
     p = parseInstallPreview("d source 1.0-1\nz dev z-1-1.tar.xz 4096\ntotal 1 0 1\n");
-    QCOMPARE(installPreviewText(p), u"Builds 1 package here and restores the development files of 1 installed package, already downloaded; building can take hours.<br/>Built here: d"_s);
+    QCOMPARE(installPreviewText(p), u"Builds 1 package from source and restores the development files of 1 installed package, already downloaded; building can take hours.<br/>Built here: d"_s);
     p = parseInstallPreview("y dev y-1-1.tar.xz 4096\nz dev z-1-1.tar.xz 4096\ntotal 2 8192 0\n");
     QVERIFY(installPreviewText(p).startsWith(u"Restores the development files of 2 installed packages; downloads 8"_s));
     p = parseInstallPreview("x prebuilt x-1-1.tar.xz 4096\nz dev z-1-1.tar.xz 4096\ntotal 2 0 0\n");
@@ -454,11 +581,11 @@ void ModelTest::installPreview()
     QCOMPARE(p.builds, 1);
     QVERIFY(installPreviewText(p).contains(u"a&lt;b"_s));
     QVERIFY(!installPreviewText(p).contains(u"a<b"_s));
-    QVERIFY(installPreviewText(p).startsWith(u"Builds 1 package here and installs 1 prebuilt, downloading 10"_s));
+    QVERIFY(installPreviewText(p).startsWith(u"Installs 1 prebuilt and builds 1 from source, downloading 10"_s));
 
     // Built here beside a package already in the cache.
     p = parseInstallPreview("c prebuilt c-1-1.tar.xz 4096\nd source 1.0-1\ntotal 1 0 1\n");
-    QVERIFY(installPreviewText(p).startsWith(u"Builds 1 package here and installs 1 prebuilt, already downloaded; building can take hours."_s));
+    QVERIFY(installPreviewText(p).startsWith(u"Installs 1 prebuilt and builds 1 from source, already downloaded; building can take hours."_s));
 
     // Nothing to do, and no dry run at all.
     p = parseInstallPreview("total 0 0 0\nkate is already installed\n");
@@ -581,6 +708,40 @@ void ModelTest::plansInstall()
     e.id = u"app.maxima"_s;
     QVERIFY(!installPlan(e, ctx).isValid()); // no chain
 
+    // A proprietary row asks first, with its method and its licence, and
+    // only then builds; a pack of one is composed, and asks nothing.
+    e.id = u"app.kcalc"_s;
+    e.name = u"Calc <Pro>"_s;
+    e.proprietary = true;
+    e.license = u"LicenseRef-proprietary=https://example.com/eula"_s;
+    p = installPlan(e, ctx);
+    QVERIFY(p.isValid());
+    QCOMPARE(p.steps.size(), 2);
+    QCOMPARE(p.steps[0].kind, Step::Kind::Ask);
+    QVERIFY(p.steps[0].questionText.contains(u"Box app · Proprietary"_s));
+    QVERIFY(p.steps[0].questionText.contains(u"LicenseRef-proprietary=https://example.com/eula"_s));
+    QVERIFY(p.steps[0].questionText.contains(u"Calc &lt;Pro&gt;"_s));
+    QCOMPARE(argvOf(p.steps[1]), (QStringList{u"kdos-appbox"_s, u"install"_s, u"app.kcalc"_s}));
+    e.id = u"app.scribus"_s;
+    p = installPlan(e, ctx);
+    QVERIFY(p.steps[0].kind != Step::Kind::Ask);
+    e.proprietary = false;
+    e.name.clear();
+    e.license.clear();
+    // An out-of-date box the store built: `kdos-appbox update`, metered by
+    // its chain and the closing line.
+    e.id = u"app.kcalc"_s;
+    e.state = EntryState::Upgradeable;
+    p = installPlan(e, ctx);
+    QVERIFY(p.isValid());
+    QCOMPARE(argvOf(p.steps[0]), (QStringList{u"kdos-appbox"_s, u"update"_s, u"app.kcalc"_s}));
+    QCOMPARE(p.steps[0].meter, Meter::AppboxInstall);
+    QCOMPARE(p.steps[0].units, 5);
+    QVERIFY(p.steps[0].downloads);
+    e.id = u"app.maxima"_s;
+    QVERIFY(!installPlan(e, ctx).isValid()); // no chain to build again
+    e.state = EntryState::None;
+
     Entry set;
     set.lane = Lane::Set;
     set.id = u"office"_s;
@@ -588,6 +749,11 @@ void ModelTest::plansInstall()
     p = installPlan(set, ctx);
     QCOMPARE(argvOf(p.steps[0]), (QStringList{u"kdos-appbox"_s, u"install"_s, u"office"_s}));
     QCOMPARE(p.steps[0].units, 2);
+    set.proprietary = true;
+    p = installPlan(set, ctx);
+    QCOMPARE(p.steps[0].kind, Step::Kind::Ask);
+    QCOMPARE(argvOf(p.steps[1]), (QStringList{u"kdos-appbox"_s, u"install"_s, u"office"_s}));
+    set.proprietary = false;
     set.members.clear();
     QVERIFY(!installPlan(set, ctx).isValid());
 
@@ -826,6 +992,17 @@ void ModelTest::meter()
     QVERIFY(m.feed(u"==> app.kcalc installed"_s));
     QCOMPARE(m.done(), 5);
     QVERIFY(m.finished());
+
+    // An update closes on `updated`, or on `is up to date` with nothing built.
+    StepMeter up(Meter::AppboxInstall, 3);
+    QVERIFY(up.feed(u"    kdos/base is already here"_s));
+    QVERIFY(up.feed(u"==> building kdos/app.kcalc"_s));
+    QVERIFY(up.feed(u"==> app.kcalc updated"_s));
+    QVERIFY(up.finished());
+    StepMeter current(Meter::AppboxInstall, 3);
+    QVERIFY(current.feed(u"==> app.kcalc is up to date"_s));
+    QVERIFY(current.finished());
+    QCOMPARE(current.done(), 3);
 
     StepMeter set(Meter::AppboxSet, 2);
     QVERIFY(!set.feed(u"==> building kdos/base"_s));

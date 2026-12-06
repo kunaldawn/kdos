@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-pa
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 25ec7e4f2d8104adb4583a30b5d516c699109bc2631b100e549ab1ea5b2607ff  plasma-pa-6.8.3.tar.xz
+sha256      = cef2bde2578c11c77fddeab47adb9c1328329aefda5c0974f0aeaab36d5a4ba5  plasma-pa-6.8.4.tar.xz
 description = Plasma volume applet, audio settings page and volume keys, over PulseAudio's protocol
 homepage    = https://invent.kde.org/plasma/plasma-pa
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.1-only AND GPL-3.0-or-later AND LGPL-2.0-only AND LGPL-2.0-or-later

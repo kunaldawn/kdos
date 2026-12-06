@@ -30,3 +30,4 @@ deja-dup
 kbackup
 kget
 ktorrent
+nextcloud-desktop

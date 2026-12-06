@@ -13,6 +13,7 @@
  *   kdos locale [NAME=value...]     print, or replace, the locale settings
  *   kdos keymap [map]               print, or set, the console keymap
  *   kdos in-vm                      exit 0 inside a virtual machine
+ *   kdos in-vm --name               and print which hypervisor it is
  *
  * THE SAME SERVICES SYSTEM SETTINGS USES: timedate1, hostname1 and locale1,
  * served by kdos-settingsd, which writes the files KDOS reads (/etc/localtime,
@@ -23,6 +24,7 @@
  *
  * Exit 0 done, 1 the service refused or did not answer (its message is
  * printed: InvalidArgs means the zone, name or map is not one), 2 usage.
+ * `in-vm` exits 0 inside a virtual machine and 1 outside one.
  * ---------------------------------
  */
 
@@ -43,7 +45,7 @@ static int usage(const char *verb)
 	else if (!strcmp(verb, "keymap"))
 		fprintf(stderr, "usage: kdos keymap [map]\n");
 	else
-		fprintf(stderr, "usage: kdos in-vm\n");
+		fprintf(stderr, "usage: kdos in-vm [--name]\n");
 	return 2;
 }
 
@@ -207,11 +209,59 @@ static int keymap(int argc, char **argv)
 	return rc ? failed("keymap", err) : 0;
 }
 
+/*
+ * `kdos in-vm --name`: the hypervisor, by the same DMI vendor strings
+ * kb_in_vm() matches and in the same order, so the two forms exit alike on
+ * every machine. The words are the ones an init script tests: 58_vmtoolsd
+ * starts only on `vmware` and 58_spice-vdagentd only on `qemu`. A new word
+ * here is one each such script may have to learn; renaming one stops the
+ * service it starts.
+ *
+ * $KDOS_IN_VM_SYSROOT moves /sys, for the self-test's fixture.
+ */
+static const struct {
+	const char *vendor, *name;
+} VM_NAMES[] = {
+	{ "QEMU", "qemu" },
+	{ "Bochs", "bochs" },
+	{ "VirtualBox", "virtualbox" },
+	{ "VMware", "vmware" },
+	{ "innotek", "virtualbox" },
+	{ "Microsoft Corporation", "hyperv" },
+	{ "Parallels", "parallels" },
+	{ "Amazon EC2", "amazon" },
+	{ "Google", "google" },
+};
+
+static int in_vm_name(void)
+{
+	const char *root = getenv("KDOS_IN_VM_SYSROOT");
+	char path[4096], vendor[128] = "";
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/sys/class/dmi/id/sys_vendor",
+		 root ? root : "");
+	f = fopen(path, "re");
+	if (!f)
+		return 1;
+	if (!fgets(vendor, sizeof(vendor), f))
+		vendor[0] = '\0';
+	fclose(f);
+	for (size_t i = 0; i < sizeof(VM_NAMES) / sizeof(VM_NAMES[0]); i++)
+		if (strstr(vendor, VM_NAMES[i].vendor)) {
+			printf("%s\n", VM_NAMES[i].name);
+			return 0;
+		}
+	return 1;
+}
+
 int kdt_machine_main(const char *verb, int argc, char **argv)
 {
 	if (!strcmp(verb, "in-vm")) {
-		/* No output at all: a session script asks with the exit
-		 * status alone. */
+		/* Bare, no output at all: a session script asks with the
+		 * exit status alone. */
+		if (argc == 1 && !strcmp(argv[0], "--name"))
+			return in_vm_name();
 		if (argc)
 			return usage(verb);
 		return kb_in_vm() ? 0 : 1;

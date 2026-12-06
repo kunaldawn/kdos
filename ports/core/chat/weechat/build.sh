@@ -29,7 +29,7 @@ cmake .. \
 	-DENABLE_PERL=ON \
 	-DENABLE_LUA=ON \
 	-DENABLE_TCL=ON \
-	-DTCL_LIBRARY=/usr/lib/libtcl9.0.so \
+	-DTCL_LIBRARY=/usr/lib/libtcl9.1.so \
 	-DTCL_INCLUDE_PATH=/usr/include \
 	-DENABLE_RUBY=ON \
 	-DENABLE_GUILE=ON \

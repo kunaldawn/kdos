@@ -5,6 +5,8 @@ the first Tab stop of every page, but it draws no focus indicator: the
 first Tab seems to do nothing. Draw a frame in the focus colour round it
 while a Tab or Backtab has put the focus there.
 
+To offer upstream: plasma/plasma-welcome.
+
 --- a/src/public/qml/Page.qml
 +++ b/src/public/qml/Page.qml
 @@ -34,10 +34,34 @@

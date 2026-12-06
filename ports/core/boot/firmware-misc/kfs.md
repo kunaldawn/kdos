@@ -1,10 +1,10 @@
 ## About
 
-Every file of [linux-firmware](#port-linux-firmware) no vendor port's rule takes: the Cirrus Logic
-and TI sound amplifiers of many laptops, Marvell, Mellanox, Netronome, QLogic, Chelsio and NXP
-networking, TV tuners and capture cards, USB serial adapters and the older Wi-Fi chips. 3,882 files
-and links, 124,307,763 bytes. It is not on the installation medium; `kdos firmware sync` installs
-it.
+Every file of [linux-firmware](#port-linux-firmware) no other port's rule takes: Marvell, Mellanox,
+Netronome, QLogic, Chelsio and NXP networking, TV tuners and capture cards, USB serial adapters and
+the older Wi-Fi chips. 953 files and links, 118,171,243 bytes. It is not on the installation
+medium; `kdos firmware sync` installs it. The Cirrus Logic and TI speaker amplifiers are
+[firmware-amplifier](#port-firmware-amplifier).
 
 ## Flags
 

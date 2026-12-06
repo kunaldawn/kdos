@@ -36,6 +36,10 @@ machine has:
 - the everyday programs beside them: Haruna (the video player), KolourPaint, Skanpage, Filelight,
   KFind, KCharSelect, KClock and KWalletManager, and VLC, which Elisa plays through;
 - Firefox ESR, the web browser;
+- applications to work and play with: Calligra (Words, Sheets and Stage), GIMP, Kdenlive, Kwave,
+  Kamoso (the webcam), KTorrent, eight KDE games (KPatience, KMines, KSudoku, KMahjongg, KBlocks,
+  KBreakout, KNetWalk and Kapman), Luanti, and the emulators RetroArch, with five cores, Stella
+  and DOSBox Staging, which come with no games;
 - the Orca screen reader and BRLTTY for braille displays;
 - networking, printing and scanning;
 - the *box stack*, the container tools boxed applications run on;
@@ -43,13 +47,14 @@ machine has:
 
 It carries no compiler. The toolchain is the `build-tools` group: `sudo kdos update install
 build-tools` installs a working `cc` with the C library's and the kernel's headers. The Chinese,
-Japanese and Korean input methods are the `lang-zh`, `lang-ja` and `lang-ko` groups. Everything
+Japanese and Korean input methods are the `lang-zh`, `lang-ja` and `lang-ko` groups, LibreOffice
+and Thunderbird the `everyday` group, and the larger free games the `games` group. Everything
 else is one download away, in three ways, described in full in
 [Applications](applications.md#where-applications-come-from):
 
 | Way | What it is |
 |---|---|
-| Native, prebuilt | Any other of the about 2,400 ports, compiled for the release and downloaded from its signed package host, the *binhost*: KDE Gear (all but five modules that cannot run here), LibreOffice, GIMP, Blender, Thunderbird, Wine and the rest, one at a time or in groups |
+| Native, prebuilt | Any other of the about 2,400 ports, compiled for the release and downloaded from its signed package host, the *binhost*: KDE Gear (all but five modules that cannot run here), LibreOffice, Krita, Blender, Thunderbird, Wine and the rest, one at a time or in groups |
 | Native, built on this computer | The same port compiled on the machine from its recipe |
 | Boxed | A Debian application from KDOS's catalogue, built on demand into a rootless container of its own (a *box*) |
 
@@ -156,8 +161,9 @@ In a virtual machine the screen never dims, blanks or locks by itself, and the g
 sleep: KDOS puts a set of virtual-machine defaults in front of its usual ones when the session finds
 it is a guest (see
 [Locking, idle and power](desktop.md#locking-idle-and-power)). On QEMU's `virtio-vga` the Sleep
-action is not offered at all, because the kernel's virtio-gpu driver does not survive a resume and
-leaves the console and a restart hanging after one.
+action is not offered at all: a virtio-gpu driver without suspend hooks left the console and a
+restart hanging after a resume, and no resume has yet been measured on the kernel's current driver,
+which has them.
 
 On VirtualBox 7, choose the type by hand in the New VM wizard: **Linux**, version **Other Linux
 (64-bit)**. VirtualBox cannot identify the ISO and guesses from the machine's name, and a name
@@ -167,7 +173,8 @@ desktop frozen on the session splash or black), and give a SATA controller no mo
 has devices: one made with `VBoxManage storagectl --add sata` has 30, and probing the empty ones
 adds about 25 seconds to the boot. EFI is optional. Turn on 3D acceleration for Phosphor mode.
 KDOS ships no VirtualBox guest additions, so the screen does not follow the window and there is no
-shared clipboard; set the resolution in System Settings → Display Configuration. More is in
+shared clipboard; set the resolution in System Settings → Display Configuration. Under QEMU with a
+SPICE display and under VMware, the medium's guest tools start on their own. More is in
 [Virtual machines](../../kfs/16-wiki/virtual-machines.md#running-kdos-on-virtualbox).
 
 A machine with too little memory stops right after the boot menu with the boot loader's
@@ -240,6 +247,7 @@ choose. Enter, Space and Right boot the highlighted entry at once, even during t
 | Entry | Boots |
 |---|---|
 | KDOS Live | The normal live session |
+| KDOS Live (screen reader) | The same, with the Orca screen reader speaking from the start of the session (the kernel argument `kdos.screenreader`). It is the second entry: press Down once, then Enter, before the countdown ends |
 | KDOS Live (clean session) | The same, ignoring the persistence store for one boot (the kernel argument `nopersist`) |
 | KDOS Live (verbose) | The same, with no splash: every kernel message and every line of the boot scrolls by on the screen (`loglevel=7` in place of `quiet loglevel=3`, and the screen named last of the consoles) |
 | Memory Test (memtest86+) | memtest86+ instead of the kernel. UEFI only: the entry is hidden on a BIOS boot, and absent from an image built without the memtest86+ port |
@@ -358,14 +366,14 @@ The first login of an account opens Welcome Center on the KDOS tour. Its pages c
 - help, and a first-run checklist;
 - **Make It Yours**, the groups of programs KDOS offers.
 
-Make It Yours lists the groups (games, office, graphics, the KDE collections, Chinese, Japanese
+Make It Yours lists the groups (everyday apps, games, office, graphics, the KDE collections, Chinese, Japanese
 and Korean input, and more), each with what it downloads. Tick some and press **Install**: after
 your password, each is downloaded ready-made, one at a time. The page ends with a button to
 Discover for everything else.
 
 Until the computer has the release's package list, the page shows no sizes and offers nothing to
-install. Connect to a network, open Discover, press **Refresh** on its Updates page, then press
-**Look Again**. When no package host can be found for this release (the last refresh found none,
+install, so it fetches the list as it opens. With no network the fetch finds nothing and the page
+says so: connect with **Connect to a Network…**, then press **Look Again**. When no package host can be found for this release (the last refresh found none,
 the recipe tree published online is older than this computer's, or the computer has one system
 slot, whose refresh takes no newer tree), the page says that no group can be installed ready-made
 and offers only Discover, which can build programs on this computer.
@@ -413,12 +421,13 @@ whose signed index the first install takes:
 
 ```sh
 kdos update groups                       # every group, whether it is installed, and its download
-sudo kdos update install gimp            # one port, prebuilt
+sudo kdos update install krita           # one port, prebuilt
 sudo kdos update install office          # a group: LibreOffice, Calibre and TeXstudio
 ```
 
 Discover does the same from a window, and lists the catalogue's boxed applications beside the
-native ports. What a live session installs takes memory, and without a persistence store it is gone
+native ports, each labelled by how it installs: *Prebuilt*, *Built from source*, *Box app* or
+*Pack*. What a live session installs takes memory, and without a persistence store it is gone
 at the restart. The downloaded package files take memory only while they install: on the live
 medium each one is deleted once it is installed. An install whose downloads do not fit in the room
 left is refused before anything is downloaded, naming what it needs and what is free.
@@ -545,7 +554,9 @@ an account that is not an administrator), and the first login says so; `kdos upd
 what is installed.
 
 Everything else is installed from Discover or `kdos update install`, prebuilt or built on the
-machine; [Applications](applications.md#where-applications-come-from) says which to choose.
+machine; Discover labels each application by how it installs, and its **Groups** pages hold each
+group's ports and boxed applications together.
+[Applications](applications.md#where-applications-come-from) says which to choose.
 
 ## Building the ISO yourself
 

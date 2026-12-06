@@ -53,6 +53,19 @@ void kb_strlcpy(char *d, const char *s, size_t n);
 int kb_str_ieq(const char *a, const char *b);
 const char *kb_basename(const char *p);
 
+/*
+ * THE ONE NAME RULE: 1 to 63 characters of [A-Za-z0-9._-], the first a letter
+ * or a digit. A box, a pack id and a service name are each a container name,
+ * a file name and a socket or pid-file path component at once, so every
+ * program that takes one checks it with this. A leading `-` is an option to
+ * every program the name is handed to, a leading `.` is a hidden file or the
+ * parent directory, and a leading `_` is refused by podman's container-name
+ * rule: two private rules would let one program accept a name the next one
+ * refuses after the first has written files under it.
+ */
+#define KB_NAME_MAX 63
+int kb_name_ok(const char *s);
+
 /* 1024-based, one decimal below 10. Returns one of eight rotating static
  * buffers, so several calls can appear in the same printf. */
 const char *kb_human_size(unsigned long long bytes);

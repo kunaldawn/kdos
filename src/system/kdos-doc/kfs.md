@@ -10,10 +10,11 @@ Its `build.sh` renders the book with one call to `mkbook.py`, which
   page;
 - writes `kdos(7)`, which says where the book is and lists its chapters;
 - writes a manual page for every `kdos-*` command in the book's command index, and for each command
-  of ours named without the prefix that `OURS` in `mkbook.py` lists (`kpkg` and its four other
-  names, `ksvc`, `service`, `kinstall`, `xdg-terminal-exec`). Each page's DESCRIPTION is the
+  of ours named without the prefix that `OURS` in `mkbook.py` lists (`kdos`, `kpkg` and its four
+  other names, `ksvc`, `service`, `kinstall`, `xdg-terminal-exec`). Each page's DESCRIPTION is the
   section of the book that command's row links to, so `man kdos-appbox` and the book say the same
-  thing, in the same words.
+  thing, in the same words; the row of `kdos` links the whole of *The kdos command*, so `kdos(1)`
+  is that chapter.
 
 How a reader finds them is in
 [Manual pages and the book](../../../docs/kdos/04-programs/kdos-command.md#manual-pages-and-the-book).

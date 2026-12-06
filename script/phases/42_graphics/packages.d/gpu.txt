@@ -38,6 +38,7 @@ libglvnd
 mesa
 mesa-opencl
 libepoxy
+virglrenderer
 glu
 
 # The GLUT window mupdf-gl draws in.

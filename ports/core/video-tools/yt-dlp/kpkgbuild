@@ -17,4 +17,4 @@ sha256      = 8f757547e94c723415fd82bb5da857d8e1b24be2e34218890dfaac134907723e  
 description = Download video and audio from YouTube and thousands of other sites
 homepage    = https://github.com/yt-dlp/yt-dlp
 license     = Unlicense
-depends     = python3 python3-pip python3-hatchling python3-certifi python3-requests python3-urllib3 brotli
+depends     = python3 python3-pip python3-hatchling python3-certifi python3-requests python3-urllib3 brotli quickjs-ng python3-yt-dlp-ejs

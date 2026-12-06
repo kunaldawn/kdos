@@ -17,4 +17,5 @@ description = Linux kernel
 homepage    = https://www.kernel.org/
 license     = GPL-2.0-only WITH Linux-syscall-note
 secdb       = linux-lts
+group       = linux
 depends     = bc bison flex perl openssl elfutils zstd kmod dwarves rust bindgen clang cpio

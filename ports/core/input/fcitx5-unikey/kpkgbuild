@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = fcitx5-unikey
+version     = 5.1.13
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = 81bebd497544f703a7c81773e5328245859f34a692c7fbce375a9db6974f1ece  fcitx5-unikey-5.1.13.tar.zst
+description = Vietnamese input for fcitx5 through Unikey: Telex, VNI and VIQR, with a Qt 6 macro editor
+homepage    = https://github.com/fcitx/fcitx5-unikey
+license     = LGPL-2.0-or-later AND GPL-2.0-or-later
+depends     = cmake extra-cmake-modules fcitx5 fcitx5-qt qt6-qtbase gettext

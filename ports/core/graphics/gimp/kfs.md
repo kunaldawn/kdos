@@ -2,8 +2,9 @@
 
 GIMP is the GNU Image Manipulation Program: a raster editor for photo retouching, painting,
 compositing and image format conversion, built on [babl](#port-babl) and [gegl](#port-gegl) and
-drawn with GTK 3. It is built with its Python plug-ins, and F1 opens the local manual that
-[gimp-help](#port-gimp-help) installs under `/usr/share/gimp/3.0/help`.
+drawn with GTK 3. It is built with its Python plug-ins. F1 opens the local manual when
+[gimp-help](#port-gimp-help) is installed, under `/usr/share/gimp/3.0/help`, and otherwise offers
+the online manual at docs.gimp.org.
 
 ## Flags
 
@@ -51,6 +52,10 @@ drawn with GTK 3. It is built with its Python plug-ins, and F1 opens the local m
   no source file and line information, which `meson setup` reports as "partially detailed".
 
 ## Notes
+
+[gimp-help](#port-gimp-help) is not in `depends`: the manual is about 74 MiB installed, more than
+twice GIMP's own share of the installation medium, which carries GIMP and leaves the manual to
+the `graphics` group (`sudo kdos update install gimp-help` installs it alone).
 
 The X11 libraries in `depends` (`libXmu`, `libXext`, `libXfixes`, `libXcursor`, `libXpm`) are
 needed because [gtk3](#port-gtk3) is built with its X11 backend: GIMP then links them for picking

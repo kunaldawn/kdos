@@ -1285,7 +1285,11 @@ of its own, so `qt6-qtwebengine` holds the newest stable Qt WebEngine release an
 whichever `qt6-qtbase` the set is at. `qt6-qtwebview` links Qt WebEngine's private libraries and
 stays at Qt WebEngine's version. While Qt has published no Qt WebEngine for the set's release,
 both recipes carry `series =` the newest Qt WebEngine line (`6.11`), so the checker does not offer
-either of them the set's version.
+either of them the set's version. `python3-pyside6` is generated from the Qt headers of one minor
+release and its patch releases come after Qt's, so it stays at the set's minor version and may lag
+its patch release. `testing/preflight.sh` refuses a tree that breaks any of the three: a `qt6-*`
+module at a version other than the set's, Qt WebEngine and Qt WebView at two versions, or PySide6 at
+another minor version; it proves itself first on `testing/fixtures/qtset`.
 
 ### KDE Frameworks, Plasma and Gear
 
@@ -1364,7 +1368,23 @@ the input method, Discover, KDOS's own Plasma code and daemons) and the meta por
 
 **Patches.** A KDE module is patched only where no flag does the job, like any other port, and
 every patch is to be proposed upstream as well as carried here. Its `Subject:` says what it changes, and
-the port's `kfs.md` says why KDOS needs it and where upstream stands. Most fall into a few kinds: a
+the port's `kfs.md` says why KDOS needs it. One line of the patch's own description, after the
+`Subject:` (or of its `## Patches` bullet in `kfs.md`, for a patch with no `Subject:`), says where it
+stands with upstream, in one of three forms:
+
+```
+Offered upstream: https://invent.kde.org/plasma/kwin/-/merge_requests/1234
+To offer upstream: plasma/kwin
+KDOS-only: it lists boot entries through kdos-bootctl, KDOS's boot-entry tool
+```
+
+The first names the merge request, or the upstream commit a patch was taken from
+(`/-/commit/<sha>`); the second is a patch whose merge request is still to be opened, the line its
+URL replaces; the third says why upstream is not offered it. `testing/kfscheck.py`'s `upstream`
+check refuses a patch of a KDE module, a port on the `kf6` shelf, one whose recipe says
+`group = plasma` or `gear`, or one with a source on `download.kde.org`, `invent.kde.org` or
+`files.kde.org`, that gives none of the three or more than one, and prints how many are still to
+offer. Most fall into a few kinds: a
 desktop entry corrected so Plasma can match a window to it (`dolphin`'s `app-id.patch` and the
 same patch on thirteen other KDE applications, setting `StartupWMClass` to the Wayland app id); a "Get New…"
 entry hidden when KNewStuff is turned off (`plasma-systemmonitor`, `kalzium`, `klettres`,
@@ -1445,13 +1465,15 @@ to the section that explains it.
    sha256sum ports/core/<shelf>/<port>/<name>-<version>.tar.*
    ```
    `ports/fetch` takes the bare name and finds the port on whatever shelf it sits. With no
-   `sha256 =` line, it downloads from upstream and warns `no sha256 for <file> in the recipe`. Add
+   `sha256 =` line, it downloads from upstream and warns `no sha256 for <file> in the recipe`; a
+   download that arrives with no bytes fails instead (`<url> answered with an empty body`), since
+   a server can answer 200 with an empty body for a file it does not have. Add
    the line (`sha256 = <hash>  <file>`) straight away: `kpkg` refuses to extract an unhashed
    source, and nothing else can verify it. For a port with `vendoring =`, the same run generates
    `<name>-vendor-<version>.tar.xz`; hash and record that file too. `make fetch` takes no port name
    and walks the whole tree of about 2,400 ports, so use `ports/fetch <port>` here. When you do want the whole tree,
-   `make fetch FETCH_JOBS=8` works on eight ports at once; each port's lines then print together
-   when it finishes.
+   `make fetch` works on eight ports at once (`FETCH_JOBS=1` for one at a time); each port's
+   lines then print together when it finishes.
 5. **Write `build.sh`** from the [canonical shape](#canonical-build-shapes) for its build system,
    applying any [patches](#patches) before it configures, each with a `Subject:` line. Write the
    reasons for its flags and patches in a [`kfs.md`](#the-ports-note-kfsmd) beside it; a port
@@ -1809,11 +1831,11 @@ to name.
 
 | Class | What it covers | Why it cannot be compiled here |
 |---|---|---|
-| Code for another processor | `linux-firmware`'s vendor ports (`firmware-intel` and the seven others), `intel-ucode`, `sof-firmware`; the closed EU kernels `intel-media-driver` compiles in with `ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`; the assembled i965 shader kernels `libva-intel-driver` includes from `src/shaders`; the SOF coefficient `.bin` files in `alsa-ucm-conf`; the flasher stubs and flash algorithms inside `espflash`, `probe-rs`, `python3-esptool` and `openfpgaloader`; the riscv64 EDK2 image `qemu` installs from its `pc-bios/` (every other guest firmware it ships is compiled from its `roms/`); the radio firmware images `meshtastic-firmware` and `rnode-firmware` install for flashing; the Perseus FX2 firmware and FPGA bitstreams `libperseus-sdr` compiles in; the guest ROMs and programs the emulators install (`fuse-emulator`'s Spectrum ROMs, `vice`'s Commodore ROMs, `openmsx`'s C-BIOS, `amiberry`'s AROS Kickstart and WHDLoad boot binaries, `dosbox-staging`'s DOS utilities and FreeDOS keyboard drivers), and the replacement console BIOSes compiled in as byte arrays (`libretro-melonds`'s `FreeBIOS.h`; `mgba`'s and `libretro-mgba`'s `hle-bios.c`); `wine-mono` and `wine-gecko`, the Windows .NET runtime and HTML engine Wine installs into a prefix | It runs on a DSP, a GPU, a microcontroller, a radio or a guest (an emulated machine, or a Windows program under Wine), not as a host program. For most of it no source is published; the rest needs a cross toolchain this tree does not carry (an ARM assembler for the GBA BIOS, MinGW and a .NET SDK for Wine's two) |
+| Code for another processor | `linux-firmware`'s vendor ports (`firmware-intel` and the ten others), `intel-ucode`, `sof-firmware`; the closed EU kernels `intel-media-driver` compiles in with `ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`; the assembled i965 shader kernels `libva-intel-driver` includes from `src/shaders`; the SOF coefficient `.bin` files in `alsa-ucm-conf`; the flasher stubs and flash algorithms inside `espflash`, `probe-rs`, `python3-esptool` and `openfpgaloader`; the riscv64 EDK2 image `qemu` installs from its `pc-bios/` (every other guest firmware it ships is compiled from its `roms/`); the radio firmware images `meshtastic-firmware` and `rnode-firmware` install for flashing; the Perseus FX2 firmware and FPGA bitstreams `libperseus-sdr` compiles in; the guest ROMs and programs the emulators install (`fuse-emulator`'s Spectrum ROMs, `vice`'s Commodore ROMs, `openmsx`'s C-BIOS, `amiberry`'s AROS Kickstart and WHDLoad boot binaries, `dosbox-staging`'s DOS utilities and FreeDOS keyboard drivers), and the replacement console BIOSes compiled in as byte arrays (`libretro-melonds`'s `FreeBIOS.h`; `mgba`'s and `libretro-mgba`'s `hle-bios.c`); `wine-mono` and `wine-gecko`, the Windows .NET runtime and HTML engine Wine installs into a prefix | It runs on a DSP, a GPU, a microcontroller, a radio or a guest (an emulated machine, or a Windows program under Wine), not as a host program. For most of it no source is published; the rest needs a cross toolchain this tree does not carry (an ARM assembler for the GBA BIOS, MinGW and a .NET SDK for Wine's two) |
 | Compiled font data | `noto-fonts`, `noto-fonts-extra`, `noto-cjk`, `nerd-fonts-symbols`, `font-carlito`, `font-caladea`; the Type 1, OpenType and TFM files in `texlive`'s texmf tree; `ttf-jetbrains-mono`, the desktop's monospace face, which upstream compiles from its Glyphs sources with `gftools builder`; the faces bundled inside `mupdf`, `matplotlib`, `seqkit`, `kodi`, `koreader`, `qcad`, `freecad`, `solvespace`, `stellarium`, `mupen64plus`, `ppsspp`, `dosbox-x`, `retroarch-assets` and `uosc`; the Fork Awesome face `qtforkawesome` compiles into its library | Upstream publishes the built face, and the sources compile through a toolchain or a source tree this one does not carry. A face whose upstream build runs on ports is compiled: `ttf-dejavu`, `terminus-ttf`, `noto-emoji`, `font-liberation`, and the X.org bitmap fonts (`font-adobe-75dpi`, `font-cursor-misc`, `font-misc-misc`) from BDF |
 | Bootstrap seeds | The `rust` stage-0 `rustc`, `rust-std` and `cargo`; the `go` bootstrap toolchain; `zig`'s `stage1/zig1.wasm`; the upstream musl GHC `ghc` builds with; the Adoptium musl JDK `openjdk` boots from; `ocaml`'s `boot/ocamlc` and `boot/ocamllex` bytecode images; the Apache Groovy and Commons jars `kodi`'s add-on binding generator runs on | A compiler written in its own language needs a working one first, and Kodi's generator is a Groovy script, which is not a port. Each seed is used only to build, and never ships |
 | Data with no other source form | The `tessdata-eng` OCR models for `tesseract`, `whisper-model-base-en`'s speech model, `fluidr3-gm-sf3`'s SoundFont, the `perl-xml-parser` `.enc` encoding maps, the `fcitx5-chinese-addons` pinyin and stroke tables, `john`'s `.chr` files, the RP2350 boot-ROM tails `picotool` embeds from `model/`, recorded audio such as the `speaker-test` samples in `alsa-utils`; trained network weights (`digikam`'s face models, `piper`'s diacritisation models, `stockfish`'s NNUE network, `rnnoise`'s `rnnoise_data.c`, `freedv-gui`'s Opus, RNNoise and RADE weights); map and lookup data (`organicmaps`' world maps and style tables, `sniffnet`'s country and ASN databases, `josm`'s tag2link index, `koreader`'s certifi CA bundle); game and learning content (`gcompris`' word, voice and music archives, `openttd-opengfx`, `openttd-opensfx` and `openttd-openmsx`, `xonotic-data`, `stk-assets`, `devilutionx.mpq`, `retroarch-assets`) | The file is the form upstream maintains, or the tool that made it (a trainer, a map generator, nml and grfcodec, a 3D map compiler, each package's own TeX setup) is not something this tree runs; there is nothing earlier to build it from here |
-| Built JavaScript | The JavaScript of `libkiwix`'s server skin; the web clients `transmission` (`web/public_html`), `deluge` (its ExtJS library), `kolibri` (its webpack bundles), `pat` (`web/dist`) and `kodi` (`webinterface.default`) ship; `yarn`'s `cli-dist` bundle, which inlines an emscripten build of libzip; the React and MathJax bundles `ghostwriter`'s preview loads, and the foliate-js renderer with the built `pdf.js`, `zip.js`, `fflate.js` and `jszip.min.js` that `arianna` compiles into its resources | Each is the output of a JavaScript toolchain over an npm dependency tree. Rebuilding one takes a node vendor bundle of its own (`cncjs` is the port that carries one) and upstream's bundler, so each ships as upstream released it |
+| Built JavaScript | The JavaScript of `libkiwix`'s server skin; the web clients `transmission` (`web/public_html`), `deluge` (its ExtJS library), `kolibri` (its webpack bundles), `pat` (`web/dist`) and `kodi` (`webinterface.default`) ship; `yarn`'s `cli-dist` bundle, which inlines an emscripten build of libzip; the React and MathJax bundles `ghostwriter`'s preview loads, and the foliate-js renderer with the built `pdf.js`, `zip.js`, `fflate.js` and `jszip.min.js` that `arianna` compiles into its resources; the two solver bundles of `python3-yt-dlp-ejs`, installed from upstream's wheel | Each is the output of a JavaScript toolchain over an npm dependency tree. Rebuilding one takes a node vendor bundle of its own (`cncjs` is the port that carries one) and upstream's bundler, so each ships as upstream released it |
 
 Every exempt payload is still a `source =` line with a `sha256`, so the offline build and the
 checksum hold for it exactly as for a tarball of C.
@@ -2713,7 +2735,7 @@ packages only the front end's files:
 | `limesuite-gui` | `LimeSuiteGUI` (wxWidgets) | `limesuite`'s tarball, configured with the library and the GUI on and everything else off, building the `LimeSuiteGUI` target alone | the program, its desktop entry and its icons; the program links the `libLimeSuite.so.23.11-1` the `limesuite` package installs, and the build fails if a copy of that library reaches the package |
 | `zenmap` | Zenmap (GTK 3, PyGObject) | `nmap`'s tarball, its `zenmap/` directory installed by `pip` | the Python package, `zenmap(1)`, its desktop entry and icon; the `ndiff` script Zenmap's own project also declares is `nmap`'s and is removed |
 | `qv4l2` | `qv4l2` and `qvidcap` (Qt 6) | `v4l-utils`' tarball, configured with both front ends on and the BPF decoders, the tracer and libdvbv5 off, installed into a staging directory | the two programs, their manual pages, desktop entries and icons |
-| `stlink-gui` | `stlink-gui` (GTK 3) | `stlink`'s tarball, building the `stlink-gui` target alone | the program, its interface file under `/usr/share/stlink`, its desktop entry and its icon rasterised to PNG; the program links the `libstlink.so.1` the `stlink` package installs |
+| `stlink-gui` | `stlink-gui` (GTK 3) | `stlink`'s tarball, building the `stlink-gui` target alone | the program, its interface file under `/usr/share/stlink`, its desktop entry and its scalable SVG icon; the program links the `libstlink.so.1` the `stlink` package installs |
 
 Each carries the first port's tarball under that port's file name and checksum, its `version` equals
 the first port's, and both recipes carry `group = <first port>`. The first port turns the front end
@@ -2724,7 +2746,8 @@ rebuild on a system that has GTK 3 would package files `stlink-gui` owns.
 
 Preflight has a related check for ports that build one upstream tarball under two recipes: `perf`
 is `tools/perf/` inside the kernel tree and carries its own copy of `linux`'s version and hash, and
-preflight fails the tree when the two disagree.
+preflight fails the tree when the two disagree. Both recipes carry `group = linux`, so the version
+checker offers the two only as one bump, and `perf` sits on `linux`'s shelf, `boot`.
 
 ## Checking a recipe change
 
@@ -2791,7 +2814,8 @@ this and every later one, and `q` stops.
 
 Accepting a bump for one port rewrites its `version =` line, runs `ports/fetch <port>`, and then
 rewrites each `sha256 =` line whose file name carries the old version to the new file's hash,
-which covers the vendor bundle as well as the source. If the fetch fails, the old version is put back. It then prints two notes: the old tarball
+which covers the vendor bundle as well as the source. If the fetch fails, or a new file it names
+is empty, the old version is put back and no `sha256 =` line is written. It then prints two notes: the old tarball
 is still in the port directory (delete it when nothing needs it), and `ports/publish <port>`
 is the next step, because the recipe names a hash the source archive does not hold yet. Publishing
 and committing stay your decisions.
@@ -2877,7 +2901,7 @@ Most ports need nothing: the checker works from the recipe's first `source` URL 
 | `watch` | Upstream lists its releases somewhere nothing reached from the source URL leads: a forge repository, or a page, listing, JSON index or manifest naming the release files. See [Discovery](#discovery) |
 | `series` | The port stays on one line (`21` for `llvm21`, `5.4` for `lua54`), so a release past it is never offered. See [Filtering](#filtering) |
 | `devseries` | Upstream marks development releases by number: `odd-minor`, `preview-minor`, or both. See [Filtering](#filtering) |
-| `group` | Ports the derived grouping would not join must be bumped together: the pairs in [A second build of the same source](#a-second-build-of-the-same-source), the Qt modules, the Plasma modules whose source is not Plasma's release directory (`group = plasma`), and the other pairs built from one release (`qca`, `qwt`, `qscintilla`, `mgba`, `supertuxkart`, `webkitgtk`, `texlive`). See [Outcomes](#outcomes) |
+| `group` | Ports the derived grouping would not join must be bumped together: the pairs in [A second build of the same source](#a-second-build-of-the-same-source), the Qt modules, the Plasma modules whose source is not Plasma's release directory (`group = plasma`), and the other pairs built from one release (`linux`, `qca`, `qwt`, `qscintilla`, `mgba`, `supertuxkart`, `webkitgtk`, `texlive`). See [Outcomes](#outcomes) |
 
 ### Outcomes
 
@@ -2903,8 +2927,9 @@ at a branch tip. A *newer* one may name a GitHub tag with no release, marked low
 Checks run eight at a time (`--jobs`), each in its own process; a whole-tree run takes minutes
 rather than an hour, and a check that dies before reporting leaves its port unknown. Results are
 cached for a day in `ports/.update-cache.json`, each stamped with the checker logic that reached
-it; an entry from other logic is checked again, so a changed checker never serves its
-predecessor's answers. `--refresh` ignores the cache, and a `--fixture` run neither reads nor
+it and the recipe's `version`, `series` and `devseries`; an entry from other logic, or written
+under other values of those keys, is checked again, so a changed checker never serves its
+predecessor's answers and a hold added to a recipe is never offered the release it refuses. `--refresh` ignores the cache, and a `--fixture` run neither reads nor
 writes it.
 
 Ports are grouped so that a release family is offered as one bump. A KDE release set comes first:
@@ -3031,9 +3056,13 @@ unknown. A version from any other adapter cannot be rendered into such a URL, so
 `watch` is for the host no general rule reaches: a release index served as JSON to a script
 (`downloads.unidata.ucar.edu/<project>/release_info.json`), a channel manifest
 (`static.rust-lang.org/dist/channel-rust-stable.toml`), a browsable mirror of a host that serves
-no index (`build.openvpn.net/downloads/releases/`), or a forge repository nothing on the project's
-site links. It is tried first and still read through the recipe's own file name. Five ports set it:
-`fontconfig`, `netcdf-c`, `openvpn`, `rust` and `udunits`.
+no index (`build.openvpn.net/downloads/releases/`), a forge's release API where the tags hold
+more than releases, or a forge repository nothing on the project's site links. It is tried first
+and still read through the recipe's own file name. `chromium` watches the GitHub API's
+`releases/latest` for its tarball repository. That repository tags every channel (dev, beta,
+extended, LTS) and marks all but stable as pre-releases, and `releases/latest` names only the
+newest release that is not a pre-release, so the checker offers only the stable channel. Six ports
+set it: `chromium`, `fontconfig`, `netcdf-c`, `openvpn`, `rust` and `udunits`.
 
 A version written into a directory (`gnu/gcc/gcc-15.2.0/`, `ftp/python/3.14.2/`,
 `sources/pango/1.57/`, `dist/v8/`, `kernel/v7.x/`) means the archive's own directory never holds a
@@ -3093,16 +3122,19 @@ keeping those shaped like the pin.
   (an odd second number is a development series, as in GLib and Perl) and `preview-minor` (a
   second number of 90 or more previews the next major: Pango 1.90 is Pango 2).
   `gstreamer.freedesktop.org` is `odd-minor` without asking. `download.gnome.org` is not: libxml2
-  2.15 and librsvg 2.63 are stable there, so its odd-minor projects carry the key. 25 ports set it.
+  2.15 and librsvg 2.63 are stable there, so its odd-minor projects carry the key. 29 ports set it.
 - **Series.** A port that stays on one line declares it with the `series` key: a version prefix,
   matched on whole components, so `21` holds `21.1.8` and not `210.1`, and `5.4` holds `5.4.9` and
   not `5.5.0`. A release past it is never a candidate, and a directory walk skips a sibling that
   holds none of the line. The newest such release is remembered: a port with nothing newer in its
   line is *current*, and the answer names what is past it, as in `held to series 21; newest
   upstream 23.1.6`. The slots (`llvm21`, `clang21`, `lld21`, `lua54`, `openssl3`)
-  carry it, so do ports held to an upstream major line (`docbook-xml` on 4, `openldap` on 2.6,
-  `pngquant` and `zxing-cpp` on 2), and so does a hold a consumer forces (`python3-pydantic-core`, at the one
-  version the pydantic vendored in `ocrmypdf` names).
+  carry it, so do ports held to an upstream major line (`docbook-xml` and `opencv` on 4,
+  `opencascade` on 7, `openldap` on 2.6, `pngquant` and `zxing-cpp` on 2), so do `qt6-qtwebengine` and `qt6-qtwebview` on 6.11, the newest
+  line Qt WebEngine has released, and so does a hold a consumer forces (`python3-pydantic-core`, at the one
+  version the pydantic vendored in `ocrmypdf` names; `openvdb` on 13.0, the line Blender pins; `uranium` on 5.13, the line `cura` stays on;
+  `wine-mono` at the one version Wine's `MONO_VERSION` names, so it moves only with Wine), and so
+  does a tag numbered past the releases (`ardopcf` on 1: its `2.0.3.2.1` tag is older than them).
 
 #### Proving
 

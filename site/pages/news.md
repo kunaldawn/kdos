@@ -12,7 +12,7 @@ icon: news
 # News
 
 Every KDOS release, newest first. Each page says what the release is and links its files on
-GitHub.
+GitHub. A feed reader follows new releases from [the Atom feed]({{SITE_URL}}news/feed.xml).
 
 ## Releases
 

@@ -229,8 +229,8 @@ same holds for every daemon a service script supervises; see the configuration r
 
 ## Troubleshooting
 
-**`Error: Service 'x' not found`.** No `/etc/init.d/NN_x.sh` exists, and no service name contains
-`x`. Check `ls -l /etc/init.d`: a name that is not two digits, an underscore, a name and `.sh` is
+**`service: no service 'x' — try: service list`.** No `/etc/init.d/NN_x.sh` exists, and no service
+name contains `x`. Check `ls -l /etc/init.d`: a name that is not two digits, an underscore, a name and `.sh` is
 not a service. A port's script is missing when the port is not installed.
 
 **`service start x` prints nothing and the service is not in `service list`.** The script is not
@@ -286,7 +286,7 @@ sudo service stop <service>
 sudo service start <service>
 ```
 
-**`Error: Unknown command '<word>'`.** The words are in the wrong order. `service` takes the verb
+**`service: unknown command '<word>' — try: service help`.** The words are in the wrong order. `service` takes the verb
 first and the service name second, the name from the script's file name and not the daemon's:
 
 ```bash

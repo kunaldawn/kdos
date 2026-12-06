@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = lsp-plugins
+version     = 1.2.37
+release     = 1
+source      = https://github.com/lsp-plugins/lsp-plugins/releases/download/$version/$name-src-$version.tar.gz
+sha256      = ae7f22b249b41a37db965229ae2ab7237330f83279369f9961277d8bf10d2df4  lsp-plugins-1.2.37.tar.gz
+description = Linux Studio Plugins — equalisers, compressors, limiters, gates and analysers as LV2, LADSPA and CLAP
+homepage    = https://lsp-plug.in/
+license     = LGPL-3.0-or-later
+depends     = make pkgconf lv2 ladspa libsndfile

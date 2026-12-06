@@ -78,7 +78,8 @@ int pu_rewrite_version(const char *portdir, const char *newv);
 
 /* Re-hash every sha256 line whose filename carried the old version, after the
  * fetch has put the new files on disk. Without it a bump leaves the tree with
- * an archive nothing verifies. Returns 0 when nothing needed changing too. */
+ * an archive nothing verifies. Returns 0 when nothing needed changing too, -2
+ * with the recipe unwritten when a new file is empty, -1 on a write failure. */
 int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv);
 
 /* `data` into `path` through a temporary file in the same directory and a

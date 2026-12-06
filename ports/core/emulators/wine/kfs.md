@@ -37,6 +37,10 @@ under `/usr/share/wine`, where Wine looks for them when it sets up a prefix.
 
 ## Notes
 
+Wine sets up a prefix with the one [wine-mono](#port-wine-mono) version named by `MONO_VERSION`
+in `dlls/appwiz.cpl/addons.c`, and that port's `series` holds it there; a bump of Wine reads
+that line and moves wine-mono to match.
+
 Both display drivers are built. Wine tries x11 before wayland and the session always sets
 `DISPLAY`, so `winex11` under Xwayland is the default, and a Vulkan surface there needs the
 [vulkan-loader](#port-vulkan-loader)'s xcb and xlib platforms. `winewayland` is chosen per prefix

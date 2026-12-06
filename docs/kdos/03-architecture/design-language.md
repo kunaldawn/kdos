@@ -334,7 +334,9 @@ artwork by `kdos-theme wallpaper`. A global theme's wallpaper is a default only 
 none set, and Plasma reads it once per desktop, so an accent applied in a running session would leave
 the old wallpaper up; `kdos theme` therefore sets the wallpaper itself, on each desktop whose image
 is still a `KDOS-*` package, and the lock screen's the same way. `kdos-addons` adds four more
-wallpaper packages that follow light and dark, chosen from the Wallpaper page like any other.
+wallpaper packages that follow light and dark, chosen from the Wallpaper page like any other, and
+the [holiday set](#the-holiday-look): a winter picture per accent and the animated Snowfall
+wallpaper.
 
 ### Sounds
 
@@ -342,7 +344,8 @@ The sound theme `kdos` holds the machine's own voices (the login chime, the noti
 error buzz, and the device, warning and completion sounds) under the freedesktop names, synthesised
 at build time by `kdos-sfx render`, and inherits Plasma's Ocean theme and then the freedesktop
 theme for every name it has no voice for. `[Sounds] Theme=kdos` selects it, and the login and
-logout sounds are on.
+logout sounds are on. `kdos-winter`, the holiday set's, has bells for the login, the logout and
+notifications in the same synthesis and inherits `kdos` for the rest.
 
 ### Applications outside KDE
 
@@ -541,6 +544,35 @@ What it costs, and when it stands aside:
 The effect's state and its power-down are exported on KWin's bus name as `io.kdos.Crt1` at
 `/io/kdos/Crt1`, which `kdos phosphor collapse|unfold|degauss` calls. How to switch it, and its
 effect on accessibility, are in [Theming](../02-user-guide/theming.md).
+
+## The holiday look
+
+A winter set, opt-in and off everywhere by default. Nothing switches it by date: the welcome tour
+has a page in December that offers it, `kdos season on|off` is the one switch
+([kdos season](../04-programs/kdos-command.md#kdos-season)), and a machine still wearing it after 6
+January is asked once whether to put it away. It adds no accent and no colour of its own:
+
+- **The winter pictures.** `org.kdos.winter.<accent>`, one wallpaper package per accent from
+  `kdos-addons`, drawn as SVG at build time from `KCOL_SCHEMES`: a night sky in the accent's ground,
+  a pixel moon in its glow, stepped pines in its `dim` with snow on their boughs, a drift and three
+  depths of square flakes. The dark picture is drawn on the accent's own night (the default
+  accent's for Paper), the light one on Paper's ground with the accent's dark tone where the dark
+  picture has its text colour. They are named `org.kdos.*`, not `KDOS-*`, so an accent switch
+  never takes one a person picked by hand; while the look is on, `kdos theme` moves the ones it
+  placed to the new accent's.
+- **Snowfall.** `org.kdos.snowfall`, a Plasma wallpaper plugin: the winter picture with
+  QtQuick.Particles flakes over it, in `Kirigami.Theme`'s text colour on a dark ground and its
+  highlight on a light one. With reduced motion the picture stands alone, still; its own painted
+  flakes keep it a snow scene. It pauses while a maximised or full-screen window covers its screen.
+- **Bells.** The `kdos-winter` sound theme ([Sounds](#sounds)).
+- **The boot and the login.** The `snow` splash motion, Modern with flakes behind the mark for the
+  first seconds and Modern's settled frame after, and the winter picture behind the login screen,
+  dimmed to the greeter's text floor like its own picture. These are the machine's, and on only
+  when asked (`kdos season on --splash`); see [The splash](boot-and-init.md#the-splash).
+
+`kdos season` touches only values that are KDOS's: a desktop or lock screen still on a `KDOS-*`
+picture or none, and the `kdos` sound theme or none. It records each key before changing it, so
+`off` gives every one back exactly, the way `kdos phosphor` does.
 
 ## Desks
 

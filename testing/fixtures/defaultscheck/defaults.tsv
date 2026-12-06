@@ -128,8 +128,8 @@ kde-mimeapps.list	Default Applications	x-scheme-handler/mailto	thunderbird.deskt
 kde-mimeapps.list	Default Applications	text/calendar	thunderbird.desktop	kdos	Calendar: Thunderbird
 mimeapps.list	Removed Associations	text/calendar	org.kde.kate.desktop;okularApplication_txt.desktop;	kdos	Calendar: never Kate or Okular, which claim it as plain text
 kde-mimeapps.list	Default Applications	text/vcard	thunderbird.desktop	kdos	Contacts: Thunderbird
-kde-mimeapps.list	Default Applications	application/vnd.oasis.opendocument.text	libreoffice-writer.desktop	kdos	Office: LibreOffice
-kde-mimeapps.list	Default Applications	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	libreoffice-calc.desktop	kdos	Office: LibreOffice
+kde-mimeapps.list	Default Applications	application/vnd.oasis.opendocument.text	libreoffice-writer.desktop;org.kde.calligra.words.desktop;	kdos	Office: LibreOffice, Calligra on the medium
+kde-mimeapps.list	Default Applications	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;	kdos	Office: LibreOffice, Calligra on the medium
 mimeapps.list	Removed Associations	application/vnd.oasis.opendocument.text	org.kde.ark.desktop;	kdos	Office on the base: the chooser, not Ark
 mimeapps.list	Removed Associations	application/vnd.openxmlformats-officedocument.wordprocessingml.document	org.kde.ark.desktop;	kdos	Office on the base: the chooser, not Ark
 kde-mimeapps.list	Default Applications	inode/directory	org.kde.dolphin.desktop	kdos	Files: Dolphin
@@ -143,8 +143,8 @@ kde-mimeapps.list	Default Applications	video/mp4	org.kde.haruna.desktop;vlc.desk
 kde-mimeapps.list	Default Applications	audio/mpeg	org.kde.elisa.desktop	kdos	Music: Elisa
 kde-mimeapps.list	Default Applications	x-scheme-handler/rdp	org.remmina.Remmina.desktop	kdos	Remote desktop: Remmina
 kde-mimeapps.list	Default Applications	x-scheme-handler/spice	org.remmina.Remmina.desktop	kdos	Remote desktop: Remmina
-kde-mimeapps.list	Default Applications	application/x-bittorrent	org.qbittorrent.qBittorrent.desktop	kdos	Torrents: qBittorrent
-kde-mimeapps.list	Default Applications	x-scheme-handler/magnet	org.qbittorrent.qBittorrent.desktop	kdos	Torrents: qBittorrent
+kde-mimeapps.list	Default Applications	application/x-bittorrent	org.qbittorrent.qBittorrent.desktop;org.kde.ktorrent.desktop;	kdos	Torrents: qBittorrent, KTorrent on the medium
+kde-mimeapps.list	Default Applications	x-scheme-handler/magnet	org.qbittorrent.qBittorrent.desktop;org.kde.ktorrent.desktop;	kdos	Torrents: qBittorrent, KTorrent on the medium
 kde-mimeapps.list	Default Applications	application/vnd.efi.iso	org.kde.isoimagewriter.desktop	kdos	Disk images: ISO Image Writer
 kde-mimeapps.list	Default Applications	application/x-openzim	org.kiwix.desktop.desktop	kdos	ZIM: Kiwix
 kde-mimeapps.list	Default Applications	x-scheme-handler/geo	app.organicmaps.desktop.desktop	kdos	geo: Organic Maps

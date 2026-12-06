@@ -4,6 +4,8 @@ With KF_SKIP_PO_PROCESSING=ON ki18n_install() returns before it creates the
 pofiles target, and add_dependencies() on a missing target stops the
 configure. Upstream commit b7a4b6a1 in education/minuet.
 
+Offered upstream: https://invent.kde.org/education/minuet/-/commit/b7a4b6a1.
+
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt

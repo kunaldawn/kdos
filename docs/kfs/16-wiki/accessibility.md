@@ -100,9 +100,11 @@ next start.
    preferences; `orca -s` does the same from a terminal.
 3. `Meta+Alt+S` again stops it.
 
-The SDDM greeter has its own Orca, started by `Meta+Alt+S` at the login screen, but it is silent
-there: the `sddm` account runs no PipeWire, so speech-dispatcher opens no audio device (see
-[Known gaps](../../kdos/06-reference/known-gaps.md#the-screen-reader-at-the-login-screen-has-no-sound)).
+The SDDM greeter has its own Orca, started by `Meta+Alt+S` at the login screen. The `sddm` account
+runs no PipeWire, so `/etc/sddm.conf.d/00-kdos.conf` puts `KDOS_ALSA_DEFAULT=kdos_card` in the
+greeter's environment, and the Speech Dispatcher that Orca spawns plays straight to the sound card
+(see [Login and autologin](login-and-autologin.md)). The server exits five seconds after the
+greeter's Orca does, and the card is then free for the session's PipeWire.
 
 ### Braille or speech at a text console
 

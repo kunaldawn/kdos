@@ -7,6 +7,8 @@ call MainWindow::openUrl() with an empty URL, which shows the start page,
 as the Table of Contents entry and the Home action do. A URL given on the
 command line is opened as before.
 
+To offer upstream: system/khelpcenter.
+
 --- a/application.cpp
 +++ b/application.cpp
 @@ -64,6 +64,8 @@

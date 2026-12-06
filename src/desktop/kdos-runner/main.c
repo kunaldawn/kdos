@@ -15,7 +15,7 @@
  * bus on the first Match through io.kdos.Runner.service. It exits after ten
  * minutes without a call; the next query starts it again.
  *
- * THE INTERFACE IS KRUNNER'S (krunner 6.31 src/data/org.kde.krunner1.xml,
+ * THE INTERFACE IS KRUNNER'S (krunner 6.32 src/data/org.kde.krunner1.xml,
  * dbusrunner.cpp):
  *
  *   Match(s query) -> a(sssida{sv})   id, text, icon, category relevance,

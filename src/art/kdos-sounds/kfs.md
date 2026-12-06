@@ -13,6 +13,13 @@ same square and triangle tones `kdos-sfx` plays at a console and encodes it to O
 `[Sounds] Theme=kdos` in the distribution's kdeglobals, which KNotifications and the System Sounds
 settings page both read.
 
+A second theme, `kdos-winter` in `/usr/share/sounds/kdos-winter/`, is the holiday set's: `kdos-sfx
+render --voice winter` writes only `desktop-login`, `desktop-logout` and `message-new-instant`, in
+bells, and `winter.theme`, installed as its `index.theme`, names `Inherits=kdos,ocean,freedesktop`,
+so every other name is the KDOS voice. It is listed on the System Sounds page, and
+[`kdos season`](../../../docs/kdos/04-programs/kdos-command.md#kdos-season) selects it only over
+`kdos` or no theme.
+
 ## Notes
 `index.theme` names `Example=desktop-login`, the sound the System Sounds page plays to preview the
 theme. Without it the page asks for `theme-demo` first, which this theme does not carry, and the

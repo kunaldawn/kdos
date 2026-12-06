@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = fcitx5-table-other
+version     = 5.1.8
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = 56e11c95218b7dfcf3c40fb21ebdc7ac5788805ce4cc6171321d76808dfaa379  fcitx5-table-other-5.1.8.tar.zst
+description = Table input methods for fcitx5: Indic, Amharic, Arabic, Cyrillic, IPA, LaTeX and emoji
+homepage    = https://github.com/fcitx/fcitx5-table-other
+license     = GPL-3.0-only
+depends     = cmake extra-cmake-modules fcitx5 fcitx5-chinese-addons libime gettext

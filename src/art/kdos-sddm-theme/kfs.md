@@ -99,8 +99,10 @@ Current=` in `/etc/sddm.conf.d/00-kdos.conf`, not this package. The Breeze theme
 installed by plasma-desktop's `INSTALL_SDDM_THEME`, on by default; a plasma-desktop built with it
 off fails this port at its first line.
 
-Meta+Alt+S starts Orca, and the greeter's session bus brings up the AT-SPI bus and speech-dispatcher
-with it, but the `sddm` account runs no PipeWire and ALSA's default device is PipeWire's, so Orca
-says nothing at the greeter. The command is the fixed string `orca --replace`, run through
+Meta+Alt+S starts Orca, and the greeter's session bus brings up the AT-SPI bus; Orca spawns
+speech-dispatcher, which inherits the greeter's environment. The `sddm` account runs no PipeWire,
+and ALSA's default device is PipeWire's unless `KDOS_ALSA_DEFAULT` names another, so
+`/etc/sddm.conf.d/00-kdos.conf` sets it to `kdos_card`, the sound card itself, for the greeter, and
+Orca speaks there. The command is the fixed string `orca --replace`, run through
 Plasma5Support's executable engine, whose KProcess splits a string with no shell syntax into a
 program and its arguments and starts it with no shell; nothing typed at the greeter reaches it.

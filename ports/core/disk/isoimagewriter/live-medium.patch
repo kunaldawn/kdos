@@ -17,6 +17,8 @@ its UDisks2 object path, and writes on when OpenDevice fails.
 - Name the chosen drive, by the same display name, in the confirmation
   before writing.
 
+To offer upstream: utilities/isoimagewriter.
+
 --- a/isoimagewriter/imagewriter.cpp
 +++ b/isoimagewriter/imagewriter.cpp
 @@ -201,9 +201,15 @@

@@ -21,22 +21,35 @@ boxes](../03-architecture/packs-and-boxes.md) and [kdos-appbox](../04-programs/k
 Software reaches a KDOS machine three ways. Two are native: the program is a port, compiled from a
 recipe in this repository and installed on the host like every other program. The third is boxed.
 
-| Way | Where it comes from | Discover's origin | At a prompt | Choose it when |
+| Way | Where it comes from | Discover's label | At a prompt | Choose it when |
 |---|---|---|---|---|
-| **Native, prebuilt** | The release's signed package host, the *binhost*, which holds every port the release built | *KDOS system* | `sudo kdos update install <port>` | Almost always: it is one download, checked against the release's signature |
-| **Native, built on this computer** | The port's recipe and its sources, compiled on the machine | *KDOS, built on this computer* | `sudo kdos update install --source <port>` | You want the binary built here, or a port has no prebuilt package |
-| **Boxed** | A catalogue row naming Debian packages, built by podman into a rootless container of its own | *KDOS packs*, *Debian, built in a box* and the boot medium | `kdos app install <id>` | KDOS does not port the program, ports an older version than you need, or you want it kept apart from the system |
+| **Native, prebuilt** | The release's signed package host, the *binhost*, which holds every port the release built | *Prebuilt* | `sudo kdos update install <port>` | Almost always: it is one download, checked against the release's signature |
+| **Native, built on this computer** | The port's recipe and its sources, compiled on the machine | *Built from source* | `sudo kdos update install --source <port>` | You want the binary built here, or a port has no prebuilt package |
+| **Boxed** | A catalogue row naming Debian packages, built by podman into a rootless container of its own | *Box app*, *Box app · Proprietary* for one its vendor licenses, and *Pack* once its pack is in the pack store or on the medium | `kdos app install <id>` | KDOS does not port the program, ports an older version than you need, or you want it kept apart from the system |
 
 The live ISO already carries the *base*: the Plasma session, the core KDE applications (Konsole,
 Dolphin, Kate, Okular, Gwenview, Ark, Spectacle, KCalc, Elisa, KDE Connect, Partition Manager,
 Yakuake and ISO Image Writer, with the KIO workers and thumbnailers they use), Haruna, KolourPaint,
 Skanpage, Filelight, KFind, KCharSelect, KClock and KWalletManager, VLC, which Elisa plays
 through, Firefox ESR, Discover, the Orca screen reader and BRLTTY for braille, networking,
-printing and the box stack. It carries no compiler: a build on the machine starts by installing
+printing and the box stack. Beside them it carries applications to work and play with:
+
+| For | On the ISO |
+|---|---|
+| Documents, spreadsheets, presentations | Calligra Words, Sheets and Stage, with Karbon for drawings |
+| Images | GIMP; its manual, `gimp-help`, is a download (F1 offers the online one) |
+| Video editing | Kdenlive. Its engine, MLT, is built without OpenCV, so it has no Motion Tracker effect |
+| Audio editing | Kwave |
+| Webcam, torrents | Kamoso, KTorrent |
+| Games | KPatience, KMines, KSudoku, KMahjongg, KBlocks, KBreakout, KNetWalk, Kapman, and Luanti |
+| Retro games | RetroArch with cores for the NES, SNES, Mega Drive, Game Boy and Game Boy Advance, Stella for the Atari 2600, and DOSBox Staging. None comes with a game, and RetroArch shows its RGUI menu, which needs no artwork |
+
+It carries no compiler: a build on the machine starts by installing
 the `build-tools` group, after which `cc` compiles against the C library's and the kernel's
-headers. The rest of the about 2,400 native ports, from LibreOffice, GIMP, Krita, Blender and the rest of KDE Gear to Thunderbird,
+headers. The rest of the about 2,400 native ports, from LibreOffice, Krita, Blender and the rest of KDE Gear to Thunderbird,
 Chromium, KiCad, FreeCAD, QGIS, Wine and TeX Live, is one download away, one port at a time or as
-a [group](#native-groups). Both native routes need a network, the built one for the port's sources
+a [group](#native-groups): `everyday` brings LibreOffice and Thunderbird, and `games` the larger
+games. Both native routes need a network, the built one for the port's sources
 and for every dependency it downloads.
 
 **Boxed applications**, also called *alien apps*, are software KDOS does not compile. A *catalogue*
@@ -44,8 +57,9 @@ shipped on the medium describes each one, and your machine builds it on demand, 
 Debian packages, which needs a network. The catalogue carries what is not ported natively and some
 alternatives to what is.
 
-Discover shows all three side by side, and a program available more than one way lists each in its
-source picker (see [Discover](#discover)). See
+Discover shows all three side by side, each application labelled by how it installs, and a
+program available more than one way lists each in its source picker (see [Discover](#discover)).
+`kdos app` and `kdos update install --dry-run` print the same labels at a prompt. See
 [Decisions](../01-philosophy/decisions.md#a-base-on-the-medium-every-port-prebuilt-beside-it)
 for the reasoning, and [How KDOS differs](../01-philosophy/how-kdos-differs.md#applications) for how
 other distributions deliver the same software. How far along each part is, is recorded in
@@ -76,13 +90,17 @@ install needs the release's signed package index on the machine; the first insta
 `sudo kdos update fetch --binhost-only` does:
 
 ```sh
-sudo kdos update install gimp                     # one port, prebuilt, with what it lacks
+kdos search image editor                          # ports, groups and boxed applications holding both words
+sudo kdos update install krita                    # one port, prebuilt, with what it lacks
 sudo kdos update install --source bat             # built here; what it lacks downloaded prebuilt
 sudo kdos update install --source --build-deps=source bat   # built here, and what it lacks built too
-kdos update install --dry-run kdenlive            # what would be downloaded or built, changing nothing
+kdos update install --dry-run shotcut             # what would be downloaded or built, changing nothing
 ```
 
-A dry run needs no root and prints one line per package, `<pkg> prebuilt <file> <bytes>` or
+[`kdos search`](../04-programs/kdos-command.md#kdos-search) finds a port by its name or its
+description in the ports tree on the machine, with no network, and lists the groups of ports and
+the boxed applications that match beside it, each under the command that installs it. A dry run
+needs no root and prints one line per package, `<pkg> prebuilt <file> <bytes>` or
 `<pkg> source <version>-<release>`, then a `total` line. A prebuilt install fetches every package
 file and checks each against the signed index before it installs any; when the index does not
 cover one of them, the whole install refuses and names `kdos update install --source <port>`. A
@@ -124,15 +142,19 @@ machine (`ports/groups` in the source tree), and the installer offers the same o
 | `kde-network` | KTorrent, KRDC, Krfb, Google Drive in Dolphin, the online-account providers, Samba sharing from Dolphin's properties |
 | `kde-system` | Filelight, Sweeper, KFind, KSystemLog, KWalletManager, KCharSelect, the Help Center; the base already carries Filelight, KFind, KWalletManager and KCharSelect |
 | `kde-artwork` | The KDE wallpaper collection and the Oxygen theme |
+| `kde-extras` | Krusader, Kid3, KPhotoAlbum |
+| `everyday` | LibreOffice and Thunderbird: the office suite and the mail program the ISO leaves out |
 | `office` | LibreOffice, Calibre, TeXstudio |
-| `graphics` | GIMP, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi |
-| `games` | SuperTuxKart, Wesnoth, Xonotic, Luanti, ScummVM, RetroArch |
+| `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Dungeon Crawl Stone Soup, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch with its menu artwork and game database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB |
+| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |
 | `windows` | Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
 | `build-tools` | GCC with binutils' assembler and linker, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, and fortify-headers, which a build's `_FORTIFY_SOURCE` hardening needs on musl; it also restores the development files of `gcc`, `musl` and `linux`, so `cc` and the C library's and kernel's headers are there |
+| `lang-in` | Indic table input methods (Tamil Remington, Malayalam phonetic and the rest) and Sinhala Sayura for fcitx5, and its GTK modules. Hindi, Tamil and the other Indic scripts are typed from the base through the m17n engine, and the base's fonts draw them |
 | `lang-zh`, `lang-ja`, `lang-ko` | Chinese, Japanese or Korean input for fcitx5 (the Chinese addons, Anthy, Hangul), its GTK modules and Noto CJK fonts. The base's fonts draw Latin, Greek, Cyrillic, Arabic, Hebrew, Armenian, Georgian, the Indic scripts, Sinhala, Thai, Lao, Khmer, Myanmar and Ethiopic but no CJK face, so Chinese, Japanese and Korean text, a web page's included, shows as boxes until one of these groups is installed |
 
 ```sh
@@ -147,21 +169,19 @@ as it is and is not offered for removal. The download size is shown once the bin
 group whose every member installs prebuilt. On the live ISO a group goes into the live session's
 memory, like anything else installed there.
 
-A native group is installed at a terminal or in the installer, and not from Discover: Discover
-installs a group's members one at a time, each from its own page. What Discover lists under
-**Sets**, such as *Office set* or *Creative set*, are the [catalogue's](#what-the-catalogue-carries)
-sets of boxed applications, which install boxes, not ports. A native group is named in lower case in
-`kdos update groups`; a set's name ends in "set", and each of its applications shows a boxed origin
-on its page (*KDOS packs*, *Debian, built in a box*, *VSCodium's own package, built in a box*, which
-names the publisher, or the boot medium) where a port shows *KDOS system* or *KDOS, built on this
-computer*.
+A native group is installed at a terminal or in the installer, and not in one step from Discover.
+Discover shows each group as a page under **Groups**, its ports beside the same group's boxed
+applications ([Groups](#groups)), and installs a port from its own page. The resource on that page
+whose name ends in "set", such as *Office set*, is the group's boxed half, which installs boxes, not
+ports; each application on the page carries its label, *Prebuilt* or *Built from source* for a port
+and *Box app* for a boxed one.
 
 ### Removing a port
 
 ```sh
 kdos update removable           # the ports somebody installed that nothing installed needs
-sudo kdos update remove --dry-run kdenlive   # what the removal takes, changing nothing
-sudo kdos update remove kdenlive
+sudo kdos update remove --dry-run shotcut    # what the removal takes, changing nothing
+sudo kdos update remove shotcut
 ```
 
 **What can be removed.** `kdos update remove` takes out a port somebody installed on purpose: one
@@ -255,6 +275,48 @@ portal. Qt applications read the palette, fonts and icons of the global
 theme in force (`QT_QPA_PLATFORMTHEME=kde`), and GTK applications take the same colours through
 Breeze's GTK theme; how each toolkit takes the accent is in [Theming](theming.md).
 
+## Groups
+
+A group is a set of software picked for one job, installed in one step. There is one list of
+groups. A group's native ports are in `/ports/groups` (`ports/groups` in the source tree) and
+install with `sudo kdos update install <group>`; its boxed applications are in the
+[catalogue](#what-the-catalogue-carries) and install with `kdos app install <group>`. A group that
+both name is the same group, with the same title in both, and `script/lib/imageset.py --check`
+(which preflight runs) refuses two titles for one group, a group id that is a port's name, a member
+that does not exist, and a catalogue row named after a port. The installer offers both halves, the
+native groups first ([Installation](installation.md#8-applications)); Discover shows each group as
+one page under **Groups**, both halves together.
+
+A boxed application is in a group only where no native program does its job. Zathura and Sioyek
+read what Okular reads, HexChat and Claws Mail chat and mail where Konversation and Thunderbird do,
+GRASS and KStars map the land and the sky where QGIS and Stellarium do, and the GNOME duplicates
+(Disk Usage, Document Scanner, PCMan, Xarchiver, Chess, Quadrapassel) have a KDE program. Each of
+these is offered on its own and is in no group. A group holds no GTK 4 application either, because
+GTK 4 exits at start on a software renderer (see [What does not work](#what-does-not-work)). The
+installer ticks no group.
+
+| Group | Title | Native ports: *Prebuilt*, or *Built from source* by choice | Box apps: *Box app* |
+|---|---|---|---|
+| `everyday` | Everyday apps: the LibreOffice suite and Thunderbird mail | LibreOffice, Thunderbird | — |
+| `office` | Office and documents | LibreOffice, Calibre, TeXstudio | Xournal++, PDF Arranger |
+| `graphics` | Graphics, photos and 3D | GIMP, the GIMP manual, Krita, Inkscape, darktable, Blender | Scribus, Hugin, G'MIC, MeshLab, F3D, COLMAP |
+| `multimedia` | Audio and video: players, recording and editing | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects | Aegisub, the audio plug-ins (LSP, x42, Calf, ZynAddSubFX, DrumGizmo), Sonic Pi, qpwgraph |
+| `development` | Programming, debugging and electronics | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose | VSCodium, Meld, Okteta, Heaptrack, Arduino IDE, PulseView, NanoVNASaver |
+| `science` | Science, maps and engineering | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD | wxMaxima, Scilab, PSPP, Jupyter Notebook, ParaView, Siril, Jmol |
+| `internet` | Mail, more browsers and Nextcloud sync | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client | — |
+| `games` | Games | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch's artwork and database | — |
+| `windows` | Windows programs | Wine | — |
+| `gaming` | Game tools, stores and launchers | GameMode, MangoHud, Winetricks, Wine | Heroic, Lutris, the Prism Launcher |
+| `build-tools` | Compilers and build tools | GCC, binutils, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, fortify-headers | — |
+| `kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`, `kde-devtools` | KDE games; KDE education; KDE mail, calendar and contacts; KDE audio and video; KDE graphics; KDE utilities; KDE development tools | The KDE Gear meta port of each name, such as `kde-gear-pim` | — |
+| `kde-network`, `kde-system`, `kde-artwork` | Each names what it installs, as in [Native groups](#native-groups) | KTorrent, KRDC and the rest; Filelight, Sweeper and the rest; the wallpapers and Oxygen | — |
+| `kde-extras` | KDE twin-panel file manager, tag editor and photo organiser | Krusader, Kid3, KPhotoAlbum | — |
+| `lang-zh`, `lang-ja`, `lang-ko` | Chinese, Japanese or Korean input and fonts | fcitx5's engine for the language, its GTK modules, Noto CJK | — |
+| `lang-in` | Indic and Sinhala input | fcitx5's Indic tables and Sinhala Sayura, its GTK modules | — |
+
+No group holds a *Box app · Proprietary* application. What each native group installs is in
+[Native groups](#native-groups), and every catalogue row is listed by `kdos app list --all`.
+
 ## Native applications by need
 
 Each table names the applications ported for one kind of work. The names are the applications'
@@ -303,14 +365,16 @@ every Han character in its Korean form; a reader of Chinese or Japanese installs
 | Thunderbird | Mail, calendar, contacts and feeds; the default handler for `mailto:` links, invitations and contact cards. Its telemetry and update checks are off, as Firefox's are |
 | KMail, Kontact, KOrganizer, KAddressBook, Merkuro | KDE's mail, calendar and contacts, over Akonadi with its SQLite store. Akonadi starts the first time one of them is opened, so an account that uses Thunderbird runs none of it; after that, KDE's calendar reminder daemon starts it at each login so that reminders fire. Merkuro's contacts widget is left out of the system tray, because loading it starts Akonadi |
 | Dino | XMPP chat with OMEMO encryption, file transfer, and voice and video calls (GTK 4) |
-| Nheko, NeoChat | Matrix chat with end-to-end encryption |
 | Tokodon | Mastodon and the fediverse |
 | Konversation, Quassel IRC | IRC. Quassel's core can stay connected while the client is closed |
 | Mumble | Low-latency group voice chat, with the Mumble server for a LAN |
 | KDE Connect | Files, clipboard, notifications and media control between this machine and a phone, and the handler for `tel:` links |
 
-In a terminal, `aerc` reads mail over a local `notmuch` index, `profanity` is an XMPP client and
-`newsboat` reads feeds once `~/.config/newsboat/urls` lists them; [Administration](administration.md#mail) sets mail up.
+Matrix chat is Element, a [box app](#what-the-catalogue-carries) from its publisher's
+repository: Discover installs it, or `kdos app install app.element`. In a terminal, `iamb` is a
+Matrix client, `aerc` reads mail over a local `notmuch` index, `profanity` is an XMPP client and
+`newsboat` reads feeds once `~/.config/newsboat/urls` lists them;
+[Administration](administration.md#mail) sets mail up.
 
 ### Sharing files and reaching other machines
 
@@ -321,6 +385,7 @@ In a terminal, `aerc` reads mail over a local `notmuch` index, `profanity` is an
 | KGet | Queued, resumable downloads |
 | FileZilla | FTP, FTPS and SFTP with a two-pane site manager |
 | Syncthing Tray | Status and control of a local Syncthing, in the system tray or as a Plasma panel widget, with Syncthing actions in Dolphin's context menu |
+| Nextcloud | The Nextcloud sync client: folders kept in step with a Nextcloud server, from the system tray, with each file's sync state on its icon in Dolphin; `nextcloudcmd` syncs from a prompt |
 | Remmina | The default remote-desktop client, over RDP, VNC, SPICE and SSH |
 | KRDC | KDE's VNC and RDP client |
 | krfb, krdp | Share this desktop with another machine, over VNC or RDP. krdp is System Settings → Remote Desktop: its switch starts and stops the server, and its start-at-login option adds an autostart entry. Open the `vnc` or `rdp` name in [the firewall](administration.md#opening-a-service) first |
@@ -339,8 +404,8 @@ network once the `kdeconnect` firewall name is on ([Administration](administrati
 
 | Application | What it is for |
 |---|---|
-| LibreOffice | The default for documents, spreadsheets, presentations, drawings and databases |
-| Calligra | KDE's office suite: Words, Sheets, Stage and Karbon |
+| LibreOffice | The default for documents, spreadsheets, presentations, drawings and databases, once installed (the `everyday` group). Its help is online, its icons are Breeze and Colibre, and it carries no clip-art gallery and no document templates |
+| Calligra | KDE's office suite: Words, Sheets, Stage and Karbon. On the installation medium, and what opens office documents until LibreOffice is installed |
 | Gnumeric | A spreadsheet with careful statistics, reading Excel and OpenDocument |
 | AbiWord | A word processor that reads and writes Word, OpenDocument and RTF |
 | Okular | The default PDF viewer; also PostScript, DjVu, XPS and comics |
@@ -393,17 +458,20 @@ accent (see [Theming](theming.md#konsole-and-the-terminal-programs)).
 
 The printer drivers are ported with them: HPLIP for HP printers and scanners, `brlaser` for
 Brother monochrome lasers, SpliX for Samsung, Xerox, Dell and Lexmark SPL printers, Gutenprint, and
-the Foomatic database. [Administration](administration.md#printing) covers the print service.
+the Foomatic database, and Epson's ESC/P-R driver (`epson-inkjet-printer-escpr`) for Epson
+inkjets that predate IPP Everywhere. [Administration](administration.md#printing) covers the print
+service.
 
 ### Pictures, drawing and photos
 
 | Application | What it is for |
 |---|---|
-| GIMP | Raster image editing and photo retouching, with its manual installed |
+| GIMP | Raster image editing and photo retouching; its manual is the `gimp-help` port, in the `graphics` group |
 | Krita | Digital painting, illustration and frame-by-frame animation. Its welcome page shows "DEV BUILD", which upstream shows on every Qt 6 build; the port is Krita's release |
 | Inkscape | Vector drawing in SVG, with PDF import |
 | darktable, RawTherapee | RAW photo development |
 | digiKam | Photo library: tagging, face recognition and RAW import, with showFoto |
+| KPhotoAlbum | Tag pictures and videos with people, places and events, and find them by any mix of tags |
 | Gwenview | The default picture viewer, RAW files included |
 | Koko | A photo and video gallery by folder, place and date |
 | gThumb | Browse, tag and edit photos and videos (GTK 4) |
@@ -436,6 +504,8 @@ ImageMagick, `vips` and `exiftool` work from a prompt.
 | Hydrogen | A drum machine and sequencer |
 | MuseScore Studio | Music notation: write, play back, print and export scores |
 | MusicBrainz Picard | Tag and rename music files from the MusicBrainz database |
+| Kid3 | Edit the tags of many files at once, names from tags and tags from names, with `kid3-cli` for scripts |
+| Easy Effects | Effects on PipeWire's audio: an equaliser, compressor, limiter and noise reduction on every application's sound or on the microphone, with the LSP plug-ins |
 | Schism Tracker, MilkyTracker, Furnace, ft2-clone, pt2-clone | Trackers, from Impulse Tracker and Fasttracker II to chiptune |
 
 In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` converts and edits.
@@ -450,7 +520,7 @@ In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` conver
 | SMPlayer, Celluloid, Dragon Player | Other players |
 | PlasmaTube | YouTube through Invidious or Piped, and PeerTube |
 | Kodi | A full-screen media centre for local and network media |
-| Kdenlive, Shotcut | Multitrack video editing |
+| Kdenlive, Shotcut | Multitrack video editing; Kdenlive is on the installation medium. MLT, the engine under both, is built without OpenCV, so neither has motion tracking |
 | OBS Studio | Screen recording and live streaming |
 | HandBrake | Video transcoding, with `HandBrakeCLI` |
 | Avidemux | Simple cuts, filters and re-encodes |
@@ -470,6 +540,7 @@ are simpler burners, on GTK. From a prompt, `cdrdao` writes audio CDs disc-at-on
 | Application | What it is for |
 |---|---|
 | Dolphin | The file manager a double-clicked folder opens in |
+| Krusader | A twin-panel file manager: copy between two folders side by side, archives as folders, folder compare and synchronise |
 | Ark | The default archive manager for zip, tar, 7z and rar, which it opens read-only; comic books packed as 7z or rar open in `kdos-openarchive`, which extracts them |
 | Filelight, QDirStat, KDiskFree | What is using the disk |
 | KFind | Search for files by name, type, date, size and contents |
@@ -487,7 +558,7 @@ are simpler burners, on GTK. From a prompt, `cdrdao` writes audio CDs disc-at-on
 | ClamAV | Virus scanning. It ships no signature database: run `sudo freshclam` once, with a network, before the first scan |
 | ImHex | A hex editor for reverse engineering |
 | System Monitor, Resources | System monitors for processors, memory, GPUs, disks and network; System Monitor has the KDOS page of boxes, energy and slots |
-| KSystemLog | The system, kernel, authentication and cron logs in tabs, with filters. It runs as you, and the system, kernel and authentication logs are root's, so it shows only the cron log; read the others with `sudo less /var/log/messages` (see [Known gaps](../06-reference/known-gaps.md#ksystemlog-shows-only-the-cron-log)) |
+| KSystemLog | The system, kernel, authentication and cron logs in tabs, with filters. It runs as you: an administrator (a member of `wheel`) reads the system and authentication logs, and anyone else only the cron log; the kernel tab stays empty (see [Known gaps](../06-reference/known-gaps.md#ksystemlogs-kernel-tab-is-empty)) |
 
 In a terminal, `mc` and `btop` do the same jobs; see [The desktop](desktop.md#files).
 
@@ -642,10 +713,24 @@ KDE game (KPatience, KMines, Knights against Stockfish, KSudoku, Kolf, Bomber, K
 and GNOME's card and puzzle games; and `chess-tui`, chess in a terminal against Stockfish. Engines
 for games you own are ported too: Yamagi Quake II, Ironwail, ioquake3, DevilutionX, OpenRCT2, fheroes2 and ScummVM.
 
-RetroArch comes with its cores for Game Boy Advance, Game Boy, SNES, NES, Mega Drive, PlayStation,
-Nintendo 64 and Nintendo DS. The standalone emulators are mGBA, Mednafen, DOSBox Staging, DOSBox-X,
+RetroArch's cores for Game Boy Advance, Game Boy, SNES, NES, Mega Drive, PlayStation, Nintendo 64
+and Nintendo DS are ports, the first five on the ISO. Its menu is RGUI, which needs no artwork;
+the `retroarch-assets` port adds the artwork of the Ozone, XMB and GLUI menus, and
+`libretro-database` the database its scanner names games by, both in the `games` group. The standalone emulators are mGBA, Mednafen, DOSBox Staging, DOSBox-X,
 Fuse (ZX Spectrum), VICE (Commodore), Hatari (Atari ST), Stella (Atari 2600), Mupen64Plus,
 Amiberry (Amiga), PPSSPP and openMSX.
+
+Game stores and launchers are boxed: the Heroic Games Launcher (Epic, GOG and Amazon), Lutris and
+the Prism Launcher for Minecraft in the catalogue's `gaming` group, and Steam, which is proprietary
+and so offered on its own (`kdos app install app.steam`). Each is its
+publisher's own package or download, built on this computer over the `rt-gaming` runtime, which
+carries a newer Mesa than Debian's, the Vulkan drivers, and every GL and Vulkan library in 32-bit
+as well as 64-bit for the 32-bit Steam client and Windows games. Each downloads its games, and the
+Wine or Proton builds that run them, into its box at run time. MangoHud is in the runtime: a game
+started with `MANGOHUD=1` in its launch options draws the overlay. Steam's games run in Valve's own
+container runtime inside the box; what that nested sandbox cannot do is in [Known
+gaps](../06-reference/known-gaps.md#a-boxed-game-draws-through-the-boxs-mesa-in-a-sandbox-that-cannot-mount-its-own-proc).
+See [What the catalogue carries](#what-the-catalogue-carries).
 
 ### Services for a LAN
 
@@ -675,7 +760,7 @@ Default Applications page (a role) and File Associations page (one type), lands 
 |---|---|---|
 | Web, `http:` and `https:` links | Firefox ESR | Falkon, Konqueror, Chromium, LibreWolf |
 | Mail (`mailto:`), invitations and contact cards | Thunderbird | KMail, Kontact, KOrganizer, KAddressBook, Merkuro |
-| Office documents, spreadsheets, presentations, drawings | LibreOffice | Calligra |
+| Office documents, spreadsheets, presentations, drawings | LibreOffice; until it is installed, Calligra, on the installation medium | |
 | Folders | Dolphin | |
 | Archives | Ark, which reads rar through libarchive; comic books packed as 7z or rar in `kdos-openarchive` | |
 | Text and source code | Kate | |
@@ -689,7 +774,7 @@ Default Applications page (a role) and File Associations page (one type), lands 
 | Calculator | KCalc, on the Calculator key | Qalculate!, Kalk |
 | Remote desktop, `rdp:`, `vnc:` and `spice:` links | Remmina | KRDC |
 | `ssh:` links | A shell in Konsole | |
-| Torrents, `magnet:` links | qBittorrent | KTorrent |
+| Torrents, `magnet:` links | qBittorrent; until it is installed, KTorrent, on the installation medium | |
 | Disk images | ISO Image Writer | Impression |
 | Offline library, `.zim` | Kiwix | |
 | Map locations, `geo:` links, Organic Maps maps (`.mwm`) | Organic Maps | Marble |
@@ -708,11 +793,14 @@ and in VLC once Haruna is removed, with nothing else to change. A default outsid
 Thunderbird or LibreOffice, takes effect once its port is installed. Until then, and after its
 application is removed, a row falls through to another installed application that claims the type.
 
-The base carries no office suite, no mail program and no calendar, and three types behave
-accordingly until you install one:
+The office rows name Calligra, which the base carries, behind LibreOffice, so a document opens in
+Calligra until LibreOffice is installed. The base carries no mail program and no calendar, and
+three types behave accordingly until you install one:
 
-- **Office documents.** OpenDocument and Office Open XML files are zip files underneath, so
-  `/etc/xdg/mimeapps.list` keeps Ark from claiming them. Opening one, from Dolphin or from a GTK
+- **Office documents Calligra does not open.** OpenDocument and Office Open XML files are zip
+  files underneath, so `/etc/xdg/mimeapps.list` keeps Ark from claiming them. Opening one that no
+  installed application claims (a macro-enabled `.docm`, `.xlsm` or `.pptm`, an OpenDocument
+  formula, or any office document once Calligra is removed), from Dolphin or from a GTK
   application, shows a note that no office program is installed and that LibreOffice is in the
   `office` group, installed from Discover or with `sudo kdos update install office`.
 - **Mail links.** A `mailto:` link opens a note that no mail program is installed and that
@@ -722,7 +810,8 @@ accordingly until you install one:
   `text/calendar` as plain text, from opening invitations, so an invitation shows the Open With
   chooser and the Default Applications page names no calendar.
 
-Once the `office` or `internet` group is installed, the default this table names opens them.
+Once LibreOffice or Thunderbird is installed, by the `everyday`, `office` or `internet` group or
+on its own, the default this table names opens them.
 
 ## Discover
 
@@ -738,10 +827,27 @@ source; each source below reaches the network only when you press a button that 
 | `medium` | The packs and application sets on the boot medium, and the catalogue's applications whose pack is only there | Offline, verified as each pack mounts |
 | `kdos-store` | The catalogue's applications with no pack anywhere, the catalogue's groups, and Debian's desktop applications that the catalogue does not name, from the Debian catalogue shipped on the image, less those that cannot work in a box | Built from Debian packages in a box of its own, over the network, and each says so before it starts; a Debian application's box is `deb.<package>` |
 | `kdos-boxes` | Boxes that no application above accounts for, such as one you made with `kdos-box create` | Removal only |
-| `kdos-ports`, shown as *KDOS system* | The host's own software: every installed port, and every port the release's binhost holds | Prebuilt from the binhost, with what it lacks, as an administrator, once `kdos update fetch` has fetched the release's signed index. Discover removes a port installed on request that nothing installed needs; a port of the image, one with no world line or one another installed package needs is part of the system and has no Remove; see [Removing a port](#removing-a-port) |
-| `kdos-ports-source`, shown as *KDOS, built on this computer* | Each port the binhost holds that is not installed, as a second origin of the same application | Built on the machine from its recipe, by `kdos update install --source`, with an administrator's password every time; what it lacks comes prebuilt or is built too, as System Settings › System Versions › Installing software says |
+| `kdos-ports`, labelled *Prebuilt* | The host's own software: every installed port, and every port the release's binhost holds | Prebuilt from the binhost, with what it lacks, as an administrator, once `kdos update fetch` has fetched the release's signed index. Discover removes a port installed on request that nothing installed needs; a port of the image, one with no world line or one another installed package needs is part of the system and has no Remove; see [Removing a port](#removing-a-port) |
+| `kdos-ports-source`, labelled *Built from source* | Each port the binhost holds, as a second origin of the same application | Built on the machine from its recipe, by `kdos update install --source`, with an administrator's password every time; what it lacks comes prebuilt or is built too, as System Settings › System Versions › Installing software says |
 | The system update | The next KDOS release, as an A/B update (see [Keeping it current](administration.md#keeping-it-current)) | Written into the other slot; **Restart** starts it |
 | Firmware | Firmware updates fwupd knows for this machine's devices, from the metadata snapshot each release carries | Applied by fwupd; system firmware at the next restart |
+
+Every application is labelled by how it installs: in each list row under its name, beside the
+Install button on its page, and on the pages under **By how it installs**, one per label:
+
+| Label | Meaning |
+|---|---|
+| *Prebuilt* | Downloads a ready-made KDOS package, signed by the release |
+| *Built from source* | Compiles on this computer; it takes longer and needs the build tools |
+| *Box app* | Runs in its own container with a Debian userland; built on this computer the first time |
+| *Box app · Proprietary* | The same, and downloaded from its vendor under the vendor's licence, which Discover shows before anything is downloaded |
+| *Pack* | Composed from a KDOS pack into a box of its own; nothing is built |
+
+A port offers both of its labels in the source picker, *Prebuilt* first unless System Settings ›
+System Versions › Installing software says to build. The question asked before the password repeats
+the label: "**GIMP** (Prebuilt): Installs 12 packages; downloads 180 MB", or for a mixed plan
+"Installs 12 prebuilt and builds 2 from source". The details of each lane are in
+[Discover](../04-programs/discover.md#how-each-application-installs).
 
 An application in a box carries a *Runs in a box* badge on its page, which opens the box's page in
 System Settings. Double-clicking a `.ktar` set or a `.kpack` pack in Dolphin opens it in Discover,
@@ -760,10 +866,10 @@ never installs anything by itself. On the live medium the tray says nothing abou
 update, which could not be kept there; it still shows a running update job or a pending restart.
 
 `kdos app` is the same catalogue from a prompt; see [Finding and installing](#finding-and-installing).
-Discover's **Sets** are the catalogue's sets of boxed applications, each built from Debian packages
-over the network, member by member, as `kdos app install <group>` builds it; a [native
-group](#native-groups) of ports is not in Discover and is installed with
-`sudo kdos update install <group>` or in the installer.
+Discover's **Groups** are the [groups](#groups), one page each with the group's ports and its boxed
+applications. A group's set, on its page, builds the boxed half from Debian packages over the
+network, member by member, as `kdos app install <group>` builds it; the native half is installed
+with `sudo kdos update install <group>` or in the installer, or one port at a time from Discover.
 
 ## What an alien app is
 
@@ -802,27 +908,55 @@ Counted in the shipped file:
 
 | Row kind | Count |
 |---|---|
-| Applications (`app`) | 69 |
-| Shared runtimes (`runtime`) | 7 |
+| Applications (`app`) | 97 |
+| Shared runtimes (`runtime`) | 8 |
 | Bases (`base`) | 2 |
 | Data sets (`data`) | 2 |
-| Groups (distinct names on `group` rows) | 7 |
+| Groups (distinct names on `group` rows) | 6 |
 | Commands meant to be typed (`cmd`) | 24, in 15 applications |
+| Publishers' downloads (`bin`) | 8 |
 
 The runtimes are `rt-gtk`, `rt-qt`, `rt-kde` (built on `rt-qt`), `rt-media`, `rt-sci`,
-`rt-electron` and `rt-wine`. Each application is built on one runtime, or directly on a base, and
-each runtime on a base, so a runtime is built and stored once however many applications use it. The
-two bases are:
+`rt-electron`, `rt-gaming` and `rt-wine` (built on `rt-gaming`). Each application is built on one
+runtime, or directly on a base, and each runtime on a base or on another runtime, so a runtime is
+built and stored once however many applications use it. The two bases are:
 
-- `base` — Debian 13 (trixie), built from the `debian:trixie-slim` image, with what every graphical
-  application needs: fonts, icon themes, the Mesa GL and VA-API libraries, D-Bus and the XDG
-  utilities;
+- `base` — Debian 13 (trixie), built from Debian's dated `debian:trixie-20261123-slim` image, with
+  what every graphical application needs: fonts, icon themes, the Breeze GTK theme the session
+  names, the Mesa GL and VA-API libraries, D-Bus and the XDG utilities;
 - `alpine` — the `alpine:3.24.1` image, about 3 MB of busybox and musl, a clean scratch system to
   try something in. It has no packages of its own, and no application is built on it.
 
-Most rows are packages from the Debian archive. One application Debian does not carry, VSCodium,
-is fetched as a `.deb` from its own release page and handed to Debian's package manager, which
-resolves its dependencies normally. How the Debian packages are pinned is described under
+Most rows are packages from the Debian archive. The applications Debian does not carry come from
+their own publishers, fetched on this computer when they are installed and never hosted by KDOS,
+and Debian's package manager resolves what they need from the archive as usual:
+
+| From | Applications | How |
+|---|---|---|
+| A `.deb` on the project's GitHub release page | VSCodium, Joplin, Bruno, LocalSend, Vesktop, Bitwarden, Obsidian, Heroic, Lutris | The newest release's package, handed to Debian's package manager |
+| The publisher's own `.deb` download | Discord, Zoom, Steam (`repo.steampowered.com`) | The same way |
+| The publisher's apt repository, checked against its signing key | Brave, Signal, Element, Google Chrome, Microsoft Edge, Visual Studio Code, Spotify, Slack, 1Password, Sublime Text, Opera | The publisher's packages, from its repository |
+| Each publisher's "latest" download | Telegram, Zotero, Postman, JetBrains Toolbox | The archive, unpacked into the box under `/opt` |
+| An archive on the project's GitHub release page | Prism Launcher, Anki, Logseq | The newest release's archive, the same way |
+| The Tor Project | Tor Browser | The newest release, accepted only when its signature is by the Tor Browser developers' key |
+
+A GitHub release is the one the page's *latest* link leads to, and the fetch asks nothing of
+GitHub's rate-limited API, so it works behind a shared address too. An unpacked download gets a
+Start-menu entry and a command written for it, since it ships none, and belongs to you inside its
+box, so one that updates itself (Telegram, Tor Browser, the JetBrains Toolbox) can.
+
+Fourteen of these are proprietary: Google Chrome, Microsoft Edge, Visual Studio Code, Discord,
+Spotify, Zoom, Slack, Obsidian, 1Password, Sublime Text, Opera, Steam, Postman and the JetBrains
+Toolbox. Each is downloaded from its vendor by the computer that installs it, under the vendor's
+licence, and KDOS does not host or redistribute any of them. Each is labelled *Box app ·
+Proprietary*; Discover's page for one says so before you install it, and `kdos app install` prints
+the licence and its terms before it downloads anything. Brave, Signal and Element are free software
+from their publishers' repositories and carry no such label. The Electron and Chromium applications
+get the arguments a browser engine needs in a box on their launchers (see
+[kdos-appbox](../04-programs/kdos-appbox.md#browser-engines)), and those that keep logins in the
+Secret Service are granted it when their box is made.
+
+How the Debian packages are pinned is described under
 [The Debian snapshot](#the-debian-snapshot).
 
 ### What the rows cover
@@ -835,20 +969,15 @@ reconstruction, electronics viewers and logic analysis, audio routing and effect
 tools, and a wide range of science (chemistry and materials codes, astronomy, GIS, statistics,
 biology and numerical computing), with a few utilities and games.
 
-Groups are how Discover and the installer offer the catalogue:
+The catalogue's groups, `office`, `graphics`, `multimedia`, `development`, `science` and `gaming`, are the
+boxed halves of the [groups](#groups), and are how Discover and the installer offer the catalogue.
+The installer ticks none. The base and runtime an application needs come with it; they are never
+chosen on their own.
 
-| Group | What it holds |
-|---|---|
-| `essential` | Zathura |
-| `office` | Documents, spreadsheets and reading |
-| `creative` | Images, audio and video |
-| `dev` | Programming and electronics |
-| `science` | Computation, modelling and data |
-| `make` | 3D modelling, slicing and CAD |
-| `games` | Games and emulators |
-
-The installer ticks `essential` by default. The base and runtime an application needs come with it;
-they are never chosen on their own.
+Each row is labelled *Box app*, or *Box app · Proprietary* when its `about` row's licence is
+`LicenseRef-proprietary`, which says its vendor's licence governs it: the fourteen proprietary rows
+above. No group holds one; Steam is offered on its own beside the `gaming` group of Heroic, Lutris
+and the Prism Launcher.
 
 ## Finding and installing
 
@@ -856,12 +985,13 @@ they are never chosen on their own.
 
 ```sh
 kdos app list                        # what is installed here, Debian boxes from Discover too
-kdos app list --all                  # every application and data set, with its state
-kdos app groups                      # the seven groups and what is in each
+kdos app list --all                  # every application and data set, with its state and label
+kdos app groups                      # the six groups and what is in each
 kdos app search image                # match id, name, category and summary
-kdos app info app.scribus            # name, category, state, what it is built on, a size estimate
+kdos search image                    # the same, and the ports and groups of ports as well
+kdos app info app.scribus            # name, category, label, state, what it is built on, a size estimate
 kdos app install app.scribus         # one application
-kdos app install creative            # a whole group
+kdos app install graphics            # a whole group
 kdos app install app.scribus --dry-run # print what would be built, without building it
 kdos app install --pending           # the applications chosen during installation
 ```
@@ -892,15 +1022,11 @@ application's box; an imported data pack is grafted. See [What does not work](#w
 
 `kdos app install --pending` reads `/var/lib/kdos/apps-pending`, where the installer records the
 groups you ticked. The installer builds and imports nothing itself: what you ticked waits for the
-installed machine, its network and its container engine. After a failure the file is kept, so running the command again does
-the rest. The file belongs to root and the command runs as you, so it stays in place after a run in
-which everything installed too; a further `--pending` then tries the same groups again and reports
-each application as not installed because its box exists. Delete the file once everything has
-installed:
-
-```sh
-sudo rm /var/lib/kdos/apps-pending
-```
+installed machine, its network and its container engine. After a failure the file is kept, so
+running the command again does the rest, and an application already installed reports so and
+counts as done. Once everything has installed the command empties the file: the installer hands it
+to the account it creates, so the command, run as you, can. On an OEM install, where the installer
+creates no account, the file stays root's, and `sudo rm /var/lib/kdos/apps-pending` clears it.
 
 While the file names a selection, a notification that stays until dismissed says that software
 chosen during install is not installed yet, and how many selections wait; its **Open Discover**
@@ -924,10 +1050,11 @@ Two limits apply before you start:
 
 ### In Discover
 
-Discover shows the same catalogue with a window, each row under `kdos-packs`, `medium` or
-`kdos-store` by where its pack is, and each group under `kdos-store`: each application with its
-summary, the runtime it is built on and an estimate of its size, its groups as categories, and a
-page per application with **Install** and **Remove** (see [Discover](#discover)). The estimate
+Discover shows the same catalogue with a window, each row labelled *Pack* when its pack is in the
+pack store or on the medium and *Box app* otherwise, and each group's boxed half as its set: each
+application with its summary, the runtime it is built on and an estimate of its size, its groups as
+pages under **Groups**, and a page per application with **Install** and **Remove** (see
+[Discover](#discover)). The estimate
 counts the base and runtime the application is built on when this computer has not built them yet,
 which on a first install is several hundred megabytes. Discover builds
 nothing itself: an install, an import or a removal runs `kdos-appbox` and `kdos-packd` with the
@@ -941,7 +1068,7 @@ names the commands to type instead.
 ## Carrying a set to another machine
 
 ```sh
-kdos app export ~/apps.ktar creative app.vscodium   # on a machine that has them installed
+kdos app export ~/apps.ktar graphics app.vscodium   # on a machine that has them installed
 kdos app import ~/apps.ktar                          # on the other machine: the SELECTION ids
 kdos app import ~/apps.ktar app.scribus              # only part of the set
 ```
@@ -971,8 +1098,8 @@ The archive holds a `SELECTION` file, plain text with one id per line, so a set 
 compared and edited by hand. A group named on the export command line is written as a `group` line
 with the ids the group held at export listed under it, and each id appears once even when it was
 also named on its own or is held by two picked groups. An import with no ids reads the id lines and
-skips the `group` lines, so in the example above `kdos app import ~/apps.ktar` imports the creative
-applications and VSCodium. An id in `SELECTION` whose application was not installed on the exporting
+skips the `group` lines, so in the example above `kdos app import ~/apps.ktar` imports the graphics
+group's boxed applications and VSCodium. An id in `SELECTION` whose application was not installed on the exporting
 machine has no pack in the archive; import names it as not in this archive and counts it as a
 failure.
 
@@ -1128,21 +1255,29 @@ again, a prebuilt one is downloaded again; see
 [Keeping it current](administration.md#keeping-it-current). This section is about boxed
 applications.
 
-A boxed application is rebuilt only when you ask for it. `kdos app install` reuses every image that
-already exists, so installing an application that is already here builds nothing: each image
-reports that it is already here, the step that creates the box fails because the box exists, and
-the command ends by reporting `1 of 1 did not install`. To rebuild an application, remove it and
-install it again:
+A boxed application is rebuilt only when you ask for it. Each image it is built from carries a
+digest of what built it, so when a KDOS update brings a catalogue that builds it differently (other
+packages, a later Debian snapshot, another runtime under it), `kdos app list` shows its state as
+`update` and Discover lists it with the updates. Updating builds again the images that changed and
+makes the application's box again over them, keeping the box's settings and the files the
+application wrote:
 
 ```sh
-kdos app remove app.scribus
-kdos app install app.scribus
+kdos app update app.scribus          # one application
+kdos app update --all                # every boxed application that has an update
+kdos app update --all --dry-run      # what would be built again
 ```
 
-This rebuilds the application's own image, and any runtime that no other installed application
-was using. Neither the base image nor the pulled `debian:trixie-slim` is removed, so under
-`snapshot = auto` the rebuild reads the same snapshot date as before. Packages move to a newer snapshot only when the catalogue names a later
-date, or when this machine pulls a newer `debian:trixie-slim`.
+A running copy is closed first. An application its publisher ships (see
+[What the catalogue carries](#what-the-catalogue-carries)) follows the publisher's newest release,
+which no digest can show, so `kdos app update` fetches it again whenever you run it. Installing an
+application that is already here builds nothing and succeeds: the command prints `==> app.scribus is
+already installed`. A box of the application's name that you made yourself over another base stops
+the install, which names the box; `kdos-box remove` it first.
+
+Neither the base image `kdos/base` nor the Debian image it is built from is replaced by an update, so
+the rebuild stands on the same base as before. Packages move to a newer snapshot when a KDOS update
+ships a catalogue that names a later date.
 
 An imported set behaves differently. Each exported pack is stamped with the time of the export as
 its version, and `kdos-packd` keeps one superseded version of each pack on disk when a newer one is
@@ -1161,23 +1296,23 @@ remove the pack it has just installed, and counts the application as failed.
 ### The Debian snapshot
 
 The Debian packages come from a pinned snapshot of the Debian archive, set by the catalogue's
-`snapshot` key:
+`snapshot` key, and the base is built from Debian's image of the same date, named by the
+catalogue's `image base` row:
 
 | Value | Effect |
 |---|---|
-| `auto` (shipped) | The date is read from the sources file inside the `debian:trixie-slim` image this machine pulled, so the packages installed on top always match the system under them |
-| a date, such as `20260824T000000Z` | Every machine builds against the same snapshot |
+| a date, such as `20261123T000000Z` (shipped) | Every machine builds against the same snapshot. The shipped catalogue pairs it with `image base debian:trixie-20261123-slim`, the image Debian built from that snapshot, so the packages installed on top match the system under them and every machine builds what the release was tested with |
+| `auto` | The date is read from the sources file inside the base image when the build starts. With an undated tag such as `debian:trixie-slim`, which moves as Debian publishes new images, two machines agree on it only when they pulled the same image; if the date cannot be read, the build warns that it is using the live archive and carries on |
 | `off` | The live Debian archive; builds are not reproducible |
 
-The `debian:trixie-slim` tag moves as Debian publishes new images, so under `auto` two machines
-agree on the snapshot only when they pulled the same image. If the date cannot be read out of the
-image, the build warns that it is using the live archive and carries on rather than refusing.
+Every package download is tried three times (`Acquire::Retries=3`), since `snapshot.debian.org` is
+one archive with no mirror and drops a busy client's connections.
 
 ## Removing
 
 ```sh
 kdos app remove app.scribus   # one application
-kdos app remove creative      # a whole group
+kdos app remove graphics      # a whole group
 ```
 
 Removing an application:
@@ -1262,9 +1397,9 @@ podman image prune                    # the untagged layers a pull or a build le
 uses it, and says which it did. `podman rmi` refuses an image a container still uses. Leave the
 `kdos/…` images to `kdos app`: a boxed application installed from Discover or with
 `kdos app install` is removed with `kdos app remove <id>`, which releases its own images. The
-store's base, `kdos/base` and the `debian:trixie-slim` it is built on (about 550 MB together), is
-kept, since every store application is built on it; removing the last one, a `deb:` one too, says
-so and names the `podman rmi kdos/base debian:trixie-slim` that gives that space back.
+store's base, `kdos/base` and the Debian image it is built on (about 550 MB together), is kept,
+since every store application is built on it; removing the last one, a `deb:` one too, says so and
+names the `podman rmi kdos/base debian:trixie-20261123-slim` that gives that space back.
 
 ### A pack box's writable layer
 
@@ -1366,9 +1501,10 @@ switched on later reaches a running box from its next start; see
   rootless container cannot open a disk, so their launchers are left out even when a package
   carries them. Those jobs belong to the native tools on the host (Partition Manager, `parted`,
   `testdisk`, `ddrescue`, `partclone`), which run as root.
-- **Microsoft core fonts for Wine**, and `winetricks`. Both download Windows components at run
-  time, which an offline system cannot promise, so a Windows program asking for Arial gets a
-  substitute.
+- **Microsoft core fonts for Wine**, and `winetricks` in a box. Both download Windows components
+  at run time, which an offline system cannot promise, so a Windows program asking for Arial gets a
+  substitute. The native `winetricks`, in the `gaming` group, installs a runtime into a prefix
+  when asked, from its vendor, and needs the network to do it.
 - **Data sets reaching their applications from the store lane.** The catalogue's `graft` and
   `boxgraft` rows say where a data set should appear, and `kdos-appbox import` applies them to an
   imported data pack, but `kdos app install` does not: a data set installed from the catalogue is

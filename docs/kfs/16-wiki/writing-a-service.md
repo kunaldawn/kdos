@@ -228,7 +228,7 @@ and [postinstall.sh](../../kdos/05-developer/writing-ports.md#postinstallsh).
 
 ## Troubleshooting
 
-**`service` says `Error: Service '<name>' not found`.** The file name is wrong: it must be two
+**`service` says `service: no service '<name>' — try: service list`.** The file name is wrong: it must be two
 digits, `_`, the name and `.sh`.
 
 **`rcS` never runs the script, `service list` does not show it, and `service start` prints

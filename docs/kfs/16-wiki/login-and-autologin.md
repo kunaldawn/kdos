@@ -48,7 +48,7 @@ KDOS session wrapper and no X sessions (see
 [Session and environment](session-and-environment.md#how-sddm-starts-the-session)), the accounts
 from uid 1000 up, and the theme, from `fs/etc/sddm.conf.d/00-kdos.conf`:
 
-<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=65-78 pin=8cac08410de7 -->
+<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=73-86 pin=8cac08410de7 -->
 
 [`kde_settings.conf`]{.idx term="/etc/sddm.conf.d/kde_settings.conf"} is the one home of
 `[Autologin]`. The installer writes it, the Login Screen page of System Settings writes it, and it
@@ -207,7 +207,6 @@ KWalletManager, or log in with a password.
 
 - [The login screen runs on a Wayland greeter upstream calls experimental](../../kdos/06-reference/known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental)
 - [A login that typed no password leaves the wallet locked](../../kdos/06-reference/known-gaps.md#a-login-that-typed-no-password-leaves-the-wallet-locked)
-- [The screen reader at the login screen has no sound](../../kdos/06-reference/known-gaps.md#the-screen-reader-at-the-login-screen-has-no-sound)
 - [A greeter that keeps failing is not seen by `kdos-dm`](../../kdos/06-reference/known-gaps.md#a-greeter-that-keeps-failing-is-not-seen-by-kdos-dm)
 - [Without automatic login, a desktop that breaks only after a login is not rolled back](../../kdos/06-reference/known-gaps.md#without-automatic-login-a-desktop-that-breaks-only-after-a-login-is-not-rolled-back)
 

@@ -153,7 +153,7 @@ Three programs write the loader configuration, and nothing else does:
 |---|---|---|
 | `script/phases/70_image/110_iso.sh` | `boot/limine/limine.conf` on the live medium | At build time |
 | `kinstall` | `limine.conf` at the root of the installed machine's ESP | At install time |
-| `kdos-bootctl` | The `/KDOS` entries of that same file, and its theme keys; plus `EFI/kdos/trial/limine.conf` during a UEFI update trial | Whenever the boot state or the accent changes; see [One kernel per slot](#one-kernel-per-slot), [One boot through BootNext](#one-boot-through-bootnext) and [Restamping an installed machine](#restamping-an-installed-machine) |
+| `kdos-bootctl` | The `/KDOS` entries of that same file, and its theme keys; plus `EFI/kdos/trial/limine.conf` during a UEFI update trial; and, through `loaders`, the entries of other systems' loaders | Whenever the boot state or the accent changes; see [One kernel per slot](#one-kernel-per-slot), [One boot through BootNext](#one-boot-through-bootnext) and [Restamping an installed machine](#restamping-an-installed-machine). `loaders` runs at install time and by hand; see [Other systems' loaders](#other-systems-loaders) |
 
 The root of the ESP is not an arbitrary location. Limine looks beside its own EFI binary first and
 then at `/boot/limine/`, `/boot/`, `/limine/` and `/` on each volume, and only that last set is
@@ -184,10 +184,11 @@ at all, and those entries go with it.
 | Live medium | Installed machine |
 |---|---|
 | `KDOS Live`: start from the medium | `KDOS <version>`: start this machine |
-| `KDOS Live (clean session)`: adds `nopersist`, ignoring the persistence store | `KDOS <version> (verbose)`: `loglevel=7` and no `quiet`: every kernel and boot message on the screen, no splash |
-| `KDOS Live (verbose)`: `loglevel=7` and no `quiet`, with the screen last of the `console=` words: every kernel and boot message on the screen, no splash | `KDOS <version> (single user)`: `loglevel=7 single`, a verbose boot (see below) |
-| `Memory Test (memtest86+)`: UEFI only | `KDOS <version> (slot <X>)`: the other root slot, when it has a root and a kernel |
-| | `Memory Test (memtest86+)`: UEFI only |
+| `KDOS Live (screen reader)`: adds `kdos.screenreader`, which turns Orca on for the live session (`64_live-screenreader`); second, so Down and Enter reach it unseen | `KDOS <version> (verbose)`: `loglevel=7` and no `quiet`: every kernel and boot message on the screen, no splash |
+| `KDOS Live (clean session)`: adds `nopersist`, ignoring the persistence store | `KDOS <version> (single user)`: `loglevel=7 single`, a verbose boot (see below) |
+| `KDOS Live (verbose)`: `loglevel=7` and no `quiet`, with the screen last of the `console=` words: every kernel and boot message on the screen, no splash | `KDOS <version> (slot <X>)`: the other root slot, when it has a root and a kernel |
+| | One entry for each other system's EFI loader found: UEFI only (see [Other systems' loaders](#other-systems-loaders)) |
+| `Memory Test (memtest86+)`: UEFI only | `Memory Test (memtest86+)`: UEFI only |
 
 The `KDOS <version> (single user)` entry boots to runlevel `S`: `rcS` runs as on every boot, so every
 enabled service starts, and then `sulogin` asks for root's password on the console, with no
@@ -197,6 +198,45 @@ gettys and no desktop. Leaving that shell continues to runlevel 3, the running s
 The memtest86+ payload is an EFI binary, so its entry carries `if_fw_type: UEFI` and is hidden on
 a BIOS boot, where it could not start. The entry is left out when the payload
 (`/usr/share/kdos/memtest86plus/memtest.efi`) is not installed.
+
+#### Other systems' loaders
+
+`kdos-bootctl loaders [<limine.conf>]` (`src/system/kdos-tools/loaders.c`) gives each other
+system's EFI loader an entry of the installed menu. `kinstall` runs it on the new ESP's file; run
+it by hand, as root, after installing or removing another system. It searches the ESP that holds
+the file, then every other GPT partition typed as an ESP, each mounted read-only at a directory of
+its own under `/run` and unmounted before the next. A loader is `EFI/Microsoft/Boot/bootmgfw.efi`,
+titled `Windows Boot Manager`, and in any other directory under `EFI/` the first of
+`shimx64.efi`, `grubx64.efi`, `systemd-bootx64.efi` and `refind_x64.efi`, titled after the
+directory (`EFI/ubuntu` is `Ubuntu`). `EFI/BOOT`, the firmware's fallback, and `EFI/kdos` are
+never searched, nor a name holding anything but letters, digits and `. _ + -`. The menu's own ESP
+comes first, its directories in name order, then the other ESPs in the order of their GUIDs.
+
+```
+/Windows Boot Manager
+    comment: Another system on this computer
+    protocol: efi
+    path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+
+/Fedora (partition 3b1e6c0a)
+    comment: Another system on this computer
+    protocol: efi
+    path: guid(3b1e6c0a-5d4f-4e2b-9a7c-1f2e3d4c5b6a):/EFI/fedora/shimx64.efi
+```
+
+A loader on the menu's own ESP is reached through `boot()`, and one on another ESP through
+`guid()` with that partition's GPT unique GUID, which Limine matches for a FAT volume since FAT has
+no filesystem GUID; its title names the GUID's first eight digits. An ESP on a dos disk has no such
+GUID and is not searched. The entries are Limine 12.9.0's syntax and nothing newer, because a
+machine installed from v0.2 keeps that Limine on its ESP and this menu is rewritten there; both
+forms have been booted under 12.9.0 in a virtual machine, chainloading an EFI program from the
+menu's ESP and from a second disk's. Limine hides an `efi` entry on a BIOS boot by itself.
+
+The comment `Another system on this computer` is what marks the entries: each run drops every
+entry carrying it and writes the new set after the last `/KDOS` entry, so `default_entry`, which
+counts from the top, still lands on KDOS, and nothing is written when nothing changed. The A/B
+rewrite keeps every entry it does not own, so a deploy or a trial carries them as they are.
+`--print` writes the entries to standard output and the file not at all.
 
 The menu is drawn as a character grid in the [accent](../06-reference/glossary.md#accent) in force (the
 colour scheme the machine is set to), in Terminus `ter-i16n` (an 8x16 face in the CP437 encoding
@@ -230,7 +270,7 @@ are unchanged.
 | `bootstate=UUID=<esp-uuid>` | The initramfs, for `kdos-bootctl` | Which ESP holds the A/B state file. Without it no slot selection runs. |
 | `kdos_slot=a` or `b` | `kdos-bootctl select` and `mark-good` | The slot whose ESP directory this kernel came from. Every installed-machine entry carries one. |
 | `kdos_menu=trial` | `kdos-bootctl select` | The entry is one of the confirmed slot's in a `BootNext` trial's menu, so picking it sets the candidate aside (`abandoned`) rather than recording it as `failed`. Only `EFI/kdos/trial/limine.conf` writes it. |
-| `kdos.splash=phosphor` | `kdos-splash` | The splash's CRT motion; absent, or any other value, is the flat Modern one. `kdos-bootctl splash` writes it on every KDOS entry (see [The splash](#the-splash)). |
+| `kdos.splash=phosphor`, `kdos.splash=snow` | `kdos-splash` | The splash's CRT motion, or Modern with snow for the holiday look; absent, or any other value, is the flat Modern one. `kdos-bootctl splash` writes it on every KDOS entry (see [The splash](#the-splash)). |
 | `nopersist` | The initramfs, live medium only | Ignore the persistence store; this session is not saved. |
 | `kdos.medium=<id>` | The initramfs, live medium only | Carried by every live entry of the medium's `limine.conf`: the medium scan takes only a medium whose `kdos-medium.id` holds this id, the first 16 hexadecimal digits of its `system.sfs`'s sha256. Absent, the first medium found is taken. |
 | `panic=10` | The kernel | Added to the candidate's entry during a UEFI update trial, unless the command line already sets `panic=`. The kernel is built with `CONFIG_PANIC_TIMEOUT=0`, so without it a panicking kernel waits for the reset button. |
@@ -631,16 +671,20 @@ the name's line within nine tenths of the screen takes a line of its own under t
 KSplash's copy of the picture draws the name without the release, so at the login the release
 leaves the line, and a rule under a release line of its own moves up by two lines.
 
-It has two motions of one picture, chosen by the kernel command line because the splash runs before
-any root filesystem with a setting in it is mounted. `kdos.splash=phosphor` is Phosphor mode's CRT:
-a flash, then the picture unfolding vertically from a hairline, with scanline banding and a hum bar
-drifting down, and the reverse (collapse to a line, pinch to a dot, decay) when it ends. Anything
-else, or nothing, is Modern: the same picture fading in from black and back out, flat. The last
-`kdos.splash=` on the line wins, and a line that cannot be read is Modern.
-`kdos-bootctl splash phosphor|modern` writes the word on every KDOS entry of the boot menu, and of a
-pending trial's menu, so the choice is the machine's and not a user's. Either way a `quit` ends
-on a black frame, so the text console that takes the screen next starts from black; a `handoff`
-ends on the settled picture, held for the login screen (below).
+It has three motions of one picture, chosen by the kernel command line because the splash runs
+before any root filesystem with a setting in it is mounted. `kdos.splash=phosphor` is Phosphor
+mode's CRT: a flash, then the picture unfolding vertically from a hairline, with scanline banding and
+a hum bar drifting down, and the reverse (collapse to a line, pinch to a dot, decay) when it ends.
+`kdos.splash=snow`, the holiday look's (`kdos season on --splash`), is Modern with square flakes
+falling behind the mark and the identity, never over the stage list: flakes start for the first six
+seconds after power-on, each falls once more, and from then on, and in every frame of a `quit` or a
+`handoff`, the picture is Modern's pixel for pixel. Anything else, or nothing, is Modern: the same
+picture fading in from black and back out, flat; a splash of an earlier release therefore draws
+Modern for `snow`, so a rollback to it is safe. The last `kdos.splash=` on the line wins, and a line
+that cannot be read is Modern. `kdos-bootctl splash phosphor|snow|modern` writes the word on every
+KDOS entry of the boot menu, and of a pending trial's menu, so the choice is the machine's and not a
+user's. Every motion's `quit` ends on a black frame, so the text console that takes the screen next
+starts from black; a `handoff` ends on the settled picture, held for the login screen (below).
 
 | Command | Effect |
 |---|---|
@@ -654,7 +698,7 @@ ends on the settled picture, held for the login screen (below).
 | `kdos-splash release` | Name the release this client's root gives (`KDOS_SPLASH_ROOT` stands in for `/`) in place of the one on screen; a root with none leaves the name alone |
 | `kdos-splash quit` | Run the power-off animation, then exit, leaving the console in text mode with its cursor shown. The client then puts the foreground virtual terminal back in text mode itself (below), whether or not a splash answered |
 | `kdos-splash handoff` | Draw the settled frame once more and stop reading commands, leaving that frame on the framebuffer and tty1 in graphics mode for the display manager; the splash blanks the framebuffer and exits 5 seconds after the compositor became DRM master, at once when a login sends tty1 back to text mode before then, or after a minute, and names in the kernel log what ended the hold (see [rcS and the service scripts](#rcs-and-the-service-scripts)) |
-| `kdos-splash preview WxH T out.ppm [modern\|phosphor] [ACCENT]` | Render the frame T seconds into the power-on animation, with a fixed sample boot (both halves' stages, a failed stage with six lines of reason, more stages after it than a screen holds, and one stage that skipped itself), to a PPM file without a framebuffer, in the motion named or the command line's and in the accent named or the default; a T past the animation gives the settled picture, and an accent that does not exist is a usage error |
+| `kdos-splash preview WxH T out.ppm [modern\|phosphor\|snow] [ACCENT]` | Render the frame T seconds into the power-on animation (and, in the snow motion, with the flakes falling at T), with a fixed sample boot (both halves' stages, a failed stage with six lines of reason, more stages after it than a screen holds, and one stage that skipped itself), to a PPM file without a framebuffer, in the motion named or the command line's and in the accent named or the default; a T past the animation gives the settled picture, and an accent that does not exist is a usage error |
 
 The kernel is built with deferred framebuffer-console takeover
 (`CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER`), so the text console does not claim the
@@ -864,6 +908,7 @@ still closes as passed.
 | `kdos-bootctl theme --print [<accent>]` | Print the menu's theme block to standard output |
 | `kdos-bootctl palette [<accent>]` | Print that scheme's `setvtrgb` table to standard output |
 | `kdos-bootctl splash phosphor\|modern` | Set the splash's motion on every KDOS entry, and on a pending trial's menu |
+| `kdos-bootctl loaders [--print] [<limine.conf>]` | Rewrite the entries for other systems' EFI loaders on every ESP, after the `/KDOS` entries, and print `<n> other systems in the boot menu`. See [Other systems' loaders](#other-systems-loaders) |
 
 The ESP is mounted `umask=0077`, so nothing that runs as a user can read the state file. Every run
 as root against the machine's own state therefore publishes four world-readable copies, which the
@@ -888,6 +933,7 @@ exercises it against fixtures without touching the machine running it:
 | `KDOS_EFIVARS` | `/sys/firmware/efi/efivars` | The firmware variables. With `KDOS_BOOTSTATE` set to anything else and this unset, no firmware variable is written. |
 | `KDOS_CMDLINE` | `/proc/cmdline` | The kernel command line. With `KDOS_BOOTSTATE` redirected and this unset, no `kdos_slot=` is read. |
 | `KDOS_ESP_DISK` | Read from the mount table and `/sys/class/block` | `<image>:<partition>`, the disk and partition number of the ESP |
+| `KDOS_BOOTCTL_ESPS` | Every GPT ESP in `/sys/class/block`, mounted read-only in turn | `<guid>=<dir>[,<guid>=<dir>...]`: the other ESPs `loaders` searches, each a directory, with nothing mounted; empty, none |
 | `KDOS_BOOT_ID` | `/proc/sys/kernel/random/boot_id` | This boot's id, which `try` records as `armed` |
 | `KDOS_SYSROOT` | `/` | The running root, read for its own version |
 | `KDOS_BOOTSTATE_PUB`, `KDOS_BOOTSTATE_TXT`, `KDOS_BOOT_ENTRIES`, `KDOS_SLOT_PUB` | `/run/kdos/bootstate.json`, `bootstate.txt`, `boot-entries.json`, `slot.json` | The published copies. With `KDOS_BOOTSTATE` redirected and these unset, nothing is published |
@@ -1668,10 +1714,10 @@ The base filesystem ships these service scripts in `/etc/init.d/`:
 42_modemmanager  42_networkmanager  43_settingsd  44_accounts  45_avahi
 45_mdns  46_hostapd  46_sysupdated  47_pcscd  48_iio-sensor-proxy
 50_alsa  51_mdmonitor  52_smartd  53_xfs_healer  54_thermald  55_powerd
-55_tlp  56_energyd  56_tlppd  57_oomd  59_packd  60_bluetooth
-62_plasma-setup  63_live-installer  65_turnstiled  70_sshd  80_cups
-81_cups-browsed  82_ipp-usb  85_crond  86_kiwix-serve  87_kolibri
-88_llama-server
+55_tlp  56_energyd  56_tlppd  57_oomd  58_spice-vdagentd  58_vmtoolsd
+59_packd  60_bluetooth  62_plasma-setup  63_live-installer
+64_live-screenreader  65_turnstiled  70_sshd  80_cups  81_cups-browsed
+82_ipp-usb  85_crond  86_kiwix-serve  87_kolibri  88_llama-server
 ```
 
 The ones the desktop stands on, in boot order:
@@ -1686,6 +1732,7 @@ The ones the desktop stands on, in boot order:
 | `46_sysupdated` | `kdos-sysupdated`: `org.freedesktop.sysupdate1` and `io.kdos.Slots1` | Discover's system updates, and the [boot confirmation](#counting-and-confirming) |
 | `62_plasma-setup` | Nothing, or arms the first-boot wizard | On a machine installed for somebody else (`/etc/plasma-setup-done` absent, not the live medium), makes the `plasma-setup` account and has SDDM log it in to run the wizard |
 | `63_live-installer` | Nothing | On the live medium only: puts the installer's menu entry and its polkit rule in place |
+| `64_live-screenreader` | Nothing | On the live medium booted from its screen-reader entry (`kdos.screenreader`) only: writes `[ScreenReader] Enabled=true` to the live account's `kaccessrc`, before SDDM logs it in, so Orca starts with the session |
 | `65_turnstiled` | `turnstiled` | Every login's runtime directory and every user's services (see [The session](session.md#the-users-services)). The login screen cannot start without it. It sorts late so that a lingering user's services start after the bus, elogind, the network and the pack daemon they use, and `rcK` stops it early for the same reason |
 
 `elogind` and `accounts-daemon` are supervised `--restart-with dbus`, because a restarted system
@@ -2080,7 +2127,9 @@ no X server: KWin is run without `--xwayland`. `GreeterEnvironment` puts KDOS's 
 `QT_QPA_PLATFORMTHEME=kde`, the session's platform theme, and sets
 `QSG_DISTANCEFIELD_ANTIALIASING=gray`, so its Qt Quick text is greyscale like the session's, and
 `QML_XHR_ALLOW_FILE_READ=1`, so the theme's footer can read the release from `/etc/kdos-release`
-and show `KDOS 0.3 · Plasma by KDE`. SDDM
+and show `KDOS 0.3 · Plasma by KDE`, and `KDOS_ALSA_DEFAULT=kdos_card`, so the Orca that
+`Meta+Alt+S` starts there speaks straight to the sound card, there being no PipeWire for the
+`sddm` account (see [Session](session.md#audio)). SDDM
 puts the variables in the environment of the helper that starts the greeter's KWin, and KWin starts
 the on-screen keyboard, `plasma-keyboard`, with its own start-up environment, so the keyboard
 inherits them: with the `kde` platform theme it picks the `org.kde.breeze` or `org.kde.desktop` Qt

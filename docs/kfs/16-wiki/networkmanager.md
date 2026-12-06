@@ -72,13 +72,17 @@ in [One DHCP client on the link](../../kdos/03-architecture/boot-and-init.md#one
 KDOS ships no [`/etc/NetworkManager/NetworkManager.conf`]{.idx}. NetworkManager reads its drop-in
 directories instead: [`/usr/lib/NetworkManager/conf.d`]{.idx} for files a package owns, and
 [`/etc/NetworkManager/conf.d`]{.idx} for yours. A file in `/etc/NetworkManager/conf.d` with the same name
-as one in `/usr/lib/NetworkManager/conf.d` replaces it. The port installs one such file, written by
+as one in `/usr/lib/NetworkManager/conf.d` replaces it. The port installs two such files, written by
 its `build.sh`:
 
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=64-69 pin=954e879afefd -->
+<!-- kfs:include ports/core/network/networkmanager/build.sh lines=64-78 pin=74bbfcda84d7 -->
 
-`dns=dnsmasq` is the whole of the KDOS-specific configuration; what it does is on the
-[DNS](dns.md) page. The keys a drop-in may set are in `NetworkManager.conf(5)`, which the port
+`dns=dnsmasq` is the resolver; what it does is on the [DNS](dns.md) page. `[connectivity]` names
+the captive-portal check, `http://networkcheck.kde.org/`, which answers `OK`, and leaves it off:
+nothing is fetched until a person turns it on on the Welcome tour's Privacy page, which sets
+NetworkManager's `ConnectivityCheckEnabled`, a choice NetworkManager keeps in
+`/var/lib/NetworkManager/NetworkManager-intern.conf` over this file. With it on, a network that
+answers with a sign-in page is reported as a captive portal and the network applet offers it. The keys a drop-in may set are in `NetworkManager.conf(5)`, which the port
 installs. `NetworkManager --print-config` prints the configuration the files add up to. A changed
 drop-in takes effect when the daemon restarts; see [Restarting the daemon](#restarting-the-daemon).
 
@@ -123,7 +127,7 @@ does them with no password. The polkit rule `/etc/polkit-1/rules.d/50-kdos.rules
 adds one answer, for the administrator at the machine, so a profile every user shares can be
 created and edited without a password:
 
-<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=91-100 pin=5b503706a10d -->
+<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=92-101 pin=5b503706a10d -->
 
 Everything else is polkit's default, and where it asks for a password, Plasma's agent asks. The
 full list is in
@@ -149,7 +153,7 @@ keep their activation files: nothing supervises them, and the bus is what starts
 
 ### The menu entry
 
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=71-84 pin=1eb9017530c9 -->
+<!-- kfs:include ports/core/network/networkmanager/build.sh lines=80-93 pin=1eb9017530c9 -->
 
 The port's `build.sh` adds this entry, so `nmtui` appears in the menu as *nmtui*, described as
 *Network connections in a terminal*, among the network applications rather than beside System
@@ -362,7 +366,6 @@ dispatcher and the privileged helper; see [kdos doctor](../../kdos/04-programs/k
 
 ## Known gaps
 
-- [A corporate VPN is a terminal program](../../kdos/06-reference/known-gaps.md#a-corporate-vpn-is-a-terminal-program)
 - [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem)
 - [kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):

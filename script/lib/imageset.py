@@ -11,7 +11,9 @@
 #
 #   imageset.py [--tree DIR] [--root DIR] [--seeds FILE]
 #               (--keep | --drop | --check | --sizes)
+#   imageset.py [--tree DIR] [--seeds FILE] --check [--covers AREA]...
 #   imageset.py [--tree DIR] [--seeds FILE] --why PACKAGE
+#   imageset.py [--tree DIR] [--seeds FILE] --closure
 #   imageset.py [--tree DIR] [--root DIR] --ledger [--out FILE]
 #   imageset.py [--tree DIR] [--root DIR] --verify [--full DIR] [--needs DIR]
 #               [--all]
@@ -21,15 +23,29 @@
 #   --root    the root whose package database is read (default /)
 #   --seeds   the seed file, in ports/base's syntax, read under the tree when
 #             FILE is relative (default ports/base). ports/sdk is the SDK
-#             image's (70_image/115_sdk.sh)
+#             image's (70_image/115_sdk.sh), testing/devdeps the development
+#             image's (testing/devdeps-image.sh)
 #   --keep   print every installed package the image holds, one per line
 #   --drop    print every installed package it does not
 #   --check   read the seed file, ports/buildonly and ports/groups against the
 #             tree and exit 1 on a name that is not a port, a phase or area
-#             that does not exist, or a group id that is a port's name; needs
-#             no package database
+#             that does not exist, or a group id that is a port's name; and
+#             the catalogue's groups as part of the same list, failing on a
+#             group in both files with two titles, a member that is not a
+#             catalogue row, or an app row named after a port. Needs no
+#             package database. --covers AREA also exits 1 on a port a
+#             recipe under src/AREA names in `depends =` that the set leaves
+#             out, unless it is itself a port of src/ (testing/devdeps covers
+#             src/desktop and src/art, whose ports plasmatest.sh builds in the
+#             development image)
 #   --sizes   the kept and dropped package counts and the bytes their files
 #             take in the root
+#   --closure every port of the set, installed or not, one per line, in
+#             the order a build installs them: by the last phase whose list
+#             names the port or any port of the set it depends on, and
+#             within a phase each after the ports of the set it depends on (in byte order where nothing orders two, and a
+#             dependency cycle broken where the walk meets it); needs no
+#             package database
 #   --why     the shortest dependency path from a seed to the package,
 #             `seed > dep > ... > package`; exit 1 and "not in the base"
 #             ("not in FILE" under --seeds) when no path reaches it. Needs
@@ -213,6 +229,62 @@ def groups(tree, ports, errors):
     return out
 
 
+def titles(path):
+    """{id: title} of a file's `group <id> <title>` lines: ports/groups'
+    one line per group, the catalogue's first. A catalogue line whose words
+    after the id name app. or data. rows lists members and is no title."""
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            w = line.split("#", 1)[0].split(None, 2)
+            if len(w) < 3 or w[0] != "group" or w[1] in out:
+                continue
+            rest = w[2].split()
+            if any(r.startswith(("app.", "data.")) for r in rest):
+                continue
+            out[w[1]] = " ".join(rest)
+    return out
+
+
+def catalogue(tree, ports, native, errors):
+    """The catalogue's groups and ports/groups as one list of groups: a
+    catalogue group id is no port's name, a group in both files has one title
+    in both, every member is an app or data row, and no app row is named after
+    a port, since a boxed copy of a native program shadows it."""
+    path = os.path.join(tree, "src", "system", "kdos-appbox", "catalogue")
+    if not os.path.isfile(path):
+        return {}
+    rows = {}
+    members = {}
+    for line in words(path):
+        if line[0] in ("app", "data") and len(line) >= 2:
+            rows[line[1]] = line[0]
+        elif line[0] == "group" and len(line) >= 3:
+            ids = [w for w in line[2:] if w.startswith(("app.", "data."))]
+            members.setdefault(line[1], []).extend(ids)
+    for rid, kind in rows.items():
+        port = rid.split(".", 1)[-1]
+        if kind == "app" and port in ports:
+            errors.append(f"catalogue: {rid} is a boxed copy of the port {port}")
+    cat_titles = titles(path)
+    nat_path = os.path.join(tree, "ports", "groups")
+    nat_titles = titles(nat_path) if os.path.isfile(nat_path) else {}
+    for g, ms in members.items():
+        if g in ports:
+            errors.append(f"catalogue: group {g} is a port's name, not a group id")
+        if g not in cat_titles:
+            errors.append(f"catalogue: group {g} has no description line")
+        elif g in native and cat_titles[g] != nat_titles.get(g):
+            errors.append(f'catalogue: group {g} is "{cat_titles[g]}" here and '
+                          f'"{nat_titles.get(g)}" in ports/groups')
+        if not ms:
+            errors.append(f"catalogue: group {g} has no member")
+        for m in ms:
+            if m not in rows:
+                errors.append(f"catalogue: {m} in group {g} is not an app or data row")
+    return members
+
+
 def closure(ports, seed, skip):
     named = set(seed)
     seen = set()
@@ -227,6 +299,42 @@ def closure(ports, seed, skip):
                 continue
             stack.append(d)
     return seen
+
+
+def install_order(tree, ports, keep, skip, named):
+    rank = {}
+    phases = os.path.join(tree, "script", "phases")
+    for i, ph in enumerate(sorted(os.listdir(phases))):
+        for n in phase_names(tree, ph) or []:
+            rank[n] = i
+    order, done, busy = [], set(), set()
+    for top in sorted(keep):
+        stack = [(top, False)]
+        while stack:
+            n, leaving = stack.pop()
+            if leaving:
+                busy.discard(n)
+                done.add(n)
+                order.append(n)
+                continue
+            if n in done or n in busy:
+                continue
+            busy.add(n)
+            stack.append((n, True))
+            deps = [d for d in recipe_depends(ports[n])
+                    if d in keep and (d not in skip or d in named)]
+            for d in sorted(set(deps), reverse=True):
+                if d not in done and d not in busy:
+                    stack.append((d, False))
+    # A port goes no earlier than the latest phase of anything it depends on:
+    # a dependency named by a later list, or by none, would otherwise sort
+    # after the port that needs it. The walk above leaves each port after its
+    # dependencies, so taking the maximum over them in that order is final.
+    seen = {}
+    for n in order:
+        deps = [d for d in recipe_depends(ports[n]) if d in seen]
+        seen[n] = max([rank.get(n, -1)] + [seen[d] for d in deps])
+    return sorted(order, key=lambda n: seen[n])
 
 
 def installed(root):
@@ -526,10 +634,12 @@ def main():
     mode.add_argument("--drop", action="store_true")
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--sizes", action="store_true")
+    mode.add_argument("--closure", action="store_true")
     mode.add_argument("--why", metavar="PACKAGE")
     mode.add_argument("--ledger", action="store_true")
     mode.add_argument("--verify", action="store_true")
     ap.add_argument("--out", metavar="FILE")
+    ap.add_argument("--covers", metavar="AREA", action="append", default=[])
     ap.add_argument("--full", metavar="DIR")
     ap.add_argument("--needs", metavar="DIR")
     ap.add_argument("--all", action="store_true")
@@ -538,20 +648,40 @@ def main():
         ap.error("--out goes with --ledger")
     if (a.full or a.needs or a.all) and not a.verify:
         ap.error("--full, --needs and --all go with --verify")
+    if a.covers and not a.check:
+        ap.error("--covers goes with --check")
+    for area in a.covers:
+        if area not in AREAS:
+            ap.error(f"--covers takes one of {', '.join(AREAS)}, not {area}")
 
     errors = []
     ports = recipes(a.tree)
     seed = seeds(a.tree, ports, errors, a.seeds)
     skip = buildonly(a.tree, ports, errors)
     grp = groups(a.tree, ports, errors)
+    cgrp = catalogue(a.tree, ports, grp, errors)
     if errors:
         for e in errors:
             print(f"imageset: {e}", file=sys.stderr)
         return 1
     if a.check:
+        keep = closure(ports, seed, skip)
+        own = {n for n, d in ports.items()
+               if os.path.basename(os.path.dirname(os.path.dirname(d))) == "src"}
+        out = []
+        for n, d in sorted(ports.items()):
+            if n not in own or os.path.basename(os.path.dirname(d)) not in a.covers:
+                continue
+            out += [f"{dep} (depended on by {n})" for dep in recipe_depends(d)
+                    if dep in ports and dep not in keep and dep not in own]
+        if out:
+            for e in out:
+                print(f"imageset: {a.seeds} leaves out {e}", file=sys.stderr)
+            return 1
         print(f"imageset: ok ({len(set(seed))} seeds, {len(skip)} build-only, "
               f"{len(closure(ports, seed, skip))} ports in the closure, "
-              f"{len(grp)} groups)")
+              f"{len(grp)} native groups, {len(cgrp)} catalogue groups, "
+              f"{len(set(grp) | set(cgrp))} groups in all)")
         return 0
 
     if a.why:
@@ -571,6 +701,10 @@ def main():
         return 0
 
     keep = closure(ports, seed, skip)
+    if a.closure:
+        if keep:
+            print("\n".join(install_order(a.tree, ports, keep, skip, set(seed))))
+        return 0
     if a.verify:
         return verify(a.root, a.full, a.needs, keep, a.all)
     have = installed(a.root)

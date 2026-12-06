@@ -211,7 +211,10 @@ is_tracked() {
 # renames. A partial .part is resumed unless `fresh` is given; a resume onto
 # bytes from some other stream fails its hash, and the caller then asks for
 # the same URL fresh. A server that refuses a range request gets one clean
-# retry from the start.
+# retry from the start. A transfer that succeeds with no bytes fails: a server
+# can answer 200 with an empty body for a file it does not have (git.kernel.org
+# does for a snapshot it has not made), and an unhashed source is taken as it
+# comes, so a version bump would record the empty file's digest as its sha256.
 download() {
     local part="$2.part" meter=-sS resume=(-C -)
     [ -t 2 ] && meter=--progress-bar
@@ -219,12 +222,14 @@ download() {
         rm -f "$part"
         resume=()
     fi
-    curl -fL --retry 3 --connect-timeout 20 "$meter" "${resume[@]}" -o "$part" "$1" && return 0
-    if [ -s "$part" ]; then
+    if ! curl -fL --retry 3 --connect-timeout 20 "$meter" "${resume[@]}" -o "$part" "$1"; then
+        [ -s "$part" ] || { rm -f "$part"; return 1; }
         rm -f "$part"
-        curl -fL --retry 3 --connect-timeout 20 "$meter" -o "$part" "$1" && return 0
+        curl -fL --retry 3 --connect-timeout 20 "$meter" -o "$part" "$1" || { rm -f "$part"; return 1; }
     fi
+    [ -s "$part" ] && return 0
     rm -f "$part"
+    echo "✗  $1 answered with an empty body — no file there" >&2
     return 1
 }
 

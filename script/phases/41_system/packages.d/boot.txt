@@ -10,7 +10,7 @@
 #   41_system: System
 # ---------------------------------
 #   boot — Everything before userspace: the kernel, microcode, firmware for the
-#   host, bootloader and EFI tooling
+#   host, bootloader and EFI tooling; and perf, built from the kernel's source
 # ---------------------------------
 #
 # Everything with no graphics and no toolkit in its dependency closure:
@@ -31,16 +31,20 @@ limine
 # framebuffer: a picture, no EGL, no compositor.
 #
 # Upstream's whole tree, installed by its own copy-firmware.sh and split by
-# vendor: each firmware-* port builds the same tarball and keeps its share,
-# firmware-map records which port ships each file for `kdos firmware sync`,
-# and the linux-firmware meta is all of them.
+# vendor, with a laptop's Wi-Fi, Bluetooth and speaker amplifiers split out of
+# their vendors' ports: each firmware-* port builds the same tarball and keeps
+# its share, firmware-map records which port ships each file for
+# `kdos firmware sync`, and the linux-firmware meta is all of them.
 firmware-intel
 firmware-amd
 firmware-nvidia
 firmware-realtek
 firmware-mediatek
+firmware-brcm
 firmware-broadcom
+firmware-atheros
 firmware-qualcomm
+firmware-amplifier
 firmware-misc
 firmware-map
 linux-firmware
@@ -77,3 +81,8 @@ fwupd-efi
 # no 5 GHz, and a bound audio driver that makes no sound.
 wireless-regdb
 sof-firmware
+
+# The kernel profiler. Built from the same tarball as the `linux` port and
+# pinned to the same version: a perf built from a different kernel's source
+# does not fail, it silently reports unknown record types.
+perf

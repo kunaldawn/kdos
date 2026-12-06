@@ -5,6 +5,8 @@ disables itself, but the card that carries it stays on the welcome page
 and does nothing when clicked. The card now takes the visibility of the
 kiosk check the action reads.
 
+To offer upstream: education/kwordquiz.
+
 --- a/src/qml/WelcomePage.qml
 +++ b/src/qml/WelcomePage.qml
 @@ -82,6 +82,7 @@

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kde-gtk-config
-version     = 6.8.3
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = ce5d555049afbf2162125e1d6ae75a4b9a3ebfa8f87043f94a0a44472da96cb4  kde-gtk-config-6.8.3.tar.xz
+sha256      = 99a6068dded808cf3daccdb2204086ede978024b6083c465f123100f2858260c  kde-gtk-config-6.8.4.tar.xz
 description = Plasma's settings bridge to GTK — theme, fonts, icons, cursor and window buttons for GTK 3 and 4 applications
 homepage    = https://invent.kde.org/plasma/kde-gtk-config
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later

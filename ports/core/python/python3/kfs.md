@@ -113,3 +113,12 @@ After the install, `build.sh` removes `tkinter`, `idlelib`, `turtledemo`, `turtl
 bytecode in `__pycache__` and the `idle3` commands, which need Tk and which
 [python3-tkinter](#port-python3-tkinter) ships; links `python` to `python3`, and its manual page,
 so that both names work; and writes the `EXTERNALLY-MANAGED` file.
+
+`series = 3.14`, on both recipes of the group, keeps the tree on Python 3.14. Python 3.15 removes
+`PyWeakref_GetObject()`, `PyWeakref_GET_OBJECT()` and the `Py_GetPath()` family from its C API.
+[python3-pyqt5](#port-python3-pyqt5) 5.15.11, the last PyQt5 release, calls
+`PyWeakref_GetObject()` and does not build against 3.15, and the limited API it would need in its
+place breaks its other casts; [python3-pyqt6](#port-python3-pyqt6) needs 6.12.1 with sip 6.17. A
+3.15 build also fails its own profile run in the build chroot, whose `/dev/pts` is empty: the
+sqlite3 command-line completion tests, new in 3.15, open a pseudo-terminal. The port is listed in
+`ports/holds-v0.3`.

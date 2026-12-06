@@ -16,8 +16,8 @@ Neither source has a build system that fits a package. GPSMan is a script, so `b
 `gpsman.tcl` as `/usr/bin/gpsman` and copies its Tcl sources, `gmsrc/`, to
 `/usr/share/gpsman/gmsrc`. gpsmanshp is compiled by hand: `gpsmanshp.c` alone (the other C file,
 `gpstr2shp.c`, is a standalone GPStrans-to-Shapefile converter and is not built), linked as a
-shared object against `-lshp` and `-ltcl9.0`, installed as `/usr/lib/gpsmanshp<version>/gpsmanshp.so` with a `pkgIndex.tcl` that
-`build.sh` writes. The `tclsh9.0` line then runs `package require gpsmanshp` against the package
+shared object against `-lshp` and `-ltcl9.1`, installed as `/usr/lib/gpsmanshp<version>/gpsmanshp.so` with a `pkgIndex.tcl` that
+`build.sh` writes. The `tclsh9.1` line then runs `package require gpsmanshp` against the package
 directory and fails the build unless the extension loads and reports its own version.
 
 The menu icon is made from the GIF logo in the HTML manual: upstream's logo exists only as GIF,

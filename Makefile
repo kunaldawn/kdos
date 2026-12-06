@@ -49,8 +49,10 @@ KDOS_DISK ?= 192G
 # against the recipe. `make build` downloads no source, only the builder
 # image's packages when that image is first built, so run this once after a
 # clone and after any recipe change. fetch-check is offline and exits 1 naming
-# each archived source missing or corrupt. FETCH_JOBS=N works on N ports at once.
-FETCH_JOBS ?= 1
+# each archived source missing or corrupt. FETCH_JOBS=N works on N ports at once;
+# 8 by default here, where the whole tree is walked, and 1 for ports/fetch run
+# on its own.
+FETCH_JOBS ?= 8
 
 fetch: ## download every source a recipe names (networked)
 	FETCH_JOBS=$(FETCH_JOBS) bash ports/fetch
@@ -70,14 +72,18 @@ fetch-check: ## offline: which archived sources are missing or corrupt
 # publish-rehome and publish-retire report only). TAG names the system tag
 # for freeze and the release targets. `make release` refuses a release whose
 # binhost or slot image is missing, or whose binhost is not the tag's;
-# PUBLISH_ARGS=--no-binhost or --no-image releases without that lane, and
-# --sdk <path> adds the SDK image beside the ISO.
+# PUBLISH_ARGS=--no-binhost or --no-image releases without that lane,
+# --sdk <path> adds the SDK image beside the ISO, and --full-iso <path> adds
+# the full offline ISO in parts. sfmirror copies TAG's ISO, the full ISO's
+# parts and the signed SHA256SUMS to the SourceForge project as SF_USER.
 #   make publish-dry
 #   make publish PORTS="zstd lz4"
 #   make publish-check PUBLISH_ARGS=--all
 #   make publish-retire PUBLISH_ARGS=--dry-run
 #   make release-check TAG=v0.3
 #   make release TAG=v0.3 PUBLISH_ARGS="--sdk build/sdk/kdos-sdk-v0.3.tar.xz"
+#   make release TAG=v0.3 PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"
+#   make sfmirror TAG=v0.3 SF_USER=<name> PUBLISH_ARGS=--dry-run
 PORTS ?=
 PUBLISH_ARGS ?=
 TAG ?=
@@ -118,28 +124,8 @@ release: need-tag ## create or update TAG's system release as a draft
 release-publish: need-tag ## make TAG's system release public and Latest
 	bash ports/publish --release $(TAG) --publish $(PUBLISH_ARGS)
 
-# The slot image of TAG, for `make release`: script/release-image.sh over the
-# image stage 70_image left (build/fs under build/image-upper, with
-# build/image-ports' recipe tree), signed with build/keys/kdos-release.key,
-# into build/release/TAG/image. It runs as root in the builder container,
-# where its mount namespace and overlay are allowed, with no --prev: the
-# image is whole, and carries no delta from an earlier release. TAG must be a
-# release tag on HEAD, or the image would name a release this checkout is
-# not. The output is handed back to the caller's uid.
-release-image: need-tag ## the slot image of TAG into build/release/TAG/image (builder container)
-	@case " $(kdos_head_tags) " in *" $(TAG) "*) ;; *) echo "TAG=$(TAG) is not a release tag (v<digit>…) on HEAD" >&2; exit 1;; esac
-	@test -s build/keys/kdos-release.key && test -s build/keys/kdos-release.pub || { echo "no release key pair in build/keys" >&2; exit 1; }
-	@test -d build/image-upper && test -f build/image-ports/ports/sources.idx || { echo "no image stage in build/ (build/image-upper, build/image-ports): run 70_image from this checkout first" >&2; exit 1; }
-	docker build -t os-dev .
-	docker run --rm --privileged --network none \
-		-v $$(pwd)/build:/workspace/build \
-		-v $$(pwd)/src:/workspace/src:ro \
-		-v $$(pwd)/script:/workspace/script:ro \
-		os-dev bash script/release-image.sh --root build/fs --upper build/image-upper \
-			--ports build/image-ports --out build/release/$(TAG)/image \
-			--key build/keys/kdos-release.key --version $(TAG)
-	docker run --rm --network none -v $$(pwd)/build:/workspace/build \
-		os-dev chown -R $$(id -u):$$(id -g) build/release/$(TAG)
+sfmirror: need-tag ## copy TAG's ISO, full-ISO parts and signed sums to SourceForge (SF_USER)
+	bash ports/sfmirror $(TAG) $(PUBLISH_ARGS)
 
 # Whether this checkout and its build are release TAG, item by item, every
 # failure named: the tag on a clean HEAD, os-release, ports/RELEASE, the
@@ -244,11 +230,16 @@ KDOS_PKG_STORE_MAX ?= 60G
 KDOS_IMAGE ?= base
 
 # The release size gate: 70_image/110_iso.sh fails a base image whose ISO is
-# larger than KDOS_ISO_MAX bytes (1,900 MiB, one GitHub release asset) and
-# prints the image ledger's top twenty. KDOS_ISO_GATE=0 is a developer image
-# that may pass it; a KDOS_IMAGE=full image is never gated.
-KDOS_ISO_MAX ?= 1992294400
+# larger than KDOS_ISO_MAX bytes (2,040 MiB, one GitHub release asset with
+# 8 MiB to spare under GitHub's 2 GiB) and prints the image ledger's top
+# twenty. KDOS_ISO_GATE=0 is a developer image that may pass it; a
+# KDOS_IMAGE=full image is never gated. A KDOS_ISO_SOURCES=1 image, the full
+# offline ISO, is written as build/iso-build/kdos-full.iso and published in
+# parts, so KDOS_ISO_MAX does not apply to it: KDOS_ISO_SOURCES_MAX is its
+# own limit in bytes, 0 (the default) for none.
+KDOS_ISO_MAX ?= 2139095040
 KDOS_ISO_GATE ?= 1
+KDOS_ISO_SOURCES_MAX ?= 0
 
 # The squashfs block size of system.sfs, 4K to 1M; empty is 110_iso.sh's 1M.
 # KDOS_ISO_COMP, the codec, is passed through the same way and its default is
@@ -295,6 +286,7 @@ build: check-iso-free check-binhost-flag ## build everything in the container (B
 	@case "$(KDOS_JOBS)" in *[!0-9]*|0*) echo "KDOS_JOBS must be a positive integer, got '$(KDOS_JOBS)'" >&2; exit 1;; esac
 	@case "$(KDOS_ISO_GATE)" in 0|1) ;; *) echo "KDOS_ISO_GATE must be 0 or 1, got '$(KDOS_ISO_GATE)'" >&2; exit 1;; esac
 	@case "$(KDOS_ISO_MAX)" in ''|*[!0-9]*|0*) echo "KDOS_ISO_MAX must be a positive number of bytes, got '$(KDOS_ISO_MAX)'" >&2; exit 1;; esac
+	@case "$(KDOS_ISO_SOURCES_MAX)" in 0) ;; ''|*[!0-9]*|0*) echo "KDOS_ISO_SOURCES_MAX must be 0 or a positive number of bytes, got '$(KDOS_ISO_SOURCES_MAX)'" >&2; exit 1;; esac
 	@set -- $(kdos_tag); [ $$# -le 1 ] || { echo "HEAD carries several release tags ($(kdos_tag)): name the release with KDOS_GIT_TAG=<tag>, or KDOS_GIT_TAG=none for none" >&2; exit 1; }
 	@t='$(kdos_tag)'; [ -z "$$t" ] || case " $(kdos_head_tags) " in *" $$t "*) ;; *) echo "KDOS_GIT_TAG=$$t is not a release tag (v<digit>…) on HEAD" >&2; exit 1;; esac
 	@t='$(kdos_tag)'; [ -z "$$t" ] || printf '%s\n' "$$t" | grep -Eqx '[A-Za-z0-9_+~][A-Za-z0-9._+~-]{0,39}' || { echo "tag '$$t' cannot name a release: letters, digits and . _ + ~ - only, not first . or -, at most 40" >&2; exit 1; }
@@ -328,6 +320,7 @@ endif
 		-e KDOS_ISO_BLOCK="$(KDOS_ISO_BLOCK)" \
 		-e KDOS_ISO_MAX="$(KDOS_ISO_MAX)" \
 		-e KDOS_ISO_GATE="$(KDOS_ISO_GATE)" \
+		-e KDOS_ISO_SOURCES_MAX="$(KDOS_ISO_SOURCES_MAX)" \
 		-e KDOS_IMAGE="$(KDOS_IMAGE)" \
 		-e KDOS_CCACHE="$(KDOS_CCACHE)" \
 		-e KDOS_PKG_STORE="$(KDOS_PKG_STORE)" \
@@ -372,6 +365,45 @@ else
 	@KDOS_ENGINE=$(KDOS_ENGINE) KDOS_SDK=$(KDOS_SDK) script/lib/sdk.sh ensure
 endif
 	$(KDOS_ENGINE) run --pull=never --rm -it --privileged -v "$$PWD:/workspace" -w /workspace $(kdos_builder_image) bash
+
+# The slot image of TAG, for `make release`: script/release-image.sh over the
+# image stage 70_image left (build/fs under build/image-upper, with
+# build/image-ports' recipe tree), signed with build/keys/kdos-release.key,
+# into build/release/TAG/image. It runs as root in the builder image make
+# build runs in, chosen the same way (KDOS_ENGINE, KDOS_BUILDER, KDOS_SDK),
+# with --privileged so its mount namespace and overlay are allowed, and with
+# no --prev: the image is whole, and carries no delta from an earlier
+# release. TAG must be a release tag on HEAD, or the image would name a
+# release this checkout is not. Under a rootful engine the output and
+# build/release are handed back to the caller's uid; under a rootless one
+# container root already is the caller. Run it under the engine that built
+# build/fs: a tree built rootful is owned by real root, which a rootless
+# container sees as nobody's, and `kdos image make` stops at the first file
+# only root may read.
+release-image: need-tag ## the slot image of TAG into build/release/TAG/image (builder container)
+	@case " $(kdos_head_tags) " in *" $(TAG) "*) ;; *) echo "TAG=$(TAG) is not a release tag (v<digit>…) on HEAD" >&2; exit 1;; esac
+	@test -s build/keys/kdos-release.key && test -s build/keys/kdos-release.pub || { echo "no release key pair in build/keys" >&2; exit 1; }
+	@test -d build/image-upper && test -f build/image-ports/ports/sources.idx || { echo "no image stage in build/ (build/image-upper, build/image-ports): run 70_image from this checkout first" >&2; exit 1; }
+	@case "$(KDOS_BUILDER)" in kdos|alpine) ;; *) echo "KDOS_BUILDER must be kdos or alpine, got '$(KDOS_BUILDER)'" >&2; exit 1;; esac
+	@test -n "$(KDOS_ENGINE)" || { echo "no container engine: install docker or podman, or name one with KDOS_ENGINE" >&2; exit 1; }
+ifeq ($(kdos_builder),alpine)
+ifeq ($(KDOS_BUILDER),kdos)
+	@script/lib/sdk.sh ref >/dev/null
+	@echo "==> ports/sdk.idx pins no KDOS SDK image: imaging in the Alpine builder os-dev (KDOS_BUILDER=alpine)"
+endif
+	$(KDOS_ENGINE) build -t os-dev .
+else
+	@KDOS_ENGINE=$(KDOS_ENGINE) KDOS_SDK=$(KDOS_SDK) script/lib/sdk.sh ensure
+endif
+	$(KDOS_ENGINE) run --pull=never --rm --privileged --network none \
+		-v $$(pwd)/build:/workspace/build \
+		-v $$(pwd)/src:/workspace/src:ro \
+		-v $$(pwd)/script:/workspace/script:ro \
+		$(kdos_builder_image) bash script/release-image.sh --root build/fs --upper build/image-upper \
+			--ports build/image-ports --out build/release/$(TAG)/image \
+			--key build/keys/kdos-release.key --version $(TAG)
+	$(if $(filter 1,$(kdos_rootless)),,$(KDOS_ENGINE) run --pull=never --rm --network none -v $$(pwd)/build:/workspace/build \
+		$(kdos_builder_image) sh -c "chown $$(id -u):$$(id -g) build/release && chown -R $$(id -u):$$(id -g) build/release/$(TAG)")
 
 snapshots: ## list the phase snapshots
 	script/kdosbuild.sh --list
@@ -443,10 +475,12 @@ clean: ## wipe build/ except keys and binhost-key
 	test -d build && find build -mindepth 1 -maxdepth 1 \
 		! -name keys ! -name binhost-key -exec rm -rf {} + || true
 
-# The checks that stand in for a build. check runs the thirteen that need no
+# The checks that stand in for a build. check runs the fourteen that need no
 # built tree (atspi-selftest is the AT-SPI gate on its fixtures, no ISO;
 # aboutcheck is the About-page check's proof, since the check itself reads a
-# booted tree; sitecheck is README.md against the pages under site/), and
+# booted tree; sitecheck is README.md against the pages under site/;
+# clicheck is the command-line convention, the completions and their
+# options, with its proof), and
 # updatecompat, the v0.2 client against the release candidate
 # testing/rclanes.sh wrote to build/rc, which says so and passes when there
 # is none; UPDATECOMPAT_ARGS goes to it, e.g.
@@ -461,15 +495,17 @@ clean: ## wipe build/ except keys and binhost-key
 # plasmatest is the Qt half of the net and is not part of check: it builds
 # KDOS's Qt ports with their QtTest suites, loads their plugins, installs their
 # packages and lints their QML, which needs Qt 6, KF6 and Plasma's development
-# files. It runs in the development image (testing/devdeps-image.sh plasmatest)
-# and refuses on any host without them. PLASMATEST_ARGS goes to it, e.g.
+# files. It runs in the development image (testing/devdeps-image.sh plasmatest),
+# the KDOS SDK with the tree's own packages of those over it, taken from
+# build/binhost (KDOS_DEVDEPS_BINHOST names others), and refuses on any host
+# without them. PLASMATEST_ARGS goes to it, e.g.
 #   make plasmatest PLASMATEST_ARGS="--selftest"
 SELFTEST_CC ?= cc -fsanitize=address,undefined -g
 PLASMATEST_ARGS ?=
 KFSCHECK_ARGS ?=
 UPDATECOMPAT_ARGS ?=
 
-check: preflight selftest docscheck anchorcheck booknav kfscheck sitecheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck atspi-selftest updatecompat ## preflight + selftest + docscheck + anchorcheck + booknav + kfscheck + sitecheck + phaseclosure + defaultscheck + xdgcheck + lnfcheck + aboutcheck + atspi-selftest + updatecompat
+check: preflight selftest docscheck anchorcheck booknav kfscheck sitecheck phaseclosure clicheck defaultscheck xdgcheck lnfcheck aboutcheck atspi-selftest updatecompat ## preflight + selftest + docscheck + anchorcheck + booknav + kfscheck + sitecheck + phaseclosure + clicheck + defaultscheck + xdgcheck + lnfcheck + aboutcheck + atspi-selftest + updatecompat
 
 preflight: ## the build's wiring, minus the build (~2.5 min)
 	testing/preflight.sh
@@ -510,6 +546,10 @@ xdgcheck: ## KDOS's defaults stay in /usr/share/kdos/xdg, out of the administrat
 lnfcheck: ## the KDOS global themes and desks hold only what Plasma reads, and their proof
 	python3 testing/lnfcheck.py
 	python3 testing/lnfcheck.py --self-test
+
+clicheck: ## one command-line convention, and every CLI's verbs and options against its completions, with the proof it can fail
+	python3 testing/clicheck.py --self-test
+	python3 testing/clicheck.py
 
 aboutcheck: ## the proof that each About-page verdict can fail; the full run needs a booted tree
 	bash testing/aboutcheck.sh --selftest
@@ -628,4 +668,4 @@ rig-image: ## build the rig container kdos-qemu-py:latest (networked, once)
 devdeps-image: ## build kdos-devdeps:latest and run selftest in it (testing/devdeps-image.sh plasmatest runs the Qt suite)
 	testing/devdeps-image.sh
 
-.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck depdrift debuginfo unowned linkcheck entrycheck book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check
+.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish sfmirror check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check

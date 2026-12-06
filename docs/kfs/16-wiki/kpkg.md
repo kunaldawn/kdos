@@ -160,8 +160,8 @@ the SHA-256 and mode of every regular file it placed.
    sudo kpkg check --all
    ```
 
-2. Read the findings. `missing`, `changed` and `mode` lines are faults and make the exit status 1;
-   a `config` line is a file under `/etc` that someone edited, and an `unowned` line (with `--all`)
+2. Read the findings. `missing`, `changed`, `mode` and `unreadable` lines are faults and make the
+   exit status 1, except an unreadable file under `/etc`, which counts like `config`; a `config` line is a file under `/etc` that someone edited, and an `unowned` line (with `--all`)
    is a file under `/usr` or `/opt` that no package claims. Neither of the last two changes the
    exit status. A package that is not installed, or a usage error, exits 2. Every line but an
    `unowned` one names the package first, and the last line counts them:
@@ -187,7 +187,8 @@ the SHA-256 and mode of every regular file it placed.
    ```
 
 4. Print only the faults and the summary with `--brief`, and keep every line in a file with
-   `--log <file>`. `--brief` leaves the `config` and `unowned` lines off the terminal and still
+   `--log <file>`. `--jobs <n>` sets how many processes hash the files, eight on a machine with
+   eight or more processors; the output is the same for any number. `--brief` leaves the `config` and `unowned` lines off the terminal and still
    counts them in the summary; neither option changes the exit status. `kdos update apply` checks a
    slot this way, with its list in `/var/log/kdos-update-check.log`:
 
@@ -464,9 +465,9 @@ build on the live medium also compiles into RAM: `/var/cache/kpkg/work` is on th
   second slot, and `kpkg list --root DIR` lists one. The usage is `kpkg [--root <path>] <command>
   [options]`: `--root` may come before the command word or among its options, and a `-` word
   before the command that `kpkg help` does not list under Options prints
-  `kpkg: unknown option '<word>' — try: kpkg help` and exits 1. Only `install`, `remove`,
+  `kpkg: unknown option '<word>' — try: kpkg help` and exits 2. Only `install`, `remove`,
   `list`, `info`, `check`, `facets`, `needs` and `binhost` read a root; a leading `--root` before
-  any other command prints `kpkg: option '--root' is not for '<command>'` and exits 1, and an
+  any other command prints `kpkg: option '--root' is not for '<command>'` and exits 2, and an
   install-only option before a command other than `install` is refused the same way.
 - `kpkg check` reads the record taken after the package's install hook ran, so a mode a hook sets
   is not a finding.
@@ -480,8 +481,8 @@ build on the live medium also compiles into RAM: `/var/cache/kpkg/work` is on th
   system's `site-packages` belongs to `kpkg`, and `pip install` outside an environment is refused
   with `error: externally-managed-environment`, whose text suggests `python3 -m venv ~/.venvs/NAME`.
 - `kpkg check` run as an ordinary user cannot read a file only root may read, and reports it as
-  `changed`: `openssh: changed ./usr/lib/openssh/ssh-keysign` is that, not a fault. Run it with
-  `sudo` before believing a `changed` line.
+  `unreadable`: `openssh: unreadable ./usr/lib/openssh/ssh-keysign` says nothing about the file.
+  Run it with `sudo` to check those files.
 - `/var/cache/kpkg` does not exist on a fresh image; the first `kpkg fetch` or build makes it.
 
 ## Troubleshooting
@@ -542,7 +543,7 @@ A `kpkg install` or `kpkg remove` waits and never finishes
 
 - [No published release's update has been applied to an installed machine](../../kdos/06-reference/known-gaps.md#no-published-releases-update-has-been-applied-to-an-installed-machine)
 - `kpkg` has no `update` command: `kpkg update` prints
-  `kpkg: unknown command 'update' — try: kpkg help` and exits 1. Updating is `kdos update`; see
+  `kpkg: unknown command 'update' — try: kpkg help` and exits 2. Updating is `kdos update`; see
   [Packaging](../../kdos/06-reference/command-index.md#packaging) in the command index.
 
 ## See also

@@ -79,7 +79,8 @@ and `/etc/kpkg.conf`, the host package manager's, under
 | `update.state.lock` | The lock `fetch` and `apply` hold, so a tree is never replaced under a build | `kdos update fetch` and `apply` |
 | `update.state.sig` | The signature of the tree last installed; a published signature equal to it is the same tree, and the tree is not downloaded again | `kdos update fetch` |
 | `binhost/` | The signed binhost index of the tree in place, `PACKAGES` and `PACKAGES.sig`, the signed release index it was fetched by, `INDEX` and `INDEX.sig`, with `ORIGIN` (where that came from), and its AppStream catalogue under `swcatalog/` | `kdos update fetch` |
-| `image/MANIFEST` | The record of the slot image this root was written from; the next unpack copies every file whose hash it already lists from the running root rather than downloading it | `kdos image unpack`, into the slot it writes |
+| `image/MANIFEST` | The record of the slot image this root was written from, with its signature `image/MANIFEST.sig`; the next update takes the delta from the version it names, and the next unpack copies every file whose hash it already lists from the running root rather than downloading it | `kdos image unpack`, into the slot it writes; on a release's ISO, `110_iso.sh` (`script/lib/imagerecord.sh`), so the installer copies it to the new disk |
+| `dropped` | The packages of the world set the slot image was written without, one name per line, because the release has no port for them. The slot's own, never carried at an arm; a fill that leaves nothing out removes it, and so does a binhost apply that writes the slot by packages | `kdos update apply`, into the slot an image fills |
 | `image/offer/` | The newest slot image manifest fetched and verified, `MANIFEST` and `MANIFEST.sig`, the release index that names it and its bundles, `INDEX` and `INDEX.sig`, and `ORIGIN` (where that came from); `kdos-sysupdated` offers its version | `kdos update fetch` |
 
 ### `/usr/share/kdos/` — shipped data
@@ -119,8 +120,10 @@ Where KDOS's Plasma components and artwork install, outside `/usr/share/kdos`:
 | `/usr/share/color-schemes/KDOS*.colors`, `/usr/share/konsole/`, `/usr/share/qt5ct/colors/` | The colour schemes, Konsole profiles and qt5ct palettes of every accent | `kdos-plasma-look` |
 | `/usr/share/org.kde.syntax-highlighting/themes/KDOS-*.theme` | The editor theme of every accent, which Kate and every KTextEditor program pick by the scheme's view background | `kdos-theme` |
 | `/usr/share/wallpapers/KDOS-*/` | The wallpapers, one Plasma wallpaper package per accent | `kdos-wallpapers` |
+| `/usr/share/wallpapers/org.kdos.winter.<accent>/`, `/usr/share/plasma/wallpapers/org.kdos.snowfall/` | The holiday set's winter picture per accent, and the Snowfall wallpaper | `kdos-addons` |
+| `/usr/share/kdos/greeter/<accent>/winter.png` | Each accent's winter picture dimmed for the login screen | `kdos-addons` |
 | `/usr/share/icons/KDOS/`, `KDOS-Light/` | The icon themes, the KDOS marks over Breeze | `kdos-icons` |
-| `/usr/share/sounds/kdos/` | The sound theme | `kdos-sounds` |
+| `/usr/share/sounds/kdos/`, `/usr/share/sounds/kdos-winter/` | The sound theme, and the holiday set's, which inherits it | `kdos-sounds` |
 | `/usr/share/sddm/themes/kdos/` | The login screen theme | `kdos-sddm-theme` |
 | `/usr/share/kwin/builtin-effects/kdos_crt.json` | The Phosphor mode effect, built into KWin by `kdos-crt.patch` | `kwin` |
 | `/usr/share/kwin/effects/kdos_{unfold,login,quit,keys}/` | The KDOS window motion and the key card | `kdos-kwin-motion`, `kwin-effect-kdos-keys` |
@@ -211,6 +214,7 @@ the target's ESP at `/mnt/kinstall/boot/efi`.
 | `/mnt/iso/packs/` | Packs available on the medium; the pack daemon lists them as `available` without copying them. Only a medium built with `KDOS_PACK_KDOS=1` has one, holding the base pack `kdos.kpack` |
 | `/mnt/iso/appstore/catalogue` | Where the installer looks for the application catalogue when `/usr/share/kdos/appstore/catalogue` is missing; the build puts none there |
 | `/mnt/iso/sources/` | The KDOS tree that built the image, present only on a medium built with `KDOS_ISO_SOURCES=1`; `kdos rebuild` reads it |
+| `/mnt/iso/sources/binhost/` | The binary host of the build that made the medium, with its signed `kdos-update.idx`; `kdos update` installs from it when its index names the release `/ports/TREE` names and nothing else names a binhost ([The full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)) |
 
 ### `/run/` — system runtime
 
@@ -392,7 +396,7 @@ on the system bus as `io.kdos.Power1`.
 | `firewall` | `knocks` | anybody | For each closed service, how many packets were turned away |
 | `firewall` | `<service> on` / `<service> off` | root and `wheel`; anyone else as polkit's `io.kdos.firewall.set` answers without a prompt, which by default is no | Opens or closes one, rewriting `/etc/nftables.d/50-kdos-services.nft` and reloading the ruleset after `nft --check` passes |
 | `accent` | One of the eight accent names: `phosphor`, `amber`, `ice`, `bone`, `norton`, `borland`, `perfect`, `paper` | root and `wheel`; anyone else as `io.kdos.accent.set` answers, which by default is yes for the person at the machine | Writes `/etc/kdos/accent`, runs `kdos-bootctl theme`, which recolours the boot menu and `/etc/vtrgb`, and copies that accent's greeter files into the `sddm` account's home. It does not change the desktop; `kdos theme` does that |
-| `splash` | `phosphor` or `modern` | as `accent` | The boot splash's motion: `kdos-bootctl splash`, which sets `kdos.splash=` on every KDOS boot entry |
+| `splash` | `phosphor`, `snow` or `modern` | as `accent` | The boot splash's motion: `kdos-bootctl splash`, which sets `kdos.splash=` on every KDOS boot entry; `snow` also keeps `/etc/kdos/season` and puts the winter picture on the login screen, any other motion takes them away |
 
 `kdos-power suspend`, `poweroff` and `reboot` never reach this socket: the client runs `loginctl`,
 and elogind decides, so there is one path to the power state.
@@ -501,7 +505,7 @@ about the caller's bus name; the action names are in [The security model](../03-
 `kdos-settingsd` serves the three `org.freedesktop` names with systemd's own methods, properties
 and polkit action names, so the Date & Time, Region and Keyboard pages, `plasma-setup` and KWin's
 keyboard layout all work unchanged. `kdos-sysupdated` serves the sysupdate API exactly as Discover
-6.8.3 calls it, and nothing on `localhost:3129`; the update's size reaches Discover as the download
+6.8.4 calls it, and nothing on `localhost:3129`; the update's size reaches Discover as the download
 size of an artifact of the offered release in the AppStream file it names.
 
 ### On the session bus
@@ -530,6 +534,8 @@ Neither configuration nor storage: these files are how one program tells another
 |---|---|---|
 | `~/.config/kdos/accent` | `kdos theme`, and `kded-kdos` through `kdos theme --from-plasma` | `kdos theme`, `kdos version` and the About page's accent row |
 | `/etc/kdos/accent` | The image build, with the default accent; the installer; `kdos-powerd`'s `accent` verb | The boot scripts, which tell the running splash to repaint in it; the Look page and the About page's accent row |
+| `/etc/kdos/season` | `kdos-powerd`'s `splash` verb: present while the motion is `snow`, removed by any other | `kdos-powerd`, which copies the accent's winter picture to the login screen while it is there |
+| `~/.config/kdos/season` | `kdos season`: `[Settings]` the options, `[State] On=true`, the accent `on` found (`From`) and the one the winter pictures are in (`Accent`) while the look is on, `[Desktops]` each desktop moved with the picture it had, and the value each key had before `on` changed it. `off` drops all but `[Settings]` | `kdos season`, `kdos theme` while the look is on, and through `kdos season status --json` the welcome tour and `kdos-notice` |
 | `/usr/share/kdos/alien-apps` | The build (`kdos-appbox genlaunchers`) | Every shim, and the launcher dispatcher |
 | `/usr/local/bin/<name>`, `~/.local/bin/<name>` | The build, one symbolic link to `kdos-appbox` per application in a pack the medium carries (none on the default medium); `kdos app install` for an application you install | You, as an ordinary command; `kdos-appbox` dispatches on the name it was called by |
 | `$XDG_DATA_HOME/kdos/alien-apps` (`~/.local/share/kdos/alien-apps` when unset) | `kdos-appbox genlaunchers --packs --user`, and `kdos-appbox install`, `uninstall` and `import`; every one of them regenerates the whole table from the installed packs and the store's boxes together | The same, winning over the system table |
@@ -647,7 +653,8 @@ Read by `make build` and the build scripts on the build machine; see
 | `KDOS_IMAGE=` | What the ISO carries: `base`, the default, is the closure of `ports/base`, made in an overlay over `build/fs` that `70_image/017_stage.sh` trims; `full` is every package `build/fs` holds. Any other value stops `make build` |
 | `KDOS_ISO_COMP=` | The codec of `system.sfs`: `xz`, `xz-bcj` (xz with the x86 branch filter) or `zstd:<1-22>`; empty is `zstd:19`, the release setting. `zstd:3` is a faster, larger developer image. Any other value stops the image step |
 | `KDOS_ISO_BLOCK=` | The block size of `system.sfs`, `4K` to `1M` in powers of two; empty is `1M`. Any other value stops the image step |
-| `KDOS_ISO_MAX=BYTES` | The largest base ISO a release build writes; default `1992294400`, 1,900 MiB, one GitHub release asset. `70_image/110_iso.sh` fails a larger one and prints the top twenty of `build/image-ledger` |
+| `KDOS_ISO_MAX=BYTES` | The largest base ISO a release build writes; default `2139095040`, 2,040 MiB, one GitHub release asset with 8 MiB to spare under GitHub's 2 GiB. `70_image/110_iso.sh` fails a larger one and prints the top twenty of `build/image-ledger` |
+| `KDOS_ISO_SOURCES_MAX=BYTES` | The largest `KDOS_ISO_SOURCES=1` image, `build/iso-build/kdos-full.iso`, which `KDOS_ISO_MAX` does not gate; default `0`, no limit |
 | `KDOS_ISO_GATE=0` | A developer image: a base ISO over `KDOS_ISO_MAX` passes. Default `1`; a `KDOS_IMAGE=full` ISO is never gated |
 | `KDOS_CCACHE=0` | Turn off the compiler cache, default `1`, which CMake ports in the chroot compile through into `build/ccache`; a cached object is byte-identical to a compiled one |
 | `KDOS_PKG_STORE=1` | Install a port from the package store `build/pkgstore` when its recipe, environment and dependencies' bytes match a stored package, and store every package built; `check` builds every hit anyway and logs differences to `build/logs/pkgstore-check.log`; default `0`, off. See [The package store](../03-architecture/packaging.md#the-package-store) |
@@ -692,8 +699,14 @@ resolves a source and when the pre-push hook refuses a push are in
 | `KDOS_SOURCES_INDEX` | `ports/sources.idx` | The index saying which archive volume (`sources-<N>`, or a legacy `src-<shelf>`) and asset hold each hash; read only in format 2 |
 | `KDOS_RELEASE_CAP` | `1000` | Assets one archive volume may hold, each part of a split file counted; `ports/publish` puts a file its volume has no room for into the lowest-numbered volume with room, or a new one. GitHub's asset limit. `ports/publish --release` also cuts a binhost into releases `binhost-<tag>-NN` of at most this many, and refuses a slot image of more |
 | `KDOS_VOLUME_FILL` | `650` | The assets per volume `ports/publish --plan` packs shelves to when it gives shelves without a volume one |
-| `KDOS_PART_SIZE` | `1992294400` (1,900 MiB) | A file larger than this is stored in parts of this size, under GitHub's 2 GiB asset limit. Changed only by tests |
-| `FETCH_JOBS` | `1` | How many ports `ports/fetch` (and `make fetch`, `make fetch-check`) resolves or checks at once. Two ports naming one hash take turns on it; vendor bundles are still generated one at a time |
+| `KDOS_PART_SIZE` | `1992294400` (1,900 MiB) | A file larger than this is stored in parts of this size, under GitHub's 2 GiB asset limit, and the full offline ISO always is. Changed only by tests |
+| `KDOS_ASSET_MAX` | `2147483648` (2 GiB) | The size from which `ports/publish --release` uploads the live ISO in parts, GitHub's per-asset limit. Changed only by tests |
+| `SF_USER` | unset | The SourceForge account `ports/sfmirror` (`make sfmirror`) logs in to `frs.sourceforge.net` as; it is not stored in the tree |
+| `KDOS_SF_PROJECT` | `kdos-linux` | The SourceForge project `ports/sfmirror` fills and the release notes name as the mirror |
+| `KDOS_SF_DEST` | `$SF_USER@frs.sourceforge.net:/home/frs/project/$KDOS_SF_PROJECT` | Where `ports/sfmirror` puts a release's directory; a local directory, for a test |
+| `KDOS_SF_MAX` | `10000000000` (10 GB) | The largest file `ports/sfmirror` sends, since SourceForge's mirrors carry nothing larger. Changed only by tests |
+| `KDOS_GET_GITHUB`, `KDOS_GET_SF` | `https://github.com/kunaldawn/kdos/releases/download`, `https://downloads.sourceforge.net/project/kdos-linux` | The two download roots `kdos-get-full.sh` reads `<tag>/<file>` under, for testing against a local server |
+| `FETCH_JOBS` | `8` under `make`, `1` for `ports/fetch` alone | How many ports `ports/fetch` (and `make fetch`, `make fetch-check`) resolves or checks at once. Two ports naming one hash take turns on it; vendor bundles are still generated one at a time |
 | `KDOS_FETCH_HOST=1` | unset | Run `ports/fetch` entirely on this machine, generating vendor bundles with its own toolchains, instead of handing missing bundles to the fetch container |
 | `SOURCE_DATE_EPOCH` | `1735689600` | The timestamp written into generated vendor bundles, so they are reproducible |
 | `KDOS_SOURCES_TOKEN` | read from `~/.config/kdos/sources-token` (mode 600) | The GitHub token `ports/publish` uploads with |

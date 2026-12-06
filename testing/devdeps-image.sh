@@ -17,43 +17,108 @@
 # which runs nowhere else, and hands it the rest of the line. Anything after
 # -- is run as it is. The checkout is mounted at /kdos.
 #
-# The image builds the tree's own Discover release, because kdos-discover is
-# version-locked to it; the tree's own plasma-welcome, by its recipe's
-# build.sh and patches, because the KDOS Welcome pages call what those patches
-# add; and carries the licence texts of the tree's plasma-desktop, which the
-# SDDM theme's build copies. The version and sha256 of each are read out of
-# its recipe here, and plasma-welcome's recipe directory is the build context
-# `welcome`, so a Plasma bump or a changed patch rebuilds those layers and
-# nothing else does.
+# THE IMAGE IS THE KDOS SDK WITH THIS TREE'S PACKAGES OVER IT. The SDK is
+# $KDOS_SDK, or the image ports/sdk.idx pins (script/lib/sdk.sh ensure pulls
+# it when the engine lacks it). The packages are testing/devdeps's closure
+# (script/lib/imageset.py --seeds testing/devdeps --closure), each the file
+# whose stanza in a binhost's PACKAGES carries this tree's recipe hash as its
+# E:, so Qt, KDE Frameworks, Plasma, discover and plasma-welcome are the
+# releases and the patches the tree ships, and kdos-discover, whose plugin
+# IID names discover's exact release, configures against them.
+#
+# THE BINHOSTS ARE $KDOS_DEVDEPS_BINHOST, directories separated by spaces,
+# searched in order (default build/binhost, which make build writes with
+# KDOS_MAKE_BINHOST=1). A port with no stanza of its recipe's hash in any of
+# them stops the run, naming every such port: a package of another recipe
+# would put a release the tree does not ship into the image, and a port left
+# out fails the suite that needs it with an error about something else. Each
+# file is checked against its stanza's C: before it is used; the directory
+# is trusted as a build of this machine's, and its PACKAGES.sig is not read.
+#
+# The files, the closure's recipes (kpkgadd reads `replaces =` from them) and
+# the install order are staged in build/devdeps, hard links where the
+# filesystem allows, and testing/Dockerfile.devdeps installs them from the
+# build context `devdeps` with kpkgadd.
+#
+# The image is tagged $KDOS_DEVDEPS_IMAGE, kdos-devdeps:latest by default; a
+# second checkout building at the same time names its own, or the two take
+# the tag from each other between the build and the run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The version and sha256 of the tree's recipe for one port, as the build
-# arguments <PREFIX>_VERSION and <PREFIX>_SHA256.
-recipe_args() {   # <port> <PREFIX>
-    local recipe dv ds
-    recipe=$(find ports/core -mindepth 3 -maxdepth 3 -path "*/$1/kpkgbuild" 2>/dev/null | head -1)
-    [ -n "$recipe" ] || return 0
-    dv=$(sed -n 's/^version[[:blank:]]*=[[:blank:]]*//p' "$recipe" | head -1)
-    ds=$(sed -n 's/^sha256[[:blank:]]*=[[:blank:]]*\([0-9a-f]\{64\}\)[[:blank:]].*/\1/p' "$recipe" | head -1)
-    [ -n "$dv" ] && [ -n "$ds" ] || { echo "devdeps-image: $recipe names no version or sha256" >&2; exit 1; }
-    args+=(--build-arg "$2_VERSION=$dv" --build-arg "$2_SHA256=$ds")
-}
-
-args=()
-recipe_args discover DISCOVER
-recipe_args plasma-welcome WELCOME
-recipe_args plasma-desktop DESKTOP
-welcome=$(find ports/core -mindepth 2 -maxdepth 2 -type d -name plasma-welcome | head -1)
-[ -n "$welcome" ] || { echo "devdeps-image: the tree has no plasma-welcome recipe" >&2; exit 1; }
-args+=(--build-context "welcome=$welcome")
+die() { echo "devdeps-image: $*" >&2; exit 1; }
 
 ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
-"$ENGINE" build "${args[@]}" -f testing/Dockerfile.devdeps -t kdos-devdeps:latest testing/
+export KDOS_ENGINE=$ENGINE
+
+sdk=${KDOS_SDK:-$(bash script/lib/sdk.sh ref)}
+[ -n "$sdk" ] || die "no SDK image: ports/sdk.idx pins none and KDOS_SDK names none (make sdk-load SDK_FILE=<archive>, then KDOS_SDK=<its ref>)"
+KDOS_SDK=$sdk bash script/lib/sdk.sh ensure >&2
+
+read -r -a binhosts <<<"${KDOS_DEVDEPS_BINHOST:-build/binhost}"
+[ "${#binhosts[@]}" -gt 0 ] || die "KDOS_DEVDEPS_BINHOST names no directory"
+for b in "${binhosts[@]}"; do
+    [ -f "$b/PACKAGES" ] || die "$b has no PACKAGES: make build with KDOS_MAKE_BINHOST=1 writes build/binhost, or name a binhost of this tree in KDOS_DEVDEPS_BINHOST"
+done
+
+image=${KDOS_DEVDEPS_IMAGE:-kdos-devdeps:latest}
+ctx=build/devdeps
+rm -rf "$ctx"
+mkdir -p "$ctx/pkgs" "$ctx/ports"
+
+python3 script/lib/imageset.py --seeds testing/devdeps --closure > "$ctx/closure"
+
+# shellcheck source=ports/srclib.sh
+. ports/srclib.sh
+# shellcheck source=ports/releaselib.sh
+. ports/releaselib.sh
+src_kpkg_ensure
+rel_tree_hashes . "$KPKG" "$ctx/hashes" || die "could not hash the tree's recipes"
+
+# "<port> <file> <sha256> <binhost>" for each port of the closure, in the
+# closure's order, from the first binhost holding a current stanza (no O:)
+# of the recipe's hash; "- <port>" for a port none holds.
+for b in "${binhosts[@]}"; do
+    awk -v RS= -F'\n' -v dir="$b" '{
+        p = f = c = e = ""; d = 0
+        for (i = 1; i <= NF; i++) {
+            k = substr($i, 1, 2); x = substr($i, 3)
+            if (k == "P:") p = x; else if (k == "F:") f = x
+            else if (k == "C:") c = x; else if (k == "E:") e = x
+            else if (k == "O:") d = 1
+        }
+        if (p != "" && f != "" && c != "" && e != "" && !d) print e, p, f, c, dir
+    }' "$b/PACKAGES"
+done > "$ctx/stanzas"
+awk 'FILENAME == ARGV[1] { h[$2] = $1; next }
+     FILENAME == ARGV[2] { k = $1 " " $2; if (!(k in s)) s[k] = $3 " " $4 " " $5; next }
+     { k = h[$1] " " $1; if ($1 in h && k in s) print $1, s[k]; else print "-", $1 }' \
+    "$ctx/hashes" "$ctx/stanzas" "$ctx/closure" > "$ctx/plan"
+
+missing=$(awk '$1 == "-" { print $2 }' "$ctx/plan")
+if [ -n "$missing" ]; then
+    echo "devdeps-image: no binhost of ${binhosts[*]} holds this tree's recipe of:" >&2
+    printf '    %s\n' $missing >&2
+    die "build them (make build BUILD_ARGS=\"--phases <phase> --rebuild <port>\" KDOS_MAKE_BINHOST=1), or add a binhost that holds them to KDOS_DEVDEPS_BINHOST"
+fi
+
+: > "$ctx/order"
+while read -r port file sha dir; do
+    ln -f "$dir/$file" "$ctx/pkgs/$file" 2>/dev/null || cp -f "$dir/$file" "$ctx/pkgs/$file"
+    printf '%s  %s\n' "$sha" "pkgs/$file" >> "$ctx/sums"
+    printf '%s %s %s\n' "$port" "$file" "$sha" >> "$ctx/order"
+    recipe=$(find ports/core src -mindepth 2 -maxdepth 3 -path "*/$port/kpkgbuild" | head -1)
+    install -Dm644 "$recipe" "$ctx/ports/$port/kpkgbuild"
+done < "$ctx/plan"
+(cd "$ctx" && sha256sum -c --quiet sums) || die "a package in $ctx/pkgs is not the file its PACKAGES stanza names"
+echo "==> $(wc -l < "$ctx/order") packages of this tree over $sdk"
+
+"$ENGINE" build --build-arg "SDK=$sdk" --build-context "devdeps=$ctx" \
+    -f testing/Dockerfile.devdeps -t "$image" testing/
 
 case "${1:-}" in
     "")         set -- bash testing/selftest.sh ;;
     plasmatest) shift; set -- bash testing/plasmatest.sh "$@" ;;
     --)         shift ;;
 esac
-exec "$ENGINE" run --rm --pull=never -v "$PWD":/kdos -w /kdos kdos-devdeps:latest "$@"
+exec "$ENGINE" run --rm --pull=never -v "$PWD":/kdos -w /kdos "$image" "$@"

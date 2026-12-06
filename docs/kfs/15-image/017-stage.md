@@ -6,7 +6,7 @@ who needs to add a program to it.
 `build/fs` holds every package the build installed, about 2,450 of them, and both the next build
 and the binhost are made from it. The ISO carries only a subset, the
 [base]{.idx term="base image"}: the ports `ports/base` names and their dependency closure, about
-900 packages. A machine installs every other package from the binhost of its release.
+1,000 packages. A machine installs every other package from the binhost of its release.
 
 So the image is not made from `build/fs` itself but from a [stage]{.idx term="image stage"}, an
 overlay over it. `script/phases/70_image/017_stage.sh` trims that stage to the base, and then trims

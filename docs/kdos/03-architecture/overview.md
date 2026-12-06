@@ -62,7 +62,7 @@ first field is `app`):
 | `ports/core` | about 2,400 recipes, on 102 shelves |
 | `src/system`, `src/art`, `src/desktop`, `src/daemons` | about forty recipes |
 | All port repositories | about 2,400 recipes; the exact counts are in [Status](../06-reference/status.md#scale) |
-| Catalogue `app` rows (outer ring) | 69 |
+| Catalogue `app` rows (outer ring) | 97 |
 
 `ports/core` files each port one level down, on a **shelf** named for its subject:
 `ports/core/<shelf>/<name>/`, such as `ports/core/kde/kwin/` or `ports/core/fonts/noto-fonts/`.
@@ -214,7 +214,7 @@ filesystem is either a container image built on the machine by podman from the c
 stack of mounted **packs** (signed EROFS filesystem images, described in
 [Packs and boxes](packs-and-boxes.md)); either way `kdos-appbox` creates the container itself with
 `podman create`. A box made with `kdos-box create` from any other container image is created by
-`distrobox` instead. The installation medium carries no applications. Each application installed
+`distrobox` instead. The installation medium carries no boxed applications. Each application installed
 on the machine is also a command on the host and an entry in the application menu: installing it writes a desktop entry, a symbolic link
 named after it in `~/.local/bin` pointing at `kdos-appbox`, and a row in the per-user `alien-apps`
 table. `kdos-appbox` looks up the name it was called by in that table, which maps an application
@@ -292,7 +292,7 @@ init (PID 1, sysvinit)
  │   ├─ 65 turnstiled   80 cups   81 cups-browsed   82 ipp-usb   85 crond
  │   ├─ standing down while NetworkManager runs: 30 network (dhcpcd)
  │   ├─ disabled as shipped: 70 sshd
- │   ├─ on the live medium only: 04 live-root   63 live-installer
+ │   ├─ on the live medium only: 04 live-root   63 live-installer   64 live-screenreader
  │   ├─ on an OEM install only: 62 plasma-setup
  │   ├─ skipped when there is nothing to manage: 43 boltd
  │   │    44 switcheroo-control   48 iio-sensor-proxy   51 mdmonitor

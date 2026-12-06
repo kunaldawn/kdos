@@ -677,7 +677,8 @@ inside it:
 | `KDOS_SDK_IMAGE` | `0` or `1` | `70_image/115_sdk.sh`, to write the [SDK image](#the-sdk-image) into `build/sdk/` |
 | `KDOS_ISO_COMP` | `xz`, `xz-bcj`, `zstd:1` to `zstd:22`, or empty for `zstd:19` | `70_image/110_iso.sh`, as the codec of `system.sfs`; any other value stops the step |
 | `KDOS_ISO_BLOCK` | `4K` to `1M` in powers of two, or empty for `1M` | `70_image/110_iso.sh`, as the block size of `system.sfs`; any other value stops the step |
-| `KDOS_ISO_MAX` | Bytes, or empty for `1992294400` (1,900 MiB) | `70_image/110_iso.sh`, as the largest base ISO the [size gate](#the-image-ledger-and-the-size-gate) passes |
+| `KDOS_ISO_MAX` | Bytes, or empty for `2139095040` (2,040 MiB) | `70_image/110_iso.sh`, as the largest base ISO the [size gate](#the-image-ledger-and-the-size-gate) passes |
+| `KDOS_ISO_SOURCES_MAX` | Bytes, or `0` (the default) for no limit | `70_image/110_iso.sh`, as the largest `KDOS_ISO_SOURCES=1` image, which `KDOS_ISO_MAX` does not gate |
 | `KDOS_ISO_GATE` | `1` (the default) or `0` | `70_image/110_iso.sh`: `1` fails a base ISO over `KDOS_ISO_MAX`, `0` makes a developer image that passes |
 | `KDOS_IMAGE` | `base` (the default) or `full` | `script/chroot/exec.sh` itself, which roots the `70_image` steps from `017_stage.sh` on in the [image stage](#the-image-stage) under `base`, and `70_image/017_stage.sh`, which does nothing under `full`; any other value stops the entry |
 | `KDOS_CCACHE` | `1` (the default) or `0` | `script/env/chroot.env`, which sends CMake compiles through ccache into `build/ccache` once the `ccache` port is installed, and sets `CCACHE_DISABLE=1` otherwise (see [The compiler cache](how-kdos-is-built.md#the-compiler-cache)) |
@@ -928,7 +929,7 @@ image, because the fetched upstream sources are already compressed and are not s
 
 ### The image ledger and the size gate
 
-A release ISO is one GitHub release asset, at most 1,900 MiB, so nobody who downloads it joins
+A release ISO is one GitHub release asset, at most 2,040 MiB, so nobody who downloads it joins
 parts. `088_ledger.sh` runs after `087_gates.sh` and writes `build/image-ledger` with
 `script/lib/imageset.py --ledger`: one row per package the finished tree holds, largest first, with
 its bytes (each inode counted once, a shared hard link for the first package in name order), its
@@ -939,11 +940,15 @@ Files no package owns are not counted.
 
 `110_iso.sh` prints the ISO's size and the limit on every run, and fails the phase when the image
 is a base image, `KDOS_ISO_GATE` is `1` (the default) and the ISO is larger than `KDOS_ISO_MAX`
-bytes (default `1992294400`, the per-asset size `ports/srclib.sh` names as `SRC_PART_SIZE`). The
+bytes (default `2139095040`, 2,040 MiB: GitHub stores an asset under 2 GiB, and the gate keeps
+8 MiB under that). The
 failure prints the size, the limit and the ledger's first twenty rows and total, and leaves the
 ISO in place for the rig. `KDOS_ISO_GATE=0` builds a developer base image that may pass the limit;
-a `KDOS_IMAGE=full` image is never a release and never gated. The `Makefile` and the step both
-refuse a `KDOS_ISO_MAX` that is not a positive number and a `KDOS_ISO_GATE` that is not `0` or `1`.
+a `KDOS_IMAGE=full` image is never a release and never gated. A `KDOS_ISO_SOURCES=1` image, written
+as `build/iso-build/kdos-full.iso` and published in parts, is held to `KDOS_ISO_SOURCES_MAX`
+instead, which is `0`, no limit, by default. The `Makefile` and the step both refuse a
+`KDOS_ISO_MAX` that is not a positive number, a `KDOS_ISO_SOURCES_MAX` that is neither `0` nor a
+positive number, and a `KDOS_ISO_GATE` that is not `0` or `1`.
 
 `imageset.py --why <port>` prints the same path for one port, or `<port>: not in the base` with
 exit status 1, and reads no package database, so it answers on a checkout with no build.
@@ -1000,7 +1005,7 @@ The bases measured above are not the one `ports/base` names now, so the tables
 compare the codecs and do not predict the shipped image. Built from `ports/base` with the run-time
 facets alone, the image holds 906 packages and 4,360 MiB of files (the total `build/image-ledger`
 gives), and at zstd:19 its `system.sfs` is 1,641 MiB, the appended `/ports` recipe tree included.
-The ISO is 1,698 MiB, about 200 MiB under the 1,900 MiB gate; the kernel, the initramfs and the
+The ISO is 1,698 MiB, about 340 MiB under the 2,040 MiB gate; the kernel, the initramfs and the
 boot loader take the other 57 MiB. A build that lands
 over the gate either cuts the base further, which the ledger guides, or sets
 `KDOS_ISO_COMP=xz-bcj`, about 6% smaller.

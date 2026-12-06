@@ -1350,7 +1350,7 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 	 * take: exported, it is a Start menu row that runs nothing and a shim
 	 * whose name every shell reads as a flag. */
 	if (!name_ok(box) || !app || !*app || app[0] == '-')
-		kb_die("usage: kdos-box %s <box> <app>",
+		usage_die("usage: kdos-box %s <box> <app>",
 		       undo ? "unexport" : "export");
 	/* A box that is not a container, a profile or an installed pack's id
 	 * — the boxes `kdos-box run` accepts — is a typo, and an export of it
@@ -1754,7 +1754,7 @@ static int cmd_box_rollback(const char *box, const char *tag)
 	char state[64];
 
 	if (!name_ok(box) || !tag || !name_ok(tag))
-		kb_die("usage: kdos-box rollback <box> <tag>");
+		usage_die("usage: kdos-box rollback <box> <tag>");
 	snprintf(from, sizeof(from), "%s/snapshots/%s", bd, tag);
 	snprintf(upper, sizeof(upper), "%s/upper", bd);
 	free(bd);

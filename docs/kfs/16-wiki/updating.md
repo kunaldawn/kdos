@@ -199,6 +199,8 @@ did.
    - lists each installed package whose version, or release, is older than its recipe in
      `/ports`, and which of them the verified binhost index covers;
    - counts the installed packages that have no recipe there, and names the tree's commit;
+   - names, on a `dropped:` line, the packages of the world set the tree has no port for: nothing
+     updates them, and a slot image is written without them;
    - says whether a verified slot image of a newer release is cached (a machine with one slot is
      never offered one);
    - reports the last problem a fetch or an apply recorded.
@@ -232,7 +234,8 @@ did.
    make this system and `lane` is where it comes from: `image`, or `binhost` when every package
    behind is covered by a verified index or was built here. `builds` counts the packages behind
    that the update builds here, because their origin is `source`; they count as covered. With neither lane, nothing is offered to Discover,
-   and `apply --source` is the way.
+   and `apply --source` is the way. `dropped` lists the world packages the tree has no port for,
+   which Discover's Updates page names when no problem is reported.
 
 ### Fetching a newer tree
 
@@ -327,12 +330,20 @@ archive is, `<tag>/<asset>`, in its place, and like any variable it has to be se
      synchronised, not formatted: files the slot or the running root already hold are copied and
      checked, the delta from the version this root was written from is streamed, and the full image
      fills only what is still missing. Every file is checked against the signed manifest, so a
-     damaged delta falls back to the full image. A slot image is the base alone, so `apply` then
+     damaged delta falls back to the full image. A bundle download that is cut off or stalls (less
+     than 1024 bytes a second for 60 seconds) is continued from the byte it reached with a Range
+     request, as often as each try brings more; three tries in a row that bring nothing end the
+     run, and the next run reads the bundle from its start, keeping every file already written.
+     A slot image is the base alone, so `apply` then
      installs the world set, and whatever it lacks, into the slot: prebuilt from the same
      release's binhost, or built here for a package whose origin is `source`. It decides that
-     before writing anything: when a prebuilt package of the world set, or a dependency of one, is
-     not in that binhost, the lane refuses with `needs-source` and writes nothing. With no world
-     set there is no such step.
+     before writing anything, under the build configuration the release was built with (the `B:`
+     of its signed binhost index, which the slot's own `/etc/kdos/chroot.env` holds once the
+     image is written), not this root's: when a prebuilt package of the world set, or a
+     dependency of one, is not in that binhost, the lane refuses with `needs-source` and writes
+     nothing. A world package the new tree has no port for is printed as `left out` and the slot
+     is written without it; its name stays in the world file, and the slot lists it in
+     `/var/lib/kdos/dropped`. With no world set there is no such step.
    - **The binhost**, when the verified index covers every package behind that came prebuilt.
      kpkg installs each prebuilt package after its three equality tests (architecture, build
      configuration, recipe); one package that fails them refuses the whole lane before the slot is
@@ -369,15 +380,16 @@ confirmed way back until this one is confirmed or rolled back.
 
 ### Installing software
 
-The base the ISO carries is Plasma, the core KDE applications, Firefox ESR and the system's own
-tools, with no compiler; everything else the release built is in its binhost. A port reaches this
+The base the ISO carries is Plasma, the core KDE applications, Firefox ESR, a set of everyday
+applications (Calligra, GIMP, Kdenlive, games and emulators) and the system's own tools, with no
+compiler; everything else the release built is in its binhost. A port reaches this
 machine by one of three routes:
 
 | Route | How | What it takes |
 |---|---|---|
-| Prebuilt | `kdos update install --prebuilt <port>`, or Discover's **KDOS system** origin | The port and every dependency it lacks from the release's binhost, each checked against the signed index |
-| Built here | `kdos update install --source <port>`, or Discover's **KDOS, built on this computer** origin | Every source downloaded, then the port built and installed on this machine |
-| Boxed | `kdos app install <id>`, or Discover's boxed applications | A container image built on this machine from the catalogue; see [Boxes](boxes.md) |
+| Prebuilt | `kdos update install --prebuilt <port>`, or Discover's **Prebuilt** label | The port and every dependency it lacks from the release's binhost, each checked against the signed index |
+| Built here | `kdos update install --source <port>`, or Discover's **Built from source** label | Every source downloaded, then the port built and installed on this machine |
+| Boxed | `kdos app install <id>`, or Discover's **Box app** label | A container image built on this machine from the catalogue; see [Boxes](boxes.md) |
 
 `/etc/kdos/update.conf`'s `install =` names the route `kdos update install` takes with no flag,
 and `build-deps =` whether a source install downloads or builds what the port lacks (see
@@ -477,9 +489,10 @@ sudo kdos update install build-tools
 | Kind | Groups |
 |---|---|
 | KDE Gear | `kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`, `kde-devtools`, `kde-network`, `kde-system`, `kde-artwork` |
-| Applications | `office`, `graphics`, `internet`, `multimedia`, `games`, `science`, `development`, `windows` |
+| KDE applications outside Gear | `kde-extras`: Krusader, Kid3 and KPhotoAlbum |
+| Applications | `office`, `graphics`, `internet`, `multimedia`, `games`, `science`, `development`, `windows`, `gaming` |
 | Building software | `build-tools` |
-| Languages | `lang-zh`, `lang-ja`, `lang-ko`: input methods and fonts for Chinese, Japanese and Korean |
+| Languages | `lang-zh`, `lang-ja`, `lang-ko`: input methods and fonts for Chinese, Japanese and Korean; `lang-in`: Indic and Sinhala input |
 
 List them, with what each would add:
 
@@ -589,18 +602,19 @@ database, <n> behind a recorded fix`, and a count of the bundled copies. `kdos d
 ### Updating boxed applications
 
 A boxed application is not part of `kdos update`. It is a stack of container images this machine
-built, and an image that exists is never rebuilt, so the update is a removal and a fresh install:
+built, each labelled with the digest of the catalogue rows that built it, and `kdos app update`
+builds again the ones the catalogue now describes differently:
 
 ```bash
-kdos app remove app.hugin
-kdos app install app.hugin
+kdos app update --all --dry-run    # which rows would be built again
+kdos app update --all
 ```
 
-The removal takes the application's own image and every runtime image no other box needs; the base
-image is kept, so the Debian userland under every application is not rebuilt. Installing an
-application that is already installed builds nothing and reports a failure. The fresh install
-builds the images and then creates the box on them; see
-[Installing an application](boxes.md#installing-an-application) and
+Only the rows whose digest moved are built, from the first such row up, so a changed runtime builds
+the runtime and the application and leaves the base alone. An application its publisher ships
+follows the publisher's newest release, which no digest shows, so its own row is built again each
+time it is named. The box is made again over the new image with its profile kept; see
+[Updating an application](boxes.md#updating-an-application) and
 [Updating](../../kdos/02-user-guide/applications.md#updating) in the user guide.
 
 ### On the live medium
@@ -744,7 +758,7 @@ Discover offers no system update, or `kdos update check` reports a problem
 - [No published release's update has been applied to an installed machine](../../kdos/06-reference/known-gaps.md#no-published-releases-update-has-been-applied-to-an-installed-machine)
 - [An update with --root compiles against the running system](../../kdos/06-reference/known-gaps.md#an-update-with---root-compiles-against-the-running-system)
 - [Per-slot kernels have been booted on virtual firmware only](../../kdos/06-reference/known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only)
-- [A catalogue change reaches an installed application only when it is rebuilt](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-rebuilt)
+- [A catalogue change reaches an installed application only when it is updated](../../kdos/06-reference/known-gaps.md#a-catalogue-change-reaches-an-installed-application-only-when-it-is-updated)
 
 ## See also
 

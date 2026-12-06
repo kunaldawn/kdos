@@ -22,7 +22,7 @@ and the other session modules link. It runs under [kwin](#port-kwin) and needs
   module. `ksmserver`, the session manager every Plasma session runs, is built only with this
   switch, so turning it off leaves no session to start. It links the X client libraries in
   `depends` and starts no X server.
-- `-D WITH_X11_SESSION=OFF` — Install no X11 session. The 6.8.3 build declares the option and reads
+- `-D WITH_X11_SESSION=OFF` — Install no X11 session. The 6.8.4 build declares the option and reads
   it nowhere, so it changes nothing in this release; it is passed so that a release that reads it
   again cannot put a `startplasma-x11` and an `xsessions` entry on the system, which has no X
   server.
@@ -132,9 +132,9 @@ The button's count is `GroupChildrenCountRole` less `ExpandedGroupChildrenCountR
 the group's last visible row, and the delegate reads each again only when the model announces it.
 Both are re-announced to every child row of a group when a row joins or leaves it.
 `libnotificationmanager/notificationgroupingproxymodel.cpp` announces `GroupChildrenCountRole`, the
-group's size, on all of a group's children when `tryToGroup` adds one, and on all remaining
-children, by the group's own child count, when one is removed; upstream announces it on none when
-a row joins, so the rows already shown keep the old size.
+group's size, on all of a group's children when `tryToGroup` adds one; upstream announces it on
+all remaining children when one is removed and on none when a row joins, so without the patch the
+rows already shown keep the old size.
 `libnotificationmanager/notificationgroupcollapsingproxymodel.cpp` re-announces
 `ExpandedGroupChildrenCountRole`, the proxy's row count under the group, and `IsGroupExpandedRole`
 after a source row is inserted or removed and after a `ReadRole` change. Without either, a group of
@@ -226,6 +226,15 @@ slash, so `UTC` became the region `UT` and the location box was handed a region 
 have; the next line threw a `TypeError` in the desktop and the mobile layout. A zone with no slash
 is now a region with no location, and an unknown region gives the location box an empty list. It
 is to be offered upstream.
+
+`osk-draws-keyboard.patch` adds `drawsKeyboard` to the `KWinVirtualKeyboard` singleton of
+`org.kde.plasma.workspace.keyboardlayout`, in `components/keyboardlayout/virtualkeyboard.cpp`: read
+once from `kwinrc`'s `[Wayland] InputMethod`, it is false when that desktop entry's program is
+fcitx5, which draws only a candidate panel, and true for any other input method or none. The
+upstream singleton says only whether KWin has an input method, so a Virtual Keyboard button shown
+on that alone does nothing under fcitx5; [plasma-desktop](#port-plasma-desktop)'s
+`lockscreen-osk-button.patch` hides the lock screen's by it. The module links `KF6::ConfigCore` for
+the read. It is to be offered upstream with the plasma-desktop half.
 
 ## Notes
 

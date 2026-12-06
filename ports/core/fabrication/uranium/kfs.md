@@ -28,3 +28,8 @@ and `colorlog`. Their build backends are ports, so the install runs with
 numpy-stl's three command-line converters (`stl`, `stl2ascii`, `stl2bin`) are deleted, and the
 `rmdir` of `/usr/bin` after them fails the build if a vendored module ever installs a program
 there.
+
+The recipe stays on the 5.13 line with its `series` key. Uranium is released with
+[cura](#port-cura) at one version, and Cura stays at 5.13 because
+[curaengine](#port-curaengine) 5.14 needs three libraries that are not ports; Uranium 5.14 moves
+with them.

@@ -30,14 +30,14 @@
 #
 # THE GOLDENS ARE THE RIG'S. They are written only by testing/atspi/golden.sh,
 # from the shipped image; this never writes one. The development image
-# carries Alpine's KDE build, a point release away from KDOS's at times, so a
-# difference here against a golden is either the change under test or the
-# two builds disagreeing, and a golden.sh run says which.
+# carries the tree's own KDE build, but the compositor is weston, so a
+# difference here against a golden is either the change under test or a page
+# asking KWin for something, and a golden.sh run says which.
 #
 # IMG defaults to $KDOS_ATSPI_IMAGE, then kdos-devdeps:latest. It needs
 # weston with its headless backend and desktop shell, dbus-run-session,
-# at-spi2-core and python3's gi with Atspi; the dumps are written under --out
-# (default build/atspi/headless).
+# at-spi2-core, python3's gi with Atspi, and useradd and su for the account;
+# the dumps are written under --out (default build/atspi/headless).
 # ---------------------------------
 set -eu
 
@@ -46,12 +46,11 @@ if [ "${1:-}" = --inner ]; then
 	# ── inside the container ─────────────────────────────────────────────
 	# Started as root, it makes an account with the caller's uid and runs
 	# itself again as that account: dbus-daemon refuses a uid with no passwd
-	# entry, KWin runs unprivileged as it does in a session, and the dumps on
-	# the bind mount belong to the caller.
+	# entry, the compositor and the clients run unprivileged as in a session,
+	# and the dumps on the bind mount belong to the caller.
 	if [ "$(id -u)" = 0 ]; then
 		u=${RIG_UID:-4242}
 		getent passwd "$u" >/dev/null 2>&1 ||
-			adduser -D -u "$u" rig >/dev/null 2>&1 ||
 			useradd -m -u "$u" rig
 		name=$(getent passwd "$u" | cut -d: -f1)
 		RIG_ARGS="$*"

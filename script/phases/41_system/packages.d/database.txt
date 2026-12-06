@@ -43,7 +43,6 @@ usql
 valkey
 
 lmdb
-lmdbxx
 tdb
 unixodbc
 libspatialite

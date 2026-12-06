@@ -152,6 +152,8 @@ login screen is not among them: `/etc/inittab` starts it on `tty1` once `rcS` ha
 | `56_tlppd` | `tlp-pd`: the power profiles (power saver, balanced, performance) Plasma's battery applet switches, each one running TLP's tuning for it |
 | `56_nut` *(nut)* | The UPS tools: the drivers, `upsd` and `upsmon`, or `upsmon` alone as a network client. Skipped unless `MODE` in `/etc/nut/nut.conf` is `standalone`, `netserver` or `netclient`. Open the `nut` firewall name to serve UPS status to other machines |
 | `57_oomd` | Memory-pressure protection: ends the heaviest application before the machine stalls, sparing the desktop itself |
+| `58_spice-vdagentd` | The SPICE guest agent in a QEMU guest with a SPICE display: the clipboard shared with the viewer, through the session agent `spice-vdagent` each login starts |
+| `58_vmtoolsd` | open-vm-tools in a VMware guest: the clock, the guest's details for the host, the host's power buttons and the screen following the window |
 | `59_packd` | `kdos-packd`, which mounts application *packs*: signed EROFS images holding an application, runtime, base or dataset, which boxes are built over. See [Packs and boxes](../03-architecture/packs-and-boxes.md) |
 | `60_bluetooth` | Bluetooth |
 | `61_spacenavd` *(spacenavd)* | The 3D mouse daemon. It finds 3Dconnexion devices as they are plugged in and serves them on `/run/spnav.sock`, the socket every libspnav client (FreeCAD, OpenSCAD, KiCad, Blender) connects to. `/etc/spnavrc`, absent by default, sets sensitivity, axis mapping and dead zones; `/usr/share/doc/spacenavd/example-spnavrc` is the template. It serves no X11 client, so a program that speaks only the proprietary 3Dconnexion X protocol sees no device |
@@ -160,6 +162,7 @@ login screen is not among them: `/etc/inittab` starts it on `tty1` once `rcS` ha
 | `63_gssd` *(nfs-utils)* | `rpc.gssd`, the Kerberos half of an NFS client, which a `sec=krb5` mount needs. It mounts `rpc_pipefs` at `/var/lib/nfs/rpc_pipefs` first. Skipped until `/etc/krb5.keytab` exists |
 | `63_libvirtd` *(libvirt)* | libvirt's management daemon for `qemu:///system`. Its polkit rule lets members of the `libvirt` group manage guests. Its `default` NAT network is defined and not started: `virbr0` and its `dnsmasq` come up when virt-manager or `virsh net-start default` starts it |
 | `63_live-installer` | On the live medium only, puts the **Install KDOS** entry and icon in place, and the polkit rule that lets the live session start the installer without a password |
+| `64_live-screenreader` | On the live medium only, and only when the boot menu's **KDOS Live (screen reader)** entry was chosen (`kdos.screenreader` on the kernel command line), turns Orca on for the live account, so it speaks from the start of the session. See [Accessibility](accessibility.md#the-screen-reader) |
 | `64_lircd` *(lirc)* | The infrared remote daemon, skipped until a receiver is present (a `/dev/lirc*` node or an rc-core device). Its socket `/run/lirc/lircd` is what Kodi, VLC and other LIRC clients read |
 | `65_turnstiled` | turnstile: each user's runtime directory, `/run/user/<uid>`, and their own services, from their first login to their last. The login screen cannot start without it |
 | `65_brltty` *(brltty)* | The console screen reader, skipped until `/etc/brltty.conf` exists. Its speech goes straight to the sound card, so it cannot speak while a desktop session's PipeWire holds the card. See [Accessibility](accessibility.md) |
@@ -213,6 +216,8 @@ skip because of the machine:
 | `48_iio-sensor-proxy` | No sensor its udev rule recognises |
 | `56_energyd` | No readable CPU energy counter (`/sys/class/powercap/*/energy_uj`) |
 | `57_oomd` | `/proc/pressure/memory` is not writable (pressure stall information is off) |
+| `58_spice-vdagentd` | `kdos in-vm --name` is not `qemu`, or the guest has no SPICE agent channel (`/dev/virtio-ports/com.redhat.spice.0`) |
+| `58_vmtoolsd` | `kdos in-vm --name` is not `vmware` |
 | `59_packd` | The kernel cannot mount EROFS, the pack filesystem |
 | `64_lircd` | No infrared receiver: no `/dev/lirc*` node and no rc-core device under `/sys/class/rc` |
 
@@ -232,7 +237,7 @@ supervisor tells that exit from a crash is in
 
 Several scripts leave nothing for the supervisor to watch: `01_udev`, `02_modules`, `03_lvm`,
 `04_live-root`, `05_hostname`, `10_sysctl`, `12_zram`, `15_cgroups`, `20_dmesg`, `25_nftables`, `43_boltd`,
-`50_alsa`, `55_tlp`, `62_plasma-setup` and `63_live-installer`. Most apply a setting and exit;
+`50_alsa`, `55_tlp`, `62_plasma-setup`, `63_live-installer` and `64_live-screenreader`. Most apply a setting and exit;
 `25_nftables` and `12_zram` hand their result to the kernel, which keeps it. For these,
 `service status` reports what the script applied rather than a running process: `sysctl: applied`,
 the zram device and its nominal size, or whether a firewall ruleset is loaded. A script with
@@ -586,6 +591,15 @@ setting machine-wide DNS and reloading NetworkManager's configuration need `sudo
 passphrase; it is kept in the connection profile, or in your KWallet when the connection is yours
 alone.
 
+**Sign-in pages (captive portals).** A hotel, café or airport network that wants you to sign in
+first shows no sign-in page by itself: the check that would notice it is off, because it fetches a
+web address on every connection and every five minutes. Until you turn it on, open any `http://`
+page in the browser to reach the sign-in page. The Welcome tour's **Privacy and Network** page
+turns it on and off. On, NetworkManager fetches `http://networkcheck.kde.org/` (named in
+`/usr/lib/NetworkManager/conf.d/20-kdos-connectivity.conf`) and the network item in the tray
+offers the sign-in page when one is in the way; NetworkManager keeps the choice across restarts.
+A file of the same name in `/etc/NetworkManager/conf.d` can name another address.
+
 Any later question comes from Plasma's network agent, which runs with the session. NetworkManager
 never prompts by itself: when a saved secret is missing or refused, it asks the password agents
 registered with it, and fails the connection silently if none answers. So a changed wireless key,
@@ -606,7 +620,10 @@ change it runs `service restart nscd` when `service status nscd` reports it runn
 service the same way.
 
 **VPNs.** OpenVPN works through NetworkManager with certificate and password authentication;
-PKCS#11 hardware tokens are not supported by the OpenVPN build. WireGuard works two ways:
+PKCS#11 hardware tokens are not supported by the OpenVPN build. The corporate VPNs work through
+NetworkManager too: AnyConnect, GlobalProtect, Fortinet, Pulse, F5 and Array through
+`openconnect`, whose login, a form or a single sign-on page, opens in plasma-nm's window, and
+Cisco IPsec through `vpnc`. WireGuard works two ways:
 
 - `nmcli connection import type wireguard file wg0.conf` makes a NetworkManager profile, and its
   `DNS=` addresses go to the local `dnsmasq`. The names on the `DNS=` line become the tunnel's
@@ -832,14 +849,17 @@ table, which leaves the machine unfiltered until the next start.
 ### Firmware
 
 Upstream's `linux-firmware` tree is installed with its own script so that the alias links drivers
-ask for exist, and split by vendor into eight packages: `firmware-intel`, `firmware-amd`,
+ask for exist, and split into eleven packages: by vendor into `firmware-intel`, `firmware-amd`,
 `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`,
-`firmware-qualcomm` and `firmware-misc`. Between them they ship every blob an x86 kernel can
+`firmware-qualcomm` and `firmware-misc`, with a laptop's parts split out of the last three:
+`firmware-atheros` (the `ath10k`, `ath11k` and `ath12k` Wi-Fi and Qualcomm Bluetooth),
+`firmware-brcm` (Broadcom's and Cypress' Wi-Fi and Bluetooth) and `firmware-amplifier` (the
+Cirrus Logic and TI speaker amplifiers). Between them they ship every blob an x86 kernel can
 request; only firmware for hardware this kernel cannot drive is left out (see the
 [ports catalogue](../06-reference/ports-catalogue.md#boot)). The installation medium, and so a new
-installation, carries Intel's, AMD's, MediaTek's and Realtek's, which are the graphics, Wi-Fi and
-Bluetooth of most machines; the other four are prebuilt packages, and `linux-firmware` is the meta
-that installs all eight.
+installation, carries Intel's, AMD's, MediaTek's and Realtek's and the three laptop packages,
+which are the graphics, Wi-Fi, Bluetooth and speakers of most machines; the other four are
+prebuilt packages, and `linux-firmware` is the meta that installs all eleven.
 
 `kdos firmware sync` installs what this machine's hardware asks for and has not got:
 
@@ -855,11 +875,11 @@ kernel log's failed firmware loads, and maps each missing file to the port that 
 hardware, the session raises a notice naming the port, with an **Install** button that opens
 `sudo kdos firmware sync` in Konsole (`su -c 'kdos firmware sync'`, with root's password, for an
 account outside `wheel`). The installer runs it into the new disk when it has a
-network. A live session on hardware whose firmware is not on the medium (a Qualcomm or Broadcom
-Wi-Fi card, an NVIDIA GPU from second-generation Maxwell (the GeForce GTX 950) on, the Cirrus or
-TI amplifiers of some laptops' speakers) lacks that device, or for the GPU draws in software, until
+network. A live session on hardware whose firmware is not on the medium (an NVIDIA GPU from
+second-generation Maxwell (the GeForce GTX 950) on, an older Atheros USB Wi-Fi stick, a server
+network card) lacks that device, or for the GPU draws in software, until
 the command has run, and needs another way onto a network for it (see
-[Known gaps](../06-reference/known-gaps.md#the-installation-medium-carries-four-vendors-firmware)).
+[Known gaps](../06-reference/known-gaps.md#the-installation-medium-leaves-nvidias-and-the-less-common-firmware-out)).
 The command is in [kdos firmware](../04-programs/kdos-command.md#kdos-firmware).
 
 `sof-firmware` is separate and is needed for audio on Intel Tiger Lake and newer. It carries both
@@ -937,7 +957,9 @@ Some rules are deliberately narrow:
   holds, and a GPIO keeps no state across a reset.
 
 Upstream rules that grant access through a `plugdev` group are not installed: there is no `plugdev`
-group, and udev turns an unknown group into root. The display controller's DDC line is also tagged
+group, and udev turns an unknown group into root. eudev's own `50-udev-default.rules` gives the
+real-time clocks (`/dev/rtc*`, mode 0660) and the PTP clocks (`/dev/ptp*`, mode 0664) to `clock`,
+a group no account is in, so only root sets a clock. The display controller's DDC line is also tagged
 `uaccess`, which elogind turns into an access entry for the person at the machine, so the
 brightness of an external monitor works for any account in the foreground session; the other KDOS
 rules grant through their group alone, so a device is reachable from any login of a member,
@@ -1091,7 +1113,9 @@ authority to manage printers, the `kdos` account has it, and `sudo lpinfo` or `s
 as well. A printer that advertises IPP Everywhere, the
 driverless protocol, is set up with no driver at all; for one that needs a vendor driver, the
 drivers ported with the system (HPLIP, Gutenprint, `brlaser`, SpliX and the Foomatic database) are
-offered. `system-config-printer` does the same in another window. From a terminal:
+offered. Epson's ESC/P-R driver for older Epson inkjets is a port too,
+`sudo kdos update install epson-inkjet-printer-escpr`. `system-config-printer` does the same in
+another window. From a terminal:
 
 ```sh
 lpinfo -v                                        # the device URIs CUPS can reach
@@ -1321,12 +1345,12 @@ recipe to installed package.
 After an update, `kdos restarts` lists the running programs still using code the update replaced,
 and a notification after login offers to log out when the desktop itself was updated.
 
-**Applications** from the catalogue have no separate update command. An application is a stack of
-images this machine built, so rebuilding it is the update: `kdos app remove <id>` and then
-`kdos app install <id>` rebuild the application's own image. Under the shipped `snapshot = auto`
-the rebuild reads the same Debian snapshot as before, because the pulled `debian:trixie-slim` is
-kept; its packages move to a newer snapshot only when the catalogue names a later date or this
-machine pulls a newer `debian:trixie-slim`. See [Applications](applications.md#updating).
+**Applications** from the catalogue are updated with `kdos app update <id>`, or `kdos app update
+--all` for every one, or from Discover, which lists them with its updates. An application is a stack
+of images this machine built, and the update builds again the images the catalogue now describes
+differently and makes the box again over them, keeping its settings and files. The build reads the
+Debian snapshot the catalogue names, so its packages move to a newer snapshot when a KDOS update
+ships a catalogue naming a later date. See [Applications](applications.md#updating).
 
 ### Installing host software
 
@@ -1335,7 +1359,8 @@ Discover, or from a prompt with `kdos update install`, by one of two routes:
 
 ```sh
 sudo kdos update fetch                        # the release's signed package index, among the rest
-sudo kdos update install gimp                 # prebuilt from the release's binhost
+kdos search krita                             # which port, group or boxed application that is
+sudo kdos update install krita                # prebuilt from the release's binhost
 sudo kdos update install --source bat         # built here; what it lacks downloaded prebuilt
 sudo kdos update install --source --build-deps=source bat   # built here, what it lacks built too
 sudo kdos update install office               # a group: each member as the port it is
@@ -1357,8 +1382,8 @@ ships no such file: System Settings → System Versions writes it, or create it 
 
 Any other value makes `kdos update install` exit 2. System Settings → System Versions →
 **Installing software** writes both lines through `kdos-sysupdated`, behind an administrator's
-password. Discover does not read `install =`: it offers *KDOS system* and *KDOS, built on this
-computer* for every port the binhost holds, and asks for the password every time it builds.
+password. Discover offers *Prebuilt* and *Built from source* for every port the binhost holds,
+opens the one `install =` names, and asks for the password every time it builds.
 
 A prebuilt install checks every package against the signed index before it installs any, and
 refuses as a whole, naming `kdos update install --source <port>`, when the index does not cover
@@ -1477,17 +1502,20 @@ no separate `klogd`. `/etc/syslog.conf` routes them:
 
 | File | Holds |
 |---|---|
-| `/var/log/messages` | Everything except authentication, the kernel's messages included; readable by root only |
-| `/var/log/auth.log` | Logins, `sudo`, polkit and other authentication; readable by root only |
-| `/var/log/kern.log` | Kernel messages; readable by root only |
+| `/var/log/messages` | Everything except authentication, the kernel's messages included; readable by root and `wheel` |
+| `/var/log/auth.log` | Logins, `sudo`, polkit and other authentication; readable by root and `wheel` |
+| `/var/log/kern.log` | Kernel messages; readable by root and `wheel` |
 | `/var/log/cron` | The `cron` facility: cronie's record of each user's crontab jobs, and their output |
 
 `syslogd` rotates each file itself at 1 MB and keeps six old copies — `messages.0`, then
 `messages.1.gz` to `messages.5.gz`, compressed — so no `logrotate` job exists.
-`/var/log/auth.log`, `/var/log/kern.log` and `/var/log/messages` are mode `0600`: `22_syslog`
-creates each and sets that mode before `syslogd` starts, and rotation keeps it, so the `.0` copies
-and the compressed ones are root-only too. Read them with `sudo`. `syslogd` would otherwise make
-them `0644`, and every account could read the kernel's lines that `dmesg` refuses it.
+`/var/log/auth.log`, `/var/log/kern.log` and `/var/log/messages` are `root:wheel`, mode `0640`:
+`22_syslog` creates each and sets that owner and mode before `syslogd` starts, and
+`/usr/libexec/sysklogd/rotated`, which `syslogd` runs after each rotation, sets them on the new
+file, so the `.0` copies and the compressed ones are the same. An administrator reads them, in
+KSystemLog or with `less`, and any other account cannot; `sudo` reads them for anyone who may use
+it. `syslogd` would otherwise make them `0644`, and every account could read the kernel's lines
+that `dmesg` refuses it.
 The limit matters on the live medium, where `/var/log` is in RAM and an unbounded log would take
 memory rather than disk. Emergency messages are also written to every logged-in terminal.
 `syslogd` runs with `-8`, so a message in UTF-8 is written as it was sent and the files stay text
@@ -1854,10 +1882,12 @@ the base and show as boxes, in documents and in web pages alike (the Chinese par
 `example.com` among them), until that language's group (below) or the faces alone
 (`sudo kdos update install noto-cjk`) are installed
 ([known gaps](../06-reference/known-gaps.md#chinese-japanese-and-korean-text-needs-a-font-that-is-not-on-the-base)); the keyboard
-layout is yours to choose on System Settings → Keyboard, and the input methods below type Chinese,
-Japanese and Korean once their group is installed. System Settings → Region & Language sets the formats, dates, numbers, currency and
+layout is yours to choose on System Settings → Keyboard, and the input methods below type Hindi,
+Tamil and the other Indic scripts from the base, and Chinese, Japanese and Korean once their group
+is installed. System Settings → Region & Language sets the formats, dates, numbers, currency and
 paper size, for each account, by any region Qt's locale data knows, and every KDE program follows
-them from the next login. A program that formats through the C library instead (`date`, `ls -l`)
+them from the next login. The installer starts every account on English as written in the time
+zone's country, in `/etc/xdg/plasma-localerc` (see [3. Time](installation.md#3-time)). A program that formats through the C library instead (`date`, `ls -l`)
 names days and months in a region's language only for the seventeen regions `locale -a` lists,
 and writes numbers and currency the C way for every region. What is missing is
 listed in [Known gaps](../06-reference/known-gaps.md#every-program-speaks-english).
@@ -1865,14 +1895,20 @@ listed in [Known gaps](../06-reference/known-gaps.md#every-program-speaks-englis
 ## Input methods
 
 `fcitx5` is the input method framework, for typing languages that need more than a keyboard
-layout. The base carries the framework and its settings page; each language's engine and its CJK
-fonts are a group:
+layout. The base carries the framework, its settings page and the m17n engine, whose methods type
+Hindi (Inscript and the phonetic `itrans`), Tamil 99, Bengali, Telugu, Kannada, Malayalam,
+Gujarati, Punjabi, Odia, Sinhala, Thai and many more; a new account's profile names Hindi
+Inscript and Tamil 99. Each other language's engine, and the CJK fonts, are a group:
 
 ```sh
 sudo kdos update install lang-zh   # Chinese: pinyin, shuangpin and the table methods, and Noto CJK
 sudo kdos update install lang-ja   # Japanese: Anthy, and Noto CJK
 sudo kdos update install lang-ko   # Korean: Hangul, and Noto CJK
+sudo kdos update install lang-in   # Indic tables (Tamil Remington, Malayalam phonetic…) and Sinhala Sayura
 ```
+
+Vietnamese (`fcitx5-unikey`) and more Chinese tables (`fcitx5-table-extra`) are installed by
+name, `sudo kdos update install fcitx5-unikey`.
 
 Each group also makes its language's variant of Noto Sans CJK the first CJK face for
 `sans-serif`, `serif` and `monospace` (`noto-cjk-prefer-zh`, Simplified Chinese; `noto-cjk-prefer-ja`;
@@ -1884,7 +1920,7 @@ Korean and Korean before Chinese; `fc-match -s sans-serif | grep -m1 CJK` names 
 Once a group is installed, log out and back in so fcitx5 restarts, then add the engine on System
 Settings → Input Method → **Add Input Method…**. The list opens with **Only Show Current
 Language** ticked, and the session's language is always English, so it shows only English
-keyboard layouts and hides Pinyin, Anthy and Hangul: untick it, or type the engine's name in the
+keyboard layouts and hides Pinyin, Anthy, Hangul and the m17n methods: untick it, or type the engine's name in the
 list's **Search…** field, then choose the engine, **Add** and **Apply**. fcitx5 keeps in its list
 only the engines that are installed, so an engine installed later is always added there by hand.
 KWin starts it as the session's input method and restarts it if it dies, as `[Wayland] InputMethod` in

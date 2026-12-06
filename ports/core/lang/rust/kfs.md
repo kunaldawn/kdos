@@ -34,9 +34,12 @@ recipe. They are the [stage0]{.idx} compiler that x.py starts from to compile th
   is downloaded.
 - `python = "/usr/bin/python3"` — the Python that runs x.py's scripts.
 - `tools` — `cargo`, `clippy`, `rustdoc` and `rustfmt`, plus two for the `rust-analyzer` port:
-  `"src"` installs the standard library's source under `lib/rustlib/src`, without which
-  rust-analyzer resolves nothing in `std` or `core`, and `"rust-analyzer-proc-macro-srv"` installs
+  `"rust-src"` installs the standard library's source under `lib/rustlib/src`, without which
+  rust-analyzer resolves nothing in `std` or `core` and the kernel's `CONFIG_RUST` is not
+  available, and `"rust-analyzer-proc-macro-srv"` installs
   `libexec/rust-analyzer-proc-macro-srv`, without which it expands no derive or attribute macro.
+  The entry is the install step's name, `rust-src`; spelled `"src"` it matches no step, the
+  build still succeeds, and the package has no `lib/rustlib/src`.
 - `description = "kdos"` — a string appended to the version, so `rustc -V` reads
   `rustc <version> (<commit> <date>) (kdos)`. Without it, x.py marks a build from a source
   tarball as "built from a source tarball".

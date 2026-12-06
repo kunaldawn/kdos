@@ -209,6 +209,23 @@ int kn_parse_firmware(const char *json, KnFirmware *out)
 	return 1;
 }
 
+int kn_parse_season(const char *json, KnSeason *out)
+{
+	const char *on;
+
+	memset(out, 0, sizeof(*out));
+	on = json_get(json, "on");
+	if (!on)
+		return 0;
+	on = json_ws(on);
+	if (!strncmp(on, "true", 4))
+		out->on = 1;
+	else if (strncmp(on, "false", 5))
+		return 0;
+	out->ok = 1;
+	return 1;
+}
+
 /* ── asking ────────────────────────────────────────────────────────────── */
 
 /* The command's standard output, whatever its exit status: `kdos restarts`
@@ -272,6 +289,17 @@ void kn_read_firmware(KnFirmware *out)
 	char *j = capture(argv);
 
 	if (!j || !kn_parse_firmware(j, out))
+		memset(out, 0, sizeof(*out));
+	free(j);
+}
+
+void kn_read_season(KnSeason *out)
+{
+	static const char *const argv[] = { "kdos", "season", "status",
+					    "--json", NULL };
+	char *j = capture(argv);
+
+	if (!j || !kn_parse_season(j, out))
 		memset(out, 0, sizeof(*out));
 	free(j);
 }

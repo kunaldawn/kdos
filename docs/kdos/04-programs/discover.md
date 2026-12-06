@@ -28,28 +28,76 @@ rather than a software centre of its own is in
 
 ## What Discover shows
 
-Every item in Discover (a *resource*, in Discover's terms) carries an origin, which names the
-source it comes from. The origin is also what the source picker and the Install button name:
+Every item in Discover (a *resource*, in Discover's terms) carries an origin, the lane it comes
+from, which the backend keys its lists and its filters by:
 
-| Origin | Shown as | What it lists | Backend |
-|---|---|---|---|
-| `kdos-packs` | KDOS packs | The packs in the [pack store](../06-reference/glossary.md#pack-store), and each catalogue application whose pack is there | KDOS |
-| `medium` | KDOS medium | Packs and `.ktar` sets on the boot medium, `/mnt/iso/packs`, and each catalogue application whose pack is only there | KDOS |
-| `kdos-store` | Debian, built in a box | Catalogue applications with no pack anywhere, every set in the catalogue, and Debian desktop applications no catalogue row names; each is built into a box on request | KDOS |
-| `kdos-boxes` | Boxes | Boxes that none of the above accounts for | KDOS |
-| `kdos-ports` | KDOS system | Host software: the ports installed, and those the release's signed [binary host](../06-reference/glossary.md#binhost) holds | KDOS |
-| `kdos-ports-source` | KDOS, built on this computer | Each port the binary host holds and the machine has not installed, built on this computer instead | KDOS |
-| `local` | File | A `.ktar` or `.kpack` opened from a file manager | KDOS |
-| the system | | The next KDOS release, for the two root slots | sysupdate1 |
-| firmware | | Firmware updates for this machine's devices | fwupd |
+| Origin | What it lists | Backend |
+|---|---|---|
+| `kdos-packs` | The packs in the [pack store](../06-reference/glossary.md#pack-store), and each catalogue application whose pack is there | KDOS |
+| `medium` | Packs and `.ktar` sets on the boot medium, `/mnt/iso/packs`, and each catalogue application whose pack is only there | KDOS |
+| `kdos-store` | Catalogue applications with no pack anywhere, every set in the catalogue, and Debian desktop applications no catalogue row names; each is built into a box on request | KDOS |
+| `kdos-boxes` | Boxes that none of the above accounts for | KDOS |
+| `kdos-ports` | Host software: the ports installed, and those the release's signed [binary host](../06-reference/glossary.md#binhost) holds | KDOS |
+| `kdos-ports-source` | Each port the binary host holds, built on this computer instead | KDOS |
+| `local` | A `.ktar` or `.kpack` opened from a file manager | KDOS |
+| the system | The next KDOS release, for the two root slots | sysupdate1 |
+| firmware | Firmware updates for this machine's devices | fwupd |
 
-So a button reads "Install from KDOS packs", "Install from KDOS medium" or "Install from Debian,
-built in a box". One kind of `kdos-store` application is named differently: a `deb` row, which the
-catalogue builds from its publisher's own `.deb` rather than from Debian (VSCodium is the one
-shipped). It keeps the `kdos-store` origin for the filter and the sidebar, but its button names the
-row's publisher, the `about` row's author or else the application's name: "Install from VSCodium's
-own package, built in a box". No Debian component describes such an application, so its page takes
-its licence, author, homepage and description from the catalogue's `about` row for it.
+What Discover shows for a KDOS resource's origin is not the lane but how the application installs,
+below. A `deb`, `repo` or `bin` row, which the catalogue builds from its publisher's own package
+or download rather than from Debian (VSCodium, Signal, Google Chrome, Steam and Telegram among the
+31 shipped), keeps the `kdos-store` origin and is a Box app like any other row, or a Box app ·
+Proprietary one when its licence says so. No Debian component describes such an application, so its
+page takes its licence, author, homepage and description from the catalogue's `about` row for it,
+and its notice says where the package comes from: the publisher's `.deb` release, its apt
+repository checked against the publisher's signing key, or its own download, unpacked into the
+box.
+
+### How each application installs
+
+Every application carries one label saying how it installs. It is the resource's `displayOrigin`,
+so it appears wherever Discover names a source: in each list row under the name, beside the Install
+button on the application's page, and in the source picker of an application offered more than one
+way. The rows and the page show it through the `discover` port's `origin-beside-install.patch`,
+which also makes the button read "Install" rather than "Install from <label>".
+
+| Label | What it is | The line on the page |
+|---|---|---|
+| **Prebuilt** | A port from the release's binary host (`kdos-ports`) | Downloads a ready-made KDOS package, signed by the release |
+| **Built from source** | The same port built on this computer (`kdos-ports-source`) | Compiles on this computer; it takes longer and needs the build tools |
+| **Box app** | A catalogue row or a set with no pack here, a Debian application, a box (`kdos-store`, `kdos-boxes`) | Runs in its own container with a Debian userland; built on this computer the first time |
+| **Box app · Proprietary** | A catalogue row whose `about` licence is `LicenseRef-proprietary`, or a set with one | The same, and downloaded from its vendor under the vendor's licence |
+| **Pack** | A catalogue row or pack whose pack is in the store or on the medium, or a `.ktar` or `.kpack` file (`kdos-packs`, `medium`, `local`) | Composed from a KDOS pack into a box of its own; nothing is built |
+
+The line on the page opens the application's notice before it is installed; what follows is that
+application's own case (the network it needs, a live session's memory, the size estimate). A
+catalogue row's proprietary mark is `kdos-appbox catalogue`'s answer, its last field, so `kdos app`
+and Discover cannot disagree about it.
+
+**An application offered more than one way** is one page with a source picker. A port the binary
+host holds is two resources with one AppStream id, Prebuilt and Built from source, and the picker
+lists the one `install =` in `/etc/kdos/update.conf` prefers first, which is Prebuilt unless the
+setting says to build ([Prebuilt or built here](#prebuilt-or-built-here)). The catalogue never
+carries a box of a program a port provides (`imageset.py --check` refuses an app row named after a
+port), and the Debian lane leaves out every application the host has, so a native application never
+shares its page with a boxed copy.
+
+**The confirmation repeats it.** The question a port's install asks before the password names the
+program, its label and what the dry run will do: "**Kate** (Prebuilt): Installs 3 packages;
+downloads 41 MB." A plan that both downloads and builds reads "Installs 12 prebuilt and builds 2
+from source", the words `kdos update install --dry-run` prints on its `method` line. A Box app ·
+Proprietary row, or a set with one, asks before anything is downloaded, with its label, its line
+and the licence its `about` row names; KDOS hosts none of its bytes. Its notice, above Install,
+opens with the label's line and goes on: "It is downloaded from <publisher> onto this computer
+under <publisher>'s licence, which installing accepts; KDOS does not host or redistribute it." The
+publisher is the `about` row's author, or else the application's name, and the licence list on the
+page shows the licence as proprietary with a link to the terms.
+
+**By how it installs** is a category with a page per label: Prebuilt, Built from source, Box apps
+(Box app and Box app · Proprietary), Proprietary box apps and Packs. A page lists applications only,
+never the runtimes, libraries and add-ons the same lanes carry, and lists a port under the twin that
+names its method, whichever one `install =` prefers elsewhere. A Debian application no catalogue
+row names is on Box apps only once its box exists; the rest of that lane is found by search.
 
 ### Settings KDOS gives Discover
 
@@ -149,23 +197,36 @@ No source on KDOS has ratings or reviews. The `discover` port's `ratings-need-re
 an application's rating row and its Reviews section, with Write a Review, only for a resource whose
 backend has a reviews backend. The same patch leaves the Home page's Highest-Rated Games and
 Highest-Rated Developer Tools rows empty when the current application backend has none. On KDOS the
-Home page is therefore Editor's Choice alone: the seven catalogue applications in `featured.json`
-(KStars, Xournal++, GNU PSPP, Okteta, HexChat, Meld and GNOME Chess).
+Home page is therefore Editor's Choice alone: the eight entries of `featured.json`. Five native
+ports lead it, each a `kdos-backend://port/<name>` link to the binary host's prebuilt package
+(Krita, GIMP, Inkscape, Kdenlive and Endless Sky), and three boxed catalogue applications follow
+(VSCodium, Xournal++ and KStars). A port's card appears once the binary host's catalogue has been
+read, which needs the network once; offline, the Home page shows the boxed three. No GTK 4
+application is featured, because GTK 4 exits at start on a software renderer, and neither is a
+boxed application that duplicates one the base system carries.
 
 What a catalogue application's page shows:
 
-- **Icon.** One not yet installed is drawn with the stock icon its Debian component names when the
-  host's icon theme has it, else with its category's icon (Graphics' is `kcolorchooser`).
+- **Icon.** One not yet installed is drawn with the 64×64 icon Debian's catalogue carries for its
+  component, from `/usr/share/swcatalog/icons/debian-trixie-main/64x64`, which the
+  `debian-dep11` port installs; else with the stock icon the component names when the host's icon
+  theme has it, else with its category's icon (Graphics' is `kcolorchooser`).
 - **Author, licence and description** come from its package's Debian component. The author is the
   component's developer, else its project group, so KStars and Okteta read "KDE". A package with
   several components, as paraview has, takes the one with a licence, then a developer or project
   group, then a description, and of equals the first.
 
-The featured entries are applications whose Debian data gives them an icon of their own or their
-category's, an author, a licence and a description; and the colour wheel, KColorChooser's own icon,
-is not one a featured card borrows. Two backend tests hold this: `featuredIcons` fails when an entry
-is not a catalogue application or would draw `kcolorchooser` or `applications-other`, and
-`featuredComplete` fails when its page would lack an author, a licence or a description.
+The featured entries are applications whose data gives them an icon of their own or their
+category's, an author, a licence and a description: a port's from its metainfo, carried in the
+binary host's catalogue with its icon embedded, and a boxed application's from its Debian
+component or `about` row. The colour wheel, KColorChooser's own icon, is not one a featured card
+borrows. Two backend tests hold this, over the shipped `featured.json` and catalogue and a binary
+host catalogue that mirrors the release's entries for the featured ports: `featuredIcons` fails
+when an entry is neither a port nor a catalogue application, when a port follows a boxed entry,
+when a boxed entry is a GTK 4 row, or when an entry would draw `kcolorchooser` or
+`applications-other`, and `featuredComplete` fails when its page would lack an author, a licence or
+a description, or its summary repeats its name. Blender's metainfo names no developer and VLC's
+summary repeats its name, which is why neither is featured.
 
 The build of the `discover` port fails unless `/usr/lib/qt6/plugins/discover/` holds exactly the
 fwupd and sysupdate1 backends, so a stock backend that appears or goes missing stops the build
@@ -201,11 +262,12 @@ each refresh, and **Refresh** on Discover's Updates page is the same refresh.
 | Question | Asked of |
 |---|---|
 | What the catalogue offers, and what is installed | `kdos-appbox catalogue` |
+| Which boxes the store built are out of date | `kdos-appbox catalogue --updates` |
 | What each box is made of | `kdos-box list --json`, a JSON array |
 | What the pack store and the medium hold | the [kdos-packd](daemons.md#kdos-packd) socket |
 | Which ports are installed | `kpkg list --json`, each described by its `kdos-ports.xml` component |
 | Which ports the binary host offers | `/var/lib/kdos/binhost/swcatalog/xml/kdos-binhost.xml`, read again at every refresh |
-| What the installer was asked for and could not install | `/var/lib/kdos/apps-pending` |
+| The boxed applications chosen in the installer, which it records and never builds | `/var/lib/kdos/apps-pending` |
 | What a box is allowed | `kdos-box profile <box>`, asked only when its page opens |
 | A Debian application's description and categories | the DEP-11 catalogue, through libappstream |
 
@@ -238,28 +300,36 @@ stays `kdos-backend://<lane>/<id>`, the form the featured list uses.
 
 **Categories.** Beside the stock categories the backend adds:
 
-- **Sets** and **Add-ons**;
+- **Groups**, **By how it installs** ([above](#how-each-application-installs)) and **Add-ons**;
 - **Boxes**, while at least one box exists;
 - **Selected during install**, there only while `/var/lib/kdos/apps-pending` names something: the
-  applications and groups the installer was asked for and could neither import nor build. Each can
+  applications and groups chosen in the installer, which records them and builds none. Each can
   be installed from there. `kdos app install --pending` builds them all from a terminal and removes
   the file after a run with no failure, and the category goes with it. `kdos-notice` points at this
   category ([The Plasma shell](plasma-shell.md#kdos-notice)).
 
-**Sets.** Each page under Sets is one group of the box catalogue, named after it, such as *Office
-set*, and installs that group's boxed applications. It runs `kdos-appbox install <group>`, which
-builds every member from Debian packages, or a `deb` row from its publisher's own release, whatever
-packs the members have. So a set's origin is `kdos-store` and its button reads "Install from Debian,
-built in a box". Its notice says it builds the members one after another and needs a network
-connection, and names the publishers' own `.deb` releases when a member is a `deb` row. Its author
-is KDOS, and its licences are those its members' pages show, joined as `(<one>) AND (<other>)`; a
-member with no licence of its own adds none, and a set none of whose members has one shows no
-licence.
+**Groups.** The catalogue's groups and the native groups of `/ports/groups` are one list
+([Groups](../02-user-guide/applications.md#groups)), and each group is one page under Groups, named
+by its title, such as *Graphics, photos and 3D*. A group both files name is one page: its ports,
+Prebuilt or Built from source, beside its boxed applications, each with its label. The backend reads
+`/ports/groups` once, as it reads the catalogue, and replaces a member that is a meta port, a recipe
+with no `source =` such as `kde-gear-games`, by the ports it depends on, read from the recipes beside
+the file as the installer reads them; a port is on the page of every group that installs it.
+`$KDOS_GROUPS` names another file, for a test.
 
-The backend has no resource for a native group of ports, the `/ports/groups` lists that
-`kdos update groups` shows. A native group is installed with `sudo kdos update install <group>` or
-in the installer; Discover offers each of its ports only on its own page
-([Native groups](../02-user-guide/applications.md#native-groups)).
+A group with boxed members also has a set: a resource named after the group, such as *Office set*,
+on the same page, which installs that group's boxed applications. It runs
+`kdos-appbox install <group>`, which builds every member from Debian packages, or a `deb` row from
+its publisher's own release, whatever packs the members have. So a set's origin is `kdos-store` and
+its label is Box app, or Box app · Proprietary when a member is. Its notice says it builds the
+members one after another and needs a network connection, and names the publishers' own `.deb`
+releases when a member is a `deb` row. Its author is KDOS, and its licences are those its members'
+pages show, joined as `(<one>) AND (<other>)`; a member with no licence of its own adds none, and a
+set none of whose members has one shows no licence.
+
+The backend has no resource that installs a native group's ports in one step. A native group is
+installed with `sudo kdos update install <group>` or in the installer; Discover installs each of its
+ports from its own page ([Native groups](../02-user-guide/applications.md#native-groups)).
 
 **`appstream://` links.** KRunner's software results and other programs hand Discover
 `appstream://` links. One opens the KDOS resource with that component id. For an application only
@@ -281,6 +351,18 @@ downloads is refused before it starts whenever Qt's network information reports 
 online, the same test as Discover's own "Discover is Offline" sheet (a network with no route out,
 or NetworkManager with networking switched off, counts as offline). The reason given is "it needs a
 network connection, and this computer is offline".
+
+**Updates.** An installed catalogue application whose box the store built is listed with the
+updates when `kdos-appbox catalogue --updates` names it: its image was built from a catalogue row,
+a runtime under it or a Debian snapshot other than the ones the catalogue describes now. Its installed and
+available versions are the first twelve characters of the image's digest and of the one the
+catalogue gives it now (`-` for an image built with none), and its notice says that updating builds
+it again on this computer, which needs a network, closes a running copy and keeps the box's
+settings and files. Updating it runs `kdos-appbox update <id>`, metered like an install by its
+chain's rows and the closing `==> <id> updated` line. An application whose download follows its
+publisher's newest release is not listed for a newer release, which no digest can show; `kdos app
+update <id>` fetches it again. A Debian-lane box is not listed; `kdos app update deb:<package>`
+updates it. See [kdos-appbox](kdos-appbox.md#update).
 
 **Data rows.** A data row is offered only while its pack is in the store or on the medium:
 kdos-packd grafts a data pack where its program looks (`graft` and `boxgraft` rows), and a data
@@ -383,7 +465,12 @@ the application is installed.
      [Firewall](kdos-settings.md#firewall) page);
    - Synaptic and GNOME Software, which manage a Debian system's packages; and Install Debian
      (Calamares), Configure-Debian, GkDebconf, G Alternatives, Debian Reference and reportbug's
-     window, which install, reconfigure and document Debian and report bugs against it.
+     window, which install, reconfigure and document Debian and report bugs against it;
+   - programs that talk to a daemon on the system bus, which no box can reach: the NetworkManager
+     connection editor, GNOME Firmware (fwupd), GNOME Power Statistics (UPower), CoreCtrl (a root
+     helper through polkit), and GNOME's and MATE's settings panels;
+   - programs that need the host's disks: GParted, Disks, Timeshift and the USB image writer
+     mintstick.
 
 A box already made for an excluded application stays listed, so it can be removed.
 
@@ -400,9 +487,11 @@ is whatever language the application's desktop entry or metainfo gave its untagg
 Video Converter's summary reads in Spanish in an English session
 ([known gaps](../06-reference/known-gaps.md#a-debian-applications-summary-can-be-in-another-language)).
 
-**Icons.** Debian's icons and screenshots are not installed. A Debian application shows its stock
-icon when the host's icon theme has it, otherwise the icon of its category, and no screenshot.
-KRunner's and Kickoff's "Get …" results show the same stock or category icon. Those results come
+**Icons.** Debian's 64×64 icons are installed beside its catalogue, under
+`/usr/share/swcatalog/icons/debian-trixie-main/64x64`, and its screenshots are not. A Debian
+application shows the icon its component names there, else its stock icon when the host's icon
+theme has it, otherwise the icon of its category, and no screenshot. KRunner's and Kickoff's "Get
+…" results read the same AppStream pool and show the same icon. Those results come
 from Plasma's own Software Center runner, which follows Discover's search rule above: it offers an
 application only when every word of the query occurs in its name, id, package or keywords. It
 offers none when an installed application or command is named exactly what was typed (KCalc for
@@ -438,10 +527,10 @@ taken where the release's signed [release index](../03-architecture/packaging.md
 says, and kept only with the hash it gives), any port that catalogue lists can be installed, by
 either of two origins:
 
-| Origin | Shown as | Install runs, through `pkexec` | polkit action |
+| Origin | Labelled | Install runs, through `pkexec` | polkit action |
 |---|---|---|---|
-| `kdos-ports` | KDOS system | `kdos-ports-helper install <port>`, which runs `kdos update install --prebuilt <port>` | `io.kdos.ports.install`: an administrator's password, kept for a while |
-| `kdos-ports-source` | KDOS, built on this computer | `kdos-ports-builder install <port>`, which runs `kdos update install --source <port>` | `io.kdos.ports.build`: an administrator's password, asked every time |
+| `kdos-ports` | Prebuilt | `kdos-ports-helper install <port>`, which runs `kdos update install --prebuilt <port>` | `io.kdos.ports.install`: an administrator's password, kept for a while |
+| `kdos-ports-source` | Built from source | `kdos-ports-builder install <port>`, which runs `kdos update install --source <port>` | `io.kdos.ports.build`: an administrator's password, asked every time |
 
 **Where the install goes.** The page of a port not installed says so. On an installed system it
 goes into this version of the system, and the next system update keeps it (or, built here, builds
@@ -591,9 +680,9 @@ Each port the binary host holds is two resources with one AppStream id, installe
 `kdos-backend://port/<id>` and `kdos-backend://port-source/<id>`. Discover lists one application and
 offers both origins in its source picker. The built-here twin of an installed port carries the
 port's state, installed version, notice and Remove, and a list leaves it out, so an installed port
-is one row, "KDOS system". Both twins stay because Discover's application page keeps the most
+is one row, labelled Prebuilt. Both twins stay because Discover's application page keeps the most
 sources it has seen while it is open: a twin that left with the install would leave the page,
-after a removal, with one source, no source picker and an "Install from KDOS system" button.
+after a removal, with one source and no source picker.
 
 **The origin Discover opens follows `install =`** in `/etc/kdos/update.conf`, the route that System
 Settings › System Versions sets and `kdos update install` takes at a terminal. Under
@@ -602,8 +691,8 @@ resource per AppStream id in a list, and which of two equal ones survives is not
 decide, so a search or a category lists only the preferred one, or the binary host's once the port
 is installed. The application's link answers both, preferred first; Discover opens the first
 resource a link answers and fills the source picker from the same link. A list browsed by origin
-lists every resource of that origin. The file is read at every search, so a change on the settings
-page shows in the next list.
+lists every resource of that origin, and a page of By how it installs every resource of its
+method. The file is read at every search, so a change on the settings page shows in the next list.
 
 The two routes:
 
@@ -635,8 +724,9 @@ written by the build, over the finished tree.
 **Discover says what an install will do before it asks for the password.** Install first runs
 `kdos update install --dry-run --prebuilt <port>` (or `--source`) as the user, which needs no root.
 Its `total` line becomes the text of Discover's confirmation dialog, titled "Install?". Every
-confirmation text opens with the program's name in bold, "**<Name>**: ", since the dialog is narrow
-and elides a long title where its text wraps.
+confirmation text opens with the program's name in bold and its label, "**<Name>** (Prebuilt): "
+or "**<Name>** (Built from source): ", since the dialog is narrow and elides a long title where its
+text wraps.
 
 The `total` line counts every prebuilt package and, in bytes, only the files not already in the
 binhost cache `/var/lib/kdos/binhost` (and of a cut download only the rest). The cache keeps every
@@ -645,7 +735,7 @@ package it downloaded until a removal clears those not installed. After the name
 | Route | Text |
 |---|---|
 | Prebuilt | "Installs N packages; downloads (size)." or, with nothing to download, "Installs N packages, already downloaded." |
-| Built here | "Builds N packages here and installs M prebuilt, downloading (size); building can take hours." (or "and installs M prebuilt, already downloaded"), with the packages built here named |
+| Built here | "Installs M prebuilt and builds N from source, downloading (size); building can take hours." (or "…, already downloaded; …"), or with nothing prebuilt "Builds N packages from source…", with the packages built here named |
 
 The number and unit of the size never split across lines. The total also counts the
 `<pkg> dev <file> <bytes>` lines, each restoring the development files of a package already
@@ -697,7 +787,7 @@ component, whichever loaded last.
 
 libdiscover is private: Discover installs no header and promises no binary interface, and both
 plugin interfaces carry Discover's full version in their identifier
-(`org.kde.discover.6.8.3.AbstractResourcesBackendFactory`). Discover skips a plugin whose identifier
+(`org.kde.discover.6.8.4.AbstractResourcesBackendFactory`). Discover skips a plugin whose identifier
 differs with nothing but a debug line, so a stale build vanishes from Discover without an error.
 
 The `discover` port therefore copies libdiscover's headers to `/usr/include/discover`, and
@@ -744,7 +834,7 @@ it.
 
 `kdos-sysupdated` is a root daemon, written in C on basu (the sd-bus library KDOS uses), at
 `/usr/sbin/kdos-sysupdated`. It serves the part of systemd's `sysupdate1` interface that
-Discover 6.8.3 calls:
+Discover 6.8.4 calls:
 
 | Object | Members |
 |---|---|
@@ -798,6 +888,18 @@ stays listed on the Updates page, ready to try again (`update-failed-stays-liste
 **Nothing is offered during a trial.** While the running boot is itself a trial of the other slot,
 the slot an update would fill is the confirmed way back, so `CheckNew` answers empty and `Acquire`
 is refused until the trial is confirmed or rolled back.
+
+**A Discover opened during an update takes it up.** Closing Discover does not stop an update:
+`kdos-sysupdated` runs it to the end. Discover's SystemdSysupdate backend follows only a job its
+own Update button started, so the KDOS backend asks the daemon's `ListJobs` when it starts and
+shows the job it answers as a transaction named "System update", with the job's `Progress` as its
+bar. Cancel on an acquire is `Job.Cancel`, which asks for the update permission, since this Discover
+is not the client that started it. An acquire that ends well is installed (`Install`, the short
+arm), as the Update button would have done next, and the restart is then offered; an acquire that
+failed or was cancelled ends the transaction so, and an install found running is followed to its
+end. A job that ends between the `ListJobs` reply and the subscription leaves no object to follow
+and no `JobRemoved` to come, so its transaction simply ends, and the next refresh shows the slots
+as they are.
 
 Checking for an update needs no password in the active session; acquiring and installing one asks
 for an administrator's password, kept for a few minutes. Every polkit action, the daemon's options
@@ -890,7 +992,7 @@ Where the warning says the step looked:
 
 - A tree or image problem names the document's `channel`.
 - A `binhost-` problem names the document's `binhost_base` (the binary host `update.conf`,
-  `$KDOS_UPDATE_BINHOST` or the tree's release names), else its `binhost` (where the index in place
+  `$KDOS_UPDATE_BINHOST`, the boot medium or the tree's release names), else its `binhost` (where the index in place
   came from), else "the binary host"; never the channel, which is another place.
 
 The tool's words follow the sentence in brackets only when they add something: never for a
@@ -929,6 +1031,14 @@ either. Two problems are not said:
   problem, so it is the document's problem only when nothing else is wrong, and a binary-host
   problem on a tree ahead of the release is still said. The backend knows the refusal by those
   words, as `kdos update`'s own binary-host fallback does.
+
+**Packages the release dropped.** When no problem is recorded and the document's `dropped` names
+packages, installed on purpose, that the ports tree has no port for, the same place holds a notice
+instead of a warning: "gone-app, which you installed, is not part of this release of KDOS: it gets no
+updates, and a system update leaves it out." With more than one it counts them and lists them in
+brackets. A person reads it after Refresh brings the new tree, before pressing Update, and on the
+new release for as long as the world set names them; a problem goes before it, since Discover
+holds one message per backend. Only names a package may have are shown.
 
 ### Restart, trial and confirmation
 
@@ -1065,7 +1175,7 @@ it reads and writes under a fixture root, and Discover started with `DISCOVER_TE
 looks for `sysupdate1` on the session bus, so the whole flow can be driven without root.
 
 `testing/selftest.sh` runs the daemon that way over fixture slots and compares its introspection
-byte for byte with the `org.freedesktop.sysupdate1.xml` vendored from Discover 6.8.3 and with the
+byte for byte with the `org.freedesktop.sysupdate1.xml` vendored from Discover 6.8.4 and with the
 `io.kdos.Slots1` contract. The sysupdate1 interface is not stable upstream, so every Discover
 release replaces the vendored copy. The backend's and the notifier's tests read fixtures of every
 tool's real output and run under `testing/plasmatest.sh` in the development container.

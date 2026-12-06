@@ -45,8 +45,8 @@ sockets, a serial port or MQTT. It imports a long list of file formats and embed
   library renders LaTeX labels, and Discount renders Markdown notes.
 
 ## Patches
-- `musl-execinfo.patch` — in `src/backend/lib/trace.h`, include `<execinfo.h>` and define `print_callstack()` only under glibc. musl has no `<execinfo.h>`, and the function is a debugging aid that nothing in the build calls.
-- `elapsed-timer-include.patch` — add `#include <QElapsedTimer>` to `XYFourierFilterCurve.cpp`, which uses the class; none of the Qt headers it includes brings it in.
+- `musl-execinfo.patch` — in `src/backend/lib/trace.h`, include `<execinfo.h>` and define `print_callstack()` only under glibc. musl has no `<execinfo.h>`, and the function is a debugging aid that nothing in the build calls. To offer upstream: education/labplot.
+- `elapsed-timer-include.patch` — add `#include <QElapsedTimer>` to `XYFourierFilterCurve.cpp`, which uses the class; none of the Qt headers it includes brings it in. To offer upstream: education/labplot.
 
 ## Notes
 Cantor and NetCDF are checked after the configure, by looking for `-DHAVE_CANTOR_LIBS` and

@@ -9,6 +9,8 @@ its surface belongs to Xwayland. Needs the KDecoration3 change that adds
 DecoratedWindowPrivateV5, and the sandbox-policy patch that keeps the engine
 and instance id on the client connection.
 
+To offer upstream: plasma/kwin, with the kdecoration and breeze halves.
+
 diff -ruN b/src/decorations/decoratedwindow.cpp c/src/decorations/decoratedwindow.cpp
 --- b/src/decorations/decoratedwindow.cpp	2026-10-27 16:57:35.000000000 +0530
 +++ c/src/decorations/decoratedwindow.cpp	2026-10-29 03:42:48.162207055 +0530

@@ -553,7 +553,7 @@ dependency graph also puts `podman`, `distrobox` and `qemu` in `43_toolkits`: `p
 `qemu` because its display backend depends on GTK 3 (`gtk3`, `vte3`) directly.
 
 KDE arrives in three releases, each built as one set: KDE Frameworks 6.32 on the `kf6` shelf, the
-Plasma 6.8.3 modules, and KDE Gear 26.08.3. Preflight refuses a tree holding two releases of one
+Plasma 6.8.4 modules, and KDE Gear 26.08.3. Preflight refuses a tree holding two releases of one
 of them, so a bump moves a whole family at once. The Frameworks and every library a Gear
 application links are `43_toolkits`, and so are KDE's data ports (`kdeedu-data`, Plasma's sound
 themes and wallpapers), whose ECM configure needs Qt; the two KDE ports with no toolkit below
@@ -728,7 +728,7 @@ overlay over `build/fs` (below):
 | `090_initramfs.sh` | Builds the initramfs, `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store's directories; with `KDOS_PACK_KDOS=1`, also packs the system as the base pack `kdos` |
 | `105_ports.sh` | Stages the recipe-only ports tree for `/ports` in `build/image-ports` with its `TREE` stamp (which names the release on a clean checkout of a tagged commit) and the release notes `RELEASE`, puts the release key's public half in `/etc/kdos/keys/tree` and the binhost and release keys in `/etc/kdos/keys`, and writes the source offer `/usr/share/kdos/SOURCES` |
-| `110_iso.sh` | Assembles the ISO tree, appending the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso`, and fails a base ISO larger than 1,900 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
+| `110_iso.sh` | Assembles the ISO tree; on a release build records `build/release/<tag>/image`'s signed manifest as the root's `/var/lib/kdos/image/MANIFEST` (`script/lib/imagerecord.sh`); appends the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso` (`kdos-full.iso` with `KDOS_ISO_SOURCES=1`), and fails a base ISO larger than 2,040 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`, writes the KDOS SDK container image, `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`: the closure of `ports/sdk`, the build's own tools and the vendoring toolchains, read from `build/fs` and written byte for byte the same by `script/lib/ociimage.py` (see [The SDK image](build-system.md#the-sdk-image)); otherwise does nothing |
 
 The order carries dependencies: the binhost and the package store run on `build/fs` before the
@@ -806,7 +806,12 @@ for it. What the initramfs does at boot is in
 **The ISO** is assembled by `110_iso.sh` in `build/iso_root`:
 
 1. The kernel and initramfs are copied to `boot/`, outside the EFI system partition, because the
-   bootloader reads the ISO filesystem directly.
+   bootloader reads the ISO filesystem directly. On a release build the release's signed slot
+   image manifest, `build/release/<tag>/image/kdos-image.manifest` with its signature, becomes the
+   root's image record, `/var/lib/kdos/image/MANIFEST`, so a machine installed from the ISO takes
+   the next release's delta; with no image of the tag yet the ISO has none, and
+   [Cutting a release](developing.md#cutting-a-release) runs the step again after
+   `make release-image`.
 2. The image root, the stage or under `KDOS_IMAGE=full` `build/fs`, is compressed into `system.sfs` with `mksquashfs`, in zstd at level
    19 by default (`KDOS_ISO_COMP` picks another; see
    [The codec](build-system.md#the-codec)), in 1 MiB blocks (`KDOS_ISO_BLOCK`), leaving
@@ -817,7 +822,8 @@ for it. What the initramfs does at boot is in
    zstd:19), and make a cold random read slower, because reading one small file decompresses up to a
    whole MiB, which a USB stick delivers more slowly than a disk.
 3. The Limine bootloader is copied in for both BIOS and UEFI, with a `limine.conf` that offers
-   three live entries (normal, a clean session that ignores the persistence store, and verbose),
+   four live entries (normal, one with the screen reader on, a clean session that ignores the
+   persistence store, and verbose),
    plus memtest86+ on UEFI when it is present, drawn in the default accent with the KDOS artwork
    and console font.
 4. `xorriso` writes a hybrid image that boots from optical media and from a USB stick, and
@@ -841,7 +847,7 @@ medium boots is in [Boot and init](../03-architecture/boot-and-init.md).
 
 **What the medium needs.** Measured on a full build tree, the base is 906 of the 2,446
 packages a full build installs and 4,360 MiB of their 47,214 MiB of files, by the image ledger,
-and the base ISO measures about 1,700 MiB (1,698 MiB measured), about 200 MiB under the 1,900 MiB
+and the base ISO measures about 1,700 MiB (1,698 MiB measured), about 340 MiB under the 2,040 MiB
 gate, with the 13 MB of noto-fonts-extra that `ports/base` also names. An image built with `KDOS_IMAGE=full` carries every package and its
 ISO is 20.4 GB. The full image sets four requirements, stated wherever a reader meets them ([Getting started](../02-user-guide/getting-started.md#what-you-need),
 [Installation](../02-user-guide/installation.md), [kinstall](../04-programs/kinstall.md) and the

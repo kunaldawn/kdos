@@ -11,6 +11,9 @@ entry as installed host software; it is a kpkg port, which Discover cannot remov
 | Installed under `/usr/share/` | What |
 |---|---|
 | `wallpapers/org.kdos.{scanlines,blueprint,horizon,eight}/` | four wallpaper packages, an SVG each for light (`images/`) and dark (`images_dark/`), so each follows Plasma's light/dark switch |
+| `wallpapers/org.kdos.winter.<accent>/` | the holiday set's winter picture, one package per accent, light and dark the same way |
+| `plasma/wallpapers/org.kdos.snowfall/` | Snowfall, a wallpaper plugin: a winter picture with falling flakes |
+| `kdos/greeter/<accent>/winter.png` | each accent's dark winter picture dimmed for the login screen, which [kdos-powerd](#port-kdos-powerd) shows while the snow splash is chosen |
 | `color-schemes/<Name>.colors` | eight KDE colour schemes: VGA, Nord, Dracula, Gruvbox Dark, Gruvbox Light, Tokyo Night, Catppuccin Mocha, Catppuccin Latte |
 | `konsole/<Name>.colorscheme` | the same eight palettes as Konsole schemes |
 | `kwin/scripts/org.kdos.pinpip/` | keeps a browser's picture-in-picture video above every window, on every desktop |
@@ -35,10 +38,30 @@ copyright lines `LICENSE.notice` carries and the package installs to
 
 ## Notes
 Nothing generated is committed. `genaddons.py` runs in `build.sh` with python3 alone and writes
-the sixteen scheme files and the eight wallpaper SVGs from `palettes.txt` and from libkcolor's
-`KCOL_SCHEMES` in `src/libs/libkcolor/kcolor.h`, which it parses as text: the wallpapers are drawn
-in the KDOS accents, so an accent retuned there is retuned in every wallpaper at the next build,
-and editing `kcolor.h` rebuilds this port with every other port of KDOS's own.
+the sixteen scheme files and the twenty-four wallpaper SVGs from `palettes.txt` and from
+libkcolor's `KCOL_SCHEMES` in `src/libs/libkcolor/kcolor.h`, which it parses as text: the
+wallpapers are drawn in the KDOS accents, so an accent retuned there is retuned in every wallpaper
+at the next build, and editing `kcolor.h` rebuilds this port with every other port of KDOS's own.
+It also writes Snowfall's configuration schema, whose default picture is the default accent's
+(`KCOL_DEFAULT_ID`), and `winters.js`, the list its settings page offers, so a new accent is
+offered there with no edit to its QML.
+
+**The holiday set is installed and never switched on here.** The winter pictures sit on the
+Wallpaper page all year; [`kdos season`](../../../docs/kdos/04-programs/kdos-command.md#kdos-season)
+from [kdos-tools](#port-kdos-tools) is what puts them, Snowfall and the login screen's winter
+picture in place. Each winter picture's flakes, pines and ridge come from a fixed seeded sequence,
+so two builds write the same SVG. Snowfall's flakes are QtQuick.Particles points tinted from
+`Kirigami.Theme`, its picture the package's `images_dark/` SVG on a dark scheme and `images/` on a
+light one; with `AnimationDurationFactor=0` the particle system never starts, and the task
+manager's model pauses it while a maximised or full-screen window covers its screen.
+
+**The login screen's winter pictures are rasterised here.** The greeter shows a PNG and holds its
+text to a contrast floor over the brightest pixel, so `build.sh` renders each accent's dark winter
+SVG with `rsvg-convert` from [librsvg](#port-librsvg) at 3840x2160 and dims it with
+[kdos-theme](#port-kdos-theme)'s `greeter-picture`, the same dimming the accent's own greeter
+picture gets. They go beside [kdos-plasma-look](#port-kdos-plasma-look)'s sets in
+`/usr/share/kdos/greeter/<accent>/` under a name of their own, so the two packages own no file in
+common. Both tools are in `depends` for this.
 
 Every text role of every KDE scheme is held at WCAG AA, 4.5:1, against both backgrounds of its
 colour set, and every decoration at 3:1. A palette's published colour that falls short is moved
@@ -65,7 +88,7 @@ an add-on picked by hand must survive an accent switch, so `genaddons.py` refuse
 that starts with `kdos`.
 
 The wallpapers are SVG because Plasma renders a package's SVG at the size of each screen, so one
-file serves every resolution; they use only what QtSvg draws (rectangles, paths, circles, linear
+file serves every resolution (Snowfall renders its picture at the size it covers, aspect kept); they use only what QtSvg draws (rectangles, paths, circles, linear
 and radial gradients), with no filter, pattern or clip path. The KWin scripts are plain
 JavaScript on KWin's scripting API, which does not change between Plasma releases the way an
 effect's does, and both ship disabled (`EnabledByDefault: false`) for a person to turn on. The two

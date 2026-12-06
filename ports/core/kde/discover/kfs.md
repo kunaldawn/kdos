@@ -161,6 +161,17 @@ application backend has none. Neither KDOS backend has one, so on KDOS no page o
 a review it has nowhere to send, and no row is ranked by ratings nobody gave. It is to be offered
 upstream.
 
+`origin-beside-install.patch` shows each application's `displayOrigin` in its list row, under the
+name and as the row's accessible description, and on the application page beside the Install
+button, which then says "Install" and no longer "Install from %1". Upstream names a source in a
+row only as the badge of a backend other than the default one, and on the page only inside the
+button when a single source offers the application. KDOS has one application backend whose
+`displayOrigin` is how the application installs (Prebuilt, Built from source, Box app, Box app ·
+Proprietary or Pack; see [Discover](../../../../docs/kdos/04-programs/discover.md#how-each-application-installs)),
+so without the patch no list says which applications are boxed and the page reads "Install from Box
+app". It applies after `ratings-need-reviews.patch`, which changes the same page, and is to be
+offered upstream.
+
 ## Notes
 
 The last line of `build.sh` fails the build unless `/usr/lib/qt6/plugins/discover/` holds exactly
@@ -189,7 +200,7 @@ above.
 libdiscover is private to Discover and installs no header, so `build.sh` copies its headers, and
 the three the build generates (`DiscoverConfig.h` with the plugin IIDs, and the two export headers),
 to `/usr/include/discover`. [kdos-discover](#port-kdos-discover) builds its backend and its notifier
-plugin against them. The IIDs embed the full version (`org.kde.discover.6.8.3.…`), and Discover's
+plugin against them. The IIDs embed the full version (`org.kde.discover.6.8.4.…`), and Discover's
 loader skips a plugin whose IID differs, so every discover version bump, point releases included,
 rebuilds kdos-discover and changes its `KDOS_DISCOVER_VERSION`. Upstream keeps libdiscover private
 on purpose, so the header installation stays KDOS's.

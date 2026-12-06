@@ -6,6 +6,8 @@ MediaWiki, OneDrive, Pinterest, Piwigo, SmugMug, Twitter) from
 `webservices/CMakeLists.txt`. No build option switches them off. Export to a
 local folder and through KIO stay.
 
+KDOS-only: KDOS leaves out the upload-only services, and upstream has no build option for them.
+
 --- a/core/dplugins/generic/webservices/CMakeLists.txt
 +++ b/core/dplugins/generic/webservices/CMakeLists.txt
 @@ -9,27 +9,8 @@

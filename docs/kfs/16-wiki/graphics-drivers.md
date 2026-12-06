@@ -43,13 +43,13 @@ which starts its daemon only when there are two GPUs:
 The kernel configuration, `ports/core/boot/linux/kdos.config`, builds the drivers for the GPUs of
 AMD, Intel and NVIDIA as modules, which udev loads when it finds the device:
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3444-3446 pin=36aa6a93a26c -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3440-3442 pin=36aa6a93a26c -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3458-3464 pin=695dbc122b85 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3454-3460 pin=695dbc122b85 -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3470-3472 pin=cdfdf4ee3873 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3466-3468 pin=cdfdf4ee3873 -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3496-3500 pin=108c9a793332 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3492-3496 pin=108c9a793332 -->
 
 | GPU | Kernel driver | Mesa OpenGL | Mesa Vulkan |
 |:--|:--|:--|:--|
@@ -90,7 +90,7 @@ loads, shows in `lsmod`, and binds nothing.
 The build names every Gallium and Vulkan driver it compiles; each flag is explained on its
 [package page](#port-mesa):
 
-<!-- kfs:include ports/core/gpu/mesa/build.sh lines=35-65 pin=9c2975fea499 -->
+<!-- kfs:include ports/core/gpu/mesa/build.sh lines=37-67 pin=976cb8a1a53a -->
 
 Per-application driver options (the `xmlconfig` build option) come from Mesa's own files under
 `/usr/share/drirc.d/`, then from [`/etc/drirc`]{.idx} and `~/.drirc` when they exist. KDOS ships neither

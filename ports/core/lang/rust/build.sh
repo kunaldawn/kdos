@@ -25,7 +25,7 @@ extended = true
 locked-deps = true
 vendor = true
 python = "/usr/bin/python3"
-tools = ["cargo", "clippy", "rustdoc", "rustfmt", "src", "rust-analyzer-proc-macro-srv"]
+tools = ["cargo", "clippy", "rustdoc", "rustfmt", "rust-src", "rust-analyzer-proc-macro-srv"]
 description = "kdos"
 profiler = true
 

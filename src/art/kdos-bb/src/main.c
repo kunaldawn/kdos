@@ -95,10 +95,13 @@ static int freqs[14] = {
  * threaded interrupt takes on a preemptible kernel, and above every
  * SCHED_OTHER thread on the box.
  *
- * AND IT IS A REQUEST, NEVER A REQUIREMENT. kdos-getty raises RLIMIT_RTPRIO
- * and the session inherits it, so the grant succeeds here; in a container or
- * on a system that hands its users no real time, pthread_setschedparam answers
- * EPERM and this thread keeps running exactly as it did. A demo that would not
+ * AND IT IS A REQUEST, NEVER A REQUIREMENT. pam_limits gives every login an
+ * RLIMIT_RTPRIO of 1 (/etc/security/limits.d/30-kdos.conf) and the audio
+ * group's members 95 (PipeWire's 25-pw-rlimits.conf), and every ordinary
+ * account is in audio, so the grant succeeds for the person at the desk; for
+ * an account outside audio, in a container or on a system that hands its
+ * users no real time, pthread_setschedparam answers EPERM and this thread
+ * keeps running exactly as it did. A demo that would not
  * start because it could not have a scheduling policy is worse than one that
  * stutters.
  */

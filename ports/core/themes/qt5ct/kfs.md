@@ -2,7 +2,7 @@
 
 qt5ct is the appearance configuration of Qt 5 programs: a Qt platform theme plugin that applies a
 palette, widget style, fonts and icon theme from `~/.config/qt5ct/qt5ct.conf`. KDE's platform theme
-is built for Qt 6 only, so every Qt 5 program on KDOS (VLC, KeePassXC, LMMS, Mumble and the rest)
+is built for Qt 6 only, so every Qt 5 program on KDOS (VLC, LMMS, Mumble, Quassel and the rest)
 draws through this one. A person with no `qt5ct.conf` of their own gets a copy of
 `/usr/share/kdos/xdg/qt5ct/qt5ct.conf`, the bone accent, the first time a Qt 5 program starts, and
 `kdos theme` merges each accent's palette into it from then on.

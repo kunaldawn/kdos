@@ -89,10 +89,12 @@ VirtualBox's type, graphics controller and disk controller included.
 The base, with the core KDE applications and Firefox ESR, is always copied. Everything else is
 optional, chosen as groups on the Applications page (see [8. Applications](#8-applications)):
 
-- **Native groups** are downloaded prebuilt from the release's *binary host* (the server that holds
-  the release's packages, ready-built) into the new system while it installs. On a medium that
-  names no binary host, or with no network, they are only recorded, and
-  `sudo kdos update install --pending` installs them once a binary host answers
+- **Native groups** are downloaded ready to run from the release's *package server* (the binary
+  host, which holds the release's packages ready-built) into the new system while it installs. The
+  [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) carries the package
+  server itself, so from it they install with no network. On a medium that names no package server,
+  or with no network to reach one, they are only recorded, and
+  `sudo kdos update install --pending` installs them once a package server answers
   (`su -c 'kdos update install --pending'` from an account that is not an administrator).
 - **Boxed groups**, from the application catalogue, are recorded on the new disk and built after
   the first login.
@@ -214,10 +216,13 @@ The focused row or card is framed in the focus colour. Each page's keys are in
 **Applications**
 
 - **KDOS applications**, the native groups, each with how many ports it installs. They are
-  downloaded into the new system during the install. When the medium names no binary host, or
-  there is no network ("No network was found"), the line above the list says they are only
+  downloaded into the new system during the install, or, from the full offline ISO, installed from
+  the medium with no network. When the medium names no package server, or there is no network to
+  reach one ("No network was found"), the line above the list says they are only
   recorded, and gives the command that installs them later: `sudo kdos update install --pending`
-  for an administrator or an OEM install, `su -c 'kdos update install --pending'` otherwise.
+  for an administrator or an OEM install, `su -c 'kdos update install --pending'` otherwise. When
+  there is a package server but no network, **Connect to a Network…** opens the network settings; once they close, the page
+  checks again, and a network joined there makes the groups a download during the install.
 - **Boxed applications**, the catalogue's groups, recorded for after the first login.
 - Whether to keep the live session's box images.
 
@@ -231,9 +236,10 @@ See [8. Applications](#8-applications) for both lists.
   partitions; on the existing-partitions plan, the root and, when it is to be formatted, the EFI
   system partition.
 - The swap and its kind (`4096 MiB, a file in the root`, `a partition` or `a volume in the group`).
-- The native groups by title, each with how it arrives: "downloaded during the install",
+- The native groups by title, each with how it arrives: "installed from this medium during the
+  install", "downloaded during the install",
   "recorded; installed after the first boot once there is a network", or, on a medium with no
-  binary host, "recorded; this installs it once a binary host answers:" and the command.
+  package server, "recorded; this installs it once a package server answers:" and the command.
 - The steps that will run.
 - A warning when the disk gets one system slot, and one when the system will have less than
   4 GiB free after the install.
@@ -454,6 +460,13 @@ different rules. The hardware clock is left as it is. If there is no zone file f
 picked, the install log says so and the machine keeps UTC. System Settings' Date & Time page, and
 `kdos timezone`, change the zone later the same way.
 
+The zone's country also sets how dates, times, numbers, currency, units and paper sizes are
+written, in English: `Europe/Berlin` gives a 24-hour clock, day-first dates, metric units, A4 and
+the euro. The install writes it to `/etc/xdg/plasma-localerc` as `LANG=en_<country>.UTF-8`, so
+it holds for every account, and System Settings → Region & Language changes it for yours. A
+country for which Qt has no English locale keeps the United States' formats, and UTC writes
+nothing. Changing the zone later leaves the formats as they are.
+
 The zone also sets the Wi-Fi country. The installer looks up the zone's country in tzdata's
 `zone.tab` and writes it to `/etc/modprobe.d/kdos-regdom.conf` as the wireless regulatory domain
 (`options cfg80211 ieee80211_regdom=<country>`). Without it the radio stays in the restrictive
@@ -552,9 +565,9 @@ the default 4 GiB swap:
 The programs you install go into the slot as well, with their downloaded packages kept beside it
 for the next update's deltas, so the slot is not sized for every native group at once. A 30 GiB
 disk gets two 9 GiB slots, and the fresh system leaves about 3.7 GiB free in the running one.
-Prebuilt, the 22 native groups are from 4 MiB to 2.3 GiB to download and from 12 MiB to 3.3 GiB
-unpacked, 6.6 GiB and 17.8 GiB all together. With its downloads kept beside it, `games` takes
-5.4 GiB of the slot and `science` 4.3 GiB, so on that 30 GiB disk neither fits beside the system;
+Prebuilt, the 26 native groups are from 4 MiB to 2.7 GiB to download and from 12 MiB to 3.5 GiB
+unpacked, 6.5 GiB and 16.2 GiB all together. With its downloads kept beside it, `games` takes
+6.2 GiB of the slot and `science` 4.1 GiB, so on that 30 GiB disk neither fits beside the system;
 every other group takes 2.6 GiB or less, and they fit one or a few at a time.
 
 On a disk where two slots, the swap and a 4 GiB home (plus the live container store, when it is
@@ -660,9 +673,12 @@ Linux on the disk, make the room first and then reuse it:
 4. Apply, close Partition Manager, and choose **Use partitions that already exist** with that ESP
    and that root.
 
-The result is one slot, as on every reuse plan. The Limine menu lists only KDOS: on UEFI the other
-system starts from the firmware's own boot menu, and on legacy BIOS, where Limine takes the disk's
-boot code, it does not start from this disk; see [Known
+The result is one slot, as on every reuse plan. On UEFI the Limine menu lists the other system
+after the KDOS entries: the installer searches the ESP it was given and every other ESP on a GPT
+disk for another system's loader (Windows Boot Manager, or a distribution's shim, GRUB,
+systemd-boot or rEFInd) and writes an entry that starts it. A system installed later, or one
+removed, gets or loses its entry when you run `kdos-bootctl loaders` as root. On legacy BIOS, where
+Limine takes the disk's boot code, the other system does not start from this disk; see [Known
 gaps](../06-reference/known-gaps.md#the-installer-cannot-install-beside-another-system).
 
 ### 6. Accounts
@@ -771,9 +787,9 @@ the new disk whatever you choose here; see
 
 Sets of native ports that the release's binary host holds prebuilt, read from `/ports/groups`. None is
 ticked by default, since each one downloads, except the language group your keyboard or time zone
-points at: a Chinese (`cn`, `tw`), Japanese (`jp`) or Korean (`kr`) keyboard layout, the Japanese
-console keymap, or a time zone such as `Asia/Shanghai`, `Asia/Taipei`, `Asia/Tokyo` or
-`Asia/Seoul` ticks `lang-zh`, `lang-ja` or `lang-ko`, and the page says why ("Ticked for the
+points at: a Chinese (`cn`, `tw`), Japanese (`jp`), Korean (`kr`) or Indian (`in`) keyboard
+layout, the Japanese console keymap, or a time zone such as `Asia/Shanghai`, `Asia/Taipei`,
+`Asia/Tokyo`, `Asia/Seoul` or `Asia/Kolkata` ticks `lang-zh`, `lang-ja`, `lang-ko` or `lang-in`, and the page says why ("Ticked for the
 Japanese keyboard"; the terminal wizard's `language` line). Untick it if you do not want it; an
 answer file with a `groups` line gets only what it names. Each row shows the group's title and how
 many ports it installs: a group whose member is a meta port, such as `kde-games`, whose one member
@@ -786,16 +802,20 @@ groups` on a running KDOS shows the same groups with their download sizes.
 | `kde-network` | KTorrent, KRDC, Krfb, Google Drive in Dolphin, the online-account providers, Samba sharing |
 | `kde-system` | Filelight, Sweeper, KFind, KSystemLog, KWalletManager, KCharSelect and the Help Center; the base already carries Filelight, KFind, KWalletManager and KCharSelect |
 | `kde-artwork` | The KDE wallpaper collection and the Oxygen theme |
+| `kde-extras` | Krusader, Kid3, KPhotoAlbum |
+| `everyday` | LibreOffice and Thunderbird, the office suite and the mail program the ISO leaves out |
 | `office` | LibreOffice, Calibre, TeXstudio |
-| `graphics` | GIMP, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi |
-| `games` | SuperTuxKart, Wesnoth, Xonotic, Luanti, ScummVM, RetroArch |
+| `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch's menu artwork and game database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB |
+| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |
 | `windows` | Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
 | `build-tools` | GCC with binutils, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, fortify-headers (so a build here is hardened as the binhost's is), and the development files of `gcc`, `musl` and `linux`: a working `cc` with the C library's and kernel's headers |
 | `lang-zh`, `lang-ja`, `lang-ko` | Chinese, Japanese or Korean input for fcitx5, its GTK modules and Noto CJK fonts |
+| `lang-in` | fcitx5's Indic tables and Sinhala Sayura, with its GTK modules; the base already types the Indic scripts through m17n |
 
 The Packs step installs the ticked ones. It takes the release index and binary host index of the
 release the medium belongs to (`kdos update fetch --binhost-only`), with the download cache on the
@@ -818,25 +838,26 @@ notice names the groups still waiting and this command, and goes once they are i
 
 #### Boxed groups
 
-The application groups this medium's catalogue can build, with `essential` already ticked. The
-catalogue is `/usr/share/kdos/appstore/catalogue`, or the boot medium's
-`/mnt/iso/appstore/catalogue` where the live root has none; the groups and their descriptions come
-from it, and a group none of whose members is in the catalogue is not shown. The shipped catalogue
-has seven. `essential` holds Zathura.
+The application groups this medium's catalogue can build, none of them ticked: each boxed
+application is built on the installed machine after the first login, from the network, and the
+base system already opens every common document. The catalogue is
+`/usr/share/kdos/appstore/catalogue`, or the boot medium's `/mnt/iso/appstore/catalogue` where the
+live root has none; the groups and their descriptions come from it, and a group none of whose
+members is in the catalogue is not shown. The shipped catalogue has six, each the boxed half of
+the native group of the same name and title above ([Groups](applications.md#groups)).
 
 | Group | Description | Applications |
 |---|---|---|
-| `essential` | What a new machine starts with | 1 |
-| `office` | Documents, spreadsheets and reading | 4 |
-| `creative` | Images, audio and video | 1 |
-| `dev` | Programming and electronics | 4 |
-| `science` | Computation, modelling and data | 6 |
-| `make` | Three dimensions: model it, slice it, cut it | 1 |
-| `games` | Games and emulators | 1 |
+| `office` | Office and documents | 2 |
+| `graphics` | Graphics, photos and 3D | 6 |
+| `multimedia` | Audio and video: players, recording and editing | 4 |
+| `development` | Programming, debugging and electronics | 7 |
+| `science` | Science, maps and engineering | 7 |
+| `gaming` | Game tools, stores and launchers | 3 |
 
 `Space` or a click toggles a group. The size total under the list updates as you go and is
 labelled an estimate: each group counts its own members once and no shared runtime, and an
-application in two ticked groups is counted in both (Zathura is in `essential` and in `office`).
+application in two ticked groups is counted in both.
 The Summary's application count is summed the same way. The shared runtimes are not choices; each
 application brings the one it is built on.
 
@@ -919,9 +940,9 @@ same steps.
 | Format | Encrypts and creates the volume group and its volumes if asked, then makes the root filesystem, slot B's and the home's, the ESP (when it is to be formatted) and the swap | |
 | Mount | Mounts the root at `/mnt/kinstall`, the home at `/mnt/kinstall/home` with the pack store bound under it, and the ESP at `/mnt/kinstall/boot/efi`; the boot medium at `/mnt/iso` and any stick under `/mnt` stay reachable beside it | |
 | Copy system | Copies the live system with `rsync`, leaving out the live session (see [What is not copied](#what-is-not-copied)). The installer and everything it starts run at `oom_score_adj` -900, so the memory guard, `kdos-oomd`, passes over the copy however long it stalls memory | |
-| Packs | Installs the native groups you chose from the release's binary host when the medium names one, or records them for `sudo kdos update install --pending` when it names none or there is no network, and records the boxed applications you chose for the first login; the Summary's line for the step says which | No native group was chosen, and no boxed group (or the medium has no catalogue) |
-| Firmware | Installs the firmware packages this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall`, from the same release's binary host; the log lists what it installed | |
-| Configure | The swap file first, then `fstab` (with the swap file's line only when the file was made whole), hostname, `/etc/hosts`, time zone, Wi-Fi country, keymap and keyboard layout, the login screen's automatic login, the serial console's login, DNS resolver and services | |
+| Packs | Installs the native groups you chose from the release's package server when the medium names one (from the medium itself when it carries it), or records them for `sudo kdos update install --pending` when it names none or there is no network, and records the boxed applications you chose for the first login; the Summary's line for the step says which | No native group was chosen, and no boxed group (or the medium has no catalogue) |
+| Firmware | Installs the firmware packages this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall`, from the same release's package server; the log lists what it installed | |
+| Configure | The swap file first, then `fstab` (with the swap file's line only when the file was made whole), hostname, `/etc/hosts`, time zone, Wi-Fi country, keymap and keyboard layout, the formats, the login screen's automatic login, the serial console's login, DNS resolver and services | |
 | Accounts | Users, passwords, the administrator choice, and the new home filled from `/etc/skel`; on an OEM install, the live account removed instead | |
 | Theme | The accent and the desk the first login takes, the accent of the splash and the consoles, and the login screen's look | |
 | Slot B | Copies slot A, as configured, into slot B, with slot B's own root in its `fstab` | The layout has one slot |
@@ -948,7 +969,7 @@ warnings are:
 - no partition number for the firmware boot entry;
 - an ESP too small for a second slot's kernel;
 - native groups not installed, each recorded for `sudo kdos update install --pending`: the
-  release's binary host index could not be fetched, the medium names no binary host at all, or a
+  list of the release's packages could not be fetched, the medium names no package server at all, or a
   group did not install;
 - firmware that could not be looked for or installed (run `sudo kdos firmware sync` after the first
   boot);
@@ -956,8 +977,8 @@ warnings are:
 - a choice of applications that could not be recorded.
 
 A failed fetch's warnings name `/var/log/kinstall.log`, which says why it failed. With no network
-they begin "no network was found, so the release's binary host index could not be fetched"; a
-medium that names no binary host says "this image names no binary host" instead, since nothing was
+they begin "no network was found, so the list of the release's packages could not be fetched"; a
+medium that names no package server says "this image names no package server" instead, since nothing was
 fetched. For an account that is not an administrator, these warnings and the `groups-pending`
 file's header give each command as `su -c '<command>'` with root's password, since `sudo` refuses
 that account.
@@ -1193,7 +1214,7 @@ misspelt key installs that setting's default.
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` |
 | `alien_apps` | `1` to copy the live container store, `0` to leave it out | `1` |
 | `groups` | Space-separated native group ids from `/ports/groups`, such as `office kde-pim`, or `none`; empty reads as `none` | `none` |
-| `apps` | Space-separated boxed group ids from the catalogue, such as `essential office`, or `none` | `essential` |
+| `apps` | Space-separated boxed group ids from the catalogue, such as `office dev`, or `none`; empty reads as `none` | `none` |
 | `services` | Space-separated names from `networkmanager bluetooth alsa cups sshd`; a service not named does not start | `networkmanager bluetooth alsa cups` |
 | `reboot` | `1` to reboot when an unattended install worked, `0` to exit; a failed one always exits | `1` |
 
@@ -1202,11 +1223,11 @@ Things to watch for:
 - Automatic login is off unless you ask for it, and an answer file that asks for it without an
   encrypted root is refused. The live medium logs in automatically; an installed machine shows the
   login screen.
-- `groups` and `apps` are separate keys because ids such as `office`, `games` and `science` name a
+- `groups` and `apps` are separate keys because ids such as `office` and `science` name a
   native group and a boxed one. An id `groups` does not know is ignored.
 - `apps` takes groups, not applications. An application id such as `app.scribus` matches no group
-  and is dropped. If none of the names is a known group, the selection falls back to `essential`
-  rather than failing the install over a spelling mistake.
+  and is dropped, as is a misspelt group id, rather than failing the install over it; the ids that
+  match are still chosen.
 - `luks = 1` is honoured on the `reuse` plan as well. The wizard draws the checkbox on the erase
   plan only, but an answer file that sets `luks = 1` with `plan = reuse` encrypts the chosen root,
   destroying what was on it.
@@ -1249,8 +1270,8 @@ file.
 
 Beyond that:
 
-- An unknown filesystem falls back to ext4, and an unknown set of groups falls back to `essential`,
-  so a typo in either does not stop the install.
+- An unknown filesystem falls back to ext4, and an unknown group id is dropped, so a typo in either
+  does not stop the install.
 - An unattended run always ends by itself, whether the install worked or failed. It shows the
   Install page for five seconds so a watcher can see what happened, then reboots or exits
   according to `reboot` when the install worked and exits when it failed, under `--dry-run` as
@@ -1272,7 +1293,9 @@ kinstall --dump plan                  # the steps that would run, including the 
 kinstall --dump plan --json           # the same, machine-readable
 ```
 
-`--dump probe` is the output to paste into a bug report: firmware, processor, memory, whether this
+`--dump probe` is what an installer bug report needs, and
+[`sudo kdos report`](../04-programs/kdos-command.md#kdos-report) writes it into one redacted file
+with the logs beside it. It prints the firmware, processor, memory, whether this
 is the live session, the install size, what a disk must hold for the install and for two slots,
 and every disk, partition and logical volume, with the reason a disk would be refused and whether
 it gets only one slot. Run as root, it first activates every LVM volume group, so that logical
@@ -1384,8 +1407,9 @@ picked in the menu.
 
 On the reuse plan, the ESP's `EFI/BOOT/BOOTX64.EFI` and `EFI/BOOT/BOOTIA32.EFI` are replaced with
 Limine's, as is the disk's BIOS boot code where the disk has room for it (a BIOS boot partition, or
-a dos partition table), and the Limine menu lists only KDOS. Another operating system on the same
-disk is started through its own firmware boot entry.
+a dos partition table). The installer then runs `kdos-bootctl loaders` on the new menu, which adds
+an entry for each other system's EFI loader on that ESP or any other GPT ESP, after the KDOS
+entries; see [Boot and init](../03-architecture/boot-and-init.md#other-systems-loaders).
 
 ### The boot menu
 

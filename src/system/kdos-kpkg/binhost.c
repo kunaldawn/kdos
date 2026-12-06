@@ -433,9 +433,9 @@ int kp_cmd_index(const KpConf *c, int argc, char **argv)
 			dir = argv[i];
 	}
 	if (!dir) {
-		printf("Usage: kpkg index <dir> [--sign <secret-key>] "
+		fprintf(stderr, "Usage: kpkg index <dir> [--sign <secret-key>] "
 		       "[--buildonly <file>]\n");
-		return 1;
+		return 2;
 	}
 	char **bo = NULL;
 	KpOwned *owned = NULL;
@@ -692,9 +692,9 @@ int kp_cmd_index(const KpConf *c, int argc, char **argv)
 int kp_cmd_keygen(int argc, char **argv)
 {
 	if (argc < 1) {
-		printf("Usage: kpkg keygen <name>   (writes <name>.key and "
+		fprintf(stderr, "Usage: kpkg keygen <name>   (writes <name>.key and "
 		       "<name>.pub)\n");
-		return 1;
+		return 2;
 	}
 	uint8_t seed[KSIG_SEED_LEN], pub[KSIG_PUB_LEN];
 	if (ksig_keygen(seed, pub) != 0) {
@@ -732,8 +732,8 @@ int kp_cmd_keygen(int argc, char **argv)
 int kp_cmd_sign(int argc, char **argv)
 {
 	if (argc != 2) {
-		printf("Usage: kpkg sign <file> <key>   (writes <file>.sig)\n");
-		return 1;
+		fprintf(stderr, "Usage: kpkg sign <file> <key>   (writes <file>.sig)\n");
+		return 2;
 	}
 	const char *file = argv[0], *keyfile = argv[1];
 
@@ -795,8 +795,8 @@ static int load_ring(KsigRing *ring)
 int kp_cmd_verify_index(int argc, char **argv)
 {
 	if (argc < 1) {
-		printf("Usage: kpkg verify-index <dir>\n");
-		return 1;
+		fprintf(stderr, "Usage: kpkg verify-index <dir>\n");
+		return 2;
 	}
 	KsigRing ring;
 	if (!load_ring(&ring))
@@ -847,8 +847,8 @@ int kp_verify_package(const char *path, int required, char who[KSIG_ID_HEX])
 int kp_cmd_verify_pkg(int argc, char **argv)
 {
 	if (argc < 1) {
-		printf("Usage: kpkg verify-pkg <package.tar.xz>\n");
-		return 1;
+		fprintf(stderr, "Usage: kpkg verify-pkg <package.tar.xz>\n");
+		return 2;
 	}
 	char who[KSIG_ID_HEX];
 	int rc = kp_verify_package(argv[0], 1, who);
@@ -891,7 +891,7 @@ int kp_cmd_binhost(const KpConf *conf, int argc, char **argv)
 		}
 	}
 	if (!dir || !want) {
-		printf("Usage: kpkg binhost [--root <path>] <dir> <port> "
+		fprintf(stderr, "Usage: kpkg binhost [--root <path>] <dir> <port> "
 		       "[--dry-run] [--insecure]\n");
 		return 1;
 	}

@@ -71,7 +71,9 @@ The accent also restyles the login screen. The daemon copies one accent's set fr
 `/usr/share/kdos/greeter/<accent>/`, which [kdos-plasma-look](#port-kdos-plasma-look) builds, into
 the `sddm` account's `~/.config` (`kdeglobals`, `plasmarc`, `kcminputrc`) and its
 `~/kdos-background.png`, in a child process running as that account, so no file in a home another
-account owns is ever written as root.
+account owns is ever written as root. While the splash motion is `snow`, which the daemon marks
+with `/etc/kdos/season`, the picture is the set's `winter.png` from
+[kdos-addons](#port-kdos-addons) instead, and the set's own `background.png` when it has none.
 
 The `firewall` verb runs `/usr/sbin/nft` from [nftables](#port-nftables) and answers an error
 without it, and `firewall ssh on|off` runs `/etc/init.d/70_sshd.sh`. `StartFileSharing` runs

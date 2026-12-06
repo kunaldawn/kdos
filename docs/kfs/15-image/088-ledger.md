@@ -3,7 +3,7 @@
 This page explains the account the build keeps of what the image spends its bytes on. Read it when
 the ISO is too large, or when you want to know why a particular package is on the medium.
 
-A release ISO is one release asset of at most 1,900 MiB, and [110_iso.sh](110-iso.md#the-size-gate)
+A release ISO is one release asset of at most 2,040 MiB, and [110_iso.sh](110-iso.md#the-size-gate)
 fails a base image larger than that. A build that stops there has to say what the image spends its
 bytes on, and why each of those packages is on it at all.
 

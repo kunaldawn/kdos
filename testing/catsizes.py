@@ -14,23 +14,33 @@
 #
 # An app or data row's `meta` bytes are what its image adds over its
 # parent's, and the store's room check and Discover's size both read them.
-# This measures them without building anything: in a debian:trixie-slim
-# container pinned to the catalogue's snapshot (the date in the image's own
-# sources file when the catalogue says `auto`, as the store takes it), it asks
-# `apt-get install -s --no-install-recommends` for the row's whole chain and
-# for its parent's chain, and sums the Installed-Size of every package the
-# first installs and the second does not. A `deb` row's release asset is
-# fetched the way the store's RUN fetches it, and its own Installed-Size is
-# read out of the package.
+# This measures them without building anything: in a container of the image
+# the catalogue's `base` row is built FROM (its `image` row, else
+# debian:trixie-slim), pinned to the catalogue's snapshot (the date in the
+# image's own sources file when the catalogue says `auto`, as the store takes
+# it), it asks `apt-get install -s --no-install-recommends` for the row's
+# whole chain and for its parent's chain, and sums the Installed-Size of every
+# package the first installs and the second does not. A `deb` row's package
+# is fetched the way the store's RUN fetches it (a `github` row's tag from the
+# `releases/latest` redirect or the release feed, a `url` row's by its URL),
+# and its own Installed-Size is read out of the package; a `repo` row's
+# repository is added to the container under its pinned key first, so apt
+# resolves and sizes the vendor's packages with Debian's.
 #
 # Installed-Size is the unpacked files, which is what a row's figure means;
 # the base and runtime rows were measured with `du` of a built image, so they
 # are never measured here and --rows skips them. --write rewrites the bytes
 # field of every measured app and data row's `meta` line in place. The
 # network is needed: the snapshot archive and, for a `deb` row, the release.
+#
+# A row with a `bin` row is not measured: most of its bytes are its
+# publisher's archive, unpacked, which no Installed-Size describes. Nor is a
+# row whose chain names a `release` suite, which this simulation does not
+# add. Its figure is the built image's size over its parent's, and is left as
+# it stands.
 
 import argparse
-import json
+import hashlib
 import os
 import re
 import shutil
@@ -40,12 +50,13 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CAT = os.path.join(HERE, "..", "src", "system", "kdos-appbox", "catalogue")
-IMAGE = "debian:trixie-slim"
+DEFAULT_IMAGE = "debian:trixie-slim"
 CACHE = os.path.expanduser("~/.cache/kdos-portwork/catsizes")
 
 
 def parse(path):
-    rows, debs, meta = {}, {}, {}
+    rows, debs, meta, repos, images = {}, {}, {}, {}, {}
+    bins, rels = set(), set()
     snapshot = "auto"
     for line in open(path, encoding="utf-8"):
         line = line.rstrip("\n")
@@ -57,19 +68,28 @@ def parse(path):
         elif w[0] in ("base", "runtime", "app", "data") and len(w) >= 3:
             rows[w[1]] = (w[0], "" if w[2] == "-" else w[2], w[3:])
         elif w[0] == "deb" and len(w) >= 4:
-            debs[w[1]] = (w[2], w[3])
+            debs[w[1]] = tuple(w[2:6])
+        elif w[0] == "repo" and len(w) >= 7:
+            repos[w[1]] = tuple(w[2:7])
+        elif w[0] == "image" and len(w) >= 3:
+            images[w[1]] = w[2]
+        elif w[0] == "bin" and len(w) >= 4:
+            bins.add(w[1])
+        elif w[0] == "release" and len(w) >= 3:
+            rels.add(w[1])
         elif w[0] == "meta" and len(w) >= 3:
             f = line.split(None, 2)[2].split("|")
             if len(f) >= 3:
                 meta[w[1]] = int(f[2] or 0)
-    return rows, debs, meta, snapshot
+    return (rows, debs, meta, repos, snapshot,
+            images.get("base", DEFAULT_IMAGE), bins, rels)
 
 
 class Box:
-    def __init__(self, engine):
+    def __init__(self, engine, image):
         self.engine = engine
         self.name = "kdos-catsizes-%d" % os.getpid()
-        subprocess.run([engine, "run", "-d", "--name", self.name, IMAGE,
+        subprocess.run([engine, "run", "-d", "--name", self.name, image,
                         "sleep", "infinity"], check=True,
                        stdout=subprocess.DEVNULL)
 
@@ -89,21 +109,70 @@ class Box:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def fetch_deb(api, pat):
-    with urllib.request.urlopen(api, timeout=60) as r:
-        rel = json.load(r)
-    urls = [a["browser_download_url"] for a in rel.get("assets", [])
-            if a["browser_download_url"].endswith(pat)]
-    if not urls:
-        sys.exit("catsizes: %s lists no asset ending in %s" % (api, pat))
+def deb_tag(repo, prefix):
+    # The store's rule: the tag `releases/latest` redirects to, or the
+    # release feed's newest tag with the prefix when that one lacks it.
+    base = "https://github.com/%s" % repo
+    with urllib.request.urlopen(base + "/releases/latest", timeout=60) as r:
+        tag = r.geturl().split("/releases/tag/", 1)[-1] \
+            if "/releases/tag/" in r.geturl() else ""
+    if tag and tag.startswith(prefix):
+        return tag
+    with urllib.request.urlopen(base + "/releases.atom", timeout=60) as r:
+        feed = r.read().decode("utf-8", "replace")
+    for t in re.findall(r'releases/tag/([^"<]*)', feed):
+        if t.startswith(prefix):
+            return t
+    sys.exit("catsizes: no release of %s has a tag starting %r"
+             % (repo, prefix))
+
+
+def download(url, name, sha256=None):
     os.makedirs(CACHE, exist_ok=True)
-    out = os.path.join(CACHE, os.path.basename(urls[0]))
+    out = os.path.join(CACHE, name)
     if not os.path.exists(out):
-        with urllib.request.urlopen(urls[0], timeout=600) as r, \
+        # curl's agent, as the store's RUN fetches with curl: a vendor that
+        # refuses an unknown agent refuses Python's.
+        req = urllib.request.Request(url, headers={"User-Agent": "curl/8.14"})
+        with urllib.request.urlopen(req, timeout=600) as r, \
                 open(out + ".part", "wb") as f:
             shutil.copyfileobj(r, f)
         os.rename(out + ".part", out)
+    if sha256:
+        with open(out, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != sha256.lower():
+                sys.exit("catsizes: %s is not the pinned download" % url)
     return out
+
+
+def fetch_deb(row, src):
+    if src[0] == "url":
+        return download(src[1], "%s.deb" % row, src[2] if len(src) > 2 else None)
+    if src[0] != "github" or len(src) < 3:
+        sys.exit("catsizes: %s: a deb row is `github` or `url`" % row)
+    repo, asset = src[1], src[2]
+    prefix = src[3] if len(src) > 3 else ""
+    tag = deb_tag(repo, prefix)
+    name = asset.replace("{tag}", tag).replace("{version}", tag[len(prefix):])
+    return download("https://github.com/%s/releases/download/%s/%s"
+                    % (repo, tag, name), name)
+
+
+def add_repo(box, row, uri, suite, comp, key, fprs):
+    """The `repo` row's keyring and sources file, as its RUN writes them."""
+    lines = ["Types: deb", "URIs: %s" % uri, "Suites: %s" % suite]
+    if comp != "-":
+        lines.append("Components: %s" % comp)
+    lines += ["Architectures: amd64",
+              "Signed-By: /etc/apt/keyrings/kdos-%s.gpg" % row]
+    fp = " ".join(fprs.split(","))
+    box.sh("mkdir -p /etc/apt/keyrings && curl -fsSLo /tmp/vendor.key '%s' && "
+           "export GNUPGHOME=$(mktemp -d) && gpg --batch --quiet --import "
+           "/tmp/vendor.key && for f in %s; do gpg --batch --list-keys \"$f\" "
+           ">/dev/null 2>&1 || exit 1; done && gpg --batch --export %s > "
+           "/etc/apt/keyrings/kdos-%s.gpg && printf '%%s\\n' %s > "
+           "/etc/apt/sources.list.d/kdos-%s.sources"
+           % (key, fp, fp, row, " ".join("'%s'" % l for l in lines), row))
 
 
 INST = re.compile(r"^Inst (\S+) \((\S+) .*\[(\S+)\]\)")
@@ -118,12 +187,11 @@ def main():
     ap.add_argument("--rows", default="")
     o = ap.parse_args()
 
-    rows, debs, meta, snapshot = parse(o.catalogue)
+    rows, debs, meta, repos, snapshot, image, bins, rels = parse(o.catalogue)
     want = [i for i in rows if rows[i][0] in ("app", "data")]
     if o.rows:
         want = [i for i in o.rows.split(",")
                 if i in rows and rows[i][0] in ("app", "data")]
-
     def chain(i):
         out = []
         while i:
@@ -131,7 +199,15 @@ def main():
             i = rows[i][1]
         return out
 
-    box = Box(o.engine)
+    for i in [i for i in want if i in bins]:
+        print("  %s: a publisher's download, measured from its built image; "
+              "left as it stands" % i, file=sys.stderr)
+    for i in [i for i in want if i not in bins and rels & set(chain(i))]:
+        print("  %s: built on a `release` suite this simulation does not add; "
+              "left as it stands" % i, file=sys.stderr)
+    want = [i for i in want if i not in bins and not rels & set(chain(i))]
+
+    box = Box(o.engine, image)
     try:
         if snapshot == "auto":
             snapshot = box.sh(
@@ -153,12 +229,22 @@ def main():
                 "> /etc/apt/apt.conf.d/99snapshot" % (snapshot, snapshot))
         if any(":i386" in p for r in rows.values() for p in r[2]):
             box.sh("dpkg --add-architecture i386")
-        box.sh("apt-get -o APT::Update::Error-Mode=any update -qq")
+        box.sh("apt-get -o Acquire::Retries=3 "
+               "-o APT::Update::Error-Mode=any update -qq")
+        wanted = set(sum((chain(w) for w in want), []))
+        if any(i in repos for i in wanted):
+            box.sh("apt-get install -y -qq --no-install-recommends "
+                   "ca-certificates curl gnupg >/dev/null")
+            for i in sorted(wanted):
+                if i in repos:
+                    add_repo(box, i, *repos[i])
+            box.sh("apt-get -o Acquire::Retries=3 "
+               "-o APT::Update::Error-Mode=any update -qq")
 
         local = {}          # row id -> (path in box, package name, KiB)
         for i in set(sum((chain(w) for w in want), [])):
             if i in debs:
-                f = fetch_deb(*debs[i])
+                f = fetch_deb(i, debs[i])
                 box.cp_in(f, "/tmp/%s.deb" % i)
                 name, kib = box.sh("dpkg-deb -f /tmp/%s.deb Package "
                                    "Installed-Size" % i).split("\n")[:2]

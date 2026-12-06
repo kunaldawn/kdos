@@ -14,10 +14,16 @@ helper program it runs (`dnsmasq`, `pppd`, `dhcpcd`, `nft`, `resolvconf`, `modpr
 named by absolute path at configure time, so the paths compiled into the binary are the ones the
 image installs.
 
-`build.sh` adds two files of its own. `/usr/lib/NetworkManager/conf.d/10-kdos-dns.conf` sets
+`build.sh` adds three files of its own. `/usr/lib/NetworkManager/conf.d/10-kdos-dns.conf` sets
 `dns=dnsmasq`, so NetworkManager starts a caching [dnsmasq](#port-dnsmasq) on `127.0.0.1` and
 `::1` and feeds it each connection's servers ([Networking](../../../../docs/kdos/02-user-guide/administration.md#networking)
-describes the result). `nmtui.desktop` gives `nmtui` a menu entry under its own name, described
+describes the result). `20-kdos-connectivity.conf` names KDE's check, `http://networkcheck.kde.org/`,
+which answers `OK`, every 300 seconds, with `enabled=false`: nothing is fetched until a person turns
+it on, on the Welcome tour's Privacy page, which sets NetworkManager's D-Bus property
+`ConnectivityCheckEnabled` (polkit's `org.freedesktop.NetworkManager.enable-disable-connectivity-check`
+allows the active session), and NetworkManager keeps that choice in `/var/lib/NetworkManager/NetworkManager-intern.conf`, which
+outranks this file. With the check on, a network that answers with a sign-in page is reported as
+a captive portal and Plasma's network applet offers to open it. `nmtui.desktop` gives `nmtui` a menu entry under its own name, described
 as *Network connections in a terminal* and run in one. Its categories are `Network;ConsoleOnly;`
 and not `Settings`, so it sits beside the network applications rather than among the settings
 pages, and a search for *network* lists System Settings' Wi-Fi & Networking page and it as two
@@ -84,7 +90,8 @@ plainly different things.
   modem connections, and name where [ppp](#port-ppp) installs `pppd`.
 - `-Dconcheck=true` — Build connectivity checking, which fetches a known URL over
   [curl](#port-curl) to tell a working link from a captive portal. It runs only when a
-  `[connectivity]` section in `NetworkManager.conf` names a `uri`, and KDOS ships no such section.
+  `[connectivity]` section names a `uri` and the check is enabled; `20-kdos-connectivity.conf`
+  names the uri and leaves it off.
 - `-Dnm_cloud_setup=false` — Build no `nm-cloud-setup`, the tool that configures networking from
   a cloud provider's metadata service.
 - `-Dfirewalld_zone=false` — Install no firewalld zone for shared connections. firewalld is not in

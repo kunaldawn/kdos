@@ -11,174 +11,59 @@
 # Two suites run here. testing/selftest.sh runs everywhere and skips what it
 # cannot build; what it skips on a bare host is most of the interesting half —
 # the sd-bus blocks, the KDOS daemons on a bus of their own, kdos-boxsock, the
-# runner and the notifier. Each skip says
-# so, which is honest, but a block that is skipped on every machine is a block
-# nobody runs. testing/plasmatest.sh runs nowhere else at all: it builds every
-# KDOS Qt port with its QtTest suites, lints every KDOS QML file and installs
-# every package, and refuses on a host without these tools.
+# runner and the notifier. Each skip says so, which is honest, but a block
+# that is skipped on every machine is a block nobody runs.
+# testing/plasmatest.sh runs nowhere else at all: it builds every KDOS Qt port
+# with its QtTest suites, lints every KDOS QML file and installs every
+# package, and refuses on a host without these tools.
 #
-# It is Alpine because the target is musl and a feature-test difference is
-# worth meeting here rather than in a phase build, and it is edge because only
-# edge carries Plasma 6.8, KDE Frameworks 6.31 and Qt 6.11 — the release set
-# KDOS builds, a point release behind at most.
+# IT IS KDOS. The base is the KDOS SDK (the build argument SDK, which
+# testing/devdeps-image.sh sets to $KDOS_SDK or the ref ports/sdk.idx pins),
+# and over it go the packages of testing/devdeps's closure, built from this
+# tree's recipes: the same Qt, KDE Frameworks and Plasma, with the same
+# patches, as the image the code under test ships in. What testing/devdeps
+# names, and why each is there, is in that file.
 #
-# THE C HALF carries exactly what selftest.sh probes for:
+# THE PACKAGES ARE THE BUILD CONTEXT `devdeps` (build/devdeps, which
+# testing/devdeps-image.sh stages): pkgs/ holds the files, ports/ each one's
+# recipe, and `order` one line per package, `<port> <file> <sha256>`, every
+# port after the ports it depends on. The context is bind-mounted for the one
+# RUN, so the packages are not copied into a layer of their own. A package
+# the SDK already holds as the same bytes (its .pkgsha is the line's sha256)
+# is skipped; any other is installed with kpkgadd, which upgrades a package
+# the SDK holds at another build, so a library the tree has moved on is
+# replaced together with everything of the closure built against it. kpkgadd
+# runs with every facet (KPKG_FACETS unset is `all`): the headers, pkg-config
+# files and CMake configs are what the suites build against. The layer fails
+# when a pkg-config file it installed requires a package no pkg-config file
+# provides: the ports of ports/buildonly are in the closure only where
+# testing/devdeps names them, and a header package left out is a configure
+# that fails in plasmatest.sh with an error about the package that needed it.
 #
-#     pkg-config: basu libpng sqlite3 wayland-client, and wayland-protocols'
-#                 security-context-v1.xml
-#     command -v: cpio dbus-daemon dbus-run-session dbus-send dbus-monitor
-#                 duk gdbus node python3 xz zstd
-#
-# THE QT HALF is what a KDOS Qt port's CMakeLists asks find_package for —
-# Qt 6 with its private headers, every Framework a KCM, plasmoid, KWin plugin
-# or the installer links, and Plasma's own libraries (libplasma, KWin,
-# KDecoration, plasma-workspace, libksysguard, layer-shell-qt, Plasma
-# Activities) — and what plasmatest.sh runs: ctest, dbus-run-session for the
-# tests that need a session bus, qmllint, kpackagetool6 with every package
-# structure Plasma and KWin install, clang-format, node for the desk layout
-# scripts, and fontTools with JetBrains Mono, Noto and DejaVu for
-# testing/monofont.py: its --selftest, and the face against a chain named with
-# --fallback, since Alpine has no Terminus (TTF), the last face of the chain
-# KDOS ships, which a --root run reads from the built tree.
-#
-# THE HEADLESS HALF is testing/headless.sh and the kdos command's session
-# blocks: weston's headless backend with its desktop shell is the compositor
-# the AT-SPI surface dumps run under (KWin's virtual backend needs a render
-# device a container does not have), at-spi2-core and pyatspi read the
-# accessibility tree, flask, lxml and numpy are selenium-webdriver-at-spi's
-# for --webdriver, and python's dbus and GObject bindings drive
-# testing/fixtures/kdos-command/fakesession.py, the fake Plasma session
-# `kdos phosphor`, `kdos desk` and `kdos tiling` are tested against.
-#
-# qmllint resolves an import only against a QML module that is installed, so
-# the applications whose modules KDOS's QML imports are here too:
-# plasma-welcome (the Welcome pages), plasma-desktop (the Breeze greeter the
-# KDOS SDDM theme is made from) and sddm (the greeter's components). The ports
-# that generate KDOS's packages run here as well, so libjpeg-turbo's cjpeg is
-# here for the look-and-feel previews and Pillow for the SDDM theme's preview.
-#
-# PLASMA-WELCOME IS THE TREE'S, BUILT OVER ALPINE'S. The KDOS Welcome pages
-# call Utils.globalShortcutTexts, which a patch of the tree's plasma-welcome
-# adds, and qmllint reads Utils from the qmltypes that build installs: against
-# Alpine's unpatched one every page that calls it fails. The layer runs the
-# recipe's own build.sh, with its patches, from the build context `welcome`
-# (the recipe directory, which testing/devdeps-image.sh names), on the tarball
-# its recipe pins, and installs into /usr over Alpine's package, whose
-# run-time dependencies stay.
-#
-# The KDOS SDDM theme is Breeze's greeter, copied from plasma-desktop, and
-# its build installs plasma-desktop's LGPL text from where a KDOS package
-# keeps its licences, /usr/share/licenses/<port>/; Alpine keeps none, so the
-# image puts the LICENSES of the tree's plasma-desktop release there.
-#
-# DISCOVER IS THE TREE'S OWN RELEASE, BUILT HERE. libdiscover installs no
-# header, and every plugin interface carries discover's full version in its
-# IID, so kdos-discover configures only against the exact release the tree
-# ships and refuses any other. Alpine's discover is another point release and
-# has no headers, so a layer builds the tree's: the version and sha256
-# testing/devdeps-image.sh reads out of the discover recipe (the defaults below
-# are that recipe's at the time of writing), from the same tarball, with the
-# recipe's flags, installed into /usr, and libdiscover's headers copied to
-# /usr/include/discover the way the recipe copies them.
-#
-# ONE THING STILL SKIPS HERE, and it is named rather than left to be found:
-# busctl, which gates the kdos-powerd and kdos-sysupdated bus blocks. Alpine
-# ships it in no package, so those blocks stay skipped on this image even
-# though their sd-bus and dbus-daemon halves are both here.
-#
-# GNU tar IS NOT OPTIONAL HERE. Alpine's default is busybox's, and the
-# reproducible-build block answers "the synthetic port did not build" with it,
-# which stops the suite there.
-#
-# NOR IS duktape. It is the engine polkitd runs a .rules file in, and the
-# shipped rules are the whole of KDOS's own daemons' authorisation. Without
-# `duk` the block that evaluates them skips with a message, and a check that
-# never runs is worse than no check: it reads as covered.
-#
-# clang-format is the newest clangNN-extra-tools edge carries, picked at build
-# time from the index the layer fetched: edge retires an old LLVM major every few
-# months, and a pinned name would stop the image building on the day it does.
+# selftest.sh's busctl blocks run here: elogind owns /usr/bin/busctl. Its
+# polkit block evaluates the shipped rules with duktape's own `duk`, the
+# engine polkitd runs them in. testing/atspi/headless.sh draws under weston's
+# headless backend (ports/core/wl/weston/kfs.md says why weston and not
+# KWin's virtual backend) and makes the account its dumps run as with
+# shadow's useradd.
 
-FROM alpine:edge
+ARG SDK=localhost/kdos-sdk
+FROM ${SDK}
 
-RUN apk add --no-cache \
-        bash build-base pkgconf python3 \
-        libpng-dev sqlite-dev wayland-dev wayland-protocols \
-        basu-dev dbus glib cpio tar xz zstd fakeroot \
-        font-dejavu fontconfig duktape
+RUN --mount=type=bind,from=devdeps,target=/devdeps \
+    while read -r port file sha; do \
+        have=$(cat "/var/lib/kpkg/db/.pkgsha/$port" 2>/dev/null || true); \
+        [ "$have" = "$sha" ] && continue; \
+        PORT_REPO=/devdeps/ports kpkgadd "/devdeps/pkgs/$file" > /dev/null || { echo "kpkgadd $file failed" >&2; exit 1; }; \
+    done < /devdeps/order \
+ && cd /usr/lib/pkgconfig \
+ && for pc in *.pc /usr/share/pkgconfig/*.pc; do \
+        n=$(basename "$pc" .pc); \
+        pkg-config --cflags --libs "$n" > /dev/null 2>&1 \
+            || { echo "devdeps: $pc requires a package the image does not hold:" >&2; \
+                 pkg-config --cflags --libs "$n" >&2; exit 1; }; \
+    done
 
-RUN apk update && apk add \
-        cmake samurai extra-cmake-modules gettext-dev patch \
-        qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev \
-        qt6-qtwayland-dev qt6-qttools-dev qt6-qtsvg-dev qt6-qtshadertools-dev \
-        karchive-dev kauth-dev kcmutils-dev kcodecs-dev kcolorscheme-dev \
-        kconfig-dev kconfigwidgets-dev kcoreaddons-dev kcrash-dev \
-        kdbusaddons-dev kdeclarative-dev kded-dev kdoctools-dev \
-        kglobalaccel-dev kguiaddons-dev ki18n-dev kiconthemes-dev \
-        kidletime-dev kio-dev kirigami-dev kitemmodels-dev kjobwidgets-dev \
-        knotifications-dev knotifyconfig-dev kpackage-dev krunner-dev \
-        kservice-dev kstatusnotifieritem-dev ksvg-dev kwidgetsaddons-dev \
-        kwindowsystem-dev kxmlgui-dev solid-dev bluez-qt-dev \
-        networkmanager-qt-dev modemmanager-qt-dev kirigami-addons-dev \
-        libplasma-dev kwin-dev kdecoration-dev kwayland-dev \
-        plasma-workspace-dev plasma-activities-dev libksysguard-dev \
-        layer-shell-qt-dev kpipewire-dev kscreenlocker-dev \
-        plasma-wayland-protocols polkit-qt-dev qcoro-dev \
-        appstream-dev appstream-qt elogind-dev purpose-dev fwupd-dev \
-        plasma-desktop plasma-welcome sddm breeze breeze-icons \
-        nodejs py3-fonttools font-jetbrains-mono font-noto \
-        libjpeg-turbo-utils curl \
-        weston weston-backend-headless weston-shell-desktop at-spi2-core \
-        py3-atspi py3-gobject3 py3-dbus py3-flask py3-lxml py3-numpy \
- && apk add "$(apk search -q 'clang*-extra-tools' | grep -E '^clang[0-9]+-extra-tools$' | sort -V | tail -1)" \
- && rm -rf /var/cache/apk/*
-
-ARG DISCOVER_VERSION=6.8.2
-ARG DISCOVER_SHA256=2bc7280155adb003498a3b31817be8815673cc665b424b98b8250cc97dff5bc6
-RUN mkdir /tmp/discover && cd /tmp/discover \
- && curl -fsSLo discover.tar.xz \
-        "https://download.kde.org/stable/plasma/$DISCOVER_VERSION/discover-$DISCOVER_VERSION.tar.xz" \
- && echo "$DISCOVER_SHA256  discover.tar.xz" | sha256sum -c - \
- && tar -xf discover.tar.xz --strip-components=1 \
- && cmake -S . -B build -G Ninja \
-        -D CMAKE_INSTALL_PREFIX=/usr -D KDE_INSTALL_LIBDIR=lib -D CMAKE_BUILD_TYPE=Release \
-        -D KDE_INSTALL_USE_QT_SYS_PATHS=ON -D BUILD_TESTING=OFF -D KF_SKIP_PO_PROCESSING=ON \
-        -D BUILD_SystemdSysupdateBackend=ON -D BUILD_FwupdBackend=ON \
-        -D BUILD_FlatpakBackend=OFF -D BUILD_SnapBackend=OFF -D BUILD_PackageKitBackend=OFF \
-        -D BUILD_RpmOstreeBackend=OFF -D BUILD_HoloBackend=OFF -D BUILD_DummyBackend=OFF \
-        -D BUILD_AlpineApkBackend=OFF -D BUILD_AppStreamPreviewBackend=OFF \
-        -D CMAKE_DISABLE_FIND_PACKAGE_KF6NewStuff=ON -D CMAKE_DISABLE_FIND_PACKAGE_KF6UserFeedback=ON \
-        -D CMAKE_DISABLE_FIND_PACKAGE_Qt6WebView=ON -D WITH_KCM=ON -D WITH_NOTIFIER=ON -Wno-dev \
- && cmake --build build && cmake --install build \
- && (cd libdiscover && find . \( -path ./backends -o -path ./tests \) -prune -o -name '*.h' -print | \
-        while read -r h; do install -Dm644 "$h" "/usr/include/discover/$h"; done) \
- && for h in DiscoverConfig.h libdiscover/discovercommon_export.h \
-             libdiscover/notifiers/discovernotifiers_export.h; do \
-        install -Dm644 "build/$h" "/usr/include/discover/${h##*/}"; done \
- && cd / && rm -rf /tmp/discover
-
-ARG WELCOME_VERSION=6.8.2
-ARG WELCOME_SHA256=16ced545dca365a03e42867ae33634d8c9bb0fe0e3fa9ba12eb3600774873d9c
-COPY --from=welcome build.sh *.patch /tmp/welcome-port/
-RUN apk add --no-cache knewstuff-dev py3-pillow \
- && mkdir /tmp/welcome && cd /tmp/welcome \
- && curl -fsSLo welcome.tar.xz \
-        "https://download.kde.org/stable/plasma/$WELCOME_VERSION/plasma-welcome-$WELCOME_VERSION.tar.xz" \
- && echo "$WELCOME_SHA256  welcome.tar.xz" | sha256sum -c - \
- && tar -xf welcome.tar.xz --strip-components=1 \
- && PORT_SRC=/tmp/welcome-port PKG=/ bash -e /tmp/welcome-port/build.sh \
- && cd / && rm -rf /tmp/welcome /tmp/welcome-port
-
-ARG DESKTOP_VERSION=6.8.2
-ARG DESKTOP_SHA256=fff6177d217e60ab747cb34e35ef249afab41c72bbd5ea61d3471ef88864bd80
-RUN mkdir /tmp/desktop && cd /tmp/desktop \
- && curl -fsSLo desktop.tar.xz \
-        "https://download.kde.org/stable/plasma/$DESKTOP_VERSION/plasma-desktop-$DESKTOP_VERSION.tar.xz" \
- && echo "$DESKTOP_SHA256  desktop.tar.xz" | sha256sum -c - \
- && tar -xf desktop.tar.xz --strip-components=1 "plasma-desktop-$DESKTOP_VERSION/LICENSES" \
- && install -d /usr/share/licenses/plasma-desktop \
- && cp -r LICENSES /usr/share/licenses/plasma-desktop/ \
- && cd / && rm -rf /tmp/desktop
-
+ENV LANG=C.UTF-8
 WORKDIR /kdos
 CMD ["bash", "testing/selftest.sh"]

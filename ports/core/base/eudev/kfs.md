@@ -76,3 +76,7 @@ without libudev. The cost is in
 
 `udev.pc` carries `udevdir=/lib/udev`, and a port that installs rules or helpers by asking
 pkg-config for that variable puts them there.
+
+`50-udev-default.rules` gives the real-time and PTP clocks to a `clock` group, which
+`fs/etc/group` carries with no member; `udevd` leaves a node whose group is unknown to root and
+logs the group on every such device.

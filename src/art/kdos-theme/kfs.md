@@ -13,6 +13,7 @@ runs in the `build.sh` of the ports that install what it writes, never in a sess
 | `wallpaper <outdir> --src MARK.png [--size WxH]…` | `KDOS-<Title>/`, a Plasma wallpaper package per accent | `/usr/share/wallpapers`, installed by [kdos-wallpapers](#port-kdos-wallpapers) |
 | `greeter-globals <file> [accent]` | the colour groups, merged into an existing kdeglobals | the kdeglobals a process outside a Plasma session reads |
 | `greeter-globals --sddm <outdir>` | `<accent>/{kdeglobals,plasmarc,kcminputrc}` per accent, and `background.png`, the dark picture of the accent the greeter shows, dimmed until the greeter's text reads on it | the three files the sddm user's `~/.config` takes for the system accent, and the greeter's background |
+| `greeter-picture <src.png> <dst.png> <accent>` | `<dst.png>`, any picture dimmed for that accent's greeter as `background.png` is | the login screen's winter picture, `winter.png` beside each set, installed by [kdos-addons](#port-kdos-addons) |
 | `contrast [-q] FILE…` | a table (none with `-q`), and exit status 1 when any role is below its floor | the gate in `testing/selftest.sh`, and any `build.sh` that installs a scheme |
 | `accents [--long \| --default]` | the accent names; `--long` adds the title, `light` or `dark`, and the scheme the greeter shows | a `build.sh` that makes one file per accent |
 

@@ -3,8 +3,8 @@
 (`std.zig.Ast`), and a tagged ZLS release names the Zig release of the same number as both its
 minimum build and its minimum run-time version (`minimum_zig_version` in `build.zig.zon`,
 `minimum_runtime_zig_version` in `build.zig`). It is built with the installed [zig](#port-zig),
-so the recipe's version and the zig port's move together: a ZLS parsing with another release's
-syntax tree reports syntax errors in correct code.
+so the recipe's version and the zig port's move together; the phase list's comment says
+that a mismatch reports syntax errors in correct code.
 
 ## Flags
 - `ZIG_GLOBAL_CACHE_DIR` — Zig's global cache, which holds compiled artifacts and, under `p/`,
@@ -18,10 +18,10 @@ syntax tree reports syntax errors in correct code.
   and code for the baseline x86-64 rather than the build machine's processor, which every zig
   port names; see
   [zig](../../../../docs/kdos/05-developer/writing-ports.md#zig).
-- `-Dpie=true` — ZLS's own option for a position-independent build: it sets the modules' `pic`
-  setting and makes the `zls` executable a PIE, like every other program in the tree (see
+- `-Dpie=true` — ZLS's own option for a position-independent build. Upstream applies it only to
+  the modules' `pic` setting; with `pie.patch` it makes the executable a PIE as well, like
+  every other program in the tree (see
   [The release flags](../../../../docs/kdos/05-developer/writing-ports.md#the-release-flags)).
-  The built `zls` is a static PIE.
 - `--strip-debug` — On the installed `zls`: remove the DWARF zig writes into the executable and
   keep its symbol table.
 

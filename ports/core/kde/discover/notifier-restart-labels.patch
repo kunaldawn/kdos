@@ -7,6 +7,8 @@ promptShutDown) and start no update, so "Update and Restart" and
 "Update and Shut Down" offer an update that is already done. Label
 them for what they do.
 
+To offer upstream: plasma/discover.
+
 --- a/notifier/DiscoverNotifier.cpp
 +++ b/notifier/DiscoverNotifier.cpp
 @@ -424,8 +424,8 @@ void DiscoverNotifier::showRebootNotification()

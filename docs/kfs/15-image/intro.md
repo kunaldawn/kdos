@@ -113,8 +113,8 @@ ones this phase reads:
 | `KDOS_GIT_TAG`, `KDOS_GIT_RELEASE` | `010_binhost.sh`, `045_identity.sh`, `105_ports.sh`, `115_sdk.sh` | Name the release the image is: `KDOS_GIT_RELEASE` is the tag on `HEAD` only when the checkout is clean, and all four read it; `105_ports.sh` alone reads `KDOS_GIT_TAG`, the tag whatever the checkout's state, and stops the build when it is not a valid release name |
 | `KDOS_PACK_KDOS=1` | `100_packs.sh`, `110_iso.sh` | Packs the root as the base pack `kdos` and puts it on the medium |
 | `KDOS_SDK_IMAGE=1` | `115_sdk.sh` | Writes the SDK container image to `build/sdk/` |
-| `KDOS_ISO_SOURCES=1`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK` | `110_iso.sh` | Copy the tree onto the medium; choose the codec and block size of `system.sfs` |
-| `KDOS_ISO_MAX`, `KDOS_ISO_GATE` | `110_iso.sh` | The release size gate: a base ISO larger than `KDOS_ISO_MAX` bytes (1,900 MiB) fails the step unless `KDOS_ISO_GATE=0` |
+| `KDOS_ISO_SOURCES=1`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK` | `110_iso.sh` | Copy the tree onto the medium, written as `kdos-full.iso`; choose the codec and block size of `system.sfs` |
+| `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX` | `110_iso.sh` | The release size gate: a base ISO larger than `KDOS_ISO_MAX` bytes (2,040 MiB) fails the step unless `KDOS_ISO_GATE=0`; a sources image is held to `KDOS_ISO_SOURCES_MAX` instead, `0` for no limit |
 
 The `Makefile` works out the `KDOS_GIT_*` values from your clone. A build started any other way
 has none of them, and the steps that read them leave their stamps out, or write `unrecorded`,
@@ -173,7 +173,7 @@ whole tree; the others are local to their step:
 | `090_initramfs.sh` | No `readelf` reads a program's libraries; a program the initramfs carries, or a library one of them links, is installed nowhere or missing from the archive; a program that must be util-linux's or GNU's is another userland's; lvm2 is installed without `lvm`, `dmsetup`, `thin_check` or `cache_check`, or its udev rules run them from outside `/usr/sbin`; a udev rule a root needs is left out or runs a program the initramfs lacks; installed microcode left an empty or missing bundle; or `/lib/modules` is empty |
 | `100_packs.sh` | With `KDOS_PACK_KDOS=1`: `mkfs.erofs` does not honour the excludes |
 | `105_ports.sh` | `ports/shelves`, `sources.idx`, `groups`, `RELEASE`, `buildonly` or `buildheaders`, every recipe under `/ports/core`, or one of the book directories is missing; `ports/RELEASE` is over 16 KiB; the tag on `HEAD` is not a valid release name; a file over 16 MB is in the recipe tree; or no installed package's source is in `sources.idx` |
-| `110_iso.sh` | `KDOS_ISO_COMP` names no known codec or `KDOS_ISO_BLOCK` no block size, `KDOS_ISO_MAX` or `KDOS_ISO_GATE` is malformed, the kernel, the initramfs, the staged recipe tree or Limine is missing, `/ports` is not at its path in `system.sfs` after the append, or the finished image has no EFI partition, no MBR signature or no BIOS boot code, or a base ISO is larger than `KDOS_ISO_MAX` with `KDOS_ISO_GATE=1` |
+| `110_iso.sh` | `KDOS_ISO_COMP` names no known codec or `KDOS_ISO_BLOCK` no block size, `KDOS_ISO_MAX`, `KDOS_ISO_SOURCES_MAX` or `KDOS_ISO_GATE` is malformed, the kernel, the initramfs, the staged recipe tree or Limine is missing, `/ports` is not at its path in `system.sfs` after the append, or the finished image has no EFI partition, no MBR signature or no BIOS boot code, or a base ISO is larger than `KDOS_ISO_MAX` (a sources image than a non-zero `KDOS_ISO_SOURCES_MAX`) with `KDOS_ISO_GATE=1` |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`: the build names no commit, `ports/sdk` names something that is not a port, a package of its closure or a toolchain is not installed in `build/fs`, a path a manifest lists is missing, or `xz` fails |
 
 A step whose tool is not installed at all (`kdos-appbox`, `udevadm`, `makewhatis`, `fc-cache`,

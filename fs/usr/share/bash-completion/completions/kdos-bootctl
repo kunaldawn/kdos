@@ -34,7 +34,7 @@ _kdos_bootctl() {
                 COMPREPLY=($(compgen -W "a b" -- "$cur"))
             fi ;;
         palette) [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "$_kdos_bootctl_accents" -- "$cur")) ;;
-        splash)  [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "phosphor modern" -- "$cur")) ;;
+        splash)  [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "phosphor snow modern" -- "$cur")) ;;
         theme)
             case "$prev" in
                 theme)   COMPREPLY=($(compgen -W "--print $_kdos_bootctl_accents" -- "$cur")) ;;

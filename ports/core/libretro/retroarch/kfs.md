@@ -4,7 +4,13 @@ RetroArch is the libretro frontend: one window, one menu, one set of controller 
 states, shaders and netplay for every emulator and game engine built as a libretro core. In KDOS
 the cores, assets, core information files, databases and controller profiles are ports of their
 own, installed under `/usr/lib/libretro` and `/usr/share/libretro`, and RetroArch is pointed at
-them.
+them. Only the core information files and the controller profiles are in `depends`. The menu is
+RGUI, which draws with no asset files, so RetroArch runs on the installation medium without
+[retroarch-assets](#port-retroarch-assets), 97 MiB installed, or
+[libretro-database](#port-libretro-database), 168 MiB; both are in the `games` group. With the
+assets installed, Ozone, XMB and GLUI can be chosen under Settings, Drivers, Menu. Without the
+database, Import Content's Manual Scan builds a playlist from file names, and Scan Directory,
+which names a game by its checksum in the database, adds nothing.
 
 ## Flags
 
@@ -52,8 +58,7 @@ them.
 
 ## Patches
 
-- `config.patch` — Edit the skeleton `retroarch.cfg` that a first run copies: hide the core updater in the menu, and point the assets, core, core information and controller autoconfiguration directories at `/usr/share/libretro/assets`, `/usr/lib/libretro`, `/usr/share/libretro/info` and `/usr/share/libretro/autoconfig`, where the data and core ports install. Upstream's cores, which the updater downloads, are built for glibc.
-- `database-path.patch` — In the same file, point the content database directory at `/usr/share/libretro/database/rdb`, the [libretro-database](#port-libretro-database) port's.
+- `database-path.patch` — In the skeleton `retroarch.cfg` that `config.patch` edits, point the content database directory at `/usr/share/libretro/database/rdb`, the [libretro-database](#port-libretro-database) port's.
 
 ## Notes
 

@@ -529,6 +529,7 @@ asks.
 |---|---|---|
 | `org.freedesktop.NetworkManager.settings.modify.system` | Yes, for `wheel` at the machine | Editing and deleting a system connection, and reading its passphrase back (see [below](#why-settingsmodifysystem-is-granted)) |
 | `org.freedesktop.udisks2.filesystem-mount-system`, `…filesystem-unmount-others`, `…filesystem-take-ownership`, `…encrypted-unlock-system`, `…encrypted-lock-others`, `…eject-media-system`, `…loop-delete-others`, `…open-device`, `…open-device-system`, `…modify-device-system` | Yes, for `wheel` at the machine | Dolphin and the device notifier mounting a second internal disk and unlocking its container, unmounting what another login mounted, an image writer or GNOME Disks reaching the raw device, formatting and partitioning an internal drive. Their removable twins are `allow_active` already |
+| `com.feralinteractive.GameMode.governor-helper`, `…cpu-helper`, `…procsys-helper` | Yes, for `wheel` at the machine | GameMode (`gamemoded`) setting the CPU governor, taking cores offline and turning off the split-lock mitigation while a game runs, through `pkexec`. Their default is no for everyone, and a game cannot answer a password prompt. `…gpu-helper`, which writes GPU clocks, stays at its default, no |
 | `org.gnome.gparted`, `org.kde.k3b.updatepermissions`, `org.kde.ktexteditor6.katetextbuffer.savefile`, `org.libvirt.unix.manage`, `net.nokyan.Resources.kill` | An administrator's password, kept, for `wheel` at the machine | GParted, K3b setting the burner's permissions, Kate saving a root-owned file, virt-manager on `qemu:///system`, Resources ending another user's process |
 | `org.freedesktop.fwupd.update-internal`, `org.freedesktop.bolt.enroll`, `…authorize`, `…manage`, `org.gtk.vfs.file-operations`, `…file-operations-helper` | An administrator's password, kept, for anybody at the machine | Flashing unsigned system firmware, letting a Thunderbolt device onto the PCIe bus, gvfs's `admin://`. Held at a password whatever a later rules file says; away from the machine the defaults apply, and each is stricter there |
 | `local.kcron.crontab.save` | No | The system crontab: `crond` is built not to read `/etc/crontab`, so a save there would write a file nothing reads. A user's own crontab needs no polkit |
@@ -1216,7 +1217,12 @@ not there is worse off than one who knows it is missing.
   and through it the binhost index and image manifest, at most once an hour when Discover asks; Discover's unattended updates are off
   (`UseUnattendedUpdates=false`). Writing the update into the inactive slot is somebody's decision,
   in Discover or with `kdos update apply`, and an administrator's password. A fix reaches a machine
-  only once a release carries it. `kdos cve` tells you what is behind a known fix.
+  only once a release carries it: a security fix found after a release is tagged ships as a point
+  release of it (0.3.1 after 0.3), a new tag with its own packages and slot image that
+  `kdos update` offers like any release, never as a replaced file of one already published.
+  Only the newest release gets fixes; an older one updates to it in place. `kdos cve` tells you
+  what is behind a known fix, and
+  [`SECURITY.md`](../../../SECURITY.md) says how to report a vulnerability privately.
 - **`kdos-oomd`'s choice between several large processes is tested only against recorded
   process tables.** `kdos-oomd --fixture` exercises victim selection offline, and
   `testing/oomd-fire.sh` makes the daemon fire in a virtual machine against a single memory hog;

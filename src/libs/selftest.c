@@ -687,6 +687,26 @@ static void test_base(void)
 	eq_str(kb_basename("/a/b/c"), "c", "basename");
 	eq_str(kb_basename("bare"), "bare", "basename of a bare name");
 
+	ok(kb_name_ok("app.gimp"), "name: a pack id");
+	ok(kb_name_ok("9a-b_c.d"), "name: a digit first, then . _ -");
+	ok(!kb_name_ok("_x"), "name: an underscore first is refused");
+	ok(!kb_name_ok("-x"), "name: a dash first is an option");
+	ok(!kb_name_ok(".x"), "name: a dot first is hidden");
+	ok(!kb_name_ok(""), "name: empty is refused");
+	ok(!kb_name_ok(NULL), "name: NULL is refused");
+	ok(!kb_name_ok("a/b"), "name: a slash is refused");
+	ok(!kb_name_ok("a b"), "name: a space is refused");
+	{
+		char nm[KB_NAME_MAX + 2];
+
+		memset(nm, 'a', KB_NAME_MAX);
+		nm[KB_NAME_MAX] = '\0';
+		ok(kb_name_ok(nm), "name: 63 characters fit");
+		nm[KB_NAME_MAX] = 'a';
+		nm[KB_NAME_MAX + 1] = '\0';
+		ok(!kb_name_ok(nm), "name: 64 characters are past the limit");
+	}
+
 	eq_str(kb_human_size(0), "0B", "human_size zero");
 	eq_str(kb_human_size(1024), "1.0K", "human_size exact K");
 	eq_str(kb_human_size(1536), "1.5K", "human_size fractional");

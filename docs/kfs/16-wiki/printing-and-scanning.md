@@ -9,7 +9,7 @@ own, [Avahi and mDNS](avahi-and-mdns.md).
 
 The base the ISO carries holds the print service, the network and IPP-over-USB support, the
 **Printers** page and scanning through SANE. The printer drivers (gutenprint, hplip, brlaser,
-splix, foomatic-db), skanlite and ptouch-print are not in it; `sudo kdos update install <port>`
+splix, foomatic-db, epson-inkjet-printer-escpr), skanlite and ptouch-print are not in it; `sudo kdos update install <port>`
 adds each (see [Installing software](updating.md#installing-software)).
 
 | Part | Ports |
@@ -17,7 +17,7 @@ adds each (see [Installing software](updating.md#installing-software)).
 | The print service | [cups](#port-cups), with [cups-filters](#port-cups-filters), [libcupsfilters](#port-libcupsfilters), [libppd](#port-libppd) and [ghostscript](#port-ghostscript) to turn a job into what a printer takes |
 | Printers announced on the network | [cups-browsed](#port-cups-browsed) |
 | USB printers and scanners that speak IPP | [ipp-usb](#port-ipp-usb) |
-| Drivers for printers that need one | [gutenprint](#port-gutenprint), [hplip](#port-hplip), [brlaser](#port-brlaser), [splix](#port-splix), [foomatic-db](#port-foomatic-db) |
+| Drivers for printers that need one | [gutenprint](#port-gutenprint), [hplip](#port-hplip), [brlaser](#port-brlaser), [splix](#port-splix), [foomatic-db](#port-foomatic-db), [epson-inkjet-printer-escpr](#port-epson-inkjet-printer-escpr) |
 | Setting printers up | [print-manager](#port-print-manager): the **Printers** page of System Settings, the print queue window and the tray applet; [system-config-printer](#port-system-config-printer) |
 | Scanning | [sane-backends](#port-sane-backends), [sane-airscan](#port-sane-airscan) for network scanners, [skanlite](#port-skanlite) |
 | Label printers | [ptouch-print](#port-ptouch-print) |
@@ -62,16 +62,16 @@ no flag; `ipp-usb` runs in `standalone` mode, which keeps it running between dev
 CUPS is configured with [`lpadmin`]{.idx} and `root` as its administrative groups, runs filters as `lp`, and listens
 on a local socket under [`/run/cups`]{.idx}:
 
-<!-- kfs:include ports/core/printing/cups/build.sh lines=26-31 pin=f36619f7c808 -->
+<!-- kfs:include ports/core/printing/cups/build.sh lines=27-32 pin=f36619f7c808 -->
 
 The `kdos` account is in `lpadmin`, in the shipped `/etc/group`:
 
-<!-- kfs:include fs/etc/group lines=31-31 pin=7cbe296482c0 -->
+<!-- kfs:include fs/etc/group lines=32-32 pin=7cbe296482c0 -->
 
 A password asked for by the web interface is checked through PAM, with the file the cups port
 writes:
 
-<!-- kfs:include ports/core/printing/cups/build.sh lines=49-54 pin=06a021f5fcdc -->
+<!-- kfs:include ports/core/printing/cups/build.sh lines=50-55 pin=06a021f5fcdc -->
 
 ### /etc/cups/
 
@@ -139,7 +139,8 @@ To turn printing off, `sudo service disable cups` and `sudo service stop cups`; 
    network printers announced by mDNS, USB printers and IPP-over-USB devices.
 2. Select the printer. For a driverless printer, choose **IPP Everywhere** (or **driverless**) as
    the driver; for one that needs a vendor driver, pick the make and model. Those models come from
-   the driver ports, gutenprint, hplip, brlaser, splix and foomatic-db, so install the one your
+   the driver ports, gutenprint, hplip, brlaser, splix, foomatic-db and
+   epson-inkjet-printer-escpr, so install the one your
    printer needs first, for example `sudo kdos update install gutenprint`.
 3. Name the queue and **Finish**. **Set as Default** and **Remove** are on the printer's row.
 

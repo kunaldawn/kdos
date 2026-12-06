@@ -37,14 +37,14 @@ is mounted:
 [`/boot/efi`]{.idx} is where the installer mounts the ESP of an installed system, in the `fstab` it writes
 (`src/system/kinstall-core/install.c`):
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=2946-2951 pin=d44ca257584d -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=2945-2950 pin=d44ca257584d -->
 
 fwupd asks udisks for the ESP. When udisks names none, the recipe's patch describes the FAT
 filesystem mounted at `EspLocation` itself, from sysfs and the udev database; a path that is not a
 FAT mount point is refused, so a machine with nothing mounted there has no ESP rather than a wrong
 one (`ports/core/boot/fwupd/esp-mount-path.patch`, first hunk):
 
-<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=21-42 -->
+<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=21-42 pin=d20d47ec9fdc -->
 
 ### The remotes
 

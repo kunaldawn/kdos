@@ -1,0 +1,12 @@
+# yt-dlp's system-wide options, read by every run of the yt-dlp command:
+# Haruna and mpv run it for YouTube, and PlasmaTube through mpv. A program
+# that imports yt-dlp as a Python module, as AudioTube does, reads no
+# configuration file and gets none of this.
+#
+# YouTube's player hides its stream addresses behind JavaScript challenges.
+# yt-dlp solves them with the scripts of the python3-yt-dlp-ejs port, run in a
+# JavaScript engine, and without one it lists no playable format for most
+# videos. Deno is the engine yt-dlp looks for by default and is not a port;
+# quickjs-ng's `qjs` is the one this system carries. A user's own
+# ~/.config/yt-dlp/config adds to this file, and `--ignore-config` skips both.
+--js-runtimes quickjs

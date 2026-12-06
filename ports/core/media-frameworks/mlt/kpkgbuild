@@ -16,4 +16,4 @@ sha256      = 8800e343f43aaa885bd5d9d23553030fa220aa3e2f0c94d9fd6a936d41638cdd  
 description = MLT multimedia framework: the video editing engine under Kdenlive and Shotcut
 homepage    = https://www.mltframework.org/
 license     = LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later
-depends     = cmake ninja pkgconf ffmpeg fftw gdk-pixbuf pango fontconfig libexif libxml2 zlib glib ladspa lilv libebur128 libsamplerate rtaudio rubberband sdl2-compat sox vidstab libvorbis frei0r-plugins qt6-qtbase qt6-qtsvg alsa-lib libpulse movit libX11 libglvnd opencv rnnoise libspatialaudio
+depends     = cmake ninja pkgconf ffmpeg fftw gdk-pixbuf pango fontconfig libexif libxml2 zlib glib ladspa lilv libebur128 libsamplerate rtaudio rubberband sdl2-compat sox vidstab libvorbis frei0r-plugins qt6-qtbase qt6-qtsvg alsa-lib libpulse movit libX11 libglvnd rnnoise libspatialaudio

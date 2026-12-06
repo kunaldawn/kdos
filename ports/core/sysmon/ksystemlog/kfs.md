@@ -35,8 +35,10 @@ root process reaches no display and aborts. There is no build option for the key
 
 ## Notes
 
-`/var/log/messages`, `/var/log/kern.log` and `/var/log/auth.log` are made readable by root alone
-at boot, and `dmesg` is restricted to root, so an ordinary account reads only the cron tab: the
-system and authentication tabs report that the file cannot be read, and the kernel tab is empty.
-The window therefore opens on the cron tab. The X.org and X session tabs look for an X server's
-logs, which this machine never writes.
+`/var/log/messages`, `/var/log/kern.log` and `/var/log/auth.log` are `root:wheel`, mode 0640, from
+boot and after every rotation (see [sysklogd](#port-sysklogd)), so an administrator, who is in
+`wheel`, reads the system and authentication tabs, and the window opens on the system tab. The
+kernel tab shows what `dmesg` prints, which is restricted to root, so it stays empty; the kernel's
+lines are also in the system tab, since `/var/log/messages` takes `kern.*`. An account outside
+`wheel` reads only the cron tab, and the system tab reports that the file cannot be read. The X.org
+and X session tabs look for an X server's logs, which this machine never writes.

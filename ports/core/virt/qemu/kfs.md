@@ -25,8 +25,13 @@ boot, compiled from the sources in the tarball's `roms/`.
 - `--enable-sdl` — `-display sdl`, through [sdl2-compat](#port-sdl2-compat).
 - `--enable-opengl` — GL scanout in the GTK and SDL windows and on the D-Bus display, and the
   `egl-headless` display, through [libepoxy](#port-libepoxy) on Mesa's EGL.
-- `--disable-virglrenderer` — with `--disable-rutabaga-gfx`: no 3D for the guest
-  (`virtio-vga-gl`). virglrenderer is not a port, so a guest renders in software.
+- `--enable-virglrenderer` — 3D for the guest through [virglrenderer](#port-virglrenderer):
+  `-device virtio-vga-gl` (or `virtio-gpu-gl`) with a GL display (`-display gtk,gl=on`,
+  `sdl,gl=on`, `egl-headless` or SPICE with `gl=on`) gives the guest's Mesa an OpenGL driver
+  (`virgl`) that renders on the host's GPU, and `virtio-gpu-gl,venus=on` with `blob=on` and
+  `hostmem=` gives it Vulkan (Venus). The device needs a display with OpenGL; a guest given a
+  plain `virtio-vga` renders in software.
+- `--disable-rutabaga-gfx` — no gfxstream/cross-domain 3D: `rutabaga_gfx` is not a port.
 - `--enable-curses` — a text-mode console, `-display curses`.
 - `--enable-vnc` — with `--enable-vnc-jpeg`, `--enable-png` and `--enable-vnc-sasl`: a guest's
   screen served to any VNC viewer. KDOS's own `testing/vnc-shot.py` drives a virtual machine that

@@ -438,17 +438,10 @@ static void sleep_ms(int ms)
  * A service name reaches this program from argv and is then used to build
  * paths. Anything that is not a plain name is refused rather than escaped:
  * there is nothing a slash or a glob character could legitimately mean here.
+ * The rule is libkbase's one name rule, the one kdos-appbox applies to a box
+ * and kdos-packd to a pack id.
  */
-static int name_ok(const char *s)
-{
-	if (!*s || strlen(s) > 64)
-		return 0;
-	for (const char *c = s; *c; c++)
-		if (!isalnum((unsigned char)*c) && *c != '_' && *c != '-' &&
-		    *c != '.')
-			return 0;
-	return 1;
-}
+#define name_ok kb_name_ok
 
 /* NN_<something>.sh -> <something>, or NULL. */
 static const char *script_name(const char *file)
@@ -1269,10 +1262,35 @@ static int cmd_list(void)
 	return 0;
 }
 
-static void usage(void)
+/* The name this run was started by, `ksvc` or `service`: what a usage
+ * line and an error tell a person to type. */
+static const char *g_self = "service";
+
+/*
+ * THE COMMAND-LINE CONVENTION every KDOS program keeps (testing/clicheck.py
+ * holds it): `help`, `--help` and `-h` print the usage on stdout and exit 0;
+ * a usage error (no command, an unknown one, a missing or malformed service
+ * name) prints on stderr and exits 2; every error goes to stderr, so a
+ * script reading `service list` or a status line reads only the answer.
+ */
+static int usage_error(const char *fmt, ...)
+	__attribute__((format(printf, 1, 2)));
+static int usage_error(const char *fmt, ...)
 {
-	printf("Usage: service [--user] <command> [service-name]\n"
-	       "\n"
+	va_list ap;
+
+	fprintf(stderr, "%s: ", g_self);
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	fprintf(stderr, " — try: %s help\n", g_self);
+	return 2;
+}
+
+static void usage(FILE *o)
+{
+	fprintf(o, "Usage: %s [--user] <command> [service-name]\n", g_self);
+	fprintf(o, "\n"
 	       "Commands:\n"
 	       "  list              List all available services and their status\n"
 	       "  status <name>     Show status of a specific service\n"
@@ -1295,8 +1313,23 @@ static void usage(void)
 	       "  service --user restart pipewire\n");
 }
 
+static int is_verb(const char *cmd)
+{
+	static const char *const VERBS[] = { "status", "start", "stop",
+					     "restart", "enable", "disable" };
+
+	for (size_t i = 0; i < sizeof(VERBS) / sizeof(VERBS[0]); i++)
+		if (!strcmp(cmd, VERBS[i]))
+			return 1;
+	return 0;
+}
+
 int ksvc_main(int argc, char **argv)
 {
+	const char *self = strrchr(argv[0], '/');
+	self = self ? self + 1 : argv[0];
+	if (!strcmp(self, "ksvc"))
+		g_self = "ksvc";
 	int want_user = argc > 1 && !strcmp(argv[1], "--user");
 	if (want_user) {
 		argv[1] = argv[0];
@@ -1304,8 +1337,8 @@ int ksvc_main(int argc, char **argv)
 		argv++;
 	}
 	if (argc < 2) {
-		usage();
-		return 1;
+		usage(stderr);
+		return 2;
 	}
 	select_table(want_user);
 	const char *cmd = argv[1];
@@ -1315,12 +1348,12 @@ int ksvc_main(int argc, char **argv)
 		return cmd_supervise(argc - 2, argv + 2);
 	if (!strcmp(cmd, "stop-supervised")) {
 		if (argc < 3)
-			kb_die("usage: ksvc stop-supervised <name>");
+			return usage_error("usage: ksvc stop-supervised <name>");
 		return cmd_stop_supervised(argv[2]);
 	}
 	if (!strcmp(cmd, "check")) {
 		if (argc < 3)
-			kb_die("usage: ksvc check <name>");
+			return usage_error("usage: ksvc check <name>");
 		return cmd_check(argv[2]);
 	}
 
@@ -1328,25 +1361,28 @@ int ksvc_main(int argc, char **argv)
 		return cmd_list();
 	if (!strcmp(cmd, "help") || !strcmp(cmd, "--help") ||
 	    !strcmp(cmd, "-h")) {
-		usage();
+		usage(stdout);
 		return 0;
 	}
 
-	if (argc < 3) {
-		printf("Usage: service %s%s <name>\n", g_user ? "--user " : "",
-		       cmd);
-		return 1;
-	}
+	/* The verb is judged before its name is asked for: `service frob`
+	 * is an unknown command, not a known one missing its name. */
+	if (!is_verb(cmd))
+		return usage_error("unknown %s '%s'",
+				   cmd[0] == '-' ? "option" : "command", cmd);
+	if (argc < 3)
+		return usage_error("usage: %s %s%s <name>", g_self,
+				   g_user ? "--user " : "", cmd);
 	const char *name = argv[2];
-	if (!name_ok(name)) {
-		printf("Error: bad service name '%s'\n", name);
-		return 1;
-	}
+	if (!name_ok(name))
+		return usage_error("bad service name '%s': a name is up to 64 "
+				   "letters, digits, '-', '_' and '.'", name);
 
 	if (!strcmp(cmd, "enable") || !strcmp(cmd, "disable")) {
 		char *script = find_script(name);
 		if (!script) {
-			printf("Error: Service '%s' not found\n", name);
+			fprintf(stderr, "%s: no service '%s' — try: %s %slist\n",
+				g_self, name, g_self, g_user ? "--user " : "");
 			return 1;
 		}
 		free(script);
@@ -1363,16 +1399,10 @@ int ksvc_main(int argc, char **argv)
 		return 0;
 	}
 
-	if (strcmp(cmd, "status") && strcmp(cmd, "start") &&
-	    strcmp(cmd, "stop") && strcmp(cmd, "restart")) {
-		printf("Error: Unknown command '%s'\n", cmd);
-		usage();
-		return 1;
-	}
-
 	char *script = find_script(name);
 	if (!script) {
-		printf("Error: Service '%s' not found\n", name);
+		fprintf(stderr, "%s: no service '%s' — try: %s %slist\n",
+			g_self, name, g_self, g_user ? "--user " : "");
 		return 1;
 	}
 

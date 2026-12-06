@@ -449,7 +449,7 @@ int kb_run_tty(const KbArgv *a)
  * been told a program finished, and one that stopped drawing to raise a toast
  * about it would be a terminal that stops when anything says anything. The
  * middle process exits at once and `init` reaps the grandchild, which is the
- * same shape `con_spawn()` uses for the same reason.
+ * same shape kb_run_detach() uses for the same reason.
  *
  * No bus library is linked. `gdbus` is on every image for the portal, and a
  * machine without it raises nothing rather than failing.

@@ -358,6 +358,17 @@ if python3 script/lib/imageset.py --seeds ports/sdk --check > "$SP/imageset-sdk"
 else
     bad "SDK image" "$(head -3 "$SP/imageset-sdk" | tr '\n' ' ')"
 fi
+# testing/devdeps seeds the development image testing/devdeps-image.sh
+# installs over the SDK. Beside its names, every port a src/desktop or src/art
+# recipe depends on must be in its closure: plasmatest.sh builds those ports
+# in the image, and a library the closure leaves out fails their configure
+# there and nowhere else.
+if python3 script/lib/imageset.py --seeds testing/devdeps --check \
+        --covers desktop --covers art > "$SP/imageset-dev" 2>&1; then
+    note "development image" "$(sed 's/^imageset: //' "$SP/imageset-dev")"
+else
+    bad "development image" "$(head -3 "$SP/imageset-dev" | tr '\n' ' ')"
+fi
 grep -qE '^[[:space:]]*-e KDOS_SDK_IMAGE=' Makefile \
     || bad "SDK image knob" "the Makefile does not pass KDOS_SDK_IMAGE into the container"
 grep -qE '^[[:space:]]*KDOS_SDK_IMAGE=' script/chroot/exec.sh \
@@ -565,6 +576,66 @@ while IFS='	' read -r _k _f _why; do
     esac
 done < "$SP/rsreal"
 [ -s "$SP/rsreal" ] || note "release set" "no KDE ports"
+
+echo
+echo "==> the Qt 6 set is one release"
+# Every qt6-* module but Qt WebEngine and Qt WebView builds against
+# qt6-qtbase's private headers, which change from one Qt release to the next,
+# so the set is one version: a module left at another one fails to compile or
+# breaks at run time. Qt WebEngine is released on its own schedule, and
+# qt6-qtwebview links its private libraries, so those two are one version of
+# their own. PySide6 is generated from the Qt headers of its minor release and
+# its patch releases lag Qt's, so python3-pyside6 is held to the set's first
+# two version components. A tree that breaks any of the three is refused,
+# naming the ports at each version.
+#
+# It proves itself on testing/fixtures/qtset first: the set passes, and each
+# copy with one port moved fails.
+qt_set() {
+    awk '
+        function flush() {
+            if (n == "" || v == "") return
+            if (n == "qt6-qtwebengine" || n == "qt6-qtwebview") { web[v] = web[v] " " n; return }
+            if (n == "python3-pyside6") { pyside = v; return }
+            if (n ~ /^qt6-/) { qt[v] = qt[v] " " n; cq[v]++ }
+        }
+        FNR == 1 { flush(); n = v = "" }
+        /^name[[:blank:]]*=/    && n == "" { n = $0; sub(/^name[[:blank:]]*=[[:blank:]]*/, "", n) }
+        /^version[[:blank:]]*=/ && v == "" { v = $0; sub(/^version[[:blank:]]*=[[:blank:]]*/, "", v) }
+        END {
+            flush()
+            nq = 0; for (x in qt) { nq++; if (cq[x] > most) { most = cq[x]; set = x } }
+            line = ""; for (x in qt) line = line "; " cq[x] " at " x (nq > 1 && x != set ? " (" substr(qt[x], 2) ")" : "")
+            if (nq) print (nq > 1 ? "BAD\tqt6\tthe Qt set is more than one release: " : "OK\tqt6\t") substr(line, 3)
+            nw = 0; line = ""; for (x in web) { nw++; line = line "; " substr(web[x], 2) " at " x }
+            if (nw) print (nw > 1 ? "BAD\tqtwebengine\tQt WebEngine and Qt WebView are two releases: " : "OK\tqtwebengine\t") substr(line, 3)
+            if (pyside != "" && set != "") {
+                split(pyside, a, "."); split(set, b, ".")
+                print (a[1] "." a[2] == b[1] "." b[2] ? "OK\tpyside6\t" : "BAD\tpyside6\tnot at the Qt set minor version: ") "python3-pyside6 " pyside " with Qt " set
+            }
+        }' "$@" | LC_ALL=C sort
+}
+_qsfix=0
+qt_set $(find testing/fixtures/qtset/set -name kpkgbuild | LC_ALL=C sort) > "$SP/qsset"
+grep -q '^BAD' "$SP/qsset" && { bad "Qt set" "the fixture's set fails: $(grep '^BAD' "$SP/qsset" | cut -f3- | tr '\n' ' ')"; _qsfix=1; }
+[ "$(grep -c '^OK' "$SP/qsset")" = 3 ] || { bad "Qt set" "the fixture's set is not read as Qt, Qt WebEngine and PySide6"; _qsfix=1; }
+for _m in "qt6 qt6/qt6-qtsvg 6.12.2" "qtwebengine qt6/qt6-qtwebengine 6.12.1" "qtwebengine qt6/qt6-qtwebview 6.12.1" "pyside6 qt6/python3-pyside6 6.11.3"; do
+    set -- $_m
+    rm -rf "$SP/qsbump"
+    cp -r testing/fixtures/qtset/set "$SP/qsbump"
+    sed -i "s/^version[[:blank:]]*=.*/version     = $3/" "$SP/qsbump/$2/kpkgbuild"
+    qt_set $(find "$SP/qsbump" -name kpkgbuild | LC_ALL=C sort) > "$SP/qsbumped"
+    [ "$(grep -c '^BAD' "$SP/qsbumped")" = 1 ] && grep -q "^BAD	$1	" "$SP/qsbumped" ||
+        { bad "Qt set" "moving $2 alone to $3 is not refused"; _qsfix=1; }
+done
+qt_set $(for _d in "${PORTS_ALL[@]}"; do case "$_d" in ports/core/*) printf '%s/kpkgbuild\n' "$_d" ;; esac; done) > "$SP/qsreal"
+while IFS='	' read -r _k _f _why; do
+    case "$_k" in
+        BAD) bad "Qt set" "$_why" ;;
+        OK)  [ "$_qsfix" = 0 ] && note "Qt set" "$_f: $_why" ;;
+    esac
+done < "$SP/qsreal"
+[ -s "$SP/qsreal" ] || note "Qt set" "no Qt 6 ports"
 
 echo
 echo "==> every Gear application is in exactly one kde-gear meta"
@@ -2876,7 +2947,7 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
     [ -z "$pa_fix" ] || bad ".gitignore" "ignores tracked fixtures: $(printf '%s' "$pa_fix" | tr '\n' ' ')"
 
     pa_scripts=ok
-    for s in ports/srclib.sh ports/fetch ports/publish script/hooks/pre-push; do
+    for s in ports/srclib.sh ports/fetch ports/publish ports/sfmirror script/hooks/pre-push; do
         if [ ! -f "$s" ]; then
             bad "$s" "missing"; pa_scripts=; continue
         fi
@@ -2886,7 +2957,12 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
         esac
         bash -n "$s" 2>/dev/null || { bad "$s" "bash -n: $(bash -n "$s" 2>&1 | head -1)"; pa_scripts=; }
     done
-    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, pre-push parse" "ok"
+    # kdos-get-full.sh is published for people to run under any POSIX
+    # shell, so it is parsed by one that knows no bash.
+    if command -v dash >/dev/null 2>&1 && ! dash -n script/kdos-get-full.sh 2>/dev/null; then
+        bad script/kdos-get-full.sh "dash -n: $(dash -n script/kdos-get-full.sh 2>&1 | head -1)"; pa_scripts=
+    fi
+    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, sfmirror, pre-push, kdos-get-full.sh parse" "ok"
 
     # ports/sources.idx is how fetch finds an archived file, and fetch reads
     # it only in format 2: a malformed line is a file nothing can locate, a
@@ -3321,7 +3397,8 @@ fi
 # the native one carry the same Name from the same upstream entry, so Kickoff
 # and Discover show two identical rows and nothing tells them apart. A package
 # on an app row that is a port's directory name is that program; the allowed
-# names are libraries and firmware a row pulls into its box, never a program a
+# names are libraries and firmware a row pulls into its box, and zstd, which a
+# `bin` row's build runs to unpack its publisher's .tar.zst, never a program a
 # person launches. The lint runs first on two fixtures, a clean row that must
 # pass and a kcalc row that must fail: an empty port-name walk would otherwise
 # pass every catalogue. KDOS_PREFLIGHT_CATALOGUE points the real run at
@@ -3330,7 +3407,7 @@ catalogue_dups() {
     KDOS_DUPCAT_FILE="$1" python3 - <<'PYDUP'
 import os
 
-allowed = {"ca-certificates", "curl", "sigrok-firmware-fx2lafw"}
+allowed = {"ca-certificates", "curl", "sigrok-firmware-fx2lafw", "zstd"}
 names = set()
 for top in ("ports/core", "src"):
     if not os.path.isdir(top):
@@ -4098,18 +4175,18 @@ else
 fi
 
 echo
-echo "==> every kdos-* command has a manual page"
+echo "==> kdos and every kdos-* command have a manual page"
 # `man kdos-<command>` is how a command on this image explains itself, and
-# kdos-doc generates one page per command from the book. Read off the built
-# tree: the commands are what the ports installed, under every directory on
-# the session's PATH.
+# kdos-doc generates one page per command from the book, `man kdos` among
+# them. Read off the built tree: the commands are what the ports installed,
+# under every directory on the session's PATH.
 if [ ! -d build/fs/usr/bin ]; then
     note "kdos manual pages" "skipped — no build tree"
 else
     _mp=0; _mpn=""
     _mc=0
-    for _c in build/fs/usr/bin/kdos-* build/fs/usr/sbin/kdos-* \
-              build/fs/usr/local/bin/kdos-*; do
+    for _c in build/fs/usr/local/bin/kdos build/fs/usr/bin/kdos-* \
+              build/fs/usr/sbin/kdos-* build/fs/usr/local/bin/kdos-*; do
         [ -e "$_c" ] || [ -L "$_c" ] || continue
         _mc=$((_mc + 1))
         _b=${_c##*/}
