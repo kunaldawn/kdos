@@ -644,7 +644,7 @@ output, because `fs/` is copied verbatim into the target, which carries no Pytho
 |---|---|---|
 | Boot splash penguin | `src/art/kdos-splash/penguin.h` | Cropping and quantising the mascot; no script in the tree does it |
 | Terminal banner logo | `fs/usr/share/kdos/logo.txt` | `src/art/kdos-splash/genlogo.py`, which decodes `penguin.h` |
-| Icon marks | `src/art/kdos-icons/marks/` | `src/art/kdos-icons/genmarks.py` (needs Pillow) |
+| Icon marks (`tux`, `logo`, `install`) | `src/art/kdos-icons/marks/` | `src/art/kdos-icons/genmarks.py` (needs Pillow; reads Bone's colours from `src/libs/libkcolor/kcolor.h`) |
 | The mascot in `kdos-bb` | `src/art/kdos-bb/src/kdostux.c` | `src/art/kdos-bb/genimg.py` (needs Pillow and a C compiler) |
 | The homepage's artwork | `site/assets/art/` | `site/art/genart.py` (needs Pillow), from `kdos.png`, `penguin.h`, `logo.txt` and the marks; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 

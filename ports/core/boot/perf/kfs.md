@@ -86,10 +86,6 @@ and perf is on the kernel's shelf, `boot`, because a group's ports share one she
 - `install-man` — Unlike `try-install-man`, which `install` runs, it stops when asciidoctor is
   missing instead of warning and installing no manuals.
 
-## Patches
-
-- `perf-docs.patch` — Shortens two AsciiDoc heading underlines to the length of the heading above them: the `perf-check(1)` title of `perf-check.txt` and the `OPTIONS for 'perf kwork top'` section heading of `perf-kwork.txt`.
-
 ## Notes
 
 - **Some features depend only on `depends`.** perf has no switch that demands slang, capstone,

@@ -37,4 +37,4 @@ Each port has a page or, when it has nothing unusual about it, a compact card.
 <!-- book-nav -->
 ---
 
-*Part XIV. The kernel.* Previous: [Part XIII. The desktop](../13-desktop/intro.md) · [Contents](../README.md) · Next: [359. Configuring the kernel](configuring.md)
+*Part XIV. The kernel.* Previous: [Part XIII. The desktop](../13-desktop/intro.md) · [Contents](../README.md) · Next: [358. Configuring the kernel](configuring.md)

@@ -76,4 +76,4 @@ package owns, which the unowned report subtracts as generated.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 376.* Previous: [375. The font cache](085-fontcache.md) · [Contents](../README.md) · Next: [377. The image gates](087-gates.md)
+*Part XV. The image, chapter 375.* Previous: [374. The font cache](085-fontcache.md) · [Contents](../README.md) · Next: [376. The image gates](087-gates.md)

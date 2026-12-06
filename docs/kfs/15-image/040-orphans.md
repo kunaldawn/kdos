@@ -85,4 +85,4 @@ The log names each package removed. On a tree that matches the recipes, it print
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 369.* Previous: [368. The application launchers](030-launchers.md) · [Contents](../README.md) · Next: [370. Stamping the build identity](045-identity.md)
+*Part XV. The image, chapter 368.* Previous: [367. The application launchers](030-launchers.md) · [Contents](../README.md) · Next: [369. Stamping the build identity](045-identity.md)

@@ -427,4 +427,4 @@ These are added to the exported `CFLAGS`, `CXXFLAGS` or `LDFLAGS`, never put in 
 <!-- book-nav -->
 ---
 
-*Part XVII. Appendices, chapter 450.* Previous: [449. Canonical build shapes](build-shapes.md) · [Contents](../README.md) · Next: [451. Build times](sbu.md)
+*Part XVII. Appendices, chapter 449.* Previous: [448. Canonical build shapes](build-shapes.md) · [Contents](../README.md) · Next: [450. Build times](sbu.md)

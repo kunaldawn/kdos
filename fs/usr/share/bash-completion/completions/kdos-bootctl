@@ -8,7 +8,7 @@ _kdos_bootctl() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "status select mark-good cancel list crypt set-slot try unfill deploy palette splash theme" -- "$cur"))
+        COMPREPLY=($(compgen -W "status select mark-good cancel list crypt set-slot try unfill deploy loaders palette splash theme" -- "$cur"))
         return
     fi
 
@@ -33,6 +33,12 @@ _kdos_bootctl() {
             elif [ "$COMP_CWORD" -eq 3 ]; then
                 COMPREPLY=($(compgen -W "a b" -- "$cur"))
             fi ;;
+        loaders)
+            case "$prev" in
+                loaders) COMPREPLY=($(compgen -W "--print" -- "$cur") $(compgen -f -- "$cur")) ;;
+                --print) COMPREPLY=($(compgen -f -- "$cur")) ;;
+                *)       COMPREPLY=() ;;
+            esac ;;
         palette) [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "$_kdos_bootctl_accents" -- "$cur")) ;;
         splash)  [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "phosphor snow modern" -- "$cur")) ;;
         theme)

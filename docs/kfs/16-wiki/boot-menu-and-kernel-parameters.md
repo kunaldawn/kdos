@@ -89,7 +89,7 @@ picked by hand until the update finishes it (see
 [A/B slots and rollback](ab-slots-and-rollback.md#updating-through-the-inactive-slot)). It builds every `/KDOS` command
 line from the **first** `/KDOS` entry's, less the words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=957-1012 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=960-1015 pin=c32ce6375367 -->
 
 Every other word carries over, so a word you add to the first entry's `cmdline` reaches every
 `/KDOS` entry the next time the menu is regenerated, and a word you add only to another entry is
@@ -297,4 +297,4 @@ medium and on a machine whose ESP is not mounted. Check `findmnt /boot/efi`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 396.* Previous: [395. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [397. The initramfs and the rescue shell](initramfs-and-rescue.md)
+*Part XVI. System administration, chapter 395.* Previous: [394. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [396. The initramfs and the rescue shell](initramfs-and-rescue.md)

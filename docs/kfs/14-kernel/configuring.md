@@ -337,4 +337,4 @@ On a running system, `zcat /proc/config.gz` shows them with everything else.
 <!-- book-nav -->
 ---
 
-*Part XIV. The kernel, chapter 359.* Previous: [Part XIV. The kernel](intro.md) · [Contents](../README.md) · Next: [360. Building the kernel](building.md)
+*Part XIV. The kernel, chapter 358.* Previous: [Part XIV. The kernel](intro.md) · [Contents](../README.md) · Next: [359. Building the kernel](building.md)

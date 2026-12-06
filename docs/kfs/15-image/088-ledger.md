@@ -86,4 +86,4 @@ root for an exact total.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 378.* Previous: [377. The image gates](087-gates.md) · [Contents](../README.md) · Next: [379. The initramfs](090-initramfs.md)
+*Part XV. The image, chapter 377.* Previous: [376. The image gates](087-gates.md) · [Contents](../README.md) · Next: [378. The initramfs](090-initramfs.md)

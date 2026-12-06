@@ -144,4 +144,4 @@ with the wrong environment or bus; see
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 447.* Previous: [446. Diagnostics](diagnostics.md) · [Contents](../README.md) · Next: [448. Recovering an unbootable system](recovering-an-unbootable-system.md)
+*Part XVI. System administration, chapter 446.* Previous: [445. Diagnostics](diagnostics.md) · [Contents](../README.md) · Next: [447. Recovering an unbootable system](recovering-an-unbootable-system.md)

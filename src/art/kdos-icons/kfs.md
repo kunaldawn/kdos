@@ -15,9 +15,11 @@ own icon theme. Each holds:
 other icon is inherited from `breeze-dark` or `breeze`, then Adwaita, then `hicolor`.
 
 The marks themselves go into `hicolor`, where any theme finds them: `start-here-kdos` (the
-penguin, the Kickoff button the global themes set), and `distributor-logo-kdos` and `kdos`
-(penguin and wordmark, the About page's logo and `/etc/os-release`'s `LOGO`). Both themes also
-carry `start-here-kdos` beside `start-here-kde`.
+penguin, the Kickoff button the global themes set), `distributor-logo-kdos` and `kdos` (penguin and
+wordmark, the About page's logo and `/etc/os-release`'s `LOGO`), and `kdos-install` (the penguin
+with an arrow onto a tray, the live medium's *Install KDOS* entry, the welcome tour's Install
+button and the installer's window). Both themes also carry
+`start-here-kdos` beside `start-here-kde`.
 
 It also ships `/usr/share/icons/default/index.theme`, which names `breeze_cursors`: an application
 that names no cursor theme of its own, Xwayland's among them, reads that file. How the themes
@@ -41,7 +43,11 @@ The theme inherits Breeze but does not name `breeze-icons` in `depends`: that po
 
 The marks in `marks/` are cut from the master artwork, `kdos.png` at the top of the tree, by
 `genmarks.py` on a development host (it needs Pillow); the build only copies the PNGs it committed.
-They are raster, so they are the one part of these themes that does not follow the accent.
+They are raster, so they are the one part of these themes that does not follow the accent, and
+they are neutral instead: the master's Phosphor-green glow is redrawn in Bone's `secondary` and its
+wordmark in Bone's `pdark`, and the install badge is Bone's `dim` under its `primary`. The script
+reads those four from `KCOL_SCHEMES` in `libkcolor`'s `kcolor.h` and names no colour of its own,
+so run it again after Bone changes there.
 
 This port installs before `gtk3`, so it has no `icon-theme.cache` until gtk3 installs
 `gtk-update-icon-cache`, and that install writes one for every theme then present; see

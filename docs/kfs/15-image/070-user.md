@@ -96,4 +96,4 @@ On the image, `/home/kdos`, owned by `kdos` (1000:1000) and mode 0700, holding a
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 373.* Previous: [372. The udev hardware database](060-udev-hwdb.md) · [Contents](../README.md) · Next: [374. The manual index](080-whatis.md)
+*Part XV. The image, chapter 372.* Previous: [371. The udev hardware database](060-udev-hwdb.md) · [Contents](../README.md) · Next: [373. The manual index](080-whatis.md)

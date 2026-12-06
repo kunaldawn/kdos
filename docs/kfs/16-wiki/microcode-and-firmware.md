@@ -56,7 +56,7 @@ the file it resolves to), the first matching pattern winning, so `ath10k/`, `ath
 `ath12k/` go to firmware-atheros before firmware-qualcomm's `ath[0-9]*/` is tried, and keeps its
 own share; [firmware-map](#port-firmware-map) records the whole split instead:
 
-<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-54 -->
+<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-54 pin=fd92885e6a57 -->
 
 The SOF firmware and topologies, without which an Intel DSP loads and makes no sound:
 
@@ -255,4 +255,4 @@ or newer than the upstream release the recipe pins.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 398.* Previous: [397. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [399. A/B slots and rollback](ab-slots-and-rollback.md)
+*Part XVI. System administration, chapter 397.* Previous: [396. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [398. A/B slots and rollback](ab-slots-and-rollback.md)

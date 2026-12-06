@@ -32,9 +32,9 @@ KDOS is not based on Debian, Arch, Fedora or any other distribution: every packa
 
 - **[Built from source](https://kdos.dev/features/#built-from-source)**: Every package in a release is compiled from a recipe in one public repository, apart from firmware and a few other listed exceptions, and every source it uses is checked by its hash and archived.
 - **[No systemd init](https://kdos.dev/features/#no-systemd-init)**: Most distributions start with systemd. KDOS starts with sysvinit and shell scripts you can read, and elogind gives Plasma the logins and sessions it needs.
-- **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: KDE Plasma 6.8.3 on Wayland with KDE's applications (KDE Gear 26.08.3), plus KDOS's own settings pages, widgets, effects and look.
+- **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: KDE Plasma 6.8.4 on Wayland with KDE's applications (KDE Gear 26.08.3), plus KDOS's own settings pages, widgets, effects and look.
 - **[Updates you can undo](https://kdos.dev/features/#updates-you-can-undo)**: On a whole-disk install of 25 GiB or more, an update is written whole into a second copy of the system, and if it does not start, the computer goes back to the version that worked.
-- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: Install any of 2,476 packages prebuilt, build one on your own machine from its recipe, or run a Debian application in a container of its own, which KDOS calls a box.
+- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: Install any of 2,472 packages prebuilt, build one on your own machine from its recipe, or run a Debian application in a container of its own, which KDOS calls a box.
 - **[Signed end to end](https://kdos.dev/features/#signed-end-to-end)**: The recipes, the package list, every package and every update are signed, and your machine checks the signature before it installs anything.
 
 ## See it
@@ -70,7 +70,7 @@ What KDOS is and why it is built this way, how to install and use it, and how ev
 
 How KDOS is built, step by step, in the manner of *Linux From Scratch*, with an entry for every package, and the commands for looking after a running machine.
 
-*17 parts · 453 chapters · an entry for each of the 2,476 packages · HTML and PDF*
+*17 parts · 452 chapters · an entry for each of the 2,472 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 
@@ -82,7 +82,7 @@ KDOS 0.3 is an early release by one person, tested in virtual machines: [Status 
 
 ## Latest release
 
-**[KDOS 0.2](https://kdos.dev/news/v0.2/)**, 30 November 2026. The first release with the KDE Plasma desktop: a live ISO that installs to disk, every package available prebuilt from a signed server, and, on an install that erases a large enough disk, updates you can undo.
+**[KDOS 0.3, the Winter edition](https://kdos.dev/news/v0.3/)**, 31 December 2026. Every port at its newest release, applications on the live ISO, one-click groups, a labelled set of proprietary box apps, the full offline ISO, and opt-in winter extras.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 
@@ -98,7 +98,7 @@ KDOS 0.3 is an early release by one person, tested in virtual machines rather th
 - 4 GB of memory or more: the live session runs from memory, and what you install there takes memory too
 - a USB stick of 2.2 GB or more, or a virtual machine
 - to install, a disk of 25 GiB (27 GB) or more, or 21 GiB (23 GB) without swap. That holds two copies of the system, called *system slots*: an update goes into the copy you are not running, so a bad one can be undone. A smaller disk, down to about 8 GiB without swap, gets one slot and no undo
-- a network for software beyond the ISO, and for firmware the ISO does not carry. *Firmware* is the small program a device loads from the system before it works. The ISO has Intel's, AMD's, MediaTek's and Realtek's. An NVIDIA graphics card from the GeForce GTX 950 on, a Qualcomm, Atheros or Broadcom Wi-Fi card and many laptops' speakers need `sudo kdos firmware sync` first, over Ethernet, a USB-tethered phone or a Wi-Fi card that already works; the installer adds it to the new system when it has a network
+- a network for software beyond the ISO, and for firmware the ISO does not carry. *Firmware* is the small program a device loads from the system before it works. The ISO has Intel's, AMD's, MediaTek's and Realtek's, the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops, and the Cirrus and TI amplifiers of laptop speakers. An NVIDIA graphics card from the GeForce GTX 950 on and less common devices need `sudo kdos firmware sync` first, over Ethernet, a USB-tethered phone or a Wi-Fi card that already works; the installer adds it to the new system when it has a network
 
 ### Download and install
 
@@ -173,26 +173,42 @@ Back up anything you care about on the target disk first. Open **Install KDOS** 
 
 Nothing is written until you confirm its summary, except a partition table you edit yourself in Partition Manager (or `cfdisk` in `kinstall`), which is written the moment you apply it. Only erasing a whole disk of the size under [What it needs](#what-it-needs), with the two system slots left ticked as they are by default, sets up the slots that let an update be undone.
 
-The installer does not shrink another system's partition for you; to keep Windows or another Linux, [make the room first](docs/kdos/02-user-guide/installation.md#beside-another-system), and that install gets one slot. KDOS's boot menu lists only KDOS: on UEFI, start the other system from the firmware's boot menu; on legacy BIOS, where KDOS's boot loader takes the disk's boot code, the other system does not start from that disk. [Installation](docs/kdos/02-user-guide/installation.md) goes through every page.
+The installer does not shrink another system's partition for you; to keep Windows or another Linux, [make the room first](docs/kdos/02-user-guide/installation.md#beside-another-system), and that install gets one slot. On UEFI, KDOS's boot menu gets an entry for the other system's loader; on legacy BIOS, where KDOS's boot loader takes the disk's boot code, the other system does not start from that disk. [Installation](docs/kdos/02-user-guide/installation.md) goes through every page.
+
+### What is on the ISO
+
+Beside the Plasma desktop, the KDE applications every desk pins and Firefox ESR, the ISO carries applications to work and play with. They run in the live session with no network, and the installer copies them to the new system:
+
+| For | On the ISO |
+|---|---|
+| Documents, spreadsheets, presentations | Calligra Words, Sheets and Stage; Okular for PDFs |
+| Images | GIMP, KolourPaint, Gwenview |
+| Video | Kdenlive to edit, Haruna to watch. Kdenlive has no Motion Tracker effect: KDOS builds its engine without the OpenCV library it needs |
+| Audio | Kwave to edit, Elisa to listen |
+| Webcam, torrents | Kamoso, KTorrent |
+| Games | KPatience, KMines, KSudoku, KMahjongg, KBlocks, KBreakout, KNetWalk, Kapman and Luanti |
+| Retro games | RetroArch with NES, SNES, Mega Drive, Game Boy and Game Boy Advance cores, Stella for the Atari 2600, and DOSBox Staging. They come with no games |
+
+Two groups add the rest in one step, from the installer's application page, from the Welcome tour's Make It Yours page, or with `sudo kdos update install <group>`: `everyday` is LibreOffice and Thunderbird, and `games` is SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD and other free games.
 
 ### Adding software
 
-The ISO carries the desktop, the core KDE applications and Firefox; everything else is a download away. KDOS packages software as *ports*: a port is a program KDOS compiles from a recipe in its own repository. Software comes three ways, and Discover, the software centre, shows all three side by side once it has fetched the release's package index, which it does when it opens with a network:
+Everything the ISO does not carry is a download away. KDOS packages software as *ports*: a port is a program KDOS compiles from a recipe in its own repository. Software comes three ways, and Discover, the software centre, shows all three side by side once it has fetched the release's package index, which it does when it opens with a network:
 
 | Way | What it is | From a terminal |
 |---|---|---|
-| **Native, prebuilt** | Any of the 2,476 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
+| **Native, prebuilt** | Any of the 2,472 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
 | **Native, built here** | The same port, compiled on your machine from its recipe. Discover labels it *Built from source* | `sudo kdos update install --source <name>` |
 | **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 97 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
 
 Each native application with a menu entry has been started on KDOS, but they have [not been used in earnest](docs/kdos/06-reference/known-gaps.md#the-native-applications-have-been-opened-not-used), so expect rough edges.
 
-Ports also come in 25 groups, so a set installs in one step:
+Ports also come in 26 groups, so a set installs in one step:
 
 ```sh
 kdos update groups                     # every group, whether it is installed, and its download size
-sudo kdos update install office        # a group: LibreOffice, Calibre and TeXstudio
-sudo kdos update install gimp          # one program, prebuilt
+sudo kdos update install everyday      # a group: LibreOffice and Thunderbird
+sudo kdos update install krita         # one program, prebuilt
 kdos app search scribus                # the boxed catalogue
 kdos app install app.scribus           # a boxed application
 ```

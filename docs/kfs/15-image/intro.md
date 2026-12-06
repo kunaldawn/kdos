@@ -209,4 +209,4 @@ the root, under `build/`:
 <!-- book-nav -->
 ---
 
-*Part XV. The image.* Previous: [361. Installing the kernel](../14-kernel/installing.md) · [Contents](../README.md) · Next: [364. The binary host](010-binhost.md)
+*Part XV. The image.* Previous: [360. Installing the kernel](../14-kernel/installing.md) · [Contents](../README.md) · Next: [363. The binary host](010-binhost.md)

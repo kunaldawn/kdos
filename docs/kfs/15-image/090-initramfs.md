@@ -409,4 +409,4 @@ helpers that passed the udev check; `lib/modules/<version>/` with the modules an
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 379.* Previous: [378. The image ledger](088-ledger.md) · [Contents](../README.md) · Next: [380. The initramfs init](091-initramfs-init.md)
+*Part XV. The image, chapter 378.* Previous: [377. The image ledger](088-ledger.md) · [Contents](../README.md) · Next: [379. The initramfs init](091-initramfs-init.md)

@@ -223,4 +223,4 @@ and NTFS none is kept. Run a script through its interpreter instead,
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 402.* Previous: [401. Filesystems and fstab](filesystems-and-fstab.md) · [Contents](../README.md) · Next: [403. Encrypted root](encrypted-root.md)
+*Part XVI. System administration, chapter 401.* Previous: [400. Filesystems and fstab](filesystems-and-fstab.md) · [Contents](../README.md) · Next: [402. Encrypted root](encrypted-root.md)

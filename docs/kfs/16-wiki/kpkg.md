@@ -557,4 +557,4 @@ A `kpkg install` or `kpkg remove` waits and never finishes
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 431.* Previous: [430. Firmware updates](firmware-updates.md) · [Contents](../README.md) · Next: [432. Updating](updating.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Firmware updates](firmware-updates.md) · [Contents](../README.md) · Next: [431. Updating](updating.md)

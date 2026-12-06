@@ -159,4 +159,4 @@ empty. With `KDOS_PACK_KDOS=1` and both tools installed, `build/kdos-base/` hold
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 381.* Previous: [380. The initramfs init](091-initramfs-init.md) · [Contents](../README.md) · Next: [382. The recipe tree and the source offer](105-ports.md)
+*Part XV. The image, chapter 380.* Previous: [379. The initramfs init](091-initramfs-init.md) · [Contents](../README.md) · Next: [381. The recipe tree and the source offer](105-ports.md)

@@ -169,4 +169,4 @@ The removals are all in the root the step runs in, the stage or `build/fs`, and 
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 367.* Previous: [366. The image stage](017-stage.md) · [Contents](../README.md) · Next: [368. The application launchers](030-launchers.md)
+*Part XV. The image, chapter 366.* Previous: [365. The image stage](017-stage.md) · [Contents](../README.md) · Next: [367. The application launchers](030-launchers.md)

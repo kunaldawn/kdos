@@ -775,4 +775,4 @@ Discover offers no system update, or `kdos update check` reports a problem
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 432.* Previous: [431. kpkg](kpkg.md) · [Contents](../README.md) · Next: [433. Local rebuilds and kdos march](local-rebuilds-and-march.md)
+*Part XVI. System administration, chapter 431.* Previous: [430. kpkg](kpkg.md) · [Contents](../README.md) · Next: [432. Local rebuilds and kdos march](local-rebuilds-and-march.md)

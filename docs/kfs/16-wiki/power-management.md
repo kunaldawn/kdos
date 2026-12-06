@@ -275,4 +275,4 @@ and what TLP set for the processor (`sudo tlp-stat -p`).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 428.* Previous: [427. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [429. Laptops](laptops.md)
+*Part XVI. System administration, chapter 427.* Previous: [426. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [428. Laptops](laptops.md)

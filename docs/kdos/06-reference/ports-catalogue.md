@@ -1,7 +1,7 @@
 # The ports catalogue
 
-This chapter lists every port KDOS can build: each of the 2,432 recipes under `ports/core` and the
-44 recipes KDOS writes itself under `src/`, 2,476 in all, each exactly once. It is a reference for
+This chapter lists every port KDOS can build: each of the 2,428 recipes under `ports/core` and the
+44 recipes KDOS writes itself under `src/`, 2,472 in all, each exactly once. It is a reference for
 anyone who needs to know whether a piece of software is in the tree, which version it is at, where
 its recipe lives, and which phase of the build installs it. Read
 [Packaging](../03-architecture/packaging.md) first for what a port and a package are, and
@@ -131,17 +131,17 @@ leaving out any an earlier phase installed.
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
 | `40_lang` | Languages | `packages.d/`, 13 files | 189 | 189 |
-| `41_system` | System | `packages.d/`, 98 files | 1,059 | 1,059 |
+| `41_system` | System | `packages.d/`, 98 files | 1,058 | 1,058 |
 | `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 193 | 193 |
-| `43_toolkits` | Toolkits | `packages.d/`, 56 files | 346 | 346 |
-| `44_apps` | Applications | `packages.d/`, 61 files | 426 | 426 |
+| `43_toolkits` | Toolkits | `packages.d/`, 55 files | 345 | 345 |
+| `44_apps` | Applications | `packages.d/`, 61 files | 424 | 424 |
 | `50_desktop` | Desktop | `packages.txt` | 97 | 97 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
-| Total | | | 2,481 | 2,476 |
+| Total | | | 2,477 | 2,472 |
 
-The lists hold 2,481 lines naming 2,472 distinct ports; 9 of those ports are named by more than one
-phase. Following `depends =` from the lists reaches 2,476 ports, every recipe in the tree.
+The lists hold 2,477 lines naming 2,468 distinct ports; 9 of those ports are named by more than one
+phase. Following `depends =` from the lists reaches 2,472 ports, every recipe in the tree.
 `ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
 marked `not built` in their tables; it lists 0. `testing/bookcounts.py` fails on any other recipe
 no phase builds.
@@ -193,17 +193,17 @@ Every recipe, counted by where it lives.
 | [`base`](#base) | 33 |
 | [`base-libs`](#base-libs) | 17 |
 | [`auth`](#auth) | 28 |
-| [`boot`](#boot) | 24 |
+| [`boot`](#boot) | 28 |
 | [`toolchain`](#toolchain) | 39 |
 | [`buildtools`](#buildtools) | 22 |
 | [`lang`](#lang) | 28 |
-| [`devtools`](#devtools) | 48 |
+| [`devtools`](#devtools) | 47 |
 | [`vcs`](#vcs) | 11 |
 | [`editors`](#editors) | 16 |
 | [`doctools`](#doctools) | 28 |
-| [`devlibs`](#devlibs) | 36 |
+| [`devlibs`](#devlibs) | 35 |
 | [`formats`](#formats) | 35 |
-| [`database`](#database) | 15 |
+| [`database`](#database) | 14 |
 | [`archiver`](#archiver) | 31 |
 | [`shells`](#shells) | 11 |
 | [`cli`](#cli) | 20 |
@@ -225,7 +225,7 @@ Every recipe, counted by where it lives.
 | [`servers`](#servers) | 10 |
 | [`transfer`](#transfer) | 21 |
 | [`mail`](#mail) | 32 |
-| [`chat`](#chat) | 19 |
+| [`chat`](#chat) | 14 |
 | [`browsers`](#browsers) | 12 |
 | [`web-engines`](#web-engines) | 14 |
 | [`x11`](#x11) | 45 |
@@ -296,7 +296,7 @@ Every recipe, counted by where it lives.
 | [`src/art`](#srcart) | 8 |
 | [`src/desktop`](#srcdesktop) | 21 |
 | [`src/daemons`](#srcdaemons) | 7 |
-| Total | 2,476 |
+| Total | 2,472 |
 
 ## The shelves
 
@@ -409,7 +409,7 @@ Authentication, authorisation, accounts and directory services. 28 ports, under 
 | `kaccounts-providers` | 26.08.3 | Online account providers for KAccounts — Google, ownCloud and Nextcloud | `43_toolkits` |
 | `kldap` | 26.08.3 | KDE PIM LDAP client libraries for address lookup, and the ldap:// KIO worker | `43_toolkits` |
 | `krb5` | 1.22.3 | Kerberos 5 authentication libraries and tools | `41_system` |
-| `kwallet-pam` | 6.8.3 | PAM module that unlocks the KDE wallet with the login password | `50_desktop` |
+| `kwallet-pam` | 6.8.4 | PAM module that unlocks the KDE wallet with the login password | `50_desktop` |
 | `libaccounts-glib` | 1.27.git20250603 | Accounts database library for GLib — accounts, providers and services that applications share | `41_system` |
 | `libaccounts-qt` | 1.17 | Accounts database library for Qt 6 — the Qt interface to libaccounts-glib | `43_toolkits` |
 | `libfprint` | 1.94.100 | Fingerprint reader drivers | `41_system` |
@@ -448,7 +448,7 @@ Notes:
 ### boot
 
 Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI
-tooling; and perf, built from the kernel's source. 24 ports, under `ports/core/boot/`.
+tooling; and perf, built from the kernel's source. 28 ports, under `ports/core/boot/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -521,7 +521,7 @@ The native compilers, the linker, the C library, and the LLVM family. 39 ports, 
 | `clang` | 23.1.6 | The C/C++ compiler, plus clangd, clang-tidy and clang-format | `31_compilers` |
 | `clang21` | 21.1.8 | Clang 21 libraries and compiler, installed under /usr/lib/llvm21 for zig | `31_compilers` |
 | `compiler-rt` | 23.1.6 | clang's runtime libraries — builtins, the profile runtime and UndefinedBehaviorSanitizer | `31_compilers` |
-| `crubit` | 0.20260909 | Crubit's cc_bindings_from_rs, which writes C++ headers for calling Rust crates, and its C++ support library | `40_lang` |
+| `crubit` | 0.20261015 | Crubit's cc_bindings_from_rs, which writes C++ headers for calling Rust crates, and its C++ support library | `40_lang` |
 | `elfutils` | 0.197 | utilities and libraries for handling ELF files | `30_foundation` |
 | `flex` | 2.7.13 | Lexical analyser generator | `30_foundation` |
 | `fortify-headers` | 3.0.2 | Standalone _FORTIFY_SOURCE implementation for musl, as overlay headers | `20_selfhost`, named again by `30_foundation` |
@@ -721,7 +721,7 @@ Notes:
 
 ### devtools
 
-Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 48
+Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 47
 ports, under `ports/core/devtools/`.
 
 | Port | Version | Description | Phase |
@@ -756,7 +756,7 @@ ports, under `ports/core/devtools/`.
 | `libtracefs` | 1.8.3 | API for the tracefs filesystem | `40_lang` |
 | `ltrace` | 0.8.1 | Library call tracer | `40_lang` |
 | `massif-visualizer` | 26.08.3 | Viewer for Valgrind Massif heap profiles — memory use over time, peak snapshots and allocation trees | `44_apps` |
-| `plasma-sdk` | 6.8.3 | Plasma development tools — plasmoidviewer, lookandfeelexplorer, themeexplorer, iconexplorer, engineexplorer and kqml | `44_apps` |
+| `plasma-sdk` | 6.8.4 | Plasma development tools — plasmoidviewer, lookandfeelexplorer, themeexplorer, iconexplorer, engineexplorer and kqml | `44_apps` |
 | `rizin` | 0.9.1 | Reverse-engineering framework — disassembler and binary analysis in the terminal | `41_system` |
 | `ruff` | 0.17.6 | The Python linter and formatter, as the ruff command and the Python module that runs it | `40_lang` |
 | `rust-analyzer` | 2026.11.30 | The Rust language server | `40_lang` |
@@ -958,7 +958,7 @@ Notes:
 
 ### devlibs
 
-General-purpose C and C++ utility libraries with no domain. 36 ports, under `ports/core/devlibs/`.
+General-purpose C and C++ utility libraries with no domain. 35 ports, under `ports/core/devlibs/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1083,7 +1083,7 @@ Notes:
 
 ### database
 
-Database engines, embedded key-value stores, database servers, clients and full-text indexes. 15
+Database engines, embedded key-value stores, database servers, clients and full-text indexes. 14
 ports, under `ports/core/database/`.
 
 | Port | Version | Description | Phase |
@@ -1326,11 +1326,11 @@ Process, resource and system-information monitors. 12 ports, under `ports/core/s
 | `fastfetch` | 2.72.0 | System information tool, with the KDOS banner config | `44_apps` |
 | `htop` | 3.5.3 | Interactive process viewer | `41_system` |
 | `iotop` | 1.33 | A top-like utility for I/O (C rewrite) | `41_system` |
-| `kinfocenter` | 6.8.3 | Info Center — the hardware, graphics, firmware security, network, energy and distribution pages of System Settings | `50_desktop` |
+| `kinfocenter` | 6.8.4 | Info Center — the hardware, graphics, firmware security, network, energy and distribution pages of System Settings | `50_desktop` |
 | `ksystemlog` | 26.08.3 | System log viewer — syslog, kernel, authentication, cron, CUPS and Samba logs in tabs, with filters | `44_apps` |
-| `ksystemstats` | 6.8.3 | Plasma's sensor daemon — CPU, memory, disks, network, GPUs, power and hardware sensors over D-Bus | `50_desktop` |
+| `ksystemstats` | 6.8.4 | Plasma's sensor daemon — CPU, memory, disks, network, GPUs, power and hardware sensors over D-Bus | `50_desktop` |
 | `nvtop` | 3.4.0 | GPU utilisation from DRM fdinfo — top for every vendor's GPU | `42_graphics` |
-| `plasma-systemmonitor` | 6.8.3 | Plasma System Monitor — sensor pages, history charts and the process table, over ksystemstats | `50_desktop` |
+| `plasma-systemmonitor` | 6.8.4 | Plasma System Monitor — sensor pages, history charts and the process table, over ksystemstats | `50_desktop` |
 | `procs` | 0.14.12 | A ps replacement | `41_system` |
 | `resources` | 1.10.2 | System monitor for CPU, memory, GPU, NPU, disks, network, battery and processes (GTK 4) | `44_apps` |
 
@@ -1376,7 +1376,7 @@ Device access, bus and sensor tools, power management, and Bluetooth. 32 ports, 
 | `numactl` | 2.0.19 | NUMA policy library (libnuma) and the numactl, numastat and migratepages tools | `41_system` |
 | `nut` | 2.8.5 | UPS and inverter monitoring that shuts the machine down before the battery runs out | `41_system` |
 | `pciutils` | 3.15.0 | Set of programs for listing PCI devices | `41_system` |
-| `plasma-thunderbolt` | 6.8.3 | Thunderbolt page of System Settings and the new-device notifier, over boltd | `50_desktop` |
+| `plasma-thunderbolt` | 6.8.4 | Thunderbolt page of System Settings and the new-device notifier, over boltd | `50_desktop` |
 | `powerman` | 2.4.4 | Controls remote power distribution units and BMCs over telnet, serial, HTTP, Redfish and SNMP | `41_system` |
 | `powertop` | 2.16.1 | Power consumption diagnosis and tuning tool | `41_system` |
 | `switcheroo-control` | 3.0 | D-Bus service that tells launchers which GPU is discrete, so an application can be started on it | `42_graphics` |
@@ -1443,7 +1443,7 @@ Input-device libraries, keyboard data, input methods and on-screen keyboards. 26
 | `m17n-db` | 1.8.20 | The m17n database: input methods, character properties and font tables for m17n-lib | `41_system` |
 | `m17n-lib` | 1.8.7 | Multilingual text library: the m17n input method engine and text layout over m17n-db | `41_system` |
 | `mtdev` | 1.1.7 | Translates every kernel multitouch event variant to the slotted type B protocol | `41_system` |
-| `plasma-keyboard` | 6.8.3 | Plasma's on-screen keyboard — a Wayland input method over Qt Virtual Keyboard, for the session and the login screen | `50_desktop` |
+| `plasma-keyboard` | 6.8.4 | Plasma's on-screen keyboard — a Wayland input method over Qt Virtual Keyboard, for the session and the login screen | `50_desktop` |
 | `spacenavd` | 1.4 | The 6-DoF 3D mouse daemon — serves 3Dconnexion devices to libspnav clients over /run/spnav.sock | `41_system` |
 | `xkeyboard-config` | 2.48 | Keyboard configuration database (keymap data, used by libxkbcommon) | `41_system` |
 
@@ -1533,7 +1533,7 @@ async I/O. 34 ports, under `ports/core/disk/`.
 | `partclone` | 0.3.55 | Filesystem-aware imaging — copies the used blocks and skips the rest | `41_system` |
 | `parted` | 3.8 | Disk partitioning and partition resizing tool | `41_system` |
 | `partitionmanager` | 26.08.3 | Partition editor — create, resize, move, copy, check and format partitions and file systems | `44_apps` |
-| `plasma-disks` | 6.8.3 | Drive health monitor — reads SMART through smartctl and warns before a disk fails | `50_desktop` |
+| `plasma-disks` | 6.8.4 | Drive health monitor — reads SMART through smartctl and warns before a disk fails | `50_desktop` |
 | `smartmontools` | 7.5 | SMART attribute reporting and disk self-tests | `41_system` |
 | `testdisk` | 7.3pre20260819 | Recover lost partitions and, as photorec and the QPhotoRec window, deleted files | `44_apps` |
 | `thin-provisioning-tools` | 1.3.4 | thin_check and its family, without which LVM refuses to activate a thin pool | `41_system` |
@@ -1590,7 +1590,7 @@ Filesystem utilities, FUSE, and network or encrypted filesystems. 21 ports, unde
 | `nfs-utils` | 3.2.1 | NFS client and server utilities | `41_system` |
 | `nilfs-utils` | 2.3.1 | NILFS2 filesystem utilities — mkfs.nilfs2, the cleaner daemon, nilfs-resize and snapshot tools | `41_system` |
 | `ntfs-3g` | 2026.11.30 | NTFS driver and the ntfsprogs filesystem utilities | `41_system` |
-| `plasma-vault` | 6.8.3 | Plasma Vaults — encrypted gocryptfs folders opened and closed from the tray, with offline-only vaults | `50_desktop` |
+| `plasma-vault` | 6.8.4 | Plasma Vaults — encrypted gocryptfs folders opened and closed from the tray, with offline-only vaults | `50_desktop` |
 | `squashfs-tools` | 4.7.5 | Tools to create and extract squashfs filesystems | `41_system` |
 | `sshfs` | 3.7.7 | Mount a remote directory over SSH with FUSE | `41_system` |
 | `udftools` | 2.3 | UDF filesystem tools — mkudffs, udffsck, udflabel, wrudf and the packet-writing helpers | `41_system` |
@@ -1743,7 +1743,7 @@ forensics and audit. 32 ports, under `ports/core/security/`.
 | `keysmith` | 26.08.3 | One-time password generator — TOTP and HOTP codes for two-factor sign-in, kept encrypted | `44_apps` |
 | `kgpg` | 26.08.3 | GnuPG key manager — keys, signing, trust, key servers, and an editor that encrypts text | `44_apps` |
 | `kleopatra` | 26.08.3 | Certificate manager and graphical front end to GnuPG — OpenPGP and S/MIME keys, signing and encryption | `44_apps` |
-| `ksshaskpass` | 6.8.3 | SSH passphrase prompt for ssh-add and git, keeping passphrases in the session's secret store | `50_desktop` |
+| `ksshaskpass` | 6.8.4 | SSH passphrase prompt for ssh-add and git, keeping passphrases in the session's secret store | `50_desktop` |
 | `kwalletmanager` | 26.08.3 | KWallet manager — browse, create and edit wallets and their passwords, with the wallet settings page | `44_apps` |
 | `libbfio` | 20260623 | libyal basic file input/output abstraction library — the I/O layer of the libyal image and volume readers | `41_system` |
 | `libewf` | 20260924 | Expert Witness Format (E01, Ex01) forensic image library, the ewf tools and ewfmount | `41_system` |
@@ -1852,7 +1852,7 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 28 ports,
 | `freerdp` | 3.34.0 | Remote Desktop Protocol libraries, client and server, and the SDL3 client sdl-freerdp; the RDP engine of Remmina and krdp | `42_graphics` |
 | `gtk-vnc` | 1.6.0 | VNC client library and GTK 3 viewer widget, with its PulseAudio bridge — virt-manager's VNC console | `43_toolkits` |
 | `krdc` | 26.08.3 | Remote desktop client — VNC and RDP viewer with bookmarks, network discovery and SSH tunnels | `44_apps` |
-| `krdp` | 6.8.3 | RDP server library and krdpserver, which shares a Plasma desktop over the Remote Desktop Protocol | `43_toolkits` |
+| `krdp` | 6.8.4 | RDP server library and krdpserver, which shares a Plasma desktop over the Remote Desktop Protocol | `43_toolkits` |
 | `krfb` | 26.08.3 | Desktop sharing — serve this screen over VNC, through the PipeWire screencast portal on Wayland | `44_apps` |
 | `libcacard` | 2.8.2 | Virtual CAC smartcard emulation — the card a SPICE or QEMU guest sees, backed by NSS or a real reader | `41_system` |
 | `libnbd` | 1.24.4 | NBD client library and the nbdsh, nbdcopy, nbdinfo, nbddump and nbdfuse tools | `41_system` |
@@ -2146,7 +2146,7 @@ File transfer, synchronisation, backup and BitTorrent. 21 ports, under `ports/co
 | `kbackup` | 26.08.3 | Backup program — profiles of folders archived to a local or remote tar, full or incremental | `44_apps` |
 | `kget` | 26.08.3 | Download manager — queued, resumable, segmented HTTP and FTP downloads, Metalink and BitTorrent | `44_apps` |
 | `ktorrent` | 26.08.3 | BitTorrent client — downloads with search, RSS feeds, IP filtering, bandwidth scheduling, UPnP and a media player | `44_apps` |
-| `kup` | 6.8.3 | Backup scheduler for Plasma — rsync, bup and encrypted restic plans run by hand, on a timer or after active use | `50_desktop` |
+| `kup` | 6.8.4 | Backup scheduler for Plasma — rsync, bup and encrypted restic plans run by hand, on a timer or after active use | `50_desktop` |
 | `libfilezilla` | 0.57.0 | FileZilla's C++ platform library: events, sockets, TLS over GnuTLS, hashing and time | `41_system` |
 | `libktorrent` | 26.08.3 | BitTorrent protocol library behind KTorrent: DHT, uTP, encryption, magnet links and UPnP | `43_toolkits` |
 | `libtorrent-rasterbar` | 2.0.16 | Arvid Norberg's BitTorrent library, with its Python binding — the engine of qBittorrent and Deluge | `41_system` |
@@ -2248,7 +2248,7 @@ Notes:
 ### chat
 
 Instant messaging, IRC, XMPP, Matrix, fediverse and voice clients, with their protocol and E2E
-libraries. 19 ports, under `ports/core/chat/`.
+libraries. 14 ports, under `ports/core/chat/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2669,7 +2669,7 @@ and image optimisers. 30 ports, under `ports/core/graphics/`.
 | `pencil2d` | 0.7.2 | Pencil2D: hand-drawn 2D animation with bitmap and vector layers, for Qt 6 | `44_apps` |
 | `pngquant` | 2.18.0 | Lossy PNG compressor — reduces a truecolour PNG to a palette | `41_system` |
 | `rawtherapee` | 5.13 | RAW photo developer with non-destructive, per-image processing profiles | `44_apps` |
-| `spectacle` | 6.8.3 | Screenshot and screen recording tool — regions, windows, annotations, OCR and video | `50_desktop` |
+| `spectacle` | 6.8.4 | Screenshot and screen recording tool — regions, windows, annotations, OCR and video | `50_desktop` |
 | `swayimg` | 5.7 | Image viewer for Wayland and the console — no toolkit, Lua-configured | `44_apps` |
 | `timg` | 1.6.3 | Terminal image and video viewer | `44_apps` |
 
@@ -2930,14 +2930,14 @@ Icon, cursor, sound and widget themes, and theme-configuration tools. 12 ports, 
 |---|---|---|---|
 | `adwaita-icon-theme` | 51.0 | GNOME's Adwaita icon and cursor theme — the symbolic-icon fallback GTK applications expect | `44_apps` |
 | `adwaita-icon-theme-legacy` | 46.2 | AdwaitaLegacy, the full-colour icons Adwaita inherits for applications that look up the old icon names | `43_toolkits` |
-| `breeze` | 6.8.3 | Breeze widget style, window decoration, colour schemes, cursors and the Next wallpaper | `43_toolkits` |
-| `breeze-gtk` | 6.8.3 | Breeze GTK 2, 3 and 4 themes, light and dark, rendered from the Breeze colour schemes | `43_toolkits` |
+| `breeze` | 6.8.4 | Breeze widget style, window decoration, colour schemes, cursors and the Next wallpaper | `43_toolkits` |
+| `breeze-gtk` | 6.8.4 | Breeze GTK 2, 3 and 4 themes, light and dark, rendered from the Breeze colour schemes | `43_toolkits` |
 | `hicolor-icon-theme` | 0.18 | Freedesktop.org Hicolor icon theme | `41_system` |
 | `icon-naming-utils` | 0.8.90 | Perl script used for maintaining backwards compatibility with current desktop icon themes | `41_system` |
-| `ocean-sound-theme` | 6.8.3 | Ocean sound theme — Plasma's login, notification, alert and alarm sounds | `43_toolkits` |
-| `oxygen` | 6.8.3 | Oxygen widget style, window decoration, cursors, colour schemes, Plasma theme and global themes | `43_toolkits` |
-| `oxygen-sounds` | 6.8.3 | Oxygen sound theme — the classic KDE event sounds | `43_toolkits` |
-| `plasma-workspace-wallpapers` | 6.8.3 | Plasma wallpapers — the artwork of every Plasma release, at every screen size | `43_toolkits` |
+| `ocean-sound-theme` | 6.8.4 | Ocean sound theme — Plasma's login, notification, alert and alarm sounds | `43_toolkits` |
+| `oxygen` | 6.8.4 | Oxygen widget style, window decoration, cursors, colour schemes, Plasma theme and global themes | `43_toolkits` |
+| `oxygen-sounds` | 6.8.4 | Oxygen sound theme — the classic KDE event sounds | `43_toolkits` |
+| `plasma-workspace-wallpapers` | 6.8.4 | Plasma wallpapers — the artwork of every Plasma release, at every screen size | `43_toolkits` |
 | `qt5ct` | 1.9 | Qt 5 appearance settings — the palette, style, fonts and icon theme of every Qt 5 program, as a platform theme plugin | `43_toolkits` |
 | `sound-theme-freedesktop` | 0.8 | The freedesktop default sound theme — event sounds libcanberra plays | `41_system` |
 
@@ -2971,7 +2971,7 @@ notifications, event sounds, script dialogs. 20 ports, under `ports/core/xdg/`.
 | `shared-mime-info` | 2.5.1 | The freedesktop.org shared MIME database and update-mime-database | `41_system` |
 | `xdg-desktop-portal` | 1.22.1 | Desktop portal D-Bus framework (Wayland screencast / file-picker integration) | `42_graphics` |
 | `xdg-desktop-portal-gtk` | 1.15.3 | GTK backend for xdg-desktop-portal — the GNOME and GTK settings, Print and Email portals | `43_toolkits` |
-| `xdg-desktop-portal-kde` | 6.8.3 | KDE backend for xdg-desktop-portal — file chooser, screen cast, screenshots, settings and the rest under Plasma | `50_desktop` |
+| `xdg-desktop-portal-kde` | 6.8.4 | KDE backend for xdg-desktop-portal — file chooser, screen cast, screenshots, settings and the rest under Plasma | `50_desktop` |
 | `xdg-user-dirs` | 0.20 | Well-known user directories (Desktop, Documents, Music…) and their names in user-dirs.dirs | `41_system` |
 | `xdg-utils` | 1.2.1 | Command line tools that assist applications with a variety of desktop integration tasks | `41_system` |
 | `zenity` | 4.2.2 | GTK dialog boxes from the command line, and the file chooser other programs call | `43_toolkits` |
@@ -3415,16 +3415,16 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `aurorae` | 6.8.3 | Themeable SVG window decoration engine for KWin, with the Plastik theme | `50_desktop` |
+| `aurorae` | 6.8.4 | Themeable SVG window decoration engine for KWin, with the Plastik theme | `50_desktop` |
 | `baloo-widgets` | 26.08.3 | File metadata panel, tag and rating editors used by Dolphin | `43_toolkits` |
-| `bluedevil` | 6.8.3 | Plasma Bluetooth — the tray applet, the settings page, pairing wizard, file sending and OBEX browsing | `50_desktop` |
+| `bluedevil` | 6.8.4 | Plasma Bluetooth — the tray applet, the settings page, pairing wizard, file sending and OBEX browsing | `50_desktop` |
 | `cxx-rust-cssparser` | 1.1.0 | C++ library over Mozilla's Rust cssparser crate, for Union's style sheets | `41_system` |
-| `discover` | 6.8.3 | Software centre — system updates over the A/B slots and firmware updates through fwupd | `50_desktop` |
+| `discover` | 6.8.4 | Software centre — system updates over the A/B slots and firmware updates through fwupd | `50_desktop` |
 | `ffmpegthumbs` | 26.08.3 | KIO thumbnailer for video files, through FFmpeg | `43_toolkits` |
-| `kactivitymanagerd` | 6.8.3 | KDE activity manager — the daemon behind activities, recent documents and resource scoring | `50_desktop` |
+| `kactivitymanagerd` | 6.8.4 | KDE activity manager — the daemon behind activities, recent documents and resource scoring | `50_desktop` |
 | `kcron` | 26.08.3 | Task Scheduler — a System Settings page for user and system crontabs | `44_apps` |
 | `kde-all` | 1 | All of KDE: the Plasma session and every KDE Gear application, as the two metas kde-plasma and kde-gear | `50_desktop` |
-| `kde-cli-tools` | 6.8.3 | KDE command-line tools — kde-open, kioclient, kstart, kdesu, keditfiletype, kinfo and plasma-open-settings | `50_desktop` |
+| `kde-cli-tools` | 6.8.4 | KDE command-line tools — kde-open, kioclient, kstart, kdesu, keditfiletype, kinfo and plasma-open-settings | `50_desktop` |
 | `kde-gear` | 1 | Every KDE Gear application, as the eight kde-gear-* metas | `50_desktop` |
 | `kde-gear-core` | 1 | The KDE Gear applications every desktop starts with: Dolphin, Konsole, Kate, Okular, Gwenview, Ark, Spectacle, KDE Connect, their KIO workers, plugins and thumbnailers | `50_desktop` |
 | `kde-gear-devtools` | 1 | KDE Gear developer tools: KDevelop and its language plugins, profiler front ends, diff and UML tools, and the Plasma SDK | `50_desktop` |
@@ -3434,58 +3434,58 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `kde-gear-multimedia` | 1 | KDE Gear audio and video: players, recorders, editors, CD ripping and burning | `50_desktop` |
 | `kde-gear-pim` | 1 | KDE Gear personal information management: KMail, Kontact, KOrganizer, KAddressBook, Akregator, Merkuro, the Akonadi resources and tools, KGpg and Itinerary | `50_desktop` |
 | `kde-gear-utilities` | 1 | The remaining KDE Gear applications: desktop utilities, network and chat clients, the convergent mobile applications, Calligra and Lokalize | `50_desktop` |
-| `kde-gtk-config` | 6.8.3 | Plasma's settings bridge to GTK — theme, fonts, icons, cursor and window buttons for GTK 3 and 4 applications | `50_desktop` |
+| `kde-gtk-config` | 6.8.4 | Plasma's settings bridge to GTK — theme, fonts, icons, cursor and window buttons for GTK 3 and 4 applications | `50_desktop` |
 | `kde-inotify-survey` | 26.08.3 | Warns when the inotify watch and instance limits run out, and raises them on request | `44_apps` |
 | `kde-plasma` | 1 | The KDE Plasma session: KWin, the shell and its daemons, SDDM, the portal, the input method, and KDOS's own Plasma code, artwork and daemons | `50_desktop` |
-| `kdecoration` | 6.8.3 | KDecoration3 — the plugin library KWin's window decorations are written against | `43_toolkits` |
+| `kdecoration` | 6.8.4 | KDecoration3 — the plugin library KWin's window decorations are written against | `43_toolkits` |
 | `kdegraphics-mobipocket` | 26.08.3 | Mobipocket (.mobi, .prc, .azw) reader library Okular and the thumbnailers open e-books through | `43_toolkits` |
 | `kdegraphics-thumbnailers` | 26.08.3 | KIO thumbnailers for PostScript, PDF, Blender and camera raw files | `43_toolkits` |
 | `kdenetwork-filesharing` | 26.08.3 | Dolphin properties pages that share a folder over Samba and edit its access control list | `44_apps` |
-| `kdeplasma-addons` | 6.8.3 | Extra Plasma widgets, runners, wallpapers, window switchers, the desktop cube and accent-coloured keyboard lights | `50_desktop` |
+| `kdeplasma-addons` | 6.8.4 | Extra Plasma widgets, runners, wallpapers, window switchers, the desktop cube and accent-coloured keyboard lights | `50_desktop` |
 | `kdesdk-kio` | 26.08.3 | perldoc:/ KIO worker that renders Perl POD documentation as HTML | `44_apps` |
 | `kdesdk-thumbnailers` | 26.08.3 | Thumbnailer for gettext PO files — Dolphin shows each catalogue's translation progress | `44_apps` |
 | `keditbookmarks` | 26.08.3 | Bookmark editor — the bookmarks every KDE application's Bookmarks menu shares | `44_apps` |
-| `kglobalacceld` | 6.8.3 | Global shortcut registry library that KWin loads to serve org.kde.kglobalaccel | `50_desktop` |
+| `kglobalacceld` | 6.8.4 | Global shortcut registry library that KWin loads to serve org.kde.kglobalaccel | `50_desktop` |
 | `khelpcenter` | 26.08.3 | Help centre — application handbooks, manual and info pages, with full-text search | `44_apps` |
 | `kio-admin` | 26.08.3 | admin:/ KIO worker — read and write root-owned files from Dolphin through a polkit-authorised helper | `44_apps` |
 | `kio-extras` | 26.08.3 | Extra KIO workers, thumbnailers and settings modules: SMB, SFTP, archives, man pages, MTP and iOS devices, recent files, file previews | `43_toolkits` |
 | `kio-fuse` | 5.1.1 | FUSE bridge that mounts KIO locations so programs without KIO can open remote files by path | `43_toolkits` |
 | `kio-gdrive` | 26.08.3 | gdrive:/ KIO worker for Google Drive, with a share plugin and file properties page | `44_apps` |
 | `kio-zeroconf` | 26.08.3 | zeroconf:/ KIO worker — browse the DNS-SD services advertised on the local network | `44_apps` |
-| `kmenuedit` | 6.8.3 | KDE menu editor — edits the application launcher's menu entries, categories and shortcuts | `50_desktop` |
-| `knighttime` | 6.8.3 | Day and night schedule library and session daemon, for Night Light and automatic light and dark themes | `50_desktop` |
-| `kpipewire` | 6.8.3 | Qt and QML components for PipeWire screen-cast streams: display, DMA-BUF import and recording | `43_toolkits` |
+| `kmenuedit` | 6.8.4 | KDE menu editor — edits the application launcher's menu entries, categories and shortcuts | `50_desktop` |
+| `knighttime` | 6.8.4 | Day and night schedule library and session daemon, for Night Light and automatic light and dark themes | `50_desktop` |
+| `kpipewire` | 6.8.4 | Qt and QML components for PipeWire screen-cast streams: display, DMA-BUF import and recording | `43_toolkits` |
 | `krohnkite` | 0.9.11.1 | Dynamic tiling for KWin, a KWin script with twelve layouts, shipped disabled | `50_desktop` |
-| `kscreen` | 6.8.3 | Plasma display settings: the Display Configuration page, the output-switching OSD and applet, kscreenctl and the HDR calibrator | `50_desktop` |
-| `kscreenlocker` | 6.8.3 | Plasma's screen locker: the locking library KWin links, the PAM unlock greeter and the Screen Locking settings page | `50_desktop` |
-| `kwayland` | 6.8.3 | Qt-style client library for the Wayland and Plasma Wayland protocols | `43_toolkits` |
-| `kwin` | 6.8.3 | KDE Plasma's Wayland compositor and window manager, with Xwayland for X11 clients | `50_desktop` |
-| `kwrited` | 6.8.3 | KDE write daemon — shows messages sent with write and wall as desktop notifications | `50_desktop` |
-| `layer-shell-qt` | 6.8.3 | Qt integration of the wlr layer-shell protocol, for panels, on-screen displays and lock screens | `43_toolkits` |
-| `libkscreen` | 6.8.3 | Display configuration library over KWin's output protocols, and kscreen-doctor | `43_toolkits` |
-| `libksysguard` | 6.8.3 | Process list, sensors and system statistics libraries behind System Monitor, ksystemstats and KDevelop's attach to process | `43_toolkits` |
-| `libplasma` | 6.8.3 | Plasma's library of applets, containments and desktop themes, and its QML components | `43_toolkits` |
+| `kscreen` | 6.8.4 | Plasma display settings: the Display Configuration page, the output-switching OSD and applet, kscreenctl and the HDR calibrator | `50_desktop` |
+| `kscreenlocker` | 6.8.4 | Plasma's screen locker: the locking library KWin links, the PAM unlock greeter and the Screen Locking settings page | `50_desktop` |
+| `kwayland` | 6.8.4 | Qt-style client library for the Wayland and Plasma Wayland protocols | `43_toolkits` |
+| `kwin` | 6.8.4 | KDE Plasma's Wayland compositor and window manager, with Xwayland for X11 clients | `50_desktop` |
+| `kwrited` | 6.8.4 | KDE write daemon — shows messages sent with write and wall as desktop notifications | `50_desktop` |
+| `layer-shell-qt` | 6.8.4 | Qt integration of the wlr layer-shell protocol, for panels, on-screen displays and lock screens | `43_toolkits` |
+| `libkscreen` | 6.8.4 | Display configuration library over KWin's output protocols, and kscreen-doctor | `43_toolkits` |
+| `libksysguard` | 6.8.4 | Process list, sensors and system statistics libraries behind System Monitor, ksystemstats and KDevelop's attach to process | `43_toolkits` |
+| `libplasma` | 6.8.4 | Plasma's library of applets, containments and desktop themes, and its QML components | `43_toolkits` |
 | `markdownpart` | 26.08.3 | KParts viewer for Markdown documents, behind Kate's Markdown preview and Konqueror | `44_apps` |
-| `milou` | 6.8.3 | KRunner search results view, as a QML module and a Plasma search applet | `50_desktop` |
-| `plasma-activities` | 6.8.3 | Client library and QML bindings for Plasma activities, and the plasma-activities-cli6 tool | `43_toolkits` |
-| `plasma-activities-stats` | 6.8.3 | Library that queries the activity manager's record of recently and often used files and applications | `43_toolkits` |
-| `plasma-browser-integration` | 6.8.3 | Native-messaging host joining Firefox and Chromium to Plasma — media controls, tab search in KRunner, downloads and sharing | `50_desktop` |
-| `plasma-desktop` | 6.8.3 | KDE Plasma desktop shell — the desktop and panel containments, Kickoff, the task manager, the emoji selector and the input and session settings | `50_desktop` |
-| `plasma-integration` | 6.8.3 | Qt platform theme that gives every Qt 6 and KF6 application the KDE palette, fonts, icons and file dialogs | `43_toolkits` |
-| `plasma-nm` | 6.8.3 | Plasma network applet, connection editor and Wi-Fi, mobile broadband and VPN settings over NetworkManager | `50_desktop` |
-| `plasma-pa` | 6.8.3 | Plasma volume applet, audio settings page and volume keys, over PulseAudio's protocol | `50_desktop` |
-| `plasma-setup` | 6.8.3 | First-boot setup wizard — creates the first account and sets keyboard, time zone and network | `50_desktop` |
+| `milou` | 6.8.4 | KRunner search results view, as a QML module and a Plasma search applet | `50_desktop` |
+| `plasma-activities` | 6.8.4 | Client library and QML bindings for Plasma activities, and the plasma-activities-cli6 tool | `43_toolkits` |
+| `plasma-activities-stats` | 6.8.4 | Library that queries the activity manager's record of recently and often used files and applications | `43_toolkits` |
+| `plasma-browser-integration` | 6.8.4 | Native-messaging host joining Firefox and Chromium to Plasma — media controls, tab search in KRunner, downloads and sharing | `50_desktop` |
+| `plasma-desktop` | 6.8.4 | KDE Plasma desktop shell — the desktop and panel containments, Kickoff, the task manager, the emoji selector and the input and session settings | `50_desktop` |
+| `plasma-integration` | 6.8.4 | Qt platform theme that gives every Qt 6 and KF6 application the KDE palette, fonts, icons and file dialogs | `43_toolkits` |
+| `plasma-nm` | 6.8.4 | Plasma network applet, connection editor and Wi-Fi, mobile broadband and VPN settings over NetworkManager | `50_desktop` |
+| `plasma-pa` | 6.8.4 | Plasma volume applet, audio settings page and volume keys, over PulseAudio's protocol | `50_desktop` |
+| `plasma-setup` | 6.8.4 | First-boot setup wizard — creates the first account and sets keyboard, time zone and network | `50_desktop` |
 | `plasma-wayland-protocols` | 1.23.0 | KDE Plasma Wayland protocol definitions | `43_toolkits` |
-| `plasma-welcome` | 6.8.3 | Plasma Welcome Center — the first-login tour, the post-update page and distribution pages | `50_desktop` |
-| `plasma-workspace` | 6.8.3 | KDE Plasma workspace — plasmashell, session start and shutdown, KRunner, notifications, the panel applets and the workspace settings | `50_desktop` |
-| `plasma5support` | 6.8.3 | Plasma 5's data engines and services, kept for the Plasma 6 widgets that read them | `43_toolkits` |
-| `polkit-kde-agent-1` | 6.8.3 | KDE polkit authentication agent — the password dialog for actions an administrator must approve | `50_desktop` |
-| `powerdevil` | 6.8.3 | KDE power management — idle dimming and suspend, lid and power-key policy, brightness, the battery applet and the Power settings | `50_desktop` |
-| `qqc2-breeze-style` | 6.8.3 | Breeze style for Qt Quick Controls, drawn in QML for Kirigami applications | `43_toolkits` |
-| `sddm-kcm` | 6.8.3 | Login Screen (SDDM) page of System Settings — greeter theme, autologin, sessions and the Plasma settings sync | `50_desktop` |
+| `plasma-welcome` | 6.8.4 | Plasma Welcome Center — the first-login tour, the post-update page and distribution pages | `50_desktop` |
+| `plasma-workspace` | 6.8.4 | KDE Plasma workspace — plasmashell, session start and shutdown, KRunner, notifications, the panel applets and the workspace settings | `50_desktop` |
+| `plasma5support` | 6.8.4 | Plasma 5's data engines and services, kept for the Plasma 6 widgets that read them | `43_toolkits` |
+| `polkit-kde-agent-1` | 6.8.4 | KDE polkit authentication agent — the password dialog for actions an administrator must approve | `50_desktop` |
+| `powerdevil` | 6.8.4 | KDE power management — idle dimming and suspend, lid and power-key policy, brightness, the battery applet and the Power settings | `50_desktop` |
+| `qqc2-breeze-style` | 6.8.4 | Breeze style for Qt Quick Controls, drawn in QML for Kirigami applications | `43_toolkits` |
+| `sddm-kcm` | 6.8.4 | Login Screen (SDDM) page of System Settings — greeter theme, autologin, sessions and the Plasma settings sync | `50_desktop` |
 | `svgpart` | 26.08.3 | KParts viewer for SVG images, embedded by Konqueror, Ark's preview and other part hosts | `44_apps` |
-| `systemsettings` | 6.8.3 | KDE System Settings — the window that hosts every settings module, with its search and KRunner entry | `50_desktop` |
-| `union` | 6.8.3 | Union — KDE's CSS-driven style engine for Qt Widgets, Qt Quick and Kirigami | `43_toolkits` |
+| `systemsettings` | 6.8.4 | KDE System Settings — the window that hosts every settings module, with its search and KRunner entry | `50_desktop` |
+| `union` | 6.8.4 | Union — KDE's CSS-driven style engine for Qt Widgets, Qt Quick and Kirigami | `43_toolkits` |
 
 Notes:
 
@@ -4577,7 +4577,7 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | `libpaper` | 2.3.0 | Library and paper(1) tool for the system's default paper size and the known paper sizes | `41_system` |
 | `libppd` | 2.1.1 | The PPD handling CUPS 3 drops, as a library for its filters and daemons | `43_toolkits` |
 | `ocrmypdf` | 17.13.0 | Adds an invisible OCR text layer to a scanned PDF, in place | `42_graphics` |
-| `print-manager` | 6.8.3 | Plasma printing — the Printers page of System Settings, the print queue, the tray applet and new-printer notices | `50_desktop` |
+| `print-manager` | 6.8.4 | Plasma printing — the Printers page of System Settings, the print queue, the tray applet and new-printer notices | `50_desktop` |
 | `ptouch-print` | 1.9 | Prints text and images on Brother P-touch label printers over USB | `42_graphics` |
 | `sane-airscan` | 0.99.38 | Driverless scanning over eSCL and WSD | `44_apps` |
 | `sane-backends` | 1.4.0 | The scanner driver set, and the udev rules 70-kdos-*.rules already grant | `43_toolkits` |

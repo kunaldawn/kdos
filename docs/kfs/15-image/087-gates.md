@@ -171,4 +171,4 @@ Nothing. The step only reads the tree.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 377.* Previous: [376. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [378. The image ledger](088-ledger.md)
+*Part XV. The image, chapter 376.* Previous: [375. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [377. The image ledger](088-ledger.md)

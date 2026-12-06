@@ -329,4 +329,4 @@ the running kernel are not installed.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 401.* Previous: [400. Live persistence](live-persistence.md) · [Contents](../README.md) · Next: [402. Storage and removable media](storage-and-removable-media.md)
+*Part XVI. System administration, chapter 400.* Previous: [399. Live persistence](live-persistence.md) · [Contents](../README.md) · Next: [401. Storage and removable media](storage-and-removable-media.md)

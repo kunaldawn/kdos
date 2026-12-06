@@ -304,7 +304,9 @@ from `breeze-dark` or `breeze`, then Adwaita, for the GTK symbolic names only Ad
 what the installation medium carries, names it, not through a `depends =` of `kdos-icons`, which
 builds in an earlier phase than GTK and Adwaita do. The marks themselves are in `hicolor`:
 `start-here-kdos` for the launcher, `distributor-logo-kdos` and `kdos` for the About page and
-`/etc/os-release`; `start-here-kdos` is in both themes too, because KIconLoader tries a name's
+`/etc/os-release`, and `kdos-install`, the penguin with an arrow onto a tray, for the live
+medium's *Install KDOS* entry, the welcome tour's Install button and the installer's window;
+`start-here-kdos` is in both themes too, because KIconLoader tries a name's
 dash-stripped forms in each theme before the next, and Adwaita's legacy `start-here`, GNOME's
 foot, would otherwise answer it. No emblem is copied under a name Breeze also draws as an action,
 so `checkmark` stays Breeze's plain tick rather than the filled emblem, and every Breeze Dark name
@@ -312,7 +314,10 @@ that extends a copied one, such as `printer-error-symbolic`, is linked to Breeze
 so the copy of the shorter name does not answer it. Both themes set `FollowsColorScheme=true`,
 which is what makes Breeze's monochrome icons take the accent: KIconLoader recolours an inherited
 icon only when the top theme asks for it. GTK and other non-KDE toolkits do no such
-recolouring and draw those icons in Breeze's own blue. The marks are raster, the one part of the icon themes that does not follow the accent.
+recolouring and draw those icons in Breeze's own blue. The marks are raster, the one part of the
+icon themes that does not follow the accent, and are neutral so that one set sits under all eight:
+`genmarks.py` redraws the master artwork's green glow in Bone's `secondary` and its wordmark in
+Bone's `pdark`, a mid tone that reads on a dark ground and a light one, read from `KCOL_SCHEMES`.
 GTK 4 reads the same chain; in a Plasma session Celluloid finds three symbolic names in it as
 missing, which [Known gaps](../06-reference/known-gaps.md#celluloid-draws-three-of-its-buttons-as-missing-icons)
 describes.

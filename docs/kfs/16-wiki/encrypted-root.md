@@ -68,7 +68,7 @@ and how to change a kernel option is on
 **The boot state**, `/boot/efi/EFI/kdos/bootstate`, records the container again as `crypt_a`, beside
 slot A's filesystem, from the same file:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4077-4089 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4095-4107 pin=d5c38affc180 -->
 
 On the A/B layout both root slots are volumes of one LVM group inside the one container, so
 `crypt_b` names the same container as `crypt_a`, and one passphrase opens either slot. The
@@ -358,4 +358,4 @@ running `e2fsck -f` before you mount.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 403.* Previous: [402. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [404. LVM and RAID](lvm-and-raid.md)
+*Part XVI. System administration, chapter 402.* Previous: [401. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [403. LVM and RAID](lvm-and-raid.md)

@@ -38,7 +38,7 @@ why the bootstrap builds the GNU userland rather than relying on a smaller one i
 
 These are the `Makefile`'s lines that choose both:
 
-<!-- kfs:include Makefile lines=193-224 pin=1c4fd9751659 -->
+<!-- kfs:include Makefile lines=170-201 pin=1c4fd9751659 -->
 
 ### The meaning of the settings
 
@@ -162,7 +162,7 @@ network: it pulls the Alpine image and its packages.
 
 This is the whole of the `make build` target, with the release tag it works out first:
 
-<!-- kfs:include Makefile lines=272-361 pin=5093ffb1d383 -->
+<!-- kfs:include Makefile lines=249-338 pin=5093ffb1d383 -->
 
 ### The meaning of the switches
 

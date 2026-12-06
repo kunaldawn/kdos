@@ -97,4 +97,4 @@ On a standard build the first and last hold no generated launcher.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 368.* Previous: [367. Cleaning up the root](020-cleanup.md) · [Contents](../README.md) · Next: [369. Sweeping orphaned packages](040-orphans.md)
+*Part XV. The image, chapter 367.* Previous: [366. Cleaning up the root](020-cleanup.md) · [Contents](../README.md) · Next: [368. Sweeping orphaned packages](040-orphans.md)

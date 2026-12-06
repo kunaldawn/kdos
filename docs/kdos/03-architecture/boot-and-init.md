@@ -218,15 +218,17 @@ comes first, its directories in name order, then the other ESPs in the order of 
     protocol: efi
     path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
 
-/Fedora (partition 3b1e6c0a)
+/Ubuntu
     comment: Another system on this computer
     protocol: efi
-    path: guid(3b1e6c0a-5d4f-4e2b-9a7c-1f2e3d4c5b6a):/EFI/fedora/shimx64.efi
+    path: boot():/EFI/ubuntu/shimx64.efi
 ```
 
 A loader on the menu's own ESP is reached through `boot()`, and one on another ESP through
 `guid()` with that partition's GPT unique GUID, which Limine matches for a FAT volume since FAT has
-no filesystem GUID; its title names the GUID's first eight digits. An ESP on a dos disk has no such
+no filesystem GUID; its title names the GUID's first eight digits. Fedora's shim on a second disk's
+ESP is the entry `/Fedora (partition 3b1e6c0a)`, with the same comment and protocol and the path
+`guid(3b1e6c0a-5d4f-4e2b-9a7c-1f2e3d4c5b6a):/EFI/fedora/shimx64.efi`. An ESP on a dos disk has no such
 GUID and is not searched. The entries are Limine 12.9.0's syntax and nothing newer, because a
 machine installed from v0.2 keeps that Limine on its ESP and this menu is rewritten there; both
 forms have been booted under 12.9.0 in a virtual machine, chainloading an EFI program from the

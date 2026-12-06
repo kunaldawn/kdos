@@ -258,4 +258,4 @@ an index. A binhost left behind by an earlier opt-in build stays off the medium.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 364.* Previous: [Part XV. The image](intro.md) · [Contents](../README.md) · Next: [365. The package store](015-pkgstore.md)
+*Part XV. The image, chapter 363.* Previous: [Part XV. The image](intro.md) · [Contents](../README.md) · Next: [364. The package store](015-pkgstore.md)
