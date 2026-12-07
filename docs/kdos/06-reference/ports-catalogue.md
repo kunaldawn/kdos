@@ -131,8 +131,8 @@ leaving out any an earlier phase installed.
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
 | `40_lang` | Languages | `packages.d/`, 13 files | 189 | 189 |
-| `41_system` | System | `packages.d/`, 98 files | 1,058 | 1,058 |
-| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 193 | 193 |
+| `41_system` | System | `packages.d/`, 98 files | 1,057 | 1,057 |
+| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 194 | 194 |
 | `43_toolkits` | Toolkits | `packages.d/`, 55 files | 345 | 345 |
 | `44_apps` | Applications | `packages.d/`, 61 files | 424 | 424 |
 | `50_desktop` | Desktop | `packages.txt` | 97 | 97 |
@@ -3658,7 +3658,7 @@ libraries. 29 ports, under `ports/core/audio-dsp/`.
 | `libspatialaudio` | 0.4.1 | Ambisonic and object audio rendering to speakers or headphones — the spatial audio behind MLT and VLC | `41_system` |
 | `lilv` | 0.28.0 | LV2 plugin host library — discovers, loads and instantiates LV2 plugins | `41_system` |
 | `lrdf` | 0.6.1 | RDF metadata library for LADSPA plugins | `41_system` |
-| `lsp-plugins` | 1.2.37 | Linux Studio Plugins — equalisers, compressors, limiters, gates and analysers as LV2, LADSPA and CLAP | `41_system` |
+| `lsp-plugins` | 1.2.37 | Linux Studio Plugins — equalisers, compressors, limiters, gates and analysers as LV2, LADSPA and CLAP | `42_graphics` |
 | `lv2` | 1.18.10 | LV2 audio plugin standard — the specification headers and bundle data | `41_system` |
 | `rnnoise` | 0.2 | Recurrent neural network noise suppression for speech, with its trained model | `41_system` |
 | `rubberband` | 4.0.0 | Audio time-stretching and pitch-shifting library | `41_system` |

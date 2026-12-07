@@ -204,8 +204,8 @@ as one list. A phase has one or the other, never both.
 | `30_foundation` | `packages.txt` | 138 | 127 |
 | `31_compilers` | `packages.txt` | 22 | 22 |
 | `40_lang` | `packages.d/`, 13 files | 189 | 189 |
-| `41_system` | `packages.d/`, 98 files | 1,058 | 1,058 |
-| `42_graphics` | `packages.d/`, 53 files | 193 | 193 |
+| `41_system` | `packages.d/`, 98 files | 1,057 | 1,057 |
+| `42_graphics` | `packages.d/`, 53 files | 194 | 194 |
 | `43_toolkits` | `packages.d/`, 55 files | 345 | 345 |
 | `44_apps` | `packages.d/`, 61 files | 424 | 424 |
 | `50_desktop` | `packages.txt` | 97 | 97 |

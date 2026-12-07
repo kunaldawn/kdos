@@ -16,4 +16,4 @@ sha256      = ae7f22b249b41a37db965229ae2ab7237330f83279369f9961277d8bf10d2df4  
 description = Linux Studio Plugins — equalisers, compressors, limiters, gates and analysers as LV2, LADSPA and CLAP
 homepage    = https://lsp-plug.in/
 license     = LGPL-3.0-or-later
-depends     = make pkgconf lv2 ladspa libsndfile
+depends     = make pkgconf lv2 ladspa libsndfile cairo

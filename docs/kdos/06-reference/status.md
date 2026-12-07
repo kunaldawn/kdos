@@ -128,7 +128,7 @@ What each of the shortened rows above rests on:
   Every port is installed by a package phase, as a name on its list or as a dependency of one
   that no earlier phase installed: 15 by `20_selfhost` (its list names 9), 127 by `30_foundation` (its
   list names 138, 11 of them installed by `20_selfhost`), 22 by `31_compilers`, 189 by `40_lang`,
-  1,058 by `41_system`, 193 by `42_graphics`, 345 by `43_toolkits`, 424 by `44_apps`, 97 by
+  1,057 by `41_system`, 194 by `42_graphics`, 345 by `43_toolkits`, 424 by `44_apps`, 97 by
   `50_desktop` and 2 by `60_kernel`; `python3 testing/phaseclosure.py` prints these figures, and
   `testing/bookcounts.py` fails on a recipe that no phase installs unless `ports/unbuilt` names it.
   On a built tree, the absent names are what `comm -23` prints when it compares the names of the

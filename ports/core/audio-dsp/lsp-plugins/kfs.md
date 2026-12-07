@@ -18,6 +18,10 @@ compressors, limiters, gates, de-essers, crossovers, delays and analysers. On KD
 
 ## Notes
 
+The plug-in framework builds its cairo canvas on Linux whatever `FEATURES` names, since the LV2
+inline display draws through it, so the port depends on [cairo](#port-cairo) and builds in
+`42_graphics`.
+
 The release's `-src-` tarball carries every `lsp-*` module the build needs under `modules/`; a
 checkout of the repository does not, and `make fetch` would download them, which the build
 cannot.
