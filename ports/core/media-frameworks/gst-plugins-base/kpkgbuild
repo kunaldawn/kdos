@@ -16,4 +16,4 @@ sha256      = c1fda668b520e6aef763c0eb962c032c9fe52bce322e8b00c69b4e9e847bddc1  
 description = GStreamer base plugin set (provides gstreamer-pbutils, audio/video conversion, file I/O)
 homepage    = https://gstreamer.freedesktop.org/
 license     = LGPL-2.1-or-later
-depends     = gstreamer alsa-lib pango cairo libdrm wayland wayland-protocols mesa libglvnd libgudev libogg libvorbis libtheora graphene opus libjpeg-turbo libpng iso-codes orc zlib gobject-introspection glib-introspection
+depends     = gstreamer alsa-lib cdparanoia pango cairo libdrm wayland wayland-protocols mesa libglvnd libgudev libogg libvorbis libtheora graphene opus libjpeg-turbo libpng iso-codes orc zlib gobject-introspection glib-introspection

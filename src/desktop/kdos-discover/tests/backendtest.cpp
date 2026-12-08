@@ -2673,8 +2673,8 @@ static const QByteArray OnePixelPng =
 
 // Catalogue rows whose application is GTK 4, which exits at start on a
 // software renderer: none of them is featured.
-static const QStringList Gtk4Rows = {u"app.baobab"_s, u"app.easyeffects"_s, u"app.foliate"_s,
-                                     u"app.ghex"_s, u"app.gnome-chess"_s, u"app.simple-scan"_s};
+static const QStringList Gtk4Rows = {u"app.baobab"_s, u"app.foliate"_s, u"app.ghex"_s, u"app.gnome-chess"_s,
+                                     u"app.simple-scan"_s};
 
 // Discover's Home page, as the image ships it: the featured list's links,
 // and ParaView's, Meld's and VSCodium's, resolved against the shipped

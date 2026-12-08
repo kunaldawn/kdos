@@ -60,7 +60,7 @@ var EXPECT = [
     ["org.freedesktop.udisks2.eject-media-system",              "yAAKAA"],
     ["org.freedesktop.udisks2.power-off-drive",                 "yAAyAA"],
     ["org.freedesktop.udisks2.power-off-drive-system",          "KAAKAA"],
-    ["org.freedesktop.udisks2.loop-setup",                      "yAAyAA"],
+    ["org.freedesktop.udisks2.loop-setup",                      "KAAKAA"],
     ["org.freedesktop.udisks2.loop-delete-others",              "yAAKAA"],
     ["org.freedesktop.udisks2.open-device",                     "yAAKAA"],
     ["org.freedesktop.udisks2.open-device-system",              "yAAKAA"],
@@ -89,7 +89,7 @@ var EXPECT = [
     ["com.feralinteractive.GameMode.cpu-helper",                "ynnnnn"],
     ["com.feralinteractive.GameMode.procsys-helper",            "ynnnnn"],
     ["com.feralinteractive.GameMode.gpu-helper",                "nnnnnn"],
-    /* Administrative applications: one password per agent session for
+    /* Administrative applications: one password every five minutes for
      * wheel at the machine, the defaults everywhere else. */
     ["org.gnome.gparted",                                       "KAAAAA"],
     ["org.kde.k3b.updatepermissions",                           "KnnAnn"],

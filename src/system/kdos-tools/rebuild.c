@@ -176,6 +176,33 @@ static int is_volatile(const char *path)
 	return bad;
 }
 
+/* The deepest directory on the way to `path` that exists: the path itself once
+ * it has been made, and before that the one it would be made in, which is on
+ * the same filesystem and so answers both checks for it. NULL when something
+ * on the way exists and is not a directory, so the path cannot be made. */
+static char *nearest_dir(const char *path)
+{
+	char *p = kb_strdup(path);
+
+	while (!kb_is_dir(p)) {
+		if (kb_path_exists(p)) {
+			free(p);
+			return NULL;
+		}
+		char *slash = strrchr(p, '/');
+		if (!slash) {
+			free(p);
+			return kb_strdup(".");
+		}
+		if (slash == p) {
+			p[1] = 0;
+			break;
+		}
+		*slash = 0;
+	}
+	return p;
+}
+
 static int have_all(const char *const *tools, const char **missing)
 {
 	for (int i = 0; tools[i]; i++)
@@ -267,12 +294,20 @@ int rebuild_main(int argc, char **argv)
 		printf("note       %s is missing; packages will build but no "
 		       "ISO will come out\n", missing);
 
-	kb_mkdir_p(work);
-	if (!kb_is_dir(work)) {
+	/* A dry run makes nothing, the work directory included, so it measures
+	 * the directory that one would be made in. */
+	if (!dry)
+		kb_mkdir_p(work);
+	char *at = nearest_dir(work);
+	if (!at || (!dry && !kb_is_dir(work))) {
 		fprintf(stderr, "kdos: cannot create %s\n", work);
+		free(at);
 		return 1;
 	}
-	if (is_volatile(work)) {
+	int in_ram = is_volatile(at);
+	long long gb = free_gb(at);
+	free(at);
+	if (in_ram) {
 		fprintf(stderr,
 			"kdos: %s is in RAM (tmpfs/overlay).\n"
 			"      A live stick's root is an overlay, so a rebuild "
@@ -281,7 +316,6 @@ int rebuild_main(int argc, char **argv)
 			"it.\n", work);
 		return 1;
 	}
-	long long gb = free_gb(work);
 	printf("work       %s (%lld GB free)\n", work, gb);
 	if (gb >= 0 && gb < NEED_GB) {
 		fprintf(stderr, "kdos: %lld GB free, %d needed\n", gb, NEED_GB);

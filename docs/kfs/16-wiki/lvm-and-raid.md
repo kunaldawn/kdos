@@ -1,56 +1,86 @@
 # LVM and RAID
 
 This page is for anyone who wants to pool several disks, resize storage without repartitioning, or
-keep a mirror that survives a failed disk. KDOS carries both of Linux's ways of building one block
-device out of several: [LVM]{.idx} (the Logical Volume Manager), whose *volume groups* pool disks
-and hold resizable *logical volumes*, and md software [RAID]{.idx} (Redundant Array of Independent
-Disks), whose *arrays* mirror or stripe [partitions]{.idx term="partition"} across disks. This page
-shows the ports and boot scripts involved, where each is
-configured, and the everyday tasks: bringing up a volume group on a disk plugged in later, making
-and growing volumes, building and watching an array, and replacing a failed disk. When the boot
-activates volume groups and assembles arrays, and why, is in the KDOS book's
+keep a mirror that survives a failed disk.
+
+KDOS carries both of Linux's ways of building one block device out of several. A block device is a
+device that stores data in fixed-size blocks, such as a disk or a partition.
+
+- [LVM]{.idx} (the Logical Volume Manager) pools disks into *volume groups*. A group holds
+  *logical volumes*, which you can resize.
+- md software [RAID]{.idx} (Redundant Array of Independent Disks) builds *arrays*. An array mirrors
+  or stripes [partitions]{.idx term="partition"} across disks: a mirror keeps the same data on
+  every member, and a stripe spreads the data across the members.
+
+This page shows the ports and boot scripts involved and where each is configured. It then covers
+the everyday tasks:
+
+- bringing up a volume group on a disk plugged in later;
+- making and growing volumes;
+- building and watching an array;
+- replacing a failed disk.
+
+When the boot activates volume groups and assembles arrays, and why, is in the KDOS book's
 [Activating volume groups](../../kdos/03-architecture/boot-and-init.md#activating-volume-groups);
 this page does not repeat it.
 
 ## Installation
 
-[lvm2](#port-lvm2) provides `lvm` and its command names (`pvcreate`, `vgcreate`, `lvcreate`,
-`vgchange`, [`lvs`]{.idx} and the rest), [`dmsetup`]{.idx}, [`dmeventd`]{.idx} and `libdevmapper`.
-[thin-provisioning-tools](#port-thin-provisioning-tools) provides [`thin_check`]{.idx} and [`cache_check`]{.idx},
-which lvm runs before it activates a thin pool or a cached volume. [mdadm](#port-mdadm) provides
-[`mdadm`]{.idx} and `mdmon`. All three are on the live medium and on an installed system.
+You have nothing to install. Three [ports](../17-appendices/glossary.md#port) provide the tools,
+and all three are on the live [medium](../../kdos/06-reference/glossary.md#medium) and on an
+installed system:
 
-lvm2 is built with event activation off, and its hotplug rule, `69-dm-lvm.rules`, which activates
-a group through `systemd-run`, is deleted from the package; see the
-`--with-default-event-activation=0` line and the last line of its `build.sh` in
-[Configuration](#configuration). Nothing activates a volume group when a disk appears. mdadm keeps its [udev rules]{.idx term="udev rule"}, so a disk carrying an array member
-is assembled incrementally as it appears.
+- [lvm2](#port-lvm2) provides `lvm` and its command names (`pvcreate`, `vgcreate`, `lvcreate`,
+  `vgchange`, [`lvs`]{.idx} and the rest), [`dmsetup`]{.idx}, [`dmeventd`]{.idx} and
+  `libdevmapper`.
+- [thin-provisioning-tools](#port-thin-provisioning-tools) provides [`thin_check`]{.idx} and
+  [`cache_check`]{.idx}, which lvm runs before it activates a thin pool or a cached volume. A thin
+  pool is a pool of space that its volumes take from only as they fill. A cached volume is a
+  volume on a slow disk with a faster disk in front of it.
+- [mdadm](#port-mdadm) provides [`mdadm`]{.idx} and `mdmon`.
 
-Two boot scripts come from the tree's `fs/` overlay, and both are enabled on the image
+lvm2 and mdadm behave differently when you plug in a disk while the system is running (a hotplug):
+
+- **lvm2 does nothing.** It is built with event activation off. Its hotplug rule,
+  `69-dm-lvm.rules`, activates a group through `systemd-run`, and the port deletes that rule from
+  the package. You can see both in the `--with-default-event-activation=0` line and the last line
+  of its `build.sh` in [Configuration](#configuration). Nothing activates a volume group when a
+  disk appears.
+- **mdadm assembles the array.** It keeps its [udev rules]{.idx term="udev rule"}, which are
+  instructions the device manager udev follows when a device appears. A disk carrying an array
+  member is therefore assembled incrementally as it appears.
+
+Two boot scripts come from the tree's `fs/` overlay. Both are enabled on the image
 (`/etc/service.disabled/` holds no marker for either):
 
 | Script | Does | Skips itself when |
 |---|---|---|
-| `03_lvm` | Activates every volume group once, then checks and mounts any [`/etc/fstab`]{.idx} entry on a volume that was not active earlier in the boot, and turns on any swap entry on one. It starts no daemon | `/usr/sbin/lvm` is missing |
+| `03_lvm` | Activates every volume group once. It then checks and mounts any [`/etc/fstab`]{.idx} entry (the file that lists the filesystems to mount) on a volume that was not active earlier in the boot, and turns on any swap entry on one. It starts no daemon | `/usr/sbin/lvm` is missing |
 | `51_mdmonitor` | Supervises `mdadm --monitor --scan --syslog`, which writes a failed member, a degraded array or a missing spare to the system log | [`/proc/mdstat`]{.idx} lists no array |
 
-The initramfs carries `mdadm`, `lvm`, `dmsetup`, `thin_check` and `cache_check`, and assembles
-every array before it looks for the root; see [The initramfs](../15-image/090-initramfs.md).
+The [initramfs](../../kdos/06-reference/glossary.md#initramfs) is the small system the kernel
+runs first, to find and mount the root filesystem. It carries `mdadm`, `lvm`, `dmsetup`,
+`thin_check` and `cache_check`, and assembles every array before it looks for the root; see
+[The initramfs](../15-image/090-initramfs.md).
 
-[udisks2](#port-udisks2) is built with its LVM2 module, for the natively ported disk applications,
-but the polkit rule grants no account the right to change volume groups or arrays through it; see
+[udisks2](#port-udisks2) is built with its LVM2 module, for the natively ported disk applications.
+polkit is the service that decides which accounts may ask for a privileged action, and the polkit
+rule grants no account the right to change volume groups or arrays through udisks2; see
 [Storage and removable media](storage-and-removable-media.md).
 
 ## Configuration
 
+This section lists each file that decides how LVM and RAID behave, and shows the part of the tree
+that writes it.
+
 **[`/etc/lvm/lvm.conf`]{.idx}** is lvm2's own, installed by its `make install`. Every setting in it is
-commented out, so each is the compiled default, and the defaults that matter here were set at
+commented out, so each one has its compiled default. The defaults that matter here were set at
 configure time, from `ports/core/disk/lvm2/build.sh`:
 
 <!-- kfs:include ports/core/disk/lvm2/build.sh lines=14-43 pin=d9375164ccfe -->
 
 `--with-thin-check=/usr/sbin/thin_check` and the other `--with-*` paths are where lvm looks for
-the thin-provisioning tools; `--with-default-event-activation=0` is why nothing activates a group
+the thin-provisioning tools. `--with-default-event-activation=0` is why nothing activates a group
 on hotplug.
 
 **The initramfs's `lvm.conf`** is a different file, written into the initramfs alone, from
@@ -58,14 +88,15 @@ on hotplug.
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=353-361 pin=9b5a3ded256f -->
 
-**[`/etc/init.d/03_lvm.sh`]{.idx}**, from `fs/etc/init.d/03_lvm.sh`. Its `start` activates the groups and,
-when any is active, checks and mounts the `fstab` entries the earlier `mount -a` could not reach,
-and turns on their swap:
+**[`/etc/init.d/03_lvm.sh`]{.idx}**, from `fs/etc/init.d/03_lvm.sh`. Its `start` activates the groups.
+When any group is active, it also checks and mounts the `fstab` entries the earlier `mount -a`
+could not reach, and turns on their swap:
 
 <!-- kfs:include fs/etc/init.d/03_lvm.sh lines=33-56 pin=f2fa25519dd0 -->
 
-**[`/etc/mdadm.conf`]{.idx}** is written by the [mdadm](#port-mdadm) port's `build.sh`. It lists no arrays;
-`DEVICE partitions` tells mdadm to scan every partition for a member's superblock:
+**[`/etc/mdadm.conf`]{.idx}** is written by the [mdadm](#port-mdadm) port's `build.sh`. It lists no arrays.
+`DEVICE partitions` tells mdadm to scan every partition for a member's superblock, the record on
+a member that says which array it belongs to:
 
 <!-- kfs:include ports/core/disk/mdadm/build.sh lines=16-22 pin=99ed2ee65218 -->
 
@@ -83,11 +114,16 @@ array whose members it finds, on the live medium and on an installed system:
 
 ## Usage
 
-Every command here runs as root. On the live medium, everything you make is real and on disk, but
-the `/etc/fstab` you edit is in the session's overlay and is gone at power-off unless the medium
-has a persistence store; see [`kdos persist`](../../kdos/04-programs/kdos-command.md#kdos-persist).
+Every command here runs as root; `sudo` in front of a command runs it as root.
+
+On the live medium, everything you make is real and on disk. The `/etc/fstab` you edit is
+different: it is in the session's [overlay](../../kdos/06-reference/glossary.md#overlay), a
+writable layer kept over the read-only system, and is gone at power-off unless the medium has a
+persistence store; see [`kdos persist`](../../kdos/04-programs/kdos-command.md#kdos-persist).
 
 ### Bringing up a volume group plugged in later
+
+Nothing activates a volume group when you plug its disk in, so you activate it yourself.
 
 1. Activate every group the machine can see:
 
@@ -106,13 +142,16 @@ has a persistence store; see [`kdos persist`](../../kdos/04-programs/kdos-comman
 3. Mount the one you want, for example `sudo mount /dev/data/files /mnt`.
 
 `sudo service status lvm` prints a summary line, `lvm: 1 of 1 logical volumes active`, followed by
-the same list `lvs` gives, or `lvm: no logical volumes` when there are none. Run without `sudo` it
-prints `lvm: needs root to list volumes`, because `lvs` reads the volume groups only as root.
+the same list `lvs` gives. When there are no volumes it prints `lvm: no logical volumes`. Run
+without `sudo` it prints `lvm: needs root to list volumes`, because `lvs` reads the volume groups
+only as root.
 
 ### Making a volume group on a new disk
 
-1. Find the partition with `sudo lsblk -f`, and make sure nothing on it is wanted.
-2. Make it a physical volume and a group, and a volume in the group:
+1. Find the partition with `sudo lsblk -f`, which lists the disks, their partitions and the
+   filesystems on them. Make sure nothing on the partition is wanted.
+2. Make the partition a physical volume (a partition or disk handed to LVM), make a group on it,
+   and make a volume in the group:
 
    ```bash
    sudo pvcreate /dev/sdb1
@@ -130,11 +169,12 @@ prints `lvm: needs root to list volumes`, because `lvs` reads the volume groups 
 4. Add it to `/etc/fstab` by that UUID and mount it, as on
    [Filesystems and fstab](filesystems-and-fstab.md#adding-a-disk-to-fstab).
 
-At the next boot, a group the initramfs saw is already active when `rcS` mounts it; one it did not
+What happens at the next boot depends on whether the initramfs saw the group. A group it saw is
+already active when [`rcS`](../../kdos/06-reference/glossary.md#rcs) mounts it. A group it did not
 see is activated and mounted by `03_lvm`.
 
-Do not name a new group `kdos`: the installer makes that group, and refuses to install while a
-group of that name has any part on another disk.
+Choose a name other than `kdos` for a new group. The installer makes a group of that name, and it
+refuses to install while a group of that name has any part on another disk.
 
 ### Growing a volume and its filesystem
 
@@ -143,12 +183,19 @@ sudo vgs                                  # VFree is the space left in the group
 sudo lvextend -r -L +50G data/files
 ```
 
+`vgs` lists the volume groups. `lvextend -L +50G` adds 50 GiB to the volume `files` in the group
+`data`.
+
 `-r` (`--resizefs`) grows the filesystem in the same step, through the helper lvm2 installs,
-`/usr/libexec/lvresize_fs_helper`. On an unmounted ext4 volume it runs `e2fsck` first, then
-`resize2fs`; on a mounted one `resize2fs` grows it online. It ends
-`Logical volume data/files successfully resized.` `lvreduce -r` shrinks an ext4 volume the same
-way, its filesystem first. xfs grows and never shrinks; see
-[The root filesystem](../../kdos/02-user-guide/installation.md#the-root-filesystem).
+`/usr/libexec/lvresize_fs_helper`:
+
+- On an unmounted ext4 volume it runs `e2fsck` first, then `resize2fs`.
+- On a mounted one `resize2fs` grows it online.
+
+The command ends `Logical volume data/files successfully resized.`
+
+`lvreduce -r` shrinks an ext4 volume the same way, its filesystem first. xfs grows and never
+shrinks; see [The root filesystem](../../kdos/02-user-guide/installation.md#the-root-filesystem).
 
 lvm learns whether the volume is mounted from `/etc/mtab`, a link to `/proc/self/mounts` that the
 image ships; see [Troubleshooting](#troubleshooting) for a machine without it.
@@ -156,8 +203,8 @@ image ships; see [Troubleshooting](#troubleshooting) for a machine without it.
 ### Slot B's volume
 
 On an install with LVM, when the disk has room for two systems, the installer gives `root_a` half
-of the group `kdos` and leaves the other half free for a second root slot.
-The volume is made with `sudo lvcreate -n root_b -l 100%FREE kdos`; the rest of the procedure is on
+of the group `kdos` and leaves the other half free for a second root slot. The volume is made with
+`sudo lvcreate -n root_b -l 100%FREE kdos`; the rest of the procedure is on
 [A/B slots and rollback](ab-slots-and-rollback.md).
 
 ### Building a mirror
@@ -169,11 +216,14 @@ The volume is made with `sudo lvcreate -n root_b -l 100%FREE kdos`; the rest of 
    sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb1 /dev/sdc1
    ```
 
-   mdadm asks two questions first: whether to enable a write-intent bitmap, which speeds up a
-   resynchronisation after a crash, and, after a note that the metadata sits at the start of each
-   member, `Continue creating array [y/N]?`. Answer `y` to the second. `--run` skips both
-   questions and makes the array without a bitmap; add `--bitmap=internal` beside it to have one.
-   It ends `mdadm: array /dev/md0 started.`
+   mdadm asks two questions first:
+
+   - whether to enable a write-intent bitmap, which speeds up a resynchronisation after a crash;
+   - after a note that the metadata sits at the start of each member,
+     `Continue creating array [y/N]?`. Answer `y` to this one.
+
+   `--run` skips both questions and makes the array without a bitmap; add `--bitmap=internal`
+   beside it to have one. The command ends `mdadm: array /dev/md0 started.`
 
 3. Watch the first synchronisation:
 
@@ -194,8 +244,9 @@ The volume is made with `sudo lvcreate -n root_b -l 100%FREE kdos`; the rest of 
 
    It logs `NewArray event detected on md device /dev/md0` for each array it finds.
 
-No `ARRAY` line is needed in `/etc/mdadm.conf`: the initramfs's `mdadm --assemble --scan` finds the
+No `ARRAY` line is needed in `/etc/mdadm.conf`. The initramfs's `mdadm --assemble --scan` finds the
 array by its members' superblocks at every boot, and `51_mdmonitor` starts on its own from then on.
+
 The installer does not offer an array as a disk to install onto; its disk list leaves `md` devices
 out.
 
@@ -206,7 +257,9 @@ cat /proc/mdstat
 sudo mdadm --detail /dev/md0
 ```
 
-`[UU]` in `/proc/mdstat` is a mirror with both members; `[U_]` is one running degraded.
+The first command prints the kernel's summary of every array, and the second prints one array in
+detail. `[UU]` in `/proc/mdstat` is a mirror with both members; `[U_]` is one running degraded,
+that is, with a member missing.
 
 ### Replacing a failed disk
 
@@ -232,10 +285,12 @@ sudo mdadm --detail /dev/md0
 ### Starting an array that is missing a member
 
 An array whose disks are plugged in after boot is assembled by mdadm's udev rule as its members
-appear, and started once all are present. One that stays short of a member stays inactive: the
+appear, and started once all are present. One that stays short of a member stays inactive. The
 rule's fallback for that case, in `/usr/lib/udev/rules.d/64-md-raid-assembly.rules`, is a systemd
-timer (`mdadm-last-resort@.timer`), and KDOS has no systemd to run it. The incremental assembly
-says `mdadm: /dev/sdb1 attached to /dev/md/0, not enough to start safely.` Start it degraded by
+timer (`mdadm-last-resort@.timer`), and KDOS has no systemd to run it.
+
+The incremental assembly says
+`mdadm: /dev/sdb1 attached to /dev/md/0, not enough to start safely.` Start the array degraded by
 hand, by the name `/proc/mdstat` gives it:
 
 ```bash
@@ -249,15 +304,16 @@ write.
 ## Tips
 
 - `sudo lsblk` shows how the layers stack, disk to partition to array or physical volume to
-  logical volume; add `-f` for filesystems, which it shows to root only.
-- Volumes activated during the boot are not monitored by `dmeventd`, because the boot activates
-  with `--sysinit`, which turns monitoring off. A thin pool's automatic extension and an LVM RAID
-  volume's automatic repair depend on that monitoring; `sudo vgchange --monitor y <group>` turns
-  it on for a running group and starts `dmeventd` when a volume needs it.
-  `sudo lvs -o lv_name,seg_monitor` shows a thin pool as `not monitored` after a `--sysinit`
-  activation and `monitored` after the `--monitor y`.
-- With encryption and LVM together, the installer puts the group `kdos` inside the container, so
-  a volume made in its free space is encrypted with the root and opened by the same passphrase.
+  logical volume. Add `-f` for filesystems, which it shows to root only.
+- Volumes activated during the boot are not monitored by `dmeventd`, lvm2's daemon that watches
+  volumes for events, because the boot activates with `--sysinit`, which turns monitoring off. A
+  thin pool's automatic extension and an LVM RAID volume's automatic repair depend on that
+  monitoring. `sudo vgchange --monitor y <group>` turns it on for a running group and starts
+  `dmeventd` when a volume needs it. `sudo lvs -o lv_name,seg_monitor` shows a thin pool as
+  `not monitored` after a `--sysinit` activation and `monitored` after the `--monitor y`.
+- With encryption and LVM together, the installer puts the group `kdos` inside the encrypted
+  container, so a volume made in its free space is encrypted with the root and opened by the same
+  passphrase.
 
 ## Troubleshooting
 
@@ -272,20 +328,22 @@ cat /run/kdos-init.lvm.log
 cat /run/kdos-fsck.log
 ```
 
-`[WARN] lvm: fsck left errors uncorrected` means the check found errors it would not repair alone;
-unmount the volume if it is mounted and run [`fsck`]{.idx} on it by hand. After
-`[WARN] lvm: mount -a reported a failure`, the lines above it in the same log are `mount`'s own
-error; `sudo mount -a` run again by hand prints it once more.
+Two warnings tell you where to look:
+
+- `[WARN] lvm: fsck left errors uncorrected` means the check found errors it would not repair
+  alone. Unmount the volume if it is mounted and run [`fsck`]{.idx} on it by hand.
+- After `[WARN] lvm: mount -a reported a failure`, the lines above it in the same log are
+  `mount`'s own error; `sudo mount -a` run again by hand prints it once more.
 
 **The splash marks `VOLUME GROUPS` failed.** The initramfs's `lvm vgchange -aay --sysinit` failed.
-The boot goes on, and if the root was in that group the next stage reports it missing and opens the
+The boot goes on. If the root was in that group, the next stage reports it missing and opens the
 rescue shell. There, `lvm vgchange -aay` prints lvm's reason; see
 [When a boot stops](../../kdos/03-architecture/boot-and-init.md#when-a-boot-stops).
 
 **`lvextend -r` prints only `Command failed with status code 5`.** The volume keeps its size. With
 `-vvv`, the line before that status, after `Completed: lvextend …`, is
-`Internal error: Failed command did not use log_error`, and only lvm's cleanup lines follow. lvm
-could not open `/etc/mtab`. Restore the link and run it again:
+`Internal error: Failed command did not use log_error`, and only lvm's cleanup lines follow. The
+cause is that lvm could not open `/etc/mtab`. Restore the link and run the command again:
 
 ```bash
 sudo ln -s ../proc/self/mounts /etc/mtab
@@ -299,10 +357,12 @@ failed, or the tool is missing. `sudo lvchange -ay <group>/<pool>` prints which.
 
 **`service status mdmonitor` says it is not running.** `/run/kdos-init.mdmonitor.log` holds
 `[SKIP] mdmonitor: no md array on this machine` when there was no array at boot; start it once
-there is one. A monitor that exited with status 0 or 1 is not restarted: 0 is mdadm finding no
-array with redundancy, which includes an array that is all RAID0, and 1 is a configuration it
-cannot use. Its own lines are in `/run/kdos-svc.mdmonitor.log`; once the last redundant array is
-stopped they end `mdadm: No array with redundancy detected, stopping` and
+there is one.
+
+A monitor that exited with status 0 or 1 is not restarted. Status 0 is mdadm finding no array with
+redundancy, which includes an array that is all RAID0. Status 1 is a configuration it cannot use.
+Its own lines are in `/run/kdos-svc.mdmonitor.log`; once the last redundant array is stopped they
+end `mdadm: No array with redundancy detected, stopping` and
 `Exited with code 0, a final status: not restarting`.
 
 **An array is degraded.** `sudo grep mdadm /var/log/messages` shows the monitor's events with the

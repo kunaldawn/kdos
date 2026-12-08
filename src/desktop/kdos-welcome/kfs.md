@@ -1,10 +1,13 @@
 ## About
 
 `kdos-welcome` is the KDOS tour inside Plasma's Welcome Center, the window that opens at a first
-login. It is QML pages only, in the distribution-page folder
-`/usr/share/plasma/plasma-welcome/extra-pages`, installed by a CMake project that installs files
-and builds nothing, plus `intro-customization.desktop`, which puts the KDOS mark, one sentence and
-the "Plasma by KDE" credit on the first page.
+login.
+
+The port is QML pages only (QML is Qt's language for describing a user interface). They go in the
+folder Welcome Center reads a distribution's pages from,
+`/usr/share/plasma/plasma-welcome/extra-pages`. A CMake project installs them; it installs files
+and builds nothing. It also installs `intro-customization.desktop`, which puts the KDOS mark, one
+sentence and the "Plasma by KDE" credit on the first page.
 
 The pages, in the order the tour shows them:
 
@@ -31,156 +34,203 @@ of every tour:
   account used.
 
 The port also installs `io.kdos.releasenotes.desktop`, the Release Notes entry in the application
-menu, which Kickoff and KRunner find under "release notes", "what's new" and "changelog". It opens
-What's New on its own, with Finish as its one button. While the tour is open it instead raises the
-tour's window with What's New over it, where Back returns to the tour: Welcome Center is a unique
-D-Bus application, and [plasma-welcome](#port-plasma-welcome)'s `release-notes-pages.patch` has
-the running window show the pages a second start names.
+menu. Kickoff and KRunner find it under "release notes", "what's new" and "changelog". It opens
+What's New on its own, with Finish as its one button.
+
+While the tour is open, the entry instead raises the tour's window with What's New over it, where
+Back returns to the tour. This works for two reasons. Welcome Center is a unique D-Bus application:
+a second start hands its arguments to the running one and exits (D-Bus is the message channel
+desktop programs use to reach each other). And [plasma-welcome](#port-plasma-welcome)'s
+`release-notes-pages.patch` has the running window show the pages a second start names.
 
 ## Flags
 
-- `-D BUILD_TESTING=OFF` — Build no tests. The test is QML (`tests/tst_groups.qml.in`, the Make
-  It Yours page's rules in `extra-pages/kdos/groups.js`), run by `qmltestrunner`;
-  `testing/plasmatest.sh` builds it in the development container, where Qt's test runner is.
+- `-D BUILD_TESTING=OFF` — Builds no tests. The test is written in QML: `tests/tst_groups.qml.in`
+  checks the Make It Yours page's rules in `extra-pages/kdos/groups.js`, and `qmltestrunner` runs
+  it. `testing/plasmatest.sh` builds it in the development container, where Qt's test runner is.
 
 ## Notes
 
-**Layout.** The pages' shared parts (the command runner, the accent list, the swatches, the desk
-pictures, the groups page's rules) are in `extra-pages/kdos/`, because Welcome Center loads every
-file in `extra-pages` as a page and skips folders. Its `qmldir` makes the accent list a singleton,
-one object for every page that shows swatches. A folder with a `qmldir` exposes only the types it
-names, so it lists every QML file in the folder; a part added without a line there cannot be used
-by any page. `groups.js` is imported by its path and needs no line.
+**Layout.** The parts the pages share are in `extra-pages/kdos/`: the command runner, the accent
+list, the swatches, the desk pictures and the groups page's rules. They sit in a folder because
+Welcome Center loads every file in `extra-pages` as a page and skips folders.
 
-**Commands.** A page may only run programs through Welcome Center's `Utils.runCommand`, which
-splits one string on spaces and starts the program directly, with no shell. `kdos/Run.qml` takes
-an argument list and refuses to run one with an empty or space-holding argument, which would
-otherwise arrive as different arguments. Every switch runs the command that owns the setting:
-`kdos theme`, `kdos phosphor`, `kdos season`, `kdos desk`, `kdos tiling` and `kdos persist` from
-[kdos-tools](#port-kdos-tools), `kreadconfig6` and `kwriteconfig6 --notify` for the KDE keys
-Plasma watches, and `dbus-send` for the screen reader and KWin's effects, as KDE's own desktop
-files call them. A command that changes a setting is counted until it exits, and the page greys its
-controls meanwhile; a read is not counted, and a program that stays open (a settings page,
-Discover, the browser) is started with `launch`, which is not counted either, so the page stays
-usable while it is open and reports only a failure. A command that fails shows Welcome Center's
-own failure sentence in a message at the top of the page, cut by `Run.qml` to the sentence and the
-command's last line of output: Welcome Center's ends with all of the command's error output, which
-for a graphical program is a page of driver and font warnings. When a command fails, Welcome
-Center hands back that sentence instead of the command's output, so a page that reads JSON treats
-anything that does not parse as the command's "nothing to report" answer.
+The folder's `qmldir`, the file that lists a folder's QML types, makes the accent list a
+singleton, one object for every page that shows swatches. A folder with a `qmldir` exposes only
+the types it names, so the file lists every QML file in the folder. A part added without a line
+there cannot be used by any page. `groups.js` is imported by its path and needs no line.
+
+**Commands.** A page may only run programs through Welcome Center's `Utils.runCommand`. That
+function splits one string on spaces and starts the program directly, with no shell.
+`kdos/Run.qml` takes an argument list instead. It refuses to run a list that has an empty
+argument or one holding a space, which would otherwise arrive as different arguments.
+
+Every switch runs the command that owns the setting:
+
+- `kdos theme`, `kdos phosphor`, `kdos season`, `kdos desk`, `kdos tiling` and `kdos persist` from
+  [kdos-tools](#port-kdos-tools);
+- `kreadconfig6` and `kwriteconfig6 --notify` for the KDE keys Plasma watches;
+- `dbus-send` for the screen reader and KWin's effects, as KDE's own desktop files call them.
+
+`Run.qml` handles three kinds of command differently:
+
+- A command that changes a setting is counted until it exits, and the page greys its controls
+  meanwhile.
+- A read is not counted.
+- A program that stays open (a settings page, Discover, the browser) is started with `launch`,
+  which is not counted either. The page stays usable while the program is open and reports only a
+  failure.
+
+A command that fails shows Welcome Center's own failure sentence in a message at the top of the
+page. Welcome Center's message ends with all of the command's error output, which for a graphical
+program is a page of driver and font warnings, so `Run.qml` cuts it to the sentence and the
+command's last line of output. When a command fails, Welcome Center hands back that sentence
+instead of the command's output. A page that reads JSON therefore treats anything that does not
+parse as the command's "nothing to report" answer.
 
 **Freshness.** The Accessibility and Look pages read their settings again, and the Keys page its
-chords, whenever the page is shown and whenever the Welcome Center window comes back to the front,
-so a setting changed in System Settings, by a chord or by `kdos theme` while the tour is open is
-shown as it is. The Accessibility page also reads them every 1.5 seconds while it is shown, skipping
-a tick while one of its own writes is pending: `Meta+Alt+S` and KWin's accessibility chords change
-a setting without moving the window, and a page that can only start processes cannot subscribe to
-the signal that says so. The Keys page also needs it at a first login, where the clipboard history's action
-is registered only after Welcome Center has made the page.
+chords (key combinations), whenever the page is shown and whenever the Welcome Center window comes
+back to the front. A setting changed in System Settings, by a chord or by `kdos theme` while the
+tour is open is then shown as it is.
 
-**Colours.** The accent swatches are each accent's colour scheme, read with `kreadconfig6` from the
-files [kdos-plasma-look](#port-kdos-plasma-look) installs, three keys an accent, once for every
-page that shows them; everything else is the running scheme's roles. "High contrast" offers the dark and the light accent whose text measures the highest
-contrast on its ground, computed from the same files rather than named.
+The Accessibility page also reads them every 1.5 seconds while it is shown, skipping a tick while
+one of its own writes is pending. `Meta+Alt+S` and KWin's accessibility chords change a setting
+without moving the window, and a page that can only start processes cannot subscribe to the
+signal that says so.
+
+The Keys page also needs to read again at a first login, where the clipboard history's action is
+registered only after Welcome Center has made the page.
+
+**Colours.** The accent swatches are each accent's colour scheme. They are read with
+`kreadconfig6` from the files [kdos-plasma-look](#port-kdos-plasma-look) installs, three keys an
+accent, once for every page that shows them. Everything else is the running scheme's roles.
+
+"High contrast" offers the dark and the light accent whose text measures the highest contrast on
+its ground. The two are computed from the same files rather than named.
 
 **Phosphor mode.** The Look page offers it only while neither a screen reader nor a magnifier is
-on: KWin's zoom and magnifier effects are in its list of active effects exactly while they
-magnify. When the session renders in software the switch is disabled and says why: the page has its
-own sentence for each of the two refusals `kdos phosphor status --json` names in `refusal`
-(`session`, `gpu`), the same two the Look settings page shows, and shows the `reason` of any other
-refusal as the command words it.
+on. It can tell because KWin's zoom and magnifier effects are in its list of active effects
+exactly while they magnify.
+
+When the session renders in software the switch is disabled and says why.
+`kdos phosphor status --json` names two refusals in `refusal`, `session` and `gpu`, the same two
+the Look settings page shows, and the page has its own sentence for each. For any other refusal
+it shows the `reason` as the command words it.
 
 **Make It Yours.** `95-MakeItYours.qml` lists `kdos update groups --json` and installs the ticked
-groups one at a time through `pkexec /usr/libexec/kdos-discover/kdos-ports-helper install <id>`,
-the prebuilt helper of [kdos-discover](#port-kdos-discover), whose `kdos update install --prebuilt`
-takes a group id as well as a port name. Its polkit grant, `io.kdos.ports.install`, is kept, so one
-password covers the whole queue.
+groups one at a time through `pkexec /usr/libexec/kdos-discover/kdos-ports-helper install <id>`.
+That is the prebuilt helper of [kdos-discover](#port-kdos-discover), whose
+`kdos update install --prebuilt` takes a group id as well as a port name. Its polkit grant,
+`io.kdos.ports.install`, is kept, so one password covers the whole queue. (polkit is the service
+that decides whether a program may do something that needs administrator rights.)
 
 A group whose size the command gives as null is not offered. The size is null when the signed
 binhost index is not on the machine, or when a package of the group is not prebuilt, and a
-prebuilt install refuses both. When there is none the page fetches it once as it opens, as
-Discover's Refresh does: [kdos-sysupdated](#port-kdos-sysupdated)'s `CheckNew`, called on the
-system bus with `dbus-send` (`Run.qml`'s `systemCall`, which waits five minutes for the reply),
-fetches the signed binhost index as root, and polkit allows the call to the active session without
-a password. The groups are read again when it answers. If there is still no index, the page offers
-the network settings and Look Again, which calls `CheckNew` again.
+prebuilt install refuses both. A binhost is a directory of packages that were already compiled
+elsewhere, with a signed index.
 
-When every row's `binhost` is false, nothing names a binhost for this tree and no refresh can give
-it one: the last binhost step found none named, the last fetch refused the published tree as
-older, or the machine has no second slot and its refresh fetches no tree. The page then says that
-this release installs no group ready-made and offers Discover, which can build programs on the
-computer. Its header says only that Discover has every program and can build them here, without
-the "downloaded ready to run" that the message under it would contradict.
+When there is no index the page fetches it once as it opens, as Discover's Refresh does. It calls
+[kdos-sysupdated](#port-kdos-sysupdated)'s `CheckNew` on the system bus with `dbus-send`, through
+`Run.qml`'s `systemCall`, which waits five minutes for the reply. `CheckNew` fetches the signed
+binhost index as root, and polkit allows the call to the active session without a password. The
+groups are read again when it answers. If there is still no index, the page offers the network
+settings and Look Again, which calls `CheckNew` again.
+
+When every row's `binhost` is false, nothing names a binhost for this tree and no refresh can
+give it one. That happens in three cases:
+
+- the last binhost step found none named;
+- the last fetch refused the published tree as older;
+- the machine has no second slot and its refresh fetches no tree.
+
+The page then says that this release installs no group ready-made and offers Discover, which can
+build programs on the computer. Its header says only that Discover has every program and can
+build them here, without the "downloaded ready to run" that the message under it would
+contradict.
 
 **Order.** Welcome Center puts distribution pages after its own, and before its closing Enjoy It!
-page. The Accessibility page is `00-` so that [plasma-welcome](#port-plasma-welcome)'s
-`early-distro-pages.patch`, which shows `00-` to `09-` pages straight after the welcome page, puts
-it before anything else is asked: it is the second page at an installed first login, and the third
-on the live medium, where the live page comes before the welcome page. Without the patch it is the
-first KDOS page. No other page is numbered below `10-`. Make It Yours
+page.
+
+The Accessibility page is `00-`. [plasma-welcome](#port-plasma-welcome)'s
+`early-distro-pages.patch` shows `00-` to `09-` pages straight after the welcome page, so the
+number puts Accessibility before anything else is asked. It is the second page at an installed
+first login, and the third on the live medium, where the live page comes before the welcome page.
+Without the patch it is the first KDOS page. No other page is numbered below `10-`. Make It Yours
 is `95-`, the last KDOS page.
 
 **What is installed.** The image carries the KDOS book but not KDOS from Scratch, which
-`kdos-kfs` installs by name, nor the Help Center or the library applications, which are groups and
-ports in Discover. The Offline Library and Help pages ask Welcome Center's `ApplicationInfo`
-whether a desktop entry exists: the books paragraph and the Help page's KDOS from Scratch point
-read `kdos-library-kfs-book` and without it name the install command as it is typed,
-`sudo kdos update install kdos-kfs`, since `kdos update install` writes the running root; the Help page greys its
-Open button rather than send the browser to a missing file, and the Library's "On this machine"
-heading is shown only over at least one installed library application.
+`kdos-kfs` installs by name. It does not carry the Help Center or the library applications
+either, which are groups and ports in Discover.
+
+The Offline Library and Help pages therefore ask Welcome Center's `ApplicationInfo` whether a
+desktop entry exists:
+
+- The books paragraph and the Help page's KDOS from Scratch point read `kdos-library-kfs-book`.
+  Without it they name the install command as it is typed, `sudo kdos update install kdos-kfs`.
+  The command needs `sudo` since `kdos update install` writes the running root.
+- The Help page greys its Open button rather than send the browser to a missing file.
+- The Library's "On this machine" heading is shown only over at least one installed library
+  application.
 
 **Spacing.** `kdos/Flick.qml` insets every page's body by a grid unit, the inset of Welcome
 Center's own page heading and description, so a KDOS page's content lines up with them. The Look
 page's Accent heading is drawn as the form's section headings are (level 3, primary, centred), so
 its four groups read alike.
 
-**Keys.** The Keys page shows, for each action, the chord KDOS teaches while it is bound and the
-first bound chord with a modifier otherwise, read with the `globalShortcutTexts` call that
-plasma-welcome's `shortcut-texts.patch` adds; kglobalaccel returns an action's chords in no stable
-order. The chord column is as wide as the widest chord. The Accessibility page names the screen
-reader and zoom chords the same way, so zoom in reads `Meta+=` and not its second chord, `Meta++`,
-and so does the Offline Library page for KRunner, whose launch action carries four chords: it
-names `Meta+Space`, the Keys page's, on every open.
+**Keys.** For each action, the Keys page shows the chord KDOS teaches while it is bound, and the
+first bound chord with a modifier otherwise. It reads the chords with the `globalShortcutTexts`
+call that plasma-welcome's `shortcut-texts.patch` adds. The page has to choose because
+kglobalaccel returns an action's chords in no stable order. The chord column is as wide as the
+widest chord.
 
-**Your System.** `kdos-bootctl status --json` is read three ways: two slots (`configured` true and
-both `slot_a` and `slot_b` set), one slot (`configured` true with one of them empty, where an update
-is downloaded with `sudo kdos update fetch` and written over the running system with
-`sudo kdos update apply`, the same two commands System Versions' help names), and no boot state
-(`configured` false, the live medium). Each has its own text, and only two slots show the previous
-version and its System Versions button: the other two cases have no previous version to start.
+The Accessibility page names the screen reader and zoom chords the same way, so zoom in reads
+`Meta+=` and not its second chord, `Meta++`. So does the Offline Library page for KRunner, whose
+launch action carries four chords: it names `Meta+Space`, the Keys page's, on every open.
 
-**Modes.** The live-medium page, `35-Persist.qml`, sits after Your System and shows only when
+**Your System.** `kdos-bootctl status --json` is read three ways:
+
+- Two slots: `configured` is true and both `slot_a` and `slot_b` are set.
+- One slot: `configured` is true with one of them empty. Here an update is downloaded with
+  `sudo kdos update fetch` and written over the running system with `sudo kdos update apply`, the
+  same two commands System Versions' help names.
+- No boot state: `configured` is false, the live medium.
+
+Each has its own text. Only two slots show the previous version and its System Versions button:
+the other two cases have no previous version to start.
+
+**Modes.** The live-medium page, `35-Persist.qml`, sits after Your System. It shows only when
 Welcome Center was started with `--live-environment`, which its kded module passes whenever
-`plasma-welcomerc` says `LiveEnvironment=true`; `show` is read the moment a page is made, so the
+`plasma-welcomerc` says `LiveEnvironment=true`. `show` is read the moment a page is made, so the
 page reads the argument rather than waiting on a command.
 
 The holiday page, `05-Season.qml`, shows when the machine's local month is December, read the
 same way, at the moment the page is made. It only offers the switch: the look stays off until a
 person turns it on there or with `kdos season on`, and nothing in the tour turns it off by date.
 
-The launcher entry passes the argument too, on the live medium alone:
+The launcher entry passes the argument too, on the live medium alone.
 `/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop` (from the `fs/` tree) is
 upstream's entry with that `Exec`, and `kdos_session_live_data` puts the directory in front of
-`XDG_DATA_DIRS` only when the root is the live overlay, so a tour reopened from Kickoff keeps the
-Install and Keep Your Changes pages and an installed machine's launcher opens the ordinary tour.
+`XDG_DATA_DIRS` only when the root is the live overlay. A tour reopened from Kickoff on the live
+medium therefore keeps the Install and Keep Your Changes pages, and an installed machine's
+launcher opens the ordinary tour.
 
-The Privacy page reads the same argument: on the live medium,
-whose `xdg-live/kwalletrc` turns the wallet off, its wallet paragraph says the live session keeps
-no wallet and an installed system's asks for its own password, and it offers no Wallet Settings
-button, which would open on the switched-off subsystem; elsewhere the paragraph shows only on a
-machine that logs in automatically.
+The Privacy page reads the same argument. On the live medium, `xdg-live/kwalletrc` turns the
+wallet off. The page's wallet paragraph there says the live session keeps no wallet and an
+installed system's asks for its own password. It offers no Wallet Settings button, which would
+open on the switched-off subsystem. Elsewhere the paragraph shows only on a machine that logs in
+automatically.
 
 The Privacy page also offers NetworkManager's captive-portal check, which
-[networkmanager](#port-networkmanager)'s `20-kdos-connectivity.conf` names and leaves off. It reads
-the `ConnectivityCheckAvailable` and `ConnectivityCheckEnabled` properties with `dbus-send
---system` and shows the point only where the check is available; Turn On and Turn Off set
-`ConnectivityCheckEnabled`, which polkit allows the active session without a password and
+[networkmanager](#port-networkmanager)'s `20-kdos-connectivity.conf` names and leaves off. The
+page reads the `ConnectivityCheckAvailable` and `ConnectivityCheckEnabled` properties with
+`dbus-send --system` and shows the point only where the check is available. Turn On and Turn Off
+set `ConnectivityCheckEnabled`, which polkit allows the active session without a password and
 NetworkManager keeps across restarts. The text names the address the check fetches and how often,
 and selftest fails when it and the configuration name different addresses.
 
 What's New sets `show: false`, so it is never in the tour. It is opened as
-`plasma-welcome --pages 90-WhatsNew.qml`, which shows a page whatever `show` says: by
-[kdos-notice](#port-kdos-notice) after an update or after going back by hand from a newer version
-this account used, and by the Release Notes entry. `tests/launcher.cmake` checks that the entry's
-`Exec` names a page in `extra-pages` that reads `kdos update notes`, and checks its name and
-keywords.
+`plasma-welcome --pages 90-WhatsNew.qml`, which shows a page whatever `show` says. Two things
+open it that way: [kdos-notice](#port-kdos-notice), after an update or after going back by hand
+from a newer version this account used, and the Release Notes entry. `tests/launcher.cmake`
+checks that the entry's `Exec` names a page in `extra-pages` that reads `kdos update notes`, and
+checks its name and keywords.

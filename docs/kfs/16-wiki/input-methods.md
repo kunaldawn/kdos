@@ -1,15 +1,27 @@
 # Input methods
 
-This page covers typing languages a
+This page is for typing a language that a
 [keyboard layout](locale-and-console.md#changing-the-keyboard-layout-of-the-consoles-and-the-desktop)
-alone cannot type, Chinese, Japanese, Korean and the Indic scripts among them, through
-[fcitx5]{.idx}: which engines
-ship, how KWin starts them, the files and the settings page they are configured through, switching
-between them, and what to check when typing comes out as Latin. How the engine, KWin and the
-application are wired together is in
+alone cannot type. Chinese, Japanese, Korean and the Indic scripts are among them. An *input
+method* is a program that turns the keys you press into such text. On KDOS that program is
+[fcitx5]{.idx}, and it types each language through an *engine*, such as `pinyin` for Chinese or
+`anthy` for Japanese.
+
+The page covers:
+
+- which engines ship;
+- how KWin, the desktop's compositor (the program that puts every window on the screen), starts
+  them;
+- the files and the settings page they are configured through;
+- switching between them;
+- what to check when typing comes out as Latin.
+
+How the engine, KWin and the application are wired together is in
 [Input methods](../../kdos/03-architecture/session.md#input-methods).
 
 ## Installation
+
+The input method is spread over these [ports](../17-appendices/glossary.md#port):
 
 | Port | Provides |
 |:--|:--|
@@ -28,11 +40,19 @@ application are wired together is in
 | [kwin](#port-kwin) | Starts fcitx5 for the session and relays it to applications over `text-input` |
 | [plasma-keyboard](#port-plasma-keyboard) | The on-screen keyboard, the other input method KWin can start |
 
-All of them are built by `50_desktop`, but for m17n-lib and m17n-db, which `41_system` builds.
-The base the ISO carries holds the framework and its pieces, fcitx5, fcitx5-qt, fcitx5-configtool,
-kwin and plasma-keyboard, and one engine, fcitx5-m17n with its two libraries, whose Indic
-scripts the base's fonts already draw. Every other engine comes with its language group, which
-also brings fcitx5-gtk and the fonts the language needs, or is installed by name:
+The `50_desktop` [phase](../17-appendices/glossary.md#phase) builds all of them except m17n-lib
+and m17n-db, which `41_system` builds.
+
+Not every engine is on the ISO. The [base](../17-appendices/glossary.md#base) that the ISO carries
+holds:
+
+- the framework and its pieces: fcitx5, fcitx5-qt, fcitx5-configtool, kwin and plasma-keyboard;
+- one engine, fcitx5-m17n with its two libraries. The base's fonts already draw its Indic
+  scripts.
+
+Every other engine comes with its language [group](../17-appendices/glossary.md#group), which
+also brings fcitx5-gtk. The Chinese, Japanese and Korean groups bring the fonts the language needs
+as well. You can also install an engine by name:
 
 | Group | Engine | Install |
 |:--|:--|:--|
@@ -43,89 +63,132 @@ also brings fcitx5-gtk and the fonts the language needs, or is installed by name
 | — | fcitx5-unikey | `sudo kdos update install fcitx5-unikey` |
 | — | fcitx5-table-extra | `sudo kdos update install fcitx5-table-extra` |
 
-Installing a group is in [Groups](updating.md#groups). There is
-no service script and no autostart entry: KWin starts fcitx5 as the session's input method and
+Installing a group is in [Groups](updating.md#groups).
+
+You do not start fcitx5 yourself. There is no service script and no autostart entry.
+[KWin](../../kdos/06-reference/glossary.md#kwin) starts fcitx5 as the session's input method and
 restarts it if it dies, from `fs/usr/share/kdos/xdg/kwinrc`:
 
 <!-- kfs:include fs/usr/share/kdos/xdg/kwinrc lines=54-58 pin=86dcb86db396 -->
 
-The session wrapper clears `QT_IM_MODULE` and `GTK_IM_MODULE`, so each toolkit picks its route
-itself: Qt 6, GTK 3 and GTK 4 reach fcitx5 through KWin's `text-input`, and a GTK program under
-Xwayland through fcitx5-gtk's module over the session bus. Why each toolkit picks
-what it does is in [Input methods](../../kdos/03-architecture/session.md#input-methods).
+A *toolkit* is the library a program draws its windows with, such as Qt or GTK, and each toolkit
+has its own way to reach an input method. Two environment variables (named values a program
+inherits when it starts), `QT_IM_MODULE` and `GTK_IM_MODULE`, can force that choice. The session
+wrapper, the script the login screen starts the desktop session through, clears both, so each
+toolkit picks its route itself:
+
+- Qt 6, GTK 3 and GTK 4 reach fcitx5 through KWin's `text-input`, the Wayland protocol KWin
+  relays typed text over.
+- A GTK program under [Xwayland](../../kdos/06-reference/glossary.md#xwayland) reaches fcitx5
+  through fcitx5-gtk's module over the session bus, the D-Bus message bus the programs of one
+  login session call each other on.
+
+Why each toolkit picks what it does is in
+[Input methods](../../kdos/03-architecture/session.md#input-methods).
 
 ## Configuration
 
 ### ~/.config/fcitx5/profile
 
-Which engines a key can reach. `/etc/skel` carries none: the session writes it at the first
-login, before KWin starts fcitx5, from the system keyboard layout in `/etc/kdos/xkb.conf`. It is
-one group, `Default`, whose `Default Layout` is the first layout of `XKBLAYOUT` with the first
-variant of `XKBVARIANT` after a dash (`de-nodeadkeys`), and whose items are `keyboard-<layout>`,
-then `pinyin`, `anthy` and `hangul`, the engines of the three CJK language groups, then, when
-fcitx5-m17n's add-on is installed, as it is on the base, `m17n_hi_inscript` (Hindi Inscript) and
-`m17n_ta_tamil99` (Tamil 99); fcitx5 offers an item only when its engine is installed. With no
-layout in `xkb.conf`
-it takes the one locale1 serves, which follows the console keymap, and `us` when that names none
-either. A profile that exists is never rewritten. From `fs/usr/local/lib/kdos/session-common.sh`,
-which `kdos-session-wrapper` and the Plasma environment script both call:
+This file lists which engines a key can reach. You do not have to write it: `/etc/skel`, the
+directory a new account's home is copied from, carries none, and the session writes it at the
+first login, before KWin starts fcitx5, from the system keyboard layout in `/etc/kdos/xkb.conf`.
+
+The generated profile is one group, `Default`. A group here is fcitx5's own term for a list of
+engines you switch between, and is not a language group:
+
+- Its `Default Layout` is the first layout of `XKBLAYOUT` with the first variant of `XKBVARIANT`
+  after a dash (`de-nodeadkeys`).
+- Its first item is `keyboard-<layout>`.
+- Then come `pinyin`, `anthy` and `hangul`, the engines of the three CJK (Chinese, Japanese and
+  Korean) language groups.
+- Then, when fcitx5-m17n's add-on is installed, as it is on the base, come `m17n_hi_inscript`
+  (Hindi Inscript) and `m17n_ta_tamil99` (Tamil 99).
+
+fcitx5 offers an item only when its engine is installed, so the profile can name engines you
+have not installed yet.
+
+With no layout in `xkb.conf` the session takes the one locale1 serves, which follows the console
+keymap, and `us` when that names none either. locale1 is the system service that programs ask
+for the system-wide keyboard layout. A profile that exists is never rewritten, so the choices you
+make on the Input Method page stand.
+
+The code is in `fs/usr/local/lib/kdos/session-common.sh`, which `kdos-session-wrapper` and the
+Plasma environment script both call:
 
 <!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=154-222 pin=de6189f7070e -->
 
-The layout can matter beyond fcitx5: with *Allow Overriding System XKB Settings* on, fcitx5
-writes the group's layout into `~/.config/kxkbrc`, which outranks `/etc/xdg/kxkbrc` (the
-installer's layout, rewritten by [kdos-settingsd](#port-kdos-settingsd) on every locale1 layout
-change), so a profile
-naming another layout would put it under the lock screen too. KDOS ships that option off (see
-`wayland.conf` below), and a person can turn it back on from the Input Method page; the
-generated profile keeps the layout written then the system's. The first item is the *inactive* state, plain typing in the
-layout; the others are what turning the [input method]{.idx} on can reach. The Input Method page
-edits this file; fcitx5 writes it itself when it saves its state.
+The first item is the *inactive* state, plain typing in the layout. The others are what turning
+the [input method]{.idx} on can reach. The Input Method page edits this file, and fcitx5 writes
+it itself when it saves its state.
+
+The layout in the profile can matter beyond fcitx5. With *Allow Overriding System XKB Settings*
+on, fcitx5 writes the group's layout into `~/.config/kxkbrc`. That file outranks
+`/etc/xdg/kxkbrc`, which holds the installer's layout and is rewritten by
+[kdos-settingsd](#port-kdos-settingsd) on every locale1 layout change. A profile naming another
+layout would therefore put that layout under the lock screen too. KDOS ships the option off (see
+`wayland.conf` below), and you can turn it back on from the Input Method page. Because the
+generated profile names the system's layout, the layout fcitx5 writes then is still the
+system's.
 
 ### /etc/xdg/fcitx5/config
 
-fcitx5's global options, its hotkeys among them. fcitx5 reads one file: `~/.config/fcitx5/config`
-when it exists, else this one. KDOS moves group switching off `Meta+Space`, which opens KRunner,
-from `fs/etc/xdg/fcitx5/config`:
+This file holds fcitx5's global options, its hotkeys among them. fcitx5 reads one file:
+`~/.config/fcitx5/config` when it exists, else this one. `Meta+Space` opens
+[KRunner](../../kdos/06-reference/glossary.md#krunner), Plasma's search and launch bar, so KDOS
+moves group switching off `Meta+Space`, from `fs/etc/xdg/fcitx5/config`:
 
 <!-- kfs:include fs/etc/xdg/fcitx5/config lines=16-28 pin=d03efcf96f8d -->
 
-Each add-on's options are in `~/.config/fcitx5/conf/<addon>.conf`, such as `conf/pinyin.conf`,
-once the Input Method page has saved them; without one, fcitx5 reads `fcitx5/conf/<addon>.conf`
-along `XDG_CONFIG_DIRS`.
+An add-on is a plug-in that fcitx5 loads, such as an engine. Each add-on's options are in
+`~/.config/fcitx5/conf/<addon>.conf`, such as `conf/pinyin.conf`, once the Input Method page has
+saved them. Without one, fcitx5 reads `fcitx5/conf/<addon>.conf`
+along `XDG_CONFIG_DIRS`, the list of directories programs search for system configuration.
 
 ### /etc/xdg/fcitx5/conf/wayland.conf
 
-The options of fcitx5's Wayland module. KWin owns the keyboard layout list, so KDOS turns off
-*Allow Overriding System XKB Settings*: with it on, fcitx5 writes its group's layout, the one in
-the profile above, into `~/.config/kxkbrc` at every start and on every input-method change, which
-replaces the layout the installer, locale1 or System Settings → Keyboard set. From `fs/etc/xdg/fcitx5/conf/wayland.conf`:
+This file holds the options of fcitx5's Wayland module. KDOS uses it to turn off *Allow
+Overriding System XKB Settings*. XKB is the keyboard layout system the desktop uses.
+
+The reason is that KWin owns the keyboard layout list. With the option on, fcitx5 writes its
+group's layout, the one in the profile above, into `~/.config/kxkbrc` at every start and on
+every input-method change. That replaces the layout the installer, locale1 or
+System Settings → Keyboard set. From `fs/etc/xdg/fcitx5/conf/wayland.conf`:
 
 <!-- kfs:include fs/etc/xdg/fcitx5/conf/wayland.conf -->
 
-With it off, the profile's `keyboard-<layout>` first item is only the inactive state: fcitx5 decodes
-keys with the keymap KWin hands it, whatever layout that is.
+With it off, the profile's `keyboard-<layout>` first item is only the inactive state: fcitx5
+decodes keys with the keymap KWin hands it, whatever layout that is.
 
 ### /etc/xdg/fcitx5/conf/classicui.conf
 
-The options of fcitx5's candidate window. Its compiled default is the light `default` theme on
-every desktop; KDOS sets `UseDarkTheme=True` with `DarkTheme=default-dark`, so the window follows
-the portal's colour scheme (dark under the seven dark accents, light under Paper), and
-`UseAccentColor=True`, so its highlight is the portal's accent colour. A copy the Input Method page
-saves in `~/.config/fcitx5/conf/classicui.conf` replaces this one whole.
+This file holds the options of fcitx5's candidate window, the small window that lists the
+characters or words you can choose from while you type. Its compiled default is the light
+`default` theme on every desktop. KDOS changes two things:
+
+- It sets `UseDarkTheme=True` with `DarkTheme=default-dark`, so the window follows the portal's
+  colour scheme: dark under the seven dark accents, light under Paper.
+- It sets `UseAccentColor=True`, so the window's highlight is the portal's accent colour.
+
+Here the [portal](../../kdos/06-reference/glossary.md#portal) is the desktop service the window
+reads the colour scheme and the accent colour from.
+
+A copy the Input Method page saves in `~/.config/fcitx5/conf/classicui.conf` replaces this one
+whole.
 
 ### The build
 
-fcitx5 is built for [Wayland]{.idx} only, with no X11 frontend and no autostart entry
+This section is for readers who want to see how the ports are compiled. fcitx5 is built for
+[Wayland]{.idx} only, with no X11 frontend and no autostart entry
 (`ports/core/input/fcitx5/build.sh`); every flag is explained on its
 [package page](#port-fcitx5):
 
 <!-- kfs:include ports/core/input/fcitx5/build.sh lines=15-37 pin=fae713b9465c -->
 
-The GTK modules are built for GTK 3 and GTK 4 alone, and the build writes the list GTK 3 loads a
-module through, `/usr/lib/gtk-3.0/3.0.0/immodules.cache`, because GTK 3 ignores a module that list
-does not name (`ports/core/input/fcitx5-gtk/build.sh`; the reasons are on its
-[package page](#port-fcitx5-gtk)):
+The GTK modules are built for GTK 3 and GTK 4 alone. The build also writes
+`/usr/lib/gtk-3.0/3.0.0/immodules.cache`, the list GTK 3 loads a module through, because GTK 3
+ignores a module that list does not name (`ports/core/input/fcitx5-gtk/build.sh`; the reasons
+are on its [package page](#port-fcitx5-gtk)):
 
 <!-- kfs:include ports/core/input/fcitx5-gtk/build.sh lines=14-30 pin=620f4bf4e677 -->
 
@@ -136,8 +199,9 @@ service:
 
 ### Inside a box
 
-A boxed application reaches fcitx5 through KWin, never directly. `kdos-appbox` sets one variable
-for it (`src/system/kdos-appbox/main.c`):
+A [box](../../kdos/06-reference/glossary.md#box) is the container a boxed application runs in. A
+boxed application reaches fcitx5 through KWin, never directly. `kdos-appbox`, the program that
+starts boxed applications, sets one variable for it (`src/system/kdos-appbox/main.c`):
 
 <!-- kfs:include src/system/kdos-appbox/main.c lines=529-541 pin=afbe7df0b3c1 -->
 
@@ -149,42 +213,55 @@ for it (`src/system/kdos-appbox/main.c`):
    `lang-ja`, `lang-ko`, `lang-in`), then log out and in again so fcitx5 loads the new engine.
    The m17n engine, for Hindi, Tamil and the other Indic scripts, is already installed.
 2. Click into a text field of an application, host or boxed.
-3. Press `Ctrl+Space` to turn the input method on. fcitx5 switches from the layout item (`keyboard-de` on a German
-   machine) to the engine used last; the first time, that is the first installed engine after it
-   in the profile (`pinyin`, then `anthy`, then `hangul`, then `m17n_hi_inscript`), so on a
-   machine with no CJK group it is Hindi Inscript.
+3. Press `Ctrl+Space` to turn the input method on. fcitx5 switches from the layout item
+   (`keyboard-de` on a German machine) to the engine used last. The first time, that is the
+   first installed engine after it in the profile (`pinyin`, then `anthy`, then `hangul`, then
+   `m17n_hi_inscript`), so on a machine with no CJK group it is Hindi Inscript.
 4. Type. The text being composed is shown in the field, and the numbered candidates appear in
-   fcitx5's candidate window beside it; choose a candidate with its number key.
+   fcitx5's candidate window beside it. Choose a candidate with its number key.
 5. Press `Ctrl+Space` again to go back to plain typing.
 
-To reach another engine, press `Ctrl+Space` and keep `Ctrl` held: the second `Space` turns the
-input method off again, and each `Space` after it steps to the next engine in the group. While an engine is on, the left `Shift` on its own switches to plain
-typing and back. The input method's tray icon shows which engine is in use.
+To reach another engine, press `Ctrl+Space` and keep `Ctrl` held. The second `Space` turns the
+input method off again, and each `Space` after it steps to the next engine in the group.
+
+While an engine is on, the left `Shift` on its own switches to plain typing and back. The input
+method's tray icon shows which engine is in use.
 
 ### Adding an engine
 
-1. System Settings → **Input Method**.
-2. **Add Input Method**. The list opens with **Only Show Current Language** ticked, and the
-   session's language is always English, so it holds only English keyboard layouts: untick it,
-   or type the engine's name in the list's **Search…** field. Pick the engine, for example
+The profile starts with a few engines. To add another one you have installed:
+
+1. Open System Settings → **Input Method**.
+2. Choose **Add Input Method**. The list opens with **Only Show Current Language** ticked, and
+   the session's language is always English, so it holds only English keyboard layouts. Untick
+   it, or type the engine's name in the list's **Search…** field. Pick the engine, for example
    **Shuangpin**, **Wubi**, **Anthy**, or one of the m17n methods, whose names end in *(M17N)*,
-   and **Add**.
-3. **Apply**. fcitx5 reloads, and the engine is in the group at once.
+   and choose **Add**.
+3. Choose **Apply**. fcitx5 reloads, and the engine is in the group at once.
 
 The same page sets the hotkeys and, through each engine's configure button, its options.
 
 ### The language's glyph forms
 
+Chinese, Japanese and Korean share many characters, but each language draws some of them in its
+own shape. Which shape you see depends on which font variant comes first.
+
 Each language group carries [noto-cjk](#port-noto-cjk) and a default that makes that language's
-variant of it the first CJK face: [noto-cjk-prefer-ja](#port-noto-cjk-prefer-ja) in `lang-ja`
-(Noto Sans CJK JP), [noto-cjk-prefer-zh](#port-noto-cjk-prefer-zh) in `lang-zh` (SC, Simplified
-Chinese) and [noto-cjk-prefer-ko](#port-noto-cjk-prefer-ko) in `lang-ko` (KR). The session runs in
-`en_US.UTF-8`, so the text typed here names no language, and the default decides whether a kanji
-takes its Japanese or its Korean or Chinese shape. With two groups installed, the lower file name
-wins, `ja` before `ko` before `zh`; how fontconfig orders them is in
+variant of it the first CJK face:
+
+- [noto-cjk-prefer-ja](#port-noto-cjk-prefer-ja) in `lang-ja` (Noto Sans CJK JP);
+- [noto-cjk-prefer-zh](#port-noto-cjk-prefer-zh) in `lang-zh` (SC, Simplified Chinese);
+- [noto-cjk-prefer-ko](#port-noto-cjk-prefer-ko) in `lang-ko` (KR).
+
+The session runs in `en_US.UTF-8`, so the text typed here names no language, and the default
+decides whether a kanji takes its Japanese or its Korean or Chinese shape. With two groups
+installed, the lower file name wins, `ja` before `ko` before `zh`. How fontconfig, the library
+that picks the font for a piece of text, orders them is in
 [Han text and the language groups](fonts-and-theming.md#han-text-and-the-language-groups).
 
 ### Switching engine from a prompt
+
+`fcitx5-remote` asks the running fcitx5 which engine is in use, or tells it to switch:
 
 ```bash
 fcitx5-remote -n             # the engine in use
@@ -193,15 +270,16 @@ fcitx5-remote -s keyboard-de # back to the layout, on a German machine
 fcitx5-remote                # 1 inactive, 2 active, 0 no text field has the focus
 ```
 
-Each of these acts on the text field that has the focus, so run them in Konsole, which is itself
-such a field. An engine that is not in the profile's group cannot be switched to.
+Each of these acts on the text field that has the focus, so run them in Konsole, the terminal
+program, which is itself such a field. An engine that is not in the profile's group cannot be
+switched to.
 `fcitx5-remote --check` exits with status 1 and starts nothing when fcitx5 is not running.
 
 ### The on-screen keyboard
 
-System Settings → **Keyboard** → **Virtual Keyboard** chooses between fcitx5 and Plasma Keyboard;
-only one input method runs at a time. See
-[Accessibility](accessibility.md#the-on-screen-keyboard).
+The on-screen keyboard is the other input method KWin can start, and only one input method runs
+at a time. System Settings → **Keyboard** → **Virtual Keyboard** chooses between fcitx5 and
+Plasma Keyboard. See [Accessibility](accessibility.md#the-on-screen-keyboard).
 
 ### The live medium and an installed system
 
@@ -212,49 +290,62 @@ memory, so a changed profile lasts until power-off unless a persistence store ex
 ## Tips
 
 - `kdos doctor` says whether fcitx5 is running.
-- Never set `GTK_IM_MODULE`, and never set `QT_IM_MODULE=fcitx` in a profile: the session wrapper
-  clears both, and a value set later in `plasma-workspace/env` chooses the route for every program
-  of that toolkit, boxed ones included, where the D-Bus route does not exist.
+- Leave `GTK_IM_MODULE` unset, and do not set `QT_IM_MODULE=fcitx` in a profile. The session
+  wrapper clears both, but a value set later in `plasma-workspace/env` chooses the route for
+  every program of that toolkit. That includes boxed programs, where the D-Bus route does not
+  exist.
 - `fcitx5-gtk3-immodule-probing` and `fcitx5-gtk4-immodule-probing`, run in Konsole, print the
-  module a GTK 3 or GTK 4 program started there would use: `fcitx` for fcitx5-gtk's, `wayland` for
-  KWin's `text-input`. Both commands come with fcitx5-gtk, so they exist only once a language
-  group is installed.
+  module a GTK 3 or GTK 4 program started there would use: `fcitx` for fcitx5-gtk's, `wayland`
+  for KWin's `text-input`. Both commands come with fcitx5-gtk, so they exist only once a
+  language group is installed.
 
 ## Troubleshooting
 
 **`Ctrl+Space` does nothing and every key arrives as Latin.**
 
-1. `pgrep -a fcitx5`. No line means fcitx5 is not running: check that **Fcitx 5** is chosen on
-   the Virtual Keyboard page, and `grep -A1 Wayland ~/.config/kwinrc` for an `InputMethod` of your
-   own that names something else.
-2. `fcitx5-remote -n` while the field has the focus. The layout item, such as `keyboard-us`, after
-   `Ctrl+Space` means no engine in the profile is installed: the profile names pinyin, anthy and
-   hangul, each of which comes only with its language group, and the m17n methods only when
-   fcitx5-m17n was installed at the first login. `kdos update groups` shows which groups are
-   installed; install the one you need with `sudo kdos update install lang-zh` (or `lang-ja`,
-   `lang-ko`, `lang-in`), then log out and back in, and add an engine the profile does not name
-   on the Input Method page.
-3. Check the application in another program: if it works in another GTK or Qt program and not in
+1. Run `pgrep -a fcitx5`, which lists the running fcitx5 process. No line means fcitx5 is not
+   running. Check that **Fcitx 5** is chosen on the Virtual Keyboard page, and run
+   `grep -A1 Wayland ~/.config/kwinrc` to look for an `InputMethod` of your own that names
+   something else.
+2. Run `fcitx5-remote -n` while the field has the focus. If it prints the layout item, such as
+   `keyboard-us`, after `Ctrl+Space`, no engine in the profile is installed. The profile names
+   pinyin, anthy and hangul, each of which comes only with its language group, and the m17n
+   methods only when fcitx5-m17n was installed at the first login. `kdos update groups` shows
+   which groups are installed. Install the one you need with `sudo kdos update install lang-zh`
+   (or `lang-ja`, `lang-ko`, `lang-in`), then log out and back in, and add an engine the profile
+   does not name on the Input Method page.
+3. Try the input method in another program. If it works in another GTK or Qt program and not in
    this one, the toolkit is the cause.
 
 **A GTK application takes no input method although others do.** Something in its environment
-sets `GTK_IM_MODULE`, a wrapper script or a profile of your own. Unset it there. On Wayland,
-`gtk-query-settings | grep im-module` must print `wayland` for GTK 3 and `gtk4-query-settings |
-grep im-module` an empty string for GTK 4; GTK 4 prints `simple`, plain typing, when no portal
-backend answers `org.gnome.desktop.interface`, which [xdg-desktop-portal-gtk](#port-xdg-desktop-portal-gtk)
-serves. GTK 3 reads the same portal under `GTK_USE_PORTAL=1` and still prints `wayland`: it sets
-that value itself whenever KWin offers `text-input-v3`, above the portal's empty one. Under Xwayland, `grep fcitx5 /usr/lib/gtk-3.0/3.0.0/immodules.cache` must print the
-module's lines: without them GTK 3 never loads fcitx5-gtk's module and falls back to plain typing.
+sets `GTK_IM_MODULE`, a wrapper script or a profile of your own. Unset it there.
+
+On Wayland, check which module GTK chose:
+
+- `gtk-query-settings | grep im-module` must print `wayland` for GTK 3.
+- `gtk4-query-settings | grep im-module` must print an empty string for GTK 4. GTK 4 prints
+  `simple`, plain typing, when no portal backend answers `org.gnome.desktop.interface`, which
+  [xdg-desktop-portal-gtk](#port-xdg-desktop-portal-gtk) serves.
+
+GTK 3 reads the same portal under `GTK_USE_PORTAL=1` and still prints `wayland`: it sets that
+value itself whenever KWin offers `text-input-v3`, above the portal's empty one.
+
+Under Xwayland, `grep fcitx5 /usr/lib/gtk-3.0/3.0.0/immodules.cache` must print the module's
+lines. Without them GTK 3 never loads fcitx5-gtk's module and falls back to plain typing.
 fcitx5-gtk comes with a language group, so with no group installed the cache has no fcitx5 lines
 and a GTK program under Xwayland has no input method.
 
-**The keyboard layout goes back to another one at every login.** `grep -E 'LayoutList|Use'
-~/.config/kxkbrc` printing a `LayoutList` you did not choose means something wrote it for you.
-`grep -r 'XKB Settings' ~/.config/fcitx5/conf/wayland.conf /etc/xdg/fcitx5/conf/wayland.conf`
-must print `False`; a `True` of your own, saved from the Input Method page, lets fcitx5 write its
-group's layout into `kxkbrc` again, and `grep 'Default Layout' ~/.config/fcitx5/profile` names
-the layout it writes. Then set the layout on System Settings → Keyboard, or delete
-`~/.config/kxkbrc` and log in again to take the system's.
+**The keyboard layout goes back to another one at every login.** Work through these checks:
+
+1. Run `grep -E 'LayoutList|Use' ~/.config/kxkbrc`. If it prints a `LayoutList` you did not
+   choose, something wrote it for you.
+2. Run
+   `grep -r 'XKB Settings' ~/.config/fcitx5/conf/wayland.conf /etc/xdg/fcitx5/conf/wayland.conf`.
+   It must print `False`. A `True` of your own, saved from the Input Method page, lets fcitx5
+   write its group's layout into `kxkbrc` again.
+3. Run `grep 'Default Layout' ~/.config/fcitx5/profile`. It names the layout fcitx5 writes.
+4. Then set the layout on System Settings → Keyboard, or delete `~/.config/kxkbrc` and log in
+   again to take the system's.
 
 **Running fcitx5 in the foreground for its messages.** `fcitx5-diagnose` prints upstream's report
 of the environment. KWin restarts fcitx5 when it exits; its messages go to the session log,
@@ -263,12 +354,12 @@ of the environment. KWin restarts fcitx5 when it exits; its messages go to the s
 ## Known gaps
 
 - [Every program speaks English](../../kdos/06-reference/known-gaps.md#every-program-speaks-english):
-  input methods type other languages; no program's menus are translated
+  input methods type other languages, but no program's menus are translated
 
 ## See also
 
 - [Input methods](../../kdos/03-architecture/session.md#input-methods): how KWin starts fcitx5 and
-  relays it
+  relays typed text to applications
 - [The environment a box receives](../../kdos/03-architecture/session.md#the-environment-a-box-receives)
 - [Accessibility](accessibility.md): the on-screen keyboard and the other aids
 - [Locale and console](locale-and-console.md): the keyboard layout the session types in

@@ -11,8 +11,11 @@ icon: news
 
 # News
 
-Every KDOS release, newest first. Each page says what the release is and links its files on
-GitHub. A feed reader follows new releases from [the Atom feed]({{SITE_URL}}news/feed.xml).
+This page lists every KDOS release, with the newest at the top. Each release has its own page,
+which says what the release is and links to its files on GitHub.
+
+If you use a feed reader, a program that checks websites for new entries and shows them to you
+in one place, point it at [the Atom feed]({{SITE_URL}}news/feed.xml) to follow new releases.
 
 ## Releases
 

@@ -35,6 +35,3 @@ cmake .. -G Ninja \
 	-DINSTALLED_CXXBRIDGE="$SRC_ROOT/cxxbridge/bin/cxxbridge"
 ninja
 DESTDIR=$PKG ninja install
-cd ..
-
-install -Dm644 scripts/bash/task.sh "$PKG/usr/share/bash-completion/completions/task"

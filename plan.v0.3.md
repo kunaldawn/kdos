@@ -63,13 +63,17 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | Pre-pass-1 batch | mostly done (stopped 2026-12-02 by the usage limit) | done: Plasma 6.8.4 + Discover adapted (not compiled), T9 (110 KDE patches marked), misc hand-offs, owner decisions (PostgreSQL 19, olm users dropped, perf → boot), chromium crubit, checker fixes, L2/L3/L5/L6 + ledger, signed `kdos-sdk-v0.2` seed (`sdk-seed/`), publish list |
 | Resume round (2026-12-06) | done | PyQt6 6.12.1 + Qt preflight rule; N6 firmware split (atheros, brcm, amplifier; +88 MiB); release text, news page, privacy FAQ, Atom feed; `make release-image` via the engine; X13 `kdos-bootctl loaders`; X14 neutral marks + `kdos-install` icon. Verify: all checks pass except preflight's orphaned packages (stale build/fs, clears in pass 1). Publish list: 20 batches, 1,037 ports, 17.25 GiB. S5: 100 of 101 packages byte-identical; python3 (PGO) differs, alpine-vs-alpine repeat running |
 | S5 | done (pass) | Same-builder repeat (run d, SDK) also changed python3 (`0fe6f07e` → `2a27ed0a`, one key): python3's PGO build is non-reproducible on its own; the other 100 packages are byte-identical across builders. Pass 1 runs in `kdos-sdk:v0.2` |
-| Pass 1 | **running** since Sun 6 Dec 20:50; stopped Mon 7 04:30 at `quickjs-ng` (40_lang), resumed `--continue-from 40_lang`; stopped 06:39 at `lsp-plugins` (needs cairo; moved to 42_graphics), resumed `--continue-from 41_system` | 32 new ports' sources were archived but never linked into their port dirs (no `make fetch` after the sweep); `make fetch` fixed it. Run `make fetch` before pass 2. From empty at d2f561204, `KDOS_BUILDER=kdos KDOS_SDK=localhost/kdos-sdk:v0.2 KDOS_MAKE_BINHOST=1 KDOS_ISO_GATE=0`, log `~/.cache/kdos-portwork/v0.3/pass1/pass1.log`. v0.2 binhost moved to `v0.2-artefacts/` |
+| Pass 1 | **running** since Sun 6 Dec 20:50; stopped Mon 7 04:30 at `quickjs-ng` (40_lang), resumed `--continue-from 40_lang`; stopped 06:39 at `lsp-plugins` (needs cairo; moved to 42_graphics), resumed `--continue-from 41_system` | 32 new ports' sources were archived but never linked into their port dirs (no `make fetch` after the sweep); `make fetch` fixed it. Run `make fetch` before pass 2. From empty at d2f561204, `KDOS_BUILDER=kdos KDOS_SDK=localhost/kdos-sdk:v0.2 KDOS_MAKE_BINHOST=1 KDOS_ISO_GATE=0`, log `~/.cache/kdos-portwork/v0.3/pass1/pass1.log`. v0.2 binhost moved to `v0.2-artefacts/`; then stopped and fixed under OpenSSL 4.1 / flex 2.7: tpm2-tools (err.h patch), opensc (`--disable-strict`), valkey (`-Wno-error=deprecated-declarations`), verilator (flex 2.7 `yyread` patch), jupyterlab (bundle lost 2 backends to a failed pip batch; named in `pypackages`, re-archived), qrupdate (`-DBUILD_STATIC_LIBS=OFF`), libewf (guard on `HAVE_MULTI_THREAD_SUPPORT`), radicale (libpass pinned 1.9.4: 1.9.5 needs `uv_build`), openal-soft (`-DCMAKE_CXX_SCAN_FOR_MODULES=OFF`: CMake 4.5 builds `import std` for every scanned C++20 target, and GCC 16's std module fails `-Wundef -Werror`; no other port combines the two). 41_system done Tue 8 Dec ~02:50; 42_graphics done ~13:40; gtk4 (`gst-egl-wayland.patch`: 4.24.2 includes `gstgldisplay_egl.h` only for Win32/X11, the Wayland path calls it); each resumed `--continue-from 41_system` |
 | V14 uploads | done Mon 7 Dec 00:05 | 20 batches; `ports/publish --check --all`: 0 of 2,858 missing. Plus kbuild and VirtualBox 7.2.22 (sources-5). `ports/sources.idx` +1,144 lines → **owner commits** |
-| S4 seed | done Mon 7 Dec | tag `sdk-v0.2` at `v0.2^{commit}`, pre-release with 5 assets, anonymous 200s, sha256 `d6ff5781…ae17` matches; `ports/sdk.idx` written → **owner commits**. SourceForge mirror waits on an SSH key at SourceForge (owner) |
+| S4 seed | done Mon 7 Dec | tag `sdk-v0.2` at `v0.2^{commit}`, pre-release with 5 assets, anonymous 200s, sha256 `d6ff5781…ae17` matches; `ports/sdk.idx` committed; a fresh clone's `make sdk-pull` downloads, checks and loads it (Mon 7 Dec) |
 | Lanes 3 (2026-12-06) | running | worktrees under `~/.cache/kdos-portwork/v0.3/wt/`: python3 PGO determinism, `virtualbox-guest-additions`, desktop fixes (qmllint, featured swap, AudioTube JS runtime, Welcome tour ~10 pages, season notice default), system fixes (Surface ≠ VM, Indic profile only for India, selftest timing, principles offline text, loaders after update), Gear 26.12 prep |
 | Lanes 3 result | integrated in `wt/integ` (not yet in the main checkout) | pgo: no deterministic profile in 6 builds; python3 and libcamera (fresh RSA key per build) documented as known gaps, recipe unchanged. vbox, desktop, system patches merged (2 conflicts resolved); defaultscheck fixture for `ksystemlogrc` fixed. Gear: 26.12.0 not public until Thu 10 Dec; dry run from 26.11.90 in `wt/gear`, `lanes3/gear2612.md`; needs Dragon Media Backend 0.90.1 (unstable/) for Elisa → **owner 2026-12-07: allowed as a named exception; dry-run flags kept** |
+| Triage (Mon 7 Dec) | done | 81 items: 50 done, 13 now, 42 need pass 1 / RC0 / rig, 3 Gear Thu 10, 6 release day, 9 owner. Merge set for after pass 1: `~/.cache/kdos-portwork/v0.3/base.patch` (lanes 3 + SourceForge removal + count fixes, checks green) |
+| Lanes 4 | done, reviewed (`lanes4/*.patch`); goldens re-review and catalogue fixes running | R2 holds gate in `updatecompat.sh` (+selftest), V7 13 hold lines (30 holds), S11 SDK-builder pages + decision + glossary, T4 gzip→less, caddy Caddyfile, preflight bans `sed -i`/`perl -i` (gnutls allowlisted) and new `rsvg-convert` (34 allowlisted); T3 comment sweep (11+ fixes); B8 `catcheck.py` (4 FAIL rows: hugin, jmol, opera, surf → fix lane) + appsweep store lane; X7 7 surfaces + `attach` mode; X15 `siteshots.sh` season run; V11 krita 6.0.5.1 (archived). **ca-certificates 3.134: URL moved to `mozilla/nss` → V10 on Thu** |
+| Merge set | ready: `~/.cache/kdos-portwork/v0.3/merge.patch` (246 files; `make check` rc 0) | base (lanes 3 + SourceForge removal) + lanes 4 + catalogue fixes (catcheck 0 FAIL) + Tier 2; applies to the main checkout after pass 1, then the owner commits |
+| N12 Tier 2 | recipes done, reviewed (`lanes4/t2-{cli,input,media}.patch`) | fish 4.9.3, tor 0.4.9.18 (rcS `69_tor`, off until a torrc), pam_u2f 1.4.0 (in no PAM stack); librime 1.18.0 + leveldb + marisa + rime-data, fcitx5-rime 5.1.17, libchewing 0.13.1, fcitx5-chewing 5.1.13, qpwgraph 1.0.5 (box row dropped); libvpl 2.17.0, vpl-gpu-rt 26.4.3, v4l2loopback 0.15.4 (built with linux). 22 sources archived, index lines in `ports/sources.idx`. **Test builds after pass 1** |
 | L1–L7 live ISO apps | decided (Calligra + Firefox, gate 2,040, games/mail in groups) | L1 in batch 2 (fix the value to 2,040 at merge); L3 and L5 by Thu 3 Dec; L2 after the RC0 ledger |
-| O1–O5 full offline ISO | queued (Tier 1) | GitHub parts + SourceForge mirror at `kdos-linux`; SSH key verified (user `kunaldawn`, passed to `ports/sfmirror` as `SF_USER`, not stored in the tree) |
+| O1–O5 full offline ISO | queued (Tier 1) | GitHub parts only. SourceForge removed 2026-12-07: the `kdos-linux` project is deleted; `ports/sfmirror` and every mirror mention are gone (worktree `wt/nosf`) |
 | S4 seed publish, V14 uploads | owner, Thu 3 Dec | |
 | Everything else | not started | per the calendar |
 
@@ -93,7 +97,7 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | **Indian-language input** | m17n, m17n-db and fcitx5-m17n on the base. The installer preselects `lang-in` for an Indian keyboard or locale |
 | **Community** | Issue forms, plus GitHub Discussions (the owner flips the setting) |
 | **Live ISO apps** | One ISO; the gate rises to **2,040 MiB** (GitHub cap 2,048). Measured set: Calligra (documents, spreadsheets, slides) with Firefox ESR, GIMP without its help files, Kdenlive (mlt without OpenCV), eight KDE games, Kwave, small retro emulators (RetroArch without its assets + 5 cores, Stella, DOSBox Staging), Kamoso, KTorrent, Luanti. Elisa, Okular, Haruna, KolourPaint, Gwenview and Spectacle are already there. LibreOffice (lean), Thunderbird, SuperTux and Neverball go into one-click "Everyday apps" and "Games" groups and onto the full offline ISO. Frozen Bubble and Pingus are dropped: no port, dead upstream. Late growth is taken from the last app admitted |
-| **Full offline ISO** | In v0.3 (Tier 1): the live system plus every prebuilt package and the sources, ~20 GB+. Published as signed parts under 2 GiB each in the GitHub release, and the same parts mirrored on SourceForge (SourceForge cannot serve a file over 10 GB). The normal ISO is mirrored on SourceForge too. Users join the parts with a documented `cat` + `sha256sum`, or with a signed `kdos-get-full.sh` |
+| **Full offline ISO** | In v0.3 (Tier 1): the live system plus every prebuilt package and the sources, ~20 GB+. Published as signed parts under 2 GiB each in the GitHub release; there is no mirror. Users join the parts with a documented `cat` + `sha256sum`, or with a signed `kdos-get-full.sh` |
 
 ## Calls made without the owner (check these)
 
@@ -249,7 +253,7 @@ Rescheduled on 2026-12-06 after a two-day stop; the owner moved the release to T
 | **Fri 18 Dec** | 70_image (`KDOS_SDK_IMAGE=1`) → **RC1** | |
 | **Fri 18 → Tue 22 Dec** | **release gate on RC1** | U5 (a), B8 sweep 2 (`--gl`), X12, X15, the F5 boots, O1 offline ISO boot. **Owner:** H1 laptop and desktop, H2 VirtualBox and VMware |
 | **Wed 23 Dec** | cut build (D5) | **Owner:** commit D2–D4, tag `v0.3`, push the tag; the respin window closes |
-| **Thu 24 → Fri 25 Dec** | upload | **Owner:** `make release TAG=v0.3` (~13 h) with the SDK and the offline-ISO parts; `ports/sfmirror v0.3` (SF_USER=kunaldawn) |
+| **Thu 24 → Fri 25 Dec** | upload | **Owner:** `make release TAG=v0.3` (~13 h) with the SDK and the offline-ISO parts |
 | **Sat 26 → Mon 28 Dec** | rig | **U5 (b) on the uploaded bytes**, two-slot and one-slot; spare days for a 422 resume |
 | **Tue 29 Dec** | — | **Owner:** `make release-publish`; U5 (c); merge the PR (kdos.dev goes live); DistroWatch (D6) |
 | **Thu 31 Dec** | — | The Winter edition announcement; Wed 30 is buffer |
@@ -1299,20 +1303,16 @@ The measurements are in `~/.cache/kdos-portwork/v0.3/liveapps/`: `measure.md`, `
 - [ ] **O2 · Parts and signing (0.5 d)**
   - `ports/publish --release --full-iso <path>` splits the image into parts under 2 GiB (`kdos-full-<tag>.iso.part01`…), with the `SRC_PART_SIZE` rule. It lists every part and the whole image's sha256 in the signed `SHA256SUMS` and uploads the parts into the release (well under 1,000 assets).
   - The release notes give the join command.
-- [ ] **O3 · SourceForge mirror (0.5 d; project `kdos-linux`, https://sourceforge.net/projects/kdos-linux/)**
-  - New `ports/sfmirror <tag>` rsyncs the normal ISO, the parts, `SHA256SUMS` and its `.sig` to `frs.sourceforge.net:/home/frs/project/kdos-linux/<tag>/`. It resumes, and refuses any file over 10 GB, because SourceForge's mirrors drop those.
-  - It is an outward step: the owner runs it, or says yes.
-  - Verify: one part downloaded from a SourceForge mirror has the same sha256 as the GitHub copy.
 - [ ] **O4 · `kdos-get-full.sh` (0.5 d)**
   - A POSIX script, published in the release and listed in `SHA256SUMS`. It:
-    - downloads the parts from GitHub, falling back to SourceForge per part, resuming each;
+    - downloads the parts from GitHub, resuming each and fetching a corrupt one once more;
     - verifies `SHA256SUMS` against the release key, as the download page's OpenSSL procedure does;
     - checks each part, joins them and checks the whole image.
   - Verify: kill it mid-part and rerun; a corrupted part is fetched again.
 - [ ] **O5 · Site and docs (0.25 d)**
-  - The download page gets a "Full offline ISO" section: what it is for, its size, the two sources, the script and the manual commands.
+  - The download page gets a "Full offline ISO" section: what it is for, its size, the script and the manual commands.
   - Also `developing.md` (the second image, the publish flags) and `packaging.md`.
-- **Schedule:** built in D5 after step 7, uploaded after the normal release (+~3–6 h to GitHub, the same again to SourceForge), and published with the release on Tue 22 Dec. If it is not ready by then, it follows within days. Disk: ~45 GB at the peak (the image plus its parts).
+- **Schedule:** built in D5 after step 7, uploaded after the normal release (+~3–6 h to GitHub), and published with the release on Tue 22 Dec. If it is not ready by then, it follows within days. Disk: ~45 GB at the peak (the image plus its parts).
 
 ## H — Owner hardware
 

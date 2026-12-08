@@ -16,4 +16,4 @@ sha256      = 382ce0bcae556775f4421ff83797a99fbfe15244360184f796739034bee9c5d0  
 description = PDF viewer and editor — annotate, redact, sign, compare, split and merge pages
 homepage    = https://jakubmelka.github.io/
 license     = MIT
-depends     = cmake ninja qt6-qtbase qt6-qtsvg qt6-qtspeech qt6-qttools qt6-qtwayland openssl zlib freetype2 openjpeg libjpeg-turbo libpng lcms2 blend2d onetbb sane-backends
+depends     = cmake ninja qt6-qtbase qt6-qtsvg qt6-qtspeech qt6-qttools qt6-qtwayland openssl zlib freetype2 openjpeg libjpeg-turbo libpng lcms2 blend2d clipper2 onetbb sane-backends

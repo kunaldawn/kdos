@@ -16,4 +16,4 @@ sha256      = aa7ffa2138ae8a0d8680e2deb328aec150e43cb525231b0eb78559f8f1ab6da8  
 description = The classic minesweeper, on a themed board
 homepage    = https://apps.kde.org/kmines/
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons ki18n ktextwidgets kwidgetsaddons kxmlgui kiconthemes kdoctools libkdegames
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons ki18n ktextwidgets kwidgetsaddons kxmlgui kiconthemes kdoctools libkdegames gzip

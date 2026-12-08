@@ -9244,13 +9244,13 @@ static int rm_refused(const RmGraph *g, char **origin, char **image,
  * nothing else installed needs (rm_closure), each by `kpkg remove`, which
  * also takes it off the world set and the origin record so the next update
  * does not install it again; then the cached files of every package no
- * longer installed out of the binhost cache (cache_prune_removed). Refused, before anything is touched, for a package
- * that is not installed, one of the system, and one an installed package
- * depends on (`needed by <pkg>`). The dry run says `remove <pkg>` for each
- * package the removal takes and changes nothing. What is taken is decided
- * again under the update lock, so an install that finished in between keeps
- * what it needs. Exit 0 removed (or would be), 1 refused or failed, 2 a
- * usage error.
+ * longer installed out of the binhost cache (cache_prune_removed). Refused,
+ * before anything is touched, for a package that is not installed, one of
+ * the system, and one an installed package depends on (`needed by <pkg>`).
+ * The dry run says `remove <pkg>` for each package the removal takes and
+ * changes nothing. What is taken is decided again under the update lock, so
+ * an install that finished in between keeps what it needs. Exit 0 removed
+ * (or would be), 1 refused or failed, 2 a usage error.
  */
 static int cmd_remove(const KpConf *c, int argc, char **argv)
 {

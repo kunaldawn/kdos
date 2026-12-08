@@ -1,12 +1,15 @@
 ## About
 
-Broadcom's NetXtreme Ethernet firmware from [linux-firmware](#port-linux-firmware): `bnx2/`,
-`bnx2x/` and `tigon/`. 21 files and links, 2,567,735 bytes. It is not on the installation medium;
+Firmware is code that a device driver loads into the hardware it drives. This port is Broadcom's
+NetXtreme Ethernet firmware from [linux-firmware](#port-linux-firmware), the collection of such
+files: `bnx2/`, `bnx2x/` and `tigon/`.
+
+That is 21 files and links, 2,567,735 bytes. This port is not on the installation medium;
 `kdos firmware sync` installs it. Broadcom's and Cypress' Wi-Fi and Bluetooth firmware is
 [firmware-brcm](#port-firmware-brcm).
 
 ## Flags
 
-- `--zstd` — Compresses every `File:` entry of `WHENCE` as `copy-firmware.sh` copies it; see
-  [linux-firmware](#port-linux-firmware), whose note describes the build every port of the set
-  shares.
+- `--zstd` — Makes upstream's `copy-firmware.sh` compress every `File:` entry of `WHENCE`,
+  upstream's list of the firmware files, as it copies it. Every port of the set shares this build,
+  and the [linux-firmware](#port-linux-firmware) note describes it.

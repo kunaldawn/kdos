@@ -1,30 +1,52 @@
 # The Plasma shell
 
-`plasmashell` draws everything on a KDOS screen that is not a window: the wallpaper, the panels,
-the Start menu, the system tray, the notifications and the on-screen displays. Around it run the
-other session programs this chapter covers: KRunner, kded6 with KDOS's module, System Monitor's
-sensor daemon, and the Welcome Center. All of them are KDE's. What KDOS adds is the three desks a
-person chooses between, two tray applets, a KRunner runner, a notifier, a kded module, a System
-Monitor plugin and page, the `library:/` folder, a file-manager action and the welcome tour, each a
-port under `src/desktop/`.
+`plasmashell` is the program that draws everything on a KDOS screen that is not a window: the
+wallpaper, the panels, the Start menu, the system tray, the notifications and the on-screen
+displays. Several other programs run beside it in your session, and this chapter covers them too:
+KRunner, kded6 with KDOS's module, System Monitor's sensor daemon, and the Welcome Center. All of
+these programs are KDE's. KRunner is the search box, and
+[kded6](../06-reference/glossary.md#kded) is a background program that hosts small modules for the
+session. A daemon is a program that runs in the background with no window of its own.
 
-This chapter is the reference for those additions: what each one shows, where it reads from, what
-it runs and where its state is kept. It is written for anyone who wants to know where a part of
-the KDOS desktop comes from, or who is changing one. Using the desktop is in
-[The desktop](../02-user-guide/desktop.md), the colours and fonts in
-[Theming](../02-user-guide/theming.md), and the session these programs run in, from the login to
-the logout, in [The session](../03-architecture/session.md).
+KDOS adds a small set of parts to them. Each one is a [port](../06-reference/glossary.md#port) (a
+piece of software with its own build recipe) under `src/desktop/`:
 
-Three rules hold for every component here. None of them is a second desktop: each is a plugin,
-package or program of the kind Plasma already loads, in the place Plasma looks for it. None runs
-a shell: every command is an argument vector, so a box name, a file name or a search reaches the
-program it is meant for as one argument. And none reaches the network unasked: what a component
-shows comes from files and programs on the machine.
+- the three desks a person chooses between;
+- two tray applets (an applet is a small widget on a panel, in the tray or on the desktop);
+- a KRunner runner;
+- a notifier;
+- a kded module;
+- a System Monitor plugin and page;
+- the `library:/` folder;
+- a file-manager action;
+- the welcome tour.
+
+This chapter is the reference for those additions. For each one it says what it shows, where it
+reads from, what it runs and where its state is kept. Read it when you want to know where a part of
+the KDOS desktop comes from, or when you are changing one. Other pages cover the neighbouring
+subjects:
+
+- Using the desktop is in [The desktop](../02-user-guide/desktop.md).
+- The colours and fonts are in [Theming](../02-user-guide/theming.md).
+- The session these programs run in, from the login to the logout, is in
+  [The session](../03-architecture/session.md).
+
+Three rules hold for every component here:
+
+- **None of them is a second desktop.** Each is a plugin, package or program of the kind Plasma
+  already loads, in the place Plasma looks for it.
+- **None runs a shell.** Every command is an argument vector: a list of separate words handed
+  straight to the program, with no command interpreter in between to split or expand them. A box
+  name, a file name or a search therefore reaches the program it is meant for as one argument.
+- **None reaches the network unasked.** What a component shows comes from files and programs on
+  the machine.
 
 ## The desks
 
-A desk is the arrangement of panels on every screen. KDOS ships three, as Plasma layout templates
-under `/usr/share/plasma/layout-templates/` from the `kdos-plasma-look` port:
+A [desk](../06-reference/glossary.md#desk) is the arrangement of panels on every screen. The desk
+you choose decides which panels each screen has and what sits on them. KDOS ships three. Each is
+a Plasma layout template (a package holding a script that lays out panels) under
+`/usr/share/plasma/layout-templates/`, and all three come from the `kdos-plasma-look` port:
 
 | Desk | Template | Panels on each screen |
 |---|---|---|
@@ -32,18 +54,22 @@ under `/usr/share/plasma/layout-templates/` from the `kdos-plasma-look` port:
 | Dock | `org.kdos.desk.dock` | A top bar with Start (the mark alone), the focused window's application menu, the tray and the clock; and a floating dock, centred, as long as its contents, that moves out of a window's way, with the pinned applications and Show Desktop |
 | Tiling | `org.kdos.desk.tiling` | One thin top bar: Start (the mark alone), the desktops by name without window outlines, which would cover the names, the window list, the processor and memory as text, the tray and the clock; and automatic tiling turned on |
 
-The pinned applications are Konsole, Dolphin, Firefox ESR and Kate. Each desk's layout script
-names them itself; a new account's `~/.config/kdos/favorites`, the list of boxes started ahead of
-time ("warmed") at login, names the same four as the first words of its lines, so a pinned
-application that runs in a box opens quickly on a fresh account. `testing/lnfcheck.py` keeps the
-two lists in step. Pinning or unpinning in the panel changes no line of `favorites`, and editing
-`favorites` changes no pin.
+**The pinned applications** are Konsole, Dolphin, Firefox ESR and Kate. Each desk's layout script
+names them itself.
 
-No desk sets the clock's font. The Digital Clock applet's own font fits the panel's height and the
-font in force, so the clock grows with the display scale and with a larger font size; a fixed font
-would be sized against the screen's pixel density and stay the same size at 200%.
+A second list names the same four. A new account's `~/.config/kdos/favorites` is the list of
+[boxes](../06-reference/glossary.md#box) (the containers that boxed applications run in) started
+ahead of time ("warmed") at login, and the first words of its lines are those four applications.
+A pinned application that runs in a box therefore opens quickly on a fresh account.
+`testing/lnfcheck.py` keeps the two lists in step. They stay separate afterwards: pinning or
+unpinning in the panel changes no line of `favorites`, and editing `favorites` changes no pin.
 
-Every desk configures the system tray the same way:
+**The clock's font.** No desk sets the clock's font. The Digital Clock applet's own font fits the
+panel's height and the font in force, so the clock grows with the display scale and with a larger
+font size. A fixed font would be sized against the screen's pixel density and stay the same size at
+200%.
+
+**The system tray.** Every desk configures the system tray the same way:
 
 - It hides plasma-pa's microphone item, because the [privacy lamps](#privacy-lamps) show the
   microphone and also name the box.
@@ -54,23 +80,27 @@ Every desk configures the system tray the same way:
 - It leaves out Merkuro's contacts widget, a tray applet that is on by default and whose loading
   starts the Akonadi PIM service and its agents in every session.
 
-The tray turns on any default-on applet it has not seen before, so the layout script takes both
-kept-off applets, the camera indicator and Merkuro's widget, out of the tray's `extraItems` and writes it into `knownItems`, where the tray
-never turns it on later. A person can still turn any of them on from the tray's settings. The
-KDOS desk also adds the input-method panel when the session's language is one of those KDE adds it
-for.
+The tray turns on any default-on applet it has not seen before. The layout script therefore takes
+both kept-off applets, the camera indicator and Merkuro's widget, out of the tray's `extraItems`
+and writes them into `knownItems`, where the tray never turns them on later. You can still turn
+any of them on from the tray's settings. The KDOS desk also adds the input-method panel when the
+session's language is one of those KDE adds it for.
 
-**How the KDOS desk fits a narrow screen.** A Plasma panel neither wraps nor scrolls. It gives every applet its preferred width first, and the
-room left over to the applets that stretch to fill it. A KDOS Meters strip prefers its width
-without sparklines (the small history graphs) and stretches to its full width with them, so the
-task manager's launchers are whole before any meter draws a sparkline. Short of room the panel
-gives up the sparklines first, then narrows the task manager's launchers, while every figure stays
-whole. Whatever still does not fit is cut off at the screen's edge, the clock and Show Desktop
-first.
+**How the KDOS desk fits a narrow screen.** A Plasma panel neither wraps nor scrolls. It gives
+every applet its preferred width first, and then shares the room left over among the applets that
+stretch to fill it.
+
+A KDOS Meters strip prefers its width without sparklines (the small history graphs) and stretches
+to its full width with them. The task manager's launchers are therefore whole before any meter
+draws a sparkline. When room runs short, the panel gives things up in this order:
+
+1. The sparklines go first.
+2. Then the task manager's launchers narrow, while every figure stays whole.
+3. Whatever still does not fit is cut off at the screen's edge, the clock and Show Desktop first.
 
 Widths are measured in *grid units*, Plasma's unit of layout, about 18 logical pixels at the
-default font. Everything on the KDOS desk except the task manager is about 64 grid units wide, the
-network meter 11 of them, and each task takes about 3, so the four pinned applications bring the
+default font. Everything on the KDOS desk except the task manager is about 64 grid units wide. The
+network meter is 11 of them. Each task takes about 3, so the four pinned applications bring the
 desk to about 76.
 
 The layout script reads the screen's logical width when it lays the panel out, and drops parts of
@@ -83,29 +113,40 @@ the desk to fit:
 | Under 64 (about 1,150 logical pixels) | The pager (virtual desktops) as well |
 | Under 50 (about 900 logical pixels) | Nothing more gives way; the Dock or Tiling desk is the one that fits |
 
-A later change of scale, resolution or font size does not lay the panel out again; run
+A later change of scale, resolution or font size does not lay the panel out again. Run
 `kdos desk kdos` to lay it out for the new width.
 
-The network meter alone also adjusts while the session runs. The script sets its face's
-`stepOutBelow` to 82 grid units, the desk's width with six tasks (about 1,480 logical pixels), and
-the face draws the meter one pixel wide whenever the panel is narrower than that. The face reads
-the setting again from the applet's configuration at every resize, a change of display scale
-included, so a desk laid out in the running session steps the meter out at the next change of
-panel width. On a screen between 78 and 82 grid units wide the meter is laid out and stays stepped
-out, so up to six tasks keep their full size.
+The network meter is the one part that also adjusts while the session runs:
+
+- The script sets the meter's face's `stepOutBelow` to 82 grid units. That is the desk's width
+  with six tasks (about 1,480 logical pixels).
+- The face draws the meter one pixel wide whenever the panel is narrower than that.
+- The face reads the setting again from the applet's configuration at every resize, a change of
+  display scale included. A desk laid out in the running session therefore steps the meter out at
+  the next change of panel width.
+- On a screen between 78 and 82 grid units wide the meter is laid out and stays stepped out, so up
+  to six tasks keep their full size.
 
 ### How a desk is laid out
 
-Every KDOS global theme carries one layout script,
-`contents/layouts/org.kde.plasma.desktop-layout.js`, which Plasma runs at a new account's first
-login and whenever the Global Theme page is told to apply "Desktop and window layout". It lays out
-the desk named by `[Desk] Layout` in `kdosrc` (`kdos`, `dock` or `tiling`; anything else is the KDOS
-desk) and never a fixed one, so applying any accent's global theme gives back the same panels. If
-the desk's template is missing it lays out Plasma's default panel, so a screen is never left
-without one. Each desk template records the time it ran in `[Desk] LaidOut`.
+This section explains which script draws your panels and how KDOS remembers the desk you chose. It
+matters when you change a desk template or want to know why a desk came back after a theme change.
 
-Which desk is wanted is kept in two places: the installer writes the machine's choice into
-`/etc/xdg/kdosrc`, and `kdos desk` writes the person's own into `~/.config/kdosrc`, which wins.
+Every KDOS [global theme](../06-reference/glossary.md#global-theme) (a Plasma package that applies
+a colour scheme, a style, a wallpaper and more together) carries one layout script,
+`contents/layouts/org.kde.plasma.desktop-layout.js`. Plasma runs it at a new account's first login
+and whenever the Global Theme page is told to apply "Desktop and window layout".
+
+The script lays out the desk named by `[Desk] Layout` in `kdosrc` (`kdos`, `dock` or `tiling`;
+anything else is the KDOS desk) and never a fixed one. Applying any accent's global theme
+therefore gives back the same panels. If the desk's template is missing, the script lays out
+Plasma's default panel, so a screen is never left without one. Each desk template records the time
+it ran in `[Desk] LaidOut`.
+
+Which desk is wanted is kept in two places:
+
+- The installer writes the machine's choice into `/etc/xdg/kdosrc`.
+- `kdos desk` writes the person's own choice into `~/.config/kdosrc`, which wins.
 
 **Changing the desk in a running session.** `kdos desk kdos|dock|tiling` lays a desk out through
 plasmashell's own scripting. Laying a desk out removes every panel, so the command first copies
@@ -117,62 +158,87 @@ the applets file, `~/.config/plasma-org.kde.plasma.desktop-appletsrc`, to two pl
 
 The command is described in [The kdos command](kdos-command.md).
 
-**Knowing whether a person changed the panels.** After laying a desk out, `kdos desk` asks
-plasmashell, read-only, for each panel's location and alignment, the plugins of its applets in
-order, and the settings every desk writes into them (Start's icon and label, the task manager's
-launchers and each meter's face), and records a digest of that in `[Desk] LaidOutPanels`.
-`kdos desk status --json` asks again and compares. A panel added, moved or removed, an applet
-added, removed or reordered, or one of those settings changed counts as changed by hand; the state
-Plasma saves into the applets file for itself, such as a popup's size, does not. That is how the
-welcome tour knows to warn before it lays a desk over a person's own arrangement.
+**Knowing whether a person changed the panels.** The welcome tour warns before it lays a desk over
+a person's own arrangement. It can do that because `kdos desk` keeps a digest, a short fingerprint
+computed from how the panels are set up.
+
+After laying a desk out, `kdos desk` asks plasmashell, read-only, for three things:
+
+- each panel's location and alignment;
+- the plugins of its applets, in order;
+- the settings every desk writes into them (Start's icon and label, the task manager's launchers
+  and each meter's face).
+
+It records a digest of that in `[Desk] LaidOutPanels`. `kdos desk status --json` asks again and
+compares. These count as changed by hand:
+
+- a panel added, moved or removed;
+- an applet added, removed or reordered;
+- one of those settings changed.
+
+The state Plasma saves into the applets file for itself, such as a popup's size, does not count.
 
 The digest is taken straight after the template runs, before the applets load and store their
-settings again, so it may include only values an applet writes back unchanged: the task manager's
-launcher list, serialised from its URLs (an `applications:` URL is kept whether its desktop file
-exists or not), and the meter's face id. A key that an applet rewrites in another form would make
-every untouched desk read as edited.
+settings again. It may therefore include only values an applet writes back unchanged:
 
-A desk that the first login laid out has no digest yet; the first `status` in a session records
-the panels as they are. The exception is a desk that has already lost its settings: a Start
+- the task manager's launcher list, serialised from its URLs (an `applications:` URL is kept
+  whether its desktop file exists or not);
+- the meter's face id.
+
+A key that an applet rewrites in another form would make every untouched desk read as edited.
+
+A desk that the first login laid out has no digest yet. The first `status` in a session records
+the panels as they are. The exception is a desk that has already lost its settings. A Start
 without its icon, a task manager without launchers or a meter without a face is no applet a desk
 laid out, so that desk is not recorded and reads as edited until a desk is laid out again.
 
 plasma-workspace's `migrate-calendar-plugins` upgrade step would cause exactly that loss. Run at a
-first login, it empties and rewrites the applets file in the same second as the first layout, and
-a plasmashell that reads the emptied file and saves over it keeps the panels but loses those
+first login, it empties and rewrites the applets file in the same second as the first layout. A
+plasmashell that reads the emptied file and saves over it keeps the panels but loses those
 settings for good. `/usr/share/kdos/xdg/kconf_updaterc` therefore records the step as done for
 every account (see [How the KDOS chords reach a person](kwin.md#how-the-kdos-chords-reach-a-person)).
 
-**Desks and tiling.** The tiling desk turns KWin's auto-tiler on and the other two turn it off, so
-a desk is a whole arrangement and not half of one (see [Tiling](kwin.md#tiling)). The tiling
-template writes the KWin key itself, which KWin reads at its next start; `kdos desk tiling` also
-turns auto-tiling on at once, as `kdos tiling on` does.
+**Desks and tiling.** [KWin](../06-reference/glossary.md#kwin) is the program that places and
+draws the windows, and its auto-tiler arranges them without being asked. The tiling desk turns
+KWin's auto-tiler on and the other two turn it off, so a desk is a whole arrangement and not half
+of one (see [Tiling](kwin.md#tiling)). The tiling template writes the KWin key itself, which KWin
+reads at its next start. `kdos desk tiling` also turns auto-tiling on at once, as `kdos tiling on`
+does.
 
-A desk template must be in the `panel` containment category, because Plasma finds templates only
-through it, and must carry `"NoDisplay": true`, or Add Panel would list it. The build refuses a desk
-missing either.
+**Two requirements on a desk template.** A desk template must be in the `panel` containment
+category, because Plasma finds templates only through it. It must also carry `"NoDisplay": true`,
+or Add Panel would list it. The build refuses a desk missing either.
 
 ## The Start menu
 
-Start is Plasma's Kickoff. The desks set its icon to `start-here-kdos` and, on the KDOS desk, its
-label to Start, and give it five favourites: the web browser, Konsole, Dolphin, System Settings and
-Discover. A setup script in every global theme, `plasmoidsetupscripts/org.kde.plasma.kickoff.js`,
-gives any Kickoff added later the same mark and label, so one added by hand from Add Widgets does
-not show KDE's logo instead.
+Start is the button that opens the application menu. On KDOS it is Plasma's Kickoff.
 
-Boxed applications are in the menu like any other: `kdos-appbox` writes a launcher for each,
-`app.<id>.desktop`, and runs `kbuildsycoca6` (see [kdos-appbox](kdos-appbox.md)). The menu's
-Library category lists the offline library's items ([below](#the-library-as-a-folder)).
+The desks set its icon to `start-here-kdos` and, on the KDOS desk, its label to Start. They give
+it five favourites: the web browser, Konsole, Dolphin, System Settings and Discover.
+
+A setup script in every global theme, `plasmoidsetupscripts/org.kde.plasma.kickoff.js`, gives any
+Kickoff added later the same mark and label. One added by hand from Add Widgets therefore does not
+show KDE's logo instead.
+
+Boxed applications are in the menu like any other. `kdos-appbox` writes a launcher for each,
+`app.<id>.desktop`, and runs `kbuildsycoca6`, the KDE tool that rebuilds the cache of installed
+launchers (see [kdos-appbox](kdos-appbox.md)). The menu's Library category lists the offline
+library's items ([below](#the-library-as-a-folder)).
 
 ## The system tray
 
-The tray is Plasma's, with KDE's applets for networks, Bluetooth, audio, batteries, removable
-devices, the clipboard, notifications and updates. KDOS adds two applets and configures one.
+The system tray is the row of small status icons on a panel. The tray is Plasma's, with KDE's
+applets for networks, Bluetooth, audio, batteries, removable devices, the clipboard, notifications
+and updates. KDOS adds two applets and configures one.
 
 ### Privacy lamps
 
+The privacy lamps tell you when something is using your microphone, your camera or your screen,
+and which program it is.
+
 `plasmoid-kdos-privacy`, the applet `org.kdos.privacy`, shows three lamps (microphone, camera and
-screen), each only while something is capturing it, and names what is: "Firefox in box www".
+screen). Each lamp shows only while something is capturing it, and names what is: "Firefox in box
+www".
 
 | Action | Does |
 |---|---|
@@ -182,12 +248,13 @@ screen), each only while something is capturing it, and names what is: "Firefox 
 
 While nothing is capturing, the applet is passive and the tray hides it. It is enabled by default
 in its notification-area category, which puts it in every tray without a layout having to name
-it. In the tray the popup's own header carries the title; the list draws a title of its own only
+it. In the tray the popup's own header carries the title. The list draws a title of its own only
 when the applet sits on a panel or the desktop.
 
 **Where the lamps get their facts.** The applet runs `kdos privacy --watch --json` and keeps it
-running, starting it again if it exits; it never polls. The watcher prints one line of JSON at once
-and another each time a capture starts, stops or is muted. It looks at:
+running, starting it again if it exits. It never polls, which means it never asks again on a
+timer. The watcher prints one line of JSON (a plain-text data format) at once and another each
+time a capture starts, stops or is muted. It looks at:
 
 | Lamp | Source |
 |---|---|
@@ -195,21 +262,35 @@ and another each time a capture starts, stops or is muted. It looks at:
 | Camera | The processes holding a `/dev/video*` node open, and PipeWire's camera nodes |
 | Screen | KWin's screencast streams in PipeWire, whether Spectacle or the desktop portal asked for them |
 
-Each capturing process is matched to its box by an `app-kdos-<box>-<n>.scope` in its cgroup path
-or, where it has none, by the `KDOS_BOX=<box>` in its environment when it runs in a mount namespace
-other than the session's. `kdos-appbox` sets that variable in every box's container and podman
+PipeWire is the server that carries audio and video between programs.
+
+Each capturing process is matched to its box in one of two ways:
+
+- by an `app-kdos-<box>-<n>.scope` in its cgroup path (a cgroup is a named set of processes that
+  the kernel accounts for together; a scope is the cgroup made for one running box, and `<n>` is
+  the time it was made, in seconds);
+- where it has none, by the `KDOS_BOX=<box>` in its environment, when it runs in a mount namespace
+  other than the session's. A mount namespace is a process's own view of the mounted filesystems.
+
+`kdos-appbox` sets that variable in every box's container and podman, the container engine,
 passes it to every launch, so a store box and a pack box are named alike. The namespace test keeps
-a host program that merely inherited the variable from a `kdos-box enter` shell from being
-counted as the box's.
+a host program that merely inherited the variable from a `kdos-box enter` shell from being counted
+as the box's.
 
 **What is not a capture.** The task manager's window thumbnails are KWin screencast streams too,
-read by plasmashell, and they are left out, so hovering a task lights no lamp. A reader counts as
-the shell only by what the PipeWire server itself records, never by a name a client gives itself:
-its PipeWire client must carry a `pipewire.sec.pid` (which the server takes from the socket's peer
-credentials) whose running executable is the same file as `/usr/bin/plasmashell`, in no box. A
-reader that only calls itself plasmashell, a box's own plasmashell, and a reader whose process
-cannot be inspected are all listed as captures. Every other video source with an active link,
-KWin's own screencast source among them, is listed whoever reads it.
+read by plasmashell. They are left out, so hovering a task lights no lamp.
+
+A reader counts as the shell only by what the PipeWire server itself records, never by a name a
+client gives itself. Its PipeWire client must carry a `pipewire.sec.pid` (which the server takes
+from the socket's peer credentials) whose running executable is the same file as
+`/usr/bin/plasmashell`, in no box. All of these are listed as captures:
+
+- a reader that only calls itself plasmashell;
+- a box's own plasmashell;
+- a reader whose process cannot be inspected.
+
+Every other video source with an active link, KWin's own screencast source among them, is listed
+whoever reads it.
 
 **Acting on a capture.** Mute and Stop run `kdos privacy mute|unmute|stop <id>` for a capture the
 watcher listed, and offer only what the watcher says can be done.
@@ -220,9 +301,12 @@ opening a `/dev/video*` node is not seen.
 
 ### Getting Started
 
-`plasmoid-kdos-checklist` is the first-run checklist. It is a tray entry, and also the QML module
-`org.kdos.checklist` that the welcome tour's Getting Started page shows. Its items, and what each
-item's button opens:
+Getting Started is a short list of things to set up on a new machine, with a button beside each
+that opens the right place.
+
+`plasmoid-kdos-checklist` is that first-run checklist. It is a tray entry, and also the QML module
+`org.kdos.checklist` that the welcome tour's Getting Started page shows. (QML is the language Qt
+programs describe their interfaces in.) Its items, and what each item's button opens:
 
 | Item | Opens |
 |---|---|
@@ -234,40 +318,57 @@ item's button opens:
 | Confirm disk encryption | The security chapter of this book, in the browser |
 
 Which items apply to this machine, and whether each is done or dismissed, comes from
-`kdos checklist --json`. It leaves out an item whose part of the system is not installed or that
-cannot be done here, such as disk encryption on the live medium, whose root is no disk. Each
-item's words and the program its button opens are kept in the module, keyed by the item's id, and
-never taken from the probe's output, so nothing the probe prints is ever run.
+`kdos checklist --json`, called the probe below. The probe leaves out an item whose part of the
+system is not installed or that cannot be done here, such as disk encryption on the live medium,
+whose root is no disk. The live medium is KDOS started from the installation medium, without
+being installed.
+
+Each item's words and the program its button opens are kept in the module, keyed by the item's
+id. They are never taken from the probe's output, so nothing the probe prints is ever run.
 
 - The probe runs every five seconds while an item is still to do, so creating a box ticks its row
   within that time. Once every item is done or dismissed it stops, and the tray entry hides itself.
 - Not Now runs `kdos checklist dismiss <id>`; Show Dismissed Items runs `kdos checklist restore`.
 - Above the rows a line reads "4 of 5 left to do.", or "Everything on the list is done."
 
-Each row's mark is a read-only check box named after the item, and it takes the keyboard first in
-its row, so a screen reader says the item and whether it is done before its buttons, and a done
-row, which has no buttons, can still be reached. In the tray the popup's own header carries the
-applet's title; the applet draws its own heading only on a panel or the desktop. In its popup the
-list sits a large spacing in from the frame on every side, and a list taller than the popup scrolls with a scroll bar, and narrows so no row runs under it.
+The list is built to work with the keyboard and a screen reader. Each row's mark is a read-only
+check box named after the item, and it takes the keyboard first in its row. A screen reader
+therefore says the item and whether it is done before its buttons, and a done row, which has no
+buttons, can still be reached.
+
+In the tray the popup's own header carries the applet's title. The applet draws its own heading
+only on a panel or the desktop. In its popup the list sits a large spacing in from the frame on
+every side, and a list taller than the popup scrolls with a scroll bar, and narrows so no row runs
+under it.
 
 ### Updates
 
 Discover's notifier is the tray's update icon. KDOS's plugin for it reports a system update, the
-known vulnerabilities it closes and a slot waiting for a restart; it never applies anything. It is
-described in [Discover](discover.md#the-update-notifier).
+known vulnerabilities it closes and a slot waiting for a restart. A slot here is one of the two
+copies of the system that an installed machine with A/B slots can start from. The plugin never
+applies anything. It is described in [Discover](discover.md#the-update-notifier).
 
 ## KRunner and the KDOS runner
 
-KRunner is the search Alt+Space, Meta+Space, Alt+F2 and the Search key open, and the search field
-of Kickoff and Overview. `kdos-runner` adds two runners to it. It is KDOS's own C, linked to basu
-and SQLite and to nothing from Qt, and it speaks KRunner's D-Bus runner interface,
-`org.kde.krunner1`, under the bus name `io.kdos.Runner`. Two files in
-`/usr/share/krunner/dbusplugins/` declare it to KRunner, and `io.kdos.Runner.service` lets the
-session bus start it at the first query; it exits after ten minutes without a call.
+KRunner is Plasma's search box. You type a few letters and it lists what matches. It is the search
+Alt+Space, Meta+Space, Alt+F2 and the Search key open, and the search field of Kickoff and
+Overview. Each source of answers is called a runner.
+
+`kdos-runner` adds two runners to it. Some facts about how it is built:
+
+- It is KDOS's own C, linked to basu and SQLite and to nothing from Qt. basu is the library KDOS
+  programs use to talk on D-Bus, the message bus that programs on one machine use to call each
+  other.
+- It speaks KRunner's D-Bus runner interface, `org.kde.krunner1`, under the bus name
+  `io.kdos.Runner`.
+- Two files in `/usr/share/krunner/dbusplugins/` declare it to KRunner.
+- `io.kdos.Runner.service` lets the session bus (the D-Bus bus of one login session) start it at
+  the first query. It exits after ten minutes without a call.
 
 ### The palette
 
-The runner `kdos` (object `/runner`) is the KDOS command palette. It offers:
+The palette is where you type KDOS commands without opening a terminal. It is the runner `kdos`
+(object `/runner`), the KDOS command palette. It offers:
 
 | Type | Example | Runs |
 |---|---|---|
@@ -281,21 +382,28 @@ The runner `kdos` (object `/runner`) is the KDOS command palette. It offers:
 | A question for the local model | `ask what does a box grant?` | nothing; Enter copies the answer (see [Ask](#ask)) |
 | A KDOS settings page, by its whole title | `KDOS Look`, `kdos look`; not `kdos lo` | `systemsettings kcm_kdos_look` |
 
-A verb with a value lists its values in their own order, each row a little below the one before
-it and never into the tier below its own (an exact value, a prefix, a value not typed yet). KRunner
-shows a runner's first eight rows, so bare `accent` shows the next and the previous accent, then
-the first six accents in the boot menu's order, Phosphor, Amber, Ice, Bone, Norton and Borland;
-Perfect and Paper appear once a letter narrows the list (`accent p`). `desk` lists the KDOS, Dock
-and Tiling desks ("Lay the desktop out as the Dock desk").
+Some of these words have glossary entries: a [route](../06-reference/glossary.md#route) is a
+stable name for a place in the system, and a [pack](../06-reference/glossary.md#pack) is one
+application, runtime, base or dataset as a single signed file.
 
-On the live medium, where `/usr/share/applications/kdos-installer.desktop` is installed, `install`
-followed by one word that is a prefix of `kdos` (`install kdos`, `install KD`) answers nothing, so
-the Applications entry Install KDOS is first and Enter starts the installer; such a word offers no
-Discover search there until it stops being a prefix of `kdos`. On an installed system `install
+**How a verb's values are listed.** A verb with a value lists its values in their own order. Each
+row ranks a little below the one before it, and never into the tier below its own. The tiers are
+an exact value, a prefix, and a value not typed yet.
+
+KRunner shows a runner's first eight rows. Bare `accent` therefore shows the next and the previous
+accent, then the first six accents in the boot menu's order: Phosphor, Amber, Ice, Bone, Norton
+and Borland. Perfect and Paper appear once a letter narrows the list (`accent p`). `desk` lists
+the KDOS, Dock and Tiling desks ("Lay the desktop out as the Dock desk").
+
+**`install` on the live medium.** On the live medium, where
+`/usr/share/applications/kdos-installer.desktop` is installed, `install` followed by one word that
+is a prefix of `kdos` (`install kdos`, `install KD`) answers nothing. The Applications entry
+Install KDOS is then first, and Enter starts the installer. Such a word offers no Discover search
+there until it stops being a prefix of `kdos`. On an installed system `install
 kdos` searches Discover like any other words.
 
 **The palette ranks first.** KRunner sorts its favourite runners' categories above every other
-category, whatever a row's relevance, and `/usr/share/kdos/xdg/krunnerrc` names `kdos` first in
+category, whatever a row's relevance. `/usr/share/kdos/xdg/krunnerrc` names `kdos` first in
 `[Plugins][Favorites] plugins`, ahead of KRunner's own sessions, power, applications and System
 Settings runners. Two rules follow from that:
 
@@ -326,7 +434,9 @@ and a missing one fails only the rows that need it.
 
 ### The library
 
-The runner `kdos-library` (object `/library`) searches the offline library:
+The library runner searches the reading material stored on the machine, so you can look something
+up with no network. It is the runner `kdos-library` (object `/library`), and these are the parts
+of the offline library it searches:
 
 | Source | Opened by |
 |---|---|
@@ -337,16 +447,20 @@ The runner `kdos-library` (object `/library`) searches the offline library:
 | Title suggestions from every ZIM archive `kiwix-serve` serves on `127.0.0.1:8080` | The browser |
 | Resources from Kolibri on `127.0.0.1:8081` | The browser |
 
+`127.0.0.1` is the loopback address, which reaches only programs on the same machine. A ZIM
+archive is a website packed into one file for reading offline, a docset is a set of programming
+documentation that Zeal browses offline, and Kolibri is a server of offline learning material.
+
 Place names are not searched, because neither Organic Maps nor Marble has an offline index another
 program can query.
 
-The library's rows rank below everything else, except a typed coordinate, whose one row is placed
-in a high category. `kdos-library` is not among krunnerrc's
+**Where the library's rows rank.** The library's rows rank below everything else, except a typed
+coordinate, whose one row is placed in a high category. `kdos-library` is not among krunnerrc's
 favourites. For the whole title of a KDOS settings page its rows rank at most 0.42, below the
 palette's row for that page.
 
-KRunner shows a row's subtitle only on the selected row, so titles that would look alike are made
-distinct in the title itself:
+**Telling like-named rows apart.** KRunner shows a row's subtitle only on the selected row, so
+titles that would look alike are made distinct in the title itself:
 
 - A library row that reads a settings page's name is always titled `<name> in <source>`, the
   source being its subtitle up to the ` · `, such as *KDOS Look in KDOS book*.
@@ -356,32 +470,47 @@ distinct in the title itself:
 - Two headings of one name in one chapter both read `<title> in <chapter>`, the chapter being the
   finest source a row carries; each still opens its own place at its anchor.
 
-The palette's `lib <words>` asks the library alone: its row calls KRunner's `querySingleRunner`
-with `kdos-library` and the words, so KRunner opens again showing only the library's rows.
+**Searching the library alone.** The palette's `lib <words>` asks the library alone. Its row calls
+KRunner's `querySingleRunner` with `kdos-library` and the words, so KRunner opens again showing
+only the library's rows.
 
-The book index is built in a child process once per install of `kdos-doc` or `kdos-kfs` and kept in
-`~/.cache/kdos/runner-books`; until it is written the library answers without the books.
+**The book index.** The book index is built in a child process once per install of `kdos-doc` or
+`kdos-kfs` and kept in `~/.cache/kdos/runner-books`. Until it is written the library answers
+without the books.
 
 ### Ask
 
-`ask <question>` in the palette asks the language model this machine serves. `llama-server` listens
-on `127.0.0.1:8082` once a language-model pack has put a `.gguf` model under
-`/usr/share/llama.cpp/models` (see [The local servers](../03-architecture/boot-and-init.md#the-local-servers)),
-and the runner talks to it there and nowhere else: the address is loopback in the runner's code and
-only the port can change. It asks `/v1/models` for the model to name, one already loaded or else
-the first offered, since the server runs in router mode and refuses a request that names none, and
-sends the question to `/v1/chat/completions` with a short instruction to answer in at most three
-sentences and a cap of 256 tokens.
+`ask <question>` in the palette asks the language model this machine serves. Nothing is sent to
+another computer.
 
-The question is sent once the typing stops: 600 ms after the last keystroke with no newer question,
-and a newer question drops the one in flight. The answer is one row at the top, on several lines,
-with the model's name under it; Enter or its **Copy the answer** action puts it on the clipboard
-through Klipper. A reasoning model's `<think>` block is left out. A server that is not listening
-gives the row "No local model: install a language-model pack", on as many lines as it needs and
-with nothing under it, so KRunner never elides the advice; an error gives the server's own message.
+`llama-server` listens on `127.0.0.1:8082` once a language-model pack has put a `.gguf` model
+under `/usr/share/llama.cpp/models` (see
+[The local servers](../03-architecture/boot-and-init.md#the-local-servers)). The runner talks to
+it there and nowhere else: the address is loopback in the runner's code and only the port can
+change.
+
+A question takes two requests:
+
+1. The runner asks `/v1/models` for the model to name: one already loaded, or else the first
+   offered. It has to name one, since the server runs in router mode and refuses a request that
+   names none.
+2. It sends the question to `/v1/chat/completions` with a short instruction to answer in at most
+   three sentences and a cap of 256 tokens. A token is the unit a language model counts text in.
+
+The question is sent once the typing stops: 600 ms after the last keystroke with no newer
+question. A newer question drops the one in flight.
+
+What the row shows:
+
+- The answer is one row at the top, on several lines, with the model's name under it. Enter or its
+  **Copy the answer** action puts it on the clipboard through Klipper, Plasma's clipboard manager.
+- A reasoning model's `<think>` block is left out.
+- A server that is not listening gives the row "No local model: install a language-model pack", on
+  as many lines as it needs and with nothing under it, so KRunner never elides the advice.
+- An error gives the server's own message.
 
 The exchange has 30 seconds. KRunner stops waiting for a runner's answer after 25, so by 20 the row
-reads "Still answering" and the exchange runs on; Enter on that row opens KRunner on the same
+reads "Still answering" and the exchange runs on. Enter on that row opens KRunner on the same
 question, and an answer that arrived in the meantime, kept for ten minutes, is shown at once. A
 timed-out or failed question is asked again the same way.
 
@@ -396,39 +525,48 @@ KRunner sends a match request on every keystroke, so the runner must answer fast
   A slow server delays the library's rows and never the palette's.
 - An `ask` holds only its own match, the same way.
 
-A match stays valid for ten seconds after KRunner's teardown. On Wayland KRunner sends the run
-request only once KWin has given it an activation token, and the teardown, which it sends without
-waiting, can arrive first.
+A match stays valid for ten seconds after KRunner's teardown, the message that says a search is
+over. On Wayland, the display protocol the KDOS desktop runs on, KRunner sends the run request
+only once KWin has given it an activation token, which lets the program it starts take the focus.
+The teardown, which KRunner sends without waiting, can therefore arrive first.
 
 The runner ids `kdos` and `kdos-library` are an interface: `kdos menu` and the tests query one
 runner by id, and renaming either breaks every caller.
 
 ## Notifications
 
-Plasma draws every notification, keeps their history and honours Do Not Disturb.
-`org.freedesktop.Notifications` is plasmashell's; `kdos notify` posts through it (see
-[The kdos command](kdos-command.md)).
+A notification is the small message that pops up in a corner of the screen. Plasma draws every
+notification, keeps their history and honours Do Not Disturb. `org.freedesktop.Notifications`,
+the D-Bus name programs post notifications to, is plasmashell's; `kdos notify` posts through it
+(see [The kdos command](kdos-command.md)).
 
-KDOS's own notifications carry the hint `x-kde-appname=kdos`: `kdos notify`, every caller of
-`libkbase`'s `kb_notify()` (`kdos remind`, the toggles, `kdos verify --notify`, `kdos speech`,
-`kdos-shot`, `kdos-share`), every kdos-notice notice and the runner's failure notice. It names
-`/usr/share/knotifications6/kdos.notifyrc`, which `kdos-tools` installs, so they show the
-`start-here-kdos` mark and a Configure button, are listed as "KDOS Tools" on the Notifications
-page, and stay in the history. A notification that names no notifyrc and no shown application
-entry falls under plasma-workspace's "other applications", which its `/etc/xdg/plasmanotifyrc`
-keeps out of the history.
+KDOS's own notifications carry the hint `x-kde-appname=kdos`. They are:
+
+- `kdos notify`;
+- every caller of `libkbase`'s `kb_notify()` (`kdos remind`, the toggles, `kdos verify --notify`,
+  `kdos speech`, `kdos-shot`, `kdos-share`);
+- every kdos-notice notice;
+- the runner's failure notice.
+
+The hint names `/usr/share/knotifications6/kdos.notifyrc`, which `kdos-tools` installs. Because of
+it these notifications show the `start-here-kdos` mark and a Configure button, are listed as "KDOS
+Tools" on the Notifications page, and stay in the history. A notification that names no notifyrc
+and no shown application entry falls under plasma-workspace's "other applications", which its
+`/etc/xdg/plasmanotifyrc` keeps out of the history.
 
 ### kdos-notice
 
-`kdos-notice` tells the person at the session what the system knows and they do not. It is KDOS's
-own C, a client of `org.freedesktop.Notifications` linked to basu, started by
-`/usr/share/kdos/xdg/autostart/kdos-notice.desktop` in every Plasma session.
+`kdos-notice` tells the person at the session what the system knows and they do not: that programs
+were updated, that an update did not start, that firmware is missing.
+
+It is KDOS's own C, a client of `org.freedesktop.Notifications` linked to basu.
+`/usr/share/kdos/xdg/autostart/kdos-notice.desktop` starts it in every Plasma session.
 
 | Notice | From | Stays until dismissed |
 |---|---|---|
 | "Firefox ESR and Konsole were updated", or "The desktop was updated" with Log Out | `kdos restarts --json` | yes |
 | "3 known vulnerabilities in installed packages" | `kdos cve --json` | yes |
-| "Running KDOS 0.2.14 on trial" | `kdos-bootctl status --json` | no |
+| "Running KDOS 0.3.1 on trial" | `kdos-bootctl status --json` | no |
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
 | "Software chosen during install is not installed yet", with the command that installs it (described after this table) | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, which the installer writes, and `/ports/groups` for the titles | yes |
@@ -436,9 +574,14 @@ own C, a client of `org.freedesktop.Notifications` linked to basu, started by
 | "Put the holiday look away?", with Put Away, which runs `kdos season off`; asked once a year, on 7 January or a later day before December, and only while the look is on | `kdos season status --json` | yes |
 
 **The software-still-to-install notice.** The installer records two kinds of choice it did not
-install: boxed applications, which Discover lists under "Selected during install" and installs from
-there, and native groups of programs, which wait for a binary host (a server of prebuilt packages)
-to answer. The notice covers both:
+install:
+
+- boxed applications, which Discover lists under "Selected during install" and installs from
+  there;
+- native groups of programs, which wait for a binary host (a server of prebuilt packages) to
+  answer.
+
+The notice covers both:
 
 - Each native group is named by its title in `/ports/groups`, or by its id, quoted, when the tree
   gives it no title: "KDE wallpapers and the Oxygen theme was chosen during the install and is not
@@ -460,15 +603,22 @@ to answer. The notice covers both:
   on each line.
 
 The wording is true whether the medium named no binary host and only recorded the groups, or the
-install tried and the binary host did not answer. Plasma's popup shows the first eight lines of a
-body and scrolls the rest. The notice counts each line at 38 characters, the narrow end of the 38
-to 41 that the popup's font holds on a 1920x1080 session, and measures each piece of text by the
-lines it takes once wrapped, so the body is laid out to keep the command (and, with both kinds
-waiting, the boxed-application line) above the scroll: when the titles would push them down, as
-many titles as fit are listed and then "and 3 more", or only the count if not even one fits.
-Groups alone always list every title, because this notice is the one place on the desktop that
-names them. The notice offers Open Discover, and carries Discover's icon, only when a boxed
-selection waits; when only groups wait it carries the software-install icon.
+install tried and the binary host did not answer.
+
+The body is laid out so that the command stays visible without scrolling:
+
+- Plasma's popup shows the first eight lines of a body and scrolls the rest.
+- The notice counts each line at 38 characters, the narrow end of the 38 to 41 that the popup's
+  font holds on a 1920x1080 session, and measures each piece of text by the lines it takes once
+  wrapped.
+- The command (and, with both kinds waiting, the boxed-application line) is kept above the
+  scroll. When the titles would push them down, as many titles as fit are listed and then "and 3
+  more", or only the count if not even one fits.
+- Groups alone always list every title, because this notice is the one place on the desktop that
+  names them.
+
+The notice offers Open Discover, and carries Discover's icon, only when a boxed selection waits.
+When only groups wait it carries the software-install icon.
 
 **When a notice is posted.** A notice is posted once per change of what it is about. Each kind
 reduces its facts to a key, and posts only when the key differs from the last one posted:
@@ -482,12 +632,19 @@ reduces its facts to a key, and posts only when the key differs from the last on
 | Software still to install | The installer's pending selections and groups |
 | Firmware | The firmware ports named |
 
-`$XDG_STATE_HOME/kdos/notice` keeps the keys across logins, so the same vulnerability list is not
-announced at every login, and a changed one replaces the old notification. A notice whose state
-ends is withdrawn. A command that does not answer changes nothing. The file is read when
-kdos-notice starts, so deleting it announces everything once more at the next login.
+`$XDG_STATE_HOME/kdos/notice` keeps the keys across logins (`$XDG_STATE_HOME` is `~/.local/state`
+unless the variable is set to another directory), with these results:
 
-**When it looks.** Nothing polls a command:
+- The same vulnerability list is not announced at every login, and a changed one replaces the old
+  notification.
+- A notice whose state ends is withdrawn.
+- A command that does not answer changes nothing.
+- The file is read when kdos-notice starts, so deleting it announces everything once more at the
+  next login.
+
+**When it looks.** Nothing polls a command. kdos-notice waits to be told that something changed.
+For files it uses inotify, the kernel facility that tells a program when a file or directory
+changes. These are the moments it looks:
 
 - An inotify watch on `/var/lib/kpkg/db` (which sees a package entry written, created, moved in or
   deleted) and on `/var/lib/kdos/update.json` asks `kdos restarts`, `kdos cve` and
@@ -511,49 +668,59 @@ kdos-notice starts, so deleting it announces everything once more at the next lo
 | Software still to install | Open Discover | Discover at "Selected during install" |
 | Firmware | Install | Konsole on `sudo kdos firmware sync`, or for an account outside `wheel`, which sudo refuses, `su -c 'kdos firmware sync'`, which asks for root's password there |
 
-The firmware and software notices' bodies give such an account the same `su -c` form. The dry run
-behind the firmware notice runs as the person logged in, who cannot read the kernel log, so it
-names only what the devices' drivers declare; a failed firmware load that only the log records is
-found by `sudo kdos firmware sync --dry-run` (see [kdos firmware](kdos-command.md#kdos-firmware)).
+The firmware and software notices' bodies give such an account the same `su -c` form.
+
+The dry run behind the firmware notice runs as the person logged in, who cannot read the kernel
+log. It therefore names only what the devices' drivers declare. A failed firmware load that only
+the log records is found by `sudo kdos firmware sync --dry-run` (see
+[kdos firmware](kdos-command.md#kdos-firmware)).
 
 A signal that claims to come from the notification server is acted on only when its sender owns
 `org.freedesktop.Notifications` at that moment, so another program on the bus cannot press a
 button.
 
-Run as `kdos-notice --bless` from `/etc/xdg/autostart/kdos-session-good.desktop`, the same binary
-is the session's half of a confirmed boot: once `org.kde.plasmashell` has answered on the session
-bus for a minute with no gap or restart, it calls `io.kdos.Slots1.Bless()` once and exits. How that
-confirms a new system version is in [Discover](discover.md#restart-trial-and-confirmation).
+**Confirming a boot.** The same binary has a second job. Run as `kdos-notice --bless` from
+`/etc/xdg/autostart/kdos-session-good.desktop`, it is the session's half of a confirmed boot: once
+`org.kde.plasmashell` has answered on the session bus for a minute with no gap or restart, it
+calls `io.kdos.Slots1.Bless()` once and exits. How that confirms a new system version is in
+[Discover](discover.md#restart-trial-and-confirmation).
 
 ### Sounds
 
 Plasma plays a sound at login and logout only when the event names one, and nothing in Plasma
-ships those events, so `/usr/share/kdos/xdg/plasma_workspace.notifyrc` names `desktop-login` and
-`desktop-logout`. They are looked up in the sound theme `kdos`, which inherits Plasma's Ocean and
-then the freedesktop theme. The Notifications page writes a person's choice to
+ships those events. `/usr/share/kdos/xdg/plasma_workspace.notifyrc` therefore names
+`desktop-login` and `desktop-logout`. They are looked up in the sound theme `kdos`, which inherits
+Plasma's Ocean and then the freedesktop theme. The Notifications page writes a person's choice to
 `~/.config/plasma_workspace.notifyrc`.
 
 ## kded-kdos
 
-`kded-kdos` is a module for kded6, KDE's session daemon, installed as `kf6/kded/kdos.so`. It has
-four jobs.
+kded6 is KDE's session daemon: one background program that hosts small modules for the session.
+`kded-kdos` is KDOS's module for it, installed as `kf6/kded/kdos.so`. It has four jobs.
 
-**It keeps the accent in step with Plasma.** An accent chosen inside Plasma (a KDOS global theme on
-the Global Theme page, a KDOS colour scheme on the Colours page, Quick Settings' light and dark
-switch) changes only Plasma's colour scheme. The module watches `kdeglobals [General] ColorScheme`.
-When it names a scheme KDOS ships (`KDOS<Title>` under `/usr/share/color-schemes`) that differs from
-the accent in `~/.config/kdos/accent`, it runs `kdos theme --from-plasma <accent>`. That carries
-the choice to the terminal profiles, the Qt 5 palette, the wallpaper, the lock and login screens,
-the boot menu and the console. `--from-plasma` skips applying the global theme, so the run cannot
-set off another. A scheme that is not KDOS's changes nothing.
+**It keeps the accent in step with Plasma.** An
+[accent](../06-reference/glossary.md#accent) is one of KDOS's colour palettes. An accent chosen
+inside Plasma (a KDOS global theme on the Global Theme page, a KDOS colour scheme on the Colours
+page, Quick Settings' light and dark switch) changes only Plasma's colour scheme. The module
+carries the choice to the rest of the system:
+
+- It watches `kdeglobals [General] ColorScheme`.
+- When that names a scheme KDOS ships (`KDOS<Title>` under `/usr/share/color-schemes`) that
+  differs from the accent in `~/.config/kdos/accent`, it runs
+  `kdos theme --from-plasma <accent>`.
+- That carries the choice to the terminal profiles, the Qt 5 palette, the wallpaper, the lock and
+  login screens, the boot menu and the console.
+- `--from-plasma` skips applying the global theme, so the run cannot set off another.
+- A scheme that is not KDOS's changes nothing.
 
 An account's first login brings only that account into step. The first time the module looks at
 the scheme in an account with no `$XDG_STATE_HOME/kdos/accent-synced` marker, it runs
-`kdos theme --from-plasma --account <accent>`, and the boot menu, splash and login screen keep the
-accent chosen for the machine, because a new account's default scheme is nobody's choice. The
-accent file cannot mark a first login, since `/etc/skel` puts one into every new home, so the
-module writes the marker at that first look, whatever it finds. Repaint Everything on the KDOS
-Look page, and any scheme picked after the first look, run the whole switch.
+`kdos theme --from-plasma --account <accent>`. The boot menu, splash and login screen keep the
+accent chosen for the machine, because a new account's default scheme is nobody's choice.
+
+The accent file cannot mark a first login, since `/etc/skel` puts one into every new home. The
+module therefore writes the marker at that first look, whatever it finds. Repaint Everything on
+the KDOS Look page, and any scheme picked after the first look, run the whole switch.
 
 A run that has not finished after a minute is stopped. A run that fails raises one notification
 per accent and reason in a session, with the last line the command printed.
@@ -561,9 +728,12 @@ per accent and reason in a session, with the last line the command printed.
 **It offers the application sets on a stick.** When a removable volume is mounted, its top
 directory is listed once for `*.ktar` files, the sets `kdos app export` writes. Up to three are
 offered in one notification whose buttons open each in Discover, which imports it offline and
-verifies every pack. The module imports nothing itself. Only a regular, non-hidden, non-empty file
-ending in `.ktar` in lower case is offered, every name is escaped before it reaches the
-notification's text, and the listing stops after 4096 entries.
+verifies every pack. The module imports nothing itself. It is careful about what it reads from
+the stick:
+
+- Only a regular, non-hidden, non-empty file ending in `.ktar` in lower case is offered.
+- Every name is escaped before it reaches the notification's text.
+- The listing stops after 4096 entries.
 
 **It starts Samba for a login that can share folders.** The Samba server, `smbd`, must be running
 before Dolphin's Share tab can make the first share, because `net usershare add` asks it to turn
@@ -577,18 +747,27 @@ it loads, and that starts Samba if it is not running; see
 **It starts plasmashell again when it stops**, as
 [How plasmashell is kept running](#how-plasmashell-is-kept-running) describes.
 
-Its state is on the session bus at `org.kde.kded6`, object `/modules/kdos`, interface
-`io.kdos.Kded1`: `accent()`, `syncState()` (`idle`, `running` or `failed`), `lastError()` and
-`resync()`, with the signals `accentSynced` and `accentSyncFailed`. Its four notifications are the
-events `importOffer` ("Application set on a removable drive"), `syncFailed` ("Accent not applied
-everywhere"), `shareStartFailed` ("Folder sharing unavailable") and `shellRespawnLimit` ("Desktop
-shell keeps stopping") in `kded_kdos.notifyrc`, so the
-Notifications page lists them under KDOS and each can be silenced there. The
-[KDOS Look](kdos-settings.md#kdos-look) page reads it. The module id is the bare word `kdos`, not a
-dotted id, because kded registers each module at `/modules/<id>` and a dot is not allowed in an
-object path. `kdos theme` is described in [The kdos command](kdos-command.md#kdos-theme).
+**Its D-Bus interface.** Other programs can ask the module for its state. It is on the session bus
+at `org.kde.kded6`, object `/modules/kdos`, interface `io.kdos.Kded1`: `accent()`, `syncState()`
+(`idle`, `running` or `failed`), `lastError()` and `resync()`, with the signals `accentSynced` and
+`accentSyncFailed`. The [KDOS Look](kdos-settings.md#kdos-look) page reads it.
+
+Its four notifications are events in `kded_kdos.notifyrc`, so the Notifications page lists them
+under KDOS and each can be silenced there:
+
+- `importOffer` ("Application set on a removable drive");
+- `syncFailed` ("Accent not applied everywhere");
+- `shareStartFailed` ("Folder sharing unavailable");
+- `shellRespawnLimit` ("Desktop shell keeps stopping").
+
+The module id is the bare word `kdos`, not a dotted id, because kded registers each module at
+`/modules/<id>` and a dot is not allowed in an object path. `kdos theme` is described in
+[The kdos command](kdos-command.md#kdos-theme).
 
 ### How plasmashell is kept running
+
+If plasmashell stops, the panels and the wallpaper disappear. This section explains what brings
+them back.
 
 plasma_session starts plasmashell once, from its autostart entry, and the session has no service
 manager to start it again. KCrash, KDE's crash handler library, restarts it after a crash signal,
@@ -598,11 +777,13 @@ but that does not cover the other ways it stops:
   plasmashell exits normally rather than crashing.
 - A `kill -9` or `kquitapp6 plasmashell` leaves nothing to restart it either.
 
-kded6 does reconnect to a new compositor and outlives it, so the module watches the name
+kded6 does reconnect to a new compositor (the program that draws the screen, here KWin) and
+outlives the old one, so the module watches the name
 `org.kde.plasmashell` on the session bus:
 
 1. When the name has been gone for three seconds (long enough for `plasmashell --replace` or
    KCrash's own restart to take it back), the module asks ksmserver's `isShuttingDown()`.
+   ksmserver is KDE's session manager.
 2. If the session is not ending, it starts `plasmashell`, and looks again twenty seconds later in
    case the new one exited before taking the name. A logout, and a ksmserver that does not
    answer, start nothing.
@@ -615,9 +796,13 @@ the later one exits.
 
 ## The welcome tour
 
-The Welcome Center opens at a new account's first login. `kdos-welcome` adds KDOS's pages to it,
-QML files in `/usr/share/plasma/plasma-welcome/extra-pages/`, and `intro-customization.desktop`,
-which puts the KDOS mark and the "Plasma by KDE" credit on its first page.
+The welcome tour is the set of pages that introduces a new account to the system and lets it make
+its first choices. The Welcome Center opens at a new account's first login. `kdos-welcome` adds
+two things to it:
+
+- KDOS's pages, QML files in `/usr/share/plasma/plasma-welcome/extra-pages/`;
+- `intro-customization.desktop`, which puts the KDOS mark and the "Plasma by KDE" credit on its
+  first page.
 
 | Page | Offers |
 |---|---|
@@ -648,9 +833,13 @@ opens in two ways:
   `$XDG_STATE_HOME/kdos/whatsnew`: after an update, or after going back by hand from a newer
   version this account used.
 
-An account's first login, a fresh install's included, records the version and opens nothing. A
-rollback from a new version that never confirmed opens nothing either, since the running version
-is the one already recorded. The page reads `kdos update notes --json` and says:
+Two cases open nothing:
+
+- An account's first login, a fresh install's included, records the version and opens nothing.
+- A rollback from a new version that never confirmed opens nothing either, since the running
+  version is the one already recorded.
+
+The page reads `kdos update notes --json` and says:
 
 | After | It says |
 |---|---|
@@ -659,9 +848,9 @@ is the one already recorded. The page reads `kdos update notes --json` and says:
 | Nothing, on the live medium (`"live": true`, no slots) | Only the running version, with no System Versions button |
 | Nothing, on a fresh install | Only the running version, claiming no update |
 
-**Patches to Welcome Center.** The Accessibility page is numbered `00-`, and a patch to
-plasma-welcome shows pages numbered `00-` to `09-` straight after the welcome page, before
-Plasma's own. Other patches:
+**Patches to Welcome Center.** KDOS carries patches to plasma-welcome, KDE's Welcome Center. The
+Accessibility page is numbered `00-`, and a patch to plasma-welcome shows pages numbered `00-` to
+`09-` straight after the welcome page, before Plasma's own. Other patches:
 
 - A page's description is its first Tab stop, so a screen reader reads it, and it is framed in the
   theme's focus colour when Tab or Backtab reaches it; a click, which focuses it too, draws no
@@ -686,10 +875,11 @@ argument that is empty or holds a space.
   whenever the window comes back to the front. The Accessibility page also reads them every 1.5
   seconds while it is shown, because a chord such as `Meta+Alt+S` changes a setting without moving
   the window.
-- Phosphor mode is offered only while neither a screen reader nor a magnifier is on, and under
+- [Phosphor mode](../06-reference/glossary.md#phosphor-mode), KDOS's optional look of an old CRT
+  monitor, is offered only while neither a screen reader nor a magnifier is on, and under
   software rendering its switch is disabled with the page's own sentence giving the reason.
 
-On the live medium `/usr/share/kdos/xdg-live/plasma-welcomerc` sets `LiveEnvironment=true` and
+**On the live medium** `/usr/share/kdos/xdg-live/plasma-welcomerc` sets `LiveEnvironment=true` and
 `LiveInstaller=kdos-installer`, so the tour opens at every login on its live page, whose big icon
 starts the installer ([kinstall](kinstall.md)).
 
@@ -700,22 +890,29 @@ This page offers groups of programs to install ready-made in one step. `95-MakeI
 its title and, under it, "Installed", or how many packages installing it adds and their download
 size.
 
-A group is offered only when it is not installed and has a size. The command gives a null size
-when the release's signed binhost index (the list of packages the release's binary host serves) is
-not in `/var/lib/kdos/binhost`, or when some package of the group is not prebuilt; a prebuilt
-install would refuse both. What the page shows then depends on why:
+**Which groups are offered.** A group is offered only when it is not installed and has a size. The
+command gives a null size in two cases, and a prebuilt install would refuse both:
+
+- the release's signed binhost index (the list of packages the release's binary host serves) is
+  not in `/var/lib/kdos/binhost`;
+- some package of the group is not prebuilt.
+
+What the page shows then depends on why:
 
 - **No group has a size, and a refresh can fetch the index.** The page fetches it once as it
-  opens, saying "Fetching the list of ready-made packages…" meanwhile: it calls kdos-sysupdated's
-  `CheckNew` on the system bus (`dbus-send --system` to `org.freedesktop.sysupdate1`,
-  `/org/freedesktop/sysupdate1/target/host`, with a five-minute reply timeout), the call Discover's
-  Refresh makes, which polkit allows the active session without a password and which fetches the
-  release's binhost index, on a machine with one system slot as on one with two (see
-  [kdos-sysupdated](daemons.md#kdos-sysupdated)), before it answers. The groups are read again when
-  it answers. When there is still no index, the page says the list could not be fetched and asks
-  for a network connection, with **Connect to a Network…** (System Settings' network page) and
-  **Look Again**, which calls `CheckNew` again. The daemon fetches at most once an hour, except
-  after a fetch that found no network, so a Look Again after connecting fetches.
+  opens, saying "Fetching the list of ready-made packages…" meanwhile. The steps:
+  - It calls kdos-sysupdated's `CheckNew` on the system bus (`dbus-send --system` to
+    `org.freedesktop.sysupdate1`, `/org/freedesktop/sysupdate1/target/host`, with a five-minute
+    reply timeout). This is the call Discover's Refresh makes. polkit, the service that decides
+    who may do a privileged action, allows it to the active session without a password.
+  - The call fetches the release's binhost index, on a machine with one system slot as on one with
+    two (see [kdos-sysupdated](daemons.md#kdos-sysupdated)), before it answers.
+  - The groups are read again when it answers.
+  - When there is still no index, the page says the list could not be fetched and asks for a
+    network connection, with **Connect to a Network…** (System Settings' network page) and
+    **Look Again**, which calls `CheckNew` again.
+  - The daemon fetches at most once an hour, except after a fetch that found no network, so a
+    Look Again after connecting fetches.
 - **Nothing names a binary host for this tree** (every row's `binhost` is false). There is no
   `binhost =` in `update.conf`, no `$KDOS_UPDATE_BINHOST` and no release-named `TREE`, and no
   refresh can supply one: the last binhost step found none named, the last fetch refused the
@@ -727,36 +924,53 @@ install would refuse both. What the page shows then depends on why:
 - **The index is in place but a group has no size.** One of its packages is not prebuilt, and the
   group is left to Discover, which can build it here.
 
-The install button names the number of ticked groups and their total size. Each group is installed
-by `pkexec /usr/libexec/kdos-discover/kdos-ports-helper install <id>`, Discover's prebuilt helper
-(`kdos update install --prebuilt <id>`, which installs each member of a group as the port it is;
-see [Install routes and groups](kdos-command.md#install-routes-and-groups)), under the polkit action
-`io.kdos.ports.install`, whose grant is kept, so one password covers the queue. The groups go one
-at a time, with "Installing *title* (*n* of *m*)…" and a progress bar; at the end the page lists
-what went in and, for each group that did not, the helper's last line. Closing Welcome Center
-mid-install closes the helper's standard input, which stops the group being installed (see
-[Discover's cancel](discover.md#host-software)); the groups before it, and that group's packages
-already in, stay installed. The rules (which rows are
-offered, the size, the queue) are `kdos/groups.js`, tested by `tests/tst_groups.qml.in` under
-`qmltestrunner`. On the live medium the page adds that an install runs from memory and is gone at
-the next start.
+**How the groups are installed.** The install button names the number of ticked groups and their
+total size.
+
+- Each group is installed by
+  `pkexec /usr/libexec/kdos-discover/kdos-ports-helper install <id>`, Discover's prebuilt helper
+  (`kdos update install --prebuilt <id>`, which installs each member of a group as the port it is;
+  see [Install routes and groups](kdos-command.md#install-routes-and-groups)). `pkexec` is
+  polkit's command for running a program as the administrator.
+- The helper runs under the polkit action `io.kdos.ports.install`, whose grant is kept, so one
+  password covers the queue.
+- The groups go one at a time, with "Installing *title* (*n* of *m*)…" and a progress bar.
+- At the end the page lists what went in and, for each group that did not, the helper's last line.
+- Closing Welcome Center mid-install closes the helper's standard input, which stops the group
+  being installed (see [Discover's cancel](discover.md#host-software)); the groups before it, and
+  that group's packages already in, stay installed.
+
+The rules (which rows are offered, the size, the queue) are `kdos/groups.js`, tested by
+`tests/tst_groups.qml.in` under `qmltestrunner`. On the live medium the page adds that an install
+runs from memory and is gone at the next start.
 
 ## System Monitor
 
-System Monitor and the meters on the KDOS desk read sensors from ksystemstats. `ksystemstats-kdos`
-adds a sensor plugin, `ksystemstats/ksystemstats_plugin_kdos.so`, a sensor face called KDOS Meters,
-and two System Monitor pages, Overview and KDOS. `/usr/share/kdos/xdg/systemmonitorrc` opens System
-Monitor on that Overview, puts the KDOS page second and the stock Applications page third, and
-hides the stock Overview. The stock page asks for
-per-disk, per-interface and GPU sensors, which the live medium (its root is a RAM overlay with no
-block device), a virtual machine and a graphics card ksystemstats cannot read do not have, and a
-page that names a missing sensor opens under a "missing some sensors" banner. KDOS's Overview
-reads the disk and network totals instead and follows `gpu/gpu<n>/usage`, so it shows each card
-that reports its use and nothing where none does.
+System Monitor is KDE's program for watching the processor, memory, disks and network. KDOS adds
+its own figures to it: what each box uses, the energy each application costs, and the state of the
+system slots.
+
+System Monitor and the meters on the KDOS desk read sensors from ksystemstats, KDE's sensor
+daemon. `ksystemstats-kdos` adds:
+
+- a sensor plugin, `ksystemstats/ksystemstats_plugin_kdos.so`;
+- a sensor face called KDOS Meters;
+- two System Monitor pages, Overview and KDOS.
+
+`/usr/share/kdos/xdg/systemmonitorrc` opens System Monitor on that Overview, puts the KDOS page
+second and the stock Applications page third, and hides the stock Overview.
+
+The stock Overview is hidden because of the sensors it names. The stock page asks for per-disk,
+per-interface and GPU sensors, which the live medium (its root is a RAM overlay with no block
+device), a virtual machine and a graphics card ksystemstats cannot read do not have, and a page
+that names a missing sensor opens under a "missing some sensors" banner. KDOS's Overview reads the
+disk and network totals instead and follows `gpu/gpu<n>/usage`, so it shows each card that reports
+its use and nothing where none does.
 
 ### The sensors
 
-The plugin publishes one container, `kdos`:
+A sensor is one named figure that ksystemstats publishes, such as a processor's load. The plugin
+publishes one container, `kdos`:
 
 | Sensors | What they read |
 |---|---|
@@ -767,25 +981,32 @@ The plugin publishes one container, `kdos`:
 | `kdos/look/phosphor` | `kwinrc [Plugins] kdos_crtEnabled`: 1 while Phosphor mode is on, else 0 |
 | `kdos/look/phosphorState` | The same, as the text "On" or "Off": the one the KDOS page's System card shows |
 
-A box's figures are its scope's own `cpu.stat`, `memory.current`, `memory.max`, `io.stat` and
-`pids.current`, which cgroup v2 sums over every descendant, so podman's container and conmon are
-inside the totals. Only scopes the session's own user owns are read.
+**A box with a scope.** A box's figures are its scope's own `cpu.stat`, `memory.current`,
+`memory.max`, `io.stat` and `pids.current`. cgroup v2 sums these over every descendant, so
+podman's container and conmon are inside the totals. Only scopes the session's own user owns are
+read.
 
-In practice no box gets a scope on KDOS: elogind leaves `/sys/fs/cgroup/<session>/cgroup.procs` root's, cgroup2 then refuses the move into
-the delegated subtree, and every box runs in the login's `session` cgroup. Such a box's figures are
-its processes' sums instead: CPU from each one's `utime`, `stime` and reaped children's time in
-`/proc/<pid>/stat`, memory from its proportional set size (`Pss` in `smaps_rollup`), disk from
-`read_bytes` and `write_bytes` in `/proc/<pid>/io`, and `memoryLimit` 0, because nothing enforces
-its profile's limits, which `kdos-box profile` says. A process that exits takes its CPU time out
-of the sum, and that sample shows no CPU or disk rate. See
+**A box without a scope.** In practice no box gets a scope on KDOS:
+[elogind](../06-reference/glossary.md#elogind), the service that tracks logins, leaves
+`/sys/fs/cgroup/<session>/cgroup.procs` root's, cgroup2 then refuses the move into the delegated
+subtree, and every box runs in the login's `session` cgroup. Such a box's figures are its
+processes' sums instead:
+
+- CPU from each one's `utime`, `stime` and reaped children's time in `/proc/<pid>/stat`;
+- memory from its proportional set size (`Pss` in `smaps_rollup`);
+- disk from `read_bytes` and `write_bytes` in `/proc/<pid>/io`;
+- `memoryLimit` 0, because nothing enforces its profile's limits, which `kdos-box profile` says.
+
+A process that exits takes its CPU time out of the sum, and that sample shows no CPU or disk rate.
+See
 [Boxes are measured by their processes, and their limits are unenforced](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced).
 
-kdos-energyd is asked every ten seconds while an energy sensor is watched, and every minute while
-none is. The energy ledger is root's and `wheel`'s alone; for anyone else the
-status sensor says so and no application sensors exist.
+**Energy.** kdos-energyd is asked every ten seconds while an energy sensor is watched, and every
+minute while none is. The energy ledger is root's and `wheel`'s alone; for anyone else the status
+sensor says so and no application sensors exist.
 
-The plugin is built against libksysguard's sensor interface, which is not stable, so it is rebuilt
-and tested again at every Plasma minor release.
+**Rebuilding.** The plugin is built against libksysguard's sensor interface, which is not stable,
+so it is rebuilt and tested again at every Plasma minor release.
 
 ### KDOS Meters and the KDOS page
 
@@ -821,8 +1042,8 @@ sparkline and figure each, with ↓ and ↑ before a download and upload (or rea
   is read again from the applet's configuration whenever the panel is resized.
 
 **Following sensors as they come and go.** The face's `sensorPattern` setting follows every sensor
-whose id matches a regular expression, so a box started after the face loaded gets a row. A stock
-face resolves its sensor list once, when it loads.
+whose id matches a regular expression (a text pattern), so a box started after the face loaded
+gets a row. A stock face resolves its sensor list once, when it loads.
 
 **The KDOS page** has four sections, every card a KDOS Meters face:
 
@@ -840,20 +1061,31 @@ the same). That sensor is what the applet's tooltip shows and what a screen read
 panel button: "Open" followed by the sensor's name and value. An applet with no total sensor, as
 the stock network applet has none, speaks "Open" alone.
 
-Acting on a process (ending it, changing its priority) is System Monitor's own Processes page, whose
-helper asks polkit for an administrator's password before it touches another user's process.
+**Acting on a process.** Acting on a process (ending it, changing its priority) is System
+Monitor's own Processes page, whose helper asks polkit for an administrator's password before it
+touches another user's process.
 
 ### Boxes on the Applications page
+
+This section explains why System Monitor's Applications page is empty on KDOS, and what KDOS
+patches so that it could list boxes.
 
 The stock Applications page, and the Applications table on the Overview page, group processes by
 the cgroup scope each application runs in. Upstream they read only
 `/user.slice/user-<uid>.slice/user@<uid>.service`, the cgroup of a systemd user manager, which a
 KDOS login does not have: elogind runs the login in `/<session>/session` and gives the user
-`/<session>/delegated`. libksysguard carries two patches. One roots the page at `/<session>`, the
-parent of the cgroup System Monitor itself runs in, whenever a `delegated` directory sits beside
-it; the other counts the processes of a scope's descendant cgroups with the scope's own, which is
-where podman puts a box's container and conmon. With them, a box in an
-`app-kdos-<box>-<n>.scope` under `delegated` would be one row under its launcher's name and icon.
+`/<session>/delegated`.
+
+libksysguard carries two patches:
+
+- One roots the page at `/<session>`, the parent of the cgroup System Monitor itself runs in,
+  whenever a `delegated` directory sits beside it.
+- The other counts the processes of a scope's descendant cgroups with the scope's own, which is
+  where podman puts a box's container and conmon.
+
+With them, a box in an `app-kdos-<box>-<n>.scope` under `delegated` would be one row under its
+launcher's name and icon.
+
 No row results on KDOS: elogind leaves `/<session>/cgroup.procs` root's, so `kdos-appbox` cannot
 move a box into a scope, and every box, like every program started on the host, runs in the
 login's `session` cgroup, which is no application. The page is empty and every process is on the
@@ -863,7 +1095,12 @@ and [System Monitor's Applications page lists nothing](../06-reference/known-gap
 
 ## The library as a folder
 
-`kio-library` serves `library:/`, a KIO folder whose five shelves list what is on this machine:
+The offline library also appears as a folder, so you can browse the books, maps and models on the
+machine in the file manager.
+
+`kio-library` serves `library:/`, a KIO folder whose five shelves list what is on this machine.
+[KIO](../06-reference/glossary.md#kio) is the KDE layer that lets a program open locations such as
+`trash:/` as if they were folders; a separate process called a worker fetches each one.
 
 | Shelf | Holds | Found in |
 |---|---|---|
@@ -874,41 +1111,65 @@ and [System Monitor's Applications page lists nothing](../06-reference/known-gap
 | Courses | Kolibri's channels | `/var/lib/kolibri/content/databases` |
 
 Each item shows its size; opening it opens the file with the program the menu would choose. The
-data pack or package an item came from is the worker's one extra field, `Pack` (`ExtraNames` in
-its metadata); Dolphin shows a worker's extra fields only for `trash:/`, so no Dolphin column
-carries it. The worker writes nothing. A data pack
-names its own items with a launcher carrying `Categories=X-KDOS-Library;`,
-`X-KDOS-Library-Kind=`, `X-KDOS-Library-Path=` and `X-KDOS-Pack=`; that launcher is also the item's
-entry in the menu's Library category, which `/etc/xdg/menus/applications-merged/kdos-library.menu`
-adds. Which package owns an item is read from kpkg's database once and kept in
+worker writes nothing.
+
+**Which pack an item came from.** The data pack or package an item came from is the worker's one
+extra field, `Pack` (`ExtraNames` in its metadata); Dolphin shows a worker's extra fields only for
+`trash:/`, so no Dolphin column carries it. Which package owns an item is read once from the
+database of [kpkg](../06-reference/glossary.md#kpkg), the host package manager, and kept in
 `~/.cache/kdos/library-owners` until the database changes.
 
-`kdos-library-place`, run once per login from `/etc/xdg/autostart`, adds Library to the Places panel
-of Dolphin and every file dialog the first time, and records that in `~/.config/kdos/library-place`,
-so a person who removes the entry has it stay removed.
+**How a data pack names its items.** A data pack names its own items with a launcher carrying
+`Categories=X-KDOS-Library;`, `X-KDOS-Library-Kind=`, `X-KDOS-Library-Path=` and `X-KDOS-Pack=`;
+that launcher is also the item's entry in the menu's Library category, which
+`/etc/xdg/menus/applications-merged/kdos-library.menu` adds.
+
+**Library in the Places panel.** `kdos-library-place`, run once per login from
+`/etc/xdg/autostart`, adds Library to the Places panel of Dolphin and every file dialog the first
+time, and records that in `~/.config/kdos/library-place`, so a person who removes the entry has it
+stay removed.
 
 ## Transcribe
 
-`kdos-transcribe` adds Transcribe to the context menu of Dolphin and every KDE file dialog for audio
-and video files. It runs `kdos speech transcribe --notify -- <files>`, which writes what is said into
-a `.txt` file beside each one with whisper.cpp, offline, and posts a notification when it is done.
+Transcribe writes down what is said in a recording. `kdos-transcribe` adds Transcribe to the
+context menu of Dolphin and every KDE file dialog for audio and video files.
+
+It runs `kdos speech transcribe --notify -- <files>`, which writes what is said into a `.txt` file
+beside each one with whisper.cpp, offline, and posts a notification when it is done.
+
 The entry is a file-item action plugin rather than a service menu, so it can decide each time the
-menu opens: it appears only while `whisper-cli` is on the `PATH`, `kdos` is installed, every selected
-item is a local audio or video file, and a speech model is where `kdos speech` looks for one.
+menu opens. It appears only while all of these hold:
+
+- `whisper-cli` is on the `PATH`;
+- `kdos` is installed;
+- every selected item is a local audio or video file;
+- a speech model is where `kdos speech` looks for one.
+
 Neither whisper.cpp nor a model is on the image: they are the ports `whisper.cpp` and
 `whisper-model-base-en`, installed with `sudo kdos update install whisper.cpp
 whisper-model-base-en`, and until both are there the entry does not appear.
 
 ## Add-ons
 
+Add-ons are extra wallpapers, colour schemes, scripts and widgets you can choose from.
+
 KDE's online "Get New…" store is switched off on every machine by
-`[KDE Action Restrictions][$i] ghns=false` in the distribution's `kdeglobals`: the settings pages
-show no Get New button, the wallpaper dialog's Get New Plugins is greyed, and Add Widgets' Get New
-menu holds only Install Widget From Local File. In its place `kdos-addons` installs a curated set where Plasma already looks: four
-wallpapers, eight colour schemes with matching Konsole schemes, two KWin scripts (one that keeps a
-picture-in-picture video above every window, one that opens each new window on the screen under the
-pointer) and two widgets (a clock in the fixed-width face, and a focus timer). Nothing in it is
-switched on until a person picks it. Discover lists the set as an add-on of the Plasma shell.
+`[KDE Action Restrictions][$i] ghns=false` in the distribution's `kdeglobals`. As a result:
+
+- the settings pages show no Get New button;
+- the wallpaper dialog's Get New Plugins is greyed;
+- Add Widgets' Get New menu holds only Install Widget From Local File.
+
+In its place `kdos-addons` installs a curated set where Plasma already looks:
+
+- four wallpapers;
+- eight colour schemes with matching Konsole schemes;
+- two KWin scripts (one that keeps a picture-in-picture video above every window, one that opens
+  each new window on the screen under the pointer);
+- two widgets (a clock in the fixed-width face, and a focus timer).
+
+Nothing in it is switched on until a person picks it. Discover lists the set as an add-on of the
+Plasma shell.
 
 ## See also
 

@@ -46,8 +46,7 @@ ln -sf /usr/share/fonts/noto/NotoSansMono-Regular.ttf "$data/NotoSansMono-Regula
 ln -sf /usr/share/fonts/TTF/DejaVuSans.ttf "$data/DejaVuSans.ttf"
 ln -sf /usr/share/fonts/TTF/DejaVuSansMono.ttf "$data/DejaVuSansMono.ttf"
 
-rm -f "$PKG/usr/share/applications/org.stellarium.Stellarium.desktop"
-cat > "$PKG/usr/share/applications/org.stellarium.stellarium.desktop" <<'DESKTOP'
+cat > "$PKG/usr/share/applications/org.stellarium.Stellarium.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=Stellarium
@@ -57,9 +56,9 @@ TryExec=stellarium
 Exec=stellarium --startup-script=%f
 Icon=stellarium
 Terminal=false
-StartupWMClass=org.stellarium.stellarium
+StartupWMClass=org.stellarium.Stellarium
 MimeType=application/x-stellarium-script;
 Categories=Qt;Education;Science;Astronomy;
 Keywords=astronomy;planetarium;sky;stars;planets;constellation;telescope;stellarium;
 DESKTOP
-chmod 644 "$PKG/usr/share/applications/org.stellarium.stellarium.desktop"
+chmod 644 "$PKG/usr/share/applications/org.stellarium.Stellarium.desktop"

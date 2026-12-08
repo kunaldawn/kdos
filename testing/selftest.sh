@@ -8939,7 +8939,11 @@ rb "$RBT" --dry-run "$RBW" 2>&1 | grep -q "no KDOS tree found" \
 if [ -d /dev/shm ]; then
     rb "$PWD" --dry-run /dev/shm/kdos-rebuild-check 2>&1 | grep -q "is in RAM" \
         || { echo "  a work directory in RAM was accepted"; exit 1; }
-    rm -rf /dev/shm/kdos-rebuild-check
+    # A dry run measures where the work directory would be made, and makes
+    # nothing: it runs as any user, who may not be able to create it.
+    [ ! -e /dev/shm/kdos-rebuild-check ] \
+        || { rm -rf /dev/shm/kdos-rebuild-check
+             echo "  a dry run created its work directory"; exit 1; }
 fi
 # The accepting cases need the space a rebuild needs where $RBW is. A host
 # short of it gets rebuild.c's own refusal, which skips them and nothing else;
@@ -8977,6 +8981,13 @@ rbo=$(env LD_PRELOAD="$OUT/rbfull.so" ASAN_OPTIONS=verify_asan_link_order=0 \
 if rbo=$(rb "$PWD" --dry-run "$RBW" 2>&1); then
     printf '%s\n' "$rbo" | grep -q "nothing was copied" \
         || { echo "  --dry-run did not say it did nothing"; exit 1; }
+    rb "$PWD" --dry-run "$RBW/absent/work" >/dev/null 2>&1 \
+        || { echo "  --dry-run refused a work directory that is not made yet"; exit 1; }
+    [ ! -e "$RBW/absent" ] \
+        || { echo "  --dry-run created its work directory"; exit 1; }
+    : > "$RBW/file"
+    rb "$PWD" --dry-run "$RBW/file/work" 2>&1 | grep -q "cannot create" \
+        || { echo "  --dry-run accepted a work directory under a file"; exit 1; }
     mkdir -p "$RBT/fs/etc"
     rbo=$(rb "$RBT" --dry-run "$RBW" 2>&1) \
         || { echo "  a tree with every part was not recognised:"

@@ -984,7 +984,10 @@ def main():
     ap.add_argument("--data-disk", default=None,
                     help="attach a raw file as a plain virtio disk — how a "
                          "large artefact, or a tar of files the guest "
-                         "unpacks itself, reaches a guest with no network. "
+                         "unpacks itself, reaches a guest the host cannot "
+                         "connect to: its one NIC is QEMU's user-mode "
+                         "network, which reaches out through the host, "
+                         "forwards no port in and shares no folder. "
                          "Not removable, unlike --usb. "
                          "testing/quick.sh carries its patch this way")
     ap.add_argument("--keep", action="store_true")
@@ -1157,9 +1160,11 @@ def main():
             qemu += ["-audiodev", "none,id=snd0", "-device", "intel-hda",
                      "-device", "hda-output,audiodev=snd0"]
     if args.scratch:
-        # A RAW DISK THE GUEST WRITES A TAR ONTO, and the only path OUT of a
-        # guest with no network. `--data-disk` carries files IN; nothing
-        # carried them back, and a hundred screenshots do not fit through a
+        # A RAW DISK THE GUEST WRITES A TAR ONTO, and the only path for files
+        # OUT of the guest. Its NIC is QEMU's user-mode network: the guest
+        # reaches out through the host, but no port is forwarded in and
+        # nothing on the host listens for an upload. `--data-disk` carries
+        # files IN only, and a hundred screenshots do not fit through a
         # serial console. The guest runs `tar cf /dev/vdX <dir>` — no
         # filesystem and no mkfs, because tar on a block device starts at
         # offset 0 and the host reads it with a plain `tar xf`, which stops at
@@ -1169,7 +1174,8 @@ def main():
                  "-device", "virtio-blk-pci,drive=scr0"]
     if args.data_disk:
         # A PLAIN VIRTIO DISK CARRYING ONE FILE'S BYTES, for getting a large
-        # artefact INTO a guest that has no network. It is the same
+        # artefact INTO a guest the host cannot connect to: the user-mode
+        # NIC forwards no port in and no folder is shared. It is the same
         # virtio-blk the target disk uses and is not removable, so the
         # session's removable-media handling has no stick to act on. It lands
         # as the next /dev/vdX, has no partition table and no filesystem —

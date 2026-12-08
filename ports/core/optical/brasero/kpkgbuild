@@ -16,4 +16,4 @@ sha256      = 3226049ac40969093c5756f9892e76dbda1efeb105cda32f39fd52f6547ed5b3  
 description = GNOME disc burner and copier — data, audio and video CDs and DVDs
 homepage    = https://gitlab.gnome.org/GNOME/brasero
 license     = GPL-2.0-or-later
-depends     = pkgconf intltool itstool gettext perl-xml-parser glib gtk3 gstreamer gst-plugins-base gst-plugins-good libxml2 libX11 libSM libICE libnotify libcanberra libburn libisofs totem-pl-parser cdrdao dvd+rw-tools
+depends     = meson ninja pkgconf gettext itstool glib gtk3 gstreamer gst-plugins-base gst-plugins-good libxml2 libnotify libcanberra libburn libisofs totem-pl-parser cdrdao dvd+rw-tools

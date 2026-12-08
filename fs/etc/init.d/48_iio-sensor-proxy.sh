@@ -36,7 +36,9 @@ case "$1" in
         # sensor is not something the rest of the boot needs.
         #
         # --restart-with dbus: the daemon exits when it loses its name, which
-        # is what a bus restart does to it.
+        # is what a bus restart does to it, and its supervisor starts it again
+        # five seconds later like any other exit. The option holds that start
+        # while the bus's daemon is between two runs.
         supervise --restart-with dbus "$NAME" "$DAEMON"
         ;;
     stop)

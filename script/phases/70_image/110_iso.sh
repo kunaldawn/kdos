@@ -481,7 +481,7 @@ fi
 #   --protective-msdos-label            an MBR for the firmware that wants one
 #   limine bios-install                 the BIOS boot code in that MBR
 #
-# THE VOLUME ID NAMES THE RELEASE, KDOS_0_2_1 for 0.2.1, so a file manager,
+# THE VOLUME ID NAMES THE RELEASE, KDOS_0_3 for 0.3, so a file manager,
 # blkid and a stick tool say which KDOS a medium holds. ISO 9660 allows only
 # A-Z, 0-9 and `_` there, at most 32 of them, so the release is upper-cased,
 # every other character becomes `_` and the id is cut at 32. Nothing finds
@@ -596,9 +596,10 @@ fi
 # spends its bytes on. The default, 2,040 MiB, is 8 MiB under GitHub's
 # limit, so an image that passes goes up as one asset. KDOS_ISO_GATE=0 is a developer image
 # and passes; a KDOS_IMAGE=full image carries every package and is never a
-# release, so it is never gated. A KDOS_ISO_SOURCES=1 image is published in
-# parts, so KDOS_ISO_MAX means nothing to it: KDOS_ISO_SOURCES_MAX is its
-# limit, and 0 sets none. The ISO stays on disk either way, for the rig.
+# release, so KDOS_ISO_MAX never stops it. A KDOS_ISO_SOURCES=1 image is
+# published in parts, so KDOS_ISO_MAX means nothing to it:
+# KDOS_ISO_SOURCES_MAX is its limit, for a base and a full image alike, and
+# 0 sets none. The ISO stays on disk either way, for the rig.
 ISO_GATE="${KDOS_ISO_GATE:-1}"
 case "$ISO_GATE" in
     0|1) ;;

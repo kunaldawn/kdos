@@ -83,10 +83,11 @@ tio
 # board is being watched on.
 stm32flash
 
-# The bootloader route for an ESP32 or ESP8266. Espressif's own esptool is the
-# reference and is python reaching `cryptography` — seven new python ports and
-# a compiled crypto stack to write a binary down a serial line; espflash is
-# Espressif's Rust flasher, one binary, driving the same ROM bootloader.
+# The bootloader route for an ESP32-family chip. Espressif's own esptool is the
+# reference and is 40_lang's python3-esptool: python reaching `cryptography`,
+# an interpreter and a compiled crypto stack to write a binary down a serial
+# line. espflash is Espressif's Rust flasher, one binary, driving the same ROM
+# bootloader.
 espflash
 
 # The terminal a board bring-up starts at, and the file transfer that reaches

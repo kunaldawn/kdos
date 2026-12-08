@@ -27,8 +27,10 @@ case "$1" in
         # time it looks.
         #
         # --restart-with dbus: tlp-pd's connection, and the process with it,
-        # ends with the bus. Restarted with the bus it takes its names on the
-        # new one as soon as that one answers.
+        # ends with the bus, and its supervisor starts it again five seconds
+        # later like any other exit. The option holds that start while the
+        # bus's daemon is between two runs, so tlp-pd is not started against
+        # a bus that is not there and left to exit again.
         supervise --restart-with dbus "$NAME" "$DAEMON"
         [ -S /run/dbus/system_bus_socket ] && \
             wait_bus_name org.freedesktop.UPower.PowerProfiles

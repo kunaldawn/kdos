@@ -1,21 +1,27 @@
 ## About
 
-Vulkan-Tools is Khronos's pair of Vulkan diagnostics: `vulkaninfo`, which lists every device the
-[vulkan-loader](#port-vulkan-loader) finds with its properties, extensions, formats and surfaces,
-and `vkcube` (with its C++ twin `vkcubepp`), a spinning textured cube drawn through a real
-swapchain. `vulkaninfo --summary` is what says whether a machine has a Vulkan driver at all, and
-which, since a Vulkan program falls back to lavapipe on the CPU without saying so. How the tools
-are used together with glmark2 and mesa-demos is in
+Vulkan-Tools is Khronos's pair of Vulkan diagnostics, the programs you run to check that Vulkan
+works on a machine:
+
+- `vulkaninfo` lists every device the [vulkan-loader](#port-vulkan-loader) finds, with its
+  properties, extensions, formats and surfaces.
+- `vkcube` (with its C++ twin `vkcubepp`) draws a spinning textured cube through a real swapchain,
+  the queue of images a Vulkan program presents to the screen.
+
+`vulkaninfo --summary` is what says whether a machine has a Vulkan driver at all, and which. That
+matters because a Vulkan program falls back to lavapipe on the CPU without saying so. How you use
+the tools together with glmark2 and mesa-demos is in
 [Which tool answers which question](../../../../docs/kdos/05-developer/testing.md#which-tool-answers-which-question).
 
 ## Flags
 
 - `-DVULKAN_HEADERS_INSTALL_DIR=/usr`, `-DCMAKE_PREFIX_PATH=/usr` — Where the build looks for
-  [vulkan-headers](#port-vulkan-headers) and the loader: `CMAKE_PREFIX_PATH` for their CMake
-  package files, and `VULKAN_HEADERS_INSTALL_DIR` for the registry, which only the code-generation
-  target reads. The build requires headers of at least its own version; this port, the headers and
-  the loader carry the same version.
-- `-DBUILD_CUBE=ON`, `-DBUILD_VULKANINFO=ON` — The two tools, upstream's defaults.
+  [vulkan-headers](#port-vulkan-headers): `CMAKE_PREFIX_PATH` for its CMake package file, and
+  `VULKAN_HEADERS_INSTALL_DIR` for the registry, which only the code-generation target reads. The
+  build looks up the loader's CMake package only when it builds the tests, which are off. It
+  requires headers of at least its own version; this port, the headers and the loader carry the
+  same version.
+- `-DBUILD_CUBE=ON`, `-DBUILD_VULKANINFO=ON` — Build the two tools. These are upstream's defaults.
 - `-DBUILD_ICD=OFF` — Builds no mock ICD, the fake Vulkan driver upstream builds by default for its
   own tests. Upstream installs it only when `INSTALL_ICD` is also set, so leaving it out changes no
   installed file and saves its compile.
@@ -30,9 +36,10 @@ are used together with glmark2 and mesa-demos is in
 ## Notes
 
 `app-id.patch` sets the Wayland app id of the `vkcube` and `vkcubepp` windows to the program's
-name. Upstream sets only a title, so KWin matches the window to no entry and draws the generic
+name. The app id is the name a window gives the compositor so that it can be matched to a desktop
+entry. Upstream sets only a title, so KWin matches the window to no entry and draws the generic
 icon on it.
 
-`build.sh` writes a desktop entry for `vkcube`, so the driver check is one click from the launcher;
-its file name is the window's app id, `vkcube`, which is where KWin looks for the window's icon.
-`vulkaninfo` has none: it is a terminal program.
+`build.sh` writes a desktop entry for `vkcube`, so the driver check is one click from the
+launcher. The entry's file name is the window's app id, `vkcube`, which is where KWin looks for
+the window's icon. `vulkaninfo` has no entry: it is a terminal program.

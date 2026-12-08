@@ -1,7 +1,7 @@
 # Repository layout
 
-This chapter is a map of the KDOS source tree, for anyone who has cloned the repository and wants
-to find where something lives, whether to change it, build it or only read it. It covers:
+This chapter is a map of the KDOS source tree. Use it when you have cloned the repository and want
+to find where something lives, whether you plan to change it, build it or only read it. It covers:
 
 - what each top-level directory holds;
 - which directories hold *ports* (build recipes), and how they relate to the running system;
@@ -11,23 +11,37 @@ to find where something lives, whether to change it, build it or only read it. I
 - what git ignores, which files at the root matter, and what the mascot's artwork is made from;
 - the one path that must never exist.
 
-For the layout of a *running* KDOS system rather than of the source tree, read
-[Filesystem and IPC](filesystem-and-ipc.md). For the story of how these directories become a
-bootable image, read [How KDOS is built](../05-developer/how-kdos-is-built.md) first; for the
-commands to run, [Developing](../05-developer/developing.md). Every recipe under `ports/core/` is
-listed by shelf, with its phase, in [The ports catalogue](ports-catalogue.md). Terms such as *port*,
-*box*, *pack*, *lane* and *rig* are defined in the [Glossary](glossary.md).
+Other chapters answer the questions next to this one:
+
+- [Filesystem and IPC](filesystem-and-ipc.md) describes the layout of a *running* KDOS system
+  rather than of the source tree.
+- [How KDOS is built](../05-developer/how-kdos-is-built.md) tells the story of how these
+  directories become a bootable image. Read it first if that story is new to you.
+- [Developing](../05-developer/developing.md) has the commands to run.
+- [The ports catalogue](ports-catalogue.md) lists every recipe under `ports/core/` by shelf, with
+  its phase.
+- The [Glossary](glossary.md) defines terms such as *port*, *box*, *pack*, *lane* and *rig*.
 
 ## The tree
 
-The top-level directories divide by role. `src/` holds KDOS's own source: the C libraries, KDOS's
-parts of the Plasma desktop, the daemons and the other programs written for KDOS. `ports/` holds the recipes for upstream software
-and the tools that fetch its sources. `fs/` holds the files copied as they are into the target's
-root filesystem. `script/` is the build, phase by phase; `testing/` is the tests and the test rig;
-`site/` is kdos.dev's homepage, which `README.md` is written from too; `build/` is where the build
-writes, and git ignores it. Five directories beneath `ports/` and
-`src/` hold recipes; [The port repositories](#the-port-repositories) explains which, and how they
-map onto the three rings of the running system.
+The top-level directories divide by role:
+
+- `src/` holds KDOS's own source: the C libraries, KDOS's parts of the Plasma desktop, the daemons
+  (programs that run in the background) and the other programs written for KDOS.
+- `ports/` holds the recipes for upstream software, which is software other projects write, and
+  the tools that fetch its sources.
+- `fs/` holds the files copied as they are into the target's root filesystem. The target is the
+  KDOS system the build produces.
+- `script/` is the build, phase by phase.
+- `testing/` is the tests and the test [rig](glossary.md#rig).
+- `site/` is kdos.dev's homepage, which `README.md` is written from too.
+- `build/` is where the build writes, and git ignores it.
+
+Five directories beneath `ports/` and `src/` hold recipes.
+[The port repositories](#the-port-repositories) explains which, and how they map onto the three
+rings of the running system.
+
+The listing below shows the tree, with a few words beside each entry.
 
 ```
 kdos/
@@ -68,7 +82,7 @@ kdos/
 │   ├── core/<shelf>/<name>/   one directory per upstream port, on one of 102 shelves
 │   │   ├── kpkgbuild          declarative metadata — parsed, never sourced
 │   │   ├── build.sh           the build; bash, run in the unpacked source
-│   │   ├── postinstall.sh     optional install-time hook (27 ports have one)
+│   │   ├── postinstall.sh     optional install-time hook (28 ports have one)
 │   │   ├── *.patch            optional patches, tracked (776 files)
 │   │   ├── kfs.md             optional: the port's note in KDOS from Scratch; never hashed
 │   │   ├── other support files  configuration, data files, single-file sources — tracked
@@ -105,6 +119,8 @@ kdos/
 │   ├── fetch                  download and verify sources; generate vendor bundles (`make fetch`)
 │   ├── publish                upload sources to the archive; freeze and publish a KDOS release
 │   │                          with its binhost, slot image and release index
+│   ├── sfmirror               copies a release's ISOs and signed SHA256SUMS to the SourceForge
+│   │                          mirror (`make sfmirror`)
 │   └── update                 front end of the upstream version checker (`make updates`)
 │
 ├── src/                   KDOS's own code; every port is at exactly src/<area>/<name>/
@@ -206,10 +222,14 @@ kdos/
 │   │                        the SDK image's
 │   ├── lib/ociimage.py      the SDK container image, written byte for byte the same with
 │   │                        no engine by 115_sdk.sh
+│   ├── lib/imagerecord.sh   writes a release's signed slot image manifest into the image
+│   │                        root as its image record; run by 110_iso.sh
 │   ├── chroot/              exec.sh runs a step in the chroot; enter.sh opens a shell there
 │   ├── book/                the renderer of KDOS from Scratch (`make book`); kdos-kfs links it
 │   ├── site/mksite.py       writes README.md and kdos.dev's homepage from site/ (`make site`)
 │   ├── kdosbuild.sh         compiles and runs the orchestrator
+│   ├── kdos-get-full.sh     downloads, checks and joins a release's full offline ISO;
+│   │                        published in the release by `ports/publish --release --full-iso`
 │   ├── release-image.sh     a release's signed whole-slot image and its deltas
 │   ├── release-check.sh     whether the tree and build/ are a release, item by item
 │   ├── migrate-phase-names.sh  renames the snapshots, logs and marks of a build/ tree
@@ -253,7 +273,7 @@ kdos/
 │   ├── plasma-probe.sh, session-cost.sh, aboutcheck.sh
 │   │                         in a booted guest: the Plasma session whole, its cost, the About rows
 │   ├── atspi/                AT-SPI dumps of KDOS's surfaces and their goldens
-│   ├── fixtures/             recorded system state, 33 directories
+│   ├── fixtures/             recorded system state, 34 directories
 │   ├── vnc-shot.py           drive and photograph a real session
 │   ├── siteshots.sh          kdos.dev's screenshot gallery, taken from the release ISO
 │   ├── rig-image.sh          builds kdos-qemu-py, the image vnc-shot.py runs in
@@ -282,7 +302,7 @@ kdos/
 └── build/                 generated — ignored in its entirety
 ```
 
-`fs/etc/` holds, by concern:
+`fs/etc/` is the system configuration. This table groups its files by what they are for:
 
 | Concern | Files under `fs/etc/` |
 |---|---|
@@ -299,15 +319,20 @@ The keys these files hold are listed in [Configuration](configuration.md).
 
 ## The port repositories
 
+This section tells you where the build recipes are and how the package manager finds one by name.
+
 A *port* is one recipe: a `kpkgbuild` metadata file and a `build.sh` beside it (see
 [Writing ports](../05-developer/writing-ports.md)). Five directories hold ports, and all five use
-the same recipe format.
+the same recipe format. Each of the five is called a port repository.
 
 The port repositories, with `src/libs/`, carry the first two of the three *rings* described in
-[Architecture overview](../03-architecture/overview.md#the-three-rings): `ports/core/` is the core
-ring, and the four `src/` areas that hold ports, together with the libraries in `src/libs/` that
-they compile in, are the desktop ring. The outer ring, the applications that run in boxes, is not a
-port repository; it is the catalogue file `src/system/kdos-appbox/catalogue`.
+[Architecture overview](../03-architecture/overview.md#the-three-rings):
+
+- `ports/core/` is the core ring.
+- The four `src/` areas that hold ports, together with the libraries in `src/libs/` that they
+  compile in, are the desktop ring.
+- The outer ring, the applications that run in boxes, is not a port repository. It is the
+  catalogue file `src/system/kdos-appbox/catalogue`.
 
 | Directory | Holds | Recipes | Layout |
 |---|---|---|---|
@@ -317,15 +342,22 @@ port repository; it is the catalogue file `src/system/kdos-appbox/catalogue`.
 | `src/desktop/` | KDOS's parts of the Plasma desktop, in Qt and QML (and two in C): settings pages, widgets, KWin effects and scripts, the Discover backend, the runner, the graphical installer | 21 | `<name>/` |
 | `src/daemons/` | Root daemons whose client is the desktop account, and `kdos-mdnsd`, which answers `.local` names for the system's DNS forwarder | 7 | `<name>/` |
 
-The counts are directories holding a `kpkgbuild`; [The ports catalogue](ports-catalogue.md#ports-per-shelf) has the exact figures, shelf by shelf. A port is its bare name in every one of them:
-one name is one port across all five, and nothing that names a port spells the shelf or the area.
-Because the format is shared, building the desktop is not a special case anywhere in the build
-system. The package manager finds a recipe through `PORT_REPO`, an ordered search path of at most
-eight repositories; it looks for `<repo>/<name>/` and then `<repo>/<shelf>/<name>/`, so shelves
-are never on the path themselves. Its default in `kpkg.conf` names the recipe tree a shipped image
-carries, `/ports/core` and the four port-holding areas under `/ports/src`; inside the build's
-chroot only `/ports/core` of those exists, and the phase environments widen it as the phases need
-more:
+The counts are directories holding a `kpkgbuild`.
+[The ports catalogue](ports-catalogue.md#ports-per-shelf) has the exact figures, shelf by shelf.
+
+In every one of them a port goes by its bare name. One name is one port across all five, and
+nothing that names a port spells the shelf or the area. Because the format is shared, building the
+desktop is not a special case anywhere in the build system.
+
+The package manager finds a recipe through `PORT_REPO`, an ordered search path of at most eight
+repositories. In each repository it looks for `<repo>/<name>/` and then `<repo>/<shelf>/<name>/`,
+so shelves are never on the path themselves.
+
+The default value of `PORT_REPO` in `kpkg.conf` names the recipe tree a shipped image carries:
+`/ports/core` and the four port-holding areas under `/ports/src`. From `20_selfhost` on, the build
+runs in a [chroot](glossary.md#chroot), where a process sees one directory tree as `/`. Inside the
+build's chroot only `/ports/core` of those exists, and the phase environments widen the path as the
+phases need more:
 
 | Phases | `PORT_REPO` |
 |---|---|
@@ -335,11 +367,12 @@ more:
 
 The paths are the chroot's view of the tree, described in
 [How the build sees the tree](#how-the-build-sees-the-tree). A port in `src/desktop/` or
-`src/daemons/` is on the search path of `50_desktop` alone, so only that phase can build one: the
-desktop's components link KWin, libplasma and Discover, which that phase installs.
+`src/daemons/` is on the search path of `50_desktop` alone, so only that phase can build one. The
+reason is that the desktop's components link KWin, libplasma and Discover, which that phase
+installs.
 
-Which port is built in which phase is decided by the lists in the phase directories, not by where
-the recipe lives. Each package phase from `30_foundation` on names every port it installs, and
+Where a recipe lives does not decide which phase builds it. The lists in the phase directories
+decide that. Each package phase from `30_foundation` on names every port it installs, and
 `testing/phaseclosure.py` fails the tree when a dependency pulls in a port its phase does not name.
 [Which phase lists a port](../05-developer/writing-ports.md#which-phase-lists-a-port) gives the
 rules, and [The ports catalogue](ports-catalogue.md) the phase of every port.
@@ -347,31 +380,48 @@ rules, and [The ports catalogue](ports-catalogue.md) the phase of every port.
 ### ports/core and its shelves
 
 Every upstream port sits at exactly `ports/core/<shelf>/<name>/`. A shelf is a subject, such as
-`toolchain`, `audio-codecs` or `games-board`, and it only files the port: moving a port to another
-shelf is one `git mv` and changes no recipe hash, package or index line. The exception is a port
-that `.gitignore` names by path for an odd source suffix (`digikam`, `fluidr3-gm-sf3`,
-`meshtastic-firmware`, `rnode-firmware`): its `.gitignore` line spells the shelf and is edited to
-the new one in the same change, and `testing/preflight.sh` fails until it is. `ports/shelves` is the
-closed list, one line per shelf giving its id and what belongs on it, in the order the package
-lists and the catalogue group by. [Choosing a shelf](../05-developer/writing-ports.md#choosing-a-shelf)
-places a new port.
+`toolchain`, `audio-codecs` or `games-board`. It only files the port: moving a port to another
+shelf is one `git mv` and changes no [recipe hash](glossary.md#recipe-hash) (the fingerprint
+of a port's recipe that decides what the build rebuilds), package or index line.
 
-Five checks hold the layout, in preflight and again in the pre-push hook: every recipe under
-`ports/core` is exactly one shelf down; every shelf is listed in `ports/shelves`; one name is one
-port across `ports/core` and `src/`; no shelf is named `libs`, `core` or after a port; and a
-shelf id is lowercase letters, digits and hyphens.
-Preflight alone also requires every listed shelf to have a volume and a description and to hold a
-port, `name =` to equal the directory's
-name, every `group =` family to sit on one shelf, and each file of a `packages.d/` list to name
-only ports filed on its own shelf or in its own `src/` area.
+The exception is a port that `.gitignore` names by path for an odd source suffix (`digikam`,
+`fluidr3-gm-sf3`, `meshtastic-firmware`, `rnode-firmware`). Its `.gitignore` line spells the shelf,
+so you edit that line to the new shelf in the same change, and `testing/preflight.sh` fails until
+you have.
+
+`ports/shelves` is the closed list of shelves. It has one line per shelf giving its id and what
+belongs on it, in the order the package lists and the catalogue group by.
+[Choosing a shelf](../05-developer/writing-ports.md#choosing-a-shelf) places a new port.
+
+Five checks hold the layout. They run in preflight (`testing/preflight.sh`, which checks the
+tree's wiring without building a port) and again in the pre-push hook, a script git runs before a
+push:
+
+- every recipe under `ports/core` is exactly one shelf down;
+- every shelf is listed in `ports/shelves`;
+- one name is one port across `ports/core` and `src/`;
+- no shelf is named `libs`, `core` or after a port;
+- a shelf id is lowercase letters, digits and hyphens.
+
+Preflight alone also requires:
+
+- every listed shelf to have a volume and a description and to hold a port;
+- `name =` to equal the directory's name;
+- every `group =` family to sit on one shelf;
+- each file of a `packages.d/` list to name only ports filed on its own shelf or in its own `src/`
+  area.
 
 ### The src areas
 
-`src/` holds six areas, and a port in any of them sits at exactly `src/<area>/<name>/`: its
-`build.sh` reaches the libraries as `$PORT_SRC/../../libs`, which resolves at no other depth, and
-`kdos-installer` links `../kinstall-core` and its sibling's `../../kdos-appbox/catalogue.c` into
-its own directory, so that its recipe hash covers them. A new program goes in the
-first area that fits:
+`src/` holds six areas, and a port in any of them sits at exactly `src/<area>/<name>/`. The depth
+is fixed for two reasons:
+
+- A port's `build.sh` reaches the libraries as `$PORT_SRC/../../libs`, which resolves at no other
+  depth.
+- `kdos-installer` links `../kinstall-core` and its sibling's `../../kdos-appbox/catalogue.c` into
+  its own directory, so that its recipe hash covers them.
+
+A new program goes in the first area that fits:
 
 1. A library goes to `src/libs/`.
 2. A program not installed on the target goes to `src/devtools/`.
@@ -382,34 +432,40 @@ first area that fits:
 5. Pictures, themes and their generators go to `src/art/`.
 6. Everything else goes to `src/system/`.
 
-`src/libs/` and `src/devtools/` are not port repositories. The libraries are compiled into each
-program by that program's own recipe. The two tools run only on the build host and are compiled on
-demand: `script/kdosbuild.sh` builds the orchestrator into `build/.kdosbuild`, recording what built
-it in `build/.kdosbuild.sum` so an unchanged one is not recompiled, and `ports/update`
-builds the version checker into `ports/.portup`. Preflight fails any other directory under `src/`
-and any recipe at another depth, and fails the orphan sweep in
-`script/phases/70_image/040_orphans.sh` when its list of repositories leaves out an area that holds
-a recipe, since the sweep deletes from the image every package whose port it cannot find.
+`src/libs/` and `src/devtools/` are not port repositories:
+
+- The libraries are compiled into each program by that program's own recipe.
+- The two tools run only on the build host and are compiled on demand. `script/kdosbuild.sh`
+  builds the orchestrator into `build/.kdosbuild`, and records what built it in
+  `build/.kdosbuild.sum` so an unchanged one is not recompiled. `ports/update` builds the version
+  checker into `ports/.portup`.
+
+Preflight fails any other directory under `src/` and any recipe at another depth. It also fails
+the orphan sweep in `script/phases/70_image/040_orphans.sh` when its list of repositories leaves
+out an area that holds a recipe. That check matters because the sweep deletes from the image every
+package whose port it cannot find.
 
 Two directories under `src/system/` are built by `10_bootstrap` scripts, because that phase runs
 before the package manager exists:
 
 - `src/system/kdos-kpkg/` has no `kpkgbuild`. The package manager cannot be built by the package
-  manager, so `script/phases/10_bootstrap/120_kpkg.sh` compiles it directly and installs it as
-  `/usr/bin/kpkg` with four symlinks beside it: `kpkgadd`, `kpkgbuild`, `kpkgdel` and
+  manager, so `script/phases/10_bootstrap/120_kpkg.sh` compiles it directly. The script installs it
+  as `/usr/bin/kpkg` with four symlinks beside it: `kpkgadd`, `kpkgbuild`, `kpkgdel` and
   `kpkgdepends`.
-- `src/system/kdos-installer/` has a recipe, which `41_system`'s list names, and
-  `script/phases/10_bootstrap/130_kinstall.sh` compiles `kinstall` from the same directory first,
-  taking every `.c` file by glob, for the trees before that phase. The package adopts the file the
-  step installed. Both builds also compile `src/system/kinstall-core`, the backend, which has no
-  recipe of its own, through the port's link `kinstall-core`.
+- `src/system/kdos-installer/` has a recipe, which `41_system`'s list names. For the trees before
+  that phase, `script/phases/10_bootstrap/130_kinstall.sh` compiles `kinstall` from the same
+  directory first, taking every `.c` file by glob. The package adopts the file the step installed.
+  Both builds also compile `src/system/kinstall-core`, the backend, which has no recipe of its own,
+  through the port's link `kinstall-core`.
 
 ## The script directory
 
-The orchestrator runs every directory under `script/phases/` whose name starts with digits and an
-underscore, in sorted order. The numbers come in bands of ten with gaps, so a phase can be added
-between two others without renaming either. A phase is named on the command line by its directory
-name or by the part after the number (`--phases 41_system` or `--phases system`).
+`script/` is the build itself: the phases, the environment they share, and the helpers that run
+them. The orchestrator, the program in `src/devtools/kdosbuild/` that drives the build, runs every
+directory under `script/phases/` whose name starts with digits and an underscore, in sorted order.
+The numbers come in bands of ten with gaps, so a phase can be added between two others without
+renaming either. You name a phase on the command line by its directory name or by the part after
+the number (`--phases 41_system` or `--phases system`).
 
 | Phase | Title | Runs | Holds |
 |---|---|---|---|
@@ -425,16 +481,20 @@ name or by the part after the number (`--phases 41_system` or `--phases system`)
 | `44_apps` | Applications | in the chroot | `packages.d/` |
 | `50_desktop` | Desktop | in the chroot | `packages.txt` |
 | `60_kernel` | Kernel | in the chroot | `packages.txt` |
-| `70_image` | Image | in the chroot; from `017_stage.sh` on, in the image stage over it | step scripts `010_binhost.sh` to `110_iso.sh`, `017_stage.sh` among them, which trims the stage to the base, and `088_ledger.sh`, which writes the image ledger, and `psf2limine.py`, which `110_iso.sh` runs |
+| `70_image` | Image | in the chroot; from `017_stage.sh` on, in the image stage over it | step scripts `010_binhost.sh` to `115_sdk.sh`, `017_stage.sh` among them, which trims the stage to the base, and `088_ledger.sh`, which writes the image ledger, and `psf2limine.py`, which `110_iso.sh` runs |
 
-A package phase keeps its list as one `packages.txt`, or as `packages.d/`, whose `*.txt` files are
-read in byte order as one list: one file per shelf, `src-system.txt` and `src-art.txt` for ports of
-KDOS's own, and `00-order.txt` for the runs a comment pins ahead of the rest. A phase has one or the
-other, never both, and the orchestrator refuses to build when a phase has both, an empty
-`packages.d/`, or neither a list nor a step.
+A package phase keeps its list in one of two forms:
+
+- as one `packages.txt`; or
+- as `packages.d/`, whose `*.txt` files are read in byte order as one list: one file per shelf,
+  `src-system.txt` and `src-art.txt` for ports of KDOS's own, and `00-order.txt` for the runs a
+  comment pins ahead of the rest.
+
+A phase has one or the other, never both. The orchestrator refuses to build when a phase has both,
+an empty `packages.d/`, or neither a list nor a step.
 
 Each phase's environment is the `phase.env` in its directory. The orchestrator reads that file's
-own text for the phase's title, snapshot paths and `CHROOT=1`, and follows no `source` line, so
+own text for the phase's title, snapshot paths and `CHROOT=1`. It follows no `source` line, so
 those keys are written in every `phase.env`. Everything shared is sourced from `script/env/`:
 
 | File | Sourced by | Holds |
@@ -443,36 +503,47 @@ those keys are written in every `phase.env`. Everything shared is sourced from `
 | `host.env` | `00_cross`, `10_bootstrap` | The target triplet, the sysroot and cross-toolchain paths, and the cross `pkg-config` setup |
 | `chroot.env` | `20_selfhost` onwards | `PKG_CONFIG_PATH`, `CC` and `CXX`, the release flags, `CMAKE_BUILD_TYPE`, `CARGO_PROFILE_RELEASE_DEBUG`, `GOFLAGS` and the `CGO_*FLAGS`, the compiler cache, `script/bin/` first on `PATH` once ninja is installed, `CONFIG_SITE` naming `config.site`, `KPKG_SKIP_INDEX=man`; it removes nothing, since `kpkg` empties each port's own work directory |
 
-`script/lib/port.sh` is sourced by the step scripts of `00_cross` and `10_bootstrap`, which run
-before `kpkg` exists; it reads a recipe and unpacks its source, and finds a port by name one shelf
-down, at `ports/core/<shelf>/<name>/`, failing when the name is on two shelves.
-`script/lib/imageset.py` computes the [base image](../03-architecture/packaging.md#the-base-image)
-from `ports/base` and `ports/buildonly` and checks those files and `ports/groups` against the tree;
-`--why <port>` prints the dependency path from a seed to a port, and `--ledger` every installed
-package of a root with its bytes and that path, which `70_image/088_ledger.sh` writes to
-`build/image-ledger`; `--verify` fails a kept package whose recorded
-[run-time needs](../03-architecture/packaging.md#run-time-needs) only a package outside the base
-provides, which `70_image/087_gates.sh` runs on the stage. `--seeds FILE` reads another seed file
-in place of `ports/base`; `70_image/115_sdk.sh` takes the closure of `ports/sdk` that way and
-hands its files to `script/lib/ociimage.py`, which writes them as the
-[SDK image](../05-developer/build-system.md#the-sdk-image), a docker archive that is also an OCI
-layout, the same bytes from the same tree.
-`script/lib/engine.sh` names the container engine every container of the tree is started with,
-and `script/lib/sdk.sh` reads `ports/sdk.idx`, pulls and loads the KDOS SDK image and names the
-builder image; see
-[Container engines and the builder image](../05-developer/developing.md#container-engines-and-the-builder-image).
-`script/chroot/exec.sh` enters the chroot for a step or a package phase, roots the `70_image`
-steps from `017_stage.sh` on in the image stage under `KDOS_IMAGE=base`, and
-`script/chroot/enter.sh` opens an interactive shell in it. How a phase runs is in
-[The build system](../05-developer/build-system.md).
+These are the helpers under `script/lib/` and `script/chroot/`:
+
+- `script/lib/port.sh` is sourced by the step scripts of `00_cross` and `10_bootstrap`, which run
+  before `kpkg` exists. It reads a recipe and unpacks its source. It finds a port by name one shelf
+  down, at `ports/core/<shelf>/<name>/`, and fails when the name is on two shelves.
+- `script/lib/imageset.py` computes the
+  [base image](../03-architecture/packaging.md#the-base-image) from `ports/base` and
+  `ports/buildonly` and checks those files and `ports/groups` against the tree. Its options
+  do more:
+    - `--why <port>` prints the dependency path from a seed to a port.
+    - `--ledger` prints every installed package of a root with its bytes and that path, which
+      `70_image/088_ledger.sh` writes to `build/image-ledger`.
+    - `--verify` fails a kept package whose recorded
+      [run-time needs](../03-architecture/packaging.md#run-time-needs) only a package outside the
+      base provides. `70_image/087_gates.sh` runs it on the stage.
+    - `--seeds FILE` reads another seed file in place of `ports/base`. `70_image/115_sdk.sh` takes
+      the closure of `ports/sdk` that way and hands its files to `script/lib/ociimage.py`.
+- `script/lib/ociimage.py` writes the files `115_sdk.sh` hands it as the
+  [SDK image](../05-developer/build-system.md#the-sdk-image), a docker archive that is also an OCI
+  layout, the same bytes from the same tree.
+- `script/lib/imagerecord.sh` writes a release's signed slot image manifest into the image root as
+  its image record. `70_image/110_iso.sh` runs it.
+- `script/lib/engine.sh` names the container engine every container of the tree is started with.
+- `script/lib/sdk.sh` reads `ports/sdk.idx`, pulls and loads the KDOS SDK image and names the
+  builder image. See
+  [Container engines and the builder image](../05-developer/developing.md#container-engines-and-the-builder-image).
+- `script/chroot/exec.sh` enters the chroot for a step or a package phase, and roots the `70_image`
+  steps from `017_stage.sh` on in the image stage under `KDOS_IMAGE=base`.
+- `script/chroot/enter.sh` opens an interactive shell in the chroot.
+
+How a phase runs is in [The build system](../05-developer/build-system.md).
 
 ## The library rule
 
+This rule says how the nine `libk*` libraries under `src/libs/` reach the programs that use them.
 No library is built as an archive of its own. Each program's recipe compiles the library sources it
 needs straight into its binary.
 
-The libraries a `10_bootstrap` program needs link nothing but the C library. That phase runs before
-any other library exists on the target, and two programs are built in it:
+The libraries a `10_bootstrap` program needs link nothing but the C library, the basic library
+every C program links. That phase runs before any other library exists on the target, and two
+programs are built in it:
 
 | Program | Compiles in | Links |
 |---|---|---|
@@ -480,20 +551,27 @@ any other library exists on the target, and two programs are built in it:
 | `kpkg`, the package manager | `libkbase`, `libkpkg`, `libksig` (with Monocypher) | the C library only |
 
 If any of those five libraries gained a real link dependency, the program that compiles it in would
-have to move to a later phase with it — and the package manager is what every later phase uses.
+have to move to a later phase with it, and the package manager is what every later phase uses.
 
 None of the nine libraries links anything beyond the C library. What a program links beyond them is
-its own choice in its own `build.sh`: basu for the daemons on the system bus, libpng for
-`kdos-theme`, Qt and KDE Frameworks for the components under `src/desktop/`, which compile in no
-`libk*` library except `libkbase`, `libkxdg` and `libkcolor` where a part of them is C. The per-library
-detail is in [The C libraries](../05-developer/c-libraries.md#the-set).
+its own choice in its own `build.sh`:
+
+- basu for the daemons on the system bus;
+- libpng for `kdos-theme`;
+- Qt and KDE Frameworks for the components under `src/desktop/`, which compile in no `libk*`
+  library except `libkbase`, `libkxdg` and `libkcolor` where a part of them is C.
+
+The per-library detail is in [The C libraries](../05-developer/c-libraries.md#the-set).
 
 ## How the build sees the tree
 
-`make build` does not run the build in the checkout directly. It runs the builder image, the KDOS
-SDK that `ports/sdk.idx` pins or, with `KDOS_BUILDER=alpine` or no pin, `os-dev` built from the
-`Dockerfile` (Alpine, with a host compiler and the usual build tools), with no network,
-mounting only the directories the build reads:
+The build does not see the checkout under the paths you see. This section gives the paths it does
+see, which are the ones the phase environments name.
+
+`make build` does not run the build in the checkout directly. It runs the builder image as a
+container with no network, and mounts into it only the directories the build reads. The builder
+image is the KDOS SDK that `ports/sdk.idx` pins. With `KDOS_BUILDER=alpine` or no pin, it is
+`os-dev` built from the `Dockerfile` (Alpine, with a host compiler and the usual build tools).
 
 | Checkout path | In the build container | Mode |
 |---|---|---|
@@ -519,39 +597,54 @@ The other read-only directories:
   `sudo kdos update install kdos-kfs`. An edit to `docs/kdos` rebuilds the first and no other port,
   and an edit to `docs/kfs` the second.
 
-The build writes only under `build/`; `build/fs/` is the target root filesystem it grows phase by
+The build writes only under `build/`. `build/fs/` is the target root filesystem it grows phase by
 phase.
 
 From `20_selfhost` on, each port is built inside a chroot of `build/fs/`. `script/chroot/exec.sh`
-bind-mounts the container's `/workspace` at `/kdos` inside it, with `build/`, `script/`, `src/` and
-`fs/` mounted again beneath it, `docs/`, `testing/`, the `Makefile` and the `Dockerfile` beneath it
-read-only, and `ports/` at
-`/ports` and again at `/kdos/ports`, where `kdos-kfs` and the image gates read the recipes. That is why the phase environments name
-`/ports/core` and `/kdos/src/system`: they are the same directories as the checkout's
-`ports/core/` and `src/system/`, seen from inside the chroot. The mechanism is in
-[The build system](../05-developer/build-system.md).
+bind-mounts the container's `/workspace` at `/kdos` inside it. A bind mount makes a directory
+appear at a second path. The rest of the tree is mounted like this:
+
+- `build/`, `script/`, `src/` and `fs/` are mounted again beneath `/kdos`;
+- `docs/`, `testing/`, the `Makefile` and the `Dockerfile` are beneath it read-only;
+- `ports/` is at `/ports` and again at `/kdos/ports`, where `kdos-kfs` and the image gates read the
+  recipes.
+
+That is why the phase environments name `/ports/core` and `/kdos/src/system`: they are the same
+directories as the checkout's `ports/core/` and `src/system/`, seen from inside the chroot. The
+mechanism is in [The build system](../05-developer/build-system.md).
 
 A build run with `KDOS_ISO_SOURCES=1` has `script/phases/70_image/110_iso.sh` copy the tree onto the
-ISO under `sources/`, beside the compressed system image rather than inside it: `src/`, `script/`,
-`fs/`, the `Makefile` and the `Dockerfile` from `/kdos`, and every entry of `/ports` whose name does
-not start with a dot, so each fetched source travels beside its recipe while the source cache and
-the compiled host helpers stay behind. The step also names `CLAUDE.md`, which is not mounted into
-the build and is skipped. When the same run sets `KDOS_MAKE_BINHOST=1`, the binary host it wrote
-goes beside the tree as `sources/binhost`; a binary host left in `build/binhost` by an earlier run
-does not. `sources/SOURCES` records the number of recipes under `ports/core`, the size and the
-build time.
+ISO under `sources/`, beside the compressed system image rather than inside it. The step copies:
+
+- `src/`, `script/`, `fs/`, the `Makefile` and the `Dockerfile` from `/kdos`;
+- every entry of `/ports` whose name does not start with a dot, so each fetched source travels
+  beside its recipe while the source cache and the compiled host helpers stay behind.
+
+The step also names `CLAUDE.md`, which is not mounted into the build and is skipped. When the same
+run sets `KDOS_MAKE_BINHOST=1`, the binary host it wrote (a directory of prebuilt packages with a
+signed index) goes beside the tree as `sources/binhost`. A binary host left in `build/binhost` by
+an earlier run does not. `sources/SOURCES` records the number of recipes under `ports/core`, the
+size and the build time.
 
 ## Where the upstream sources are
 
-Upstream source archives are not stored in git. A recipe names each of its files by its SHA-256
-hash, and each archived file is a release asset of the `kunaldawn/kdos` repository, named
-`<shelf>--<file>` (with the port's name, then a short hash, added when that name is taken), in the
-numbered pre-release `sources-<N>` that `ports/shelves` gives the shelf whose port first names it;
-a file over GitHub's 2 GiB asset limit is stored in parts. `make fetch`
-puts every file in its port directory, and a hash `ports/sources.idx` does not name comes from
-upstream. `make build` runs its container with no network; only building that container's image
-reaches out, for Alpine's packages. The lookup order, the cache, the vendor bundles and the
-environment variables are described in [Developing](../05-developer/developing.md#where-sources-come-from).
+Upstream source archives are not stored in git, so a fresh clone holds recipes without the source
+code they build. This section says where that code is kept and which files fetch it.
+
+A recipe names each of its files by its SHA-256 hash, a checksum that identifies the file's exact
+contents. Each archived file is a release asset of the `kunaldawn/kdos` repository:
+
+- It is named `<shelf>--<file>` (with the port's name, then a short hash, added when that name is
+  taken).
+- It is in the numbered pre-release `sources-<N>` that `ports/shelves` gives the shelf whose port
+  first names it.
+- A file over GitHub's 2 GiB asset limit is stored in parts.
+
+`make fetch` puts every file in its port directory, and a hash `ports/sources.idx` does not name
+comes from upstream. `make build` runs its container with no network; only building that
+container's image reaches out, for Alpine's packages. The lookup order, the cache, the vendor
+bundles and the environment variables are described in
+[Developing](../05-developer/developing.md#where-sources-come-from).
 
 Six files in the tree make this work:
 
@@ -562,27 +655,37 @@ Six files in the tree make this work:
 | `ports/fetch` | Resolves every recipe hash from the port directory, `ports/.srccache/`, the archive, or the recipe's `source =` URL, in that order, and generates a port's own vendor bundle when none of those holds it. `make fetch` runs it; `make fetch-check` runs `ports/fetch --check`, which is offline |
 | `ports/publish` | Uploads sources the archive does not hold into their shelf's volume (needs a token) and writes their index lines; `--check` and `--dry-run` report without uploading; `--history` adds the files older commits' recipes name; `--plan` gives a new shelf its volume in `ports/shelves`; `--describe` rewrites each release's title and notes from the index; `--rehome` moves files whose port changed shelf, `--retire` deletes the emptied releases of the older one-per-shelf layout, `--orphans` lists files no recipe names; `--freeze <tag>` attaches a release's frozen `sources.sha256` list; `--release <tag>` puts up a KDOS release: the ISO, the recipe tree, checksums and their signatures, and its updates, the binhost in releases of at most 1,000 assets and the slot image, with the signed release index that finds them. See [Writing ports](../05-developer/writing-ports.md#publishing-sources) and [Publishing a release](../03-architecture/packaging.md#publishing-a-release) |
 | `ports/releaselib.sh` | Writes the release index `kdos-update.idx`, makes a path's flat asset name and cuts a lane into releases of at most `$KDOS_RELEASE_CAP` assets; sourced by `ports/publish`, `70_image/010_binhost.sh` and `testing/selftest.sh` |
-| `script/hooks/pre-push` | Refuses a `git push` that breaks the ports layout, adds or changes a patch with no `Subject:` line, fails the book checks or the README check, or whose recipes name a hash the archive does not hold, every part of a split file included |
+| `script/hooks/pre-push` | Refuses a `git push` that breaks the ports layout, adds or changes a patch with no `Subject:` line, fails the book checks or the README check, whose recipes name a hash the archive does not hold, every part of a split file included, or that pins in `ports/sdk.idx` an SDK its release does not hold |
 
-The hook runs only in a clone that has opted in:
+The hook runs only in a clone that has opted in. This command, run once in the clone, tells git to
+use the hooks in `script/hooks`:
 
 ```sh
 git config core.hooksPath script/hooks
 ```
 
-With the hook on, a push passes four checks in order, and the first that fails stops it. The ports
-layout and the patch headers are read from git's own tree, at the tip of each pushed ref the
-remotes do not already hold, since only the tip is built; an intermediate commit that a later one
-repairs passes. The layout check holds the five rules in
-[ports/core and its shelves](#portscore-and-its-shelves); the patch check asks every new or changed
-`.patch` or `.diff` under `ports/` or `src/` for a `Subject:` line. The book checks,
-`testing/docscheck.sh`, `testing/kfscheck.py` and `script/site/mksite.py --check` (that
-`README.md` is what `site/` makes), read the working copy rather than the pushed commit, so push
-from a checkout of what is being pushed. The SDK pin and archive checks come last: a new
-`ports/sdk.idx` line must name an asset its release holds, and the archive check refuses the push when
-the archive cannot be reached, when it answers anything but 200 or 404, or when
-`KDOS_SOURCES_BASE` is empty or a local directory, because the hook cannot then rule out that a
-source is missing. Each refusal names the variable that skips its check: `KDOS_SKIP_LAYOUT_CHECK=1`,
+With the hook on, a push passes four checks in order, and the first that fails stops it:
+
+1. **The ports layout.** This check holds the five rules in
+   [ports/core and its shelves](#portscore-and-its-shelves).
+2. **The patch headers.** This check asks every new or changed `.patch` or `.diff` under `ports/`
+   or `src/` for a `Subject:` line.
+3. **The book checks.** These are `testing/docscheck.sh`, `testing/kfscheck.py` and
+   `script/site/mksite.py --check` (that `README.md` is what `site/` makes).
+4. **The SDK pin and archive checks**, which come last. A new `ports/sdk.idx` line must name an
+   asset its release holds. The archive check refuses the push when the archive cannot be reached,
+   when it answers anything but 200 or 404, or when `KDOS_SOURCES_BASE` is empty or a local
+   directory, because the hook cannot then rule out that a source is missing.
+
+The checks do not all read the same copy of the tree:
+
+- The ports layout and the patch headers are read from git's own tree, at the tip of each pushed
+  ref the remotes do not already hold, since only the tip is built. An intermediate commit that a
+  later one repairs passes.
+- The book checks read the working copy rather than the pushed commit, so push from a checkout of
+  what is being pushed.
+
+Each refusal names the variable that skips its check: `KDOS_SKIP_LAYOUT_CHECK=1`,
 `KDOS_SKIP_PATCH_CHECK=1`, `KDOS_SKIP_BOOK_CHECK=1` or `KDOS_SKIP_PUBLISH_CHECK=1`. Working offline
 therefore means skipping the archive check for that push, which leaves the other three in force:
 
@@ -595,6 +698,8 @@ included, stops running in that clone. Each check's exact rules are in
 [The pre-push check](../05-developer/developing.md#the-pre-push-check).
 
 ## Generated and ignored
+
+This table lists the paths git ignores and what each one holds. A fresh clone has none of them.
 
 | Path | Ignored by git | Notes |
 |---|---|---|
@@ -610,10 +715,10 @@ included, stops running in that clone. Each check's exact rules are in
 | `build-mobile/` | entirely | Reserved for a mobile build root; nothing in the tree writes it |
 
 The compiled helpers `ports/.kpkgbin/`, `ports/.portup` and `ports/.portup-tools/` are specific to
-the C library they were built against: musl in the builder image, usually glibc on a developer's
-machine. A helper built against one cannot run under the other, and the error does not say why, so
-they are deleted when switching between the two. A container run as root leaves them owned by root;
-delete them from inside a container rather than with `sudo`.
+the C library they were built against: [musl](glossary.md#musl) in the builder image, usually glibc
+on a developer's machine. A helper built against one cannot run under the other, and the error does
+not say why. Delete them when you switch between the two. A container run as root leaves them owned
+by root, so delete them from inside a container rather than with `sudo`.
 
 ## Files at the root
 
@@ -623,7 +728,7 @@ delete them from inside a container rather than with `sudo`.
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
 | `CONTRIBUTING.md` | The contributor's front door, which GitHub links from every new issue and pull request: where to read first, the hard rules every change keeps, `core.hooksPath`, the checks, and that the maintainer commits what lands |
 | `SECURITY.md` | The security policy GitHub shows on the repository's Security tab: which releases get fixes, private vulnerability reporting, what is in scope, and fixes shipped as point releases |
-| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
+| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`, `sfmirror`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
 | `Dockerfile` | The Alpine builder image, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need, which `make build` runs in with `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins no KDOS SDK |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |
@@ -635,8 +740,8 @@ delete them from inside a container rather than with `sudo`.
 | `LICENSE` | The licence |
 | `kdos.png`, `kdos.xcf` | The mascot; `fs/usr/share/kdos/kdos.png` is a byte-identical copy shipped on the target |
 
-Several pieces of artwork derive from the mascot. None of them is regenerated by the build, which
-reads only committed files; each generator is a host-only Python script whose output is committed.
+Several pieces of artwork derive from the mascot. The build regenerates none of them, because it
+reads only committed files. Each generator is a host-only Python script whose output is committed.
 A generator whose output ships in the image lives in a port directory rather than beside its
 output, because `fs/` is copied verbatim into the target, which carries no Python:
 
@@ -648,21 +753,24 @@ output, because `fs/` is copied verbatim into the target, which carries no Pytho
 | The mascot in `kdos-bb` | `src/art/kdos-bb/src/kdostux.c` | `src/art/kdos-bb/genimg.py` (needs Pillow and a C compiler) |
 | The homepage's artwork | `site/assets/art/` | `site/art/genart.py` (needs Pillow), from `kdos.png`, `penguin.h`, `logo.txt` and the marks; see [Developing](../05-developer/developing.md#rebuilding-one-thing) |
 
-Two more boot pictures contain the mascot without being generated from `kdos.png`.
-`fs/usr/share/kdos/boot/kdos-banner.png` is committed as a picture; `genbanner.py` in
-`src/art/kdos-splash/` only repaints its two caption lines. `kdos-backdrop.png` beside it, the
-boot menu's backdrop, is drawn from the banner by `genbackdrop.py` in the same directory.
+Two more boot pictures contain the mascot without being generated from `kdos.png`:
 
-After changing `kdos.png`, regenerate every row of the table on the host, in its order, since the
-homepage's artwork reads the files the rows above it write (and copy the mascot to
-`fs/usr/share/kdos/kdos.png`), and commit the results, or the artwork and the mascot drift apart.
+- `fs/usr/share/kdos/boot/kdos-banner.png` is committed as a picture. `genbanner.py` in
+  `src/art/kdos-splash/` only repaints its two caption lines.
+- `kdos-backdrop.png` beside it, the boot menu's backdrop, is drawn from the banner by
+  `genbackdrop.py` in the same directory.
+
+After you change `kdos.png`, regenerate every row of the table on the host, in its order, since the
+homepage's artwork reads the files the rows above it write. Copy the mascot to
+`fs/usr/share/kdos/kdos.png` as well. Then commit the results, or the artwork and the mascot drift
+apart.
 
 ## What must never exist
 
-`fs/etc/X11/`. There is no Xorg server on this system and nothing X on the login path: SDDM's
-greeter runs on Wayland. The one X server is Xwayland, a rootless X server KWin starts for X11
-clients: boxed applications, and host applications that have no Wayland path. It needs nothing in
-that directory. See
+The path is `fs/etc/X11/`. There is no Xorg server on this system and nothing X on the login path:
+SDDM's greeter runs on Wayland. The one X server is Xwayland, a rootless X server KWin starts for
+X11 clients: boxed applications, and host applications that have no Wayland path. Xwayland needs
+nothing in that directory. See
 [Principles](../01-philosophy/principles.md#no-xorg-server-and-one-carve-out).
 
 ## See also

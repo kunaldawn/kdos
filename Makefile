@@ -113,7 +113,7 @@ publish-orphans: ## list index entries no recipe names any more
 	bash ports/publish --orphans $(PUBLISH_ARGS)
 
 need-tag:
-	@test -n "$(TAG)" || { echo "ERROR: name the system tag, e.g. TAG=v0.2"; exit 1; }
+	@test -n "$(TAG)" || { echo "ERROR: name the system tag, e.g. TAG=v0.3"; exit 1; }
 
 freeze: need-tag ## attach sources.sha256 for TAG to its release
 	bash ports/publish --freeze $(TAG) $(PUBLISH_ARGS)
@@ -233,10 +233,10 @@ KDOS_IMAGE ?= base
 # larger than KDOS_ISO_MAX bytes (2,040 MiB, one GitHub release asset with
 # 8 MiB to spare under GitHub's 2 GiB) and prints the image ledger's top
 # twenty. KDOS_ISO_GATE=0 is a developer image that may pass it; a
-# KDOS_IMAGE=full image is never gated. A KDOS_ISO_SOURCES=1 image, the full
-# offline ISO, is written as build/iso-build/kdos-full.iso and published in
-# parts, so KDOS_ISO_MAX does not apply to it: KDOS_ISO_SOURCES_MAX is its
-# own limit in bytes, 0 (the default) for none.
+# KDOS_IMAGE=full image is never held to it. A KDOS_ISO_SOURCES=1 image, the
+# full offline ISO, is written as build/iso-build/kdos-full.iso and published
+# in parts, so KDOS_ISO_MAX does not apply to it: KDOS_ISO_SOURCES_MAX is its
+# own limit in bytes for a base and a full image alike, 0 (the default) for none.
 KDOS_ISO_MAX ?= 2139095040
 KDOS_ISO_GATE ?= 1
 KDOS_ISO_SOURCES_MAX ?= 0

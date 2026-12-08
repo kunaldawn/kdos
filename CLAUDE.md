@@ -273,8 +273,9 @@ the flags are in
   chroot one.
 - **A Plasma, KDE Frameworks or Gear port at a version other than its release
   set's fails preflight.** Bump the whole family in one change; Plasma's
-  modules require each other at one version, and Gear's PIM modules pin each
-  other exactly.
+  modules require each other at one version, and Gear's PIM modules each
+  require the others at their own release's version or newer, so a module
+  bumped alone does not configure against the rest.
 
 **Before believing a change:**
 

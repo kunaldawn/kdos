@@ -1,79 +1,111 @@
 # Configuring the kernel
 
-KDOS configures its kernel from one file, [`kdos.config`]{.idx}, beside the recipe in
-`ports/core/boot/linux/`. This chapter shows how the [linux](#port-linux) port's [`build.sh`]{.idx} turns
-that file into a complete configuration, and the three checks that stop the build when the result
-is not the kernel the file describes. It then lists the options the rest of KDOS relies on, where
-each one is in `make menuconfig`, the value `kdos.config` gives it, and what stops working without
-it.
+The kernel is the core program of an operating system: it drives the hardware and runs every
+other program. Before a kernel is compiled, a long list of options decides which drivers and
+features go into it. KDOS keeps its choices in one file, [`kdos.config`]{.idx}, beside the
+[recipe](../17-appendices/glossary.md#recipe) in `ports/core/boot/linux/`.
+
+Read this chapter when you want to know why the KDOS kernel has a feature, or when you plan to
+change one. It covers two things:
+
+- How the [linux](#port-linux) port's [`build.sh`]{.idx} turns that file into a complete
+  configuration, and the three checks that stop the build when the result is not the kernel the
+  file describes.
+- The options the rest of KDOS relies on. For each one you get where it is in `make menuconfig`
+  (the kernel's menu-driven configuration editor), the value `kdos.config` gives it, and what
+  stops working without it.
 
 ## The file
 
-`kdos.config` is a [kernel configuration]{.idx} in the minimal form `make savedefconfig` writes:
-only the symbols whose value differs from the kernel's own default, each as a `CONFIG_FOO=value`
-line or, for one that is off, a `# CONFIG_FOO is not set` line. Every other symbol takes its
-default. A few lines are written out although they equal the default, so that a later kernel that
-changes the default cannot change KDOS's kernel with them; some of the [hardening]{.idx term="hardening flags"} options at the
-end of the tables below are such lines. The file starts with the KDOS banner, which Kconfig reads as comments.
+`kdos.config` is a [kernel configuration]{.idx}: a text file with one line for each option it
+sets. The kernel's configuration system is called Kconfig, and it calls each option a symbol.
 
-The way to change the file, and why it must be regenerated inside the chroot, is in
+The file is in the minimal form that `make savedefconfig` writes. It holds only the symbols whose
+value differs from the kernel's own default. Each one is a `CONFIG_FOO=value` line or, for a
+symbol that is off, a `# CONFIG_FOO is not set` line. Every other symbol takes its default.
+
+A few lines are written out although they equal the default. This way a later kernel that changes
+the default cannot change KDOS's kernel with them. Some of the
+[hardening]{.idx term="hardening flags"} options at the end of the tables below are such lines.
+
+The file starts with the KDOS banner, which Kconfig reads as comments.
+
+To change the file, follow
 [The kernel configuration](../../kdos/05-developer/how-kdos-is-built.md#the-kernel-configuration).
+That section also explains why the file must be regenerated inside the
+[chroot](../17-appendices/glossary.md#chroot), the system under construction that the build
+enters as its root directory.
 
 ## How the build applies it
 
-These are the lines of `build.sh` that make the configuration, before anything is compiled:
+`kdos.config` names only some options, and the kernel's build needs a value for every one. These
+are the lines of `build.sh` that make the full configuration and check it, before anything is
+compiled:
 
 <!-- kfs:include ports/core/boot/linux/build.sh lines=17-31 pin=9ae90b985e29 -->
+
+Each step does the following.
 
 `make mrproper`
 : Removes every generated file and any `.config` from the source tree, so the configuration
   starts from `kdos.config` alone.
 
 `cp $PORT_SRC/kdos-logo-mono.pbm drivers/video/logo/kdos-logo-mono.pbm`
-: Puts the panic-screen logo where `CONFIG_LOGO_LINUX_MONO_FILE` points, ready for the compile;
+: Puts the panic-screen logo where `CONFIG_LOGO_LINUX_MONO_FILE` points, ready for the compile.
   [Building the kernel](building.md#the-logo) explains the file.
 
 `cp $PORT_SRC/kdos.config .config` and `make olddefconfig`
-: `olddefconfig` reads `.config`, gives every symbol the file does not mention its default, and
-  writes the full configuration back to `.config`, the complete set kbuild needs.
+: The copy puts the file where the kernel's build looks for its configuration. `olddefconfig`
+  then reads `.config`, gives every symbol the file does not mention its default, and writes the
+  full configuration back to `.config`. That is the complete set kbuild, the kernel's build
+  system, needs.
 
 `KCONFIG_WERROR=1`
-: Kconfig's warnings become errors, so `olddefconfig` stops instead of going on with a value it
-  had to correct: `=m` given to an option that can only be `y` or `n`, or an option selected by
-  another whose own dependencies are not met.
+: Turns Kconfig's warnings into errors. `olddefconfig` then stops instead of going on with a
+  value it had to correct. Two examples are `=m` given to an option that can only be `y` or `n`,
+  and an option selected by another whose own dependencies are not met.
 
 `KCONFIG_WARN_UNKNOWN_SYMBOLS=1`
-: Kconfig warns about every symbol in the file that this kernel does not define. Together with
-  `KCONFIG_WERROR`, a symbol renamed or removed by a new kernel release stops the build, instead
-  of vanishing from the configuration without a word.
+: Makes Kconfig warn about every symbol in the file that this kernel does not define. Together
+  with `KCONFIG_WERROR`, a symbol renamed or removed by a new kernel release stops the build,
+  instead of vanishing from the configuration without a word.
 
 The kept-line check
-: The `grep` pair takes every `CONFIG_…=` and `# CONFIG_… is not set` line of `kdos.config` and
+: This check is the script's own. It exists because `olddefconfig` raises no warning when it
+  changes a value whose dependencies are not met. An option set to `y` that depends on a module
+  comes out as `m`, and an option whose dependency is off disappears.
+
+  The `grep` pair takes every `CONFIG_…=` and `# CONFIG_… is not set` line of `kdos.config` and
   prints those that do not appear, character for character, in the resolved `.config`. Any output
-  stops the build. `olddefconfig` raises no warning when it changes a value whose dependencies
-  are not met: an option set to `y` that depends on a module comes out as `m`, and an option whose
-  dependency is off disappears. A tree with no `pahole`, for example, loses
+  stops the build.
+
+  BTF is the kernel's own description of its types, which tracing tools read, and `pahole` is
+  the tool that generates it. A tree with no `pahole`, for example, loses
   `CONFIG_DEBUG_INFO_BTF=y` and every line that depends on it, `CONFIG_SCHED_CLASS_EXT=y` among
   them, and this check prints each one.
 
 The hard-asserted options
 : The `for` loop requires six options to be `=y` in the resolved configuration:
   `CONFIG_RUST`, `CONFIG_DRM_PANIC_SCREEN_QR_CODE`, `CONFIG_DEBUG_INFO_BTF`,
-  `CONFIG_DEBUG_INFO_BTF_MODULES`, `CONFIG_SQUASHFS_ZSTD` and `CONFIG_SQUASHFS_XZ`. Most are in
-  `kdos.config` and covered by the check before, but not all: `CONFIG_DEBUG_INFO_BTF_MODULES`
-  defaults to `y` once [BTF]{.idx} is on, so `savedefconfig` leaves it out of the file and only this loop
-  sees it go. The first four are the options a missing tool takes away: Rust needs [`rustc`]{.idx},
-  `bindgen` and libclang, and BTF needs `pahole` (see
+  `CONFIG_DEBUG_INFO_BTF_MODULES`, `CONFIG_SQUASHFS_ZSTD` and `CONFIG_SQUASHFS_XZ`.
+
+  Most are in `kdos.config` and covered by the check before, but not all.
+  `CONFIG_DEBUG_INFO_BTF_MODULES` defaults to `y` once [BTF]{.idx} is on, so `savedefconfig`
+  leaves it out of the file and only this loop sees it go.
+
+  The first four are the options a missing tool takes away. Rust needs [`rustc`]{.idx}, `bindgen`
+  and libclang, and BTF needs `pahole` (see
   [Building the kernel](building.md#what-rust-and-btf-need)).
 
-The last setting is made after these checks: inside the KDOS build, `scripts/config` points
-`CONFIG_MODULE_SIG_KEY` at the persistent [signing key]{.idx}. That is in
-[Building the kernel](building.md#the-module-signing-key).
+One more setting is made after these checks. Inside the KDOS build, `scripts/config` points
+`CONFIG_MODULE_SIG_KEY` at the persistent [signing key]{.idx}.
+[Building the kernel](building.md#the-module-signing-key) describes it.
 
 ### Checking a configuration yourself
 
-The checks can be run by hand in an unpacked kernel tree inside the chroot, which has the same
-`rustc`, `clang` and `pahole` the build uses:
+You can run the same checks by hand. Work in an unpacked kernel tree inside the chroot, which has
+the same `rustc`, `clang` and `pahole` the build uses. The commands below copy the file into
+place, resolve it with both strictness settings on, and then run the kept-line check:
 
 ```bash
 cp /ports/core/boot/linux/kdos.config .config
@@ -85,8 +117,9 @@ grep -E '^(CONFIG_[A-Za-z0-9_]+=|# CONFIG_[A-Za-z0-9_]+ is not set$)' \
 No output from the last command means every line of the file survived. `make rustavailable` says
 whether the kernel's build finds a Rust toolchain it accepts, and why not when it does not.
 
-On a running KDOS system, [`/proc/config.gz`]{.idx} holds the configuration of the kernel that is running,
-so a single option is one command away:
+On a running KDOS system, [`/proc/config.gz`]{.idx} holds the configuration of the kernel that
+is running, so one command looks up an option. This one decompresses the file and shows the
+lines for two options:
 
 ```bash
 zcat /proc/config.gz | grep -E 'CONFIG_DEBUG_INFO_BTF\b|CONFIG_RUST='
@@ -95,20 +128,26 @@ zcat /proc/config.gz | grep -E 'CONFIG_DEBUG_INFO_BTF\b|CONFIG_RUST='
 ## The options KDOS depends on
 
 The tables below are a selection, not the whole configuration. Each row names an option that some
-part of KDOS needs, with:
+part of KDOS needs. Use them to find out what an option is there for before you change it. The
+columns are:
 
 - **Location**: the menus `make menuconfig` opens to reach it, ending with the option's own prompt
-  in italics. The paths are those of this kernel's Kconfig files; some menus, such as the
+  in italics. The paths are those of this kernel's Kconfig files. Some menus, such as the
   *Direct Rendering Manager* entry, hold options inside an option rather than a submenu, and
   menuconfig shows those indented under it.
-- **Value**: what `kdos.config` sets: `y` for built in, `m` for a module, `n` for a
-  `# … is not set` line, or the string the option is given.
+- **Value**: what `kdos.config` sets. `y` means built into the kernel image. `m` means a module,
+  a separate file the kernel loads when it is needed. `n` stands for a `# … is not set` line.
+  Any other value is the string the option is given.
 - **Used for**: the part of KDOS that needs it, and what goes wrong without it.
 
-`testing/kfscheck.py` compares every row here with `kdos.config` and fails when a value differs or
-a row names an option the file does not set.
+`testing/kfscheck.py` compares every row here with `kdos.config`. It fails when a value differs
+or a row names an option the file does not set.
 
 ### Booting, modules and firmware
+
+Several rows in these tables mention the
+[initramfs](../../kdos/06-reference/glossary.md#initramfs), the small archive the kernel unpacks
+into memory and runs first.
 
 | Option | Location | Value | Used for |
 |:-----------------|:-------------|:---|:-----------------|
@@ -298,28 +337,34 @@ equal the kernel's default.
 
 ## Options the file does not set
 
-Some settings KDOS relies on are not lines of `kdos.config` at all: they are the kernel's
-defaults, or follow from an option that is. The kept-line check compares only the lines the file
-writes, so a new kernel release that changes one of these defaults changes the kernel with no
-error, and `kfscheck.py` keeps them out of the tables for the same reason. These are the values
-`olddefconfig` gives them from `kdos.config`:
+Some settings KDOS relies on are not lines of `kdos.config` at all. They are the kernel's
+defaults, or they follow from an option that is in the file. This matters when you move to a new
+kernel release. The kept-line check compares only the lines the file writes, so a release that
+changes one of these defaults changes the kernel with no error. `kfscheck.py` keeps them out of
+the tables for the same reason.
 
-- `CONFIG_MODULE_SIG=y`, selected by `CONFIG_SECURITY_LOCKDOWN_LSM`; `CONFIG_MODULE_SIG_ALL=y` and
-  `CONFIG_MODULE_SIG_SHA512=y`, its defaults; and `CONFIG_MODULE_SIG_FORCE` off, so a module with
-  no valid signature still loads, and taints the kernel.
-- `CONFIG_DEBUG_INFO_BTF_MODULES=y`, BTF for every module, on by default once BTF is. It is the one
-  setting here that the build does check, in `build.sh`'s loop.
-- `CONFIG_EROFS_FS_BACKED_BY_FILE=y`, which lets `kdos-packd` mount a pack straight from its file
-  rather than through a loop device.
-- `CONFIG_CFG80211_REQUIRE_SIGNED_REGDB=y`: cfg80211 loads the regulatory database only with a
-  valid signature, which is why [wireless-regdb](#port-wireless-regdb) is a port of its own.
-- `CONFIG_SND_SOC_SOF=m`, the SOF driver core, chosen by the menu option in the sound table.
-- `CONFIG_MICROCODE=y` with `CONFIG_MICROCODE_LATE_LOADING` off: microcode reaches the processor
-  only from the start of the initramfs; see
+These are the values `olddefconfig` gives them from `kdos.config`:
+
+- **Module signing.** `CONFIG_MODULE_SIG=y` is selected by `CONFIG_SECURITY_LOCKDOWN_LSM`.
+  `CONFIG_MODULE_SIG_ALL=y` and `CONFIG_MODULE_SIG_SHA512=y` are its defaults.
+  `CONFIG_MODULE_SIG_FORCE` is off, so a module with no valid signature still loads, and taints
+  the kernel.
+- **BTF for modules.** `CONFIG_DEBUG_INFO_BTF_MODULES=y` gives BTF for every module, and is on by
+  default once BTF is. It is the one setting here that the build does check, in `build.sh`'s
+  loop.
+- **Packs.** `CONFIG_EROFS_FS_BACKED_BY_FILE=y` lets `kdos-packd` mount a pack straight from its
+  file rather than through a loop device.
+- **The Wi-Fi regulatory database.** With `CONFIG_CFG80211_REQUIRE_SIGNED_REGDB=y`, cfg80211
+  loads the regulatory database only with a valid signature, which is why
+  [wireless-regdb](#port-wireless-regdb) is a port of its own.
+- **Sound.** `CONFIG_SND_SOC_SOF=m` is the SOF driver core, chosen by the menu option in the
+  sound table.
+- **Microcode.** `CONFIG_MICROCODE=y` is set and `CONFIG_MICROCODE_LATE_LOADING` is off, so
+  microcode reaches the processor only from the start of the initramfs; see
   [Microcode](../../kdos/03-architecture/boot-and-init.md#microcode).
-- `CONFIG_PANIC_TIMEOUT=0`: a panicking kernel waits for a reset instead of rebooting, unless the
-  command line carries `panic=`, as an update trial's entry does.
-- `CONFIG_BLK_DEV_INITRD=y`, initramfs support, which has no default of its own:
+- **Panics.** With `CONFIG_PANIC_TIMEOUT=0`, a panicking kernel waits for a reset instead of
+  rebooting, unless the command line carries `panic=`, as an update trial's entry does.
+- **Initramfs support.** `CONFIG_BLK_DEV_INITRD=y` has no default of its own.
   `CONFIG_BOOTTIME_TRACING=y` selects `CONFIG_BOOT_CONFIG`, which selects it. Every KDOS boot
   goes through an initramfs, so a change that turns boot-time tracing off has to set
   `CONFIG_BLK_DEV_INITRD=y` in the file instead. `CONFIG_RD_GZIP=y`, its default, unpacks the

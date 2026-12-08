@@ -28,11 +28,12 @@
 #                              kp_recipe_hash() hashes with ../../libs
 #   a port's symlink target    that port: the hash follows the link
 #                              (kdos-doc's docs/kdos, docs/screenshots;
-#                              kdos-kfs's docs/kfs, script/book)
-#   INPUTS NO HASH SEES        the port, forced with --rebuild, because a
-#                              --continue-from rebuilds only a port whose hash
-#                              moved: kinstall-core and kdos-appbox's
-#                              catalogue reader (kdos-installer); the books'
+#                              kdos-kfs's docs/kfs, script/book;
+#                              kdos-installer's kinstall-core and
+#                              kdos-appbox's catalogue.c and header)
+#   INPUTS NO HASH SEES        the port, forced with --rebuild unless a hash
+#                              of its own moved, because a --continue-from
+#                              rebuilds only a port whose hash moved: the books'
 #                              trees, recipes, phase lists and os-release
 #                              (kdos-doc, kdos-kfs: kfsgen.py renders a page
 #                              per recipe); a kdos-*.[1-8] page anywhere under

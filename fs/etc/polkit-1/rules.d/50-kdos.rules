@@ -137,7 +137,7 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
 
     /*
-     * Administrative applications, one password per agent session rather
+     * Administrative applications, one password every five minutes rather
      * than one per action: GParted re-running itself through pkexec, K3b
      * setting the burner's group and permissions, KTextEditor (Kate,
      * KDevelop) writing a file the user cannot, virt-manager reaching

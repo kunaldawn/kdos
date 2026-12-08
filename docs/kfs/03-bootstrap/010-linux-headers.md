@@ -1,22 +1,42 @@
 # Linux API headers
 
-The Linux API headers describe the kernel's interface to user space: the system call numbers, the
-structures `ioctl` and `stat` fill in, the constants of every subsystem. musl is compiled against
-them in the next step, and every program that talks to a device or a socket includes them. This
-step installs them from the kernel source of the [`linux`]{.idx} port into `build/fs/usr/include`. This page
-shows the commands of `script/phases/10_bootstrap/010_linux_headers.sh` and explains them.
+The Linux API headers are the files that tell a C program how to talk to the Linux kernel. A
+program in user space, which means any program that runs outside the kernel, asks the kernel for
+things through system calls. The headers describe that interface:
+
+- the system call numbers,
+- the structures that calls such as `ioctl` and `stat` fill in,
+- the constants of every subsystem.
+
+You need them this early because [musl](../../kdos/06-reference/glossary.md#musl) is compiled
+against them in the next step. musl is the C library, the code almost every program links to reach
+the kernel. After that, every program that talks to a device or a socket includes them.
+
+This step installs the headers from the kernel source of the [`linux`]{.idx} port into
+`build/fs/usr/include`. A [port](../17-appendices/glossary.md#port) is one piece of software as the
+tree describes it: a directory that holds its build instructions. This page shows the commands of
+`script/phases/10_bootstrap/010_linux_headers.sh` and explains them.
 
 **Source:** the archive of the [linux](#port-linux) port\
 **Installs into:** `build/fs/usr/include`\
 **Approximate build time:** 0.2 SBU
 
+The build time is given in [SBU](../17-appendices/glossary.md#sbu), the unit this book uses for
+build times.
+
 ## Installation of the Linux API headers
+
+The step unpacks the kernel source of the `linux` port, changes into it and runs one `make`
+command:
 
 <!-- kfs:include script/phases/10_bootstrap/010_linux_headers.sh lines=23-27 pin=a801b2404770 -->
 
-The whole kernel source is unpacked to install its headers. Nothing is configured and nothing is
-compiled for the target. The only programs built are [`unifdef`]{.idx}, the helper the header install
-runs, and `fixdep`, the kernel build's own dependency tool, both with the container's compiler.
+The whole kernel source is unpacked, although only its headers are installed. Nothing is
+configured and nothing is compiled for the target, the system being built. The step builds only
+two programs, both with the container's compiler:
+
+- [`unifdef`]{.idx}, the helper that the header install runs;
+- `fixdep`, the kernel build's own dependency tool.
 
 ### The meaning of the make options
 
@@ -25,14 +45,14 @@ runs, and `fixdep`, the kernel build's own dependency tool, both with the contai
   the build is.
 
 `headers_install`
-: Install the user-space API headers, the `uapi` half of the kernel's headers, with the parts that
-  are only for the kernel's own use stripped out by the `unifdef` helper. The target then copies
-  only the `.h` files to the destination with `rsync`, which the container provides. It adds and
-  overwrites; it never deletes a header already there.
+: Install the user-space API headers. These are the `uapi` half of the kernel's headers. The
+  `unifdef` helper strips out the parts that are only for the kernel's own use. The target then
+  copies only the `.h` files to the destination with `rsync`, which the container provides. The
+  copy adds and overwrites; it never deletes a header already there.
 
 `INSTALL_HDR_PATH=$SYSROOT/usr`
-: Write the headers to `build/fs/usr/include`: `linux`, `asm`, `asm-generic` and the directory of
-  each subsystem that has one, such as `drm`, `sound` and `rdma`.
+: Write the headers to `build/fs/usr/include`. That gives you `linux`, `asm`, `asm-generic` and
+  the directory of each subsystem that has one, such as `drm`, `sound` and `rdma`.
 
 ## Contents
 
@@ -41,12 +61,21 @@ with `asm` holding the x86 headers and the system call numbers generated for it.
 
 ## Built again later
 
-The [linux](#port-linux) port, in `60_kernel`, builds the kernel itself, and after it runs the same
-target into its package: `make INSTALL_HDR_PATH=$PKG/usr headers_install`. The headers are the same
-files, written by the same source. Until that phase installs the package, the headers in
-`build/fs/usr/include` belong to no package; once it does, kpkg adopts them as the `linux`
-package's files (see [Part III](intro.md#what-the-bootstrap-leaves-behind)). The port builds
-natively inside the chroot, so it gives no `ARCH`.
+This step is not the only place the headers are installed. The [linux](#port-linux) port, in
+the `60_kernel` phase, builds the kernel itself. After that it runs the same target into its
+package:
+`make INSTALL_HDR_PATH=$PKG/usr headers_install`. The headers are the same files, written by the
+same source.
+
+Who owns the headers changes at that point:
+
+- Until that phase installs the package, the headers in `build/fs/usr/include` belong to no
+  package.
+- Once it does, [kpkg](../17-appendices/glossary.md#kpkg), the KDOS package manager, adopts them
+  as the `linux` package's files (see [Part III](intro.md#what-the-bootstrap-leaves-behind)).
+
+The port builds natively inside the [chroot](../17-appendices/glossary.md#chroot), so it gives no
+`ARCH`.
 
 ## See also
 

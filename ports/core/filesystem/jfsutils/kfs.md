@@ -1,10 +1,17 @@
 ## About
-jfsutils is the user-space toolset for IBM's JFS filesystem: `mkfs.jfs` (`jfs_mkfs`) to create
-one, `fsck.jfs` (`jfs_fsck`) to check and repair it, `jfs_tune` to change its parameters,
-`jfs_debugfs`, and `jfs_fscklog` and `jfs_logdump` to read the check log and the journal.
-[gparted](#port-gparted) runs these tools for the JFS operations it offers. Each patch makes the
-source build with a current compiler or against musl, or fixes a small defect; `build.sh` applies
-them in the order its `for` loop names them.
+jfsutils is the user-space toolset for IBM's JFS filesystem. It holds:
+
+- `mkfs.jfs` (`jfs_mkfs`) to create a filesystem;
+- `fsck.jfs` (`jfs_fsck`) to check and repair it;
+- `jfs_tune` to change its parameters;
+- `jfs_debugfs`;
+- `jfs_fscklog` and `jfs_logdump` to read the check log and the journal.
+
+[gparted](#port-gparted) runs these tools for the JFS operations it offers.
+
+The port carries seven patches. Each one makes the source build with a current compiler or
+against musl, the C library of the KDOS host, or fixes a small defect. `build.sh` applies them in
+the order its `for` loop names them.
 
 ## Patches
 - `format-security.patch` — Passes the message text in `fscklog` and `logdump` to `printf` as an argument (`printf("%s", msg)`) rather than as the format string. As a format, any `%` in the text is read as a conversion and `printf` reads arguments that were never passed; `-Wformat-security` warns about every such call.
@@ -16,8 +23,8 @@ them in the order its `for` loop names them.
 - `gnu-basename.patch` — Defines `basename()` as a macro, in `fsck/fsck_message.c` and `fscklog/fscklog.c`, that returns the part of a path after its last `/`. The code calls it on `const` file names in the manner of glibc's GNU `basename`, which `<string.h>` declares under `_GNU_SOURCE`; musl has only the POSIX `basename` in `<libgen.h>`, which may modify its argument.
 
 ## Notes
-configure stops unless `<uuid/uuid.h>` is present; it comes from libuuid in
+configure stops unless the header `<uuid/uuid.h>` is present. It comes from libuuid in
 [util-linux](#port-util-linux), the one entry in `depends`.
 
-`make -j1 DESTDIR=$PKG install` runs the install serially; the build itself uses the tree's
-parallel `make`.
+`make -j1 DESTDIR=$PKG install` runs the install serially, one job at a time. The build itself
+uses the tree's parallel `make`.

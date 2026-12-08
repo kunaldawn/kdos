@@ -1,0 +1,15 @@
+Subject: Include openssl/err.h in lib/object.c for OpenSSL 4
+
+OpenSSL 4 no longer pulls err.h in through pem.h, and the
+IMPLEMENT_PEM_read_bio expansion calls ERR_raise with ERR_LIB_PEM.
+
+--- a/lib/object.c	2026-07-15 20:48:26.000000000 +0530
++++ b/lib/object.c	2026-12-07 18:24:49.689049567 +0530
+@@ -1,5 +1,7 @@
+ #include <stdio.h>
+ 
++#include <openssl/err.h>
++
+ #include "files.h"
+ #include "log.h"
+ #include "object.h"

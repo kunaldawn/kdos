@@ -1,45 +1,63 @@
 # Command index
 
-This chapter is a lookup table. Turn to it when you meet a `kdos-*` name at a prompt, in a log or
-in a process list and want to know what it is, which directory it is installed in and which
-chapter explains it. Each row gives the command, a one-line description and a link to the full
-description. The chapter ends with the scripts and `make` targets a contributor runs on the
-machine that builds KDOS. It does not explain the commands; for the words it uses, see
-[The programs](../04-programs/README.md) or the [glossary](glossary.md).
+This chapter is a lookup table for the commands KDOS writes itself. Use it when you meet a
+`kdos-*` name at a prompt, in a log or in a process list and want to know what it is, which
+directory it is installed in and which chapter explains it.
+
+Each row gives the command, a one-line description and a link to the full description. The
+chapter does not explain the commands. For the words it uses, see
+[The programs](../04-programs/README.md) or the [glossary](glossary.md). The chapter ends with
+the scripts and `make` targets a contributor runs on the machine that builds KDOS.
 
 Most of what is on a KDOS machine is built from `ports/core/` (bash, Konsole, Plasma, podman, mpv
-and the rest). That software is upstream's, and upstream's manual pages and handbooks describe
-it; [the ports catalogue](ports-catalogue.md) lists every port by shelf, with its phase. This
-index lists only what the KDOS repository writes itself:
+and the rest). Each piece of software there is a [port](glossary.md#port): a directory that
+describes how to build it. That software belongs to its upstream project, the people who write
+it, and upstream's manual pages and handbooks describe it.
+[The ports catalogue](ports-catalogue.md) lists every port by [shelf](glossary.md#shelf) (the
+subject directory it is filed under), with its [phase](glossary.md#phase) (the stage of the build
+it belongs to).
+
+This index lists only what the KDOS repository writes itself:
 
 - the programs under `src/`;
 - the scripts under `fs/`;
-- the few commands a port recipe adds to its package under a name of its own.
+- the few commands a port [recipe](glossary.md#recipe) adds to its package under a name of its
+  own.
 
 A recipe that installs a wrapper under the upstream program's own name, such as `chromium`, is
-left out, because upstream's documentation still describes that command. Two sections are the
-exception and list upstream commands:
+left out, because upstream's documentation still describes that command.
+
+Two sections are the exception and list upstream commands:
 [the upstream commands the desktop and the book name](#upstream-commands-the-desktop-and-the-book-name)
 and [the upstream commands the boot path and the book name](#upstream-commands-the-boot-path-and-the-book-name).
-They are here because init, the service scripts and this book's procedures run them by name.
+They are here because init (the first program the system starts), the service scripts and this
+book's procedures run them by name.
 
-On an installed system, `man <command>` works for every `kdos-*` row in the tables before
-[Host-only tools](#host-only-tools), and for `kdos`, `kpkg` and its other names, `ksvc`,
-`service`, `kinstall` and `xdg-terminal-exec`. The `kdos-doc` port builds each of those manual pages from
-this table: the row's description becomes the page's one-line summary, and the book section the
-row links to becomes its body. See
+Many of these commands also have a manual page. On an installed system, `man <command>` works
+for:
+
+- every `kdos-*` row in the tables before [Host-only tools](#host-only-tools);
+- `kdos`, `kpkg` and its other names, `ksvc`, `service`, `kinstall` and `xdg-terminal-exec`.
+
+The `kdos-doc` port builds each of those manual pages from this table. The row's description
+becomes the page's one-line summary, and the book section the row links to becomes its body. See
 [Manual pages and the book](../04-programs/kdos-command.md#manual-pages-and-the-book).
 
 ## Where the commands live
 
-KDOS installs its own commands into seven directories:
+When you want to find a command's file, or to know why one copy of a name is found before
+another, this section says where each kind of command goes. KDOS installs its own commands into
+seven directories:
 
-- Compiled programs from `src/` go in `/usr/bin`, and the daemons go in `/usr/sbin`.
+- Compiled programs from `src/` go in `/usr/bin`. The daemons (programs that run in the
+  background, with no window) go in `/usr/sbin`.
 - The session scripts from `fs/`, `kdos` and the other session-side names of the `ksvc` binary,
   and the `kdos-appbox` names go in `/usr/local/bin`. That directory comes before `/usr/bin` on
-  the `PATH` that `/etc/profile` sets.
-- `kdos-bootctl` is a name of the same `ksvc` binary, but it is in `/usr/bin`, because the
-  initramfs build copies it from that path.
+  the `PATH` that `/etc/profile` sets. `PATH` is the list of directories the shell searches for
+  a command, in order.
+- `kdos-bootctl` is a name of the same `ksvc` binary, but it is in `/usr/bin`. The build of the
+  [initramfs](glossary.md#initramfs) (the small archive the kernel unpacks into memory and runs
+  first) copies it from that path.
 - Helpers that only another program starts go under `/usr/libexec`.
 
 | Directory | What is there |
@@ -54,14 +72,16 @@ KDOS installs its own commands into seven directories:
 
 ## Binaries with several names
 
-Many of the commands below are one binary installed under several names, as symbolic links to
-it. The binary reads the name it was started by (the basename of `argv[0]`) and behaves as that
-command, so no shell wrapper sits between the name you type and the program.
+This section explains why different commands in the tables below turn out to be the same file.
+Many of the commands below are one binary (a compiled program file) installed under several
+names. Every name but the binary's own is a symbolic link (a symlink): a small file that points
+at the binary. The binary reads the name it was started by (the basename of `argv[0]`) and
+behaves as that command, so no shell wrapper sits between the name you type and the program.
 
-`ksvc` and `kpkg` also take the command name as their first argument when they are started under
-a name their table does not hold, such as the name the build gives its output: `kdos-tools
-service list` behaves as `service list`. Under a listed name, `kpkg` included, the first argument
-is an ordinary argument.
+`ksvc` and `kpkg` can also take the command name as their first argument. They do this when they
+are started under a name their table does not hold, such as the name the build gives its output:
+`kdos-tools service list` behaves as `service list`. Under a listed name, `kpkg` included, the
+first argument is an ordinary argument.
 
 | Binary | Installed as | Names it answers to | Where the name table lives |
 |---|---|---|---|
@@ -71,19 +91,25 @@ is an ordinary argument.
 | `kdos-powerd` | `/usr/sbin/kdos-powerd` | 2: `kdos-powerd` and its client `kdos-power` | `src/daemons/kdos-powerd/build.sh` (the symlink) |
 | `kdos-energyd` | `/usr/sbin/kdos-energyd` | 2: `kdos-energyd` and its client `kdos-energy` | `src/daemons/kdos-energyd/build.sh` (the symlink) |
 
-The twelve names of the `ksvc` binary are `kdos`, `ksvc`, `service`, `kdos-getty`,
-`kdos-bootctl`, `kdos-shot`, `kdos-banner`, `kdos-fetch-app`, `kdos-fetch-static`, `kdos-sfx`,
-`kdos-mpctl` and `kdos-share`. The five names of `kpkg` are `kpkg`, `kpkgadd`, `kpkgdel`,
-`kpkgbuild` and `kpkgdepends`; `kpkg` itself is built and installed by
-`script/phases/10_bootstrap/120_kpkg.sh` rather than by a port.
+The names each binary answers to are:
 
-The three fixed `kdos-appbox` names are `kdos-appbox`, `kdos-box` and `xdg-open`. Any other name
-the binary is started under is taken as an application **shim**: a symlink named after a boxed
-application and pointing at `kdos-appbox`, which is what lets you type `scribus` at a prompt as
-if it were an ordinary command.
+- **`ksvc`**, twelve names: `kdos`, `ksvc`, `service`, `kdos-getty`, `kdos-bootctl`, `kdos-shot`,
+  `kdos-banner`, `kdos-fetch-app`, `kdos-fetch-static`, `kdos-sfx`, `kdos-mpctl` and
+  `kdos-share`.
+- **`kpkg`**, five names: `kpkg`, `kpkgadd`, `kpkgdel`, `kpkgbuild` and `kpkgdepends`. `kpkg`
+  itself is built and installed by `script/phases/10_bootstrap/120_kpkg.sh` rather than by a
+  port.
+- **`kdos-appbox`**, three fixed names: `kdos-appbox`, `kdos-box` and `xdg-open`.
 
-- The image build writes one shim in `/usr/local/bin` for each application in a pack the medium
-  carries (`script/phases/70_image/030_launchers.sh`, through `kdos-appbox genlaunchers`). The
+Any other name the `kdos-appbox` binary is started under is taken as an application **shim**. A
+shim is a symlink named after a boxed application and pointing at `kdos-appbox`. It is what lets
+you type `scribus` at a prompt as if it were an ordinary command. Where a shim is written depends
+on where the application came from:
+
+- The image build writes one shim in `/usr/local/bin` for each application in a
+  [pack](glossary.md#pack) (a single signed file that holds an application) that the
+  [medium](glossary.md#medium) (the USB stick or disc image KDOS boots from) carries. It does
+  this in `script/phases/70_image/030_launchers.sh`, through `kdos-appbox genlaunchers`. The
   default medium carries no packs, so it ships no shims.
 - An application you install yourself gets its shim in `~/.local/bin`.
 
@@ -91,9 +117,12 @@ See [the program map](../04-programs/README.md).
 
 ## The `kdos` command
 
-`kdos` is the single entry point to the system's own tools. It has 46 subcommands, plus `help`,
-which prints a cheat sheet of where software lives, the everyday commands and the default
-keys. It is installed as `/usr/local/bin/kdos`, a name of the `ksvc` binary. Each subcommand below
+`kdos` is the single entry point to the system's own tools. You type it at a prompt to ask what
+the machine is and what is wrong with it, and to manage its look, its applications, its updates
+and its session. It has 46 subcommands, plus `help`, which prints a cheat sheet of where software
+lives, the everyday commands and the default keys.
+
+It is installed as `/usr/local/bin/kdos`, a name of the `ksvc` binary. Each subcommand below
 links to its section of [The kdos command](../04-programs/kdos-command.md).
 
 | Subcommand | Does |
@@ -148,10 +177,11 @@ links to its section of [The kdos command](../04-programs/kdos-command.md).
 
 ## The desktop
 
-The desktop is KDE Plasma. These are the commands KDOS writes for it; the parts of Plasma KDOS adds
-that are plugins rather than commands (System Settings pages, widgets, KWin effects and scripts,
-the Discover backend, the KRunner runner, the KIO worker) are listed in
-[The programs](../04-programs/README.md).
+The desktop is KDE Plasma. This table lists the commands KDOS writes for it.
+
+KDOS also adds parts to Plasma that are plugins rather than commands: System Settings pages,
+widgets, KWin effects and scripts, the Discover backend, the KRunner runner and the KIO worker.
+Those are listed in [The programs](../04-programs/README.md).
 
 | Command | Installed in | What it does | Documented in |
 |---|---|---|---|
@@ -166,14 +196,18 @@ the Discover backend, the KRunner runner, the KIO worker) are listed in
 | `kdos-fwask` | `/usr/libexec/kdos` | Ask once, per network, whether to let in a service a session program serves when the firewall turns its connections away | [KDOS's settings pages](../04-programs/kdos-settings.md#allow-on-this-network) |
 | `kdos-library-place` | `/usr/libexec/kdos` | Add the `library:/` entry to Dolphin's Places once per account | [The Plasma shell](../04-programs/plasma-shell.md#the-library-as-a-folder) |
 
-`kdos-shot qr` captures to the runtime directory, decodes a QR code in the picture onto the
-clipboard and deletes the picture, so a pairing token never reaches the disk. `kdos-shot` saves to
-`~/Pictures/Screenshots` (`$XDG_PICTURES_DIR/Screenshots` when that variable is set).
+Two notes on `kdos-shot`:
+
+- `kdos-shot` saves to `~/Pictures/Screenshots` (`$XDG_PICTURES_DIR/Screenshots` when that
+  variable is set).
+- `kdos-shot qr` works differently. It captures to the runtime directory, decodes a QR code in
+  the picture onto the clipboard and deletes the picture, so a pairing token never reaches the
+  disk.
 
 ### Upstream commands the desktop and the book name
 
-These come from ports, and upstream's manual pages and handbooks describe them. They are listed
-because the session, the `kdos` command and this book's procedures call them by name.
+These commands come from ports, and upstream's manual pages and handbooks describe them. They are
+listed here because the session, the `kdos` command and this book's procedures call them by name.
 
 | Command | Installed in | Port | What it does | Documented in |
 |---|---|---|---|---|
@@ -192,10 +226,18 @@ because the session, the `kdos` command and this book's procedures call them by 
 
 ## Daemons
 
-KDOS's seven daemons are installed in `/usr/sbin`, started at boot by scripts in `/etc/init.d`
-and kept running by `ksvc`. Six run as root; `kdos-mdnsd` binds its port as root and then runs as
-`nobody`. Two of them have a client, which is the daemon's own binary under a second name, a
-symlink in `/usr/bin`, so a daemon and its client are always the same version.
+A daemon is a program that runs in the background and does work for other programs. KDOS has
+seven of its own:
+
+- They are installed in `/usr/sbin`.
+- Scripts in `/etc/init.d` start them at boot, and `ksvc`, the service supervisor, keeps them
+  running.
+- Six run as root, the administrator account. `kdos-mdnsd` binds its port as root and then runs
+  as `nobody`.
+
+Two of them have a client, the command you run to talk to the daemon. The client is the daemon's
+own binary under a second name, a symlink in `/usr/bin`, so a daemon and its client are always
+the same version.
 
 | Command | What it does | Documented in |
 |---|---|---|
@@ -221,7 +263,8 @@ kdos-power splash phosphor|snow|modern
 
 ## Applications and boxes
 
-A **box** is the container an application runs in; see the [glossary](glossary.md).
+These are the commands behind applications and the boxes they run in. A **box** is the
+container an application runs in; see the [glossary](glossary.md).
 
 | Command | Installed in | What it does | Documented in |
 |---|---|---|---|
@@ -237,19 +280,22 @@ A **box** is the container an application runs in; see the [glossary](glossary.m
 | `kdos-ports-helper` | `/usr/libexec/kdos-discover` | Install a port from the signed binary host, or remove one installed on request, as root for Discover: `kdos-ports-helper install\|remove PORT` | [Discover](../04-programs/discover.md#host-software) |
 | `kdos-ports-builder` | `/usr/libexec/kdos-discover` | Build and install a port here, as root through polkit, for Discover: `kdos-ports-builder install [--build-deps=prebuilt\|source] PORT` | [Discover](../04-programs/discover.md#host-software) |
 
-`kdos-appbox` takes `run`, `open`, `throwaway`, `catalogue`, `install`, `uninstall`, `store`,
-`import`, `export`, `warmup`, `status`, `session save` and `session restore`, `list`, `apps`,
-`keeper` and `genlaunchers`, with the global options `-b`/`--box NAME`, `-l`/`--launcher ID` and
-`-v`/`--verbose`. `kdos-box` takes `list`, `create`, `enter`, `run`, `apps`, `export`, `unexport`,
-`freeze`, `import`, `clone`, `snapshot`, `snapshots`, `rollback`, `start`, `stop`, `restart`,
-`remove`, `profile` and `gc`.
+Three of these commands have a long list of subcommands:
 
-`kdos-pack` takes `build`, `assemble`, `info`, `imagehash`, `uuid`, `image`, `extract-meta`,
-`verify`, `sign`, `restamp`, `index`, `delta`, `apply` and `keygen`.
+- `kdos-appbox` takes `run`, `open`, `throwaway`, `catalogue`, `install`, `uninstall`, `store`,
+  `import`, `export`, `warmup`, `status`, `session save` and `session restore`, `list`, `apps`,
+  `keeper` and `genlaunchers`. Its global options are `-b`/`--box NAME`, `-l`/`--launcher ID` and
+  `-v`/`--verbose`.
+- `kdos-box` takes `list`, `create`, `enter`, `run`, `apps`, `export`, `unexport`, `freeze`,
+  `import`, `clone`, `snapshot`, `snapshots`, `rollback`, `start`, `stop`, `restart`, `remove`,
+  `profile` and `gc`.
+- `kdos-pack` takes `build`, `assemble`, `info`, `imagehash`, `uuid`, `image`, `extract-meta`,
+  `verify`, `sign`, `restamp`, `index`, `delta`, `apply` and `keygen`.
 
 ## Packaging
 
-All five names are one binary in `/usr/bin`.
+These are the commands of `kpkg`, the package manager: the program that builds, installs and
+removes the software of the system itself. All five names are one binary in `/usr/bin`.
 
 | Command | What it does | Documented in |
 |---|---|---|
@@ -259,45 +305,84 @@ All five names are one binary in `/usr/bin`.
 | `kpkgbuild` | Build the port in the current directory into a package, without installing it | [Packaging](../03-architecture/packaging.md#kpkg) |
 | `kpkgdepends` | Print the resolved install order | [Packaging](../03-architecture/packaging.md#kpkg) |
 
-`kpkg` takes `install` (also `i`), `remove` (also `r`), `list` (also `l`, with `--json`), `info`
-(with `--json`), `check` (packages by name, or `--all`; `--brief` prints only the faults and the summary, `--log FILE` keeps every line), `facets` (`--strip [PACKAGE…]` removes
-installed packages' development and documentation files as `FACETS=run` leaves them out, `--list
-PACKAGE` prints what one was installed without; see
-[Facets](../03-architecture/packaging.md#facets)), `needs` (`PACKAGE` prints what the package
-needs at run time as its install recorded it, `--resolve PACKAGE` names the installed package
-providing each edge and exits 1 when nothing provides one, `--scan PACKAGE` measures it from the
-installed files without writing; see
-[Run-time needs](../03-architecture/packaging.md#run-time-needs)), `meta`, `recipe-hash` (each recipe's hash, the `E:` a binhost stanza carries), `fetch` (the sources a port lacks, from the archive and then upstream), `verify` (and `verify --repro`), `keygen`, `sign FILE KEY`, `index` (with `--sign KEY`, and `--buildonly FILE` to write each stanza's `N:` line),
-`verify-index`, `verify-pkg`, `delta`, `apply-delta` (with `--expect SHA256`, which deletes the
-reconstructed package unless its checksum matches; see [Deltas](../03-architecture/packaging.md#deltas)),
-`binhost`, `store gc DIR MAX-SIZE` and `help`, and the options
-`--root PATH`, `--keep-cache` and `-f`/`--force`. `install` also takes
-`--build-only`, which builds exactly the named ports into the package cache and installs nothing,
-and `--commit`, which installs what `--build-only` built; see
-[Building apart from installing](../03-architecture/packaging.md#building-apart-from-installing).
-`store gc` deletes [package store](../03-architecture/packaging.md#the-package-store) entries, least
-recently used first, until the store fits `MAX-SIZE` (bytes, or a `K`, `M`, `G` or `T` suffix).
-`kpkg help` describes each.
+### The `kpkg` subcommands
 
-The other four names take few options. `kpkgadd [-f|--force] [--root PATH] FILE` installs one
-package file, `kpkgdel [--root PATH] PACKAGE…` removes packages and drops each one's lines from
-the world set and origin record of that root, `/var/lib/kdos/world` and `/var/lib/kdos/origin`
-(the root is `/` by default), so the next `kdos update` does not install it again, and
-`kpkgdepends [--root PATH] PORT…` prints the install order on one line. `kpkgbuild` takes no
-arguments: it builds the port in the current directory.
+`kpkg` takes a subcommand, and `kpkg help` describes each. The subcommands are:
 
-`kpkg` has no `update` subcommand. A word `kpkg` does not know, `update` among them, prints
-`kpkg: unknown command '<word>' — try: kpkg help` on standard error and exits 2; a bare `kpkg`
-prints the usage on standard error and exits 2, and `kpkg help`, `--help` and `-h` print it on
-standard output and exit 0.
-`kpkg --version` (or `-V`) before the command word prints `kpkg 1.0-kdos` and exits 0. `--root
-<path>` may come before the command word (`kpkg --root <path> <command> …`) for every command that
-reads a root; before one that reads none it prints `kpkg: option '--root' is not for '<command>'`
-and exits 2, and an unknown option there prints `kpkg: unknown option '<word>' — try: kpkg help`
-and exits 2. A `--root` that does not exist or is not a directory, a regular file included, is
-`no such directory: <path>`, exit 1, for `list` and for every command that writes. `kdos update`
-is the command that updates the system; see
+- `install` (also `i`). It also takes two options that split building from installing:
+  `--build-only` builds exactly the named ports into the package cache and installs nothing, and
+  `--commit` installs what `--build-only` built. See
+  [Building apart from installing](../03-architecture/packaging.md#building-apart-from-installing).
+- `remove` (also `r`).
+- `list` (also `l`, with `--json`).
+- `info` (with `--json`).
+- `check`, for packages by name, or `--all`. `--brief` prints only the faults and the summary,
+  and `--log FILE` keeps every line.
+- `facets`. `--strip [PACKAGE…]` removes installed packages' development and documentation files
+  as `FACETS=run` leaves them out, and `--list PACKAGE` prints what one was installed without.
+  See [Facets](../03-architecture/packaging.md#facets).
+- `needs`. `PACKAGE` prints what the package needs at run time as its install recorded it.
+  `--resolve PACKAGE` names the installed package providing each edge and exits 1 when nothing
+  provides one. `--scan PACKAGE` measures it from the installed files without writing. See
+  [Run-time needs](../03-architecture/packaging.md#run-time-needs).
+- `meta`.
+- `recipe-hash`, which prints each recipe's hash, the `E:` a binhost stanza carries.
+- `fetch`, which gets the sources a port lacks, from the archive and then upstream.
+- `verify` (and `verify --repro`).
+- `keygen`.
+- `sign FILE KEY`.
+- `index` (with `--sign KEY`, and `--buildonly FILE` to write each stanza's `N:` line).
+- `verify-index`.
+- `verify-pkg`.
+- `delta`.
+- `apply-delta`, with `--expect SHA256`, which deletes the reconstructed package unless its
+  checksum matches. See [Deltas](../03-architecture/packaging.md#deltas).
+- `binhost`.
+- `store gc DIR MAX-SIZE`. `store gc` deletes
+  [package store](../03-architecture/packaging.md#the-package-store) entries, least recently used
+  first, until the store fits `MAX-SIZE` (bytes, or a `K`, `M`, `G` or `T` suffix).
+- `help`.
+
+The options are `--root PATH`, `--keep-cache` and `-f`/`--force`.
+
+### The other four names
+
+The other four names take few options:
+
+- `kpkgadd [-f|--force] [--root PATH] FILE` installs one package file.
+- `kpkgdel [--root PATH] PACKAGE…` removes packages. It also drops each one's lines from the
+  world set and origin record of that root, `/var/lib/kdos/world` and `/var/lib/kdos/origin`, so
+  the next `kdos update` does not install it again. The root is `/` by default.
+- `kpkgdepends [--root PATH] PORT…` prints the install order on one line.
+- `kpkgbuild` takes no arguments: it builds the port in the current directory.
+
+### What `kpkg` prints and how it exits
+
+`kpkg` has no `update` subcommand. `kdos update` is the command that updates the system; see
 [Updating a machine](../03-architecture/packaging.md#updating-a-machine).
+
+A command reports success or failure through its exit status, a number it hands back when it
+ends, where 0 means success. Standard output and standard error are the two streams a program
+writes to: the first for its results, the second for its error messages. `kpkg` answers these
+command lines as follows:
+
+- A word `kpkg` does not know, `update` among them, prints
+  `kpkg: unknown command '<word>' — try: kpkg help` on standard error and exits 2.
+- A bare `kpkg` prints the usage on standard error and exits 2.
+- `kpkg help`, `--help` and `-h` print the usage on standard output and exit 0.
+- `kpkg --version` (or `-V`) before the command word prints `kpkg 1.0-kdos` and exits 0.
+
+`--root <path>` names the root directory `kpkg` works on in place of `/`, and has rules of its
+own:
+
+- It may come before the command word (`kpkg --root <path> <command> …`) for every command that
+  reads a root.
+- Before a command that reads none, it prints `kpkg: option '--root' is not for '<command>'` and
+  exits 2.
+- An unknown option in that position prints `kpkg: unknown option '<word>' — try: kpkg help` and
+  exits 2.
+- A `--root` that does not exist or is not a directory, a regular file included, is
+  `no such directory: <path>`, exit 1, for `list` and for every command that writes.
 
 ## Boot, console and services
 
@@ -311,19 +396,27 @@ is the command that updates the system; see
 | `service` | `/usr/sbin` | The service supervisor `ksvc` under the conventional name: start, stop, restart and status of a system service | [ksvc and service](../04-programs/kdos-command.md#ksvc-and-service) |
 | `kinstall` | `/usr/bin` | The installer: the terminal wizard, and the backend the graphical installer drives through `--events` | [kinstall](../04-programs/kinstall.md) |
 
-`/etc/inittab` runs `kdos-dm` on the first console and
-`kdos-getty tty2 /sbin/agetty --noclear --issue-file /etc/issue tty2 38400 linux` on the second, the recovery console.
+`/etc/inittab` is the file init reads to learn what to run on each console. It runs:
 
-`ksvc` (and `service`) takes `list`, `status NAME`, `start NAME`, `stop NAME`, `restart NAME`,
-`enable NAME`, `disable NAME` and `help`, the commands a person types; `--user` before the command
-works on the user services in `/etc/kdos/user-services` instead, which start at a user's first
-login and stop at the last. The init scripts also call `supervise`, `stop-supervised NAME` and
-`check NAME`, through `/etc/init.d/service_helper`. See
-[ksvc and service](../04-programs/kdos-command.md#ksvc-and-service).
+- `kdos-dm` on the first console;
+- `kdos-getty tty2 /sbin/agetty --noclear --issue-file /etc/issue tty2 38400 linux` on the
+  second, the recovery console.
 
-`kdos-bootctl` takes the forms below. Most of them are run by the initramfs, `kdos-sysupdated` and
-the installer rather than by hand; the [`kdos-bootctl`](../03-architecture/boot-and-init.md#kdos-bootctl)
-table in Boot and init says what each one does.
+`ksvc` (and `service`) starts, stops and reports on services. It takes two sets of commands:
+
+- The commands a person types are `list`, `status NAME`, `start NAME`, `stop NAME`,
+  `restart NAME`, `enable NAME`, `disable NAME` and `help`. With `--user` before the command,
+  they work on the user services in `/etc/kdos/user-services` instead, which start at a user's
+  first login and stop at the last.
+- The init scripts also call `supervise`, `stop-supervised NAME` and `check NAME`, through
+  `/etc/init.d/service_helper`.
+
+See [ksvc and service](../04-programs/kdos-command.md#ksvc-and-service).
+
+`kdos-bootctl` takes the forms below. Most of them are run by the initramfs, `kdos-sysupdated`
+and the installer rather than by hand. The
+[`kdos-bootctl`](../03-architecture/boot-and-init.md#kdos-bootctl) table in Boot and init says
+what each one does.
 
 ```sh
 kdos-bootctl status [--json]
@@ -344,9 +437,12 @@ kdos-bootctl theme [--print] ACCENT
 
 ### Upstream commands the boot path and the book name
 
-These come from ports, not from this repository, and upstream's manual pages describe them. They
-are listed because `/etc/inittab`, the service scripts, the initramfs build and this book's
-procedures call them by name. `/sbin` is a link to `/usr/sbin`.
+These commands come from ports, not from this repository, and upstream's manual pages describe
+them. They are listed here because `/etc/inittab`, the service scripts, the initramfs build and
+this book's procedures call them by name.
+
+`/sbin` is a link to `/usr/sbin`, so a command the table places in `/sbin` is the same file under
+`/usr/sbin`.
 
 | Command | Installed in | Port | What it does | Documented in |
 |---|---|---|---|---|
@@ -387,23 +483,36 @@ procedures call them by name. `/sbin` is a link to `/usr/sbin`.
 | `rnodeconf-local` | `/usr/bin` | Run `rnodeconf` against the RNode firmware images the `rnode-firmware` package carries, so flashing and updating a LoRa radio reach no network | [The `rnode-firmware` port's notes](../../../ports/core/hamradio/rnode-firmware/kfs.md) |
 | `ldconfig` | `/usr/sbin` | Exits 0 and changes nothing: musl's loader keeps no cache, so there is nothing to rebuild; it answers makefiles and install scripts that run it | [Configuration](configuration.md#other-machine-files) |
 
-`kdos-syncthing`, `update-ca-certificates`, `sfeed-read`, `rnodeconf-local`, `ldconfig` and
-`kdos-podman-api` are shell scripts that a port puts in its package (the `syncthing`,
-`ca-certificates`, `sfeed`, `rnode-firmware`, `musl` and `podman` ports), not programs under
-`src/`. Each recipe writes its script from `build.sh`, except `musl`'s, which installs the
-`ldconfig` file kept beside the recipe.
+Six of these commands are shell scripts that a port puts in its package, not programs under
+`src/`:
 
-`kdos-mpctl mpris` is started at login by `/etc/xdg/autostart/kdos-mpris.desktop`. It owns
-`org.mpris.MediaPlayer2.mpd` while mpd is running and follows mpd's `idle`, so the media keys, the
-Media Player widget and the lock screen's controls reach mpd.
+- `kdos-syncthing`, from the `syncthing` port;
+- `update-ca-certificates`, from the `ca-certificates` port;
+- `sfeed-read`, from the `sfeed` port;
+- `rnodeconf-local`, from the `rnode-firmware` port;
+- `ldconfig`, from the `musl` port;
+- `kdos-podman-api`, from the `podman` port.
+
+Each recipe writes its script from `build.sh`, except `musl`'s, which installs the `ldconfig`
+file kept beside the recipe.
+
+`kdos-mpctl mpris` connects the desktop's music controls to mpd, the music player daemon.
+`/etc/xdg/autostart/kdos-mpris.desktop` starts it at login. It owns `org.mpris.MediaPlayer2.mpd`
+while mpd is running and follows mpd's `idle`, so the media keys, the Media Player widget and the
+lock screen's controls reach mpd.
 
 ## Host-only tools
 
-These run on the machine KDOS is built on, from the top of the repository, and never ship on the
-target. [How KDOS is built](../05-developer/how-kdos-is-built.md) follows them in the order a build
-uses them, from `make fetch` to a bootable ISO.
+These tools are for someone building KDOS, not for someone using it. They run on the machine
+KDOS is built on, from the top of the repository, and never ship on the target, the system being
+built. [How KDOS is built](../05-developer/how-kdos-is-built.md) follows them in the order a
+build uses them, from `make fetch` to a bootable ISO (the disc image you boot or install from).
 
 ### Make targets
+
+A `make` target is a named job in the repository's `Makefile`. You run one by typing `make` and
+its name. Words in capitals after it, such as `BUILD_ARGS`, are variables you set on the same
+command line.
 
 | Target | What it does | Documented in |
 |---|---|---|
@@ -430,11 +539,18 @@ uses them, from `make fetch` to a bootable ISO.
 | `make session-probe`, `make shots`, `make atspi` | Boot the ISO in the rig: time to the panel and idle memory, then the Plasma session probe; photograph the desktop, Kickoff, KRunner and the Overview into `build/shots`; check every KDOS surface's AT-SPI tree against its golden | [Testing](../05-developer/testing.md) |
 | `make quick`, `make rig-image`, `make devdeps-image` | Rebuild the ports `QUICK` names and patch them into a booted ISO (`QUICK_ARGS` reaches the rig); build the rig's container, `kdos-qemu-py`; build the development image, `kdos-devdeps`, and run the self-test in it | [Testing](../05-developer/testing.md#the-fast-loop) |
 
-`KDOS_RES` (default `1920x1080`) sets the virtual screen for `make run`, `rundisk`,
-`run-hw` and `rundisk-hw`. `KDOS_DISK` (default `192G`) is the size of the sparse
-`build/kdos.qcow2` that `make run` creates when it is missing and `make cleandisk` creates afresh.
+Two variables set up the virtual machine the run targets use:
+
+- `KDOS_RES` (default `1920x1080`) sets the virtual screen for `make run`, `rundisk`, `run-hw`
+  and `rundisk-hw`.
+- `KDOS_DISK` (default `192G`) is the size of the sparse `build/kdos.qcow2`. `make run` creates
+  that file when it is missing, and `make cleandisk` creates it afresh. A sparse file takes up
+  disk space only for the parts that have been written.
 
 ### Scripts and programs
+
+This table lists the scripts and programs themselves. Some rows say which `make` target above
+runs them. Square brackets in a command mark an optional part, and `|` separates alternatives.
 
 | Command | What it does | Documented in |
 |---|---|---|

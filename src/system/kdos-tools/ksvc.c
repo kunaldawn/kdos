@@ -667,6 +667,13 @@ static void route_output(const char *name, int facility)
  * connection closes, and without this it would run on, holding no name on
  * the restarted bus, while `check` called it `[ OK ]`. Such a restart is no
  * failure and does not wait RESPAWN_DELAY.
+ *
+ * Only a daemon the supervisor ended is restarted that way. One that exits
+ * by itself when the other goes (kdos-settingsd on a closed bus connection)
+ * is reaped before the other's state is next compared: that is an ordinary
+ * exit, recorded with its status and followed by RESPAWN_DELAY, and what the
+ * option gives it is the wait before the start, so it is not started into a
+ * gap where the other has no daemon and left to exit again.
  */
 
 /*

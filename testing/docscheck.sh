@@ -21,6 +21,12 @@
 # README.md is then left out. A PAGE checks only that page's links, phrasing
 # and contract, and the whole-book checks below are skipped.
 #
+# A PAGE may be a page under site/. Only its relative links and its phrasing
+# are checked there. The link check passes over the site's own targets
+# (book:, kfs:, page:, repo:, asset: and {{NAME}}) and over a link inside a
+# comment; script/site/mksite.py --check is the check that resolves those
+# targets. The phrasing check reads the whole file, comments included.
+#
 # THE PAGE CONTRACT, in either book: the first line is a `# ` title and the
 # page has a `## See also`. A whole-book run also refuses a page its book's
 # README.md does not name (UNLISTED), so no chapter is unreachable from the
@@ -96,8 +102,20 @@ for f in "${files[@]}"; do
     dir=$(dirname "$f")
 
     # Dead relative links. Skips URLs and pure anchors; strips any #fragment.
-    dead=$(grep -oE '\]\([^)]+\)' "$f" | sed -E 's/^\]\(//; s/\)$//' | while read -r link; do
+    # A page under site/ is read as script/site/mksite.py reads it: a comment
+    # is in neither output, and a book:, kfs:, page:, repo:, asset: or {{NAME}}
+    # target is not a path, so reporting one would fail every site page.
+    # `mksite.py --check` resolves those.
+    case "$f" in site/*) site=1 ;; *) site=0 ;; esac
+    dead=$(if [ "$site" = 1 ]; then
+               awk '/^<!--/ { c = 1 } !c { print } /-->/ { c = 0 }' "$f"
+           else
+               cat "$f"
+           fi | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//' | while read -r link; do
         case "$link" in http*|mailto:*|'#'*) continue ;; esac
+        if [ "$site" = 1 ]; then
+            case "$link" in book:*|kfs:*|page:*|repo:*|asset:*|'{{'*) continue ;; esac
+        fi
         target=${link%%#*}
         [ -z "$target" ] && continue
         if [ ! -e "$dir/$target" ] && [ ! -e "$target" ]; then echo "  -> $link"; fi

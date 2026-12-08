@@ -1,32 +1,46 @@
 # The programs
 
-This part of the book documents the programs KDOS writes itself: what each one is, how it is
-invoked, where it is installed and which chapter describes it in depth. It is for anyone who has
-met a `kdos-*` command, a KDOS page in System Settings or a KDOS applet in the panel and wants to
-know what it does, and for contributors looking for the program that owns a piece of behaviour.
+This part of the book describes the programs KDOS writes itself. For each one it says what the
+program is, how you start it, where it is installed and which chapter describes it in depth. Read
+it when you have met a `kdos-*` command, a KDOS page in System Settings or a KDOS applet in the
+panel and want to know what it does. It also helps a contributor find the program that owns a
+piece of behaviour.
 
 The desktop is KDE Plasma, and almost everything on screen is KDE's: KWin, the Plasma shell,
 System Settings, Discover, Konsole, Dolphin and the rest of KDE Gear. They are upstream programs,
-documented by KDE and built from ports like any other;
-[The ports catalogue](../06-reference/ports-catalogue.md) lists every port by shelf, with the phase
-that builds it, and [Applications](../02-user-guide/applications.md) describes the applications.
-This part covers what KDOS adds to them and the programs KDOS has of its own: four chapters on the
-KDE programs KDOS extends most ([KWin](kwin.md), [the Plasma shell](plasma-shell.md),
-[the KDOS settings pages](kdos-settings.md) and [Discover](discover.md)), then the box tools, the
-root daemons, the installer, the `kdos` command and a demo. Read the
-[Architecture overview](../03-architecture/overview.md) first if you want to see how these programs
-fit together before meeting them one by one.
+which means KDE writes and documents them. KDOS builds them from
+[ports](../06-reference/glossary.md#port) like any other software. Two pages cover them:
 
-Several KDOS binaries dispatch on the name they were invoked as, in the manner of BusyBox, so the
-number of commands is larger than the number of binaries.
-[Binaries that answer to several names](#binaries-that-answer-to-several-names) lists every name
-each of them answers to. The complete alphabetical list is the
-[command index](../06-reference/command-index.md). On an installed machine every `kdos-*` command,
-and each of ours without the prefix such as `kpkg`, `ksvc` and `kinstall`, also has a manual page,
-generated at build time from the section of this book that documents it: see
-[Manual pages and the book](kdos-command.md#manual-pages-and-the-book).
+- [The ports catalogue](../06-reference/ports-catalogue.md) lists every port by
+  [shelf](../06-reference/glossary.md#shelf), the subject directory it is filed under, with the
+  phase that builds it.
+- [Applications](../02-user-guide/applications.md) describes the applications.
+
+This part covers what KDOS adds to those programs, and the programs KDOS has of its own. It starts
+with four chapters on the KDE programs KDOS extends most: [KWin](kwin.md),
+[the Plasma shell](plasma-shell.md), [the KDOS settings pages](kdos-settings.md) and
+[Discover](discover.md). Then come the box tools, the root daemons, the installer, the `kdos`
+command and a demo. Read the [Architecture overview](../03-architecture/overview.md) first if you
+want to see how these programs fit together before meeting them one by one.
+
+There are more commands than there are binaries (compiled program files). Several KDOS binaries
+dispatch on the name they were invoked as, in the manner of BusyBox: one file is installed under
+several names, and it looks at the name it was started with to decide which command to be. Three
+places help you find a command:
+
+- [Binaries that answer to several names](#binaries-that-answer-to-several-names) lists every name
+  each of those binaries answers to.
+- The [command index](../06-reference/command-index.md) is the complete alphabetical list.
+- On an installed machine every `kdos-*` command also has a manual page, the help text that `man`
+  shows. So does each of ours without the prefix, such as `kpkg`, `ksvc` and `kinstall`. Each
+  manual page is generated at build time from the section of this book that documents the command:
+  see [Manual pages and the book](kdos-command.md#manual-pages-and-the-book).
 
 ## Where the programs come from
+
+This section is for readers who want to find a program's source code or learn which part of the
+build compiles it. The build runs in numbered stages called
+[phases](../06-reference/glossary.md#phase), and the table says what builds each directory.
 
 The programs in this part are built from the repository's own `src/` tree. Each sits exactly two
 levels down, in one of five directories chosen by what the program is:
@@ -40,33 +54,48 @@ levels down, in one of five directories chosen by what the program is:
 | `src/devtools/` | The build orchestrator `kdosbuild` and the upstream version checker `kdos-portup`, neither installed on the target | `kdosbuild` by `script/kdosbuild.sh`, on the build host, at the start of every `make build`; `kdos-portup` by `ports/update`, on the build host, on demand |
 
 `src/libs/`, the sixth directory, holds the nine `libk*` C libraries the C programs here compile
-in, described in [The C libraries](../05-developer/c-libraries.md). The phases are described in the
-order they run in [How KDOS is built](../05-developer/how-kdos-is-built.md); the phase that adds
-`src/desktop/` and `src/daemons/` is
+in. [The C libraries](../05-developer/c-libraries.md) describes them.
+[How KDOS is built](../05-developer/how-kdos-is-built.md) describes the phases in the order they
+run. The phase that adds `src/desktop/` and `src/daemons/` is
 [The desktop: `50_desktop`](../05-developer/how-kdos-is-built.md#the-desktop-50_desktop).
 
-A program under `src/` is an ordinary port: a directory holding a `kpkgbuild` and a `build.sh`, with
-no `source =` to fetch because the code is in the tree. The ports under `src/desktop/` are Qt 6 and
-KDE Frameworks code built with CMake and extra-cmake-modules, or Plasma and KWin packages in QML and
-JavaScript, except `kdos-runner` and `kdos-notice`, which are C on basu with no Qt. Every program
-under `src/daemons/` and `src/system/` is C and links no toolkit; `kdos-doc` and `kdos-kfs` also
-render the two books at build time, with Python, and for *KDOS from Scratch* pandoc and typst. The
-two directories with no recipe files
-are `src/system/kdos-kpkg/`, because the package manager has to exist before anything can be built
-with it, so `120_kpkg.sh` compiles it straight into the sysroot, and `src/system/kinstall-core/`,
-whose sources `kinstall` compiles in. How to write a new desktop component is in
+A program under `src/` is an ordinary port: a directory holding a `kpkgbuild` and a `build.sh`.
+It has no `source =` to fetch because the code is in the tree. What the code is written in depends
+on the directory:
+
+- The ports under `src/desktop/` are Qt 6 and KDE Frameworks code built with CMake and
+  extra-cmake-modules, or Plasma and KWin packages in QML and JavaScript. The exceptions are
+  `kdos-runner` and `kdos-notice`, which are C on basu with no Qt.
+- Every program under `src/daemons/` and `src/system/` is C and links no toolkit. `kdos-doc` and
+  `kdos-kfs` also render the two books at build time, with Python, and for *KDOS from Scratch*
+  pandoc and typst.
+
+Two directories have no recipe files, the `kpkgbuild` and `build.sh`:
+
+- `src/system/kdos-kpkg/`. The package manager has to exist before anything can be built with it,
+  so `120_kpkg.sh` compiles it straight into the sysroot. The sysroot is `build/fs`, the root
+  filesystem the build assembles, which the glossary calls the
+  [target tree](../06-reference/glossary.md#target-tree).
+- `src/system/kinstall-core/`, whose sources `kinstall` compiles in.
+
+How to write a new desktop component is in
 [Writing desktop software](../05-developer/writing-desktop-software.md).
 
-The shell scripts in the tables (`kdos-dm`, `kdos-session-wrapper`, `kdos-openarchive`,
-`kdos-updatedb` and `xdg-terminal-exec`) are not compiled: they are installed as they stand from
-`fs/usr/local/`. The build-host scripts live under `ports/`, `script/hooks/` and `testing/`.
+The shell scripts in the tables are `kdos-dm`, `kdos-session-wrapper`, `kdos-openarchive`,
+`kdos-updatedb` and `xdg-terminal-exec`. They are not compiled: they are installed as they stand
+from `fs/usr/local/`. The build-host scripts live under `ports/`, `script/hooks/` and `testing/`.
 
-Three terms recur below; the [glossary](../06-reference/glossary.md) has the full definitions. A
-*KCM* is a page of System Settings. A *pack* is one application, runtime or dataset as a single
-signed filesystem image. A *box* is the rootless podman container an application runs in; a
-*boxed* application is one that runs in a box.
+Three terms recur below. The [glossary](../06-reference/glossary.md) has the full definitions.
+
+- A *KCM* is a page of System Settings.
+- A *pack* is one application, runtime or dataset as a single signed filesystem image.
+- A *box* is the rootless podman container an application runs in. A *boxed* application is one
+  that runs in a box.
 
 ## The desktop
+
+These are the ports under `src/desktop/`: the pieces KDOS adds to the Plasma desktop. The table
+says what each one adds and which chapter documents it.
 
 | Port | What it adds | Documented in |
 |---|---|---|
@@ -92,18 +121,35 @@ signed filesystem image. A *box* is the rootless podman container an application
 | `kdos-discover` | Discover's backend for packs, boxes and ports, and the system-update notifier | [Discover](discover.md#the-kdos-backend) |
 | `kdos-installer-gui` | Install KDOS, the graphical installer over `kinstall` | [kinstall](kinstall.md) |
 
-KDOS also carries patches against KDE's own programs where no setting reaches what it needs. Each is
-a `.patch` beside its port's recipe, opening with a `Subject:` line, and its port's note describes
-it. The ones a person meets are KWin's ([KWin](kwin.md#what-the-port-builds)), Discover's ratings
-switch ([Discover](discover.md#nothing-downloads-on-its-own)) and Kup's restic backend
-([KDOS settings pages](kdos-settings.md#backups)).
+KDOS also carries patches against KDE's own programs where no setting reaches what it needs. A
+patch is a file that records a change to a program's source code. Each is a `.patch` beside its
+port's recipe, opening with a `Subject:` line, and its port's note describes it. The ones a person
+meets are:
+
+- KWin's ([KWin](kwin.md#what-the-port-builds))
+- Discover's ratings switch ([Discover](discover.md#nothing-downloads-on-its-own))
+- Kup's restic backend ([KDOS settings pages](kdos-settings.md#backups))
 
 ## Root daemons
 
-Six daemons run as root. Each is started by a script in `/etc/init.d/`, runs in the foreground
-under `ksvc supervise`, which restarts it if it exits, and installs into `/usr/sbin`. Each
-authorises a request by who is asking, as the kernel or the bus reports it, never by anything the
-message claims. All six are documented in [The daemons](daemons.md).
+A daemon is a long-running program that serves other programs instead of being used directly. Six
+KDOS daemons run as root, the administrator account. They have these things in common:
+
+- A script in `/etc/init.d/` starts each one.
+- Each runs in the foreground under `ksvc supervise`, which restarts it if it exits. Running in
+  the foreground means the daemon never forks itself into the background, so the supervisor that
+  started it can watch it.
+- Each installs into `/usr/sbin`.
+- Each authorises a request by who is asking, as the kernel or the bus reports it, never by
+  anything the message claims.
+
+All six are documented in [The daemons](daemons.md).
+
+The last column of the table says what each daemon owns. Most of it is one of two things. A name
+on the system bus is the address other programs call the daemon by over D-Bus, the message service
+programs use to call one another; the system bus is the one bus the whole machine shares. A path
+ending in `.sock` is a Unix socket, a file through which programs on the same machine exchange
+messages.
 
 | Command | Started by | Owns |
 |---|---|---|
@@ -114,8 +160,9 @@ message claims. All six are documented in [The daemons](daemons.md).
 | `kdos-oomd` | `57_oomd.sh` | Killing a process when memory pressure, as the kernel's pressure-stall information (PSI) reports it, would otherwise leave the desktop unresponsive; `/run/kdos-oomd.sock` |
 | `kdos-packd` | `59_packd.sh` | Mounting, installing and composing application packs, and verifying their signatures; `/run/kdos-packd.sock` |
 
-Two of the daemons have a command-line client: the daemon's own binary under a second name,
-dispatched on its basename, so the socket path and the command words exist in one place.
+Two of the daemons have a command-line client, a command you type to talk to the daemon. The
+client is the daemon's own binary under a second name, dispatched on its basename (the file name
+it was started as). That way the socket path and the command words exist in one place.
 
 | Command | Installed at | Talks to |
 |---|---|---|
@@ -124,11 +171,14 @@ dispatched on its basename, so the socket path and the command words exist in on
 
 ## Programs that run as root on request
 
-KDOS installs no setuid program of its own. Three of its programs run as root when somebody asks,
-each through `pkexec`. A polkit action names the program, and at most its first argument, so each
-program checks the rest of its arguments itself and accepts only a fixed set of words. The image's
-setuid inventory, all of it upstream's, is in
-[The security model](../03-architecture/security-model.md#setuid-binaries).
+A setuid program is one that runs with the rights of the account that owns its file, whoever
+starts it. KDOS installs no setuid program of its own. The image's setuid inventory, all of it
+upstream's, is in [The security model](../03-architecture/security-model.md#setuid-binaries).
+
+Three KDOS programs run as root when somebody asks, each through `pkexec`. `pkexec` is polkit's
+command for running a program as another user, and polkit is the service that decides whether the
+person asking is allowed. A polkit action names the program, and at most its first argument. So
+each program checks the rest of its arguments itself and accepts only a fixed set of words.
 
 | Program | Run by | Does |
 |---|---|---|
@@ -136,13 +186,21 @@ setuid inventory, all of it upstream's, is in
 | `/usr/libexec/kdos-discover/kdos-ports-builder` | Discover, under `io.kdos.ports.build`, which asks for an administrator's password every time | `kdos update install --source <port>`: builds the port on this computer. See [Discover](discover.md#host-software) |
 | `/usr/bin/kinstall` | The graphical installer, under `io.kdos.installer.run` | The install, as `kinstall --config - --unattended --events json`, reading the answers on its standard input. See [kinstall](kinstall.md) |
 
-On the live medium one polkit rule lets the person at the machine run three things with no
-password: the installer, Partition Manager, and the command line
-`kdos persist create [/dev/<name>] --yes`, which the welcome tour uses to add a persistent store.
+On the live [medium](../06-reference/glossary.md#medium), the USB stick or disc image KDOS boots
+from, one polkit rule lets the person at the machine run three things with no password:
+
+- the installer
+- Partition Manager
+- the command line `kdos persist create [/dev/<name>] --yes`, which the welcome tour uses to add a
+  persistent store
+
 That rule, and why the live account needs no password, is in
 [The security model](../03-architecture/security-model.md#who-asks-polkit).
 
 ## Packaging and boxes
+
+These commands install software on the system, build application packs and run applications in
+their boxes.
 
 | Command | What it is | Documented in |
 |---|---|---|
@@ -154,6 +212,9 @@ That rule, and why the live account needs no password, is in
 | `kdos-boxinit` | Process 1 inside a pack box, in place of `distrobox-init`. Statically linked, installed in `/usr/libexec/kdos` | [Packs and boxes](../03-architecture/packs-and-boxes.md#the-box) |
 
 ## System tools
+
+These are KDOS's other commands, from the `kdos` command and the installer to the scripts that
+start the login. Each row links to the page that documents the command.
 
 | Command | Does | Documented in |
 |---|---|---|
@@ -182,7 +243,8 @@ That rule, and why the live account needs no password, is in
 
 ## Build and development tools
 
-These run on a build host and never ship on the target.
+These are for people who build KDOS or work on its ports. They run on a build host, the computer
+that builds KDOS, and never ship on the target, the system being built.
 
 | Command | Does | Documented in |
 |---|---|---|
@@ -191,26 +253,35 @@ These run on a build host and never ship on the target.
 | `ports/update` | The front end to the version checker | [Writing ports](../05-developer/writing-ports.md#checking-for-new-versions) |
 | `ports/fetch` | Fetches every source a recipe names, from the cache, the source archive or upstream, and generates missing vendor bundles. `make fetch` runs it | [Developing](../05-developer/developing.md#where-sources-come-from) |
 | `ports/publish` | Uploads sources the archive lacks into the numbered volumes `ports/shelves` maps each shelf to, plans volumes for new shelves, moves files when a port changes shelf, lists and prunes files no recipe names, freezes a release's source list, and puts a system release on GitHub | [Writing ports](../05-developer/writing-ports.md#publishing-sources) |
-| `script/hooks/pre-push` | Refuses a push that breaks the ports layout (every recipe at `ports/core/<shelf>/<name>/` on a listed shelf, every port name used once across `ports/core` and `src/`), that adds or changes a patch with no `Subject:` line, whose working copy fails `testing/docscheck.sh` or `testing/kfscheck.py` or has a `README.md` that differs from the one `site/home.md` generates, or whose recipes name a source the archive does not hold. Enabled with `git config core.hooksPath script/hooks` | [Developing](../05-developer/developing.md#the-pre-push-check) |
+| `script/hooks/pre-push` | Refuses a push that breaks the ports layout (every recipe at `ports/core/<shelf>/<name>/` on a listed shelf, every port name used once across `ports/core` and `src/`), that adds or changes a patch with no `Subject:` line, whose working copy fails `testing/docscheck.sh` or `testing/kfscheck.py` or has a `README.md` that differs from the one `site/home.md` generates, whose recipes name a source the archive does not hold, or that pins in `ports/sdk.idx` an SDK its release does not hold. Enabled with `git config core.hooksPath script/hooks` | [Developing](../05-developer/developing.md#the-pre-push-check) |
 | `testing/*` | The test harnesses: `selftest.sh` for the C, `plasmatest.sh` for the Qt and QML code in the development container, and the rig, which boots the ISO in QEMU and photographs it over VNC | [Testing](../05-developer/testing.md) |
 
 ## Binaries that answer to several names
 
-Three binaries provide most of KDOS's own commands. Each dispatches on its own basename: it is
-installed once, with a symbolic link for each further name. In `ksvc` and `kpkg` a table in the
-source maps each name to an entry point, and the table and the installed links must agree: a name in
-the table with no entry point fails the link, and a name with no link installed is a program nothing
-can reach. Run under a name missing from its table, each takes its first argument as the name
-instead, so the freshly compiled `kdos-tools` binary runs as `kdos-tools service list` before any
-link exists; when that does not match either, `ksvc` prints the names it knows and `kpkg` reports
-that it has no tool of that name. `kdos-appbox` has no such table: it treats any name it does not
-recognise as the name of a boxed application to launch (an application shim, described below). Two
-root daemons also answer to a second name; see [Root daemons](#root-daemons).
+Three binaries provide most of KDOS's own commands. Each dispatches on its own basename, the file
+name it was started as. The binary is installed once, with a symbolic link (a file that points at
+another file) for each further name. Two root daemons also answer to a second name; see
+[Root daemons](#root-daemons).
+
+In `ksvc` and `kpkg` a table in the source maps each name to an entry point, the function that
+runs that command. The table and the installed links must agree:
+
+- A name in the table with no entry point fails the link, the build step that joins the compiled
+  code into one binary.
+- A name with no link installed is a program nothing can reach.
+
+Run under a name missing from its table, each takes its first argument as the name instead. So the
+freshly compiled `kdos-tools` binary runs as `kdos-tools service list` before any link exists.
+When that does not match either, `ksvc` prints the names it knows and `kpkg` reports that it has
+no tool of that name.
+
+`kdos-appbox` has no such table. It treats any name it does not recognise as the name of a boxed
+application to launch (an application shim, described below).
 
 ### `ksvc` — 12 names
 
 The supervisor, and the system tools built from the same binary. Its source is
-`src/system/kdos-tools/`; the binary is installed as `/usr/sbin/ksvc` and every other name is a
+`src/system/kdos-tools/`. The binary is installed as `/usr/sbin/ksvc` and every other name is a
 link to it.
 
 | Name | Installed at | Is |
@@ -251,17 +322,24 @@ All three are in `/usr/local/bin`.
 | `kdos-box` | The box manager |
 | `xdg-open` | Opening a file or a link with whatever this machine opens it with |
 
-`/usr/local/bin` precedes `/usr/bin` on the `PATH` set by `/etc/profile`, so this binary answers
-`xdg-open` before xdg-utils' script does. That script remains installed, and `kdos-appbox` falls
-back to it by absolute path when nothing it knows claims the type.
+`PATH` is the list of directories the shell searches for a command, in order. `/usr/local/bin`
+precedes `/usr/bin` on the `PATH` set by `/etc/profile`, so this binary answers `xdg-open` before
+xdg-utils' script does. That script remains installed, and `kdos-appbox` falls back to it by
+absolute path when nothing it knows claims the type.
 
-Any other name the binary is invoked under is treated as an application shim: it launches the
-application of that name in its box. The image build writes one such link in `/usr/local/bin` for
-each application in a pack the medium carries, and the default medium carries none. Installing an
-application writes its shim in `~/.local/bin`, so after `kdos app install app.hugin`, `hugin` on
-your `PATH` is `kdos-appbox` dispatching on that name. `kdos-appbox genlaunchers` rewrites the
-system set, and `kdos-box export` adds a `<app>@<box>` shim in `~/.local/bin` for an application in a
-box other than the default one. See [kdos-appbox](kdos-appbox.md#launcher-generation).
+Any other name the binary is invoked under is treated as an application
+[shim](../06-reference/glossary.md#shim): it launches the application of that name in its box.
+Shims come from three places:
+
+- The image build writes one such link in `/usr/local/bin` for each application in a pack the
+  medium carries, and the default medium carries none. `kdos-appbox genlaunchers` rewrites the
+  system set.
+- Installing an application writes its shim in `~/.local/bin`. So after
+  `kdos app install app.hugin`, `hugin` on your `PATH` is `kdos-appbox` dispatching on that name.
+- `kdos-box export` adds a `<app>@<box>` shim in `~/.local/bin` for an application in a box other
+  than the default one.
+
+See [kdos-appbox](kdos-appbox.md#launcher-generation).
 
 ## See also
 

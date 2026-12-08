@@ -1,22 +1,29 @@
 # Architecture overview
 
-This chapter is the map of a running KDOS machine: what is compiled from where, which programs
-start which, where the line between the host and an application's container falls, which
-processes are alive on a working desktop, and where each kind of state is kept on disk. It is
-written for anyone who wants the whole system in view before reading about one part of it: a
-person evaluating KDOS, an administrator tracing where something lives, or a contributor about to
-change code. Read [Why KDOS](../01-philosophy/why-kdos.md) first for what the system is for; read
-this chapter before the rest of Part III, because each of those chapters expands one region of
-this map and assumes the words introduced here. The build side of the same picture, from a clone
-of the repository to a bootable ISO, is told in
-[How KDOS is built](../05-developer/how-kdos-is-built.md). Terms not defined on this page are in
-the [Glossary](../06-reference/glossary.md).
+This chapter is the map of a running KDOS machine. Read it when you want the whole system in view
+before you study one part of it: when you are evaluating KDOS, when you administer a machine and
+want to trace where something lives, or when you are about to change code.
+
+The map covers five things:
+
+- what is compiled from where;
+- which programs start which;
+- where the line falls between the [host](../06-reference/glossary.md#host) (the KDOS system
+  itself) and an application's container;
+- which processes are alive on a working desktop;
+- where each kind of state is kept on disk.
+
+Read [Why KDOS](../01-philosophy/why-kdos.md) first for what the system is for. Read this chapter
+before the rest of Part III, because each of those chapters expands one region of this map and
+assumes the words introduced here. The build side of the same picture, from a clone of the
+repository to a bootable ISO, is told in [How KDOS is built](../05-developer/how-kdos-is-built.md).
+Terms not defined on this page are in the [Glossary](../06-reference/glossary.md).
 
 ## The three rings
 
-Every piece of software on a KDOS machine belongs to exactly one of three **rings**. The ring
-decides where the software's source comes from, how it is built and packaged, and who maintains
-it.
+Every piece of software on a KDOS machine belongs to exactly one of three **rings**. Knowing a
+program's ring tells you three things about it: where its source comes from, how it is built and
+packaged, and who maintains it.
 
 | Ring | Lives in | Contains | Built by |
 |---|---|---|---|
@@ -24,35 +31,72 @@ it.
 | Desktop | `src/desktop/`, `src/daemons/`, `src/system/`, `src/art/`, `src/libs/` | KDOS's own code: the settings pages, panel widgets, KWin effects and scripts, the Discover backend and the graphical installer that make Plasma a KDOS desktop; the root daemons; the `kdos` command, the package manager, the box runtime and the installer; the colour, icon, wallpaper, sound, splash and login-screen art; and the `libk*` C libraries they share | Compiled on the build machine from this repository's own source |
 | Outer | `src/system/kdos-appbox/catalogue` | Applications KDOS does not port natively, and alternatives to those it does: browsers, office suites, CAD, media tools, IDEs, games | Declared as Debian packages; built by podman on the machine that asks for them |
 
-A **port** is one unit of the first two rings: a directory holding a recipe (`kpkgbuild`,
-declarative metadata that is parsed and never sourced) and a `build.sh` beside it. `kpkg`, the
-package manager, builds a port into a package and installs it. In the core ring, musl is the C
-library, the GNU tools (coreutils, grep, sed, gawk, findutils), each a separate program, are the
-base system's command line, and sysvinit's `init` is PID 1.
+### Ports and the core ring
+
+A **port** is one unit of the first two rings. It is a directory holding two files: a recipe named
+`kpkgbuild`, and a `build.sh` beside it. The recipe is declarative metadata: it is parsed and never
+sourced, which means it is read as a list of keys and values and never run as a shell script.
+`kpkg`, the package manager, builds a port into a package and installs it.
+
+In the core ring:
+
+- musl is the C library, the library through which programs reach the kernel.
+- The GNU tools (coreutils, grep, sed, gawk, findutils), each a separate program, are the base
+  system's command line.
+- sysvinit's `init` is PID 1: the first program the kernel starts, which has process ID 1 and
+  from which every other program on the running system descends.
+
+### What belongs to KDE and what belongs to KDOS
 
 The boundary between the rings follows ownership. The desktop is KDE Plasma 6.8, built from
-upstream's release tarballs like any other port: KWin is the Wayland compositor and window manager,
-`plasmashell` draws the panels and the desktop, System Settings and Discover are the settings and
-software centres, and the KDE Gear applications (Dolphin, Konsole, Kate, Okular and the rest) are
-the everyday programs. KDOS does not fork any of it. What makes it KDOS is in the desktop ring: data
-packages Plasma already knows how to load (colour schemes, global themes, a Plasma style, desk
-layouts, an SDDM theme), Qt and QML code written against Plasma's own plug-in interfaces (settings
-modules, widgets, a KRunner runner, KWin effects and scripts, a Discover backend), a handful of
-patches carried against KDE modules where no setting exists, and the root daemons those pages talk
-to. [Principles](../01-philosophy/principles.md) gives the reasons.
+upstream's release tarballs like any other port. Its main parts are these:
 
-Applications, the programs a person opens to do work unrelated to the operating system, come from
-either of two places. A natively ported application is a core-ring recipe like any other: Firefox
-ESR, Thunderbird, LibreOffice, GIMP, Inkscape, Krita, KiCad, FreeCAD and VLC are among them, beside
-KDE Gear, all but five of its modules. The toolkits and the applications build in two phases of their own: `43_toolkits`
-builds GTK 3 and 4, Qt 5 and 6, KDE Frameworks, wxWidgets, FLTK and Motif with every library over
-them that something else links (VLC is one, since other programs depend on it, and so are the
-Plasma libraries the Gear applications link), and `44_apps` builds the applications nothing
-depends on. Tk needs nothing past the X11 libraries and is built earlier, in `42_graphics`. A
-toolkit with a Wayland back end is built with it as the default and its X11 back end compiled in;
-Tk and Motif have only an X11 back end, and Xwayland serves them and any other program that has only
-an X11 path. Anything not ported natively is in the outer ring and runs in a container rather than
-on the host.
+- KWin is the Wayland compositor and window manager: the program that places the windows and
+  draws them on the screen.
+- `plasmashell` draws the panels and the desktop.
+- System Settings and Discover are the settings and software centres.
+- The KDE Gear applications (Dolphin, Konsole, Kate, Okular and the rest) are the everyday
+  programs.
+
+KDOS does not fork any of it. What makes it KDOS is in the desktop ring:
+
+- data packages Plasma already knows how to load (colour schemes, global themes, a Plasma style,
+  desk layouts, an SDDM theme);
+- Qt and QML code written against Plasma's own plug-in interfaces (settings modules, widgets, a
+  KRunner runner, KWin effects and scripts, a Discover backend);
+- a handful of patches carried against KDE modules where no setting exists;
+- the root daemons those pages talk to.
+
+[Principles](../01-philosophy/principles.md) gives the reasons.
+
+### Where applications come from
+
+Applications are the programs a person opens to do work unrelated to the operating system. They
+come from either of two places.
+
+A natively ported application is a core-ring recipe like any other. Firefox ESR, Thunderbird,
+LibreOffice, GIMP, Inkscape, Krita, KiCad, FreeCAD and VLC are among them, beside KDE Gear, all but
+five of its modules. Anything not ported natively is in the outer ring and runs in a container
+rather than on the host.
+
+The toolkits (the libraries an application uses to draw its windows and controls) and the
+applications build in two [phases](../06-reference/glossary.md#phase) of their own, a phase being
+one stage of the build:
+
+- `43_toolkits` builds GTK 3 and 4, Qt 5 and 6, KDE Frameworks, wxWidgets, FLTK and Motif with
+  every library over them that something else links. VLC is one, since other programs depend on
+  it, and so are the Plasma libraries the Gear applications link.
+- `44_apps` builds the applications nothing depends on.
+
+Tk needs nothing past the X11 libraries and is built earlier, in `42_graphics`.
+
+Wayland and X11 are the two protocols a graphical Linux program can use to put its windows on the
+screen, and a toolkit's back end is the part of it that speaks one of them. A toolkit with a
+Wayland back end is built with it as the default and its X11 back end compiled in. Tk and Motif
+have only an X11 back end, and Xwayland serves them and any other program that has only an X11
+path.
+
+### How large each ring is
 
 The sizes, counted as directories holding a `kpkgbuild` (and, for the catalogue, lines whose
 first field is `app`):
@@ -64,22 +108,33 @@ first field is `app`):
 | All port repositories | about 2,400 recipes; the exact counts are in [Status](../06-reference/status.md#scale) |
 | Catalogue `app` rows (outer ring) | 97 |
 
+### Shelves
+
 `ports/core` files each port one level down, on a **shelf** named for its subject:
 `ports/core/<shelf>/<name>/`, such as `ports/core/kde/kwin/` or `ports/core/fonts/noto-fonts/`.
-The closed list of 102 shelves, one line each with its source-archive volume and what belongs on
-it, is the file `ports/shelves`. A shelf is only where a recipe is filed. It subdivides the core
-ring and is not a ring of its own; a port is known everywhere by its bare name, and no dependency
-line, package or database entry records its shelf.
+The file `ports/shelves` is the closed list of 102 shelves. It has one line for each shelf, with
+its source-archive volume and what belongs on it.
 
-The four `src/` areas that hold recipes are port repositories in their own right and use the same
+A shelf is only where a recipe is filed. It subdivides the core ring and is not a ring of its own.
+A port is known everywhere by its bare name, and no dependency line, package or database entry
+records its shelf.
+
+### Where kpkg looks for recipes
+
+The four `src/` areas that hold recipes are port repositories in their own right. They use the same
 two-file recipe format as `ports/core`, so building the desktop is not a special case anywhere in
-the build system. Each area holds its ports directly, with no shelves. `kpkg` searches the
-repositories named in `PORT_REPO`, an environment variable that overrides the same key in
-`/etc/kpkg.conf`. The shipped file names `/ports/core` and the four areas under `/ports/src`, which
-is where an installed machine keeps its recipe tree. Inside the build's chroot `/ports` is the
-repository's own `ports/` directory, which has no `src/`, so the early phases see only
-`/ports/core`, and the environment file of each later phase sets the variable to add the areas
-from the repository mounted at `/kdos`:
+the build system. Each area holds its ports directly, with no shelves.
+
+`kpkg` searches the repositories named in `PORT_REPO`, an environment variable that overrides the
+same key in `/etc/kpkg.conf`. The shipped file names `/ports/core` and the four areas under
+`/ports/src`, which is where an installed machine keeps its recipe tree.
+
+The build is different, because its commands run in a
+[chroot](../06-reference/glossary.md#chroot): each process has had its root directory changed, so
+it sees one directory tree as `/`. Inside the build's chroot `/ports` is the repository's own
+`ports/` directory, which has no `src/`, so the early phases see only `/ports/core`. The
+environment file of each later phase sets the variable to add the areas from the repository
+mounted at `/kdos`:
 
 | Phases (`script/phases/<phase>/phase.env`) | `PORT_REPO` |
 |---|---|
@@ -87,25 +142,38 @@ from the repository mounted at `/kdos`:
 | `40_lang` to `44_apps`, `60_kernel` | `/ports/core /kdos/src/system /kdos/src/art` |
 | `50_desktop` | `/ports/core /kdos/src/system /kdos/src/art /kdos/src/desktop /kdos/src/daemons` |
 
-`src/desktop` and `src/daemons` join the search only in `50_desktop` because their code links
-KWin, `libplasma`, Discover's library and the Plasma session, which that phase installs, and the
-daemons serve that session. `src/libs/` holds no recipes: each port of KDOS's own compiles the
-library sources it needs into its own binaries. `src/devtools/` holds none either: `kdosbuild` and
-`kdos-portup` run on the build machine and are never installed. Two directories in a port area
-have no recipe. `src/system/kdos-kpkg` is the package manager itself: the bootstrap step
-`script/phases/10_bootstrap/120_kpkg.sh` compiles it, because it has to exist before any recipe can
-be read. `src/system/kinstall-core` is the installer's engine, which the `kdos-installer` port and
-the bootstrap step `130_kinstall.sh` both compile in from beside it. How the phases follow one another is the subject of
-[How KDOS is built](../05-developer/how-kdos-is-built.md), and how the package lists of `40_lang`
-to `44_apps` are split into one file per shelf under `packages.d/` is in its section
-[The userland](../05-developer/how-kdos-is-built.md#the-userland-40_lang-to-44_apps); every port,
+`src/desktop` and `src/daemons` join the search only in `50_desktop`. Their code links KWin,
+`libplasma`, Discover's library and the Plasma session, which that phase installs, and the daemons
+serve that session.
+
+Not every directory under `src/` is a port:
+
+- `src/libs/` holds no recipes: each port of KDOS's own compiles the library sources it needs into
+  its own binaries.
+- `src/devtools/` holds none either: `kdosbuild` and `kdos-portup` run on the build machine and are
+  never installed.
+- Two directories in a port area have no recipe. `src/system/kdos-kpkg` is the package manager
+  itself: the bootstrap step `script/phases/10_bootstrap/120_kpkg.sh` compiles it, because it has
+  to exist before any recipe can be read. `src/system/kinstall-core` is the installer's engine,
+  which the `kdos-installer` port and the bootstrap step `130_kinstall.sh` both compile in from
+  beside it.
+
+How the phases follow one another is the subject of
+[How KDOS is built](../05-developer/how-kdos-is-built.md). How the package lists of `40_lang` to
+`44_apps` are split into one file per shelf under `packages.d/` is in its section
+[The userland](../05-developer/how-kdos-is-built.md#the-userland-40_lang-to-44_apps). Every port,
 listed by shelf, is in [The ports catalogue](../06-reference/ports-catalogue.md).
 
 ## From power-on to a drawn window
 
+This section follows the machine from the power button to a desktop you can use. It is the place
+to start when a machine stops somewhere on the way and you want to know which program was in
+charge at that point.
+
 A KDOS machine reaches a usable desktop through a chain of handoffs, each program starting or
-executing the next. There is no service manager in the chain: PID 1 is sysvinit's `init`, which
-runs one start-up script and keeps the display manager and the consoles alive. elogind tracks who
+executing the next. There is no service manager, a program that starts and supervises the system's
+services, in the chain. PID 1 is sysvinit's `init`, which runs one start-up script and keeps the
+display manager (the program that shows the login screen) and the consoles alive. elogind tracks who
 is logged in and hands the screen and the input devices to the session at the front; it starts
 nothing.
 
@@ -153,16 +221,26 @@ The terms in that chart, in order:
 
 ### The console and the splash
 
-From the initramfs until `rcS` finishes, `kdos-splash` draws the boot progress on the
-framebuffer, and `rcS` reports one step to it per enabled service script. The passphrase prompt
-for an encrypted root is drawn through the splash. At its end `rcS` leaves the first of the two
-marks that confirm a tried A/B slot, then tells the splash to hand the screen over: the splash
-draws its settled frame once more and stops drawing before `rcS` returns, so the login screen's
-compositor, which `init` starts only after that, never competes with it for the display, and
-that frame stays on screen until the compositor's first frame replaces it. The
-second mark is written once a desktop session has answered for a minute, and `kdos-sysupdated`
-confirms the slot only when both exist. Where kernel messages go, how the splash survives the
-change of root, and how a slot is confirmed are in [The splash](boot-and-init.md#the-splash),
+The splash is the picture of boot progress you see while the machine starts. From the initramfs
+until `rcS` finishes, `kdos-splash` draws it on the framebuffer, the kernel's basic device for
+putting pixels on the screen. `rcS` reports one step to it per enabled service script. The
+passphrase prompt for an encrypted root is drawn through the splash.
+
+At its end `rcS` does two things:
+
+1. It leaves the first of the two marks that confirm a tried A/B slot.
+2. It tells the splash to hand the screen over. The splash draws its settled frame once more and
+   stops drawing before `rcS` returns.
+
+`init` starts the login screen's compositor only after that, so the compositor never competes with
+the splash for the display. The settled frame stays on screen until the compositor's first frame
+replaces it.
+
+The second mark is written once a desktop session has answered for a minute, and `kdos-sysupdated`
+confirms the slot only when both exist.
+
+Where kernel messages go, how the splash survives the change of root, and how a slot is confirmed
+are in [The splash](boot-and-init.md#the-splash),
 [Command-line parameters KDOS reads](boot-and-init.md#command-line-parameters-kdos-reads) and
 [Counting and confirming](boot-and-init.md#counting-and-confirming).
 
@@ -170,60 +248,112 @@ change of root, and how a slot is confirmed are in [The splash](boot-and-init.md
 
 `/etc/inittab` runs `kdos-dm` on `tty1`, and `kdos-dm` executes SDDM. SDDM's login screen is a QML
 greeter in the KDOS theme, running on a `kwin_wayland` of its own with no X server anywhere on the
-path. The password is checked through PAM: `pam_elogind` registers the session with elogind,
-`pam_turnstile` makes the user's runtime directory and, at the first login, starts the user's
-services, and `pam_kwallet5` keeps the password to unlock the wallet. SDDM then runs the session
-as that user through `kdos-session-wrapper`.
+path.
 
-Autologin is SDDM's alone, set in `/etc/sddm.conf.d/kde_settings.conf`: the live medium logs the
-account `kdos` straight in, and an installed machine shows the login screen. The one exception is
-a machine with an encrypted root and a single account whose installer was asked for autologin:
-the disk passphrase has already been typed, so SDDM logs the account in and the session starts
-behind the lock screen. If SDDM is missing, cannot run its greeter, or exits three times inside a
-minute, `kdos-dm` puts a password prompt on `tty1` instead, never an autologin. `tty2` is a plain
-`agetty` and stays one: it is the recovery console to switch to when the desktop on `tty1` does not
-come up, which includes a greeter that SDDM keeps restarting without ever exiting. The serial port
-`ttyS0` logs root in with no password on the live medium, for debugging, and asks for a login on an
-installed system. See [The console](boot-and-init.md#the-console).
+The password is checked through PAM, the pluggable authentication modules: a stack of small
+libraries that each do one job at a login. Three of them matter here:
+
+- `pam_elogind` registers the session with elogind.
+- `pam_turnstile` makes the user's runtime directory and, at the first login, starts the user's
+  services.
+- `pam_kwallet5` keeps the password to unlock the wallet.
+
+SDDM then runs the session as that user through `kdos-session-wrapper`.
+
+Autologin, which starts a session without asking for a password, is SDDM's alone. It is set in
+`/etc/sddm.conf.d/kde_settings.conf`: the live medium logs the account `kdos` straight in, and an
+installed machine shows the login screen. The one exception is a machine with an encrypted root
+and a single account whose installer was asked for autologin. There the disk passphrase has
+already been typed, so SDDM logs the account in and the session starts behind the lock screen.
+
+The text consoles and the serial port are the ways in when the graphical login is not available.
+They behave as follows:
+
+- If SDDM is missing, cannot run its greeter, or exits three times inside a minute, `kdos-dm` puts
+  a password prompt on `tty1` instead, never an autologin.
+- `tty2` is a plain `agetty` and stays one. It is the recovery console to switch to when the
+  desktop on `tty1` does not come up, which includes a greeter that SDDM keeps restarting without
+  ever exiting.
+- The serial port `ttyS0` logs root in with no password on the live medium, for debugging, and
+  asks for a login on an installed system.
+
+See [The console](boot-and-init.md#the-console).
 
 ### The session
 
-`kdos-session-wrapper` is SDDM's session command. It runs the user's login profile, so
-`/etc/profile.d` reaches Plasma as it reaches a console login; it insists that the user's session
-bus answers at the fixed address `$XDG_RUNTIME_DIR/bus`, the one every box is given, and refuses to
-start the session when it does not; it sets `XDG_CURRENT_DESKTOP=KDE` and puts KDOS's defaults on
-`XDG_CONFIG_DIRS`; it starts the boxes behind the pinned applications warming up; and then it runs
-`startplasma-wayland`. Plasma starts the classic way, without systemd (`startkderc`
-`systemdBoot=false`): `startplasma-wayland` runs KWin under `kwin_wayland_wrapper`, which holds the
-Wayland socket and restarts KWin after a crash so clients reconnect, and `plasma_session` starts
-the session manager `ksmserver`, the module host `kded6`, `plasmashell` and everything in the
-autostart directories.
+A session is everything that runs for you between logging in and logging out.
+`kdos-session-wrapper` is SDDM's session command, the program SDDM runs to start one. It does
+these things:
+
+- It runs the user's login profile, so `/etc/profile.d` reaches Plasma as it reaches a console
+  login.
+- It insists that the user's session bus answers at the fixed address `$XDG_RUNTIME_DIR/bus`, the
+  one every box is given, and refuses to start the session when it does not. The session bus is
+  the D-Bus message channel through which one user's programs talk to each other.
+- It sets `XDG_CURRENT_DESKTOP=KDE` and puts KDOS's defaults on `XDG_CONFIG_DIRS`.
+- It starts warming up the boxes behind the pinned applications, in the background.
+- Then it runs `startplasma-wayland`.
+
+Plasma starts the classic way, without systemd (`startkderc` `systemdBoot=false`).
+`startplasma-wayland` runs KWin under `kwin_wayland_wrapper`, which holds the Wayland socket and
+restarts KWin after a crash so clients reconnect. `plasma_session` starts the session manager
+`ksmserver`, the module host `kded6`, `plasmashell` and everything in the autostart directories.
 
 The user's own services are not started by the session but by turnstile, before the session
-begins: the scripts in `/etc/kdos/user-services` (the session bus, the account's one `ssh-agent`,
-PipeWire, WirePlumber, `pipewire-pulse`, `mpd` when it has a configuration, the user's timers, and
-one that starts nothing and stops the user's containers at the end) run under `ksvc` exactly as
-the system's do under `rcS`, live as long as the user has any login, and stop at the last logout
-unless the user lingers. [The session](session.md#starting-a-session) covers the session from the
-PAM stack to the logout, and [Boot and init](boot-and-init.md) everything up to the login screen.
+begins. They are the scripts in `/etc/kdos/user-services`:
+
+- the session bus;
+- the account's one `ssh-agent`;
+- PipeWire, WirePlumber and `pipewire-pulse`;
+- `mpd` when it has a configuration;
+- the user's timers;
+- one that starts nothing and stops the user's containers at the end.
+
+These scripts run under `ksvc` exactly as the system's do under `rcS`. They live as long as the
+user has any login, and stop at the last logout unless the user lingers.
+
+[The session](session.md#starting-a-session) covers the session from the PAM stack to the logout,
+and [Boot and init](boot-and-init.md) everything up to the login screen.
 
 ## The host and a box
 
-An outer-ring application runs in a **box**: a rootless podman container. A box's root
-filesystem is either a container image built on the machine by podman from the catalogue, or a
-stack of mounted **packs** (signed EROFS filesystem images, described in
-[Packs and boxes](packs-and-boxes.md)); either way `kdos-appbox` creates the container itself with
-`podman create`. A box made with `kdos-box create` from any other container image is created by
-`distrobox` instead. The installation medium carries no boxed applications. Each application installed
-on the machine is also a command on the host and an entry in the application menu: installing it writes a desktop entry, a symbolic link
-named after it in `~/.local/bin` pointing at `kdos-appbox`, and a row in the per-user `alien-apps`
-table. `kdos-appbox` looks up the name it was called by in that table, which maps an application
-name to the command line that runs it inside its box, and runs that command in the right box.
+This section matters when you install an application that KDOS does not port natively and want to
+know what it can see of your machine.
+
+An outer-ring application runs in a **box**: a rootless podman container. A container is a group
+of processes that the kernel shows a filesystem of their own, and rootless means that an ordinary
+user runs it, without root's privileges.
+
+A box's root filesystem is one of two things:
+
+- a container image built on the machine by podman from the catalogue; or
+- a stack of mounted **packs** (signed EROFS filesystem images, described in
+  [Packs and boxes](packs-and-boxes.md)).
+
+Either way `kdos-appbox` creates the container itself with `podman create`. A box made with
+`kdos-box create` from any other container image is created by `distrobox` instead. The
+installation medium carries no boxed applications.
+
+Each application installed on the machine is also a command on the host and an entry in the
+application menu. Installing it writes three things:
+
+- a desktop entry, the file that puts it in the menu;
+- a symbolic link named after it in `~/.local/bin` pointing at `kdos-appbox`;
+- a row in the per-user `alien-apps` table.
+
+`kdos-appbox` looks up the name it was called by in that table, which maps an application name to
+the command line that runs it inside its box, and runs that command in the right box.
+
+### What a box shares with the host
 
 A box shares more with the host than a sandbox built for isolation would. Its defaults are the
 flags a plain `distrobox create` passes, and a per-box profile in
-`~/.config/kdos/boxes/<box>.conf` takes individual namespaces away. The namespace keys are applied when the box is created, so changing
-one means recreating the box; the profile's `grant` key, described below, is read by KWin instead.
+`~/.config/kdos/boxes/<box>.conf` takes individual namespaces away. A namespace is the kernel
+feature that gives a container its own view of one kind of resource, such as the network or the
+list of processes.
+
+The namespace keys are applied when the box is created, so changing one means recreating the box.
+The profile's `grant` key, described below, is read by KWin instead.
 
 | Shared by default | Profile key that takes it away |
 |---|---|
@@ -241,42 +371,52 @@ application looks for them. (A box built by `distrobox` does see the host's root
 
 Four consequences follow.
 
-A boxed application takes the desktop's look from what it can reach: the colour scheme and the
-light or dark preference through the portal's Settings interface, and the KDE runtime row of the
-catalogue installs Plasma's own platform theme into boxes that want it. See
+**The look.** A boxed application takes the desktop's look from what it can reach: the colour
+scheme and the light or dark preference through the portal's Settings interface, and the KDE
+runtime row of the catalogue installs Plasma's own platform theme into boxes that want it. See
 [Theming](../02-user-guide/theming.md).
 
-A box reaches the session bus at the fixed path in its runtime directory, and what answers there
-is a proxy, `xdg-dbus-proxy`, that passes the portals, notifications and the names the box's own
-applications own, and hides the rest of the desktop's bus (KWin's scripting and screenshot
-interfaces, the global shortcuts, the clipboard history, the panel's scripting) by name.
+**The session bus.** A box reaches the session bus at the fixed path in its runtime directory, and
+what answers there is a proxy, `xdg-dbus-proxy`. The proxy passes the portals, notifications and
+the names the box's own applications own. It hides the rest of the desktop's bus (KWin's scripting
+and screenshot interfaces, the global shortcuts, the clipboard history, the panel's scripting) by
+name.
 
-A box reaches the host's services through portals. Choosing a file, opening a link with another
-application, capturing the screen and asking for access go through `xdg-desktop-portal`, whose KDE
-back end, `xdg-desktop-portal-kde`, draws the dialogs in Plasma's own look. See
-[Portals](session.md#portals).
+**The host's services.** A box reaches the host's services through portals. Choosing a file,
+opening a link with another application, capturing the screen and asking for access go through
+`xdg-desktop-portal`, whose KDE back end, `xdg-desktop-portal-kde`, draws the dialogs in Plasma's
+own look. See [Portals](session.md#portals).
 
-A boxed Wayland client is tagged by KWin. `kdos-boxsock` binds one Wayland socket per box launcher
-and registers it with KWin through the security-context protocol (the Wayland protocol that lets a
-compositor mark every client arriving on one socket as sandboxed). Every client connecting on it
-is refused the window list, fake input, screen capture, clipboard managers, the panel and overlay
-surfaces and the rest of KWin's privileged globals unless the box's `grant` key names them, its
-windows carry the box's launcher id as their application id, and their title bar shows a box glyph
-in the box's colour. The tag holds only for clients that connect through that socket, which is why
-a box's own runtime directory holds no other. See
-[Sandboxed clients](security-model.md#sandboxed-clients).
+**The windows.** A boxed Wayland client is tagged by KWin. `kdos-boxsock` binds one Wayland socket
+per box launcher and registers it with KWin through the security-context protocol (the Wayland
+protocol that lets a compositor mark every client arriving on one socket as sandboxed). Three
+things follow for every client connecting on that socket:
+
+- It is refused the window list, fake input, screen capture, clipboard managers, the panel and
+  overlay surfaces and the rest of KWin's privileged globals unless the box's `grant` key names
+  them.
+- Its windows carry the box's launcher id as their application id.
+- Their title bar shows a box glyph in the box's colour.
+
+The tag holds only for clients that connect through that socket, which is why a box's own runtime
+directory holds no other. See [Sandboxed clients](security-model.md#sandboxed-clients).
 
 `kdos-boxsock` runs as the desktop user, one process per box launcher, started detached by
 `kdos-appbox` at the box's first launch in a session. It holds the security context open until
-KWin exits, so the tagged socket outlives a stopped box and ends with the session that served it;
-the next launch after a restart binds a new one.
+KWin exits, so the tagged socket outlives a stopped box and ends with the session that served it.
+The next launch after a restart binds a new one.
 
 ## A running system
 
-This is the process tree of a working desktop, as the live medium runs it. Scripts marked "skipped
-until configured" are installed but start nothing until their configuration file, account or data
-directory exists; those marked "skipped when there is nothing to manage" stand down on a machine
-without the hardware or filesystem they look after.
+This is the process tree of a working desktop, as the live medium runs it. Use it to find out
+which program started a process you see on your machine, and in what order the services come up.
+
+Two labels in the tree need a word:
+
+- Scripts marked "skipped until configured" are installed but start nothing until their
+  configuration file, account or data directory exists.
+- Those marked "skipped when there is nothing to manage" stand down on a machine without the
+  hardware or filesystem they look after.
 
 ```
 init (PID 1, sysvinit)
@@ -294,6 +434,7 @@ init (PID 1, sysvinit)
  │   ├─ disabled as shipped: 70 sshd
  │   ├─ on the live medium only: 04 live-root   63 live-installer   64 live-screenreader
  │   ├─ on an OEM install only: 62 plasma-setup
+ │   ├─ in a QEMU or VMware guest only: 58 spice-vdagentd   58 vmtoolsd
  │   ├─ skipped when there is nothing to manage: 43 boltd
  │   │    44 switcheroo-control   48 iio-sensor-proxy   51 mdmonitor
  │   │    53 xfs_healer   54 thermald   64 lircd
@@ -335,54 +476,85 @@ init (PID 1, sysvinit)
  └─ serial-getty ttyS0        root on the live medium, a login prompt when installed
 ```
 
-`rcS` runs every executable `/etc/init.d/NN_name.sh` in the order the shell sorts them, skipping
+### How the service scripts run
+
+`rcS` runs every executable `/etc/init.d/NN_name.sh` in the order the shell sorts them. It skips
 any whose service name (the file name without its number and `.sh`, such as `sshd`) has a marker
 file in `/etc/service.disabled/`. `rcK`, which `/etc/inittab` runs at shutdown, stops the same set
-in reverse, except the firewall ruleset, which stays loaded through shutdown. Fifty-one of the
-scripts ship in the image's `fs/` tree, and twenty-two ports install twenty-four more, such as `43_boltd` by `bolt` and `83_samba` by `samba`. The image ships `sshd`
-with its marker in place; the installer offers NetworkManager, Bluetooth, the mixer state, CUPS
-and `sshd` as choices, and leaves `sshd` off unless it is switched on
-([Answer files](../04-programs/kinstall.md#answer-files) lists them). A script that starts a
-long-running daemon runs it under `ksvc`, KDOS's service supervisor, which keeps the daemon in the
-foreground and restarts it when it exits; the one-shot scripts (modules, sysctl, zram, the
-firewall ruleset and the like) do their work and return. A daemon that owns a name on the system
-bus is started by its script and never by the bus, so there is one supervised copy of it. The full
-list is in [rcS and the service scripts](boot-and-init.md#rcs-and-the-service-scripts); see also
-[The daemons](../04-programs/daemons.md).
+in reverse, except the firewall ruleset, which stays loaded through shutdown.
 
-`cronie`, at `85_crond`, runs only users' own crontabs; the timers the system ships are `snooze`
+Fifty-four of the scripts ship in the image's `fs/` tree, and twenty-two ports install twenty-four
+more, such as `43_boltd` by `bolt` and `83_samba` by `samba`.
+
+The image ships `sshd` with its marker in place. The installer offers NetworkManager, Bluetooth,
+the mixer state, CUPS and `sshd` as choices, and leaves `sshd` off unless it is switched on
+([Answer files](../04-programs/kinstall.md#answer-files) lists them).
+
+The scripts are of two kinds:
+
+- A script that starts a long-running daemon (a program that runs in the background and serves
+  requests) runs it under `ksvc`, KDOS's service supervisor, which keeps the daemon in the
+  foreground and restarts it when it exits.
+- The one-shot scripts (modules, sysctl, zram, the firewall ruleset and the like) do their work
+  and return.
+
+A daemon that owns a name on the system bus is started by its script and never by the bus, so
+there is one supervised copy of it. The system bus is the D-Bus message channel shared by the
+whole machine, where a daemon answers under a name it owns.
+
+The full list is in [rcS and the service scripts](boot-and-init.md#rcs-and-the-service-scripts);
+see also [The daemons](../04-programs/daemons.md).
+
+`cronie`, at `85_crond`, runs only users' own crontabs. The timers the system ships are `snooze`
 loops under `18_timers`, read from `/etc/kdos/timers.d`, so the two schedulers never share a job.
 
 ### How the screen is drawn
 
 KWin draws the screen. It takes the display through elogind, composites every window with OpenGL
-over EGL on the kernel's DRM device, and puts the result on each output; a fullscreen window that
-can be shown as it is goes to the display directly. On a machine or virtual machine with no GPU
-rendering, Mesa's software renderer, llvmpipe, does the same work on the processor, and KWin turns
-off the effects that would cost too much there.
+over EGL on the kernel's DRM device, and puts the result on each output. To composite is to
+combine the pictures the windows drew into the one picture the display shows, and the DRM device
+is the kernel's interface to the graphics hardware. A fullscreen window that can be shown as it is
+goes to the display directly.
 
-Everything else on the screen is a Wayland client of KWin. `plasmashell` draws the panels, the
-desktop, the notifications and the widgets in QML with Qt Quick, in the `kdos` Plasma style and the
-accent's colour scheme; System Settings, Discover, the KDE applications and KDOS's own settings
-pages draw with Qt and Kirigami in the same scheme; a GTK application draws in the Breeze GTK theme
-KDE keeps in step with the scheme; an X11-only program draws through Xwayland, and a boxed
-application draws whatever its own toolkit draws. Window title bars are KWin's decoration, Breeze,
-configured square and coloured from the scheme. The whole of that look is in
-[The design language](design-language.md), and where a window goes in
+On a machine or virtual machine with no GPU rendering, Mesa's software renderer, llvmpipe, does
+the same work on the processor, and KWin turns off the effects that would cost too much there.
+
+Everything else on the screen is a Wayland client of KWin, a program that hands KWin its windows
+to show:
+
+- `plasmashell` draws the panels, the desktop, the notifications and the widgets in QML with Qt
+  Quick, in the `kdos` Plasma style and the accent's colour scheme.
+- System Settings, Discover, the KDE applications and KDOS's own settings pages draw with Qt and
+  Kirigami in the same scheme.
+- A GTK application draws in the Breeze GTK theme KDE keeps in step with the scheme.
+- An X11-only program draws through Xwayland.
+- A boxed application draws whatever its own toolkit draws.
+
+Window title bars are KWin's decoration, Breeze, configured square and coloured from the scheme.
+The whole of that look is in [The design language](design-language.md), and where a window goes in
 [The window model](window-model.md).
 
 **Phosphor mode** is the one exception to "KWin draws what the clients drew". It is an opt-in
 full-screen effect built into KWin, `kdos_crt`, that draws every output through a CRT shader, with
-three window-motion effects beside it. It is off by default, needs GPU rendering, and is switched by
-`kdos phosphor`; see [Phosphor mode](design-language.md#phosphor-mode).
+three window-motion effects beside it. It is off by default, needs GPU rendering, and is switched
+by `kdos phosphor`; see [Phosphor mode](design-language.md#phosphor-mode).
 
 ## The root daemons
 
-Six KDOS daemons run as root, each supervised by `ksvc` as a foreground process. Four answer a Unix
-socket in `/run`, one line per request, and decide who may ask by the connecting process's
-credentials as the kernel reports them (`SO_PEERCRED`: its user and groups), not by the socket
-file's permissions. Three serve the system bus, where every method is put to polkit for the calling
-process; `kdos-powerd` answers both ways.
+A daemon that runs as root can change anything on the machine, so this section says what each of
+KDOS's own does and who is allowed to ask it.
+
+Six KDOS daemons run as root, each supervised by `ksvc` as a foreground process. They take
+requests in two ways:
+
+- Four answer a Unix socket in `/run`, one line per request. A Unix socket is a file that two
+  programs on the same machine use to talk to each other. These daemons decide who may ask by the
+  connecting process's credentials as the kernel reports them (`SO_PEERCRED`: its user and
+  groups), not by the socket file's permissions.
+- Three serve the system bus, where every method is put to polkit for the calling process. polkit
+  is the service that decides whether an unprivileged program may carry out a privileged action.
+
+`kdos-powerd` answers both ways.
 
 | Daemon | Owns | Answers to |
 |---|---|---|
@@ -393,9 +565,11 @@ process; `kdos-powerd` answers both ways.
 | `kdos-oomd` | Killing the largest process outside the desktop when the kernel's pressure-stall information (PSI) says the machine is stalling and at most a tenth of memory is available ([how it decides](../04-programs/daemons.md#how-it-decides)) | root, `wheel`, and the user of the active session, as elogind reports it |
 | `kdos-packd` | Mounting, installing, verifying and composing application packs | root and `wheel` |
 
-`wheel` is the administrators' group, the same one `sudo` and polkit treat as admin. Suspend,
-power-off, reboot and the lid are elogind's, asked through `org.freedesktop.login1`, where polkit
-lets the person at the machine use them; none of the KDOS daemons owns the power state.
+`wheel` is the administrators' group, the same one `sudo` and polkit treat as admin.
+
+Suspend, power-off, reboot and the lid are elogind's, asked through `org.freedesktop.login1`,
+where polkit lets the person at the machine use them. None of the KDOS daemons owns the power
+state.
 
 No client of a root daemon names a path. Every request takes an identifier from a list the daemon
 itself published, or from a list compiled into it; `kdos-packd`'s `install` takes a file name
@@ -404,13 +578,20 @@ the desktop user can reach from becoming a way to mount a stick over `/etc`. See
 [The daemons](../04-programs/daemons.md) and
 [Root daemons](security-model.md#root-daemons).
 
-Most administration goes through one command, `kdos`: `kdos update` updates the system, `kdos app`
-installs and removes boxed applications, `kdos theme` sets the accent, `kdos desk` and `kdos
-tiling` arrange the panels and the windows, and `kdos march` builds a port twice to measure
-whether a per-machine optimisation pays. The same operations have a graphical face in Plasma's
-own centres: System Settings carries KDOS's pages (Boxes, Firewall, Look, Health and the system
-pages; see [KDOS's settings pages](../04-programs/kdos-settings.md)), and Discover installs ports,
-packs and boxes and applies system updates (see [Discover](../04-programs/discover.md)). See
+### The kdos command and the settings pages
+
+Most administration goes through one command, `kdos`:
+
+- `kdos update` updates the system.
+- `kdos app` installs and removes boxed applications.
+- `kdos theme` sets the accent.
+- `kdos desk` and `kdos tiling` arrange the panels and the windows.
+- `kdos march` builds a port twice to measure whether a per-machine optimisation pays.
+
+The same operations have a graphical face in Plasma's own centres. System Settings carries KDOS's
+pages (Boxes, Firewall, Look, Health and the system pages; see
+[KDOS's settings pages](../04-programs/kdos-settings.md)). Discover installs ports, packs and boxes
+and applies system updates (see [Discover](../04-programs/discover.md)). See
 [The kdos command](../04-programs/kdos-command.md).
 
 ## The two packaging systems
@@ -433,20 +614,35 @@ Building an application fetches from Debian's archive at a pinned snapshot, whic
 but nothing KDOS controls attests to the result. An exported set of applications is hashed and
 signature-checked by `kdos-packd` at the point where it is mounted.
 
+### The three keyrings
+
+A keyring is a directory of public keys the machine trusts, each of which can confirm that a
+signed file came from the holder of the matching private key. The table above names three: the
+host keyring `/etc/kdos/keys`, and `tree` and `packs` beneath it.
+
 The three keyrings are separate by construction. A pack-signing key says who exported a set of
-applications; placing it in the host keyring would make it a trusted publisher of host packages
-and whole system images as well. The keyring loader reads `*.pub` in one directory and does not
-descend into subdirectories, so `/etc/kdos/keys/packs` and `/etc/kdos/keys/tree` are separate
-policies. The image ships one key in `packs/`, which vouches only that the packs on a medium came
-from the same build, and the build's release key in `tree/` when the build was given one, which
-`kdos update` checks a fetched recipe tree against. The host keyring gets the same build's
-binhost key and release key, so a machine installed from the image takes its own release's
-prebuilt packages and slot image and no other builder's until an administrator adds a key; a
-build with neither ships the host keyring empty.
+applications. Placing it in the host keyring would make it a trusted publisher of host packages
+and whole system images as well.
+
+The keyring loader reads `*.pub` in one directory and does not descend into subdirectories, so
+`/etc/kdos/keys/packs` and `/etc/kdos/keys/tree` are separate policies.
+
+What the image ships in each:
+
+- `packs/` holds one key, which vouches only that the packs on a medium came from the same build.
+- `tree/` holds the build's release key when the build was given one. `kdos update` checks a
+  fetched recipe tree against it.
+- The host keyring gets the same build's binhost key and release key. A machine installed from
+  the image therefore takes its own release's prebuilt packages and slot image and no other
+  builder's until an administrator adds a key. A build with neither ships the host keyring empty.
 
 See [Packaging](packaging.md) and [Packs and boxes](packs-and-boxes.md).
 
 ## Where state lives
+
+State is everything the system remembers between one run and the next: what is installed, how it
+is configured, which applications a user has added. Use this table to find the file behind a
+setting, or to learn which program writes a path.
 
 | Path | Holds | Written by |
 |---|---|---|
@@ -475,14 +671,14 @@ See [Packaging](packaging.md) and [Packs and boxes](packs-and-boxes.md).
 Two of those entries are interfaces rather than storage:
 
 - `~/.config/kdos/accent` holds a single word, the accent name. `kdos theme` writes it first, and
-  the KDOS module in `kded6` compares the global theme picked in System Settings against it, so
-  the command and the settings page cannot disagree about which accent is in force; an absent
+  the KDOS module in `kded6` compares the global theme picked in System Settings against it. That
+  way the command and the settings page cannot disagree about which accent is in force. An absent
   file means the colour scheme in use names it, or the default.
 - `alien-apps` maps an application name to the command line that runs it inside its box, which is
   how a shim in `~/.local/bin` knows what to run. Installing an application writes its row to the
   per-user copy at `~/.local/share/kdos/alien-apps`, which the dispatcher reads first. The system
   copy, `/usr/share/kdos/alien-apps`, and its shims in `/usr/local/bin` are written by the build
-  from the packs baked into the image; the shipped image bakes none, so that table has no rows.
+  from the packs baked into the image. The shipped image bakes none, so that table has no rows.
 
 The full list of paths and sockets is in [Filesystem and IPC](../06-reference/filesystem-and-ipc.md).
 

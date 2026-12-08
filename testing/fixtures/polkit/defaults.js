@@ -5,7 +5,7 @@
  * as "no", which is how polkitd reads it.
  *
  * The values are those files in the releases this tree builds —
- * NetworkManager 1.58, ModemManager 1.24, udisks2 2.11, fwupd 2.1, bolt
+ * NetworkManager 1.58, ModemManager 1.24, udisks2 2.12, fwupd 2.1, bolt
  * 0.9.11, gvfs 1.62, elogind 255.24, accountsservice 26.27, Plasma 6.8, KDE
  * Gear 26.08, KF6 6.31, GParted 1.8, libvirt 12.7, iio-sensor-proxy 3.9,
  * pcsc-lite 2.5.2, Resources 1.10.2, TLP 1.10.2's tlp-pd and GameMode 1.8.2.
@@ -80,7 +80,7 @@ d["org.freedesktop.udisks2.filesystem-take-ownership"] = ["auth_admin", "auth_ad
 d["org.freedesktop.udisks2.filesystem-unmount-others"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
 d["org.freedesktop.udisks2.loop-delete-others"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
 d["org.freedesktop.udisks2.loop-modify-others"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
-d["org.freedesktop.udisks2.loop-setup"] = ["auth_admin", "auth_admin", "yes"];
+d["org.freedesktop.udisks2.loop-setup"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
 d["org.freedesktop.udisks2.lvm2.manage-lvm"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
 d["org.freedesktop.udisks2.manage-md-raid"] = ["auth_admin", "auth_admin", "auth_admin_keep"];
 d["org.freedesktop.udisks2.manage-swapspace"] = ["auth_admin", "auth_admin", "auth_admin_keep"];

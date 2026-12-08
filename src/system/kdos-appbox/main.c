@@ -1305,11 +1305,11 @@ static void usage(FILE *o)
 "       kdos-appbox apps                    known alien apps\n"
 "       kdos-appbox catalogue [--groups | --chain | --updates]\n"
 "                                           what this system can build\n"
-"       kdos-appbox install <id|group>... [--dry-run]\n"
-"       kdos-appbox update <id|group>... | --all [--dry-run]\n"
+"       kdos-appbox install <id|group|deb:package>... [--dry-run]\n"
+"       kdos-appbox update <id|group|deb:package>... | --all [--dry-run]\n"
 "                                           build an application again from\n"
 "                                           today's catalogue, keeping its box\n"
-"       kdos-appbox uninstall <id|group>...\n"
+"       kdos-appbox uninstall <id|group|deb:package>...\n"
 "       kdos-appbox export <file.ktar> <id|group>...\n"
 "       kdos-appbox import <file.ktar> [<id>...]\n"
 "       kdos-appbox genlaunchers --packs <fs-root> | --packs --user\n"
@@ -1571,8 +1571,11 @@ int main(int argc, char **argv)
 		int argn = 0;
 
 		if (!file)
-			usage_die("usage: kdos-appbox %s <file.ktar> [<id|group>...]",
-			       argv[i]);
+			usage_die(CMD("export")
+				  ? "usage: kdos-appbox export <file.ktar> "
+				    "<id|group>..."
+				  : "usage: kdos-appbox import <file.ktar> "
+				    "[<id>...]");
 		for (int k = i + 2; k < argc && argn < CAT_MAX_PACKS; k++)
 			ids[argn++] = argv[k];
 		if (cat_load(NULL, err, sizeof(err)) != 0)

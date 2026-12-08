@@ -1,33 +1,49 @@
 # The ports catalogue
 
-This chapter lists every port KDOS can build: each of the 2,428 recipes under `ports/core` and the
-44 recipes KDOS writes itself under `src/`, 2,472 in all, each exactly once. It is a reference for
-anyone who needs to know whether a piece of software is in the tree, which version it is at, where
-its recipe lives, and which phase of the build installs it. Read
-[Packaging](../03-architecture/packaging.md) first for what a port and a package are, and
-[How KDOS is built](../05-developer/how-kdos-is-built.md) for what the phases do;
-[The build system](../05-developer/build-system.md#phases) covers how a phase runs.
+This chapter lists every port KDOS can build. A port is the set of instructions for building one
+piece of software. The list covers each of the 2,428 recipes under `ports/core` and the 44 recipes
+KDOS writes itself under `src/`, 2,472 in all, and each one appears here exactly once.
+
+Use this chapter when you need to know whether a piece of software is in the tree, which version it
+is at, where its recipe lives, and which phase of the build installs it.
+
+Three other chapters give the background:
+
+- [Packaging](../03-architecture/packaging.md) explains what a port and a package are. Read it
+  first.
+- [How KDOS is built](../05-developer/how-kdos-is-built.md) explains what the phases do.
+- [The build system](../05-developer/build-system.md#phases) covers how a phase runs.
 
 ## How the catalogue is organised
 
-A **port** is a directory holding a recipe: a `kpkgbuild` file of declarative metadata (name,
-version, sources, their hashes, a one-line description, dependencies) and a `build.sh` script that
-compiles the unpacked source. `kpkg`, the KDOS package manager, turns a port into a **package**,
-the archive it installs.
+This section explains the words the tables use, and then how to read a table. If you only want to
+look a port up, skip to **Finding a port** below.
 
-**Shelves.** Upstream software lives one level down in `ports/core`, on a **shelf**: a directory
-named for a subject, holding the ports that belong to it. `kwin` is at `ports/core/kde/kwin/`,
-`ffmpeg` at `ports/core/media-frameworks/ffmpeg/`.
+A **port** is a directory holding a recipe. The recipe is two files:
+
+- a `kpkgbuild` file of declarative metadata (name, version, sources, their hashes, a one-line
+  description, dependencies);
+- a `build.sh` script that compiles the unpacked source.
+
+`kpkg`, the KDOS package manager, turns a port into a **package**, the archive it installs.
+
+**Shelves.** Upstream software is software that another project publishes and KDOS builds. It lives
+one level down in `ports/core`, on a **shelf**: a directory named for a subject, holding the ports
+that belong to it. `kwin` is at `ports/core/kde/kwin/`, `ffmpeg` at
+`ports/core/media-frameworks/ffmpeg/`.
 
 The 102 shelves form a closed list, `ports/shelves`. Each line of that file gives one shelf's name,
-its source-archive volume and what belongs on it, and this chapter takes the shelves in the order
-that file lists them.
+its source-archive volume and what belongs on it. This chapter takes the shelves in the order that
+file lists them.
 
-A shelf is only a place to file a port. A port's identity is its bare name: `depends =`, the
-package lists, `kpkg install` and the package database all say `kwin`, never `kde/kwin`, and no
-name appears twice anywhere in the tree. `kpkg` finds a port by looking for `<name>/` and then
-`<shelf>/<name>/` in each directory on `PORT_REPO` (the list of port directories a build searches),
-and refuses a name filed twice in one of them.
+A shelf is only a place to file a port. A port's identity is its bare name:
+
+- `depends =`, the package lists, `kpkg install` and the package database all say `kwin`, never
+  `kde/kwin`.
+- No name appears twice anywhere in the tree.
+- `kpkg` finds a port by looking for `<name>/` and then `<shelf>/<name>/` in each directory on
+  `PORT_REPO` (the list of port directories a build searches), and refuses a name filed twice in one
+  of them.
 
 KDOS's own programs are not on a shelf. Their code sits in the port directory itself, under one of
 the areas of `src/`: `src/system`, `src/art`, `src/desktop` and `src/daemons`
@@ -36,32 +52,41 @@ repositories and the order they are searched in). A phase reaches an area only w
 its `PORT_REPO`, which is why the desktop's programs can only be built by the desktop phase.
 
 **Finding a port.** Look it up here: the heading above its table names its shelf or `src/` area.
+
 On a running system, `kpkg info <name>` prints an installed package's version, release and file
-count. Where the ports tree is present (inside the build chroot, or with `PORT_REPO` pointed at a
-checkout's `ports/core`), it adds the recipe's `license =` value, and for a port that is not
-installed it prints the recipe's description, licence and dependencies instead.
+count. It prints more where the ports tree is present, which means inside the build
+[chroot](glossary.md#chroot), or with `PORT_REPO` pointed at a checkout's `ports/core`. There it
+adds the recipe's `license =` value. For a port that is not installed it prints the recipe's
+description, licence and dependencies instead.
 
 **Phases and their lists.** The build installs ports in **phases**, the directories under
 `script/phases/`, run in sorted order. A phase that installs packages carries a **package list**
-naming the ports it installs, one per line: either one `packages.txt`, or a `packages.d/` directory
-of `.txt` files read in byte order as one list
+naming the ports it installs, one per line. The list takes one of two forms: either one
+`packages.txt`, or a `packages.d/` directory of `.txt` files read in byte order as one list
 ([Phases, package lists and shelves](../03-architecture/packaging.md#phases-package-lists-and-shelves)).
-Both kinds are divided by shelf. A `packages.txt` has one comment block per shelf, titled
-`<shelf> — <description>`, except the two shortest, `20_selfhost`'s and `60_kernel`'s, which have no
-shelf blocks; a `packages.d/` has one file per shelf, `<shelf>.txt`. KDOS's own programs are divided
-the same way by area, as `src-system`, `src-art`, `src-desktop` and `src-daemons`. A run of ports whose
-install order matters stays together ahead of the shelves, with the comment that explains it:
-at the head of `30_foundation`'s list, and in the `00-order.txt` file that sorts first in
-`41_system`.
 
-From `30_foundation` on, a list names every port its phase installs and nothing else: when a port's
+Both kinds are divided by shelf:
+
+- A `packages.txt` has one comment block per shelf, titled `<shelf> — <description>`. The two
+  shortest lists, `20_selfhost`'s and `60_kernel`'s, are the exception and have no shelf blocks.
+- A `packages.d/` has one file per shelf, `<shelf>.txt`.
+- KDOS's own programs are divided the same way by area, as `src-system`, `src-art`, `src-desktop`
+  and `src-daemons`.
+
+A run of ports whose install order matters stays together ahead of the shelves, with the comment
+that explains it. Such runs are in two places: at the head of `30_foundation`'s list, and in the
+`00-order.txt` file that sorts first in `41_system`.
+
+From `30_foundation` on, a list names every port its phase installs and nothing else. When a port's
 `depends =` would pull in a port its phase's list does not name, `testing/phaseclosure.py` fails.
-The one phase that installs more than it names is `20_selfhost`, the first to run `kpkg`: its
-closure brings in 6 ports its list does not name. Of those, 4 are named by no list at all: `gmp`,
-`mpc`, `mpfr`, `xxhash`.
+
+The one phase that installs more than it names is `20_selfhost`, the first to run `kpkg`. A phase's
+closure is the ports its list names together with everything they depend on. For `20_selfhost`,
+its closure brings in 6 ports its list does not name. Of those, 4 are named by no list at all:
+`gmp`, `mpc`, `mpfr`, `xxhash`.
 
 **The `group =` key.** The recipe key `group =` is not a shelf and not a list. It names ports that
-must move to a new upstream version together, and two programs read it:
+must move to a new upstream version together. Two programs read it:
 
 - `ports/update`, the upstream version checker, offers the version bumps of a group's ports as one
   bump, all or none. It groups the KDE release sets (Plasma, the Frameworks, Gear) by their source
@@ -87,11 +112,12 @@ A port in no KDE release set and with no key gets a derived group only when its 
 GitHub, Codeberg, sr.ht or a GitLab host. That group is keyed on the forge organisation and the
 version, so sibling projects that release together are offered together. A port from any other host
 has no group and is reviewed on its own.
+
 [The group key](../03-architecture/packaging.md#the-group-key) lists every group, and
 [Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions) shows the
 checker at work.
 
-**The tables.** The chapter goes:
+**The tables.** The rest of the chapter has five parts, in this order:
 
 1. [The phases](#the-phases): each phase, what its list names and what it installs.
 2. [Ports per shelf](#ports-per-shelf): how many ports each shelf holds.
@@ -114,14 +140,18 @@ Within each table, ports are in alphabetical order, and each row has four column
   script" would mark a port a `10_bootstrap` step builds and no list names, and "not built" a
   recipe no phase builds; no row carries either.
 
-`testing/bookcounts.py` checks every row's shelf, version and phase against the tree, and
-`testing/bookcounts.py --write` rewrites the version column from the recipes.
+Two commands keep the tables in step with the tree. `testing/bookcounts.py` checks every row's
+shelf, version and phase against the tree, and `testing/bookcounts.py --write` rewrites the version
+column from the recipes.
 
 ## The phases
 
-Counted from the lists under `script/phases/` and the `depends =` lines of the recipes. "Names"
-counts the non-comment lines of a phase's list; "Installs" counts the ports the phase installs,
-leaving out any an earlier phase installed.
+This table shows how many ports each phase of the build is responsible for. The numbers are counted
+from the lists under `script/phases/` and the `depends =` lines of the recipes. Two columns need
+explaining:
+
+- "Names" counts the non-comment lines of a phase's list.
+- "Installs" counts the ports the phase installs, leaving out any an earlier phase installed.
 
 | Phase | Title | List | Names | Installs |
 |---|---|---|---|---|
@@ -140,19 +170,28 @@ leaving out any an earlier phase installed.
 | `70_image` | Image | none: steps | — | — |
 | Total | | | 2,477 | 2,472 |
 
-The lists hold 2,477 lines naming 2,468 distinct ports; 9 of those ports are named by more than one
-phase. Following `depends =` from the lists reaches 2,472 ports, every recipe in the tree.
+The two totals count different things. The lists hold 2,477 lines naming 2,468 distinct ports; 9 of
+those ports are named by more than one phase. Following `depends =` from the lists reaches 2,472
+ports, every recipe in the tree.
+
 `ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
 marked `not built` in their tables; it lists 0. `testing/bookcounts.py` fails on any other recipe
 no phase builds.
 
 ### Built by script
 
-`00_cross` builds the cross binutils and gcc in the build container, and `10_bootstrap`
-cross-compiles the base userland into the new root filesystem. Neither phase reads a package list or
-runs `kpkg`: each step is a script that unpacks a port's source with `extract_port_source` and
-builds it by hand. What those steps build is therefore not recorded as a package, and the same ports
-are installed again as packages by a later phase, which is the phase the tables below give.
+The first two phases build software before `kpkg`, the package manager, exists. `00_cross` builds
+the cross binutils and gcc in the build container. These are a
+[cross toolchain](glossary.md#cross-toolchain): a compiler and linker that run on one system and
+produce programs for another. `10_bootstrap` then cross-compiles the base userland into the new
+root filesystem.
+
+Neither phase reads a package list or runs `kpkg`. Each step is a script that unpacks a port's
+source with `extract_port_source` and builds it by hand. What those steps build is therefore not
+recorded as a package. A later phase installs the same ports again as packages, and that later
+phase is the one the tables below give.
+
+The table shows which ports' sources each step uses.
 
 | Step | Sources used |
 |---|---|
@@ -179,14 +218,18 @@ are installed again as packages by a later phase, which is the phase the tables 
 | `10_bootstrap/110_make.sh` | `make` |
 
 Two of KDOS's own programs are built here from `src/system`, because nothing can read a recipe
-before `kpkg` exists. `120_kpkg.sh` compiles the package manager from `src/system/kdos-kpkg`, which
-has no recipe and is not catalogued. `130_kinstall.sh` compiles the installer from the sources of
-the `kdos-installer` port, which `41_system`'s list names; the package that phase builds adopts the
-`/usr/bin/kinstall` the step left unowned, and it is catalogued under [src/system](#srcsystem).
+before `kpkg` exists:
+
+- `120_kpkg.sh` compiles the package manager from `src/system/kdos-kpkg`, which has no recipe and
+  is not catalogued.
+- `130_kinstall.sh` compiles the installer from the sources of the `kdos-installer` port, which
+  `41_system`'s list names. The package that phase builds adopts the `/usr/bin/kinstall` the step
+  left unowned, and it is catalogued under [src/system](#srcsystem).
 
 ## Ports per shelf
 
-Every recipe, counted by where it lives.
+This table counts every recipe by where it lives: its shelf under `ports/core`, or its area of
+`src/`. Each name links to the section that holds that shelf's or area's table.
 
 | Shelf or area | Ports |
 |---|---|
@@ -300,8 +343,16 @@ Every recipe, counted by where it lives.
 
 ## The shelves
 
-Each table lists one shelf's ports in alphabetical order. The line under each heading is the shelf's
-own description from `ports/shelves`.
+This is the catalogue itself: one section per shelf. Use it to look up a port's version, its
+one-line description and the phase that installs it.
+
+Every section has the same parts:
+
+- The line under the heading is the shelf's own description from `ports/shelves`. It is followed by
+  the number of ports on the shelf and the directory that holds them.
+- The table lists the shelf's ports in alphabetical order.
+- Where a **Notes** list follows the table, each entry begins with the name of the port it is
+  about.
 
 ### base
 
@@ -565,7 +616,8 @@ Notes:
   libomp: the driver passes `-fopenmp` to the frontend only for libomp and libiomp5, so with libgomp
   every OpenMP pragma would be dropped. Both `*_INCLUDE_DOCS` switches are named, or the man-page
   targets do not exist.
-- `compiler-rt`: UBSan is the only sanitizer built: the others intercept glibc internals and do not
+- `compiler-rt`: of the sanitizers, UBSan and the standalone LeakSanitizer library are installed.
+  AddressSanitizer, ThreadSanitizer and MemorySanitizer intercept glibc internals and do not
   support musl.
 - `crubit`: the commit is the `CRUBIT_REVISION` Chromium's `update_rust.py` names, because the
   chromium port compiles against the support library installed here. `cc_bindings_from_rs` links
@@ -3214,8 +3266,11 @@ Notes:
 
 The Qt 5 modules, `group = qt5`. 11 ports, under `ports/core/qt5/`.
 
-Qt 5.15 has no public security fixes for 2026, so a program builds against Qt 6 whenever its
-release does. The programs below stay on Qt 5 because no release of theirs builds with Qt 6:
+Qt is a toolkit for writing graphical programs. Qt 5 is its older major version and Qt 6 the
+current one. Qt 5.15 has no public security fixes for 2026, so a program builds against Qt 6
+whenever its release does.
+
+The programs below stay on Qt 5 because no release of theirs builds with Qt 6:
 
 | Port | Why it stays on Qt 5 |
 |---|---|
@@ -3232,8 +3287,10 @@ release does. The programs below stay on Qt 5 because no release of theirs build
 | `wsjtx` | 3.0.1 finds Qt 5 only |
 
 `python3-pyqt5`, `python3-pyqtgraph`, `qwt-qt5`, `qca-qt5`, `sonnet-qt5`, `libdbusmenu-qt5` and
-`qt5ct` are the Qt 5 platform those programs and their plugins build on. A Qt 5 port that links
-OpenSSL links the `openssl3` slot, as `qt5-qtbase` does
+`qt5ct` are the Qt 5 platform that those programs and their plugins build on.
+
+A Qt 5 port that links OpenSSL links the `openssl3` slot, as `qt5-qtbase` does. A slot is a port
+that installs a second version of some software beside the tree's main one
 ([A second version beside the first](../05-developer/writing-ports.md#a-second-version-beside-the-first)).
 
 | Port | Version | Description | Phase |
@@ -4971,7 +5028,7 @@ and serial consoles. 30 ports, under `ports/core/embedded/`.
 | `binutils-avr` | 2.47 | The assembler, linker and object tools for avr | `41_system` |
 | `binutils-riscv64-unknown-elf` | 2.47 | The assembler, linker and object tools for riscv64-unknown-elf | `41_system` |
 | `dfu-util` | 0.11 | Flashes a device over USB DFU, with no separate programmer | `41_system` |
-| `espflash` | 4.7.0 | Flash an ESP32 or ESP8266 over its own ROM bootloader, and watch its serial output | `41_system` |
+| `espflash` | 4.7.0 | Flash an ESP32-family chip over its own ROM bootloader, and watch its serial output | `41_system` |
 | `flashrom` | 1.8.0 | Read and write a SPI flash chip — including this machine's BIOS | `41_system` |
 | `gcc-arm-none-eabi` | 16.2.0 | The bare-metal Cortex-M and Cortex-R compiler | `41_system` |
 | `gcc-avr` | 16.2.0 | GCC for AVR microcontrollers (ATmega and ATtiny) | `41_system` |
@@ -5644,20 +5701,37 @@ Notes:
 
 ## KDOS's own programs
 
-These ports are KDOS's own code, filed under `src/` by the part of the system they belong to rather
-than on a shelf. Four directories under `src/` have no recipe and are not catalogued:
-`src/system/kdos-kpkg`, the package manager, which `10_bootstrap` compiles by script;
-`src/system/kinstall-core`, the installer's backend, which `kdos-installer`'s recipe compiles into
-`kinstall`; and `src/devtools/kdosbuild` and `src/devtools/kdos-portup`, the build orchestrator and
-the upstream version checker behind `ports/update`, which run on the build host rather than in the
-image. `src/libs` holds the `libk*` libraries these programs compile in; it holds no ports.
+The ports in this section are the programs KDOS writes itself. Use it to look up one of them the
+same way you would look up a port on a shelf: its version, its one-line description and the phase
+that installs it.
+
+These ports are not on a shelf. They are filed under `src/`, in the [area](glossary.md#area) for
+the part of the system they belong to, and each area has its own section below.
+
+Four directories under `src/` have no recipe, so the catalogue does not list them:
+
+- `src/system/kdos-kpkg` is the package manager. `10_bootstrap` compiles it by script.
+- `src/system/kinstall-core` is the installer's backend. The recipe of `kdos-installer` compiles it
+  into `kinstall`.
+- `src/devtools/kdosbuild` is the build orchestrator, the program that runs the phases.
+- `src/devtools/kdos-portup` is the upstream version checker behind `ports/update`.
+
+The last two run on the build host, the machine that does the building, and are not in the image.
+
+`src/libs` holds the `libk*` libraries that these programs compile in. It holds no ports.
 
 ### src/system
 
-The system layer: the `kdos` command and its services, packs and boxes, the box socket, the
-installer, and the two books: the KDOS book, which the image carries, and *KDOS from Scratch*,
-which `sudo kdos update install kdos-kfs` adds. On the `PORT_REPO` of every phase from `40_lang` to
-`60_kernel`. 8 ports.
+The system layer. It holds:
+
+- the `kdos` command and its services;
+- [packs](glossary.md#pack) and [boxes](glossary.md#box), and the box socket;
+- the installer;
+- the two books. The image carries the KDOS book. *KDOS from Scratch* is added by
+  `sudo kdos update install kdos-kfs`.
+
+This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. `PORT_REPO` is the
+list of port directories a phase's build searches. 8 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5692,9 +5766,10 @@ Notes:
 
 ### src/art
 
-The look of the system: the identity generators, icons, wallpapers, sounds, the login screen theme,
-the curated add-ons, the boot splash and the demo. On the `PORT_REPO` of every phase from `40_lang`
-to `60_kernel`. 8 ports.
+The look of the system. It holds the identity generators, icons, wallpapers, sounds, the login
+screen theme, the curated add-ons, the boot [splash](glossary.md#splash) and the demo.
+
+This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. 8 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5725,11 +5800,22 @@ Notes:
 
 ### src/desktop
 
-KDOS's own parts of the Plasma desktop: System Settings pages, a kded module, a Discover backend,
-KWin effects and scripts, Plasma widgets, a KRunner runner, a KIO worker, a System Monitor plugin,
-the Welcome Center pages, the global themes and the graphical installer. On the `PORT_REPO` of
-`50_desktop` only, because they build against KWin, libplasma and Discover, which that phase
-installs. 21 ports.
+KDOS's own parts of the [Plasma](glossary.md#plasma) desktop. It holds:
+
+- System Settings pages;
+- a [kded](glossary.md#kded) module;
+- a [Discover](glossary.md#discover) backend;
+- [KWin](glossary.md#kwin) effects and scripts;
+- Plasma widgets;
+- a [KRunner](glossary.md#krunner) runner;
+- a [KIO](glossary.md#kio) worker;
+- a System Monitor plugin;
+- the Welcome Center pages;
+- the [global themes](glossary.md#global-theme);
+- the graphical installer.
+
+This area is on the `PORT_REPO` of `50_desktop` only. Its ports build against KWin, libplasma and
+Discover, and `50_desktop` is the phase that installs those. 21 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5771,8 +5857,11 @@ Notes:
 
 ### src/daemons
 
-The root daemons, and `kdos-mdnsd`, which drops to `nobody`. On the `PORT_REPO` of `50_desktop`
-only. 7 ports.
+The daemons. A daemon is a program that runs in the background, with no window. These run as root,
+the administrator account, except `kdos-mdnsd`, which drops to `nobody`, an account with no
+privileges.
+
+This area is on the `PORT_REPO` of `50_desktop` only. 7 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5794,13 +5883,19 @@ Notes:
 
 ## The application-developer platform
 
-These library ports are named by no recipe's `depends =`: nothing in the tree links them. They are
-built and shipped as the platform a program written on KDOS builds against, so that the GTK 4, Qt 6,
-Qt 5 and C/C++ toolkits an application developer reaches for are complete on the
-image rather than missing their less common pieces. Together they install about 180 MB, 149 MB of it
-`webkitgtk6`, the GTK 4 web view. Each is in its shelf's table above as well.
-`testing/bookcounts.py` fails when a port here gains a consumer, because it then belongs to that
-consumer rather than to the platform.
+This section is for you if you write a program of your own on KDOS and want to know which libraries
+are there for it to build against.
+
+The library ports below are named by no recipe's `depends =`, the line where a recipe lists what it
+needs. Nothing in the tree links them. KDOS builds and ships them as the platform that a program
+written on KDOS builds against. With them, the GTK 4, Qt 6, Qt 5 and C/C++ toolkits an application
+developer reaches for are complete on the image, including their less common pieces.
+
+Together they install about 180 MB. 149 MB of that is `webkitgtk6`, the GTK 4 web view.
+
+Each port is in its shelf's table above as well. `testing/bookcounts.py`, one of the book checks,
+fails when a port here gains a consumer, a recipe that names it in `depends =`, because the port
+then belongs to that consumer and not to the platform.
 
 | Port | Shelf | Platform |
 |---|---|---|
@@ -5820,12 +5915,17 @@ consumer rather than to the platform.
 
 ## Ports named in more than one list
 
-A phase's list may name a port an earlier phase already installed. `kpkg` skips a port whose recipe
-is unchanged since it was installed, wherever it is listed, so the later listing rebuilds the port
-only when its recipe has changed; the tables above give the phase that installs it first. Each of
-these is a toolchain or base port. `20_selfhost` installs the compilers and their tools, and
-`30_foundation` names them again so that a changed recipe is rebuilt before anything uses it.
-No other list names a port an earlier phase installs.
+Read this section if you see the same port in two phases' package lists and want to know which
+phase builds it.
+
+A phase's list may name a port that an earlier phase already installed. `kpkg` skips a port whose
+recipe is unchanged since it was installed, wherever it is listed. The later listing therefore
+rebuilds the port only when its recipe has changed. The tables above give the phase that installs
+it first.
+
+Each of the ports below is a toolchain or base port. `20_selfhost` installs the compilers and their
+tools. `30_foundation` names them again so that a changed recipe is rebuilt before anything uses
+it. No other list names a port an earlier phase installs.
 
 | Port | Named by | Installed by |
 |---|---|---|
@@ -5841,15 +5941,16 @@ No other list names a port an earlier phase installs.
 
 ## See also
 
-- [Packaging](../03-architecture/packaging.md) — recipes, the repositories, shelves, phase lists
-  and the `group =` key
-- [The build system](../05-developer/build-system.md) — how phases are discovered, run and
-  snapshotted
-- [Writing ports](../05-developer/writing-ports.md) — every recipe key, how to choose a port's
-  shelf, and how to add it to a list
-- [Build troubleshooting](../05-developer/build-troubleshooting.md) — when a port in these tables
-  fails to build
-- [Repository layout](repository-layout.md) — where `ports/`, `script/` and `src/` sit in the tree
+- [Packaging](../03-architecture/packaging.md) explains recipes, the repositories, shelves, phase
+  lists and the `group =` key.
+- [The build system](../05-developer/build-system.md) covers how phases are discovered, run and
+  snapshotted.
+- [Writing ports](../05-developer/writing-ports.md) lists every recipe key, and shows how to choose
+  a port's shelf and how to add it to a list.
+- [Build troubleshooting](../05-developer/build-troubleshooting.md) is the page to open when a port
+  in these tables fails to build.
+- [Repository layout](repository-layout.md) shows where `ports/`, `script/` and `src/` sit in the
+  tree.
 
 <!-- book-nav -->
 ---

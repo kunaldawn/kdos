@@ -1,32 +1,50 @@
 # kinstall
 
-kinstall is the KDOS [installer]{.idx}: the terminal wizard that partitions a disk, copies the system onto
-it and writes the boot loader. It is the last step of the bootstrap, compiled by hand the same way
-as [kpkg](120-kpkg.md), so that every tree from this phase onward, and every image made from one,
-has an installer. `130_kinstall.sh` builds it from `src/system/kdos-installer` and
-`src/system/kinstall-core` with the cross compiler and installs it as `/usr/bin/kinstall`.
+kinstall is the KDOS [installer]{.idx}. It is a wizard that runs in a terminal: it partitions a
+disk, copies the system onto it and writes the boot loader, the program that starts the system
+when the machine is switched on.
+
+Building it is the last [step](../17-appendices/glossary.md#step) of the bootstrap. It is compiled
+by hand the same way as [kpkg](120-kpkg.md), so that every tree from this
+[phase](../17-appendices/glossary.md#phase) onward, and every image made from one, has an
+installer. A tree here is the directory, `build/fs`, in which the new system is being assembled.
+
+The script `130_kinstall.sh` does the work. It builds the program from
+`src/system/kdos-installer` and `src/system/kinstall-core` with the cross compiler, a compiler
+that runs on one system and produces programs for another: here it produces programs for KDOS (see
+[cross toolchain](../17-appendices/glossary.md#cross-toolchain)). It then installs the program as
+`/usr/bin/kinstall`.
 
 **Source:** `src/system/kdos-installer`, `src/system/kinstall-core`, `src/system/kdos-appbox/catalogue.c` and `src/libs` in this repository\
 **Installs into:** `build/fs/usr/bin`\
 **Approximate build time:** 0.2 SBU
 
+The [SBU](../17-appendices/glossary.md#sbu) is this book's unit of build time.
+
 ## What it is built from
 
-kinstall links no library at all beyond musl, not even ncurses. Its sources are:
+kinstall links no library at all beyond musl, the C library KDOS is built on. It does not even
+link ncurses, the library terminal programs commonly use to draw their screens. Everything else it
+needs is compiled into it from source:
 
-- every `.c` file in `src/system/kdos-installer`, the terminal wizard, by glob;
-- every `.c` file in `src/system/kinstall-core`, by glob: the probe, the answers and their check,
-  the install steps, the dumps and the event stream, which every front end of the installer uses;
-- `catalogue.c` from `src/system/kdos-appbox`, the reader for the application catalogue. The
-  installer runs before anything it could call exists, so it reads the catalogue itself, and the
-  file needs nothing from `libkbase` the installer does not already carry. It and its header are
-  reached through links in `src/system/kdos-installer/appbox`, which is on the include path;
-- three of KDOS's libraries, as source: `libkbase`, `libktui`, the terminal toolkit the wizard is
-  drawn with, and `libkcolor`, which holds the palette numbers `libktui`'s theme code includes.
+- **The terminal wizard.** Every `.c` file in `src/system/kdos-installer`, by glob. A glob is a
+  pattern such as `*.c` that the shell expands to every file name that matches it.
+- **The installer's core.** Every `.c` file in `src/system/kinstall-core`, by glob: the probe, the
+  answers and their check, the install steps, the dumps and the event stream. Every front end of
+  the installer uses this code.
+- **The catalogue reader.** `catalogue.c` from `src/system/kdos-appbox`, the reader for the
+  application catalogue. The installer runs before anything it could call exists, so it reads the
+  catalogue itself. The file needs nothing from `libkbase` that the installer does not already
+  carry. It and its header are reached through links in `src/system/kdos-installer/appbox`, which
+  is on the include path, the list of directories the compiler searches for header files.
+- **Three of KDOS's libraries, as source.** `libkbase`; `libktui`, the terminal toolkit the wizard
+  is drawn with; and `libkcolor`, which holds the palette numbers `libktui`'s theme code includes.
 
 Each of the three keeps [the constraint](../../kdos/05-developer/c-libraries.md#the-constraint) of
-linking nothing but the C library. A library on this line that needed a real `-l` would move the
-installer to a package phase and take it off every tree before that phase.
+linking nothing but the C library. That is what lets the installer be built this early. A library
+on the compile line that needed a real `-l`, the compiler option that links an external library,
+would move the installer to a package phase, one of the later phases that install packages, and
+take it off every tree before that phase.
 
 ## Installation of kinstall
 
@@ -38,24 +56,38 @@ and compiles everything in one invocation:
 
 <!-- kfs:include script/phases/10_bootstrap/130_kinstall.sh lines=57-66 pin=e591c5659022 -->
 
-The flags are those of [kpkg's compile line](120-kpkg.md#the-compile-line): the binary is every
+The flags are those of [kpkg's compile line](120-kpkg.md#the-compile-line). The binary is every
 tree's installer until `41_system` builds the package, so the line carries the tree's hardening
-itself. The include paths are
-the three libraries, the installer's own directory, its link `kinstall-core` for
-`kinstall-core.h`, and its `appbox` directory for `catalogue.c`'s header. `kinstall-core` and
-`appbox` are links inside the port's directory, so the port's recipe hash covers what they point
-at.
+itself. Hardening here means the compiler and linker options that make a program harder to
+exploit.
+
+The `-I` options are the include paths. They name:
+
+- the three libraries;
+- the installer's own directory;
+- its link `kinstall-core`, for `kinstall-core.h`;
+- its `appbox` directory, for `catalogue.c`'s header.
+
+The installer's source directory is also a [port](../17-appendices/glossary.md#port), one piece
+of software as the tree describes it. `kinstall-core` and `appbox` are links inside the port's
+directory, so the port's [recipe hash](../17-appendices/glossary.md#recipe-hash) covers what they
+point at. The build uses that hash to tell whether a port has changed.
 
 Every `.c` file in `src/system/kdos-installer` and `src/system/kinstall-core` is compiled by glob,
-never by a list of names. The port recipe beside the sources builds the same program from the same
-two directories, and the two must compile the same files; a name list in either place would miss the next file added on one side
-only, and the two installers would stop being the same program.
+never by a list of names. The reason is that the installer is built in two places. The port recipe
+beside the sources builds the same program from the same two directories, and the two must compile
+the same files. A name list in either place would miss the next file added on one side only, and
+the two installers would stop being the same program.
 
-`install -Dm755` places the result at `/usr/bin/kinstall`. The step touches
-`build/mark/bootstrap/kinstall` and is skipped while that file exists. Unlike kpkg's, this mark
-is empty, so a change to the installer reaches this copy only when a build plan names the step;
-the image's copy comes from the package, which `41_system` rebuilds whenever its recipe hash
-moves. See
+`install -Dm755` places the result at `/usr/bin/kinstall`. The command copies the file, creates
+any directory missing from the destination path, and sets the mode to 755: the owner may write the
+file, and everyone may read and run it.
+
+The step then touches `build/mark/bootstrap/kinstall`, which creates that file. The file is the
+step's mark, and the step is skipped while that file exists. Unlike kpkg's, which holds a hash of
+kpkg's sources, this mark is empty. A change to the installer therefore reaches this copy only
+when a build plan names the step. A build plan is a request to run only part of the build. The
+image's copy comes from the package, which `41_system` rebuilds whenever its recipe hash moves. See
 [Rebuilding one thing](../../kdos/05-developer/developing.md#rebuilding-one-thing).
 
 ## Contents of kinstall
@@ -64,17 +96,26 @@ moves. See
 
 ## Built again later
 
-In `41_system`. `src/system/kdos-installer` has a recipe, the
-[kdos-installer](#port-kdos-installer) port, the last name in that phase's `src-system.txt`. Its
-package adopts the `/usr/bin/kinstall` this step installed, a file no package owned, so the
-kinstall on the image and on the binhost is the package's. The port
-compiles the installer's backend, every `.c` file in `src/system/kinstall-core` with `catalogue.c`,
-into a static archive first, the backend the graphical installer
-[kdos-installer-gui](#port-kdos-installer-gui) shares, and then the terminal front end over it,
-with native `gcc` and the chroot's
+In `41_system`. The copy this step makes serves the trees before that phase; from there on the
+installer comes from a package.
+
+`src/system/kdos-installer` has a recipe, the [kdos-installer](#port-kdos-installer) port, the
+last name in that phase's `src-system.txt`. Its package adopts the `/usr/bin/kinstall` this step
+installed, a file no package owned. The kinstall on the image and on the
+[binhost](../17-appendices/glossary.md#binhost) is therefore the package's.
+
+The port builds the program in two parts:
+
+1. It compiles the installer's backend, every `.c` file in `src/system/kinstall-core` with
+   `catalogue.c`, into a static archive, a file of compiled code that is linked into a program
+   when the program is built. The graphical installer
+   [kdos-installer-gui](#port-kdos-installer-gui) shares this backend.
+2. It then compiles the terminal front end over that archive.
+
+The port uses native `gcc` and the [chroot](../17-appendices/glossary.md#chroot)'s
 [release flags](../../kdos/05-developer/writing-ports.md#the-release-flags) (`$CFLAGS` before its
-own options and `$LDFLAGS` after the sources) instead of this step's fixed line. It depends on
-`sysvinit`.
+own options and `$LDFLAGS` after the sources) instead of this step's fixed line. Native means the
+compiler inside the system being built, not the cross compiler. The port depends on `sysvinit`.
 
 ## See also
 

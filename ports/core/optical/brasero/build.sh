@@ -9,22 +9,19 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib --disable-static \
-	--enable-libburnia \
-	--enable-cdrdao \
-	--enable-growisofs \
-	--disable-cdrtools \
-	--disable-cdrkit \
-	--enable-playlist \
-	--enable-preview \
-	--enable-inotify \
-	--disable-search \
-	--disable-nautilus \
-	--enable-introspection=no \
-	--disable-gtk-doc \
-	--disable-caches
-make
-make DESTDIR=$PKG install
+meson setup build --prefix=/usr --sysconfdir=/etc --libdir=lib \
+	--buildtype=release \
+	-Dlibburn=enabled \
+	-Dlibisofs=enabled \
+	-Dcdrdao=true \
+	-Dgrowisofs=true \
+	-Dcdrtools=false \
+	-Dcdrkit=false \
+	-Dplaylist=enabled \
+	-Dpreview=enabled \
+	-Dsearch=disabled
+meson compile -C build
+DESTDIR=$PKG meson install --no-rebuild -C build
 
 find "$PKG/usr/share/help" -mindepth 1 -maxdepth 1 ! -name C -exec rm -rf {} +
 

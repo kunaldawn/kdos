@@ -1,17 +1,20 @@
 # Getting started
 
-This chapter takes you from a download to a running KDOS desktop. It covers getting the live ISO
-from the releases page and checking it, booting it in a virtual machine or from a USB stick, the
-live session, keeping a live session's changes, installing to a disk and the first commands to
-try. Its last section is for developers: building the ISO yourself from the source repository.
-It assumes you can type commands in a shell; it assumes nothing about KDOS itself. If you want to know
-what KDOS is before you try it, read [Why KDOS](../01-philosophy/why-kdos.md) and
-[How KDOS differs](../01-philosophy/how-kdos-differs.md) first. The installer has a chapter of its
-own, [Installation](installation.md).
+This chapter takes you from a download to a running KDOS desktop. You need to be able to type
+commands in a terminal. You do not need to know anything about KDOS itself.
 
-The desktop you arrive at is KDE Plasma 6.8 with the core KDE applications, compiled from KDOS's
-own recipes like everything else on the medium and dressed in the KDOS look. [The
-desktop](desktop.md) describes it as KDOS ships it.
+It covers getting the live ISO from the releases page and checking it, booting it in a virtual
+machine or from a USB stick, the live session, keeping a live session's changes, installing to a
+disk and the first commands to try. Its last section is for developers: building the ISO yourself
+from the source repository.
+
+If you want to know what KDOS is before you try it, read [Why KDOS](../01-philosophy/why-kdos.md)
+and [How KDOS differs](../01-philosophy/how-kdos-differs.md) first. The installer has a chapter of
+its own, [Installation](installation.md).
+
+The desktop you arrive at is KDE Plasma 6.8 with the core KDE applications. Like everything else on
+the medium, it is compiled from KDOS's own recipes (the build instructions KDOS keeps for each piece
+of software), and it wears the KDOS look. [The desktop](desktop.md) describes it as KDOS ships it.
 
 The chapter follows these steps in order:
 
@@ -25,9 +28,11 @@ The chapter follows these steps in order:
 
 ## What the ISO carries
 
-A release is a live ISO: a disc image that starts a complete KDOS desktop without installing
-anything, and installs KDOS from there. It carries the *base*, the set of software every KDOS
-machine has:
+A release is a live ISO. An ISO is a disc image: one file that holds the contents of a whole disc.
+A *live* one starts a complete KDOS desktop from a USB stick or a DVD without installing anything,
+so you can try KDOS before it touches your disk. You install KDOS from that same desktop.
+
+The ISO carries the *base*, the set of software every KDOS machine has:
 
 - the Plasma session and Discover, the software centre;
 - the core KDE applications: Konsole, Dolphin, Kate, Okular, Gwenview, Ark, Spectacle, KCalc,
@@ -45,12 +50,19 @@ machine has:
 - the *box stack*, the container tools boxed applications run on;
 - Python and Perl, every KDOS tool and the KDOS book.
 
-It carries no compiler. The toolchain is the `build-tools` group: `sudo kdos update install
-build-tools` installs a working `cc` with the C library's and the kernel's headers. The Chinese,
-Japanese and Korean input methods are the `lang-zh`, `lang-ja` and `lang-ko` groups, LibreOffice
-and Thunderbird the `everyday` group, and the larger free games the `games` group. Everything
-else is one download away, in three ways, described in full in
-[Applications](applications.md#where-applications-come-from):
+Some software is not on the ISO and comes as a *group*, a named set of programs you install with
+one command:
+
+- **A compiler.** The ISO carries none. The toolchain (the compiler and the tools around it) is the
+  `build-tools` group: `sudo kdos update install build-tools` installs a working `cc` with the C
+  library's and the kernel's headers. The command needs `sudo` because it changes the system.
+- **Chinese, Japanese and Korean input methods.** These are the `lang-zh`, `lang-ja` and `lang-ko`
+  groups.
+- **LibreOffice and Thunderbird.** These are the `everyday` group.
+- **The larger free games.** These are the `games` group.
+
+Everything else is one download away, in three ways.
+[Applications](applications.md#where-applications-come-from) describes them in full:
 
 | Way | What it is |
 |---|---|
@@ -58,19 +70,23 @@ else is one download away, in three ways, described in full in
 | Native, built on this computer | The same port compiled on the machine from its recipe |
 | Boxed | A Debian application from KDOS's catalogue, built on demand into a rootless container of its own (a *box*) |
 
-Every program on the ISO and in the binhost was compiled from KDOS's recipes, apart
-from a short, named list of exceptions: firmware, bootstrap seeds, compiled font files, data with
-no other source form and built JavaScript (see
+A *port* is KDOS's recipe for one piece of software. A *container* is a fenced-off area in which a
+program runs with its own set of files, and a *rootless* one needs no administrator rights to run.
+
+Every program on the ISO and in the binhost was compiled from KDOS's recipes. The exceptions are a
+short, named list: firmware, bootstrap seeds, compiled font files, data with no other source form
+and built JavaScript (see
 [What is not built from source](../01-philosophy/why-kdos.md#what-is-not-built-from-source)).
 
 ## Download
 
 The current release is on the [releases page](https://github.com/kunaldawn/kdos/releases/latest)
-of `kunaldawn/kdos`, marked **Latest**. It carries:
+of `kunaldawn/kdos`, marked **Latest**. To try KDOS you need the ISO and `SHA256SUMS`, the file you
+check it against. The page carries these files:
 
 | File | What it is |
 |---|---|
-| `kdos-<tag>.iso` (for example `kdos-v0.2.iso`), or `kdos-<tag>.iso.part01`, `.part02`, … | The live ISO, named by the release's tag. GitHub holds no file of 2 GiB or more, so a larger ISO is cut into parts |
+| `kdos-<tag>.iso` (for example `kdos-v0.3.iso`), or `kdos-<tag>.iso.part01`, `.part02`, … | The live ISO, named by the release's tag. GitHub holds no file of 2 GiB or more, so a larger ISO is cut into parts |
 | `SHA256SUMS`, `SHA256SUMS.sig` | `SHA256SUMS` lists the checksums of the whole ISO and each of its parts, `sources.sha256`, the recipe tree, the update index, their two signatures and the release key. `SHA256SUMS.sig` is that list's signature by the release key. The list does not cover its own signature, or the book files below, which are attached after it is made |
 | `kdos-release.pub` | The public half of the release key, key id `ccb53bac7fdba3cd` |
 | `kdos-ports.tar.xz`, `kdos-ports.tar.xz.sig` | The release's recipe tree and its signature: what `kdos update fetch` installs as `/ports` |
@@ -78,32 +94,38 @@ of `kunaldawn/kdos`, marked **Latest**. It carries:
 | `sources.sha256` | Every upstream source file the release's recipes name, by hash |
 | `kfs.pdf`, `kfs-html.tar.zst` | *KDOS from Scratch*, the book of how every part is built, attached by the books workflow a few minutes after the release is published |
 
-The release's prebuilt packages and its update image sit in pre-releases beside it
-(`binhost-<tag>-NN` and `image-<tag>`). They are not downloaded by hand: a KDOS machine finds them
-through the release's signed index. The `sources-<N>` pre-releases are the archive of upstream
-sources the build uses.
+Beside the release you will see pre-releases named `binhost-<tag>-NN` and `image-<tag>`. They hold
+the release's prebuilt packages and its update image. You do not download them by hand: a KDOS
+machine finds them through the release's signed index. The `sources-<N>` pre-releases are the
+archive of upstream sources the build uses.
 
-When the release carries the ISO in parts (`.part01`, `.part02` and on, and no whole
-`kdos-<tag>.iso`), download every part and join them in order. Run this only for a release in
-parts: the shell empties `kdos-<tag>.iso` before `cat` reads anything, so on a release with one
-whole ISO it destroys the file you downloaded.
+### Joining an ISO that comes in parts
+
+Some releases carry the ISO in parts (`.part01`, `.part02` and on, and no whole `kdos-<tag>.iso`).
+For such a release, download every part and join them in order:
 
 ```sh
 cat kdos-<tag>.iso.part?? > kdos-<tag>.iso
 ```
 
-Then check the ISO:
+Run this only for a release in parts. The shell empties `kdos-<tag>.iso` before `cat` reads
+anything, so on a release with one whole ISO it destroys the file you downloaded.
+
+### Checking the ISO
+
+A *checksum* is a short fingerprint worked out from a file's contents. If the download was damaged
+or altered, its fingerprint differs from the one in the list. Check the ISO with:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-It must print `kdos-<tag>.iso: OK`, with the tag, for example `kdos-v0.2.iso: OK`.
+It must print `kdos-<tag>.iso: OK`, with the tag, for example `kdos-v0.3.iso: OK`.
 
 A checksum list downloaded beside the file proves only that the two agree, not who made them. Its
-signature, `SHA256SUMS.sig`, proves the release key made it. On a machine that does not run KDOS,
-download `SHA256SUMS.sig` and `kdos-release.pub` too and check the signature with OpenSSL 3 and
-`xxd`:
+signature, `SHA256SUMS.sig`, proves the release key made it. To check that on a machine that does
+not run KDOS, download `SHA256SUMS.sig` and `kdos-release.pub` too, and check the signature with
+OpenSSL 3 and `xxd`:
 
 ```sh
 cut -d' ' -f2 kdos-release.pub | xxd -r -p | sha256sum | cut -c1-16     # must print ccb53bac7fdba3cd
@@ -113,13 +135,21 @@ openssl pkeyutl -verify -pubin -keyform DER -inkey kdos-release.der -rawin \
     -in SHA256SUMS -sigfile SHA256SUMS.sig.bin
 ```
 
-The first line prints the id of the key in `kdos-release.pub`, which must be the one in the table
-above. The rest wraps the raw Ed25519 key in the header OpenSSL reads, takes that key's signature
-out of `SHA256SUMS.sig`, and prints `Signature Verified Successfully` when it matches. On a machine
-already running KDOS, [`kdos verify`](../04-programs/kdos-command.md#kdos-verify)
-`kdos-<tag>.iso` checks the list and its signature against the release key the system trusts.
+What each line does:
 
-What you need to use it:
+- The first line prints the id of the key in `kdos-release.pub`. It must be the one in the table
+  above.
+- The second line wraps the raw Ed25519 key in the header OpenSSL reads.
+- The third line takes that key's signature out of `SHA256SUMS.sig`.
+- The last command prints `Signature Verified Successfully` when the signature matches.
+
+On a machine already running KDOS there is a shorter way.
+[`kdos verify`](../04-programs/kdos-command.md#kdos-verify) `kdos-<tag>.iso` checks the list and
+its signature against the release key the system trusts.
+
+### What you need to run it
+
+To use the ISO you need:
 
 | Need | Notes |
 |---|---|
@@ -129,11 +159,21 @@ What you need to use it:
 | A network, for anything outside the base | Native ports and boxed applications are downloaded when you install them |
 | A target disk for an installed system | It holds two copies of the system and your home; the installer's Welcome page reports the *install size*, and the Disk page offers only disks large enough (see [Installation](installation.md#before-you-start)) |
 
+An x86-64 machine is an ordinary 64-bit Intel or AMD computer. The *firmware* is the small program
+built into the computer that starts it; UEFI is the modern kind and BIOS the older one. Secure Boot
+is a firmware setting that refuses to start software not signed with a key the firmware trusts.
+
 ## Try it in a virtual machine first
 
-KDOS is developed and tested in QEMU with KVM, which virt-manager and GNOME Boxes drive as well:
-give the machine 4 GB of memory and UEFI or BIOS firmware. With QEMU and the OVMF firmware, at
-the path Debian and Ubuntu install it to:
+A virtual machine is a pretend computer that runs in a window on the one you already use. Booting
+the ISO in one lets you see KDOS work before you write a stick or change a disk.
+
+KDOS is developed and tested in QEMU with KVM, which virt-manager and GNOME Boxes drive as well.
+Whichever you use, give the machine 4 GB of memory and UEFI or BIOS firmware.
+
+With QEMU itself, you also need OVMF, the UEFI firmware for virtual machines. The commands below
+use the path Debian and Ubuntu install it to. The first makes an empty virtual disk, and the second
+starts a machine with the ISO in its virtual DVD drive:
 
 ```sh
 qemu-img create -f qcow2 kdos.qcow2 192G     # sparse: it uses only what is written
@@ -143,68 +183,101 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
     -netdev user,id=n -usb -device usb-tablet
 ```
 
+QEMU opens a window, and the KDOS boot menu appears in it.
+
 Other distributions keep OVMF elsewhere: Arch at `/usr/share/edk2/x64/OVMF.4m.fd`, Fedora under
 `/usr/share/edk2/ovmf/`. Where only the split code file is installed, replace `-bios <file>` with
 `-drive if=pflash,format=raw,readonly=on,file=<path>/OVMF_CODE.fd`.
 
-The disk is only needed to try the installer. From a clone of the repository, `make run` boots
-the ISO the build wrote in the same way, and `make rundisk` the disk once you have installed to it
-(see [Running the result](../05-developer/developing.md#running-the-result)).
+The disk is only needed to try the installer. If you have a clone of the repository, `make run`
+boots the ISO the build wrote in the same way, and `make rundisk` boots the disk once you have
+installed to it (see [Running the result](../05-developer/developing.md#running-the-result)).
 
-A plain `virtio-vga` adapter puts KWin, the compositor, on Mesa's software renderer. The desktop
-works, but *Phosphor mode*, KDOS's optional CRT look, cannot be turned on there: its full-screen
-effect refuses software rendering, because a pass over every pixel of every frame would take the
-whole processor. A guest with hardware OpenGL through virgl runs it; `make run-hw` boots the ISO
-that way from a clone. See [Phosphor mode](theming.md#phosphor-mode).
+### Graphics and Phosphor mode
 
-In a virtual machine the screen never dims, blanks or locks by itself, and the guest never goes to
-sleep: KDOS puts a set of virtual-machine defaults in front of its usual ones when the session finds
-it is a guest (see
-[Locking, idle and power](desktop.md#locking-idle-and-power)). On QEMU's `virtio-vga` the Sleep
-action is not offered at all: a virtio-gpu driver without suspend hooks left the console and a
-restart hanging after a resume, and no resume has yet been measured on the kernel's current driver,
-which has them.
+A plain `virtio-vga` adapter gives the guest no hardware graphics acceleration. KWin, the
+compositor (the program that draws the windows on the screen), then runs on Mesa's software
+renderer, which draws with the processor alone. The desktop works.
 
-On VirtualBox 7, choose the type by hand in the New VM wizard: **Linux**, version **Other Linux
-(64-bit)**. VirtualBox cannot identify the ISO and guesses from the machine's name, and a name
-containing `DOS`, such as `KDOS`, picks its DOS type, a 32 MB machine with no 64-bit mode. Give
-it **4096 MB** of memory, keep the **VMSVGA** graphics controller (VBoxVGA and VBoxSVGA leave the
-desktop frozen on the session splash or black), and give a SATA controller no more ports than it
-has devices: one made with `VBoxManage storagectl --add sata` has 30, and probing the empty ones
-adds about 25 seconds to the boot. EFI is optional. Turn on 3D acceleration for Phosphor mode.
+*Phosphor mode*, KDOS's optional CRT look, cannot be turned on there. Its full-screen effect
+refuses software rendering, because a pass over every pixel of every frame would take the whole
+processor. A guest with hardware OpenGL through virgl runs it; `make run-hw` boots the ISO that way
+from a clone. See [Phosphor mode](theming.md#phosphor-mode).
+
+### Screen locking and sleep
+
+In a virtual machine the screen does not dim, blank or lock by itself, and the guest does not go to
+sleep. When the session finds it is a guest, KDOS puts a set of virtual-machine defaults in front
+of its usual ones (see [Locking, idle and power](desktop.md#locking-idle-and-power)).
+
+On QEMU's `virtio-vga` the Sleep action is not offered at all. A virtio-gpu driver without suspend
+hooks left the console and a restart hanging after a resume, and no resume has yet been measured on
+the kernel's current driver, which has them.
+
+### VirtualBox and other virtual machines
+
+On VirtualBox 7, a few settings matter:
+
+- **Choose the type by hand** in the New VM wizard: **Linux**, version **Other Linux (64-bit)**.
+  VirtualBox cannot identify the ISO and guesses from the machine's name. A name containing `DOS`,
+  such as `KDOS`, picks its DOS type, a 32 MB machine with no 64-bit mode.
+- **Give it 4096 MB** of memory.
+- **Keep the VMSVGA graphics controller.** VBoxVGA and VBoxSVGA leave the desktop frozen on the
+  session splash or black.
+- **Give a SATA controller no more ports than it has devices.** One made with
+  `VBoxManage storagectl --add sata` has 30, and probing the empty ones adds about 25 seconds to
+  the boot.
+- EFI is optional.
+- Turn on 3D acceleration for Phosphor mode.
+
 KDOS ships no VirtualBox guest additions, so the screen does not follow the window and there is no
-shared clipboard; set the resolution in System Settings → Display Configuration. Under QEMU with a
+shared clipboard. Set the resolution in System Settings → Display Configuration. Under QEMU with a
 SPICE display and under VMware, the medium's guest tools start on their own. More is in
 [Virtual machines](../../kfs/16-wiki/virtual-machines.md#running-kdos-on-virtualbox).
 
-A machine with too little memory stops right after the boot menu with the boot loader's
+### When the machine has too little memory
+
+A machine with too little memory stops right after the boot menu. The boot loader prints
 `PANIC: High memory allocator: Out of memory` or `PANIC: linux: Failed to allocate memory for
-kernel` and a stack trace; QEMU's default of 128 MiB does, which is why the command above passes
-`-m 4G`. One with enough to boot but clearly less than the 4 GB the table asks for shows a failed
-`MEMORY` stage on the boot splash, naming how much it has, and boots on; the desktop may come up
-with the memory guard closing applications to keep it up, or stall before it draws.
+kernel` and a stack trace. QEMU's default of 128 MiB does this, which is why the command above
+passes `-m 4G`.
+
+A machine with enough memory to boot, but clearly less than the 4 GB the table asks for, shows a
+failed `MEMORY` stage on the boot splash, naming how much it has, and boots on. The desktop may
+come up with the memory guard closing applications to keep it up, or stall before it draws.
 
 ## Write the medium
 
-The ISO is a hybrid image. Write it to a USB stick as a raw byte stream, replacing `/dev/sdX` with
-your stick. Everything on that device is lost:
+To boot a real computer you write the ISO to a USB stick. The ISO is a hybrid image, which means
+the one file works on a stick and on a disc alike. Write it to the stick as a raw byte stream,
+replacing `/dev/sdX` with the device name of your stick. Everything on that device is lost, so
+check the name before you press Enter. The command needs `sudo` because it writes to a whole
+device:
 
 ```sh
 sudo dd if=kdos-<tag>.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
-On Windows or macOS, any tool that writes a raw disk image does the same (Rufus in DD mode,
-balenaEtcher). Turn Secure Boot off in the firmware before booting the stick. A Ventoy stick boots
-the ISO copied onto its data partition: choose **Boot in normal mode** in Ventoy's menu. A stick
-that holds copies of the ISO's files, as Rufus's ISO mode or a copy onto a FAT stick makes, does
-not boot: Limine and the kernel start, and the boot stops at "Failed to find the KDOS live
-medium." with a line saying to write the whole ISO.
+`dd` shows its progress as it copies and returns to the prompt when the stick is written. Turn
+Secure Boot off in the firmware before booting the stick.
+
+Other ways to write it:
+
+- **On Windows or macOS**, any tool that writes a raw disk image does the same (Rufus in DD mode,
+  balenaEtcher).
+- **A Ventoy stick** boots the ISO copied onto its data partition: choose **Boot in normal mode**
+  in Ventoy's menu.
+
+A stick that holds copies of the ISO's files does not boot. Rufus's ISO mode makes such a stick,
+and so does a copy onto a FAT stick. Limine and the kernel start, and the boot stops at "Failed to
+find the KDOS live medium." with a line saying to write the whole ISO.
 
 The stick must be at least as large as the ISO. The same image boots four ways: with BIOS or UEFI
 firmware, from an optical drive or from a stick. It carries two El Torito boot records for optical
-drives, one for each firmware, and for a stick a partition table with an EFI System Partition plus
-BIOS boot code in its first sector. The `dd` above is therefore the whole job: there is no separate
-step to make the stick bootable.
+drives, one for each firmware (El Torito is the standard for bootable discs). For a stick it
+carries a partition table with an EFI System Partition (the small partition UEFI firmware starts
+from) plus BIOS boot code in its first sector. The `dd` above is therefore the whole job: there is
+no separate step to make the stick bootable.
 
 On a machine already running KDOS, ISO Image Writer does the same from a window. Two things to
 know about it:
@@ -218,6 +291,8 @@ The ISO fits a DVD too. Burn it as a disc image, not as a file on a data disc: o
 `growisofs -dvd-compat -Z /dev/sr0=kdos-<tag>.iso`; on Windows, the ISO's **Burn disc image**
 menu entry.
 
+### Copying a working stick
+
 Once you have one working stick, a running KDOS system can copy itself to another without a second
 computer:
 
@@ -226,19 +301,25 @@ sudo kdos clone            # list the devices it may write to
 sudo kdos clone /dev/sdb   # copy this boot medium onto /dev/sdb
 ```
 
-`kdos clone` takes the image's length from the image itself rather than from the device, so a
-small image on a large stick copies only the image. It refuses the medium it booted from and any
-device that is mounted or named in `/etc/fstab`. When `f3probe` is installed it tests the target
-for a counterfeit capacity first, and after the copy it verifies the target by reading it back with
-the page cache dropped. `--yes` skips the confirmation, `--no-probe` and `--no-verify` skip the two
-checks, and `--source <path>` clones an image file or another device instead of the boot medium.
-See [Copying and rebuilding the medium](administration.md#copying-and-rebuilding-the-medium).
+`kdos clone` takes several precautions for you:
+
+- It takes the image's length from the image itself rather than from the device, so a small image
+  on a large stick copies only the image.
+- It refuses the medium it booted from and any device that is mounted or named in `/etc/fstab`.
+- When `f3probe` is installed, it tests the target for a counterfeit capacity first.
+- After the copy it verifies the target by reading it back with the page cache dropped, so the
+  check reads the stick itself and not a copy held in memory.
+
+Its options are `--yes`, which skips the confirmation, `--no-probe` and `--no-verify`, which skip
+the two checks, and `--source <path>`, which clones an image file or another device instead of the
+boot medium. See
+[Copying and rebuilding the medium](administration.md#copying-and-rebuilding-the-medium).
 
 ## Boot
 
-KDOS boots on BIOS and UEFI alike through the [Limine](https://limine-bootloader.org/) bootloader,
-so the menu looks the same either way. Select the stick in your firmware's boot menu and the KDOS
-menu appears.
+Select the stick in your firmware's boot menu and the KDOS menu appears. KDOS boots on BIOS and
+UEFI alike through the [Limine](https://limine-bootloader.org/) bootloader, so the menu looks the
+same either way.
 
 The menu counts down for ten seconds and then boots the first entry, so an ordinary boot needs no
 keystroke. Press Up or Down during the countdown to stop it; the menu then waits for you to
@@ -252,18 +333,29 @@ choose. Enter, Space and Right boot the highlighted entry at once, even during t
 | KDOS Live (verbose) | The same, with no splash: every kernel message and every line of the boot scrolls by on the screen (`loglevel=7` in place of `quiet loglevel=3`, and the screen named last of the consoles) |
 | Memory Test (memtest86+) | memtest86+ instead of the kernel. UEFI only: the entry is hidden on a BIOS boot, and absent from an image built without the memtest86+ port |
 
+A *kernel argument* is a word the boot menu passes to the Linux kernel to change how it starts.
+
 Every KDOS Live entry names both `console=tty0` and `console=ttyS0,115200n8`, so kernel messages
-also reach a serial line, at 115200 baud, 8 data bits, no parity and one stop bit.
+also reach a serial line, at 115200 baud, 8 data bits, no parity and one stop bit. A serial line is
+a plain text connection to another computer, useful when the screen shows nothing.
 
 ### Reading the splash
 
-What you see during boot is the KDOS splash, drawn directly to the screen: the KDOS mark, a
-penguin, fading in, the release it boots under it (`Kool Desktop Operating System 0.3`, in the form
-`kdos version` gives), and a progress bar with the name of each stage as it starts. With Phosphor mode on it
-plays a CRT power-on instead (see [Phosphor mode](theming.md#phosphor-mode)). The initramfs, the small
-early filesystem the kernel starts from, runs the first stages; the service scripts of the real
-system run the rest. The bar never moves backwards: the first 15% is the initramfs's and the
-rest the service scripts'. If a boot stops, the last stage named tells you where:
+What you see during boot is the KDOS splash, drawn directly to the screen. It shows:
+
+- the KDOS mark, a penguin, fading in;
+- under it, the release it boots (`Kool Desktop Operating System 0.3`, in the form `kdos version`
+  gives);
+- a progress bar with the name of each stage as it starts.
+
+With Phosphor mode on it plays a CRT power-on instead (see
+[Phosphor mode](theming.md#phosphor-mode)).
+
+The boot has two parts. The initramfs, the small early filesystem the kernel starts from, runs the
+first stages. The service scripts of the real system run the rest. The bar does not move backwards:
+the first 15% is the initramfs's and the rest the service scripts'.
+
+If a boot stops, the last stage named tells you where:
 
 | Stage | If it stops here |
 |---|---|
@@ -286,22 +378,28 @@ rest the service scripts'. If a boot stops, the last stage named tells you where
 When the initramfs cannot continue, it does not reboot. It shows the reason on the splash, then
 leaves you at a shell on the first console (`tty1`) with the reason printed above it, so you can
 look around. The screen also says that `Ctrl+Alt+Del` restarts the computer at once, and to run
-`sync` first if you changed a disk. The serial line gets a shell too, beside the full boot log.
+`sync` first if you changed a disk, so that the change is written before the restart. The serial
+line gets a shell too, beside the full boot log.
 
-The progress bar stops one segment short of full, so a boot never shows 100% before it has
-finished; it fills only on a boot that ends at a text console, and a boot that ends at the login
-screen hands over at that hold. [Boot and init](../03-architecture/boot-and-init.md)
-describes what happens at each stage.
+The progress bar stops one segment short of full, so a boot does not show 100% before it has
+finished. It fills only on a boot that ends at a text console. A boot that ends at the login
+screen hands over at that hold. [Boot and init](../03-architecture/boot-and-init.md) describes
+what happens at each stage.
 
 ## Log in
 
-When the service scripts have finished, the splash holds its last picture until it hands the
-screen to the login screen, SDDM, in the KDOS look. The live medium logs in by itself. An installed machine shows the
-login screen and asks for a password, unless it was installed with automatic login (see
-[6. Accounts](installation.md#6-accounts)). After the login, Plasma's own splash, KSplash, shows
-the same penguin in the same place while Plasma starts. Its bar picks up where the boot splash's
-stopped, at 99%, one segment short of full, rather than starting again, so the boot, the login and the
-desktop read as one continuous start.
+The live medium logs in by itself, so you arrive at the desktop without typing anything. An
+installed machine shows the login screen and asks for a password, unless it was installed with
+automatic login (see [6. Accounts](installation.md#6-accounts)).
+
+The boot, the login and the desktop read as one continuous start:
+
+- When the service scripts have finished, the splash holds its last picture until it hands the
+  screen to the login screen, SDDM, in the KDOS look.
+- After the login, Plasma's own splash, KSplash, shows the same penguin in the same place while
+  Plasma starts.
+- KSplash's bar picks up where the boot splash's stopped, at 99%, one segment short of full,
+  rather than starting again.
 
 The image ships one human account:
 
@@ -311,11 +409,12 @@ The image ships one human account:
 | Password | `kdos` |
 | Groups | `wheel` (which grants `sudo` and the administrator's actions in System Settings), plus `tty`, `dialout`, `audio`, `video`, `cdrom`, `render`, `input`, `kvm`, `users`, `lpadmin` and `brlapi` (which lets Orca and other programs write to a braille display through BRLTTY) |
 
-On the live image the root password is also `kdos`. The [installer](installation.md) asks for your
-own user name and password, locks the root account by default, and never carries the live image's
-root password over.
+On the live image the root password is also `kdos`. Root is the administrator account. The
+[installer](installation.md) asks for your own user name and password, locks the root account by
+default, and does not carry the live image's root password over to the installed system.
 
-The consoles are laid out like this:
+Linux has several *consoles*, separate screens you switch between with the keyboard. They are named
+`tty1`, `tty2` and so on; `ttyS0` is the serial line. They are laid out like this:
 
 | Console | What it gives you |
 |---|---|
@@ -324,28 +423,36 @@ The consoles are laid out like this:
 | `tty3` and on | A desktop started from the login screen takes the next free console, normally `tty3` |
 | `ttyS0` | On the live medium, root logged in on the serial line, with no password. An installed system asks for a login there |
 
-From the desktop, `Ctrl+Alt+F2` reaches the recovery console; `Ctrl+Alt+F1` returns to the login
-screen, or to the desktop when it was an automatic login, and `Ctrl+Alt+F3` to a desktop the login
-screen started. At a text console, `Alt+F1` to `Alt+F3` do the same.
+To switch between them from the desktop:
+
+- `Ctrl+Alt+F2` reaches the recovery console;
+- `Ctrl+Alt+F1` returns to the login screen, or to the desktop when it was an automatic login;
+- `Ctrl+Alt+F3` returns to a desktop the login screen started.
+
+At a text console, `Alt+F1` to `Alt+F3` do the same.
 
 ### How the desktop starts
 
+This section is for readers who want to know what runs between the boot and the desktop. You can
+skip it and still use KDOS.
+
 `/etc/inittab` gives `tty1` to `kdos-dm`, which starts SDDM once the boot scripts have finished.
 SDDM's login screen (its *greeter*) runs on KWin, with no X server anywhere on the path. When you
-log in, SDDM runs the KDOS session wrapper as you: it reads your login shell's profile, checks
-that your session bus answers, and starts Plasma.
+log in, SDDM runs the KDOS session wrapper as you. The wrapper reads your login shell's profile,
+checks that your session bus answers, and starts Plasma. The session bus is the channel the
+programs of one login use to talk to each other.
 
 If SDDM cannot start, or exits three times within a minute, `kdos-dm` puts a text password prompt
-on `tty1` instead, so the machine can still be repaired. That prompt never logs anyone in
-automatically, and SDDM is tried again after you log out of it once the minute has passed. `tty2`
-is a plain text login whatever `tty1` does.
+on `tty1` instead, so the machine can still be repaired. That prompt does not log anyone in
+automatically. SDDM is tried again after you log out of the prompt, once the minute has passed.
+`tty2` is a plain text login whatever `tty1` does.
 [Boot and init](../03-architecture/boot-and-init.md#the-console) describes the console and the
 handover, and [The session](../03-architecture/session.md) everything that starts after the login.
 
 A text-console login opens with the KDOS banner, drawn one line of pixels at a time. Only the
 first shell of a terminal prints it (`SHLVL` 1): a nested shell, or a shell inside a container,
-does not repeat it. Any keypress skips the rest of the animation, and setting `KDOS_NO_ANIM` prints it
-without one.
+does not repeat it. Any keypress skips the rest of the animation, and setting `KDOS_NO_ANIM` prints
+it without one.
 
 ![The KDOS banner at a text-console login](../../screenshots/tty-banner.png)
 
@@ -354,7 +461,8 @@ machine's accent (see [The boot menu, the splash and the text consoles](theming.
 
 ### The first session
 
-The first login of an account opens Welcome Center on the KDOS tour. Its pages cover:
+The first login of an account opens Welcome Center on the KDOS tour. The tour introduces the
+system and lets you set it up to your taste. Its pages cover:
 
 - accessibility;
 - the look: the accent colour, light or dark, Phosphor mode, Night Light and reduced motion;
@@ -366,35 +474,46 @@ The first login of an account opens Welcome Center on the KDOS tour. Its pages c
 - help, and a first-run checklist;
 - **Make It Yours**, the groups of programs KDOS offers.
 
-Make It Yours lists the groups (everyday apps, games, office, graphics, the KDE collections, Chinese, Japanese
-and Korean input, and more), each with what it downloads. Tick some and press **Install**: after
-your password, each is downloaded ready-made, one at a time. The page ends with a button to
-Discover for everything else.
+Every choice on the tour takes effect at once and can be changed later.
 
-Until the computer has the release's package list, the page shows no sizes and offers nothing to
-install, so it fetches the list as it opens. With no network the fetch finds nothing and the page
-says so: connect with **Connect to a Network…**, then press **Look Again**. When no package host can be found for this release (the last refresh found none,
-the recipe tree published online is older than this computer's, or the computer has one system
-slot, whose refresh takes no newer tree), the page says that no group can be installed ready-made
-and offers only Discover, which can build programs on this computer.
+#### Make It Yours
+
+Make It Yours lists the groups (everyday apps, games, office, graphics, the KDE collections,
+Chinese, Japanese and Korean input, and more), each with what it downloads. Tick some and press
+**Install**. After you give your password, each is downloaded ready-made, one at a time. The page
+ends with a button to Discover for everything else.
+
+The page needs the release's package list before it can show sizes or offer anything to install,
+so it fetches the list as it opens. Two things can stop it:
+
+- **No network.** The fetch finds nothing and the page says so. Connect with **Connect to a
+  Network…**, then press **Look Again**.
+- **No package host can be found for this release.** This happens when the last refresh found
+  none, when the recipe tree published online is older than this computer's, or when the computer
+  has one system slot (one copy of the system on its disk, not the default two), whose refresh
+  takes no newer tree. The page then says that no group can be installed ready-made and offers
+  only Discover, which can build programs on this computer.
 
 Make It Yours is the last KDOS page; Plasma's own **Enjoy It!** page follows it and ends the tour.
-Every choice on the tour takes effect at once and can be changed later.
+
+#### The tour on the live medium
 
 On the live medium the tour opens at every login, on a page with a large **Install KDOS** button,
 and a second page offers to keep the session's changes on the stick. Starting Welcome Center again
-from the application launcher opens the same live tour, with both pages; its Privacy page says the
+from the application launcher opens the same live tour, with both pages. Its Privacy page says the
 live session keeps no wallet.
 
-**What's New** is not part of the tour. It shows the release notes of the version now running,
-and opens by itself at most once per version, when the version running differs from the one this
+#### What's New and the release notes
+
+**What's New** is not part of the tour. It shows the release notes of the version now running. It
+opens by itself at most once per version, when the version running differs from the one this
 account was last shown:
 
 - **After an update**, it shows the new notes and says which version KDOS was updated from.
 - **After you go back by hand** from a newer version this account had used, it says `KDOS went
   back to <version>; <newer>, in the other slot, did not start or was not kept.`
 
-It waits until the login is confirmed, about a minute in, once the desktop has stayed up: a boot
+It waits until the login is confirmed, about a minute in, once the desktop has stayed up. A boot
 that is not confirmed may be rolled back at the next start, so it shows nothing. It does not open:
 
 - at an account's first login, a fresh install's included, which records the version running,
@@ -406,18 +525,24 @@ that is not confirmed may be rolled back at the next start, so it shows nothing.
 
 To read the notes at any other time, open **Release Notes** in the application menu (type `release
 notes` there or in KRunner), or run `kdos update notes`. Release Notes opens the same page, as
-`plasma-welcome --pages 90-WhatsNew.qml`. On a fresh install it names the version running and
-points at System Settings → System Versions, which shows the versions on this computer. On the live
-medium it names only the version running and says it is running from the live medium, with no
-System Versions button, since the live medium has no system slots. While the tour is open, Release
-Notes brings the tour's window forward with the notes over it, and **Back** returns to the tour.
+`plasma-welcome --pages 90-WhatsNew.qml`. What it shows depends on where you are:
+
+- **On a fresh install** it names the version running and points at System Settings → System
+  Versions, which shows the versions on this computer.
+- **On the live medium** it names only the version running and says it is running from the live
+  medium, with no System Versions button, since the live medium has no system slots.
+- **While the tour is open**, Release Notes brings the tour's window forward with the notes over
+  it, and **Back** returns to the tour.
 
 ## Adding software to the live session
 
-The live session installs software the way an installed machine does, into its writable layer,
-which is memory unless the session has a persistence store (see
-[Keep what you change](#keep-what-you-change)). A native port comes from the release's binhost,
-whose signed index the first install takes:
+You can install software in a live session the same way as on an installed machine. It goes into
+the session's writable layer, the place where the live system keeps everything that changes. That
+layer is memory unless the session has a persistence store (see
+[Keep what you change](#keep-what-you-change)).
+
+A native port comes from the release's binhost. The first install takes the binhost's signed
+index, the list of what it holds:
 
 ```sh
 kdos update groups                       # every group, whether it is installed, and its download
@@ -425,19 +550,29 @@ sudo kdos update install krita           # one port, prebuilt
 sudo kdos update install office          # a group: LibreOffice, Calibre and TeXstudio
 ```
 
-Discover does the same from a window, and lists the catalogue's boxed applications beside the
+The first command only reads, so it needs no `sudo`. The other two change the system, so they do.
+
+Discover does the same from a window. It lists the catalogue's boxed applications beside the
 native ports, each labelled by how it installs: *Prebuilt*, *Built from source*, *Box app* or
-*Pack*. What a live session installs takes memory, and without a persistence store it is gone
-at the restart. The downloaded package files take memory only while they install: on the live
-medium each one is deleted once it is installed. An install whose downloads do not fit in the room
-left is refused before anything is downloaded, naming what it needs and what is free.
+*Pack*.
+
+Memory is the limit in a live session:
+
+- What a live session installs takes memory, and without a persistence store it is gone at the
+  restart.
+- The downloaded package files take memory only while they install: on the live medium each one is
+  deleted once it is installed.
+- An install whose downloads do not fit in the room left is refused before anything is downloaded,
+  naming what it needs and what is free.
+
 [Applications](applications.md) describes the three ways to get software.
 
 ## Keep what you change
 
 A live session's changes are held in RAM and are gone when the machine powers off. To keep them,
-create a *persistence store*: an ext4 filesystem labelled `KDOS_PERSIST`, which the initramfs uses
-as the writable layer of the live system instead of RAM.
+create a *persistence store*. This is an ext4 filesystem labelled `KDOS_PERSIST`, which the
+initramfs uses as the writable layer of the live system instead of RAM. (ext4 is the usual Linux
+filesystem, the format a partition is given so that it can hold files.)
 
 ```sh
 sudo kdos persist create            # on the stick you booted from
@@ -446,26 +581,45 @@ kdos persist                        # does a store exist, and is this session us
 ```
 
 The live Welcome tour's persistence page runs the same command, and lets you pick another USB stick
-when one is plugged in. `kdos persist create` adds one partition in the free space after the last
-partition on the device, by default the stick you booted from. Nothing already on the device is
-moved or rewritten; a blank stick is given a partition table first. It asks you to type `yes`
-before it writes; `--yes` skips the question. It refuses to make a second store when one already
-exists. A DVD cannot hold changes, and neither can a Ventoy stick, whose KDOS is a file inside
-Ventoy's own partition. Started from a DVD, or from a Ventoy stick under UEFI or BIOS,
-`kdos persist` says so, and `kdos persist create` refuses the boot medium. Either way, `kdos persist create` and the Welcome page need another USB stick or a disk to put
-the store on, named as `sudo kdos persist create /dev/sdX`.
+when one is plugged in.
 
-The store is found by its label rather than by a device name, so it can equally live on a second
-stick or an internal disk, and it keeps working when USB devices come up in a different order.
-`kdos persist create` makes it ext4. A store made by hand may use another Linux filesystem, but not
-NTFS: overlayfs cannot use it as its writable layer, and the initramfs refuses such a store by
-name, which `kdos persist` reports as `refused`. FAT and exFAT cannot carry the 12-character label
-at all, so a store on either is never found.
+What `kdos persist create` does:
 
-A new store is used from the *next* boot, not the one that created it; `kdos persist` reports
-whether the running session is writing to it. If a change ever stops the desktop coming up, the
-**KDOS Live (clean session)** menu entry ignores the store for one boot without deleting it. From
-that session, remove the bad change:
+- It adds one partition in the free space after the last partition on the device, by default the
+  stick you booted from.
+- Nothing already on the device is moved or rewritten; a blank stick is given a partition table
+  first.
+- It asks you to type `yes` before it writes; `--yes` skips the question.
+- It refuses to make a second store when one already exists.
+
+A new store is used from the *next* boot, not the one that created it. `kdos persist` reports
+whether the running session is writing to it.
+
+### Where a store can live
+
+A DVD cannot hold changes, and neither can a Ventoy stick, whose KDOS is a file inside Ventoy's own
+partition. Started from a DVD, or from a Ventoy stick under UEFI or BIOS, `kdos persist` says so,
+and `kdos persist create` refuses the boot medium. Either way, `kdos persist create` and the
+Welcome page need another USB stick or a disk to put the store on, named as
+`sudo kdos persist create /dev/sdX`.
+
+The store is found by its label rather than by a device name. It can therefore equally live on a
+second stick or an internal disk, and it keeps working when USB devices come up in a different
+order.
+
+`kdos persist create` makes the store ext4. A store made by hand may use another Linux filesystem,
+with these limits:
+
+- **Not NTFS.** overlayfs, the kernel feature that stacks the writable layer over the read-only
+  system, cannot use NTFS as its writable layer. The initramfs refuses such a store by name, which
+  `kdos persist` reports as `refused`.
+- **Not FAT or exFAT.** Neither can carry the 12-character label at all, so a store on either is
+  never found.
+
+### When a change breaks the desktop
+
+If a change ever stops the desktop coming up, the **KDOS Live (clean session)** menu entry ignores
+the store for one boot without deleting it. From that session, remove the bad change:
 
 ```sh
 sudo kdos persist reset --home     # forget the changes to home directories
@@ -473,12 +627,13 @@ sudo kdos persist reset --system   # forget everything else, keeping home direct
 sudo kdos persist reset            # forget everything the store holds
 ```
 
-`reset` refuses while the running session is writing to the store.
+`reset` refuses while the running session is writing to the store, which is why you run it from
+the clean session.
 
 ## Install to disk
 
 A live session is enough to try the desktop, and boxed applications from the catalogue install
-there too, but it keeps less of what they write:
+there too. It keeps less of what they write than an installed system does:
 
 - **A catalogue install** works on a live session: the container engine's storage uses
   `fuse-overlayfs`, which can stack its layers on the live system's own overlay. What it builds is
@@ -490,21 +645,27 @@ there too, but it keeps less of what they write:
   persistence store or not (see
   [A live session cannot create a persistent box](../06-reference/known-gaps.md#a-live-session-cannot-create-a-persistent-box)).
 
-An installed system keeps both. It also boots faster, and by default it is laid out for A/B
-updates: two root slots, where an update is written to the one not running and a boot that fails
-returns to the one known to work (see [A/B root slots](installation.md#ab-root-slots)).
+An installed system keeps both. It also boots faster. By default it is laid out for A/B updates:
+the disk holds two copies of the system, called root slots. An update is written to the slot that
+is not running, and a boot that fails returns to the one known to work (see
+[A/B root slots](installation.md#ab-root-slots)).
+
+### Starting the installer
 
 Start the installer from the **Install KDOS** icon on the live desktop, the Welcome tour's live
-page or the application launcher (Kickoff). It is a window that asks for the time zone, the keyboard, the disk, encryption,
-your account, the look and the applications, shows what it will do, and then does it. The same
-installer runs full-screen on a text console, a serial line or unattended from an answer file:
+page or the application launcher (Kickoff). It is a window that asks for the time zone, the
+keyboard, the disk, encryption, your account, the look and the applications. It then shows what it
+will do, and does it.
+
+The same installer runs full-screen on a text console, a serial line or unattended from an answer
+file:
 
 ```sh
 sudo kinstall
 ```
 
-The installer partitions a disk, copies the system, writes the bootloader, creates your account and
-offers groups of applications of two kinds (see
+The installer partitions a disk, copies the system, writes the bootloader and creates your
+account. It also offers groups of applications of two kinds (see
 [Installation, 8. Applications](installation.md#8-applications)):
 
 - **KDOS applications**, the native groups, are downloaded prebuilt from the release's binhost into
@@ -521,7 +682,7 @@ The installer is described in full in [Installation](installation.md), and the p
 ## First things to try
 
 Open a terminal with `Meta+Return` or `Ctrl+Alt+T` (Konsole; `Meta` is the key with the Windows or
-Command logo) and run:
+Command logo) and run these one at a time:
 
 ```sh
 kdos help                # the system's commands, and where each kind of software lives
@@ -531,42 +692,64 @@ kdos theme amber         # retint the entire machine, live
 kdos desk dock           # lay the panels out as the Dock desk; `kdos desk undo` puts them back
 ```
 
-`kdos theme amber` shows the colour system at work. Plasma, every KDE application, the open
-Konsole windows, the wallpaper and the lock screen take the amber accent at once. The login screen
-and the text consoles take it the next time each is shown (a console at its next login prompt),
-and the splash and the boot menu at the next boot. The live medium's boot menu is on the read-only
-medium and keeps its colours. `kdos theme bone` restores the default. The same
-choice is a swatch on System Settings' KDOS Look page, and picking a KDOS global theme on the
-Global Theme page carries it to the rest of the machine as well. [Theming](theming.md) lists all
-eight accents.
+None of them needs `sudo`.
 
-`Meta+Space` (or `Alt+Space`) opens KRunner, which is also KDOS's command palette: type `accent
-amber`, `desk tiling`, `doctor`, `previous version` or `keys tile` and press `Enter`. `Meta+F1`
-opens the key card, every global shortcut the session holds, read from the live bindings each
-time, so it matches what you have rebound. [The desktop](desktop.md) describes both.
+### Changing the accent colour
+
+`kdos theme amber` shows the colour system at work. The parts of the machine take the amber accent
+at different moments:
+
+- Plasma, every KDE application, the open Konsole windows, the wallpaper and the lock screen take
+  it at once.
+- The login screen and the text consoles take it the next time each is shown (a console at its next
+  login prompt).
+- The splash and the boot menu take it at the next boot. The live medium's boot menu is on the
+  read-only medium and keeps its colours.
+
+`kdos theme bone` restores the default. The same choice is a swatch on System Settings' KDOS Look
+page, and picking a KDOS global theme on the Global Theme page carries it to the rest of the
+machine as well. [Theming](theming.md) lists all eight accents.
+
+### KRunner and the key card
+
+`Meta+Space` (or `Alt+Space`) opens KRunner, a search box that is also KDOS's command palette:
+type `accent amber`, `desk tiling`, `doctor`, `previous version` or `keys tile` and press `Enter`.
+
+`Meta+F1` opens the key card. It lists every global shortcut the session holds, read from the live
+bindings each time, so it matches what you have rebound. [The desktop](desktop.md) describes both.
+
+### Applications you chose in the installer
 
 When you chose boxed applications in the installer, which records them on the new disk, your
 first session shows a notification saying they are ready to install rather than starting a long
 build unannounced. Run `kdos app install --pending` when you are ready, or open Discover (see
-[Applications](applications.md#discover)). Native groups chosen in the installer and not installed
-yet wait for `sudo kdos update install --pending` (`su -c 'kdos update install --pending'` from
-an account that is not an administrator), and the first login says so; `kdos update groups` shows
-what is installed.
+[Applications](applications.md#discover)).
+
+Native groups chosen in the installer and not installed yet wait for
+`sudo kdos update install --pending` (`su -c 'kdos update install --pending'` from an account that
+is not an administrator), and the first login says so; `kdos update groups` shows what is
+installed.
 
 Everything else is installed from Discover or `kdos update install`, prebuilt or built on the
-machine; Discover labels each application by how it installs, and its **Groups** pages hold each
+machine. Discover labels each application by how it installs, and its **Groups** pages hold each
 group's ports and boxed applications together.
 [Applications](applications.md#where-applications-come-from) says which to choose.
 
 ## Building the ISO yourself
 
-The release ISO is built by the same `make build` anyone can run from a clone, and a developer
-works from an image of their own. The build compiles every port, writes the base ISO, and can also
-write the binhost a release publishes. [How KDOS is built](../05-developer/how-kdos-is-built.md)
-follows the build from `git clone` to the finished ISO,
-[The build system](../05-developer/build-system.md) describes its orchestrator in depth, and
-[Developing](../05-developer/developing.md) lists every target and the narrow rebuilds that avoid
-a full one.
+This section is for developers and the curious. You do not need it to use KDOS: the release ISO
+is the same thing, already built.
+
+The release ISO is built by the same `make build` anyone can run from a clone (a copy of the source
+repository on your machine), and a developer works from an image of their own. The build compiles
+every port, writes the base ISO, and can also write the binhost a release publishes. Three chapters
+go further:
+
+- [How KDOS is built](../05-developer/how-kdos-is-built.md) follows the build from `git clone` to
+  the finished ISO.
+- [The build system](../05-developer/build-system.md) describes its orchestrator in depth.
+- [Developing](../05-developer/developing.md) lists every target and the narrow rebuilds that avoid
+  a full one.
 
 Plan for the cost before you start:
 
@@ -578,7 +761,7 @@ Plan for the cost before you start:
 | Software on your machine | Docker or Podman, plus a few small tools listed in the next section. Every compiler runs inside a container |
 
 Later builds are much shorter. The build runs in *phases*, stages that each run in order (see
-[The build system](../05-developer/build-system.md#phases)); after each one it can save a
+[The build system](../05-developer/build-system.md#phases)). After each one it can save a
 *snapshot* of the tree, when asked to, so a later build can resume from that point. Most changes
 need only a narrow rebuild of one port or one phase. [Developing](../05-developer/developing.md)
 describes those targeted loops.
@@ -600,6 +783,9 @@ The full list, with the tools that only development work needs, is in
 
 ### Build an image
 
+Four commands take you from nothing to an ISO. The first two copy the repository to your machine
+and enter it, the third downloads the source code, and the fourth builds:
+
 ```sh
 git clone https://github.com/kunaldawn/kdos.git kdos
 cd kdos
@@ -608,28 +794,37 @@ make build
 ```
 
 `make fetch` is the only step that downloads source code. The first `make build` on a machine also
-needs the network, to build its container image from Alpine Linux packages; after that, `make build`
-reads nothing but what the fetch left in the port directories and runs offline.
+needs the network, to download its container image, the KDOS SDK. After that, `make build` reads
+nothing but what the fetch left in the port directories and runs offline.
 
 #### Fetching the sources
 
-A clone carries the recipes, not the upstream source archives. A recipe, or *port*, is a directory
-holding a declarative `kpkgbuild` file and a `build.sh` (see the
-[glossary](../06-reference/glossary.md#port)). About 2,400 live under `ports/core/`, each on one of
-about a hundred subject shelves as `ports/core/<shelf>/<name>/`, and about forty more under `src/`.
-Each recipe names its source files with a `sha256 =` line, and `make fetch` downloads every such
-file that git does not carry.
-A few named files, such as bash's upstream patches, are committed beside their recipes instead.
-Several ports share one archive (the LLVM tarball alone serves eight), so the distinct files are
-fewer than the names. [The ports catalogue](../06-reference/ports-catalogue.md) lists every port by
-shelf, with the phase that builds it.
+A clone carries the recipes, not the upstream source archives, which are the original source code
+each project publishes. A recipe, or *port*, is a directory holding a declarative `kpkgbuild` file
+and a `build.sh` (see the [glossary](../06-reference/glossary.md#port)). Where they live:
 
-For each file, `make fetch` takes the first copy it finds whose hash matches the recipe: the
-download cache under `ports/.srccache/`, then the KDOS source archive (the `sources-<N>` pre-releases),
-then the upstream URL in the recipe. A verified file is entered in the cache and hard-linked into
-each port directory that names it, so switching branches fetches nothing twice. The full lookup
-order, the variables that change it and the container that regenerates a vendored dependency
-bundle are described in
+- About 2,400 live under `ports/core/`, each on one of about a hundred subject shelves as
+  `ports/core/<shelf>/<name>/`.
+- About forty more live under `src/`.
+
+Each recipe names its source files with a `sha256 =` line, which gives the file's checksum.
+`make fetch` downloads every such file that git does not carry. A few named files, such as bash's
+upstream patches, are committed beside their recipes instead. Several ports share one archive (the
+LLVM tarball alone serves eight), so the distinct files are fewer than the names.
+[The ports catalogue](../06-reference/ports-catalogue.md) lists every port by shelf, with the
+phase that builds it.
+
+For each file, `make fetch` takes the first copy it finds whose hash matches the recipe. It looks
+in this order:
+
+1. the download cache under `ports/.srccache/`;
+2. the KDOS source archive (the `sources-<N>` pre-releases);
+3. the upstream URL in the recipe.
+
+A verified file is entered in the cache and hard-linked into each port directory that names it. A
+hard link is a second name for the same file, so it takes no extra room, and switching branches
+fetches nothing twice. The full lookup order, the variables that change it and the container that
+regenerates a vendored dependency bundle are described in
 [Where sources come from](../05-developer/developing.md#where-sources-come-from).
 
 `make fetch` is safe to re-run: a file already present and verified is not downloaded again.
@@ -639,20 +834,24 @@ whose archive is absent.
 
 #### Building
 
-`make build` runs the build orchestrator, `kdosbuild`, with `--network none` inside the KDOS SDK
-image, KDOS's own compilers and build tools from the previous release, with Docker or Podman.
+`make build` runs the build orchestrator, `kdosbuild`, the program that runs every step of the
+build in order. It runs with `--network none` inside the KDOS SDK image, with Docker or Podman.
+The SDK image holds KDOS's own compilers and build tools from the previous release.
+
 Only the first `make build` on a machine needs the network, to download that image (about
-600 MB, checked against the hash `ports/sdk.idx` pins); after that the engine reuses it and the
+600 MB, checked against the hash `ports/sdk.idx` pins). After that the engine reuses it and the
 whole build runs offline. `make build KDOS_BUILDER=alpine` builds in an Alpine Linux image made
 from the repository's `Dockerfile` instead, which is also what a tree with no SDK pinned uses.
 
 When `make build` runs in a terminal, the orchestrator opens a *startup picker* before it does
-anything. Choose *start fresh* and press `Enter` to run every phase; the picker also asks whether
+anything. Choose *start fresh* and press `Enter` to run every phase. The picker also asks whether
 to write phase snapshots, which is off until `S` turns it on. `make build BUILD_ARGS=--fresh` skips
 the picker, and `--snapshot` writes snapshots without it.
 [The startup picker](../05-developer/build-system.md#the-startup-picker) describes both questions.
 
-The result is one file, the base ISO, which carries the closure of `ports/base` (see
+The result is one file, the base ISO. It carries the closure of `ports/base`, which means the
+ports that file names and the ports they depend on, apart from those `ports/buildonly` lists as
+needed only by a build (see
 [The base image](../03-architecture/packaging.md#the-base-image)):
 
 ```
@@ -662,7 +861,7 @@ build/iso-build/kdos.iso
 Every package the build made stays in the build tree, `build/fs`, whatever the ISO carries.
 
 `make build` refuses to start while that ISO is open in another program, for example a virtual
-machine started by `make run`, because the last step rewrites it and a guest reading the old image
+machine started by `make run`. The last step rewrites the ISO, and a guest reading the old image
 would see I/O errors. Stop the virtual machine first, or set `ALLOW_ISO_IN_USE=1` to override.
 
 A few variables change what the build produces:
@@ -676,11 +875,12 @@ A few variables change what the build produces:
 | `KDOS_PACK_KDOS=1` | Also packs the finished system as a base pack named `kdos`, written to `build/kdos-base/kdos.kpack` and carried on the medium under `packs/` |
 
 The graphical applications KDOS ports natively, from Firefox ESR, LibreOffice and every KDE Gear
-application to KiCad and GNU Radio, are compiled by the same build like any other port; the base
-ones go on the ISO and the rest into the build tree and the binhost. For software that is not
-ported, the ISO ships the *catalogue*, which describes each application as a stack of container
-image layers built from Debian packages; the machine that wants one builds it in a rootless Podman
-container. See [Applications](applications.md), and
+application to KiCad and GNU Radio, are compiled by the same build like any other port. The base
+ones go on the ISO and the rest into the build tree and the binhost.
+
+For software that is not ported, the ISO ships the *catalogue*. It describes each application as a
+stack of container image layers built from Debian packages, and the machine that wants one builds
+it in a rootless Podman container. See [Applications](applications.md), and
 [Packs and boxes](../03-architecture/packs-and-boxes.md) for the container format.
 
 When a build fails, read the failing step's log under `build/logs/` and check
