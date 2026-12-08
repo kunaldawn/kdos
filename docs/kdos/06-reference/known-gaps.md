@@ -727,9 +727,16 @@ not to start a pod.
 
 The 30 catalogue rows whose package comes from its publisher besides VSCodium (eleven `deb`,
 eleven `repo` and eight `bin` rows, fourteen of them proprietary) are measured on a development
-host. There, each one's source resolves, Discord's `.deb` URL and the Chrome and
-Sublime Text repositories build under their pins, and a wrong digest or fingerprint stops the
-build. None has yet been installed and opened in a box on a KDOS machine.
+host, and not all to the same depth:
+
+- Every row's source answers. Each `github` row's pattern matches an asset of a current release,
+  each URL returns its file, and each `repo` row's repository serves its release file.
+- The key file of every `repo` row holds each fingerprint the row pins.
+- Three rows are built there as well: Discord's `.deb` URL and the Chrome and Sublime Text
+  repositories build under their pins, and a wrong digest or fingerprint stops the build.
+
+No build of the other 27 rows is measured, and none of the 30 has yet been installed and opened
+in a box on a KDOS machine.
 
 The browser-engine arguments are measured the same way. In a rootless podman container with the
 box's security options, Chrome and an Electron application start with `--disable-setuid-sandbox`
