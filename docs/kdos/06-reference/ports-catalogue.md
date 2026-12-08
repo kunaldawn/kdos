@@ -5509,7 +5509,7 @@ python3-* HTTP, web-framework, TLS-trust and network-stack modules. 25 ports, un
 | `python3-waitress` | 3.0.2 | Waitress, a pure-Python production WSGI server | `40_lang` |
 | `python3-webencodings` | 0.6.1 | The WHATWG Encoding standard's labels and legacy decoders, for Python | `40_lang` |
 | `python3-werkzeug` | 3.1.9 | Werkzeug, the WSGI toolkit under Flask: request, response, routing and a development server | `40_lang` |
-| `python3-ytmusicapi` | 1.12.4 | Unofficial YouTube Music API for Python: search, library, playlists and uploads | `40_lang` |
+| `python3-ytmusicapi` | 1.12.2 | Unofficial YouTube Music API for Python: search, library, playlists and uploads | `40_lang` |
 
 Notes:
 

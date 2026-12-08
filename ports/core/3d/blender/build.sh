@@ -12,6 +12,9 @@
 patch -p1 -i "$PORT_SRC/0001-musl-fixes.patch"
 patch -p1 -i "$PORT_SRC/0002-fix-includes.patch"
 patch -p1 -i "$PORT_SRC/0004-dont-poison-off_t.patch"
+patch -p1 -i "$PORT_SRC/0005-install-code-depends.patch"
+patch -p1 -i "$PORT_SRC/0006-fmt-format-include.patch"
+patch -p1 -i "$PORT_SRC/0007-tbb-const-compare.patch"
 
 _py=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
 
@@ -59,6 +62,7 @@ cmake .. -G Ninja -Wno-dev \
 	-DWITH_SYSTEM_GLOG=OFF \
 	-DWITH_SYSTEM_GFLAGS=OFF \
 	-DWITH_SYSTEM_BULLET=OFF \
+	-DWITH_JOLT=OFF \
 	-DWITH_SYSTEM_AUDASPACE=OFF \
 	-DWITH_AUDASPACE=ON \
 	-DWITH_RUBBERBAND=ON \
@@ -95,6 +99,8 @@ cmake .. -G Ninja -Wno-dev \
 	-DWITH_OPENIMAGEDENOISE=ON \
 	-DWITH_DRACO=ON \
 	-DWITH_MESHOPTIMIZER=ON \
+	-DWITH_KTX=OFF \
+	-DWITH_OPENTIMELINEIO=OFF \
 	-DWITH_CYCLES=ON \
 	-DWITH_EMBREE=ON \
 	-DWITH_CYCLES_OSL=OFF \

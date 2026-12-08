@@ -111,7 +111,7 @@ systemmonitorrc	General	startPage	kdos-overview.page	kdos	opens on the overview 
 kaccessrc	ScreenReader	SystemdManaged	false	immutable	Meta+Alt+S keeps starting Orca
 klipperrc	General	KeepClipboardContents	true	kde	history across sessions
 spectaclerc	General	launchAction	TakeFullscreenScreenshot	kdos	Print is the whole screen
-ksystemlogrc	KSystemLogGeneral	StartupLogMode	cronLogMode	kdos	opens on the one log a user can read
+ksystemlogrc	KSystemLogGeneral	StartupLogMode	systemLogMode	kdos	opens on the system log an administrator can read
 ksystemlogrc	systemLogMode	LogFilesPaths	/var/log/messages	kdos	sysklogd's system log
 ksystemlogrc	CronLogMode	LogFilesPaths	/var/log/cron	kdos	sysklogd's cron log
 ksystemlogrc	CronLogMode	ProcessFilter		kdos	cronie logs as crond, not /usr/sbin/cron

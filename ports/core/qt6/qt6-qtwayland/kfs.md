@@ -10,14 +10,11 @@ The Wayland platform plugin itself, and the xdg-shell integration it uses on thi
 not in this port. They are in [qt6-qtbase](#port-qt6-qtbase).
 
 ## Flags
-- `-DFEATURE_wayland_server=ON` — with `-DFEATURE_wayland_compositor_quick=ON`: build the
-  compositor library, and the types that let a compositor be written in Qt Quick.
-  `wayland_compositor_quick` is this module's own feature, so naming it makes a missing
-  dependency stop the configure, the step where CMake decides what to build. `wayland_server` is
-  decided before this configure starts: [qt6-qtbase](#port-qt6-qtbase) defines it as a feature of
-  Qt GUI and installs it switched on, the configure takes that value, and CMake lists
-  `FEATURE_wayland_server` among the variables the project did not use. The line states the
-  intent and changes nothing.
+- `-DFEATURE_wayland_compositor_quick=ON` — build the types that let a compositor be written
+  in Qt Quick, on top of the compositor library. It is this module's own feature, so naming it
+  makes a missing dependency stop the configure, the step where CMake decides what to build.
+  The compositor library itself has no flag here: its feature, `wayland_server`,
+  belongs to Qt GUI, and [qt6-qtbase](#port-qt6-qtbase) installs it switched on.
 - `-DTEST_dmabuf_client_buffer=ON` — give the configure test for dma-buf buffer sharing its
   answer in advance, so CMake does not run it. A dma-buf is the kernel's way of passing a
   graphics buffer from one program to another without copying it. The configure runs the test

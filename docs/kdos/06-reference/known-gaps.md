@@ -725,9 +725,9 @@ not to start a pod.
 
 ### The applications from their publishers have been built, not run, on KDOS
 
-The 19 catalogue rows whose package comes from its publisher besides VSCodium (Joplin, Bruno,
-LocalSend, Vesktop, Bitwarden, Brave, Signal, Element and the eleven proprietary ones) are measured
-on a development host. There, each one's source resolves, Discord's `.deb` URL and the Chrome and
+The 30 catalogue rows whose package comes from its publisher besides VSCodium (eleven `deb`,
+eleven `repo` and eight `bin` rows, fourteen of them proprietary) are measured on a development
+host. There, each one's source resolves, Discord's `.deb` URL and the Chrome and
 Sublime Text repositories build under their pins, and a wrong digest or fingerprint stops the
 build. None has yet been installed and opened in a box on a KDOS machine.
 
@@ -2106,7 +2106,7 @@ See [Testing](../05-developer/testing.md).
 | `avidemux` | AV1, FAAC, Aften, DCA, Xvid and AMR encoders, VapourSynth input | aom, faac, aften, dcaenc, libdca, xvidcore, opencore-amr, VapourSynth | one feature each; dav1d decodes AV1 in every player |
 | `avogadrolibs` | Space groups, symmetry and spectra plots | Spglib, libmsym, JKQTPlotter | one feature each |
 | `baresip` | AMR, G.722, G.722.1 and packet-loss concealment codecs; ZRTP | opencore-amr, libg722, spandsp, gzrtp | one feature each |
-| `blender` | VR, USD, MaterialX and Hydra; OSL shaders and OpenPGL path guiding in Cycles | OpenXR, USD, MaterialX, OSL, OpenPGL | large; no OpenXR runtime exists on this image |
+| `blender` | VR, USD, MaterialX and Hydra; OSL shaders and OpenPGL path guiding in Cycles; KTX2 textures in glTF; OpenTimelineIO in the Video Sequencer | OpenXR, USD, MaterialX, OSL, OpenPGL, KTX-Software, an OpenTimelineIO release Blender 5.3 builds against | large; no OpenXR runtime exists on this image |
 | `boost` | The `stacktrace_backtrace` variant | libbacktrace | one feature |
 | `brltty` | The Libbraille driver | libbraille | hardware |
 | `btrfs-progs` | Converting a ReiserFS volume | reiserfsprogs | superseded: the kernel has no ReiserFS |

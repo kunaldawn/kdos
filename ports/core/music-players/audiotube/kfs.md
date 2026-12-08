@@ -46,8 +46,9 @@ carries on:
 - `src/asyncytmusic.cpp` raises the program's error signal with the same message. The text goes
   to standard error, and `Main.qml` shows it in the window as a passive notification.
 
-AudioTube 26.08.3 names 1.12.2 there, and [python3-ytmusicapi](#port-python3-ytmusicapi) is at
-1.12.4, so KDOS's AudioTube reports the untested version at every start.
+AudioTube 26.08.3 names 1.12.2 there, and [python3-ytmusicapi](#port-python3-ytmusicapi) is
+held at that version, so neither report appears. When a Gear release names a newer version, that
+port moves to it in the same change.
 
 Both modules talk to an unofficial interface of a commercial service. A change on YouTube's side
 breaks them until they are bumped; the program itself does not change.

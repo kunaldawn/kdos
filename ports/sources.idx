@@ -804,7 +804,6 @@
 2fc1ab6900df8488fe69811fde58ab37c7c6fdf6c1f1b32a01c20f3b3d9f6d9c sources-1 kf6--kcodecs-6.32.0.tar.xz kcodecs/kcodecs-6.32.0.tar.xz
 2fe4b4f27f75beea17970dfdd242ffb7f099fad9447950a39d0fe8eae522d8e2 sources-1 base--tzdata-2026f.tar.gz tzdata/tzdata-2026f.tar.gz
 300162f899361d9f0263065f8728ef9086dcfc1a3d36bcbc4e0abe5de9c58bf8 sources-3 lang--esbuild-0.28.2.tar.gz esbuild/esbuild-0.28.2.tar.gz
-302564d54d8e28191fadfd734f2675ecb0c9e0615a58011b89ef15dfa4dbaa96 sources-1 base--seatd-0.9.3.tar.gz seatd/seatd-0.9.3.tar.gz
 303cd60c329bc4d88053ca03eb752476b51ca023944051c33710534dbc4fdac6 sources-4 python-libs--python3-uharfbuzz-0.56.2.tar.gz python3-uharfbuzz/python3-uharfbuzz-0.56.2.tar.gz
 30450f02e88f9ee435ef4590f3f41e61a1978d06b9d0bf617678d40b05c95b26 sources-1 devtools--hurl-vendor-8.1.0.tar.xz hurl/hurl-vendor-8.1.0.tar.xz
 3046a3d26a7b051af7ebdd257a5f23bfeb160cad6ed952329cdff1e9f1ed496b sources-2 gpu--mesa-demos-9.0.0.tar.xz mesa-demos/mesa-demos-9.0.0.tar.xz
@@ -2743,7 +2742,6 @@ a5f540cdfb0053f0ce1a1c62ccd92d08214f16bcb2c512569ec54d81531e541f sources-4 trans
 a5f9952723acbb8a2431207cf76e53a17941292fbd003a2ed1b79503677ab2ec sources-1 documents--pdf4qt-1.6.0.0.tar.gz pdf4qt/pdf4qt-1.6.0.0.tar.gz
 a60afcb556e4a00cb19fc35b7e77758107c9a8096c6ce9b66af5f92396be31aa sources-4 video-players--kodi-21.3.tar.gz kodi/kodi-21.3.tar.gz
 a60b7ec93ec278fff28ab8c6792a8fb738e0c7c0a9f8cab22dc3730b776adb36 sources-2 gis--biz.aQute.bnd.annotation-7.1.0-sources.jar josm/biz.aQute.bnd.annotation-7.1.0-sources.jar
-a6171c2db641cdd99c164169d3c5c6ca323617483cedec4cbbe3eb39c5834df0 sources-1 base--getent.c musl-utils/getent.c
 a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4 sources-1 base-libs--keyutils-1.6.3.tar.gz keyutils/keyutils-1.6.3.tar.gz
 a62719bb5e1dcc41c1a6fc1eecd499c7ee8521f70402c7b1bb3342a1e16344e0 sources-5 toolkits--wxwidgets-3.2.12.tar.bz2 wxwidgets/wxwidgets-3.2.12.tar.bz2
 a62837f8346701b248016adf41457a7b93778e2fe1a289d738fd188d77c99eea sources-2 cad--solvespace-3.3.tar.xz solvespace/solvespace-3.3.tar.xz
@@ -3257,7 +3255,6 @@ c322414975ff6f701149856613afdcd92a7e6939c284c798ae3c85618197efaa sources-4 secur
 c33aea097734daae5c445efe6e399cb078f66325b40d54791df577ffaa53c2d7 sources-3 i18n--snowball-3.2.0.tar.gz snowball/snowball-3.2.0.tar.gz
 c340e6c51dfc5531ac0c0fa84a34b72162acf525f9023eb9cf4931b782c8f177 sources-1 base--eudev-3.2.14.tar.gz eudev/eudev-3.2.14.tar.gz
 c357227f02e83fb2a76b12b901191a082229db1f007362e8f31c754510c2a01c sources-4 web-engines--libsvgtiny-0.1.8.tar.gz libsvgtiny/libsvgtiny-0.1.8.tar.gz
-c37678fb1f9bbb8bd0932eb6dbd68bf10e937777c376c6c278ed37510b2cbd4b sources-4 virt--neatvnc-1.0.1.tar.gz neatvnc/neatvnc-1.0.1.tar.gz
 c3941d803ce94228cef0e74da1b72e2135ba2ea80c97f72f7e5056cdbb595536 sources-1 astronomy--stellarium-indi-2.1.3.zip stellarium/stellarium-indi-2.1.3.zip
 c3a3813bc57b8267960e4fcc33afe5f5cb468abe2a288fe58da4f288d0d7442c sources-5 games-action--supertux-0.7.0.1.tar.gz supertux/supertux-0.7.0.1.tar.gz
 c3b6336a2c091c3d5a8f1db779fdabdb9e436f4b4b3d6178f15eef63e21a2fdd sources-1 cli--chezmoi-vendor-2.72.2.tar.xz chezmoi/chezmoi-vendor-2.72.2.tar.xz
@@ -3504,7 +3501,6 @@ d11d5be1aaa19170061ba707c9e40b57aa1f7bb002572041236c9846274e6648 sources-4 toolc
 d136593d3142de223ffad83dbc20edc7097bbeea411219d0ffac8b4e4f9e4fbf sources-2 games-board--konquest-26.08.3.tar.xz konquest/konquest-26.08.3.tar.xz
 d13c7184dfee6596c23ad4f3b72d4c2fd9b0671383a7bdc7c0c9b657be2db267 sources-2 game-libs--libkmahjongg-26.08.3.tar.xz libkmahjongg/libkmahjongg-26.08.3.tar.xz
 d14203fb1aae2ad9b3d52f8a0e82aeb10197ef1c9bc61da7f358bd70b00123d5 sources-4 python-libs--python3-orjson-3.12.0.tar.gz python3-orjson/python3-orjson-3.12.0.tar.gz
-d14601572e16ba3472c3373b5856eb30281b997b012763100d247bd15a6b3b7e sources-1 documents--bounds.patch convertlit/bounds.patch
 d14929f910d060932e717e9382425d47c2e7144235a53713d55a94f7de535a4b sources-1 disk--hdparm-9.65.tar.gz hdparm/hdparm-9.65.tar.gz
 d16d302a3db7a140703082f0a9a7c7127a5bff795c497f2ae7f8cbb53b100b59 sources-1 kf6--kio-6.32.0.tar.xz kio/kio-6.32.0.tar.xz
 d16f7489945c6c9e971cedd4362202a2681f3c10393461e1f5e74425f7fef59a sources-4 qt6--qt6-qt3d-6.12.0.tar.xz qt6-qt3d/qt6-qt3d-6.12.0.tar.xz
@@ -3605,7 +3601,6 @@ d852543aba954b6916b4a42d1e302be52c55ebc45257f985c8e97454be0a027a sources-3 print
 d86c009901920732e7e579b2bf50e6d6b9e9b64c6f70b75e494eb68b98fd95d5 sources-5 qt6--qt6-qtscxml-6.12.1.tar.xz qt6-qtscxml/qt6-qtscxml-6.12.1.tar.xz
 d86c86c7a186a16400e08f78da2c6d0ac792d45822ced5cba29e3537edee952a sources-4 qt-extra--kddockwidgets-2.5.1.tar.gz kddockwidgets/kddockwidgets-2.5.1.tar.gz
 d8714aa91ed4333654708472a7a98b529c867a8f99b05c5e66febf4ca72c44c7 sources-3 i18n--snowball-3.1.1.tar.gz snowball/snowball-3.1.1.tar.gz
-d87d0cbb3690ae2c5d8cc218349fd8278b93855dd625deaf7ae50e320aad247c sources-1 base--getconf.c musl-utils/getconf.c
 d8862955c6d74e5846b3f580b1605d2428b11d97a410d86e2fb13e857cd3a744 sources-1 devlibs--spdlog-1.17.0.tar.gz spdlog/spdlog-1.17.0.tar.gz
 d888e6662a0a0f4143da0ad19ea3b2f258123167a15cd182cb1939950ffdcd4d sources-4 vcs--jujutsu-vendor-0.47.1.tar.xz jujutsu/jujutsu-vendor-0.47.1.tar.xz
 d8a5222828c3adab70adf69a5583f1d32eb5ece04304f7f8392b6a353aa2228c sources-4 x11--libXdmcp-1.1.5.tar.xz libXdmcp/libXdmcp-1.1.5.tar.xz
@@ -4019,7 +4014,6 @@ f2fab583fe98a9ae9505c5eecf4f3d9d4ad9bcb5d478a8222d52c87aa1ac602e sources-4 sysmo
 f33155ff962e6e1e08fd1e9caffa487d4325aa60999e2eabc76feff534d6558b sources-1 database--duckdb-1.5.5.tar.gz duckdb/duckdb-1.5.5.tar.gz
 f3315f675d18770f25dea8ed04b20b8fc80efb00f60c37ee5e815f9c3776e7f3 sources-4 virt--osinfo-db-tools-1.12.0.tar.xz osinfo-db-tools/osinfo-db-tools-1.12.0.tar.xz
 f353e7b99bd0cbfc27ac9082de51acf32a8bc0b3e21ff9661ecca6f205ec1d81 sources-2 fabrication--orcadeps-OpenVDB-a68fd58d0e2b85f01adeb8b13d7555183ab10aa5.zip orcaslicer/orcadeps-OpenVDB-a68fd58d0e2b85f01adeb8b13d7555183ab10aa5.zip
-f356dbf0af0e6a4e3dedbf2a79a751a147ab12cd54d45f0e136e15b03543b81f sources-3 net-libs--gcc14-declarations.patch libsmi/gcc14-declarations.patch
 f36069c71449b92636883f69addae38e76fa07ec37d9b3fcb5cac0b38390e314 sources-3 pim--gramps-6.0.8.tar.gz gramps/gramps-6.0.8.tar.gz
 f38c4a4e7a4f4da6d8e83b8852489aa3bb6588a915dc41f5ee89d9aad305a06e sources-4 video-players--libdvdcss-1.4.3-Next-Nexus-Alpha2-2.tar.gz kodi/libdvdcss-1.4.3-Next-Nexus-Alpha2-2.tar.gz
 f3959f4a5956a29ce9bd083410d7df63d4f93a1a4e451cb87c2ccf834995e3ca sources-1 kf6--kpackage-6.32.0.tar.xz kpackage/kpackage-6.32.0.tar.xz
@@ -4112,7 +4106,6 @@ f751c7ff3f93ab088f3d31a4cb70ec415c22ec1bf832647d650b2b383cb1bf5d sources-4 x11--
 f75ad6da8d9b867ed24d7275333902269983d094d06a32971d6c929cd6523306 sources-2 education--parley-26.08.1.tar.xz parley/parley-26.08.1.tar.xz
 f75e9896bd8c6310f98ecd629ed260ecaa83329c31e0f8f831b07531aa64d30a sources-2 eda--openfpgaloader-1.2.0.tar.gz openfpgaloader/openfpgaloader-1.2.0.tar.gz
 f76bf5dd164b8ed12b6be1763aec5355614d6424aeeefc26812b869c5734b080 sources-4 virt--freerdp-3.34.0.tar.gz freerdp/freerdp-3.34.0.tar.gz
-f79a2930a2e5bb0624321589edf8b889d1e9b603e01e6b7ae214616605b3fdd7 sources-1 base--iconv.c musl-utils/iconv.c
 f7a63f7ad53cf3478dc60cc476b377020a7c256ef37640b1a4fa715cd9784b23 sources-4 sdr-hw--bladerf-2025.10.tar.gz bladerf/bladerf-2025.10.tar.gz
 f7b71cdc83113889507ff025150dc9044a44e98c3b6194db4dcb2192ce179c39 sources-4 shells--atuin-vendor-18.23.0.tar.xz atuin/atuin-vendor-18.23.0.tar.xz
 f7bb6abdd7f226820f288a93dd8d07759833c0250d9e202af90f9b312c4665a3 sources-3 office--libcdr-0.1.9.tar.xz libcdr/libcdr-0.1.9.tar.xz

@@ -54,6 +54,9 @@ Cycles renders on the CPU; EEVEE and the viewport draw with OpenGL or Vulkan.
 - `-DWITH_SYSTEM_BULLET=OFF` — with `-DWITH_SYSTEM_AUDASPACE=OFF`: uses the bundled Bullet physics
   and Audaspace audio libraries. Upstream marks a system Bullet unsupported, a system Audaspace
   cannot be combined with `-DWITH_RUBBERBAND=ON`, and neither library is a port.
+- `-DWITH_JOLT=OFF` — build without the Jolt physics library. With `-DWITH_STRICT_BUILD_OPTIONS=ON`
+  upstream's default `ON` makes configure fail when Jolt is missing, and Jolt is not a port. No
+  part of Blender's source calls Jolt yet; the option only links it.
 - `-DWITH_HARFBUZZ=OFF` — with `-DWITH_FRIBIDI=OFF`: text layout without HarfBuzz and FriBidi.
   This is upstream's default, written out in the recipe.
 - `-DWITH_INTERNATIONAL=OFF` — no translations of the interface.
@@ -61,6 +64,14 @@ Cycles renders on the CPU; EEVEE and the viewport draw with OpenGL or Vulkan.
   [Embree](#port-embree) and removes noise from the image with [OpenImageDenoise](#port-oidn).
 - `-DWITH_DRACO=ON` — with `-DWITH_MESHOPTIMIZER=ON`: glTF mesh compression, through
   [draco](#port-draco) and [meshoptimizer](#port-meshoptimizer).
+- `-DWITH_KTX=OFF` — the glTF add-on reads and writes no KTX2 textures, the GPU-ready texture
+  format of glTF. Upstream's default `ON` needs libktx from KTX-Software, which is not a port, and
+  `-DWITH_STRICT_BUILD_OPTIONS=ON` makes configure fail without it.
+- `-DWITH_OPENTIMELINEIO=OFF` — the Video Sequencer imports and exports no OpenTimelineIO
+  timelines. Blender 5.3 is written against an unreleased OpenTimelineIO from upstream's main
+  branch, which names its namespace `OPENTIMELINEIO_VERSION_NS`; the released
+  [opentimelineio](#port-opentimelineio) does not, and the importer and exporter fail to compile
+  against it. Upstream's default `ON` fails configure without the library.
 - `-DWITH_CYCLES_OSL=OFF` — no Open Shading Language in Cycles, because OSL is not a port.
 - `-DWITH_LLVM=OFF` — with `-DWITH_CLANG=OFF`: links neither LLVM nor Clang. These are upstream's
   defaults, written out in the recipe.
