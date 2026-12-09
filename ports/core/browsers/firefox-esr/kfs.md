@@ -89,11 +89,14 @@ Rust. It uses the GTK 3 toolkit with both its Wayland and X11 backends, and the 
 - `--disable-jack`, `--disable-sndio` — No JACK or sndio audio backend, so sound goes only
   through the PulseAudio and ALSA backends above. sndio is not a port. The JACK library is
   [pipewire](#port-pipewire)'s `pipewire-jack`, which Firefox is then not built against.
-- `--with-system-nspr`, `--with-system-nss`, `--with-system-icu`, `--with-system-ffi`,
+- `--with-system-nspr`, `--with-system-icu`, `--with-system-ffi`,
   `--with-system-libevent`, `--with-system-jpeg`, `--with-system-libvpx`, `--with-system-webp`,
   `--with-system-zlib`, `--with-system-pixman`, `--with-system-pipewire`, `--with-system-gbm`,
   `--with-system-libdrm` — Link the tree's own ports of these libraries instead of compiling the
-  copies in Mozilla's source.
+  copies in Mozilla's source. NSS stays in-tree, with no `--with-system-nss`: the tree's
+  [nss](#port-nss) declares the ML-DSA methods of mozpkix's `TrustDomain`, which this release's
+  trust domains do not implement, so the certificate verifier does not compile against it. The
+  in-tree NSS libraries are installed in `/usr/lib/firefox-esr`, on the run path.
 - `MOZ_OBJDIR=$SRC/obj` — The object directory, where the build writes its output, inside the
   source tree.
 

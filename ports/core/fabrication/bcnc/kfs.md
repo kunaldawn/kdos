@@ -21,11 +21,6 @@ X11, so the window runs under [Xwayland](../../../../docs/kdos/06-reference/glos
   the build root already holds a copy, so the package always carries the vendored modules and
   bCNC.
 
-## Patches
-
-- `no-update-check.patch` — Turns off bCNC's check for a new version. Upstream's update reminder asks `api.github.com` for the latest release, and on a first start it asks whatever the interval is. The patch ships `checkinterval = 0` in `bCNC.ini`, and moves the test for an interval of 0 ahead of the test for a first start in `need2Check()`, so with the patch an interval of 0 means never.
-- `wm-class.patch` — Lets the desktop match bCNC's window to its menu entry. Upstream creates the Tk application with a class name padded with two spaces on each side, which no desktop entry can name. The patch creates it with the class name `bCNC` instead; unpadded, the window's class matches `StartupWMClass=bCNC`.
-
 ## Notes
 
 **Two vendored modules.** bCNC's `setup.py` requires svgelements and shxparser, and nothing else in

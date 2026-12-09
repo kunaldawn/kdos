@@ -10,6 +10,7 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/no-execinfo.h.patch"
+patch -p1 -i "$PORT_SRC/crash-button-nullptr.patch"
 
 cmake -S . -B build -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \

@@ -28,9 +28,6 @@ The port is built without PDF4QT's text recognition (OCR).
   prefix. With `CMAKE_INSTALL_PREFIX=/usr` that extra level would install into `/usr/usr`.
   Upstream turns it on only for a vcpkg build.
 
-## Patches
-- `openssl4.patch` — ports the certificate and signature code in `Pdf4QtLibCore` to OpenSSL 4, and without it the build fails against the tree's [openssl](#port-openssl), which is OpenSSL 4. It makes three changes. Pointers to `X509_NAME`, `X509_NAME_ENTRY`, `ASN1_STRING`, `ASN1_TYPE` and `X509_PUBKEY` are declared `const`, because OpenSSL 4's accessors return them as `const`. An `ASN1_STRING`'s bytes and length are read through `ASN1_STRING_get0_data()` and `ASN1_STRING_length()` instead of its `data` and `length` fields. A new self-signed certificate builds its name in a fresh `X509_NAME` and sets it with `X509_set_subject_name()`, because under OpenSSL 4 the subject that `X509_get_subject_name()` returns is `const` and cannot be written to.
-
 ## Notes
 Upstream installs a desktop entry for each program. A desktop entry is the small file that puts
 a program in the application menu and says which file types it opens. `build.sh` writes its own

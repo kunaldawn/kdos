@@ -1507,6 +1507,7 @@
 5a5d5073070cc7e0c7a7a3c6ec2a0e1780850c8b47b3e3892226b93ffcb9cb54 sources-1 base--kmod-34.2.tar.xz kmod/kmod-34.2.tar.xz
 5a71ab7a48c668ef912fcfdbec046949087019f8dd7fb967445d36fbeb778350 sources-3 hardware--hwdata-0.413.tar.gz hwdata/hwdata-0.413.tar.gz
 5a8289c7940dc77d3873c81a6c29ba3afe1446fc9d36e77fa1658cdbecb84b22 sources-5 virt--qemu-11.1.3.tar.xz qemu/qemu-11.1.3.tar.xz
+5a854ba74621bafd8b10b13ff1ce1796b739f00f5b9553ec1d8dbabb2a94f93e sources-5 buildtools--gn-0.2603.tar.zst gn/gn-0.2603.tar.zst
 5a8750ddd8ee743d7cc89bebdd542a9b78a34023164ebe19dea0c248e121c21e sources-3 perl-cpan--perl-uri-5.37.tar.gz perl-uri/perl-uri-5.37.tar.gz
 5a87c31b1a40ef8147c1e84437e5f0ceba2d4dbbfc0b56a65821ad29870da8c0 sources-2 fonts--noto-fonts-extra-lao-2.003.zip noto-fonts-extra/noto-fonts-extra-lao-2.003.zip
 5ab283b9857211d61b53318b7c792cf68e798e765ee17c27ade9f6c924235731 sources-3 python--python3-versioneer-0.29.tar.gz python3-versioneer/python3-versioneer-0.29.tar.gz

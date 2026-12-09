@@ -37,3 +37,4 @@ bat 0.26.1 delta 0.23.0, the newest, vendors the bat crate at 0.26.1 and its bui
 python3-pydantic-core 2.46.5 the pydantic 2.13.5 vendored in ocrmypdf 17.13.0 pins pydantic-core 2.46.5 exactly; 2.50.5 moves with ocrmypdf 17.14 and pydantic 2.14.4
 ocrmypdf 17.13.0 17.14.x needs pydantic 2.14, which pins pydantic-core 2.50.5, and python3-pydantic-core is held at 2.46.5
 python3-pyqt6-webengine 6.11.0 6.140.1 built over Qt 6.12 enables its QtWebEngine_6_12_0 bindings, which name API that Qt WebEngine 6.11.3 lacks; moves with qt6-qtwebengine (series = 6.11), for which Qt has published no 6.12
+netgen 6.2.2604 6.2.2608 removes netgen::Point3d, makes PointIndex(int) and Segment's fields private and renames EdgePointGeomInfo's u/v, all of which FreeCAD 1.1.4's bundled NETGENPlugin (salomesmesh) uses

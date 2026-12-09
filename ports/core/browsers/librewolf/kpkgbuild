@@ -18,4 +18,4 @@ sha256      = 81646ff5d0fda58239270ede958bd6655f502b2e3891cc7e9ce95c33629640d3  
 description = LibreWolf, the privacy-hardened Firefox fork, on GTK 3 with Wayland and X11
 homepage    = https://librewolf.net/
 license     = MPL-2.0
-depends     = clang lld llvm rust cbindgen nodejs python3 nasm unzip pkgconf gtk3 glib pango fontconfig freetype2 dbus wayland libxkbcommon mesa libdrm libX11 libxcb libXext libXfixes libXrandr libXcomposite libXcursor libXdamage libXi libICE libSM at-spi2-core nss nspr icu libevent libffi libjpeg-turbo libvpx libwebp zlib pixman pipewire libpulse alsa-lib ffmpeg pciutils hunspell-en
+depends     = clang lld llvm rust cbindgen nodejs python3 nasm unzip pkgconf gtk3 glib pango fontconfig freetype2 dbus wayland libxkbcommon mesa libdrm libX11 libxcb libXext libXfixes libXrandr libXcomposite libXcursor libXdamage libXi libICE libSM at-spi2-core nspr icu libevent libffi libjpeg-turbo libvpx libwebp zlib pixman pipewire libpulse alsa-lib ffmpeg pciutils hunspell-en

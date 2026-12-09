@@ -89,13 +89,13 @@ switch where one exists, and by default prefs (preferences) and policies where n
   and PulseAudio sound backends, the second reaching [pipewire](#port-pipewire) through
   `libpulse`. `--disable-jack` and `--disable-sndio` leave out the JACK and sndio backends;
   sndio is not a port.
-- `--with-system-nspr` — and the `--with-system-*` switches after it (nss, jpeg, webp, libvpx,
+- `--with-system-nspr` — and the `--with-system-*` switches after it (jpeg, webp, libvpx,
   libevent, ffi, zlib, pixman, jsonc, bz2, pipewire, gbm, libdrm): link the tree's library
   instead of the copy in the source. `jsonc` and `bz2` are for librnp, the in-tree OpenPGP
   library, which runs on the in-tree Botan. PNG stays in-tree, because Mozilla's configure
   refuses a system libpng without APNG support, which this one lacks. AV1 stays in-tree too,
   because `--with-system-av1` requires aom as well as [dav1d](#port-dav1d), and aom is not a
-  port. ICU stays in-tree as well, with no `--with-system-icu`. Mozilla's copy carries
+  port. NSS stays in-tree, as in [firefox-esr](#port-firefox-esr), with no `--with-system-nss`. ICU stays in-tree as well, with no `--with-system-icu`. Mozilla's copy carries
   `intl/icu-patches/bug-1790071-ICU-22132-standardize-vtzone-output.diff`, which writes the
   `X-TZINFO:` property name before the zone id in `VTimeZone::write()`. The tree's
   [icu](#port-icu) is upstream's and writes a bare `Europe/Berlin[2026a]` line there. The

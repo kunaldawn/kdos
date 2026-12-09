@@ -12,8 +12,8 @@ LibreWolf's names and LibreWolf's own build options.
 
 Some switches are the same as firefox-esr's: the toolchain, the Rust target and wrapper, the run
 path, the mach variables, the feature switches and the system libraries. They do the same thing
-here and are explained on [firefox-esr's page](#port-firefox-esr). These are the ones that
-differ.
+here and are explained on [firefox-esr's page](#port-firefox-esr), NSS staying in-tree among them.
+These are the ones that differ.
 
 - `-ftrivial-auto-var-init=zero`, `-fwrapv` — Added to the front of `CFLAGS` and `CXXFLAGS`.
   The first has clang fill with zeros every automatic variable (a function's local variable) that

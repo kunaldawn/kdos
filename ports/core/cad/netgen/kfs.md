@@ -55,3 +55,11 @@ window is not built.
 ## Patches
 - `version-git.patch` — Passes `NETGEN_VERSION_GIT` on to the `ng_generate_version_file` target. That target reruns `cmake/generate_version_file.cmake` at build time with only `-DBDIR`, so without the patch it would call `git describe` again and write the fallback version into `netgen_version.hpp`.
 - `config-no-source-dir.patch` — Writes an empty `NETGEN_SOURCE_DIR` into the installed `NetgenConfig.cmake` instead of `@PROJECT_SOURCE_DIR@`. That placeholder stands for the build's source directory, a path under kpkg's work directory that does not exist on the installed system.
+
+## Notes
+- Netgen stays at 6.2.2604, the release FreeCAD's mesher plugin builds against. FreeCAD 1.1.4
+  compiles its own copy of the Salome NETGENPlugin (`src/3rdParty/salomesmesh`), which uses
+  `netgen::Point3d`, the `PointIndex(int)` constructor and `Segment`'s public fields. Netgen
+  6.2.2608 removes the first and makes the others private, so the FEM mesher no longer compiles.
+  The port is listed in `ports/holds-v0.3`, the file that names the ports this release keeps below
+  their newest stable release.

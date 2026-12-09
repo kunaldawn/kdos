@@ -1,0 +1,16 @@
+Subject: Include QFileInfo where pdfitemmodels.cpp uses it
+
+Qt 6.12's headers do not bring in QFileInfo through QFileIconProvider or
+QMimeDatabase, so the class is incomplete where the attachments model
+calls QFileInfo::fileName().
+
+--- a/Pdf4QtLibWidgets/sources/pdfitemmodels.cpp
++++ b/Pdf4QtLibWidgets/sources/pdfitemmodels.cpp
+@@ -31,6 +31,7 @@
+ #include <QApplication>
+ #include <QMimeDatabase>
+ #include <QFileIconProvider>
++#include <QFileInfo>
+ #include <QMimeData>
+ 
+ #include <algorithm>

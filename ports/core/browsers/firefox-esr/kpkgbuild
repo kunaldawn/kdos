@@ -19,4 +19,4 @@ sha256      = 824d5e0bbcae30825ee4ec3267d21018b01d33ac2fda50065de8c41153d4ec85  
 description = Firefox Extended Support Release web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.firefox.com/
 license     = MPL-2.0
-depends     = clang lld llvm rust cbindgen nodejs python3 nasm unzip pkgconf gtk3 glib pango fontconfig freetype2 dbus wayland libxkbcommon mesa libdrm libX11 libxcb libXext libXfixes libXrandr libXcomposite libXcursor libXdamage libXi libICE libSM at-spi2-core nss nspr icu libevent libffi libjpeg-turbo libvpx libwebp zlib pixman pipewire libpulse alsa-lib ffmpeg pciutils hunspell-en
+depends     = clang lld llvm rust cbindgen nodejs python3 nasm unzip pkgconf gtk3 glib pango fontconfig freetype2 dbus wayland libxkbcommon mesa libdrm libX11 libxcb libXext libXfixes libXrandr libXcomposite libXcursor libXdamage libXi libICE libSM at-spi2-core nspr icu libevent libffi libjpeg-turbo libvpx libwebp zlib pixman pipewire libpulse alsa-lib ffmpeg pciutils hunspell-en

@@ -723,7 +723,7 @@ idle-restart logic against a stand-in engine, not either tool connecting to a re
 Pods and `--init` rely on `catatonit`, which is measured to build statically and run a command,
 not to start a pod.
 
-### The applications from their publishers have been built, not run, on KDOS
+### The applications from their publishers have not been run on KDOS
 
 The 30 catalogue rows whose package comes from its publisher besides VSCodium (eleven `deb`,
 eleven `repo` and eight `bin` rows, fourteen of them proprietary) are measured on a development

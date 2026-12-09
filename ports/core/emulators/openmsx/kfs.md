@@ -61,3 +61,7 @@ Upstream ships no desktop entry, the file that puts a program in the menu, and i
 only under its share directory. `build.sh` writes the entry, with `StartupWMClass=openmsx` because
 SDL's Wayland app_id, the name the window reports to the desktop, is the executable's name. It
 also installs the logo in six sizes into the hicolor theme.
+
+A serial port opened at a rate with no standard `B` constant runs at the nearest standard rate.
+Linux sets an arbitrary rate through `termios` fields that glibc exposes and musl does not, so
+`serial-baud-musl.patch` gives the port the path openMSX takes on other Unix systems.
