@@ -106,7 +106,7 @@ first field is `app`):
 | `ports/core` | about 2,400 recipes, on 102 shelves |
 | `src/system`, `src/art`, `src/desktop`, `src/daemons` | about forty recipes |
 | All port repositories | about 2,400 recipes; the exact counts are in [Status](../06-reference/status.md#scale) |
-| Catalogue `app` rows (outer ring) | 97 |
+| Catalogue `app` rows (outer ring) | 98 |
 
 ### Shelves
 

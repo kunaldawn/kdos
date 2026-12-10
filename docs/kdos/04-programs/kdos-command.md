@@ -219,6 +219,9 @@ compinit
 
 zsh is a port and not on the base image: `sudo kdos update install zsh` installs it.
 
+fish, the other shell that is a port, has no completion file for any of these commands.
+`fish_update_completions` writes completions for it from the manual pages.
+
 A check keeps the completions honest. `testing/clicheck.py` compares:
 
 - the verbs of `kdos`, `kdos update`, `kdos app`, `kpkg`, `ksvc`, `kdos-appbox`, `kdos-box` and
@@ -775,8 +778,8 @@ recorded and the splash stays the CRT. Phosphor mode's `off` then sets `snow` ra
 
 **After the season you are asked once.** On 7 January, or any later day before December, a
 machine still wearing the look gets one notice, "Put the holiday look away?". Its Put Away
-button runs `kdos season off`; see [kdos-notice](plasma-shell.md#kdos-notice). Dismissed, it is not
-asked again that year.
+button runs `kdos season off`, and a click on the notice's text runs nothing (see
+[kdos-notice](plasma-shell.md#kdos-notice)). Dismissed, it is not asked again that year.
 
 | Verb | Does |
 |---|---|
@@ -1435,7 +1438,7 @@ Each verb does one job:
 
 | Verb | Does |
 |---|---|
-| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). An installed application whose image the catalogue would build differently today shows the state `update` (from `kdos-appbox catalogue --updates`). `--all` lists the whole catalogue: 99 entries, the 97 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it. The `METHOD` column is the label Discover gives each row, `Box app`, or `Box app · Proprietary` for a row its vendor's licence governs |
+| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). An installed application whose image the catalogue would build differently today shows the state `update` (from `kdos-appbox catalogue --updates`). `--all` lists the whole catalogue: 100 entries, the 98 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it. The `METHOD` column is the label Discover gives each row, `Box app`, or `Box app · Proprietary` for a row its vendor's licence governs |
 | `search` | Entries whose id, name, category or tagline contain the text, ignoring case; exit 1 when none do, with the line ``a port by that name: `kdos update install --dry-run <text>` shows what installing it takes``, because a native program is a port and not in this catalogue |
 | `info` | One entry: name, category, method (`Box app` or `Box app · Proprietary`, as Discover labels it), state, the row it is built on, and its size labelled an estimate. For an application not installed, the size also gives the total with the base and runtime rows its install would build first, and names them: `8.6M (an estimate), 595M with rt-gtk and base, which this computer has not built`. An unknown id gets the same port line as `search` |
 | `groups` | The catalogue's named groups, which `install`, `remove` and `export` accept in place of an id. Each is the boxed half of the native group of the same id, which `kdos update install <group>` installs ([Groups](../02-user-guide/applications.md#groups)) |
@@ -2963,7 +2966,7 @@ overlay and is gone at the next restart. The groups the tree names are:
 | `office` | LibreOffice, calibre, TeXstudio |
 | `graphics` | GIMP, gimp-help, Krita, Inkscape, darktable, Blender |
 | `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch, RetroArch's assets and libretro-database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
 | `development` | Rust, Go, Node.js, Zig, GDB, Valgrind, strace, LLDB, podman-compose |
@@ -3286,13 +3289,20 @@ and writes to the files KDOS reads.
   programs.
 - A person's own formats on System Settings → **Region & Language** are not limited by this rule.
 
-**Virtual machines.** `in-vm` prints nothing and exits 0 inside a virtual machine and 1 otherwise,
-deciding by the DMI vendor string (`/sys/class/dmi/id/sys_vendor`), the maker's name the machine's
-firmware reports. `in-vm --name` decides the same way and prints the name of the hypervisor (the
-program that runs the virtual machine): `qemu` (QEMU and KVM), `virtualbox`, `vmware`, `hyperv`,
-`parallels`, `bochs`, `amazon` or `google`. The guest-tool service scripts start on those words,
-`58_spice-vdagentd` on `qemu` and `58_vmtoolsd` on `vmware`. `$KDOS_IN_VM_SYSROOT` moves `/sys`,
-for the self-test's fixture.
+**Virtual machines.** `in-vm` prints nothing and exits 0 inside a virtual machine and 1 otherwise.
+It decides by the DMI vendor string (`/sys/class/dmi/id/sys_vendor`), the maker's name the
+machine's firmware reports. For a vendor that also makes hardware it reads the product name
+(`product_name`) as well: Microsoft is Hyper-V only beside `Virtual Machine`, and Google is Google
+Compute Engine only beside `Google Compute Engine`, so a Surface or a Chromebook is hardware. The
+answer matters on hardware, because the session gives a virtual machine no idle dimming, blanking,
+timed lock or lid suspend
+([The session](../03-architecture/session.md#the-environment-the-session-starts-with)).
+
+`in-vm --name` decides by the same table and prints the name of the hypervisor (the program that
+runs the virtual machine): `qemu` (QEMU and KVM), `virtualbox`, `vmware`, `hyperv`, `parallels`,
+`bochs`, `amazon` or `google`. The guest-tool service scripts start on those words:
+`58_spice-vdagentd` on `qemu`, `58_vboxservice` on `virtualbox` and `58_vmtoolsd` on `vmware`.
+`$KDOS_IN_VM_SYSROOT` moves `/sys`, for the self-test's fixtures.
 
 **Exit status.** 0 means done, and 2 means bad usage. 1 means the service refused or did not
 answer, and its message is printed: `InvalidArgs` means the zone, name or map is not one, or the
@@ -3454,7 +3464,9 @@ the build uses no network. It rests on three properties of the tree:
 - the repository builds offline once `make fetch` has placed every source archive and vendor
   bundle in `ports/`;
 - the toolchain is one install away from the shipped system;
-- packages are reproducible, so the result can be compared with what it was built from.
+- packages are reproducible, `linux`, `python3` and `libcamera` excepted
+  ([Reproducible packages](../03-architecture/packaging.md#reproducible-packages)), so the result
+  can be compared with what it was built from.
 
 **Before you start.** The shipped system carries `kpkg` and gcc's run-time libraries and no
 compiler. So the step before `kdos rebuild` is `sudo kdos update install build-tools`, which

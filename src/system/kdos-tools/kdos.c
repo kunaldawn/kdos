@@ -689,9 +689,8 @@ static void check_microcode(void)
 		free(v);
 	}
 
-	/* KDOS_INITRD moves the image the same way KDOS_PRIVACY_PROC moves the
-	 * /proc walk: it is what lets selftest.sh assert both answers on a
-	 * machine whose own /boot is not the subject. */
+	/* KDOS_INITRD moves the image: it is what lets selftest.sh assert both
+	 * answers on a machine whose own /boot is not the subject. */
 	const char *path = getenv("KDOS_INITRD");
 	if (!path || !*path)
 		path = "/boot/initramfs.cpio.gz";

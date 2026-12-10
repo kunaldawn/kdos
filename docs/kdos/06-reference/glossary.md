@@ -168,6 +168,15 @@ is a SHA-256 over the architecture, the target, the C library, the compiler and 
 the compiler flags. It is written `B:` in a package index. See also *recipe hash*, and
 [Packaging](../03-architecture/packaging.md#b--the-build-config-hash).
 
+### builder image
+
+The container image every phase of a build runs in, which `make build` makes sure the engine holds
+before it starts: the *KDOS SDK* by default, or `os-dev`, built on Alpine Linux from the
+repository's `Dockerfile`, under `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins nothing. Its
+compilers build only the *cross toolchain* and the first userland; nothing from it is installed.
+See [How KDOS is built](../05-developer/how-kdos-is-built.md) and
+[Decisions](../01-philosophy/decisions.md#one-sdk-image-as-the-builder).
+
 ### catalogue
 
 The shipped list of every application KDOS knows how to build, as Debian packages. The file is
@@ -317,7 +326,7 @@ one that does not. See
 ### fixture
 
 Recorded system state that a program can be pointed at instead of the live machine. This is what
-makes the program's readings and decisions testable. There are 34 fixture directories under
+makes the program's readings and decisions testable. There are 35 fixture directories under
 `testing/fixtures/`. See [Testing](../05-developer/testing.md#fixtures).
 
 ### global theme
@@ -436,6 +445,17 @@ key. `kwriteconfig6` and `kreadconfig6` change and read one key. See
 and keyboard configuration, the device notifier, and KDOS's own `kded-kdos`, which keeps the
 *accent* in step with the global theme chosen in System Settings. See [The Plasma
 shell](../04-programs/plasma-shell.md#kded-kdos).
+
+### KDOS SDK
+
+`localhost/kdos-sdk:<tag>`, the build tools of a released KDOS build tree as one container image:
+GCC, binutils and musl, the GNU userland, Python, `kpkg`, and Rust, Go, Node.js, GHC and cabal for
+vendor bundles. A release publishes it as `kdos-sdk-<tag>.tar.xz`, and a tree pins the previous
+release's by SHA-256 in `ports/sdk.idx`. It is the default *builder image*; the development image is
+built on it, and `make fetch` runs in it when its toolchains are the versions the tree's recipes
+name. See
+[Container engines and the builder image](../05-developer/developing.md#container-engines-and-the-builder-image)
+and [Decisions](../01-philosophy/decisions.md#one-sdk-image-as-the-builder).
 
 ### kdos-packd
 
@@ -1126,7 +1146,7 @@ build needs no network.
 other source. It generates the bundle, by default in the `kdos-fetch` container, only when none of
 them has it. The bundle is generated reproducibly, so it has a stable *source hash*.
 
-A recipe asks for one with the `vendoring =` key; 168 ports in `ports/core` set it (80 Rust, 39 Go,
+A recipe asks for one with the `vendoring =` key; 170 ports in `ports/core` set it (82 Rust, 39 Go,
 43 Python, 4 Haskell, 2 Node). See [Writing ports](../05-developer/writing-ports.md#vendoring).
 
 ### warmup

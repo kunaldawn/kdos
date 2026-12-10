@@ -2612,17 +2612,17 @@ static const QByteArray FeaturedPorts = R"(<?xml version="1.0" encoding="utf-8"?
     <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">5.3.4-1</value></custom>
   </component>
   <component type="desktop-application">
-    <id>org.gimp.GIMP</id>
-    <pkgname>gimp</pkgname>
-    <name>GNU Image Manipulation Program</name>
-    <summary>High-end image creation and manipulation</summary>
-    <project_license>GPL-3.0+ AND LGPL-3.0+</project_license>
-    <description><p>GIMP is an acronym for GNU Image Manipulation Program.</p></description>
-    <developer><name>The GIMP team</name></developer>
-    <launchable type="desktop-id">gimp.desktop</launchable>
-    <icon type="stock">gimp</icon>
-    <categories><category>Graphics</category><category>RasterGraphics</category></categories>
-    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">3.2.0-1</value></custom>
+    <id>org.darktable.darktable</id>
+    <pkgname>darktable</pkgname>
+    <name>darktable</name>
+    <summary>Organize and develop images from digital cameras</summary>
+    <project_license>GPL-3.0+</project_license>
+    <description><p>darktable manages your camera raw files and images in a database.</p></description>
+    <developer id="org.darktable"><name>darktable developers</name></developer>
+    <launchable type="desktop-id">org.darktable.darktable.desktop</launchable>
+    <icon type="stock">darktable</icon>
+    <categories><category>Graphics</category><category>Photography</category><category>GTK</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">5.6.2-2</value></custom>
   </component>
   <component type="desktop-application">
     <id>org.inkscape.Inkscape</id>
@@ -2638,18 +2638,17 @@ static const QByteArray FeaturedPorts = R"(<?xml version="1.0" encoding="utf-8"?
     <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">1.4.2-1</value></custom>
   </component>
   <component type="desktop-application">
-    <id>org.kde.kdenlive.desktop</id>
-    <pkgname>kdenlive</pkgname>
-    <name>Kdenlive</name>
-    <summary>Video editor</summary>
-    <project_license>GPL-3.0-only</project_license>
-    <description><p>Kdenlive is a video editing application.</p></description>
-    <project_group>KDE</project_group>
-    <developer><name>KDE</name></developer>
-    <launchable type="desktop-id">org.kde.kdenlive.desktop</launchable>
-    <icon type="stock">kdenlive</icon>
-    <categories><category>AudioVideo</category><category>AudioVideoEditing</category></categories>
-    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">26.08.2-1</value></custom>
+    <id>com.obsproject.Studio</id>
+    <pkgname>obs-studio</pkgname>
+    <name>OBS Studio</name>
+    <summary>Live stream and record videos</summary>
+    <project_license>GPL-2.0-or-later</project_license>
+    <description><p>Free and open source software for video capturing, recording, and live streaming.</p></description>
+    <developer id="com.obsproject"><name>OBS Project</name></developer>
+    <launchable type="desktop-id">com.obsproject.Studio.desktop</launchable>
+    <icon type="stock">com.obsproject.Studio</icon>
+    <categories><category>AudioVideo</category><category>Recorder</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">33.0.3-1</value></custom>
   </component>
   <component type="desktop-application">
     <id>io.github.endless_sky.endless_sky</id>
@@ -2807,8 +2806,22 @@ void BackendTest::featuredIcons()
     // applications-other, the icon of no category.
     //
     // The list leads with prebuilt native ports, each a link to its binary
-    // host resource, and features no boxed GTK 4 application.
-    withFeatured([this](const QJsonArray &featured) {
+    // host resource, and features no boxed GTK 4 application. No featured
+    // port is one ports/base names: the medium installs those on every
+    // machine, so their cards would only offer what is already there.
+    const QString basePath = QFINDTESTDATA("../../../../ports/base");
+    QVERIFY(!basePath.isEmpty());
+    QFile baseFile(basePath);
+    QVERIFY(baseFile.open(QIODevice::ReadOnly));
+    QSet<QString> base;
+    for (const QByteArray &raw : baseFile.readAll().split('\n')) {
+        const QString line = QString::fromUtf8(raw).trimmed();
+        if (!line.startsWith(u'#')) {
+            for (const QString &w : line.split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts))
+                base.insert(w);
+        }
+    }
+    withFeatured([this, &base](const QJsonArray &featured) {
         int ports = 0;
         for (qsizetype i = 0; i < featured.size(); i++) {
             const QUrl link(featured.at(i).toString());
@@ -2816,6 +2829,7 @@ void BackendTest::featuredIcons()
                      qPrintable(link.toString()));
             if (link.host() == "port"_L1) {
                 QVERIFY2(ports == i, qPrintable(link.toString() + u" follows a boxed row"_s));
+                QVERIFY2(!base.contains(link.path().mid(1)), qPrintable(link.toString() + u" is in ports/base"_s));
                 ports++;
             }
             QVERIFY2(!Gtk4Rows.contains(link.path().mid(1)), qPrintable(link.toString()));

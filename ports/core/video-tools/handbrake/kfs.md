@@ -22,8 +22,9 @@ linked in the same way.
   with `--enable-nonfree`, and the resulting binary cannot be redistributed. FFmpeg's own AAC
   encoder is used.
 - `--disable-nvenc` — Used with `--disable-nvdec`, `--disable-qsv` and `--disable-vce`. Together
-  they leave out every NVIDIA, Intel and AMD hardware encoder and decoder. Each needs a vendor
-  SDK that is not a port.
+  they leave out every NVIDIA, Intel and AMD hardware encoder and decoder. NVIDIA's and AMD's
+  need vendor SDKs that are not ports. Intel's Quick Sync would link [libvpl](#port-libvpl),
+  which is a port, but this build does not link it, and HandBrake encodes on the processor.
 - `--enable-libdovi` — Carries Dolby Vision metadata through a transcode, with
   [libdovi](#port-libdovi). Upstream turns the feature on when it finds `cargo` and `cargo-c`,
   and then builds its own libdovi with `cargo fetch`, which needs the network. With

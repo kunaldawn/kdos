@@ -51,6 +51,7 @@ simde
 sparsehash
 pystring
 rttr
+marisa
 immer
 zug
 lager

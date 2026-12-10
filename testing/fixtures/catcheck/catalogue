@@ -1,0 +1,100 @@
+# The catalogue `catcheck.py --self-test` reads, over the archive beside it
+# (archive/debian/<snapshot>/dists: trixie amd64 and i386, trixie-backports,
+# and a Contents index for each). Each row named app.<fault> plants the one
+# fault its name says, and EXPECT in catcheck.py lists them by row and check;
+# every other row is clean, and a report against one fails the self-test.
+#
+# Clean rows prove what must not be reported: a versioned Provides meeting a
+# versioned Depends, a second alternative taken when the first has no
+# package, a backports-only package under the `release` suite's `-t`, both
+# architectures of a Multi-Arch: same package moved to backports together,
+# the amd64 half a lower layer installed moved with the i386 half, a
+# Frameworks 5 row on rt-kde with its own gtk3 platform theme, a row whose
+# launcher the generator writes (surf, in launchers.c's ENTRIES) though its
+# package ships no desktop entry, a GTK row off rt-gtk on a runtime that
+# carries GTK itself, and a data row whose graft source its package ships.
+snapshot = 20260101T000000Z
+
+image   base       debian:trixie-20260101-slim
+base    base       -          basepkg
+runtime rt-gtk     base       libgtk-3-0t64
+runtime rt-qt      base       libqt5widgets5t64 qt5-gtk-platformtheme
+runtime rt-kde     rt-qt      plasma-integration
+runtime rt-gaming  base       mesa mesa:i386
+release rt-gaming  trixie-backports
+runtime rt-mixed   base       mesa
+runtime rt-web     base       libgtk-3-0t64
+
+app app.good        rt-gtk     gtkapp
+app app.provided    base       provapp
+app app.gaming      rt-gaming  gameapp
+app app.kf5ok       rt-kde     kf5app2
+app app.cross       rt-mixed   plainapp mesa:i386
+app app.written     rt-gtk     surf
+app app.webgtk      rt-web     gtkapp2
+release app.cross   trixie-backports
+env app.kf5ok       QT_QPA_PLATFORMTHEME=gtk3
+data data.full      base       fulldata
+graft data.full     usr/share/full  full
+
+app app.missing     rt-gtk     gtkapp nosuchpkg
+app app.brokendep   rt-gtk     gtkapp brokenapp
+app app.oldlib      rt-gtk     gtkapp oldapp
+app app.virtual     base       plainapp mail-transport-agent
+app app.skew        rt-gaming  gameapp skewlib skewlib:i386
+app app.nocmd       base       clitool
+cmd app.nocmd       clitool
+cmd app.nocmd       notthere
+app app.nolauncher  base       clitool2
+data data.empty     base       emptydata
+graft data.empty    usr/share/nothing  nothing
+app app.qtonbase    base       qtapp
+app app.kf5bare     rt-kde     kf5app
+app app.kf6onqt     rt-qt      kf6app
+app app.kf5ongtk    rt-gtk     kf5app
+app app.gtkonbase   base       gtkapp2
+app app.idle        rt-gtk     plainapp
+cmd app.orphan      orphan
+app app.nothing     base       -
+app app.loose       rt-none    plainapp
+app app.nometa      base       plainapp
+app app.twosrc      base       -
+deb app.twosrc      url https://example.invalid/twosrc.deb
+bin app.twosrc      tar https://example.invalid/twosrc.tar.gz
+app app.badrepo     base       vendorapp
+repo app.badrepo    http://example.invalid/ stable main http://example.invalid/key.gpg 0123
+app app.needy       base       plainapp
+needs app.needy     data.ghost
+
+meta app.good        Good|Utility|1|A clean row
+meta app.provided    Provided|Utility|1|A clean row
+meta app.gaming      Gaming|Game|1|A clean row
+meta app.kf5ok       Kf5ok|Utility|1|A clean row
+meta app.cross       Cross|Utility|1|A clean row
+meta app.written     Written|Network|1|A clean row
+meta app.webgtk      Webgtk|Network|1|A clean row
+meta data.full       Full|Utility|1|A clean row
+meta app.missing     Missing|Utility|1|A planted fault
+meta app.brokendep   Brokendep|Utility|1|A planted fault
+meta app.oldlib      Oldlib|Utility|1|A planted fault
+meta app.virtual     Virtual|Utility|1|A planted fault
+meta app.skew        Skew|Utility|1|A planted fault
+meta app.nocmd       Nocmd|Utility|1|A planted fault
+meta app.nolauncher  Nolauncher|Utility|1|A planted fault
+meta data.empty      Empty|Utility|1|A planted fault
+meta app.qtonbase    Qtonbase|Utility|1|A planted fault
+meta app.kf5bare     Kf5bare|Utility|1|A planted fault
+meta app.kf6onqt     Kf6onqt|Utility|1|A planted fault
+meta app.gtkonbase   Gtkonbase|Utility|1|A planted fault
+meta app.idle        Idle|Utility|1|A planted fault
+meta app.nothing     Nothing|Utility|1|A planted fault
+meta app.kf5ongtk    Kf5ongtk|Utility|1|A planted fault
+meta app.loose       Loose|Utility|1|A planted fault
+meta app.twosrc      Twosrc|Utility|1|A planted fault
+meta app.badrepo     Badrepo|Utility|1|A planted fault
+meta app.needy       Needy|Utility|1|A planted fault
+meta app.early       Early|Utility|1|A planted fault
+app app.early       base       plainapp2
+
+group office        Office and documents
+group office        app.good app.ghost

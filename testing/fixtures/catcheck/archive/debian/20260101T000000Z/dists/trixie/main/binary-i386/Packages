@@ -1,0 +1,10 @@
+Package: mesa
+Version: 1.0-1
+Architecture: i386
+Multi-Arch: same
+
+Package: skewlib
+Version: 1.0-1
+Architecture: i386
+Multi-Arch: same
+

@@ -19,6 +19,11 @@ in `/etc/nftables.d`.
 
 ## Notes
 
+The shipped `Caddyfile` is the file of that name beside the recipe, which `build.sh` installs as it
+is. A file in the port's directory is part of the recipe hash, so an edit to it rebuilds the
+package. It can also carry the comments a reader of `/etc/caddy/Caddyfile` needs, which a recipe
+may not.
+
 A certificate authority (CA) is the body that signs a certificate so that browsers trust it, and
 ACME is the protocol a server uses to ask a CA for one. For a site with a public domain name,
 Caddy's default is to get its certificate from a public ACME CA, Let's Encrypt first. On a machine

@@ -111,7 +111,7 @@ such a test itself, its page says so.
 
 Given `--host` alone, configure decides for itself, by compiling a program and trying to run it.
 The program is linked against `build/fs`'s musl, but its interpreter path,
-`/lib/ld-musl-x86_64.so.1`, also exists in the Alpine container. The interpreter path is the
+`/lib/ld-musl-x86_64.so.1`, also exists in the builder container. The interpreter path is the
 location of the dynamic linker, recorded in the program. So the program runs, and configure
 concludes it is not cross-compiling. You can see this in the logs:
 

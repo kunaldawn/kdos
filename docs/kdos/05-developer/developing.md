@@ -291,7 +291,9 @@ run targets, `make run-hw` and `make rundisk-hw`, are the exception: `testing/qe
   that pins it. The pin for a release is committed after that release is published.
 - **`alpine`.** `os-dev`, built from the repository's `Dockerfile` on every `make build`. This is
   the bootstrap from nothing, which trusts no KDOS binary. It is also the other half of the
-  cross-check that a build's packages come out the same in either image. A tree whose
+  cross-check that a build's packages come out the same in either image, all but the three that
+  differ between any two builds
+  ([Reproducible packages](../03-architecture/packaging.md#reproducible-packages)). A tree whose
   `ports/sdk.idx` pins nothing builds here and prints `ports/sdk.idx pins no KDOS SDK image`.
 
 `KDOS_SDK=<ref>` builds in another SDK the engine already holds, such as one `make sdk-load`
@@ -392,7 +394,7 @@ targets take.
 | `clicheck` | Prove the command-line check can fail, then hold `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` to one convention (help on standard output and exit 0, a usage error on standard error and exit 2), each `kdos update` verb's and `kinstall`'s bash completion to the options its source parses, every bash and zsh completion to the verbs its program has, and the `kdos` subcommands to [The kdos command](../04-programs/kdos-command.md#finding-a-subcommand)'s table. See [Testing](testing.md#clicheckpy) | A C compiler, Python 3; `pkg-config` with `wayland-client` and `wayland-protocols` for `kdos-boxsock` |
 | `defaultscheck`, `xdgcheck` | Read every KDOS default for a KDE program back through the XDG configuration cascade against `testing/fixtures/defaultscheck/defaults.tsv`; check that KDOS's defaults stay in `/usr/share/kdos/xdg` and out of `/etc/xdg`. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
 | `lnfcheck`, `aboutcheck` | Hold the KDOS global themes and desks to what Plasma reads, and prove each of that check's verdicts can fail; prove each verdict of the About-page check can fail, the check itself needing a booted tree. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
-| `updatecompat` | Run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes, and pass, saying so, when there is none (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
+| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes, and pass, saying so, when there is none and the holds are right (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
 | `plasmatest` | The Qt half of the checks: build every KDOS Qt port with its QtTest suites, load its plugins, install its Plasma packages into a scratch root and lint its QML (`PLASMATEST_ARGS` reaches it, e.g. `--selftest`). Not part of `check`; it refuses on a host without the tools. See [Testing](testing.md#plasmatestsh) | The development image: `testing/devdeps-image.sh plasmatest` |
 | `anchorcheck`, `booknav`, `kfscheck` | Check every `#fragment` link in both books and the port notes; every chapter footer and *KDOS from Scratch*'s contents; that book's port notes, includes, patch headers, kernel option table and recipe stamp against the tree, and that its whole source generates without a warning (`KFSCHECK_ARGS` reaches it, e.g. `--strict`). See [Testing](testing.md#kfscheckpy) | Python 3 |
 | `booknav-write` | Rewrite every chapter footer of both books, and *KDOS from Scratch*'s contents | Python 3 |
@@ -409,7 +411,7 @@ targets take.
 | `quick` | The fast loop: rebuild the ports named by `QUICK` and patch them into a booted ISO; `QUICK_ARGS` reaches the rig | A container engine, `/dev/kvm`, the rig image, a finished ISO |
 | `session-probe` | Boot the ISO on the rig, measure the time to the Plasma panel and the idle memory (`testing/session-cost.sh`, given `SESSION_ARGS`), then check the session is whole (`testing/plasma-probe.sh`, given `PROBE_ARGS`) | A container engine, `/dev/kvm`, the rig image, a finished ISO |
 | `shots` | Boot the ISO and photograph the desktop, Kickoff, KRunner and the Overview into `build/shots` | The same |
-| `atspi`, `atspi-selftest` | Dump every KDOS surface's accessibility tree on the booted ISO and compare it with its golden (`ATSPI_ARGS=--update` writes the goldens); the dump format and the gate on fixtures, with no ISO. See [Testing](testing.md#goldens) | The same for `atspi`; Python 3 for `atspi-selftest` |
+| `atspi`, `atspi-selftest` | Dump every KDOS surface's accessibility tree on the booted ISO and compare it with its golden (`ATSPI_ARGS=--update` writes the goldens); the dump format and the gate on fixtures, and that every surface file loads, with no ISO. See [Testing](testing.md#goldens) | The same for `atspi`; Python 3 for `atspi-selftest` |
 | `rig-image`, `devdeps-image` | Build the rig container, or the development container and run `testing/selftest.sh` in it (`testing/devdeps-image.sh plasmatest` runs the Qt suite there instead) | A container engine, network once |
 
 Every archive target except `publish-retire`, and also `freeze`, `release`, `release-publish` and
@@ -844,7 +846,7 @@ bundle*: a tarball of their dependencies, generated by the language's own packag
   KDOS SDK, Debian's in `kdos-fetch`.
 
 A recipe asks for a bundle with `vendoring =` (`rust`, `go`, `node`, `haskell` or `python`) or with
-`pypackages =`. In the current tree 80 recipes use `rust`, 39 `go`, 43 `python`, 4 `haskell` and
+`pypackages =`. In the current tree 81 recipes use `rust`, 39 `go`, 43 `python`, 4 `haskell` and
 2 `node`, and one more asks for a Python bundle with `pypackages =` alone.
 
 **The two passes.** A default `make fetch` runs in two passes. In the first, your machine resolves
@@ -1833,11 +1835,20 @@ The slot image is made from the root the ISO was squashed from:
 - Under `KDOS_IMAGE=full` that root is `build/fs`.
 
 **A bump that does not build goes back to the released recipe.** A bump is a recipe moved to a
-newer upstream version. `ports/update --revert <port>
---reason <text>` restores the port's directory from the `v0.2` tag. `--from <ref>` names another
-ref to restore from, such as the commit an earlier pass built. The command also records
-`<port> <version> <reason>` in `ports/holds-v0.3`, the ports the next release retries (see
+newer upstream version. `ports/update --revert <port> --reason <text>` restores the port's
+directory from the `v0.2` tag. `--from <ref>` names another ref to restore from, such as the
+commit an earlier pass built. The command also records `<port> <version> <reason>` in
+`ports/holds-v0.3`, the ports the next release retries (see
 [Reverting a bump](writing-ports.md#reverting-a-bump)).
+
+A hold is the recipe's version for as long as it stands. `make updatecompat`, with a release
+candidate or without one, fails on a hold line in three cases:
+
+- its recipe names another version;
+- it names no port;
+- it has no reason.
+
+So a recipe bumped again drops its line in the same change.
 
 The reverted port is then rebuilt from that recipe, in the same build and against the current
 libraries, with `KDOS_MAKE_BINHOST=1`. A package the earlier release built is never put back into

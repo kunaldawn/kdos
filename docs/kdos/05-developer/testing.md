@@ -27,8 +27,8 @@ KDOS ships no test binaries. Its checks fall into four families:
     machine.
   - `docscheck.sh`, `anchorcheck.py` and `booknav.py` check this book and *KDOS from Scratch*.
     `kfscheck.py` checks the second book against the recipes it is generated from.
-  - `updatecompat.sh` reads a built release candidate with the update client of the published
-    v0.2.
+  - `updatecompat.sh` checks `ports/holds-v0.3` against the recipes, and reads a built release
+    candidate with the update client of the published v0.2.
 - **The Qt suite**, `plasmatest.sh`. It builds KDOS's Qt code (its System Settings pages, widgets,
   KWin plugins, Discover backend and installer) with its QtTest suites, loads its plugins,
   installs its Plasma packages and lints its QML. No bare host has what it needs, so it runs in
@@ -75,7 +75,8 @@ down the page.
 | `testing/clicheck.py` | That `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` answer help and usage errors by one convention, that every bash and zsh completion offers exactly the verbs its program has and each `kdos update` verb and `kinstall` the options its source parses, and that the `kdos` subcommand table in the book names exactly the subcommands | That a verb does what its usage says, or that a completion's later words (a box name, a file) are right | Under a minute, most of it compiling |
 | `.github/workflows/checks.yml` | That every push and pull request passes the checks above that need no built tree, on a clean machine that is not the author's | Anything those checks cannot | Several minutes a run, on GitHub |
 | `make fetch-check` | That every source a recipe names is on disk and matches its hash | That the sources build | About a minute, offline |
-| `testing/updatecompat.sh` | That the update client of the published v0.2 takes a release candidate's tree, binhost and slot image, covers a world set of every v0.2 package, writes a slot its own `kpkg check` passes, and finds every v0.2 port still there | That the slot boots, that the menu parses under the ESP's Limine 12.9.0, and anything the network adds | A few minutes and several GiB of scratch per candidate; seconds when there is none |
+| `testing/updatecompat.sh` | That the update client of the published v0.2 takes a release candidate's tree, binhost and slot image, covers a world set of every v0.2 package, writes a slot its own `kpkg check` passes, and finds every v0.2 port still there; that every hold in `ports/holds-v0.3` is its recipe's version | That the slot boots, that the menu parses under the ESP's Limine 12.9.0, and anything the network adds | A few minutes and several GiB of scratch per candidate; seconds when there is none |
+| `testing/catcheck.py` | That every catalogue row resolves at the pinned Debian snapshot layer by layer, ships the commands and launcher it names, reaches every vendor source it names, and sits on the runtime its toolkit needs | That the image builds or the application runs, which is `appsweep.sh`'s store lane | A few minutes, networked |
 | `testing/packlane.sh` | The pack lane (installing boxed applications from packs; see [Packs and boxes](../03-architecture/packs-and-boxes.md#two-lanes-one-box)) end to end on a booted machine | Anything without application packs to install | Minutes |
 | `testing/install-to-disk.sh` | That the installer installs, and what it wrote | That the installed system boots, which is the second half of the run | Minutes, and host space for the whole payload |
 | `testing/bios-boot.sh` | That the image boots on a machine with no UEFI firmware at all | Anything about the UEFI path | About two minutes |
@@ -103,6 +104,7 @@ relative to the root of the repository.
 | The session itself: login, startup, a session daemon | `make session-probe` on a real ISO |
 | A page of either book | `bash testing/docscheck.sh`, `python3 testing/anchorcheck.py` and `python3 testing/booknav.py` |
 | A command line of KDOS's own: a verb, an option, a usage message, an exit status, or a bash or zsh completion file | `python3 testing/clicheck.py` |
+| A row of the box catalogue, its snapshot or a vendor source | `python3 testing/catcheck.py --rows <id>`, then the whole catalogue before a release |
 | kdos.dev or `README.md`: anything under `site/` or `script/site/` | `make site`, then `make sitecheck`; and a heading of the book the site links, the facts it reads (an os-release, a recipe's version, `ports/RELEASE`, `KCOL_SCHEMES`) or a screenshot, since each can stale `README.md` |
 | A chapter added, removed or reordered | `python3 testing/booknav.py --write`, after editing `docs/kdos/README.md`'s contents for this book |
 | A recipe, a patch, a `kfs.md`, a phase list, `kdos.config` or a script a page of *KDOS from Scratch* includes | `python3 testing/kfscheck.py`, then `make book-stamp` when it reports the stamp stale and `kfscheck.py --repin` when it reports an include range moved |
@@ -145,7 +147,7 @@ A run goes like this:
 
 1. It compiles its own copy of `kpkg` (the package manager) from `src/`, into a temporary
    directory, and invokes it under the five names it is installed as.
-2. It runs 77 checks, each headed by a `==>` line. The table below groups them.
+2. It runs 79 checks, each headed by a `==>` line. The table below groups them.
 3. It prints each failure with the file to look at, and ends with either `preflight clean` or the
    number of problems found.
 
@@ -184,7 +186,7 @@ semicolons.
 |---|---|
 | Layout | Every recipe under `ports/core` sits exactly at `ports/core/<shelf>/<name>/kpkgbuild`, and `ports/core` holds nothing but shelves; `ports/shelves` lists every shelf once, each with a volume that is a positive integer and a description, an id of lowercase letters, digits and `-`, not `libs` or `core` and not a port's name, and each a non-empty directory; `src/` holds only its six areas and every port of KDOS's own sits at `src/<area>/<name>/`; the orphan sweep searches every `src/` area that holds a recipe; every bare name is one port across the shelves and the `src/` areas; every `name =` is its directory's name; every `group =` family sits on one shelf; every file of a `packages.d/` is `00-order.txt`, a listed shelf's `<shelf>.txt` or a `src-<area>.txt`, and names only ports filed there, and no phase has both `packages.txt` and `packages.d/` |
 | Packages | Each package phase from `30_foundation` on installs exactly the ports its list names, and each port of `41_system` to `44_apps` is in the phase the phase table gives its closure, computed by `testing/phaseclosure.py` (see [Every phase installs exactly its list](build-system.md#every-phase-installs-exactly-its-list)); every package named in a phase list has a port; ports built from one tarball agree on its version and hash (`linux` and `perf`, `python3` and `python3-tkinter`, `gettext` and `libintl`, `glib` and `glib-introspection`, `llvm` with each of its subprojects, and the other pairs the check lists); every `firmware-*` vendor port builds `linux-firmware`'s tarball with the same `build.sh`, so each firmware file lands in exactly one package, and the `linux-firmware` meta port depends on every one; each KDE family, KDE Frameworks, Plasma and KDE Gear, is at one release, and so is the Qt 6 set (see below); every Gear application nothing else depends on is named by exactly one `kde-gear-*` meta port; every list resolves to a dependency order with clean output and valid tokens; every `depends` entry names a port that exists, and names no more than the 128 `kpkg` reads; every port of KDOS's own is built by something; the build tree carries no package whose port is gone or listed in `ports/unbuilt`; `ports/base`, `ports/buildonly` and `ports/groups` name only ports, phases and `src/` areas that exist, and no group id is a port's name (`script/lib/imageset.py --check`, under "the installation medium's base names ports that exist") |
-| Recipes | Every port has a build script and it parses; every recipe parses as metadata; every one declares a name, version and release; every recipe and build script carries the KDOS banner; every source a port declares is named by a checksum and is non-empty where it is on disk (one not yet fetched is reported as a `make fetch` note, not a failure); every recipe carries a `description`, a `homepage` and a `license` that is an SPDX expression, its first source spells the version as `$version` (`docbook-xml` excepted), and its `description` is exactly the one its row in the [ports catalogue](../06-reference/ports-catalogue.md) gives, every port having one row there (all read by `testing/recipemeta.py`); the switches that turn off a feature whose library is a port are counted by `testing/optdeps.py`, a report that never fails; every `.patch` or `.diff` under `ports/` or `src/` that is new or changed (on no remote yet) has a `Subject:` line in its mail header, by `testing/kfscheck.py --only patches`, with `KDOS_CHECK_BASE=<ref>` measuring against a ref instead (see [kfscheck.py](#kfscheckpy)) |
+| Recipes | Every port has a build script and it parses; every recipe parses as metadata; every one declares a name, version and release; every recipe and build script carries the KDOS banner; every source a port declares is named by a checksum and is non-empty where it is on disk (one not yet fetched is reported as a `make fetch` note, not a failure); every recipe carries a `description`, a `homepage` and a `license` that is an SPDX expression, its first source spells the version as `$version` (`docbook-xml` excepted), and its `description` is exactly the one its row in the [ports catalogue](../06-reference/ports-catalogue.md) gives, every port having one row there (all read by `testing/recipemeta.py`); the switches that turn off a feature whose library is a port are counted by `testing/optdeps.py`, a report that never fails; every `.patch` or `.diff` under `ports/` or `src/` that is new or changed (on no remote yet) has a `Subject:` line in its mail header, by `testing/kfscheck.py --only patches`, with `KDOS_CHECK_BASE=<ref>` measuring against a ref instead (see [kfscheck.py](#kfscheckpy)); no `build.sh` edits a file in place, with `sed -i` (or `--in-place`, or a cluster such as `-Ei`) or `perl -i` (or `-pi`, `-0pi`), read from each `sed` and `perl` to the end of its command with quoted words set aside, except a port of the check's `INPLACE_OK`, which holds `gnutls` alone and fails once that port makes no such edit; no `build.sh` runs `rsvg-convert` except a port of the check's `RSVG_OK`, and every port that list names exists and still runs it |
 | Build options | Every meson option a recipe passes is one that port defines, checked against the tarball's own option file, with the two closed-value option types validated; every recipe that runs `meson setup` names its buildtype; every `go build` and `go install` passes `-s` and `-w` in its `-ldflags`, read with its backslash continuations joined; every `pip install` into a package root (`--root`) passes `--ignore-installed`, or pip removes the build root's own copy of what it installs; `script/bin/ninja`, run against a stand-in ninja, adds `-j$KDOS_JOBS` only to a call that gives no job count, passes `-t`, `--version` and a given `-j` through unchanged, and runs `/usr/bin/ninja` by absolute path; `script/bin/meson` adds `--wrap-mode=nodownload` to an explicit or implicit `setup` that names no wrap mode and hands `compile`, `install`, `configure`, `subprojects` and `--version` on unchanged; every recipe that runs cargo builds against a shared C library |
 | Sources | Every source file in a port of KDOS's own is compiled by its recipe, unless that recipe globs its own `$PORT_SRC` directory (a glob of the shared `libk*` trees does not exempt it) or runs CMake on it, in which case the files its `CMakeLists.txt` names count as compiled; a first source whose members are `./`-prefixed is accounted for; a flat first source is unpacked by its own recipe |
 | The sources archive | No archive a recipe hashes is tracked by git; `.gitignore` ignores every archive suffix under `ports/core` and the source cache, and none of the archive fixtures under `testing/fixtures`; `ports/srclib.sh`, `ports/fetch`, `ports/publish` and `script/hooks/pre-push` exist, are executable where they must be, and pass `bash -n`; `ports/sources.idx` holds every format-2 rule: `# kdos-sources-index 2` on line 1, each line `<sha256> <tag> <asset> <port>/<file>` with an optional `parts=<N>:…` of 2 to 99 hashes, each tag `sources-<N>` with `N` a positive integer, or a `src-<name>` of the older layout, which passes and is counted in a `WARNING` note saying `make publish-rehome` moves those lines, one line per hash, no part hash equal to a line's hash, no two asset names in one tag equal ignoring case (a split file's parts and its bare name counted), and hash order. An unset `core.hooksPath` is printed as a note, not a failure |
@@ -642,7 +644,12 @@ Up to ten differing members follow each line, in the fingerprint `kpkg verify` u
 one entry in the package, a file or a link. Read the log like this:
 
 - A member that differs on every rebuild, such as an embedded date or a random seed, is a
-  reproducibility defect in the port. Confirm it with `kpkg verify --repro <port>`.
+  reproducibility defect in the port. Confirm it with `kpkg verify --repro <port>`. Three ports
+  have one, each in [Known gaps](../06-reference/known-gaps.md#building):
+  - `linux` logs its modules;
+  - `libcamera` logs its library and its IPA modules' `.so.sign` files;
+  - `python3` logs its `libpython3.14.so.1.0`, `libpython3.14.a`, `python.o` and `lib-dynload`
+    modules. The ports above `python3` then build under new keys, with nothing to compare.
 - A port that differs only after a change elsewhere read an input the key does not cover, usually
   an undeclared dependency. The port's own log names each undeclared library link as
   `<port> links <owner> without declaring it`.
@@ -777,7 +784,7 @@ A program is pointed at a fixture in one of three ways:
 - a variable moves one directory walk;
 - a fake takes the real peer's bus name on a private bus.
 
-There are 34 fixture directories under `testing/fixtures/`. The table says what each one records
+There are 35 fixture directories under `testing/fixtures/`. The table says what each one records
 and what that makes testable.
 
 | Fixture | Records | Makes testable |
@@ -788,6 +795,7 @@ and what that makes testable.
 | `box` | Four box profiles | What a profile says it enforced and what it could not |
 | `pack` | The metadata of six packs, not the packs | What `kdos-packd` would mount and what it refuses: which stack, which cannot, which is signed |
 | `catalogue` | A small catalogue with every row type | The catalogue parser, in `kdos-appbox` and in the Discover backend's tests |
+| `catcheck` | A catalogue whose `app.<fault>` rows each plant one fault, over a small Debian archive (`trixie` and `trixie-backports`, amd64 and i386, with Contents indexes) | That `catcheck.py` reports each fault, by row and check, and no clean row |
 | `clone` | Three hand-built image headers | The two-record length rule |
 | `cve` | Six ports and an eleven-row database | A version behind two fixes, one that only looks behind because of a packaging revision, a name mapping, a package the database has never heard of, and two ports on an older release branch |
 | `portup` | Recorded upstream responses; under `ports/`, the recipes seven ports were recorded at; under `root/`, a four-package database with run-time needs records, one package unmeasured | Every discovery adapter and filter in `kdos-portup --selftest`, offline and unaffected by bumps to the live recipes, and the `--revdeps` consumer counts |
@@ -1360,12 +1368,12 @@ user, so that every file it leaves under `build/` is the user's. It needs:
 - python3 with Pillow built with WebP, for the conversion.
 
 ```sh
-testing/siteshots.sh                    # every run, then convert
+testing/siteshots.sh                    # every run (season only in December), then convert
 testing/siteshots.sh accents console    # take those runs again; the others' frames are kept
 testing/siteshots.sh --convert          # convert what build/siteshots already holds
 ```
 
-A run is one boot at 1920×1080:
+A run is one boot at 1920×1080, except `season`, which boots one disk three times:
 
 | Run | Boots | Photographs |
 |---|---|---|
@@ -1375,17 +1383,38 @@ A run is one boot at 1920×1080:
 | `installer` | The ISO, `--gl`, a blank disk | The graphical installer's Welcome, Disk and Look pages. No step presses Install, and nothing is written to the disk |
 | `console` | The ISO | The login banner on `tty2`, and kdos-bb full screen in Konsole: a burst for the animation, and stills |
 | `installed` | An overlay of an installed disk, `--gl` | The SDDM greeter |
+| `season` | One overlay of an installed disk three times: `--gl` and logged in, then by time, then `--gl` to the greeter | The holiday look in the default accent: the winter desktop after `kdos season on --splash`, Snowfall after `kdos season on --snow --splash`, Welcome Center's December page, the snow splash 3 seconds after the mode switch, and the winter login screen |
 
 **The `boot` run** does not use `vnc-shot.py`'s steps. The menu has gone before the kernel takes
 the serial console, which is when `vnc-shot.py` starts.
 
 - It starts QEMU itself, with `vnc-shot.py`'s `Monitor`, and photographs by time from power-on
-  with `screendump`.
+  with `screendump`. The `season` run's second boot photographs the snow splash the same way.
 - Nothing is written to the serial line, because Limine (the boot loader, which draws the menu)
   reads it as input and a byte there stops the countdown.
 - The firmware and Limine draw at the firmware's 1280×800. The menu sits at the top of that
   frame, and the conversion cuts the empty rows below it so that the picture is 1280×720, the
   16:9 the gallery frames every picture in.
+
+**The `season` run** is taken on an installed disk. Its `--splash` is the machine's half of the
+holiday look: `kdos-powerd` writes `kdos.splash=snow` into the ESP's `limine.conf` and puts the
+winter picture behind the login, and the live medium keeps neither across a boot.
+
+- Its first boot logs in at the greeter by typing the password, as a person does. It waits for
+  `plasmashell` and the end of KSplash, closes the first-login tour and sets the default accent.
+  The installed disk wears the Phosphor accent. Phosphor mode stays off, because its CRT splash
+  outranks the snow.
+- It then turns the look on, first without and then with Snowfall, and opens Welcome Center on its
+  December page alone. It ends with a `sync`, since the rig stops the emulator without a shutdown.
+- Its second boot photographs the splash 3 seconds after the mode switch. The splash starts flakes
+  only for its first six seconds, and once they have fallen it is the picture of Modern, the flat
+  default splash (see [The splash](../03-architecture/boot-and-init.md#the-splash)).
+- Welcome Center shows the December page only in December. The guest takes the host's clock in
+  UTC, the installed disk's time zone. So in any other month the script refuses a named `season`
+  run before any boot, and leaves it out of a run of everything. That run's conversion then uses
+  the frames the last December run left in `build/siteshots/season/`.
+- Every picture `shots.tsv` lists must be shown on some page of the site. The season pictures
+  therefore need a page that shows them before `make site` runs on a conversion that has them.
 
 **How the session runs are staged.**
 
@@ -1416,7 +1445,8 @@ the serial console, which is when `vnc-shot.py` starts.
 
 The gallery in `site/pages/tour.md` sets the order the tour shows them in. The titles, captions
 and alt texts are in the script beside each picture's name. The raw frames stay in
-`build/siteshots/<run>/`, with each boot's serial log.
+`build/siteshots/<run>/`, with each boot's serial log: `serial.log`, or `serial-<boot>.log` for each
+of a run's boots that `vnc-shot.py` drives.
 
 **When a picture is bad.** A picture is named and the script exits 1 when it is missing, or when
 it has fewer than three colours or one colour on more than 99.5% of its pixels (a black frame, or
@@ -1433,7 +1463,7 @@ These environment variables change a run:
 
 | Variable | Does |
 |---|---|
-| `KDOS_SITESHOTS_DISK` | The installed disk the `installed` run boots a throwaway qcow2 overlay of (default `build/kdos-target.qcow2`). Make it with `testing/install-to-disk.sh` from the ISO being photographed, because the greeter names the release it runs in its corner. That script's answers name the account KDOS Test and choose the Phosphor accent, which the greeter wears |
+| `KDOS_SITESHOTS_DISK` | The installed disk the `installed` and `season` runs boot a throwaway qcow2 overlay of (default `build/kdos-target.qcow2`). Make it with `testing/install-to-disk.sh` from the ISO being photographed, because the greeter names the release it runs in its corner. That script's answers name the account KDOS Test and choose the Phosphor accent, which the greeter wears |
 | `KDOS_RIG_IMAGE` | The rig image (default `kdos-qemu-py:latest`) |
 | `KDOS_SITESHOTS_DOCKER_ARGS` | More arguments for every container run, such as `--gpus all` for NVIDIA's own EGL |
 
@@ -1644,9 +1674,27 @@ KDOS's goldens record the accessibility trees of its own surfaces. An accessibil
 description of a window that a program hands to assistive software: every control, with its role,
 its name and its state. A screen reader such as Orca speaks from that tree.
 
-The goldens are in `testing/atspi/goldens`. They cover every KDOS System Settings page, every KDOS
-page of Welcome Center, the installer and the KWin pages KDOS configures. Each surface is described
-by a file in `testing/atspi/surfaces`.
+The goldens are in `testing/atspi/goldens`. They cover:
+
+- every KDOS System Settings page;
+- every KDOS page of Welcome Center;
+- the installer, on its first page and on its Account page;
+- the two widgets of `kdos-addons`, each in `plasmawindowed`, the window Plasma gives one widget
+  outside a panel;
+- the key card;
+- the KWin pages KDOS configures.
+
+Each surface is described by a file in `testing/atspi/surfaces`. The file's name says what it
+opens:
+
+| Surface file | Opens |
+|---|---|
+| `kcm_*.json` | The page in `kcmshell6` |
+| `welcome-NN-*.json` | The one Welcome Center page, `plasma-welcome --pages NN-*.qml` |
+| `installer.json` | The installer on its Welcome page |
+| `installer-pages.json` | The installer, then Next four times, to the Account page |
+| `plasmoid-focustimer.json`, `plasmoid-phosphorclock.json` | The widget in `plasmawindowed`, which shows its full view |
+| `keycard.json` | The key card, attached to `kwin_wayland` and opened through kglobalaccel's `invokeShortcut` |
 
 The harness reads a tree the way Orca reads it, over AT-SPI2, the interface a Linux desktop offers
 to assistive software. One golden therefore does two jobs. It is a regression check, which catches
@@ -1680,6 +1728,25 @@ are written as JSON strings. The parts follow these rules:
 - **Steps.** A surface file may give `steps` (clicks, typing, waits) that reach a page behind a
   button. That page then has its own golden.
 
+A key, a step or a mask the harness does not know, or a value of the wrong kind, stops the file's
+load. `make atspi-selftest` loads every surface file, so a typo fails there rather than on the rig.
+
+A surface that lives inside a running program, such as the key card inside KWin, is read by
+**attaching**. Its surface file has three keys for it:
+
+- `attach` names the running program;
+- `app` is the command that opens the surface, and may exit at once;
+- `close` puts the surface away after the dump, so the next surface is not dumped with it on the
+  screen. It runs whenever `app` answered without an error.
+
+The dump waits for `app` to exit, and fails when it exits with an error, since the program's tree
+without the surface would otherwise be dumped in its place. An opener that succeeds without opening
+anything, such as `invokeShortcut` with a name KWin does not know, still dumps the program's tree
+alone, so read a new attached golden before committing it. The tree is that of the newest process
+of that name the session's account runs, found by its process id as a started program's is.
+Attaching works only on the direct route (below), and the headless loop cannot dump the key card,
+since its compositor is not KWin.
+
 The harness can read the tree by two routes:
 
 - With `--webdriver`, the surface is launched and driven by KDE's selenium-webdriver-at-spi, and
@@ -1691,6 +1758,10 @@ Both routes print identical dumps. The goldens are written from the direct route
 click runs a control's "Press" action, and a Qt Quick check box answers Press without toggling. A
 step that toggles a check box, a switch or a toggle button therefore behaves only on the direct
 route.
+
+A direct click waits up to ten seconds for a disabled control to be enabled, and fails the dump
+when it stays disabled. A disabled control takes the action and does nothing, so the page the click
+should have left would be dumped in place of the next.
 
 ### The gate
 
@@ -1710,7 +1781,7 @@ These are the commands:
 ```sh
 make atspi                          # boot the ISO, dump every surface, check them
 make atspi ATSPI_ARGS=--update      # write the goldens from the shipped image
-make atspi-selftest                 # the dump format and the gate on fixtures; no ISO
+make atspi-selftest                 # the dump format and the gate on fixtures, every surface file; no ISO
 ```
 
 The script behind `make atspi` is `testing/atspi/golden.sh`. It works in five steps:
@@ -1723,6 +1794,11 @@ The script behind `make atspi` is `testing/atspi/golden.sh`. It works in five st
 4. It brings the dumps back on a scratch disk to `build/atspi/dumps`.
 5. It runs the check.
 
+The boot also has a blank 40 GB qcow2 disk attached, `build/atspi/target.qcow2`. The installer's
+Welcome page keeps Next off while no disk can take the install, so `installer-pages` reaches the
+Account page only with a disk there. No surface presses Install, and the disk is deleted after the
+boot.
+
 ### Regenerating
 
 Goldens describe the shipped image. For that reason only `golden.sh --update` writes them, from a
@@ -1734,6 +1810,15 @@ meets differently.
 A dump with no golden fails, `no golden`, with the command that writes it. The goldens directory is
 empty until an image has been through `make atspi ATSPI_ARGS=--update`, so until then `make atspi`
 fails every surface that way.
+
+A new surface file needs no golden to be committed. `make atspi-selftest` checks only that it
+loads. Its golden is written by the next `--update` on an image, or, for that surface alone, by
+`testing/atspi/golden.sh --update <surface>`.
+
+`welcome-05-season` is the December page of the tour. Welcome Center shows it only while the
+guest's date is in December, and the rig's guest takes the host's clock, so its golden is written
+and checked in December. In any other month its dump is not that page and fails the check, so a
+`make atspi` then names every other surface in `ATSPI_ARGS`.
 
 For a quicker loop while you work, `testing/atspi/headless.sh` dumps surfaces in the development
 image with no virtual machine. That is a minute's loop instead of a boot. It starts a session bus,
@@ -2104,10 +2189,19 @@ three lanes a machine reads, each a separate route by which an update reaches it
 
 How the candidate is made is in [Cutting a release](developing.md#cutting-a-release).
 
+Before it reads the candidate, and also when there is none, the check holds `ports/holds-v0.3` to
+the checkout's recipes. That file lists the ports v0.3 keeps below their newest stable release,
+one `<port> <version> <reason>` line each. A line fails, named by its number, unless:
+
+- it names exactly one port under `ports/core/<shelf>/` or `src/<area>/`;
+- that port's `version =` is the line's version;
+- it carries a reason;
+- it is the port's only line.
+
 How the check starts depends on what you give it:
 
-- With no candidate named and no `build/rc`, the check prints that it skipped and exits 0. This is
-  how `make check` runs it on every machine.
+- With no candidate named and no `build/rc`, the check then prints that it skipped and exits 0, or
+  1 when a hold failed. This is how `make check` runs it on every machine.
 - A candidate named that is not a directory is a usage error, exit 2.
 - A path given on the command line or in an environment variable is read from the directory the
   check was started in.
@@ -2145,6 +2239,7 @@ Each FAIL line names what a v0.2 machine would meet. In the table, the slot is t
 | Signatures | A `.sig` line is by a key other than `ccb53bac7fdba3cd` or `68d153e8bd271d30`, the tree carries none by `ccb53bac7fdba3cd`, or a file does not verify against the v0.2 root's rings |
 | Names and sizes | An index line breaks `relidx.c`'s limits (release 47 characters, asset 255, its alphabet, sorted paths), a file reaches 2 GiB, an image part 1,900 MiB, the image lane 1,000 files, or two assets are one name on GitHub |
 | Release notes | The tree's `RELEASE` is over 16 KiB |
+| Holds | A line of `ports/holds-v0.3` names no port of the checkout or more than one, a version other than its recipe's `version =`, no reason, or a port an earlier line holds; checked with no candidate too |
 | Port continuity | A v0.2 package is no port in the tree's `core/` or `src/{system,art,desktop,daemons}` and has no `<port> <reason>` line in `ports/removed-v0.3`; that file names a `firmware-*` port or a port with no reason; a port of the tree has no stanza in the candidate's `PACKAGES` |
 | `kdos update fetch` | It refuses the candidate, or the sysroot's `/ports` does not then hold the candidate's commit, or the binhost index or the image manifest was not taken |
 | The image | `kdos image verify` refuses it, or a bundle does not decode with the v0.2 root's `zstd -d --memory=2048MB` to a `kdos-objects 1` stream; the tree does not decode with its `xz` |
@@ -2350,7 +2445,9 @@ The table's "Runs" column uses two phrases:
   virtual machine.
 
 Two of these harnesses need application [packs](../06-reference/glossary.md#pack), and the shipped
-ISO does not carry any. The [medium](../06-reference/glossary.md#medium) holds the
+ISO does not carry any. (The store lane of `appsweep.sh` does not need them: it builds each
+application from the catalogue, over the network.) The
+[medium](../06-reference/glossary.md#medium) holds the
 [catalogue](../06-reference/glossary.md#catalogue) but no application packs (see
 [Where a pack comes from](../03-architecture/packs-and-boxes.md#where-a-pack-comes-from)). On a
 stock ISO this is what happens:
@@ -2378,9 +2475,10 @@ Run both against a medium or a store that you have put those packs into.
 | `packlane.sh` | In the guest, session up | Tests the pack lane end to end: the daemon, the keyring, an install from the medium or the store, the launchers, a box on a pack base, the energy attribution and a timed launch. Each check reports pass, fail or skip with a reason, and the run carries on past a failure. It exercises no rollback. Its checks for a base and `rt-gtk` in the store fail until packs have been imported |
 | `install-to-disk.sh` | In the guest, with `--disk` | Runs the installer unattended into the attached disk, with its interface on `/dev/tty3`. **Progress.** Every 15 seconds it prints a heartbeat: the seconds elapsed, the space used on the target mounted at `/mnt/kinstall`, and the last line of `/var/log/kinstall.log`. That lets you tell a slow copy from a wedged one. It gives up after `INSTALL_CAP` seconds (default 5400) and prints the log's last 40 lines at the end. **Room check.** Before it starts it reads the payload and the installer's own figure from the `payload` and `install needs` lines of `kinstall --dump probe`, and the disk's size with `blockdev`. It refuses with exit status 2, printing both in MB, when the disk is smaller than the payload plus 768 MiB plus 2 GiB. That is the rule `kinstall`'s Prepare step applies. It refuses too when it cannot read the payload, the figure or the disk size. The copy writes about the whole payload, the figure the probe printed, so a qcow2 target grows on the host by that much, and `vnc-shot.py` refuses an install run whose qcow2 could outgrow the host's free space. **Settings.** The answer file sets root's password to `kdos`. `INSTALL_DISK` names the target (default `/dev/vda`; `/dev/nvme0n1` for a run with `--disk-if nvme`). `INSTALL_LUKS=1` makes the same run with an encrypted root, with the passphrase in `INSTALL_LUKS_PASS` (default `kdosdisk`). `INSTALL_LVM` is the answer file's `lvm` (default `1`): `0` asks for the one-root layout on any disk, with no LVM group and no second slot. `INSTALL_SWAP` is its `swap`: `none` (the default), `file` or `partition`, at `INSTALL_SWAP_MB` MiB (default 4096). On the A/B layout either kind is a `swap` volume beside the slots and adds its size to the disk the two slots need, so the smallest two-slot disk is about 20.5 GiB with no swap and 24.5 GiB with the default size. Beside one root, `file` is `/swapfile` in the root and `partition` is a partition of its own. Any other value of the three refuses with exit status 2 before the installer starts. **Inspection.** After the install it opens what it wrote: the ESP with its `limine.conf` and the A/B boot state, the volumes of the LVM group `kdos` and every swap area, the fstab with the pack store's bind line, the `kdos` account, SDDM's autologin file, and the shared pack store under `/home/.kdos/packs`. **Second half.** The second half boots the disk with `--no-cdrom`, and the rig logs root in on the serial console with `--root-password` |
 | `bios-boot.sh` | On the host | Boots the ISO as a USB stick on an xHCI controller under SeaBIOS (the legacy BIOS firmware QEMU uses by default), with no OVMF (a UEFI firmware for virtual machines) anywhere. `vnc-shot.py` boots UEFI unless given `--seabios`, and then boots the image as a CD, so neither run reads the stick's MBR (the master boot record, the boot code a legacy BIOS reads from the first sector of a disk). It waits `KDOS_BIOS_SECS` seconds (default 90), saves the screen as `build/shots/bios-screen.ppm` and the serial console as `build/shots/bios-serial.log`, then reads the log for `Found KDOS media` and `Switching to new root`. It prints `bios-boot: ok` and exits 0 when both are there, and `bios-boot: FAILED` with exit status 1 when either is missing. The stick is read-only, so the run never writes the image and can run while rig VMs have it attached. QEMU itself is killed rather than shut down, so its own exit status means nothing |
-| `appsweep.sh` | In the guest, `--boot-disk` | Tries every catalogue application in turn. For each one it installs it off the medium, launches it through its [shim](../06-reference/glossary.md#shim) (a terminal program in Konsole, as Kickoff launches it), waits for KWin's window list (`kdos hey list`) to name its window and its box, photographs it, and removes the box. An X11 window has no box, since its Wayland client is Xwayland, so it is matched by its class against the shim's name and the row says so. Usage `appsweep.sh <outdev> <runtime\|all> [max]` |
+| `appsweep.sh` | In the guest, `--boot-disk` | Has two lanes. The pack lane (`<runtime\|all\|id:ID…>`) tries every catalogue application in turn. For each one it installs it off the medium, launches it through its [shim](../06-reference/glossary.md#shim) (a terminal program in Konsole, as Kickoff launches it), waits for KWin's window list (`kdos hey list`) to name its window and its box, photographs it, and removes the box. An X11 window has no box, since its Wayland client is Xwayland, so it is matched by its class against the shim's name and the row says so. The store lane (`store`, `store:<runtime>` or `store:id:ID…`) needs the network and no medium: see [The store lane](#the-store-lane). Usage `appsweep.sh [--dry-run] <outdev> <lane> [max]` |
+| `catcheck.py` | On the host, needs the network and `gpg`; no container | Checks every catalogue row against what its build would meet: see [catcheck.py](#catcheckpy) |
 | `catsizes.py` | On the host, needs podman or Docker (`--engine`) and the network | Measures what each catalogue `app` and `data` row adds over its parent. Run it after a snapshot or a row's packages change, since the store's room check and Discover's size read the figures. **How it measures.** It works in a container of the image the catalogue's `base` row is built from (its `image base` row), pinned to the catalogue's snapshot. The figure is the summed `Installed-Size` of every package `apt-get install -s --no-install-recommends` installs for the row's chain and not for its parent's. A `deb` row's package is fetched as the store fetches it (a `github` row's through the `releases/latest` redirect or the release feed, a `url` row's by its URL) and counted with it. A `repo` row's repository is added under its pinned key first. **Output.** It prints each row's `meta` figure beside the measured one. `--write` rewrites the `meta` bytes of the measured rows, and `--rows ID,…` limits it. **What it skips.** Base and runtime rows are measured with `du` of a built image: the script never measures them, and `--rows` ignores their ids. A row with a `bin` row is not measured, since most of its bytes are its publisher's unpacked archive. Neither is a row whose chain names a `release` suite, which the simulation does not add. The figure of each row of those two kinds is its built image's size over its parent's, and `--write` leaves it |
-| `appreport.sh` | On the host, needs ImageMagick | Reads what the sweep wrote to the scratch disk and renders it as a table and a contact sheet, flagging windows that mapped but painted nothing. Usage `appreport.sh <scratch.img> [outdir]` |
+| `appreport.sh` | On the host, needs ImageMagick | Reads what the sweep wrote to the scratch disk and renders each lane whose table it holds (`results.tsv`, `store.tsv`) as a table and a contact sheet (`pack-contact.png`, `store-contact.png`). It flags windows that mapped but painted nothing. For the store lane it also prints each window's probe columns. Usage `appreport.sh <scratch.img> [outdir]` |
 | `hostcheck.sh` | In the guest | Checks that the shipped binary a caller resolves by name is the one that can do the job. For example, it asks which `blkid` answers first on the search path, against a real LUKS container (an encrypted disk volume) |
 | `oomd-fire.sh` | In the guest | Puts the machine under real memory pressure and reads `kdos-oomd`'s own status for the kill count and victim. It then repeats the test after a stall with memory still plentiful, and checks the kernel's own OOM (out of memory) count did not rise. Victim *selection* is tested offline by `kdos-oomd --fixture`; this harness proves the daemon wakes |
 | `aboutcheck.sh` | In the guest, as any user; or `--root DIR` in a chroot | Checks that every program the About page runs prints two lines, fast, in every condition a real machine meets; see [The desktop's defaults](#the-desktops-defaults) |
@@ -2427,6 +2525,85 @@ this tree. Test-build it in one of two ways:
 
 Export those four variables for a chroot test. Without them the test passes where the real build
 fails.
+
+### The store lane
+
+`appsweep.sh <outdev> store` sweeps the catalogue as a person meets it. It takes every `app` id
+`kdos-appbox catalogue` lists; `store:<runtime>` takes only the rows whose parent is that runtime,
+and `store:id:<id> …` exactly those rows. For each one it:
+
+1. builds it with `kdos app install`, giving up after an hour (`INSTALL_TIMEOUT`);
+2. starts it with `kdos app launch`, in Konsole for a `Terminal=true` entry;
+3. waits for `kdos hey list` to name its window, as the pack lane does;
+4. activates the window and photographs it with `spectacle -a`.
+
+Then, with the window still up, it records these columns in `/var/tmp/sweep/store.tsv`:
+
+| Column | What it holds |
+|---|---|
+| `luma`, `theme` | The window's mean luminance (ImageMagick) and that of the colour scheme's `Colors:Window` `BackgroundNormal`. A window on the other side of the middle (above 0.6 under a scheme below 0.5, below 0.4 under one above) is `fail` with `look:`. A Qt program in Qt's built-in light palette under a dark scheme is the fault this finds, and an application that paints a fixed scheme of its own reads the same; the shot tells them apart |
+| `gpu` | What the box's processes (every process carrying `KDOS_BOX=<id>`) map of Mesa: the DRI, gallium, LLVM, Vulkan and VA-API libraries in `/proc/<pid>/maps`, after `render:` when one of them holds a `/dev/dri/renderD*` open and `none:` when none does |
+| `pw` | For a row in `AudioVideo` or on `rt-media`, `node` when PipeWire (`pw-dump`) has a node whose `application.process.id` is one of the box's, else `none`; `-` for other rows. Many applications open no stream until asked, so a `none` is read against what the application does at start |
+| `portal`, `tray`, `notify` | Asked from inside the box with `kdos-box enter <id> gdbus …`, over its filtered bus: `FileChooser.OpenFile`, `dialog` when a window of the KDE portal maps (closed again) and `call` when the request was taken and no window came; the `StatusNotifierWatcher`'s `IsStatusNotifierHostRegistered`; a `Notify` that answers an id. `no` otherwise |
+
+Those columns are results, not states. Only install, launcher, window, shot and look decide
+whether a row is `ok`, `skip` (a row with only `cmd` launchers) or `fail`.
+
+The shots are `store/<id>.png`, and the build and launch logs are in `logs/`. The tar written to
+`<outdev>` at the end holds both lanes' tables, which `appreport.sh` reads. The lane runs as root
+and can be resumed like the pack lane.
+
+`--dry-run - store[:…] [max]` reads the catalogue with `$KDOS_APPBOX` (default `kdos-appbox`,
+which on a host needs `KDOS_CATALOGUE` naming the tree's file). It prints each id the batch takes
+and the checks it would get, and needs no root, session or network. `testing/selftest.sh` runs it
+and checks that it lists every `app` row.
+
+### catcheck.py
+
+`python3 testing/catcheck.py` checks every catalogue row against what its build would meet, with
+no container and nothing built. It reads the snapshot the catalogue pins from
+`snapshot.debian.org` (`--mirror` names another root). It caches those indexes under
+`~/.cache/kdos-portwork/catcheck`, since a pinned snapshot never changes. The vendors, the
+publishers whose own downloads and repositories some rows name, are asked on every run. A first
+run fetches about 120 MB of indexes and takes a few minutes, most of it spent on the vendors.
+
+| Check | Fails when |
+|---|---|
+| `structure` | A row's first word is no kind the catalogue knows, a keyword row names no pack row, a `meta` row stands above its pack row, an `app` or `data` row has no `meta` row, a chain does not close in 16 rows, a group member or `needs` row is not a row, an `app` row has no source of packages, a `bin` row stands beside a `deb` or `repo` row, or a `repo` row's key URL is not `https` or a fingerprint is not 40 hex digits |
+| `chain` | The row's packages, resolved layer by layer up its chain as `apt-get install --no-install-recommends` resolves them, meet a name with no package, a virtual package with several providers, or a Depends or Pre-Depends with no alternative whose candidate version fits. The resolver reads `trixie`, `trixie-updates` and `trixie-security`, i386 where a row of the chain names `:i386`, the `release` suite as `-t` for its row and every row above it, a `repo` row's packages from the vendor's own index, and a `deb` row's control file out of the first MiB of the vendor's `.deb`. It upgrades what apt upgrades (a package named again, the other architecture of a Multi-Arch: same package, a package another one Breaks) and reports a Multi-Arch: same package left at two versions and a Conflicts or Breaks that a package the layer installs declares and that stays standing |
+| `ships` | A `cmd` or `args` program is under no `bin` directory of a package in the chain, a `graft` or `boxgraft` source holds nothing of the data row's packages, or an `app` row with no `cmd` row ships no desktop entry in the packages its own layer adds and names no package whose entry the launcher generator writes itself (the `ENTRIES` table, read out of `launchers.c`: `surf`). It reads Debian's Contents index, so a vendor's files are not checked |
+| `vendor` | A `deb github` row's release (the `releases/latest` redirect, or the release feed for a tag prefix) or its asset, a `deb url` or `bin` download, a `bin` row's `<tail>` answer, a `sig` row's `.asc` or key, an `entry` icon URL, or an `image` tag on Docker Hub does not answer; a `repo` row's key lacks a pinned fingerprint, or its `InRelease` carries no good signature by a pinned key, which apt refuses |
+| `toolkit` | The row's own packages, resolved over the base, pull KDE Frameworks 6 with no `rt-kde` in the chain, Frameworks 5 or Qt widgets with no `rt-qt`, or Frameworks 5 on `rt-kde` without the row's own `env <id> QT_QPA_PLATFORMTHEME=gtk3`: the rule the store applies to a Debian-lane package, by which such a program draws in Qt's built-in light palette. The line names the row's packages that pull the toolkit. A row reached only through `cmd` gets a WARN instead |
+
+A WARN does not fail the run. Two things give one:
+
+- GTK 3 or 4 in a row's own layer off `rt-gtk`. The base's Breeze GTK theme draws it right, but
+  the layer stores GTK again. There is none when a runtime of the chain carries GTK, as
+  `rt-electron` does, and there is one line against the runtime when three or more of its rows do
+  it.
+- A row on `rt-gtk`, `rt-qt` or `rt-kde` whose packages pull none of their toolkits. GTK 2 is
+  named when it is what the row pulls.
+
+The exit status is 1 on any FAIL. It is 2 when an archive index answers with an error that does
+not mean an absent file, which stops the run before any row is reported: a suite read as empty
+would report its packages missing, or move their candidates back.
+
+These options change a run:
+
+- `--rows ID,…` checks those rows and their chains.
+- `--no-vendor` asks no vendor, and leaves a `repo` row's packages unresolved.
+- `-v` names each index and each vendor download as it is read.
+- `--offline` runs the structure checks alone.
+- `--self-test` runs every check but `vendor` against the fixture under
+  `testing/fixtures/catcheck`. The fixture is a catalogue and a small archive in which each
+  `app.<fault>` row plants the fault its name says. The self-test fails unless each fault is
+  reported in the words of its own branch and no clean row is reported.
+
+`testing/selftest.sh` runs `--self-test` and `--offline`. The networked check is in no `make`
+target and no part of `make check`.
+
+catcheck.py cannot see a desktop entry that is `NoDisplay`, what a vendor's `.deb` or a `bin`
+archive ships, or what a maintainer script does. The store lane is where those show.
 
 ### Undeclared link dependencies
 
@@ -2740,9 +2917,9 @@ rig run rather than a self-test block, because it needs a booted machine with re
 exhaust.
 
 **The pack lane on the shipped ISO.** The pack lane (the
-[import lane](../06-reference/glossary.md#lane), exercised by `packlane.sh` and `appsweep.sh`)
-cannot run against the shipped ISO alone, because the packaging step bakes no application packs
-into it. Nothing tests the lane until someone provides packs, and nothing tests a pack rollback on
+[import lane](../06-reference/glossary.md#lane), exercised by `packlane.sh` and `appsweep.sh`'s
+pack lane) cannot run against the shipped ISO alone, because the packaging step bakes no
+application packs into it. Nothing tests the lane until someone provides packs, and nothing tests a pack rollback on
 a booted machine; see [The other harnesses](#the-other-harnesses).
 
 **Parts of the login path.** The login screen, the lock screen, logout, suspend and VT switching

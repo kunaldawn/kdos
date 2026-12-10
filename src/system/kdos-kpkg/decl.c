@@ -17,15 +17,15 @@
  *
  * The BUILD is `build.sh` beside this file, and the hook is `postinstall.sh`.
  * Presence is the contract — there is no key naming them, so there is nothing
- * to keep in sync across 396 recipes.
+ * to keep in sync across every recipe in the tree.
  *
  * WHY THE SHELL LIVES IN ITS OWN FILE. It is a shell script, so it should be
  * one: `bash -n`, shellcheck, syntax highlighting and `git diff` all work on a
  * file and none of them work on a blob inside a config format. And no parser
  * ever has to understand it — the `rust` port's build.sh contains a heredoc
- * whose body has a line reading exactly `[build]`, and `podman`'s has
- * `[engine]`, `[network]`, `[storage]`. Any format that carried the shell
- * inline would have to tell those apart from its own syntax.
+ * whose body has a line reading exactly `[build]`, and `containers-common`'s
+ * has `[engine]`, `[network]` and `[storage]`. Any format that carried the
+ * shell inline would have to tell those apart from its own syntax.
  *
  * WHAT THIS BUYS, and it is the read path rather than the build path: kpkg
  * runs no bash to READ a recipe. Metadata is parsed here, statically; bash is

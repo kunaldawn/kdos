@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VirtualBox Shared Clipboard
+Comment=Shares the clipboard with the VirtualBox host
+Exec=/usr/libexec/vboxclient-session
+TryExec=/usr/libexec/vboxclient-session
+NoDisplay=true
+X-KDE-StartupNotify=false

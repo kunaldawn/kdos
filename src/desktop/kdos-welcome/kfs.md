@@ -18,16 +18,14 @@ The pages, in the order the tour shows them:
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
 | Desk | The three desks, with undo |
 | Your System | The system slots and the previous version, when there is one |
-| Software and Boxes | Discover, where every program comes from, and boxes |
-| Offline Library | Encyclopaedias, manuals and maps searched from one place, and the books |
 | Keys | The few chords that do most of the work, from the bindings in force |
 | Privacy and Network | What is fetched and when, the captive-portal check, the firewall, the wallet |
-| Help | The KDOS book on this machine, and KDOS from Scratch |
+| Help and Library | Searching the offline library, the KDOS book on this machine and KDOS from Scratch, the terminal's help, and the library applications installed |
 | Getting Started | A checklist for a new machine, which stays in the system tray until done |
-| Make It Yours | Installs groups of programs prebuilt |
+| Make It Yours | Installs groups of programs prebuilt; under them, Discover, its ports, packs and boxes, and what a box may touch |
 
-Plasma's own Enjoy It! page follows Make It Yours and ends the tour. Two more pages are not part
-of every tour:
+Plasma's own Enjoy It! page follows Make It Yours and ends the tour, so an installed machine's tour
+holds nine KDOS pages, ten in December. Two more pages are not part of every tour:
 
 - on the live medium, a page after Your System that keeps the session's changes on the stick;
 - What's New, opened after an update, or after going back by hand from a newer version this
@@ -162,15 +160,14 @@ is `95-`, the last KDOS page.
 `kdos-kfs` installs by name. It does not carry the Help Center or the library applications
 either, which are groups and ports in Discover.
 
-The Offline Library and Help pages therefore ask Welcome Center's `ApplicationInfo` whether a
-desktop entry exists:
+The Help and Library page therefore asks Welcome Center's `ApplicationInfo` whether a desktop
+entry exists:
 
-- The books paragraph and the Help page's KDOS from Scratch point read `kdos-library-kfs-book`.
-  Without it they name the install command as it is typed, `sudo kdos update install kdos-kfs`.
-  The command needs `sudo` since `kdos update install` writes the running root.
-- The Help page greys its Open button rather than send the browser to a missing file.
-- The Library's "On this machine" heading is shown only over at least one installed library
-  application.
+- Its KDOS from Scratch point reads `kdos-library-kfs-book`. Without it, the point names the
+  install command as it is typed, `sudo kdos update install kdos-kfs`. The command needs `sudo`
+  since `kdos update install` writes the running root.
+- It greys its Open button rather than send the browser to a missing file.
+- Its "On this machine" heading is shown only over at least one installed library application.
 
 **Spacing.** `kdos/Flick.qml` insets every page's body by a grid unit, the inset of Welcome
 Center's own page heading and description, so a KDOS page's content lines up with them. The Look
@@ -184,7 +181,7 @@ kglobalaccel returns an action's chords in no stable order. The chord column is 
 widest chord.
 
 The Accessibility page names the screen reader and zoom chords the same way, so zoom in reads
-`Meta+=` and not its second chord, `Meta++`. So does the Offline Library page for KRunner, whose
+`Meta+=` and not its second chord, `Meta++`. So does the Help and Library page for KRunner, whose
 launch action carries four chords: it names `Meta+Space`, the Keys page's, on every open.
 
 **Your System.** `kdos-bootctl status --json` is read three ways:

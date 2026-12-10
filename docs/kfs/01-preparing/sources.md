@@ -221,9 +221,11 @@ Which container that is depends on the SDK:
 
 - It is the [KDOS SDK](host-container.md#the-kdos-sdk) when its `io.kdos.toolchain.*` labels equal
   those versions.
-- Otherwise it is `kdos-fetch`, built on Debian from `ports/Containerfile.fetch` with those
-  versions.
-- `KDOS_FETCH_BUILDER=debian` asks for `kdos-fetch` whatever the labels say.
+- It is `kdos-fetch`, built on Debian from `ports/Containerfile.fetch` with those versions, in
+  three cases: when no SDK is pinned; when the labels differ under a pin that `ports/fetch` lists
+  as older than the tree that pins it (`sdk-v0.2`, which the `v0.3` tree pins); and whenever
+  `KDOS_FETCH_BUILDER=debian` asks for it.
+- Under any other pin, a label that differs stops the fetch, which names each difference.
 
 A clone whose archive is complete starts no container. See
 [Vendoring](../../kdos/05-developer/writing-ports.md#vendoring).

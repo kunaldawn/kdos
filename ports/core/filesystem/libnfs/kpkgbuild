@@ -16,4 +16,4 @@ sha256      = 7a8c39bed7678b84ac0ab4607b64b5ce44e14c1bbe463cc072314ff4e75754ae  
 description = Userspace NFS v3/v4 client library — Kodi's nfs:// sources, and the nfs-ls, nfs-cp and nfs-cat tools
 homepage    = https://github.com/sahlberg/libnfs
 license     = LGPL-2.1-or-later AND BSD-2-Clause AND GPL-3.0-or-later
-depends     = cmake ninja pkgconf gnutls
+depends     = cmake ninja pkgconf gnutls krb5

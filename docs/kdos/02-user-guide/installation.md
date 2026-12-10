@@ -884,7 +884,8 @@ on the firmware:
   searches the ESP it was given and every other ESP on a GPT disk for another system's loader
   (Windows Boot Manager, or a distribution's shim, GRUB, systemd-boot or rEFInd) and writes an
   entry that starts it. A system installed later, or one removed, gets or loses its entry when you
-  run `kdos-bootctl loaders` as root.
+  run `kdos-bootctl loaders` as root. A machine with two root slots also looks again at the first
+  confirmed boot after each update.
 - **On legacy BIOS**, where Limine takes the disk's boot code, the other system does not start
   from this disk; see [Known
   gaps](../06-reference/known-gaps.md#the-installer-cannot-install-beside-another-system).
@@ -1051,7 +1052,7 @@ that is a *meta port*, a port that only pulls in others: `kde-games` is one, who
 | `office` | LibreOffice, Calibre, TeXstudio |
 | `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
 | `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch's menu artwork and game database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
 | `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |

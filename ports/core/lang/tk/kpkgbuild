@@ -16,4 +16,4 @@ sha256      = 772ce7a97c07c2db4c957c93af7ab4dff4bd3037772836b6afbcd0974023b3d6  
 description = Tk, the GUI toolkit for Tcl — wish and libtcl9tk, drawn through X11 under Xwayland
 homepage    = https://www.tcl-lang.org/
 license     = TCL
-depends     = tcl libX11 libXft libXrender libXext libXScrnSaver fontconfig freetype2 cups zlib
+depends     = tcl libX11 libXft libXrender libXext libXScrnSaver fontconfig freetype2 cups zlib at-spi2-core harfbuzz

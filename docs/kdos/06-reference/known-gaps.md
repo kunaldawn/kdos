@@ -345,6 +345,16 @@ so its only remote-login test is `PAM_RHOST`, which `sudo` never sets.
 
 No reader has been used on this system.
 
+### A security key unlocks nothing until you add it to a PAM stack
+
+`pam_u2f` is a port, and no PAM stack names it: installing it changes no login, no `sudo` and no
+lock screen. A key reaches `sudo` once you add its line to `/etc/pam.d/sudo`, as
+[Administration](../02-user-guide/administration.md#a-security-key-for-sudo) shows, and a file the
+`sudo` package owns is the only place for it, so an update of `sudo` can take the line out again.
+The lock screen's own security-key authenticator is compiled out of `kscreenlocker`, so the lock
+screen asks for the password or a finger whatever stack has the module. No key has been used with
+this system.
+
 ### X11 programs other than GTK ones get no input method
 
 An input method is the program that turns key presses into text in scripts a keyboard cannot type
@@ -369,6 +379,16 @@ AbiWord's document view gives the input method no cursor position. fcitx5 theref
 candidate list at the top-left of AbiWord's window, over the menu bar, while the text being
 composed shows in the page. The text is typed correctly. Fixing it is AbiWord's; `GTK_IM_MODULE`
 stays unset host-wide (see [the session](../03-architecture/session.md#input-methods)).
+
+### Rime runs without its plug-ins, and Rime and Chewing have not been typed with
+
+`librime` is built without plug-ins: there is no `librime-lua`, `librime-octagram`,
+`librime-predict`, `librime-charcode` or `librime-proto`. A Rime configuration that calls a Lua
+filter or translator, as many popular community schema sets do, loads with that step missing,
+and Rime has no grammar model and no prediction. The preset schemas of `rime-data` (Luna Pinyin,
+Terra Pinyin, Bopomofo, Cangjie 5 and Stroke) need none of them. `fcitx5-rime` and
+`fcitx5-chewing` have not been typed with on a booted system. See
+[Input methods](../02-user-guide/administration.md#input-methods).
 
 ### A GTK program that builds its own file dialog keeps GTK's
 
@@ -673,8 +693,8 @@ built.
 The `meta` bytes of `app` and `data` rows come from `testing/catsizes.py`, which sums each
 package's `Installed-Size` at the catalogue's snapshot. That sum leaves out what maintainer scripts
 write when a box is built (byte-compiled Python, a JVM's class archive, caches the layer copies up
-whole). A built layer can therefore be up to twice the figure (Jmol: about 441 MB counted, about
-850 MB built). The store's room check adds 128 MiB per row to make up for it.
+whole). A built layer can therefore be up to twice the figure, a Java or Python application's most
+of all. The store's room check adds 128 MiB per row to make up for it.
 
 Two kinds of row have a figure that is off for a reason of their own:
 
@@ -787,21 +807,6 @@ each library's calls into the other, and the first such call can fail or crash.
 A PyQt5 program is affected only when it loads one of those seven modules and also imports `ssl`
 or `hashlib`, directly or through a library. `from PyQt5 import Qt`, which GNU Radio's gr-qtgui
 runs, loads all seven. A Python program that needs both uses PyQt6, whose Qt links OpenSSL 4.
-
-### AudioTube cannot solve YouTube's JavaScript challenges
-
-YouTube hides most stream addresses behind JavaScript challenges, which yt-dlp solves by running
-the scripts of `python3-yt-dlp-ejs` in a JavaScript engine. Which engine it finds depends on how
-it is started:
-
-- The `yt-dlp` command is told to use quickjs-ng's `qjs` by `/etc/yt-dlp/config`, so Haruna, mpv
-  and PlasmaTube play YouTube.
-- AudioTube imports yt-dlp as a Python module and builds its downloader with no options. That
-  route reads no configuration file, and yt-dlp's built-in default looks only for Deno, which is
-  not a port.
-
-A song whose stream needs a challenge solved therefore fails to play in AudioTube. Closing it
-takes a change to AudioTube that passes yt-dlp a JavaScript runtime.
 
 ### The only graphical Matrix client is a boxed one
 
@@ -1088,6 +1093,14 @@ KDE Connect's remote input, the phone as a touchpad and keyboard, asks the Remot
 for the input, which `xdg-desktop-portal-kde` serves on Plasma. No phone has been paired with an
 image. That path, and the plugins that do not use the portal (notifications, the clipboard, file
 transfer), are therefore built and unexercised.
+
+### OBS Studio's virtual camera has not been used
+
+The `v4l2loopback` module is built into the `linux` package, and OBS Studio offers its virtual
+camera once `modinfo v4l2loopback` finds the module. Starting the camera loads the module through
+`pkexec modprobe`, which asks for an administrator's password. Neither that step nor a program
+reading the virtual camera has been tried on an image, and the module has not been loaded on Linux
+7.3 here.
 
 ### The local model and translation programs ship without models or pages
 
@@ -1473,14 +1486,28 @@ Packet radio runs in userspace instead:
 A program that needs the kernel's AX.25 sockets has nothing to talk to. Examples are the
 `ax25-tools` and `ax25-apps` suites, a NET/ROM node or LinFBB.
 
-### Intel Quick Sync through oneVPL has no runtime
+### Intel Quick Sync reaches GStreamer alone
 
 Quick Sync is Intel's hardware video decoding and encoding, and oneVPL is one of the libraries
-that reach it. `libvpl` and `vpl-gpu-rt` are not ports, so ffmpeg's and GStreamer's `qsv` paths
-find nothing.
+that reach it. Two of its parts are ports:
 
-VA-API reaches the same decode and encode hardware through `intel-media-driver` and
-`libva-intel-driver`.
+- `vpl-gpu-rt`, Intel's oneVPL GPU runtime, which drives the hardware;
+- `libvpl`, the oneVPL dispatcher, which finds and loads the runtime.
+
+GStreamer's `qsv` elements load the runtime through the dispatcher that gst-plugins-bad compiles
+in. No other program uses it:
+
+- ffmpeg is built without `--enable-libvpl`;
+- OBS Studio is built with `ENABLE_QSV11=OFF`;
+- HandBrake is built with `--disable-qsv`;
+- VLC is built with `--disable-vpl`.
+
+ffmpeg, OBS Studio and VLC reach the same encoders and decoders through VA-API and
+`intel-media-driver`, and HandBrake encodes on the processor. Turning Quick Sync on in any of the
+four takes its flag, `libvpl` in its `depends`, and a rebuild of that port.
+
+Neither the runtime nor `intel-media-driver` is on the installation medium. The runtime has not
+been run on Intel graphics here, because the rig's virtual GPU has no media engine.
 
 ### Encrypted Blu-ray discs do not play
 
@@ -1599,23 +1626,23 @@ At 128 MB the desktop appears, at 2560x1600.
 
 See [Running KDOS on VirtualBox](../../kfs/16-wiki/virtual-machines.md#running-kdos-on-virtualbox).
 
-### A VirtualBox guest does not follow its window
+### A QXL guest does not follow its window
 
-KDOS ships no VirtualBox guest utilities (`VBoxClient`, `VBoxDRMClient`). The host is therefore
-told the guest cannot resize, and greys out *Auto-resize Guest Display*. As a result:
+The SPICE session agent, `spice-vdagent`, sets a new size through X11, which in a Plasma session
+reaches Xwayland and not KWin's outputs, so on QXL the guest's resolution stays where it is when the
+viewer's window changes size. Set it in System Settings → Display Configuration, or with
+`kscreen-doctor output.<name>.mode.1920x1080@60` (`kscreen-doctor -o` names the output). QEMU's
+virtio GPU follows the window.
 
-- the guest's resolution stays where it is when the window changes size;
-- there is no shared clipboard, no drag and drop and no shared-folder automount.
+### A VirtualBox guest has no drag and drop or seamless mode
 
-The `vboxguest` and `vboxsf` modules are built, but nothing uses them.
+`VBoxClient` is the session half of VirtualBox's Guest Additions. It serves drag and drop and
+seamless mode only to an X11 session, and a KDOS session is Wayland. So the guest starts the shared
+clipboard alone, and VirtualBox's *Drag and Drop* and *Seamless Mode* do nothing.
 
-Set the resolution in System Settings → Display Configuration, or with
-`kscreen-doctor output.<name>.mode.1920x1080@60`. That command sets the named output to 1920x1080
-at 60 Hz, and `kscreen-doctor -o` names the output.
-
-QXL keeps its size too. The SPICE session agent, `spice-vdagent`, sets a new size through X11,
-which in a Plasma session reaches Xwayland and not KWin's outputs. QEMU's virtio GPU follows the
-window.
+None of the guest tools has been run in a VirtualBox guest. `VBoxService`, `VBoxClient` and
+`VBoxDRMClient` are built to set the clock, mount the shared folders, share the clipboard and make
+the screen follow the window, and none of that has been measured on KDOS.
 
 ### What a machine under the memory minimum does has not been measured
 
@@ -1684,7 +1711,14 @@ or a shim, GRUB, systemd-boot or rEFInd in its vendor directory, on an
 - a loader under another name;
 - the firmware's fallback `EFI/BOOT` of another disk.
 
-The entries change only when the installer or `kdos-bootctl loaders` runs, never by themselves.
+The entries change only at these times:
+
+- when the installer runs;
+- when `kdos-bootctl loaders` runs;
+- once at the first confirmed boot of each root, which includes each slot an update writes (see
+  [Other systems' loaders](../03-architecture/boot-and-init.md#other-systems-loaders)).
+
+A system installed or removed between those times leaves the menu as it was.
 
 **On legacy BIOS.** Limine replaces the disk's boot code, and the other system does not start from
 that disk at all: no BIOS chainload entry is written.
@@ -2170,7 +2204,6 @@ See [Testing](../05-developer/testing.md).
 | `konsole` | The Kapsule container profiles | Kapsule | one feature |
 | `kosmindoormap` | Routing inside a building | recastnavigation | one feature |
 | `kpty` | A login record for each terminal | libutempter | one feature |
-| `kscreenlocker` | Unlocking with a security key | pam_u2f | one feature |
 | `ktexteditor` | `.editorconfig` files | EditorConfig | one feature |
 | `kup` | Versioned backups with `bup` | bup | one feature; restic keeps versions |
 | `ldns` | A default DNSSEC trust anchor: `drill -S` needs `-k` | `/etc/unbound/root.key` (unbound, dns-root-data) | one feature |
@@ -2192,7 +2225,7 @@ See [Testing](../05-developer/testing.md).
 | `lmms` | Carla and sndio | Carla, sndio | one feature each |
 | `lokalize` | Translating an ODF document | translate-toolkit | one feature |
 | `ltrace`, `lvm2`, `gettext`, `nbdkit` | SELinux and Smack labels | libselinux, Smack | rule |
-| `luanti` | The LevelDB and Redis map databases | LevelDB, Redis | one feature each; SQLite stores the worlds |
+| `luanti` | The Redis map database | Redis | one feature; SQLite stores the worlds |
 | `mbpoll` | GPIO RTS control | libpiduino | hardware |
 | `mpv` | Colour ASCII output, VapourSynth, JavaScript scripts, CUDA | libcaca, VapourSynth, mujs, CUDA | one feature each, large, vendor; Lua scripts run |
 | `mumble` | Remote control over Ice | ZeroC Ice | one feature |
@@ -2200,7 +2233,7 @@ See [Testing](../05-developer/testing.md).
 | `net-snmp` | The process-table regular-expression match | PCRE 1 | superseded |
 | `netgen` | Python type stubs | pybind11-stubgen | one feature |
 | `ntfs-3g` | Boot geometry from `libhd` | hwinfo | one feature |
-| `obs-studio` | The browser source and What's New panel, `obs-websocket`, WebRTC output, AJA, DeckLink, NVENC and Quick Sync, sndio | CEF, websocketpp, libdatachannel, the AJA, Blackmagic, NVIDIA and Intel SDKs, sndio | large, one feature each, vendor |
+| `obs-studio` | The browser source and What's New panel, `obs-websocket`, WebRTC output, AJA, DeckLink, NVENC, sndio | CEF, websocketpp, libdatachannel, the AJA, Blackmagic and NVIDIA SDKs, sndio | large, one feature each, vendor |
 | `opencascade` | Image export through FreeImage | FreeImage | one feature |
 | `openimageio` | Ptex, Ultra HDR, OpenJPH, RED R3D and Nuke | Ptex, libuhdr, OpenJPH, the R3D SDK, the Nuke SDK | one feature each, vendor |
 | `opensc` | The German eID's PACE channel and `npa-tool` | OpenPACE | one feature |
@@ -2234,8 +2267,9 @@ See [Testing](../05-developer/testing.md).
 | `texstudio` | The embedded terminal | QTermWidget | one feature |
 | `thunderbird` | The RLBox WebAssembly sandbox | wasi-sdk | large |
 | `timg` | OpenSlide images | OpenSlide | one feature |
+| `tor` | Encrypting a relay's offline master key with scrypt (`tor --keygen`), and opening one encrypted that way | libscrypt | one feature |
 | `viking` | Map rendering through Mapnik | Mapnik | large |
-| `vlc` | RTSP through live555, FireWire capture, SMB shares, Icecast output, teletext, ARIB subtitles, Kate and Tiger subtitles, the visualisations, UPnP and mDNS discovery, CDDB, AV1 encoding, the shine, DCA, Tremor, Daala, OpenAPV, BPG, x262, oneVPL and FluidLite codecs | live555, libdc1394, libraw1394, linsys, libdsm, libsmb2, libshout, zvbi, aribb24, aribb25, libkate, libtiger, goom, projectM, vsxu, libupnp, microdns, libcddb, aom, shine, libdca, tremor, daala, openapv, libbpg, x262, oneVPL, FluidLite | one feature each, hardware |
+| `vlc` | RTSP through live555, FireWire capture, SMB shares, Icecast output, teletext, ARIB subtitles, Kate and Tiger subtitles, the visualisations, UPnP and mDNS discovery, CDDB, AV1 encoding, the shine, DCA, Tremor, Daala, OpenAPV, BPG, x262 and FluidLite codecs | live555, libdc1394, libraw1394, linsys, libdsm, libsmb2, libshout, zvbi, aribb24, aribb25, libkate, libtiger, goom, projectM, vsxu, libupnp, microdns, libcddb, aom, shine, libdca, tremor, daala, openapv, libbpg, x262, FluidLite | one feature each, hardware |
 | `vorbis-tools` | Kate streams | libkate | one feature |
 | `w3m` | X-Face headers | compface | one feature |
 | `wcslib` | PGPLOT plotting | PGPLOT | one feature |
@@ -2435,14 +2469,65 @@ difference in `build/logs/pkgstore-check.log`.
 
 ### The kernel package differs between two builds of the same tree
 
-Every other package is byte-identical when rebuilt (see
+Every package but three is byte-identical when rebuilt (see
 [Reproducible packages](../03-architecture/packaging.md#reproducible-packages)). The kernel
-package, `linux`, is not.
+package, `linux`, is one of the three;
+[`python3`](#python3-differs-between-two-builds-of-the-same-tree) and
+[`libcamera`](#libcamera-differs-between-two-builds-of-the-same-tree) are the other two.
 
 `linux` pins its version string, its build user and host and its module-signing key. It signs each
 module with ECDSA, a signature scheme that draws a fresh random number for every signature. Every
 module's appended signature therefore differs between two builds, and `kpkg verify --repro linux`
 reports them. Whether anything else in the package differs has not been measured.
+
+### `python3` differs between two builds of the same tree
+
+`python3` is built with profile-guided optimisation (`--enable-optimizations`): an instrumented
+interpreter runs a training workload from CPython's own test suite, `-m test --pgo`, and the
+interpreter is compiled again from the execution counts that run leaves. GCC decides from those
+counts which code it optimises for speed and which for size, how it lays out branches and what it
+inlines, and the counts are not the same from one run to the next, so two builds of the same
+recipe in the same tree give a different `libpython3.14.so.1.0` and `libpython3.14.a` and
+different extension modules under `lib-dynload`. What moves the counts:
+
+- Python's string hash seed, drawn at random in every process;
+- address-space layout randomisation, which moves every object and with it the collisions in
+  every table keyed by an object's identity;
+- the counts the build's own programs add before the training run (`Programs/_freeze_module` and
+  `_bootstrap_python` freezing modules, the `sysconfig`, `platform` and build-details steps),
+  which `make` runs in parallel with each other and with the compiler;
+- the test cases that start a thread, spawn a subprocess, give a temporary file a random name, or
+  read the clock or the load average.
+
+The counters themselves do not race: configure compiles the instrumented build with
+`-fprofile-update=atomic`. `python.o` and the objects in `libpython3.14.a` differ for one more
+reason, GCC's random names for the `.gnu.lto_*` sections of a fat LTO object, since the recipe
+passes no `-frandom-seed`.
+
+Pinning these five (`PYTHONHASHSEED=0`, `setarch -R`, the counts deleted between the instrumented
+build and the training run, those test cases left out of the training run, `-frandom-seed`)
+narrowed the difference between two measured builds to `libpython3.14.so.1.0` and
+`libpython3.14.a`, whose counts in float formatting and parsing (`Python/dtoa.c`) and in
+dictionary and set lookups still moved; `python.o` and the extension modules came out the same.
+The recipe pins none of them.
+
+Two things follow. `kpkg verify --repro python3` fails, and a build with `KDOS_PKG_STORE=check`
+logs `python3` whenever it rebuilds it over a stored entry. And under `KDOS_PKG_STORE=1` a build
+that rebuilds `python3` misses the [package store](../03-architecture/packaging.md#the-package-store)
+for every port whose `depends` closure reaches it, because each of their keys names `python3`'s
+package hash; through `ninja`, `meson`, `cmake` and the `python3-*` ports, that is most of the
+tree. The other way to a reproducible package, not tried, is to build without
+`--enable-optimizations` and with `-frandom-seed`, for a slower interpreter.
+
+### `libcamera` differs between two builds of the same tree
+
+`libcamera` signs its IPA modules, the image-processing plugins its camera pipelines load, with an
+RSA key its build generates afresh (`utils/gen-ipa-priv-key.sh`, which runs `openssl genpkey`),
+and compiles the matching public key into `libcamera.so`. Two builds of the same tree therefore
+differ in the library and in every module's `.so.sign` file, and `kpkg verify --repro libcamera`
+reports them. The build has no option that takes a key from outside, as `linux` takes its
+module-signing key from `build/keys/`; without `openssl` it signs nothing, and libcamera then runs
+every IPA module isolated in a process of its own.
 
 ### Kernel headers are not a package of their own
 

@@ -37,3 +37,7 @@ atuin
 # zsh is here for Completion/ — embedded knowledge of a thousand commands'
 # arguments, worth more offline than on. bash remains the system shell.
 zsh
+
+# fish is offered beside zsh, never made the default: its login reads
+# /etc/profile through sh, so the same environment reaches it.
+fish

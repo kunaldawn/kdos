@@ -20,12 +20,18 @@ at run time.
 - `-D EXTDEPS_OVERRIDE_ALL=SYSTEM` — take from its KDOS port every library dependency the engine
   would otherwise fetch prebuilt or rebuild. These are expat, the Ogg, Vorbis, FLAC, Opus, LAME,
   mpg123, WavPack and libsndfile codecs, PortAudio, libpng, zlib, FreeType, HarfBuzz, pugixml,
-  wxWidgets' base library, the LV2 host stack ([lv2](#port-lv2), [lilv](#port-lilv),
+  wxWidgets' base library, [libid3tag](#port-libid3tag), [twolame](#port-twolame),
+  [soxr](#port-soxr), [sqlite](#port-sqlite), [soundtouch](#port-soundtouch),
+  [libsbsms](#port-libsbsms), the LV2 host stack ([lv2](#port-lv2), [lilv](#port-lilv),
   [suil](#port-suil) and [zix](#port-zix)) and [rapidjson](#port-rapidjson), each in `depends`.
   rapidjson is header-only, meaning it is header files alone with nothing to link. The engine has
   no system path for the remaining sources, so they are compiled into the program from the
-  tarball's copies: SQLite, soxr, SoundTouch, SBSMS, twolame, Nyquist, pffft, the
-  loop-tempo-estimator and tft libraries, and the header-only picojson.
+  tarball's copies: Nyquist, pffft, the loop-tempo-estimator and tft libraries, and the
+  header-only picojson.
+- `-D libid3tag_LIB_libid3tag=/usr/lib/libid3tag.so` — names the libid3tag library for the engine.
+  Its system lookup searches for a library called `libid3tag`, which CMake turns into
+  `liblibid3tag.so`, so on its own it finds nothing and stops the configure step. With the
+  variable set the engine takes the [libid3tag](#port-libid3tag) port's library as found.
 - `-D EXTDEPS_OVERRIDE_UTFCPP=REBUILD` — a per-dependency override, which wins over the `_ALL` one.
   utf8cpp is header-only and is rebuilt from the tarball's copy. Under `SYSTEM` the engine would
   swap it for the CMake package of the [utfcpp](#port-utfcpp) port.

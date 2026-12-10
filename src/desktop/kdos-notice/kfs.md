@@ -19,7 +19,7 @@ The session's autostart starts it at login (`/usr/share/kdos/xdg/autostart/kdos-
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
 | "This computer's hardware needs firmware-nvidia", with Install | `kdos firmware sync --dry-run --json` | yes |
 | "Software chosen during install is not installed yet", with Open Discover when a boxed selection waits | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, with `/ports/groups` for the groups' titles | yes |
-| "Put the holiday look away?", with Put Away (`kdos season off`), once a year from 7 January to the end of November while the look is on | `kdos season status --json`, and the local date | yes |
+| "Put the holiday look away?", with Put Away (`kdos season off`), once a year from 7 January to the end of November while the look is on; a click on its text runs nothing | `kdos season status --json`, and the local date | yes |
 
 The same binary has a second job. Run as `kdos-notice --bless`, from
 `/etc/xdg/autostart/kdos-session-good.desktop`, it is the second mark of a confirmed boot. After

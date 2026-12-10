@@ -23,7 +23,11 @@
 #
 # The harness travels in as a tar of testing/atspi on a data disk, and the
 # dumps come out as a tar written over a scratch disk this marks with
-# KDOS-RIG-SCRATCH, which is how the guest tells the two apart.
+# KDOS-RIG-SCRATCH, which is how the guest tells the two apart. A third disk,
+# a blank 40 GB qcow2, is the one the installer can offer: its Welcome page
+# stops while no disk can take the install, so installer-pages could not
+# click past it without one. No surface presses Install, and the disk is
+# deleted with nothing written to it.
 # ---------------------------------
 set -eu
 
@@ -57,14 +61,24 @@ printf KDOS-RIG-SCRATCH | dd of="$dir/out.img" conv=notrunc status=none
 
 ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
 kvm=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm)
+# The blank disk goes however this stops: an interrupt ends the script
+# through the EXIT trap, which sh runs only for a trapped signal.
+rm -f "$dir/target.qcow2"
+trap 'rm -f "$dir/target.qcow2"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$ENGINE" run --rm --pull=never -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
+	qemu-img create -q -f qcow2 "$dir/target.qcow2" 40G
 rc=0
 # shellcheck disable=SC2086
 "$ENGINE" run --rm --pull=never $kvm -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
 	python3 testing/vnc-shot.py --size 1920x1080 \
 	--data-disk "/kdos/$dir/in.tar" --scratch "/kdos/$dir/out.img" \
+	--disk "/kdos/$dir/target.qcow2" --allow-disk-growth \
 	--dismiss-picker \
 	--root-script "testing/atspi/guest.sh$guestargs $*" \
 	--shot /kdos/build/shots/atspi.ppm || rc=$?
+rm -f "$dir/target.qcow2"
 
 if ! tar xf "$dir/out.img" -C "$dir/dumps" 2>/dev/null; then
 	echo "golden: the guest wrote no dumps (vnc-shot exited $rc)" >&2

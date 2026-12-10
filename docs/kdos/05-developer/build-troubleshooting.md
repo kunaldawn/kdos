@@ -159,6 +159,7 @@ brackets such as `<file>` or `<port>` stand for the name your own message shows.
 | A port that fails, or builds without a feature, only under `--port-jobs` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
 | `<port> took paths from <port>; the serial order had <port> last` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
 | `its kpkg has no --build-only; building one port at a time` | [A port that needs `--port-jobs 1`](#a-port-that-needs---port-jobs-1) |
+| `internal error: invalid --jobserver-auth string` | [A make older than the jobserver](#a-make-older-than-the-jobserver) |
 | `10_bootstrap` installing its early builds over a later tree, or a later tree filed under that phase's snapshot | [Re-running an early phase on a later tree](#re-running-an-early-phase-on-a-later-tree) |
 | A `ports/` helper that fails to start after you ran it in a container | [Helpers compiled against the other C library](#helpers-compiled-against-the-other-c-library) |
 | `Dynamic loading not supported` from a Rust crate, or a static archive's undefined references at its link | [Rust with a binding generator](#rust-with-a-binding-generator) |
@@ -1125,6 +1126,15 @@ in which a port is first built and then installed in a separate step, as one res
 snapshot can be. The phase runs serially and is correct. `kpkg` is
 not a port, so no port rebuild brings the option. Compile it into the tree again with the plan in
 [A package manager older than its source](#a-package-manager-older-than-its-source).
+
+### A make older than the jobserver
+
+`internal error: invalid --jobserver-auth string` comes from a make older than GNU make 4.4 that
+reads the level's jobserver from `GNUMAKEFLAGS`: kBuild's `kmk`, which is GNU make 4.2.1, is one.
+`common.env` hands the jobserver over as a FIFO, `--jobserver-auth=fifo:…`, and such a make knows
+it only as a pair of file descriptors. Unset `GNUMAKEFLAGS` in `build.sh` before the first call, as
+the recipes of `kbuild` and `virtualbox-guest-additions` do; the make then runs the `-jN` of
+`MAKEFLAGS`, the port's share of the level.
 
 ---
 

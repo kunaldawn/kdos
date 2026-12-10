@@ -12,7 +12,7 @@ The choices cover:
 - how software is found, and the application catalogue;
 - the C library (the library through which programs ask the kernel for anything), the base
   userland (the everyday command-line tools) and PID 1 (the first program the kernel starts);
-- where upstream sources are kept;
+- where upstream sources are kept, and what the build runs in;
 - how the ports tree, KDOS's own code and the build phases are laid out;
 - how CPU optimisation is chosen;
 - how the system updates and installs;
@@ -46,6 +46,7 @@ Each row links to its entry and gives the conclusion in one line.
 | [The base userland](#gnu-at-every-name-no-multi-call-userland) | GNU coreutils in full, grep, sed, gawk, findutils, diffutils, patch and tar; no toybox, BusyBox or uutils |
 | [PID 1](#sysvinit-as-pid-1) | sysvinit 3.18 with runlevels; util-linux `agetty` and `sulogin`; elogind for logins and turnstile for a user's services |
 | [Where upstream sources live](#upstream-archives-are-hash-checked-release-assets) | Numbered volumes of shelves, each file under `<shelf>--<file>` and checked by its sha256, fetched by `make fetch` |
+| [The builder](#one-sdk-image-as-the-builder) | The previous release's own build tools as one image, pinned by SHA-256; Alpine only with no pin and as a cross-check |
 | [CPU optimisation](#-march-measured-per-machine-not-chosen-for-a-population) | Measured per machine by `kdos march`, never a shipped feature level |
 | [Compiler flags](#one-release-flag-set-raised-per-port) | `-O2` with hardening for every port; `-O3` per port on precedent; LTO only for a listed set of hot libraries |
 | [The vulnerability database](#alpines-security-database-not-nvd-or-osv) | A vendored, pruned copy of Alpine's secdb, answered offline |
@@ -473,7 +474,7 @@ to one. Each application is its own artefact:
 Installing an application disturbs nothing else. In the store, a shared runtime's image is stored
 once however many applications sit on it.
 
-The question was how the catalogue's 97 applications (the `app` rows in
+The question was how the catalogue's 98 applications (the `app` rows in
 `src/system/kdos-appbox/catalogue`) reach a machine: as one container image, or as separate
 artefacts.
 
@@ -810,6 +811,58 @@ whole input to a build. It is not used because the sources do not fit in it.
 Release assets carry no total-size or bandwidth limit and allow 2 GiB per asset, and the files near
 or over that are stored in parts. Plain git objects are not possible at all, since sixty-four of the
 files exceed the push limit.
+
+## One SDK image as the builder
+
+Every phase of a build runs in one container image, the builder, and by default that image is the
+KDOS SDK: `localhost/kdos-sdk:<tag>`, the build tools of a released KDOS build tree, written by
+`70_image`'s `115_sdk.sh` and published beside that release's ISO as `kdos-sdk-<tag>.tar.xz`. It
+holds GCC, binutils and musl, the GNU userland and the tools the configure scripts call, Python,
+git, curl, `kpkg`, and the toolchains vendor bundles are generated with (Rust, Go, Node.js, GHC
+and cabal). The same image runs `make build`, `make fetch` when its toolchain labels match the
+tree's recipes, and the development image `testing/devdeps-image.sh` builds. The
+first compilers of a build are then KDOS's own, from the release before, and not another
+distribution's.
+
+The question was what the starting compilers of a build should be, given that the result must not
+depend on them. A build already cannot reach its builder's files: `00_cross` builds a cross
+toolchain with them, and from `20_selfhost` on everything is compiled inside the new tree by a
+compiler KDOS built. What the builder still decides is whether a clone can be built without
+trusting another distribution's binaries, and whether the tools in it are the ones the tree
+expects. An Alpine image answers neither: Alpine's GCC, Python and Rust are whatever its branch
+carries that week, and a package manager newer than the compiler a port is built with can write a
+lock file that compiler refuses. A separate image per task (one to build, a Debian one to fetch, an
+Alpine one for the development image) is three sets of versions to keep in step. The SDK is one
+set, the one the previous release was built with, and its labels say which.
+
+**The tree pins its SDK by hash.** `ports/sdk.idx` names it in one line, `<sha256> <size>
+<release> <asset> <ref>`; `make sdk-pull` downloads the asset, deletes it unless its size and
+SHA-256 are the pin's, and loads it as `<ref>`. The release signing key is not in git, so that line
+is the whole of a clone's trust in the download, and the pre-push hook refuses a pin whose asset its
+release does not hold. An image cannot carry the hash of the commit that pins it, so a tree pins
+the SDK of the release before it, and the pin for a release is committed after that release is
+published: the `v0.3` tree pins `kdos-sdk-v0.2`, and the next tree pins `kdos-sdk-v0.3`. A pinned
+SDK whose toolchains are older than the tree's recipes leaves `make fetch` to the Debian
+`kdos-fetch` image while the pin is one `ports/fetch` lists for it.
+
+**Alpine stays as the bootstrap and the cross-check.** `KDOS_BUILDER=alpine`, or a tree whose
+`ports/sdk.idx` pins nothing, builds in `os-dev`, made from the repository's `Dockerfile` on Alpine
+3.23. It trusts no KDOS binary, so it is how the chain of SDKs starts and how it is rebuilt if an
+SDK is ever lost: the first SDK was cut from a tree built in it. It is also the second builder of a
+reproducibility check: the same tree built in both gives the same packages, but for the few that
+differ between any two builds, which the package store's check mode compares byte for byte (see
+[Reproducible packages](../03-architecture/packaging.md#reproducible-packages)).
+
+The cost is a download and a binary seed. The first `make build` of a clone downloads the SDK, about
+620 MiB compressed and 3.5 GB loaded, before it compiles anything, and a release grows by that
+asset. The seed is a binary KDOS made, not a smaller one: trusting a build means trusting the
+previous release's compilers, and through the chain of SDKs the Alpine compilers that built the
+first. That is the trusting-trust question every distribution that builds itself has, answered here
+by the Alpine cross-check rather than by a reduced seed. A tree also builds with the previous
+release's GCC as its first compiler for a whole cycle; the build configuration, which fixes the
+compiler of every package, is the tree's own and not the SDK's. See
+[Container engines and the builder image](../05-developer/developing.md#container-engines-and-the-builder-image)
+and [How KDOS is built](../05-developer/how-kdos-is-built.md).
 
 ## `-march` measured per machine, not chosen for a population
 

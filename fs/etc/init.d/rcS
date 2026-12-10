@@ -237,9 +237,9 @@ unset _script
 # every service that was going to fail. It confirms nothing on its own.
 # kdos-sysupdated runs `kdos-bootctl mark-good` only once the graphical marker
 # beside it exists too, which it writes when a desktop session has answered
-# for a minute — or the greeter has, on a machine nobody logs in to — so a
-# slot whose services start and whose desktop does not still spends its
-# attempt and is rolled back once its attempts are spent.
+# for a minute — or the greeter has, before any session, where SDDM logs
+# nobody in automatically — so a slot whose services start and whose desktop
+# does not still spends its attempt and is rolled back once they are spent.
 # Both markers are root's, under /run/kdos/bless, and /run is a tmpfs, so a
 # boot starts with neither.
 #

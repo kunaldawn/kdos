@@ -19,4 +19,4 @@ sha256      = 33a3bb43b08497a0bdb2f49f140a2829e582d5c16c0ad52be1595c803f706912  
 description = Voxel game engine, with Minetest Game for offline play
 homepage    = https://www.luanti.org/
 license     = LGPL-2.1-or-later AND Zlib AND MIT AND Apache-2.0 AND CC-BY-SA-3.0 AND CC-BY-SA-4.0 AND CC-BY-4.0
-depends     = cmake ninja pkgconf sdl3 mesa libglvnd freetype2 libjpeg-turbo libpng zlib zstd sqlite luajit gmp jsoncpp openal-soft libogg libvorbis openssl
+depends     = cmake ninja pkgconf sdl3 mesa libglvnd freetype2 libjpeg-turbo libpng zlib zstd sqlite luajit gmp jsoncpp openal-soft libogg libvorbis openssl libzip

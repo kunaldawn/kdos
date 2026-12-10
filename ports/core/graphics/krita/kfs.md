@@ -78,11 +78,6 @@ without that format, filter or engine, and only the configure summary says so. O
 required, a missing port stops configure instead (see
 [A graphical application](../../../../docs/kdos/05-developer/writing-ports.md#a-graphical-application)).
 
-## Patches
-
-- `uic-assistants-class-name.patch` — Removes the leading space from the class name `" QWidget"` of `showDockerOptionsPanel` in `plugins/assistants/Assistants/AssistantsToolOptions.ui`. The tree's `uic`, the Qt tool that turns a `.ui` form file into C++ code, checks every widget class name and stops with `Invalid class name` on one that does not open with a letter or an underscore. To offer upstream: graphics/krita.
-- `sip-abi.patch` — Makes `cmake/modules/SIPMacros.cmake` give the Qt 6 Python bindings the sip ABI version `13` in place of `13.0`, so sip uses the newest minor version of ABI 13, as PyQt6 itself does. PyQt6 declares a minimum ABI above 13.0, and sip refuses to generate the `krita` module against a pinned 13.0. To offer upstream: graphics/krita.
-
 ## Notes
 
 WebP and libjpeg-turbo cannot be required the same way. Each of Krita's find modules, the CMake
@@ -122,3 +117,15 @@ unset, File > Export opens the KDE file dialog on "All supported formats" with K
 as the extension to add, and a name typed as `picture.png` is written as `picture.png.kra`. With
 PNG preselected, the name keeps its extension and the PNG options follow. A user who picks another
 default in Settings overrides it in their own file.
+
+Krita publishes a release's source tarball in a directory named by its first three version
+components: `krita-6.0.5.1.tar.xz` is in `stable/krita/6.0.5/`, and a four-part directory such as
+`stable/krita/5.3.4.1/` holds binary builds only. The recipe's `_dir` helper takes those three
+components from `$version` with pattern operators, so the `source` line serves a three-part
+release and a four-part one alike, and the version checker reads the sibling directories from it.
+A two-part version would repeat its last component in `_dir`; Krita publishes none.
+
+`cmake/modules/SIPMacros.cmake` gives the Qt 6 Python bindings the sip ABI version `13.8` against
+Qt 6.10 or later. That is the `%MinimumABIVersion` [python3-pyqt6](#port-python3-pyqt6) declares;
+a PyQt6 that raises its minimum past 13.8 makes sip refuse to generate the `krita` module until
+Krita's own selection follows it.

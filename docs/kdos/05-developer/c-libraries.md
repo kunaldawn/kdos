@@ -303,8 +303,6 @@ The library also holds these small functions. Each entry says what the function 
   `/usr/local/bin/xdg-terminal-exec` gives GLib's launcher the same answer, and the two must agree.
 - `kb_desktop_prefix()` gives the lowercased first name in `$XDG_CURRENT_DESKTOP`, which is how
   `kde-mimeapps.list` is found.
-- `kb_in_vm()` reads the DMI vendor string, for the programs whose defaults differ in a virtual
-  machine.
 - `kb_name_ok()` is the one name rule: 1 to 63 characters of `[A-Za-z0-9._-]`, the first a letter
   or a digit (`KB_NAME_MAX` is 63). Four programs check a name with it: `kdos-appbox` checks a box
   name, `kdos-packd` a pack id, `kdos-boxsock` the box it serves and `ksvc` a service name. Each of

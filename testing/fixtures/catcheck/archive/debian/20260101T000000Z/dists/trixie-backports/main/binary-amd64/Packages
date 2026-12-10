@@ -1,0 +1,10 @@
+Package: mesa
+Version: 2.0-1~bpo13+1
+Architecture: amd64
+Multi-Arch: same
+
+Package: gameapp
+Version: 1.0-1~bpo13+1
+Architecture: amd64
+Depends: mesa (>= 2.0)
+

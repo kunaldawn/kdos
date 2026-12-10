@@ -196,7 +196,7 @@ installer offers the same ones (see [Installation](installation.md#8-application
 | `office` | LibreOffice, Calibre, TeXstudio |
 | `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
 | `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Dungeon Crawl Stone Soup, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch with its menu artwork and game database |
 | `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
 | `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |
@@ -407,10 +407,10 @@ A group holds no GTK 4 application either, because GTK 4 exits at start on a sof
 |---|---|---|---|
 | `everyday` | Everyday apps: the LibreOffice suite and Thunderbird mail | LibreOffice, Thunderbird | — |
 | `office` | Office and documents | LibreOffice, Calibre, TeXstudio | Xournal++, PDF Arranger |
-| `graphics` | Graphics, photos and 3D | GIMP, the GIMP manual, Krita, Inkscape, darktable, Blender | Scribus, Hugin, G'MIC, MeshLab, F3D, COLMAP |
-| `multimedia` | Audio and video: players, recording and editing | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects | Aegisub, the audio plug-ins (LSP, x42, Calf, ZynAddSubFX, DrumGizmo), Sonic Pi, qpwgraph |
+| `graphics` | Graphics, photos and 3D | GIMP, the GIMP manual, Krita, Inkscape, darktable, Blender | Scribus, Hugin, Luminance HDR, G'MIC, MeshLab, F3D, COLMAP |
+| `multimedia` | Audio and video: players, recording and editing | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph | Aegisub, the audio plug-ins (LSP, x42, Calf, ZynAddSubFX, DrumGizmo), Sonic Pi |
 | `development` | Programming, debugging and electronics | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose | VSCodium, Meld, Okteta, Heaptrack, Arduino IDE, PulseView, NanoVNASaver |
-| `science` | Science, maps and engineering | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD | wxMaxima, Scilab, PSPP, Jupyter Notebook, ParaView, Siril, Jmol |
+| `science` | Science, maps and engineering | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD | wxMaxima, Scilab, PSPP, Jupyter Notebook, ParaView, Siril, Jmol, PyMOL |
 | `internet` | Mail, more browsers and Nextcloud sync | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client | — |
 | `games` | Games | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch's artwork and database | — |
 | `windows` | Windows programs | Wine | — |
@@ -646,6 +646,7 @@ ImageMagick, `vips` and `exiftool` work from a prompt.
 | MusicBrainz Picard | Tag and rename music files from the MusicBrainz database |
 | Kid3 | Edit the tags of many files at once, names from tags and tags from names, with `kid3-cli` for scripts |
 | Easy Effects | Effects on PipeWire's audio: an equaliser, compressor, limiter and noise reduction on every application's sound or on the microphone, with the LSP plug-ins |
+| qpwgraph | PipeWire's graph as boxes and wires: connect any program's audio, video or MIDI to any device or program, and save the wiring as a patchbay to restore it |
 | Schism Tracker, MilkyTracker, Furnace, ft2-clone, pt2-clone | Trackers, from Impulse Tracker and Fasttracker II to chiptune |
 
 In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` converts and edits.
@@ -661,7 +662,7 @@ In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` conver
 | PlasmaTube | YouTube through Invidious or Piped, and PeerTube |
 | Kodi | A full-screen media centre for local and network media |
 | Kdenlive, Shotcut | Multitrack video editing; Kdenlive is on the installation medium. MLT, the engine under both, is built without OpenCV, so neither has motion tracking |
-| OBS Studio | Screen recording and live streaming |
+| OBS Studio | Screen recording and live streaming, and a virtual camera other programs read as a webcam (see [Media, colour and time](administration.md#media-colour-and-time)) |
 | HandBrake | Video transcoding, with `HandBrakeCLI` |
 | Avidemux | Simple cuts, filters and re-encodes |
 | MKVToolNix | Create, split and edit Matroska files |
@@ -1130,7 +1131,7 @@ shipped file:
 
 | Row kind | Count |
 |---|---|
-| Applications (`app`) | 97 |
+| Applications (`app`) | 98 |
 | Shared runtimes (`runtime`) | 8 |
 | Bases (`base`) | 2 |
 | Data sets (`data`) | 2 |

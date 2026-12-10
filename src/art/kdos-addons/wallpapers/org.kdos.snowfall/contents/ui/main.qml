@@ -48,9 +48,15 @@ import org.kde.taskmanager as TaskManager
 WallpaperItem {
     id: root
 
+    // The settings, held as var: libplasma's type information describes the
+    // wallpaper's configuration as an opaque KConfigPropertyMap with no
+    // members, so a setting read through that type is a member qmllint
+    // cannot find. As var it is the same QQmlPropertyMap, whose properties
+    // are the settings.
+    readonly property var settings: root.configuration
     readonly property string pack: {
-        const chosen = String(root.configuration.Image || "");
-        return (chosen.length > 0 ? chosen : String(root.configuration.Default)).replace(/^file:\/\//, "").replace(/\/+$/, "");
+        const chosen = String(root.settings.Image || "");
+        return (chosen.length > 0 ? chosen : String(root.settings.Default)).replace(/^file:\/\//, "").replace(/\/+$/, "");
     }
     readonly property bool darkGround: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property bool moving: Kirigami.Units.longDuration > 0
@@ -117,8 +123,8 @@ WallpaperItem {
         y: -Kirigami.Units.gridUnit
         width: root.width * 1.1
         height: 1
-        readonly property real speed: Math.max(10, root.configuration.Speed)
-        emitRate: Math.max(1, root.configuration.Density) * root.width / 1000
+        readonly property real speed: Math.max(10, root.settings.Speed)
+        emitRate: Math.max(1, root.settings.Density) * root.width / 1000
         lifeSpan: (root.height + 2 * Kirigami.Units.gridUnit) / speed * 1000
         // Born a whole fall in the past, so the screen is full of snow from
         // the first frame rather than filling from the top.

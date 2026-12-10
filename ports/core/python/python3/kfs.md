@@ -45,7 +45,8 @@ pip wheel where `python3 -m venv` looks for it.
 
 - `--enable-optimizations` — turns on profile-guided optimisation. The interpreter is built once
   with profiling instrumentation and runs a training workload from its own test suite
-  (`-m test --pgo`). It is then rebuilt using the profile.
+  (`-m test --pgo`). It is then rebuilt using the profile. The profile differs from one build to
+  the next, and so does the package; see the Notes.
 - `--with-lto` — turns on link-time optimisation of the interpreter and the built-in modules, which
   lets the compiler optimise across source files when it links. configure adds
   `-flto -fuse-linker-plugin -ffat-lto-objects` to the flags it keeps for the build alone, not to
@@ -131,6 +132,23 @@ After the install, `build.sh` does three things:
   and the `idle3` commands. These need Tk, and [python3-tkinter](#port-python3-tkinter) ships them.
 - It links `python` to `python3`, and its manual page, so that both names work.
 - It writes the `EXTERNALLY-MANAGED` file.
+
+The package is not reproducible. The optimised build compiles from the execution counts of the
+training run, and those move from run to run with the string hash seed, the address-space layout,
+the build's own parallel freezing and `sysconfig` steps, and the test cases that start threads or
+subprocesses or read the clock; GCC's random names for the LTO sections in `libpython3.14.a` and
+`python.o` add to it. Two builds of the recipe in the same tree differ in `libpython3.14.so.1.0`,
+`libpython3.14.a`, `python.o` and extension modules under `lib-dynload`, and every port whose
+`depends` closure reaches python3 gets a new
+[package store](../../../../docs/kdos/03-architecture/packaging.md#the-package-store)
+key whenever python3 is rebuilt. What pinning those inputs achieves, and what it leaves, is in
+[python3 differs between two builds of the same tree](../../../../docs/kdos/06-reference/known-gaps.md#python3-differs-between-two-builds-of-the-same-tree).
+
+The installed `config-3.14-*/Makefile` also depends on what the tree holds when python3 builds.
+configure records as `PYTHON_FOR_REGEN` the first of `python3.14`, `python3.15`, `python3.13` and
+so on down to `python3` and `python` that it finds on `PATH`, and `python3` when it finds none: so
+`python3` in a build from empty, where `30_foundation` has no Python yet, and `python3.14` when
+python3 is rebuilt over itself.
 
 `series = 3.14`, on both recipes of the group, keeps the tree on Python 3.14. Python 3.15 removes
 `PyWeakref_GetObject()`, `PyWeakref_GET_OBJECT()` and the `Py_GetPath()` family from its C API.

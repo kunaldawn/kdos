@@ -187,7 +187,9 @@ Two settings change where the SDK comes from:
 - It is the builder of a tree whose `ports/sdk.idx` pins no SDK.
 - It is the other half of a reproducibility check. The same tree built in both builders gives the
   same packages, which the package store's check mode (`KDOS_PKG_STORE=check`) compares byte for
-  byte.
+  byte. `linux`, `python3` and `libcamera` are the exceptions: they differ between any two builds
+  in either builder (see
+  [Reproducible packages](../../kdos/03-architecture/packaging.md#reproducible-packages)).
 
 The base image:
 

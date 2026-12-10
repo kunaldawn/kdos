@@ -198,6 +198,7 @@ read. It lives in `/run`, a tmpfs (a filesystem held in memory), and is gone aft
 | `56_nut` *(nut)* | The UPS tools: the drivers, `upsd` and `upsmon`, or `upsmon` alone as a network client. Skipped unless `MODE` in `/etc/nut/nut.conf` is `standalone`, `netserver` or `netclient`. Open the `nut` firewall name to serve UPS status to other machines |
 | `57_oomd` | Memory-pressure protection: ends the heaviest application before the machine stalls, sparing the desktop itself |
 | `58_spice-vdagentd` | The SPICE guest agent in a QEMU guest with a SPICE display: the clipboard shared with the viewer, through the session agent `spice-vdagent` each login starts |
+| `58_vboxservice` | The VirtualBox Guest Additions in a VirtualBox guest: `VBoxService` keeps the clock, gives the host the guest's details and mounts the shared folders marked *Auto-mount* at `/media/sf_<name>`; `VBoxDRMClient`, on the VMSVGA adapter, makes the screen follow the window. The shared clipboard is the session agent `VBoxClient`, which each login starts |
 | `58_vmtoolsd` | open-vm-tools in a VMware guest: the clock, the guest's details for the host, the host's power buttons and the screen following the window |
 | `59_packd` | `kdos-packd`, which mounts application *packs*: signed EROFS images holding an application, runtime, base or dataset, which boxes are built over. See [Packs and boxes](../03-architecture/packs-and-boxes.md) |
 | `60_bluetooth` | Bluetooth |
@@ -211,6 +212,7 @@ read. It lives in `/run`, a tmpfs (a filesystem held in memory), and is gone aft
 | `64_lircd` *(lirc)* | The infrared remote daemon, skipped until a receiver is present (a `/dev/lirc*` node or an rc-core device). Its socket `/run/lirc/lircd` is what Kodi, VLC and other LIRC clients read |
 | `65_turnstiled` | turnstile: each user's runtime directory, `/run/user/<uid>`, and their own services, from their first login to their last. The login screen cannot start without it |
 | `65_brltty` *(brltty)* | The console screen reader, skipped until `/etc/brltty.conf` exists. Its speech goes straight to the sound card, so it cannot speak while a desktop session's PipeWire holds the card. See [Accessibility](accessibility.md) |
+| `69_tor` *(tor)* | The Tor client, a SOCKS proxy on `127.0.0.1:9050`, as the `tor` account. Skipped until `/etc/tor/torrc` exists: `sudo cp /etc/tor/torrc.sample /etc/tor/torrc` turns it on with the defaults, and nothing is sent through Tor unless a program is pointed at that port. Its data is in `/var/lib/tor`. No firewall name opens a relay's `ORPort` |
 | `70_sshd` | The SSH server, disabled until you enable it (the image ships `/etc/service.disabled/sshd`). Opening `ssh` in the firewall enables and starts it, and closing `ssh` disables and stops it. Before the first start it generates every missing host key type with `ssh-keygen -A` |
 | `71_snmpd` *(net-snmp)* | The SNMP agent, as root, skipped until a non-empty `/etc/snmp/snmpd.conf` exists; it logs to syslog. Open the `snmp` firewall name for other machines |
 | `72_nfsd` *(nfs-utils)* | The NFSv4 server, skipped until `/etc/exports` names a share. It loads `nfsd`, supervises `nfsdcld` (the client records a restarted server needs) and `nfsv4.exportd`, runs `exportfs -r`, then starts the kernel threads with `rpc.nfsd -N 3 -V 4`. NFSv3 is off, so no portmapper, `rpc.mountd` or lock daemon runs. After editing `/etc/exports`, run `sudo exportfs -r`. Open the `nfs` firewall name for other machines |
@@ -266,6 +268,7 @@ skip because of the machine:
 | `56_energyd` | No readable CPU energy counter (`/sys/class/powercap/*/energy_uj`) |
 | `57_oomd` | `/proc/pressure/memory` is not writable (pressure stall information is off) |
 | `58_spice-vdagentd` | `kdos in-vm --name` is not `qemu`, or the guest has no SPICE agent channel (`/dev/virtio-ports/com.redhat.spice.0`) |
+| `58_vboxservice` | `kdos in-vm --name` is not `virtualbox`, or the kernel's `vboxguest` driver is not bound (no `/dev/vboxguest`); `VBoxDRMClient` alone is skipped when the graphics controller is not VMSVGA |
 | `58_vmtoolsd` | `kdos in-vm --name` is not `vmware` |
 | `59_packd` | The kernel cannot mount EROFS, the pack filesystem |
 | `64_lircd` | No infrared receiver: no `/dev/lirc*` node and no rc-core device under `/sys/class/rc` |
@@ -603,6 +606,53 @@ Each step has a reason:
 
 If `/etc/sddm.conf.d/kde_settings.conf` logs the account in automatically, change that first, on
 the Login Screen page. Otherwise the machine boots to a login nobody can complete.
+
+### Another login shell
+
+bash is every account's shell and the only one on the image. zsh and fish are ports, and
+`/etc/shells` lists both already, so `chsh` accepts either once it is installed:
+
+```sh
+sudo kdos update install fish
+chsh -s /usr/bin/fish
+```
+
+The change takes effect at the next login. The graphical session reads `/etc/profile` and your
+`~/.profile` for a shell other than bash or zsh, so the desktop's environment is the same whichever
+you choose, and a console or SSH login into fish reads `/etc/profile` through
+`/etc/fish/conf.d/kdos-profile.fish`. In fish, `Ctrl+R` is atuin's history search, as in bash and
+zsh, once atuin is installed. `chsh -s /bin/bash` goes back.
+
+### A security key for sudo
+
+A FIDO2 or U2F security key can answer `sudo` with a touch, through `pam_u2f`. It is a port, not on
+the image, and installing it changes no login: no PAM stack names it until you add the line. First
+install it and register the key for your account, touching the key when it blinks:
+
+```sh
+sudo kdos update install pam_u2f
+mkdir -p ~/.config/Yubico
+pamu2fcfg > ~/.config/Yubico/u2f_keys
+```
+
+Then open a root shell with `sudo -i` in a second terminal and keep it open until the end: a
+mistake in a PAM stack can leave `sudo` refusing everyone, and that shell is then the way back. In
+the first terminal, run `sudoedit /etc/pam.d/sudo` and add one line above
+`auth include system-auth`:
+
+```
+auth      sufficient  pam_u2f.so cue
+```
+
+`sufficient` makes a touch enough, and with no key plugged in `sudo` asks for the password as
+before. For the key as a second factor instead, put `auth required pam_u2f.so cue` below the
+`system-auth` line, so `sudo` wants the password and the touch. `cue` prints the prompt to touch
+the key. Test with `sudo -k; sudo true` before closing the root shell. The lock screen's own
+security-key unlock is not built (see
+[Known gaps](../06-reference/known-gaps.md#a-security-key-unlocks-nothing-until-you-add-it-to-a-pam-stack)).
+`/etc/pam.d/sudo` belongs to the `sudo` package, so check that the line is still there after `sudo`
+is updated. `man pam_u2f` lists the module's options, among them `pinverification=1`, which asks
+for the key's PIN as well.
 
 ## Storage
 
@@ -1495,6 +1545,28 @@ VA-API, the Linux interface for that, and the driver depends on the GPU:
 libva tries `iHD` first and falls back to `i965`, so each machine loads the one that serves it.
 With no driver, ffmpeg and mpv silently fall back to software decoding. `vainfo`, from
 `libva-utils`, lists the profiles the loaded driver offers on this machine.
+
+**Intel Quick Sync** is a second route to the same Intel hardware, from Tiger Lake on. It goes
+through oneVPL, Intel's video library: `sudo kdos update install vpl-gpu-rt intel-media-driver`
+adds the runtime and the driver it runs on. GStreamer's `qsv` elements (`qsvh264enc`,
+`qsvh265enc`, `qsvav1enc`, `qsvh264dec` and the rest) use it, and `gst-inspect-1.0 qsv` lists the
+ones this machine's GPU answers. ffmpeg, OBS Studio, HandBrake and VLC are built without it (see
+[Known gaps](../06-reference/known-gaps.md#intel-quick-sync-reaches-gstreamer-alone)).
+
+**A virtual camera.** The kernel package carries the `v4l2loopback` module. It makes a video
+device that one program writes into and every other program opens as a webcam.
+
+- **From OBS Studio.** **Start Virtual Camera** loads the module, asking for an administrator's
+  password. A program that reads a camera then lists *OBS Virtual Camera* among its devices.
+- **By hand.** `sudo modprobe v4l2loopback exclusive_caps=1 card_label="Virtual Camera"` makes
+  one device. `v4l2loopback-ctl`, from `sudo kdos update install v4l2loopback-utils`, adds more
+  with `v4l2loopback-ctl add -n "<name>" -x 1`, lists them with `list` and removes one with
+  `delete`. A member of the `video` group needs no root for it.
+- **`exclusive_caps=1`** (`-x 1`) shows the device as a camera only while something is writing
+  into it, which is what browsers need to list it.
+
+Nothing loads the module at boot. A file in `/etc/modules-load.d` naming it does, with its options
+in a file in `/etc/modprobe.d` (see [Modules and sysctl](../../kfs/16-wiki/modules-and-sysctl.md)).
 
 **mpv** is the native player:
 
@@ -2520,7 +2592,12 @@ own. Read this section when you want to type such a language.
 layout. An engine is a plug-in that gives the framework its input methods. The base carries the
 framework, its settings page and the m17n engine. The m17n methods type Hindi (Inscript and the
 phonetic `itrans`), Tamil 99, Bengali, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia,
-Sinhala, Thai and many more. A new account's profile names Hindi Inscript and Tamil 99.
+Sinhala, Thai and many more.
+
+On a machine set up for India, whose keyboard layouts include `in` or whose time zone is
+`Asia/Kolkata`, a new account's profile names Hindi Inscript and Tamil 99. With no Chinese,
+Japanese or Korean group installed, the first `Ctrl+Space` there turns on Hindi Inscript. On any
+other machine, add an m17n method on System Settings → Input Method first, as below.
 
 Each other language's engine, and the CJK fonts (CJK stands for Chinese, Japanese and Korean), are
 a group. The comment after each command says what the group brings:
@@ -2532,8 +2609,11 @@ sudo kdos update install lang-ko   # Korean: Hangul, and Noto CJK
 sudo kdos update install lang-in   # Indic tables (Tamil Remington, Malayalam phonetic…) and Sinhala Sayura
 ```
 
-Vietnamese (`fcitx5-unikey`) and more Chinese tables (`fcitx5-table-extra`) are installed by
-name, `sudo kdos update install fcitx5-unikey`.
+Vietnamese (`fcitx5-unikey`), more Chinese tables (`fcitx5-table-extra`), Rime (`fcitx5-rime`,
+Chinese through Rime's pinyin, Bopomofo, Cangjie and stroke schemas) and Chewing
+(`fcitx5-chewing`, Traditional Chinese by Zhuyin) are installed by name,
+`sudo kdos update install fcitx5-rime`. They bring no fonts; Chinese text needs Noto CJK, which
+`lang-zh` carries, or `sudo kdos update install noto-cjk` alone.
 
 **Which CJK face is used.** Each group also makes its language's variant of Noto Sans CJK the
 first CJK face for `sans-serif`, `serif` and `monospace` (`noto-cjk-prefer-zh`, Simplified

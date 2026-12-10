@@ -62,6 +62,10 @@ vulkan-tools
 # rather than at configure.
 intel-media-driver
 
+# Intel's oneVPL GPU runtime, Quick Sync from Tiger Lake on, through libva and
+# iHD. GStreamer's qsv elements and libvpl load it; no program links it.
+vpl-gpu-rt
+
 # The i965 driver, for the iGPUs iHD refuses: Sandy Bridge, Ivy Bridge and
 # Haswell. libva tries iHD first, so it loads only where iHD declines.
 libva-intel-driver

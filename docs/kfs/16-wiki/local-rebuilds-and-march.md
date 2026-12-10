@@ -466,6 +466,8 @@ Every verdict is `reverted`, and the output warns about the noise floor
 
 - [An offline kdos rebuild from the medium has not been run to the end](../../kdos/06-reference/known-gaps.md#an-offline-kdos-rebuild-from-the-medium-has-not-been-run-to-the-end)
 - [The kernel package differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#the-kernel-package-differs-between-two-builds-of-the-same-tree)
+- [`python3` differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#python3-differs-between-two-builds-of-the-same-tree)
+- [`libcamera` differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#libcamera-differs-between-two-builds-of-the-same-tree)
 - [Build times and snapshot sizes are measured for part of the build only](../../kdos/06-reference/known-gaps.md#build-times-and-snapshot-sizes-are-measured-for-part-of-the-build-only)
 
 ## See also

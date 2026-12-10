@@ -74,7 +74,7 @@ group internet Mail, more browsers and Nextcloud sync
 thunderbird chromium librewolf nextcloud-desktop
 
 group multimedia Audio and video: players, recording and editing
-vlc mpv obs-studio audacity shotcut handbrake kodi easyeffects
+vlc mpv obs-studio audacity shotcut handbrake kodi easyeffects qpwgraph
 
 group games Games
 supertux supertuxkart neverball wesnoth xonotic openttd openttd-opensfx

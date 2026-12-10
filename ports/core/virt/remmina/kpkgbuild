@@ -16,4 +16,4 @@ sha256      = 67199bb48657e8b42892924f005781542f50f8b029597f8b6c1ee9ed8a80b68e  
 description = Remote desktop client (GTK 3) for RDP, VNC, SPICE and SSH
 homepage    = https://remmina.org/
 license     = GPL-2.0-or-later
-depends     = cmake ninja pkgconf libintl gtk3 glib cairo pango json-glib curl pcre2 openssl libsodium libgcrypt libsecret freerdp libvncserver gnutls libssh vte3 spice-gtk cups zlib libjpeg-turbo libX11 shared-mime-info hicolor-icon-theme libayatana-appindicator
+depends     = cmake ninja pkgconf libintl gtk3 glib cairo pango json-glib curl pcre2 openssl libsodium libgcrypt libsecret freerdp libvncserver gnutls libssh vte3 spice-gtk cups zlib libjpeg-turbo libX11 shared-mime-info hicolor-icon-theme libayatana-appindicator wayland plasma-wayland-protocols

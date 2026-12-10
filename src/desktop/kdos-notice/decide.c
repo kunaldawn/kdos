@@ -1019,11 +1019,25 @@ int kn_decide_season(const KnSeason *se, int year, int month, int day,
 
 /* ── what the actions run ──────────────────────────────────────────────── */
 
+/* A click on the notice itself, "default", runs its details action, except
+ * on the holiday look's question, whose details action is Put Away: that
+ * changes the wallpaper, the sounds and the boot screen, and a click meant
+ * to read the notice or to move it out of the way would answer it. That
+ * notice offers no default, and a "default" that reaches it anyway runs
+ * nothing. */
+int kn_click_acts(int kind)
+{
+	return kind != KN_SEASON;
+}
+
 int kn_action_argv(int kind, const char *action, KbArgv *a)
 {
 	memset(a, 0, sizeof(*a));
-	if (!strcmp(action, "default"))
+	if (!strcmp(action, "default")) {
+		if (!kn_click_acts(kind))
+			return 0;
 		action = KN_ACT_DETAILS;
+	}
 	if (strcmp(action, KN_ACT_DETAILS))
 		return 0;
 	switch (kind) {

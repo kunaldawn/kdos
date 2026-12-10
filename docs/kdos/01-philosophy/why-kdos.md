@@ -79,7 +79,7 @@ and who maintains it:
 |---|---|---|---|
 | Core | `ports/core/`, about 2,400 recipes | musl, the GNU userland, sysvinit, the toolchains, the libraries, the services, KDE Plasma and its frameworks, the kernel and its firmware, and the natively ported applications, KDE Gear among them | Compiled here from upstream source archives, each pinned by its sha256 |
 | Desktop | `src/`, a few dozen recipes | KDOS's own software: the package manager, the `kdos` command, the root daemons, the installer, the pack and box tools, the Plasma components that reach them (settings pages, plasmoids, the Discover backend, KWin effects and the look packages) and the nine C libraries they share | Compiled here from source written for KDOS; `kpkg` and the installer by two bootstrap scripts |
-| Outer | `src/system/kdos-appbox/catalogue` | 97 graphical and command-line applications over 8 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
+| Outer | `src/system/kdos-appbox/catalogue` | 98 graphical and command-line applications over 8 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
 
 A "sha256" in that table is a checksum: a short fingerprint computed from a file, which changes
 if any byte of the file changes. A recipe records the sha256 of each source archive it uses, and
@@ -158,8 +158,11 @@ The two scripts run in `10_bootstrap`:
   sources then owns the file.
 
 The finished system stands on no other distribution's packages. The build runs in a container,
-an Alpine 3.23 image with a host compiler. That container supplies the tools that build the cross
-toolchain and the first userland, and nothing from it is installed.
+the KDOS SDK: the previous release's own build tools, pinned by SHA-256 in `ports/sdk.idx`. That
+container supplies the compiler and the tools that build the cross toolchain and the first
+userland, and nothing from it is installed. An Alpine 3.23 image stands in for it in two cases
+only: a tree that pins no SDK, which is the bootstrap from nothing, and the second builder of a
+reproducibility cross-check.
 
 Every recipe that a phase list (`script/phases/*/packages.txt` or `packages.d/`) names is built
 and installed into the build tree, together with everything those recipes depend on. That reaches
@@ -230,13 +233,20 @@ and it does two things in order:
 
 The chain behind that toolchain has three links:
 
-1. The Alpine 3.23 compilers of the build image build the `00_cross` cross toolchain. They are
-   the only C compilers in that image that KDOS did not produce.
+1. The compilers of the builder image build the `00_cross` cross toolchain. By default they are
+   the compilers of the KDOS SDK: the `gcc` and `binutils` the previous KDOS release built,
+   fetched as one image whose SHA-256 the tree pins in `ports/sdk.idx`. So even the first
+   compiler of a build is one KDOS made.
 2. The cross toolchain builds the native `gcc` and `binutils` of `10_bootstrap`.
 3. In `20_selfhost` that native `gcc` compiles a new `gcc`, with a new `musl` beneath it.
 
 Everything from `30_foundation` onwards is built by the `20_selfhost` compiler, which KDOS
 produced with a compiler of its own.
+
+The chain of SDKs starts from Alpine. The first SDK comes from a tree built in the Alpine 3.23
+image, whose compilers are the only ones in any build that KDOS did not produce. That image still
+builds a tree whose `ports/sdk.idx` pins nothing. It also builds the same tree a second time, to
+check that the packages do not depend on which builder made them.
 
 ### Rebuilding one package on your machine
 
@@ -387,7 +397,7 @@ and built from it, or, for a boxed application, from Debian packages the catalog
 
 ### Boxed applications
 
-The outer ring is a catalogue of 97 applications. Each is declared as a chain of packages and is
+The outer ring is a catalogue of 98 applications. Each is declared as a chain of packages and is
 not shipped as bytes: the catalogue records which packages an application is made of. The chain
 works like this:
 
@@ -511,7 +521,7 @@ The exact recipe counts are kept in [Status](../06-reference/status.md#scale) an
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
 | Kernel | Linux 7.3.7 |
-| Applications in the catalogue | 97 |
+| Applications in the catalogue | 98 |
 | Shared runtimes beneath them | 8 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |
 | Catalogue data sets | 2 |
@@ -577,6 +587,7 @@ The rest of this class rides inside ports that are otherwise compiled here:
 | Port | Prebuilt payload |
 |---|---|
 | `intel-media-driver` | The closed EU kernels, compiled in with `ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`. Rebuilding them from their assembly needs Intel's shader compiler, which is not a port |
+| `vpl-gpu-rt` | The GPU kernels of its scene-change analysis, H.264 motion estimation and temporal filter, the `isa` arrays under `_studio/mfx_lib/ext/genx`, compiled in with `MFX_ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`. Their C for Metal sources are in the tarball, and compiling them needs Intel's `cmc` and IGC, which are not ports |
 | `libva-intel-driver` | The i965 driver's GPU shader kernels: the assembled `.g4b`–`.g10b` files in `src/shaders` that the driver includes as headers. Their assembly is in the tarball, and reassembling it needs `intel-gen4asm`, which is not a port |
 | `alsa-ucm-conf` | 18 `.bin` files under `ucm2/blobs/sof/`: precomputed equaliser, dynamic-range and beamformer coefficients loaded into SOF DSPs |
 | `espflash`, `probe-rs`, `python3-esptool`, `openfpgaloader` | The flasher stubs, flash algorithms and bridge bitstreams each one uploads to the device it drives |
@@ -763,7 +774,7 @@ upstream part is always the version the tree builds.
 
 The catalogue sits outside the built-from-source rule, and this is where its software comes from.
 
-The 97 applications, the 8 runtimes and the default base beneath them are Debian trixie
+The 98 applications, the 8 runtimes and the default base beneath them are Debian trixie
 packages. They are built on Debian's dated `debian:trixie-20261123-slim` image, from the snapshot
 archive of the same date. The exception is the applications Debian does not carry. Those come
 from their publishers and are fetched on the machine that installs them, in one of three forms:

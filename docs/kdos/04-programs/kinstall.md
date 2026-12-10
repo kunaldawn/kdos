@@ -1877,7 +1877,7 @@ With no catalogue the page lists the native groups alone. With no groups of eith
 that nothing can be chosen. The Packs step is skipped when nothing of either kind is chosen.
 
 **It lists groups, not applications.** Six named bundles is something to read during an
-install; the shipped catalogue's 97 applications is not. The catalogue
+install; the shipped catalogue's 98 applications is not. The catalogue
 (`src/system/kdos-appbox/catalogue`, described in [The
 catalogue](../03-architecture/packs-and-boxes.md#the-catalogue)) defines the groups below. Each is
 the boxed half of a group `/ports/groups` also names, under the same title
@@ -1952,6 +1952,9 @@ One table in `kinstall-core/probe.c` maps a choice to its group:
 
 Each layout of a list such as `us,jp` counts. The installer asks for no locale, so the keyboard
 and the time zone are what it has. The keyboard is checked first, so its reason is the one shown.
+
+The session reads the installed machine by the same rule for India. On such a machine it names
+Hindi and Tamil in each new account's [input methods](../03-architecture/session.md#input-methods).
 
 The group is ticked only when the answers have no `groups` line. An answer file that names
 `groups`, even `groups = none`, gets what it names, and `--save` always writes one. The person can

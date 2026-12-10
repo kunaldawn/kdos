@@ -248,7 +248,7 @@ Three programs write the loader configuration, and nothing else does:
 |---|---|---|
 | `script/phases/70_image/110_iso.sh` | `boot/limine/limine.conf` on the live medium | At build time |
 | `kinstall` | `limine.conf` at the root of the installed machine's ESP | At install time |
-| `kdos-bootctl` | The `/KDOS` entries of that same file, and its theme keys; plus `EFI/kdos/trial/limine.conf` during a UEFI update trial; and, through `loaders`, the entries of other systems' loaders | Whenever the boot state or the accent changes; see [One kernel per slot](#one-kernel-per-slot), [One boot through BootNext](#one-boot-through-bootnext) and [Restamping an installed machine](#restamping-an-installed-machine). `loaders` runs at install time and by hand; see [Other systems' loaders](#other-systems-loaders) |
+| `kdos-bootctl` | The `/KDOS` entries of that same file, and its theme keys; plus `EFI/kdos/trial/limine.conf` during a UEFI update trial; and, through `loaders`, the entries of other systems' loaders | Whenever the boot state or the accent changes; see [One kernel per slot](#one-kernel-per-slot), [One boot through BootNext](#one-boot-through-bootnext) and [Restamping an installed machine](#restamping-an-installed-machine). `loaders` runs at install time, by hand, and once at each root's first confirmed boot, from `mark-good`; see [Other systems' loaders](#other-systems-loaders) |
 
 The installed machine's file is at the root of the ESP for a reason. Limine looks beside its own
 EFI binary first and then at `/boot/limine/`, `/boot/`, `/limine/` and `/` on each volume, and only
@@ -315,10 +315,14 @@ If the computer holds another operating system, the KDOS menu can start it on a 
 system's EFI loader an entry of the installed menu. `kinstall` runs it on the new ESP's file. Run
 it by hand, as root, after installing or removing another system.
 
+Each root also searches once by itself, at the first boot of it that `mark-good` confirms (see
+[Counting and confirming](#counting-and-confirming)). The update client runs no search, so this is
+how a root that an update wrote gets the other systems into its menu.
+
 Where it looks:
 
-- It searches the ESP that holds the file, then every other GPT partition typed as an ESP. Each is
-  mounted read-only at a directory of its own under `/run` and unmounted before the next.
+- The search reads the ESP that holds the file, then every other GPT partition typed as an ESP.
+  Each is mounted read-only at a directory of its own under `/run` and unmounted before the next.
 - `EFI/BOOT`, the firmware's fallback, and `EFI/kdos` are never searched, nor a name holding
   anything but letters, digits and `. _ + -`.
 
@@ -1334,7 +1338,7 @@ of its names. Its verbs:
 | `kdos-bootctl cancel` | Forget a trial that has not had its boot yet; the next boot starts the confirmed slot. A trial the running boot is already in is refused: it ends by being confirmed or rolled back |
 | `kdos-bootctl deploy <root> [<a\|b>]` | Put that root's kernel and initramfs in its slot's directory on the ESP, with the root's version as its `release` record; a deploy into the `unfilled` slot clears the mark and rewrites the menu, which brings the slot's entry back |
 | `kdos-bootctl select [<a\|b>]` | Decide which root to boot and spend an attempt (run by the initramfs); the argument is the entry's `kdos_slot=` |
-| `kdos-bootctl mark-good` | Confirm that this boot worked (run by `kdos-sysupdated` once both boot marks exist; see [Counting and confirming](#counting-and-confirming)). It exits 1 when the command line names `bootstate=` and the state file cannot be read |
+| `kdos-bootctl mark-good` | Confirm that this boot worked (run by `kdos-sysupdated` once both boot marks exist; see [Counting and confirming](#counting-and-confirming)), and at a root's first confirmed boot search for the other systems' loaders, printing `<n> other systems in the boot menu` when the menu changed. It exits 1 when the command line names `bootstate=` and the state file cannot be read |
 | `kdos-bootctl theme <accent>` | Repaint the boot menu and the text consoles in that scheme |
 | `kdos-bootctl theme --print [<accent>]` | Print the menu's theme block to standard output |
 | `kdos-bootctl palette [<accent>]` | Print that scheme's `setvtrgb` table to standard output |
@@ -1376,9 +1380,9 @@ without touching the machine running it:
 | `KDOS_EFIVARS` | `/sys/firmware/efi/efivars` | The firmware variables. With `KDOS_BOOTSTATE` set to anything else and this unset, no firmware variable is written. |
 | `KDOS_CMDLINE` | `/proc/cmdline` | The kernel command line. With `KDOS_BOOTSTATE` redirected and this unset, no `kdos_slot=` is read. |
 | `KDOS_ESP_DISK` | Read from the mount table and `/sys/class/block` | `<image>:<partition>`, the disk and partition number of the ESP |
-| `KDOS_BOOTCTL_ESPS` | Every GPT ESP in `/sys/class/block`, mounted read-only in turn | `<guid>=<dir>[,<guid>=<dir>...]`: the other ESPs `loaders` searches, each a directory, with nothing mounted; empty, none |
+| `KDOS_BOOTCTL_ESPS` | Every GPT ESP in `/sys/class/block`, mounted read-only in turn | `<guid>=<dir>[,<guid>=<dir>...]`: the other ESPs `loaders` searches, each a directory, with nothing mounted; empty, none. With `KDOS_BOOTSTATE` redirected and this unset, `mark-good` searches for no loader at all |
 | `KDOS_BOOT_ID` | `/proc/sys/kernel/random/boot_id` | This boot's id, which `try` records as `armed` |
-| `KDOS_SYSROOT` | `/` | The running root, read for its own version |
+| `KDOS_SYSROOT` | `/` | The running root, read for its own version and holding `var/lib/kdos/loaders-searched`. With `KDOS_BOOTSTATE` redirected and this unset, there is no root: no version is read from one and `mark-good` searches for no loader |
 | `KDOS_BOOTSTATE_PUB`, `KDOS_BOOTSTATE_TXT`, `KDOS_BOOT_ENTRIES`, `KDOS_SLOT_PUB` | `/run/kdos/bootstate.json`, `bootstate.txt`, `boot-entries.json`, `slot.json` | The published copies. With `KDOS_BOOTSTATE` redirected and these unset, nothing is published |
 | `KDOS_REBOOT_ENTRY` | `/run/systemd/reboot-to-boot-loader-entry` | The one-shot entry elogind reports |
 
@@ -1456,12 +1460,33 @@ crashes: on UEFI after its one boot, on BIOS after its allotted number.
 - **A candidate is confirmed only on the candidate's own kernel.** When the command line's
   `kdos_slot=` names another slot, the candidate's kernel never ran, and `mark-good` rolls it back
   instead. A command line with no `kdos_slot=` is taken as the candidate's.
-- **On a machine with no boot state** `mark-good` does nothing, silently, unless the kernel
+- **On a machine with no boot state** `mark-good` confirms nothing, silently, unless the kernel
   command line names `bootstate=`. In that case the state was there for the initramfs, and a state
   file that cannot be read now means the ESP is not mounted. `mark-good` then prints
   `bootctl: the command line names a boot state and <path> cannot be read — is the ESP mounted?`
   and exits 1. The boot is not called confirmed while the ESP still holds the trial, and the
   attempt counter rolls it back.
+
+#### The first confirmed boot searches for other systems
+
+A boot `mark-good` confirms, with a boot state or with none, also searches for the
+[other systems' loaders](#other-systems-loaders) when its root never has. It runs the search
+`kdos-bootctl loaders` runs, into the `limine.conf` beside the boot state's ESP, and writes that
+file only when the entries changed.
+
+- **The record.** `/var/lib/kdos/loaders-searched` records the search, holding its
+  `<n> other systems in the boot menu` line. That file is the root's own, and no update carries it
+  into the slot it writes. Each newly applied slot therefore searches once, at its first confirmed
+  boot. A system installed or removed after that gets or loses its entry only when
+  `kdos-bootctl loaders` runs by hand.
+- **A search that could not read the menu.** The record is written only after a search that read
+  the menu, so a boot whose ESP was not mounted searches at the next.
+- **Where it never runs.** The live medium, whose menu is the ISO's own, and a machine with no
+  `limine.conf` there never search, since the search mounts the other ESPs read-only.
+- **A boot that only armed a trial** confirms nothing and searches nothing.
+
+The search finds the other ESPs in `/sys/class/block` and mounts each, so the first confirmed
+boot of a root is the one `mark-good` that takes more than a file's write.
 
 #### The two kinds of trial
 
@@ -2512,8 +2537,8 @@ The base filesystem ships these service scripts in `/etc/init.d/`:
 42_modemmanager  42_networkmanager  43_settingsd  44_accounts  45_avahi
 45_mdns  46_hostapd  46_sysupdated  47_pcscd  48_iio-sensor-proxy
 50_alsa  51_mdmonitor  52_smartd  53_xfs_healer  54_thermald  55_powerd
-55_tlp  56_energyd  56_tlppd  57_oomd  58_spice-vdagentd  58_vmtoolsd
-59_packd  60_bluetooth  62_plasma-setup  63_live-installer
+55_tlp  56_energyd  56_tlppd  57_oomd  58_spice-vdagentd  58_vboxservice
+58_vmtoolsd  59_packd  60_bluetooth  62_plasma-setup  63_live-installer
 64_live-screenreader  65_turnstiled  70_sshd  80_cups  81_cups-browsed
 82_ipp-usb  85_crond  86_kiwix-serve  87_kolibri  88_llama-server
 ```
@@ -2560,6 +2585,7 @@ and its `build.sh` is the script that builds it.)
 | `63_libvirtd` | `libvirt` |
 | `64_lircd` | `lirc` |
 | `65_brltty` | `brltty` |
+| `69_tor` | `tor` |
 | `71_snmpd` | `net-snmp` |
 | `72_nfsd` | `nfs-utils` |
 | `73_mosquitto` | `mosquitto` |

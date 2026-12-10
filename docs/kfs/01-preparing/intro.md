@@ -18,8 +18,10 @@ container, which is an isolated environment with its own set of files and progra
 a saved image. The build uses one container image for every phase, called the builder. The
 builder is one of two images:
 
-- the KDOS SDK of the previous release, which holds KDOS's own build tools;
-- `os-dev`, built on Alpine from the repository's own `Dockerfile`.
+- the KDOS SDK of the previous release, which holds KDOS's own build tools. The file
+  `ports/sdk.idx` pins it by its SHA-256.
+- `os-dev`, built on Alpine from the repository's own `Dockerfile`. The build uses it under
+  `KDOS_BUILDER=alpine`, or when `ports/sdk.idx` pins no SDK.
 
 That container has no network, so every upstream source is fetched beforehand and checked against
 its recipe. Each source is then kept by its hash, a fingerprint computed from the file's contents

@@ -667,6 +667,13 @@ changes. These are the moments it looks:
 | The desktop was updated | Log Out | Plasma's logout prompt, over D-Bus |
 | Software still to install | Open Discover | Discover at "Selected during install" |
 | Firmware | Install | Konsole on `sudo kdos firmware sync`, or for an account outside `wheel`, which sudo refuses, `su -c 'kdos firmware sync'`, which asks for root's password there |
+| The holiday look | Put Away | `kdos season off` |
+
+A click on a notice's text does what its Details, Show Programs, Open Discover or Install button
+does, with one exception: the holiday look's question offers no default action, because Put Away
+changes the wallpaper, the sounds and the boot screen, and a click meant to read the notice would
+answer it. A click on that notice's text does nothing; Put Away is the only way it runs
+`kdos season off`, and its close button dismisses it.
 
 The firmware and software notices' bodies give such an account the same `su -c` form.
 
@@ -804,6 +811,9 @@ two things to it:
 - `intro-customization.desktop`, which puts the KDOS mark and the "Plasma by KDE" credit on its
   first page.
 
+An installed machine's tour shows nine of these pages, ten in December. The live medium adds Keep
+Your Changes.
+
 | Page | Offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion, sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
@@ -812,13 +822,11 @@ two things to it:
 | Desk | The three [desks](#the-desks), with undo and the backup's path |
 | Your System | The two system slots and the version each holds; on a one-slot install, that `sudo kdos update fetch` downloads an update and `sudo kdos update apply` writes it over the running system, used from the next restart, and there is no previous version; on the live medium, that it has no slots |
 | Keep Your Changes | Only on the live medium: keeping the session's changes in the free space on the stick, or on another USB stick |
-| Software and Boxes | Discover, boxes and packs |
-| Offline Library | What the library holds, and searching it with the `lib` palette verb; that the KDOS book is on this machine, and whether *KDOS from Scratch* is, naming `sudo kdos update install kdos-kfs` when it is not; the search point names KRunner's chord by the Keys page's rule (Meta+Space while it is bound, else the first bound chord with a modifier); launchers for the library applications installed (Kiwix, Help Center, Organic Maps, Zeal, Marble), under an "On this machine" heading shown only when one of them is |
 | Keys | The KDOS chords and the key card: for each action the chord KDOS teaches while it is bound, otherwise the first bound chord with a modifier |
 | Privacy and Network | The privacy lamps, the firewall and what reaches the network, with a switch for NetworkManager's captive-portal check, off until turned on |
-| Help | This book and *KDOS from Scratch* in the browser; the *KDOS from Scratch* button is greyed, with `sudo kdos update install kdos-kfs` beside it, while `kdos-kfs` is not installed, which the page looks at when it loads |
+| Help and Library | Searching the offline library, with the `lib` palette verb for the library alone; the search point names KRunner's chord by the Keys page's rule (Meta+Space while it is bound, else the first bound chord with a modifier). This book and *KDOS from Scratch* in the browser; the *KDOS from Scratch* button is greyed, with `sudo kdos update install kdos-kfs` beside it, while `kdos-kfs` is not installed, which the page looks at when it loads. `kdos help`, `man kdos` and `kdos doctor`; launchers for the library applications installed (Kiwix, Help Center, Organic Maps, Zeal, Marble), under an "On this machine" heading shown only when one of them is |
 | Getting Started | The [checklist](#getting-started) |
-| Make It Yours | The groups of programs of `/ports/groups`, from `kdos update groups --json`: each one installed or not, and what installing it downloads; ticked ones are installed prebuilt, one at a time, with a line saying which and how far; then Discover for everything else. The last KDOS page; Plasma's own Enjoy It! page follows it and ends the tour. See [Make It Yours](#make-it-yours) |
+| Make It Yours | The groups of programs of `/ports/groups`, from `kdos update groups --json`: each one installed or not, and what installing it downloads; ticked ones are installed prebuilt, one at a time, with a line saying which and how far. Under them, Discover for everything else, with its ports, packs and boxes, what a box may touch, and the Boxes settings page. The last KDOS page; Plasma's own Enjoy It! page follows it and ends the tour. See [Make It Yours](#make-it-yours) |
 | What's New | Not part of the tour; described after this table |
 
 **What's New.** This page tells a person what changed since the version their account last ran. It
@@ -943,6 +951,11 @@ total size.
 The rules (which rows are offered, the size, the queue) are `kdos/groups.js`, tested by
 `tests/tst_groups.qml.in` under `qmltestrunner`. On the live medium the page adds that an install
 runs from memory and is gone at the next start.
+
+Under the groups the page points to Discover for everything else: what ports, packs and boxes
+are, what a box may touch (the Confined, Tagged and Not confined badges a boxed window carries),
+and **Boxes…**, which opens the Boxes settings page; a failure to open it is shown at the top of
+the page.
 
 ## System Monitor
 

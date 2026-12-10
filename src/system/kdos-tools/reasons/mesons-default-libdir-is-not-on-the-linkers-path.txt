@@ -7,6 +7,4 @@ the symptom is "Error loading shared library libxkbcommon.so.0".
 
 The trap has a second edge: a stale /usr/local/**/pkgconfig/*.pc SHADOWS the
 fixed one, so after correcting a prefix you must delete the old files and the
-old .pc, then rebuild the consumers. libinput still installs to
-/usr/local/lib64 and works only because its consumers were linked against that
-path.
+old .pc, then rebuild the consumers, which were linked against the old path.

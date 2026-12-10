@@ -34,5 +34,12 @@ libinput
 m17n-db
 m17n-lib
 
+# The Rime engine, with the schemas and dictionaries of its preset set, and
+# Chewing's Zhuyin library with its dictionaries: the Chinese input that
+# fcitx5-rime and fcitx5-chewing offer to fcitx5.
+librime
+rime-data
+libchewing
+
 # The 3D mouse daemon every libspnav client connects to over /run/spnav.sock.
 spacenavd

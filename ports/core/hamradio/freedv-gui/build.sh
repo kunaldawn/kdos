@@ -21,6 +21,7 @@ cp -a "$SRC_ROOT/dnn/." "$_opus_src/dnn/"
 cp -a "$SRC_ROOT"/src/rnnoise_data* "$_rnnoise_src/src/"
 
 export X86_AVX2_CFLAGS="-mavx -mfma -mavx2 -Wno-error=incompatible-pointer-types"
+export CXXFLAGS="$CXXFLAGS -Wno-error=array-bounds"
 export LDFLAGS="$LDFLAGS -Wl,--strip-debug"
 cmake -B build \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \

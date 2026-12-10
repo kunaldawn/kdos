@@ -1,0 +1,20 @@
+Subject: Compress texture tiles with LZ4_compress_HC
+
+lz4 1.11 no longer declares LZ4_compressHC2, removed from its API since 1.8.
+LZ4_compress_HC takes the same level and the destination's capacity, which
+is the LZ4_COMPRESSBOUND the buffer was allocated with.
+
+To offer upstream: OpenCPN/OpenCPN
+
+--- a/gui/src/gl_texture_mgr.cpp
++++ b/gui/src/gl_texture_mgr.cpp
+@@ -562,7 +562,8 @@
+ 
+       char *src = (char *)comp_bits_array[level];
+       int compressed_size =
+-          LZ4_compressHC2(src, (char *)compressed_data, csize, 4);
++          LZ4_compress_HC(src, (char *)compressed_data, csize,
++                          max_compressed_size, 4);
+       // shrink buffer to actual size.
+       // This will greatly reduce ram usage, ratio usually 10:1
+       // there might be a more efficient way than realloc...

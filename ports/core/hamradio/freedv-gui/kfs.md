@@ -39,6 +39,12 @@ Opus with the FARGAN vocoder, and RNNoise for noise suppression.
   flags in this variable. The value is Opus's default with
   `-Wno-error=incompatible-pointer-types` added, which turns that diagnostic, an error by default
   in GCC, into a warning in those files.
+- `CXXFLAGS="$CXXFLAGS -Wno-error=array-bounds"` — FreeDV compiles its own sources with `-Werror`,
+  which makes every warning an error. GCC 16 inlines `wxBufferedDC`'s destructor, from
+  [wxwidgets](#port-wxwidgets)'s `wx/dcbuffer.h`, into the plot code that frees a `wxMemoryDC`
+  through a `std::unique_ptr`, and then warns that the destructor reads past the `wxMemoryDC` it
+  can see. The plot never holds a `wxBufferedDC` there, so the warning is false; the flag keeps it
+  a warning.
 - `LDFLAGS="$LDFLAGS -Wl,--strip-debug"` — Have the linker drop debug sections from everything
   it links.
 

@@ -8,6 +8,6 @@ build.sh as a syntax gate.
 
 Keeping the shell in a separate file rather than inside the format is also
 what makes the rust port buildable: its config.toml heredoc contains a line
-reading exactly `[build]`, and podman's contains `[engine]`, `[network]` and
-`[storage]`. Any format carrying the shell inline would have had to tell those
-apart from its own syntax.
+reading exactly `[build]`, and containers-common's heredocs contain
+`[engine]`, `[network]` and `[storage]`. Any format carrying the shell inline
+would have had to tell those apart from its own syntax.

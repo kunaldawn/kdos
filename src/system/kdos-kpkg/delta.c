@@ -43,7 +43,7 @@
 #include "kdos-kpkg.h"
 
 /* xz -dc <in> > <out>, without a shell: the redirect is a file the child is
- * given, which is what kb_run_out exists for. */
+ * given, which is what kb_run_to_file exists for. */
 static int decompress(const char *in, const char *out)
 {
 	KbArgv a = {0};

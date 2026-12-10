@@ -41,13 +41,15 @@ WizardPage {
     problem: i18n("Choose a keyboard layout.")
 
     /* The chosen layout's row in the filtered list, or -1 when the filter
-     * hides it. */
+     * hides it: the row whose layout it is, read through the proxy as
+     * choose() reads one. */
     function chosenRow() {
-        const source = Backend.keyboards.indexOf(Backend.answers.xkbLayout);
-        if (source < 0) {
-            return -1;
+        for (let row = 0; row < proxy.count; ++row) {
+            if (proxy.data(proxy.index(row, 0), KeyboardModel.LayoutRole) === Backend.answers.xkbLayout) {
+                return row;
+            }
         }
-        return proxy.mapFromSource(Backend.keyboards.index(source, 0)).row;
+        return -1;
     }
     function showChosen() {
         const row = chosenRow();

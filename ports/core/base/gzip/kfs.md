@@ -23,3 +23,7 @@ GNU behaviour before passing it GNU options such as `--label`.
   `less`, and the package would then have no `zless`.
 
 So the package always carries `zless`, and adopts the copy the bootstrap installed.
+
+`zless` runs `less` itself, with `LESSOPEN` set to decompress through `gzip`, so it is useless
+without it. The same `depends` line means a machine that installs gzip also has the `less` that
+`zless` runs.

@@ -41,13 +41,14 @@ when the kernel reports a device.
 | [libglvnd](#port-libglvnd) | `libGL`, `libEGL` and `libGLX`, which dispatch to Mesa |
 | [vulkan-loader](#port-vulkan-loader) | `libvulkan.so.1`, which finds Mesa's Vulkan drivers |
 | [libva](#port-libva), [intel-media-driver](#port-intel-media-driver), [intel-gmmlib](#port-intel-gmmlib), [libva-intel-driver](#port-libva-intel-driver) | VA-API, and the two Intel video drivers (`iHD` and `i965`) |
+| [vpl-gpu-rt](#port-vpl-gpu-rt), [libvpl](#port-libvpl) | Intel's oneVPL runtime for Quick Sync on Tiger Lake and newer, and the oneVPL dispatcher |
 | [ocl-icd](#port-ocl-icd) | The OpenCL loader that finds rusticl |
 | [switcheroo-control](#port-switcheroo-control) | Which GPU is discrete, on a machine with two |
 | [mesa-demos](#port-mesa-demos), [vulkan-tools](#port-vulkan-tools), [libva-utils](#port-libva-utils), [glmark2](#port-glmark2), [nvtop](#port-nvtop) | `eglinfo`, `vulkaninfo`, `vkcube`, `vainfo`, a GL benchmark (`glmark2-wayland`, `glmark2-es2-wayland` and their `-drm` and `-gbm` builds) and a GPU monitor |
 
 All of these are in the [base](../17-appendices/glossary.md#base) the ISO carries except the two
-Intel video drivers with intel-gmmlib, glmark2 and nvtop. You install those yourself. The command
-needs `sudo` because it writes to the running system:
+Intel video drivers with intel-gmmlib, vpl-gpu-rt and libvpl, glmark2 and nvtop. You install those
+yourself. The command needs `sudo` because it writes to the running system:
 
 - `sudo kdos update install intel-media-driver` adds hardware video decoding on Intel. On an older
   GPU, install `libva-intel-driver` instead.
@@ -147,6 +148,12 @@ Which video driver libva loads depends on the kernel driver:
 - for `i915` it tries `iHD` and then `i965`;
 - for `xe` it tries only `iHD`;
 - for the Gallium GPUs it loads Mesa's.
+
+Intel's Quick Sync has a second route through oneVPL: [vpl-gpu-rt](#port-vpl-gpu-rt) is the
+runtime, `libmfx-gen.so.1.2`, which reaches the GPU through libva and `iHD`, so it needs
+intel-media-driver beside it. GStreamer's `qsv` elements load it; `gst-inspect-1.0 qsv` lists the
+encoders and decoders this machine's GPU offers, and lists none when the runtime or `iHD` is
+missing.
 
 ### OpenCL
 
@@ -313,7 +320,7 @@ GPU is `[SKIP] switcheroo-control: fewer than two GPUs`.
 
 - [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal)
 - [`btop`'s GPU panel is empty on Intel graphics unless btop runs as root](../../kdos/06-reference/known-gaps.md#btops-gpu-panel-is-empty-on-intel-graphics-unless-btop-runs-as-root)
-- [Intel Quick Sync through oneVPL has no runtime](../../kdos/06-reference/known-gaps.md#intel-quick-sync-through-onevpl-has-no-runtime)
+- [Intel Quick Sync reaches GStreamer alone](../../kdos/06-reference/known-gaps.md#intel-quick-sync-reaches-gstreamer-alone)
 - [`kdos doctor` cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   VDPAU, CUDA and NVENC among them

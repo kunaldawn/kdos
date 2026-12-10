@@ -204,8 +204,12 @@ int kn_decide_season(const KnSeason *se, int year, int month, int day,
 		     const KnState *s, KnPost *out);
 
 /* What each action of a kind runs, as an argument vector; NULL-ended in
- * `a`. 0 when the action is not one that kind offers. */
+ * `a`. 0 when the action is not one that kind offers. "default", a click
+ * on the notice itself, runs the details action of a kind kn_click_acts()
+ * accepts, and nothing for any other. */
 int kn_action_argv(int kind, const char *action, KbArgv *a);
+/* 1 when a click on a kind's notice runs its details action. */
+int kn_click_acts(int kind);
 
 /* ── JSON, read in place (json.c) ──────────────────────────────────────── */
 

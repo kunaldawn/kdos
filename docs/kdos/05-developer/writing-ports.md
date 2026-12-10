@@ -1114,6 +1114,8 @@ the applications. Turning it on takes these steps:
   object may leave symbols undefined, so there the link succeeds and the failure comes at import,
   as `symbol not found`. Meson and CMake's own LTO switches choose the `gcc-` tools themselves.
 - **Two identical builds.** Keep the change only once the port builds byte-identically twice.
+  python does not: it passes no `-frandom-seed`, and its profile-guided build differs on every run
+  anyway ([Known gaps](../06-reference/known-gaps.md#python3-differs-between-two-builds-of-the-same-tree)).
 
 **The job count is `$KDOS_JOBS`**, never `nproc`: `scons -j"$KDOS_JOBS"`, not
 `scons -j"$(nproc)"`. `nproc` reports the machine's processors and ignores the count the build was
@@ -2192,7 +2194,7 @@ to every recipe in the tree, including KDOS's own under `src/`. Several are chec
 | Rule | Why |
 |---|---|
 | No explanatory comments in a recipe, `kpkgbuild` or `build.sh`: the banner header, then the metadata keys or the commands, nothing else | The recipe is data and commands. Why a flag is passed or a patch applied, and a trap a future editor must not fall into, goes in the port's [`kfs.md`](#the-ports-note-kfsmd), which *KDOS from Scratch* prints beside the commands; mechanism shared by many ports belongs in this book, and a constraint that holds for a whole shelf in its Notes in [the ports catalogue](../06-reference/ports-catalogue.md) |
-| No source edits with stream editors (`sed -i` and the like) | Use a build flag. Patch only where no flag exists, and then ship a real `.patch` beside the recipe (see [Patches](#patches)), so the change is reviewable and covered by the recipe hash |
+| No source edits with stream editors (`sed -i` and the like) | Use a build flag. Patch only where no flag exists, and then ship a real `.patch` beside the recipe (see [Patches](#patches)), so the change is reviewable and covered by the recipe hash. Preflight refuses `sed -i`, `sed --in-place` and `perl -i` (`-pi`, `-0pi`) in any `build.sh`; `gnutls`, whose edit of its own generated `libtool` has no flag yet proven in a built tree, is the one port it lets through, and the check fails once `gnutls` makes no such edit and is still let through |
 | Every optional feature explicit, and every library it needs in `depends` | Many build systems answer a missing library by quietly disabling the feature. Dropping a dependency then gives a build that succeeds and is narrower than its recipe claims, and the library is absent from the host with nothing to say so. `python3 testing/optdeps.py` lists every `--without-`, `--disable-`, `-D…=OFF` and `-D…=disabled` switch whose feature a port provides, so a feature switched off on the belief that its library is not a port is found; the features whose library really has no port are in [known gaps](../06-reference/known-gaps.md#features-whose-library-has-no-port) |
 | A `description`, a `homepage` and a `license` in every `kpkgbuild` | `kpkg info` reads the description and the licence from the recipe, and the version checker the homepage; no other file carries them, and the licence is known from nothing else. Preflight refuses a recipe that lacks one, and a `license` that is not an SPDX expression |
 | Every recipe named in a phase list (or in `ports/unbuilt`) and given one row in the catalogue | A recipe no phase installs is never built, and the counts and rows in [the ports catalogue](../06-reference/ports-catalogue.md), [Status](../06-reference/status.md) and [Packaging](../03-architecture/packaging.md) are recomputed from the tree: `testing/bookcounts.py`, which `testing/docscheck.sh` runs, fails on an unlisted recipe, a missing or duplicated row, a row whose version or phase differs from the tree, and a count the new port changes |
@@ -2390,7 +2392,7 @@ exemption has to be able to name that reason.
 
 | Class | What it covers | Why it cannot be compiled here |
 |---|---|---|
-| Code for another processor | `linux-firmware`'s vendor ports (`firmware-intel` and the ten others), `intel-ucode`, `sof-firmware`; the closed EU kernels `intel-media-driver` compiles in with `ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`; the assembled i965 shader kernels `libva-intel-driver` includes from `src/shaders`; the SOF coefficient `.bin` files in `alsa-ucm-conf`; the flasher stubs and flash algorithms inside `espflash`, `probe-rs`, `python3-esptool` and `openfpgaloader`; the riscv64 EDK2 image `qemu` installs from its `pc-bios/` (every other guest firmware it ships is compiled from its `roms/`); the radio firmware images `meshtastic-firmware` and `rnode-firmware` install for flashing; the Perseus FX2 firmware and FPGA bitstreams `libperseus-sdr` compiles in; the guest ROMs and programs the emulators install (`fuse-emulator`'s Spectrum ROMs, `vice`'s Commodore ROMs, `openmsx`'s C-BIOS, `amiberry`'s AROS Kickstart and WHDLoad boot binaries, `dosbox-staging`'s DOS utilities and FreeDOS keyboard drivers), and the replacement console BIOSes compiled in as byte arrays (`libretro-melonds`'s `FreeBIOS.h`; `mgba`'s and `libretro-mgba`'s `hle-bios.c`); `wine-mono` and `wine-gecko`, the Windows .NET runtime and HTML engine Wine installs into a prefix | It runs on a DSP, a GPU, a microcontroller, a radio or a guest (an emulated machine, or a Windows program under Wine), not as a host program. For most of it no source is published; the rest needs a cross toolchain this tree does not carry (an ARM assembler for the GBA BIOS, MinGW and a .NET SDK for Wine's two) |
+| Code for another processor | `linux-firmware`'s vendor ports (`firmware-intel` and the ten others), `intel-ucode`, `sof-firmware`; the closed EU kernels `intel-media-driver` compiles in with `ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`, and the GPU kernels `vpl-gpu-rt` compiles in with `MFX_ENABLE_KERNELS=ON` and `BUILD_KERNELS=OFF`; the assembled i965 shader kernels `libva-intel-driver` includes from `src/shaders`; the SOF coefficient `.bin` files in `alsa-ucm-conf`; the flasher stubs and flash algorithms inside `espflash`, `probe-rs`, `python3-esptool` and `openfpgaloader`; the riscv64 EDK2 image `qemu` installs from its `pc-bios/` (every other guest firmware it ships is compiled from its `roms/`); the radio firmware images `meshtastic-firmware` and `rnode-firmware` install for flashing; the Perseus FX2 firmware and FPGA bitstreams `libperseus-sdr` compiles in; the guest ROMs and programs the emulators install (`fuse-emulator`'s Spectrum ROMs, `vice`'s Commodore ROMs, `openmsx`'s C-BIOS, `amiberry`'s AROS Kickstart and WHDLoad boot binaries, `dosbox-staging`'s DOS utilities and FreeDOS keyboard drivers), and the replacement console BIOSes compiled in as byte arrays (`libretro-melonds`'s `FreeBIOS.h`; `mgba`'s and `libretro-mgba`'s `hle-bios.c`); `wine-mono` and `wine-gecko`, the Windows .NET runtime and HTML engine Wine installs into a prefix | It runs on a DSP, a GPU, a microcontroller, a radio or a guest (an emulated machine, or a Windows program under Wine), not as a host program. For most of it no source is published; the rest needs a cross toolchain this tree does not carry (an ARM assembler for the GBA BIOS, MinGW and a .NET SDK for Wine's two) |
 | Compiled font data | `noto-fonts`, `noto-fonts-extra`, `noto-cjk`, `nerd-fonts-symbols`, `font-carlito`, `font-caladea`; the Type 1, OpenType and TFM files in `texlive`'s texmf tree; `ttf-jetbrains-mono`, the desktop's monospace face, which upstream compiles from its Glyphs sources with `gftools builder`; the faces bundled inside `mupdf`, `matplotlib`, `seqkit`, `kodi`, `koreader`, `qcad`, `freecad`, `solvespace`, `stellarium`, `mupen64plus`, `ppsspp`, `dosbox-x`, `retroarch-assets` and `uosc`; the Fork Awesome face `qtforkawesome` compiles into its library | Upstream publishes the built face, and the sources compile through a toolchain or a source tree this one does not carry. A face whose upstream build runs on ports is compiled: `ttf-dejavu`, `terminus-ttf`, `noto-emoji`, `font-liberation`, and the X.org bitmap fonts (`font-adobe-75dpi`, `font-cursor-misc`, `font-misc-misc`) from BDF |
 | Bootstrap seeds | The `rust` stage-0 `rustc`, `rust-std` and `cargo`; the `go` bootstrap toolchain; `zig`'s `stage1/zig1.wasm`; the upstream musl GHC `ghc` builds with; the Adoptium musl JDK `openjdk` boots from; `ocaml`'s `boot/ocamlc` and `boot/ocamllex` bytecode images; the Apache Groovy and Commons jars `kodi`'s add-on binding generator runs on | A compiler written in its own language needs a working one first, and Kodi's generator is a Groovy script, which is not a port. Each seed is used only to build, and never ships |
 | Data with no other source form | The `tessdata-eng` OCR models for `tesseract`, `whisper-model-base-en`'s speech model, `fluidr3-gm-sf3`'s SoundFont, the `perl-xml-parser` `.enc` encoding maps, the `fcitx5-chinese-addons` pinyin and stroke tables, `john`'s `.chr` files, the RP2350 boot-ROM tails `picotool` embeds from `model/`, recorded audio such as the `speaker-test` samples in `alsa-utils`; trained network weights (`digikam`'s face models, `piper`'s diacritisation models, `stockfish`'s NNUE network, `rnnoise`'s `rnnoise_data.c`, `freedv-gui`'s Opus, RNNoise and RADE weights); map and lookup data (`organicmaps`' world maps and style tables, `sniffnet`'s country and ASN databases, `josm`'s tag2link index, `koreader`'s certifi CA bundle); game and learning content (`gcompris`' word, voice and music archives, `openttd-opengfx`, `openttd-opensfx` and `openttd-openmsx`, `xonotic-data`, `stk-assets`, `devilutionx.mpq`, `retroarch-assets`) | The file is the form upstream maintains, or the tool that made it (a trainer, a map generator, nml and grfcodec, a 3D map compiler, each package's own TeX setup) is not something this tree runs; there is nothing earlier to build it from here |
@@ -2512,9 +2514,16 @@ an application that command could delete.
 - An absolute path must exist.
 
 An SVG is drawn as it is, so a port installs upstream's SVG icons and does not rasterise them with
-`rsvg-convert` or any other tool. When a build tree exists, `testing/preflight.sh` resolves every
-visible entry's `Icon=` and `Exec=` by these rules against `build/fs` and names the ones that
-miss.
+`rsvg-convert` or any other tool. Preflight refuses `rsvg-convert` in a `build.sh`, except in the
+ports its `RSVG_OK` list names:
+
+- `kdos-addons`, whose login-screen pictures are PNGs;
+- the ports that still rasterise an icon. Each leaves the list in the change that drops its
+  `rsvg-convert`.
+
+The check fails while the list names a port whose `build.sh` does not run `rsvg-convert`. When a
+build tree exists, `testing/preflight.sh` resolves every visible entry's `Icon=` and `Exec=` by
+these rules against `build/fs` and names the ones that miss.
 
 **A file name equal to the window's Wayland app id, and a `StartupWMClass=` equal to its X11
 instance name.** The app id is the name a program gives its windows, and the desktop uses it to
@@ -2818,25 +2827,27 @@ hook can read `$name` and `$version`.
 
 ### What the existing hooks do
 
-Twenty-eight ports have one:
+Thirty ports have one:
 
 - `avahi`, `clamav`, `geoclue`, `gnuhealth`, `kolibri`, `libstoragemgmt`, `maddy`,
   `minidlna`, `mosquitto`, `mumble`, `networkmanager-openconnect`, `networkmanager-openvpn`,
-  `ngircd`, `nut`, `pcsc-lite`, `polkit`, `postgresql`, `prosody`, `radicale`, `tcpdump` and
-  `usbmuxd` create their system accounts. Some of these hooks do a little more:
+  `ngircd`, `nut`, `pcsc-lite`, `polkit`, `postgresql`, `prosody`, `radicale`, `tcpdump`, `tor`
+  and `usbmuxd` create their system accounts. Some of these hooks do a little more:
   - `avahi` makes two accounts, `avahi` and `avahi-autoipd`, and gives `/var/lib/avahi-autoipd`
     to the second. `mumble`'s is `mumble-server`.
     `usbmuxd`'s is `usbmux`, the account its udev rule starts `usbmuxd` as. `nut`'s is also in
     `dialout`.
-  - `clamav`, `kolibri`, `maddy`, `mosquitto`, `prosody`, `postgresql` and `radicale` also give
-    their `/var/lib` directories to their accounts.
+  - `clamav`, `kolibri`, `maddy`, `mosquitto`, `prosody`, `postgresql`, `radicale` and `tor` also
+    give their `/var/lib` directories to their accounts.
   - `gnuhealth` gives `/var/lib/gnuhealth` and its `attach/` directory to its account.
   - `minidlna` gives `/var/lib/minidlna` and `/var/log/minidlna`.
   - `mumble` gives `/var/lib/mumble-server` to its account and `mumble-server.ini` to its group.
   - `networkmanager-openvpn` gives its chroot to its account.
-  - `gnuhealth`, `kolibri`, `maddy`, `mumble`, `postgresql` and `radicale` set that directory's
-    mode as well, because `kpkgadd` creates every directory 0755.
+  - `gnuhealth`, `kolibri`, `maddy`, `mumble`, `postgresql`, `radicale` and `tor` set that
+    directory's mode as well, because `kpkgadd` creates every directory 0755.
 - `libvirt` creates the `libvirt` group its polkit rule admits, and a `qemu` account in `kvm`.
+- `virtualbox-guest-additions` creates the `vboxsf` group that `VBoxService` gives shared folders
+  to, and puts the desktop account in it when it first creates it.
 - `swtpm` gives `/var/lib/swtpm-localca` to `tss` at mode `0750`. libvirt runs `swtpm_setup` as
   `tss`, and `swtpm_localca` refuses a CA directory it cannot write, so without the hook a
   system-mode guest with an emulated TPM never starts.
@@ -3026,7 +3037,7 @@ The build has no network, so a program whose language fetches its dependencies a
 (Rust crates, Go modules, Python packages, Hackage packages) needs them downloaded in advance. That
 is vendoring: `ports/fetch` runs the language's own tool against the port's source and packs what
 it downloads into `<name>-vendor-<version>.tar.xz` beside the tarball. `build.sh` unpacks that
-bundle and builds offline. Set `vendoring =` in the recipe to ask for it; 168 ports do (80 Rust,
+bundle and builds offline. Set `vendoring =` in the recipe to ask for it; 169 ports do (81 Rust,
 39 Go, 43 Python, 4 Haskell, 2 Node).
 
 A bundle with a `sha256 =` line is an archived source like any other. `ports/fetch` takes it from
@@ -3605,6 +3616,15 @@ under two recipes. `perf` is `tools/perf/` inside the kernel tree and carries it
 `group = linux`, so the version checker offers the two only as one bump, and `perf` sits on
 `linux`'s shelf, `boot`.
 
+`linux` is also the one port that builds a kernel module from outside the kernel tree. Its second
+source is v4l2loopback's tarball, at the version in its `_v4l2loopback` helper, and `build.sh`
+builds the module with `make M=` against the tree it has just built, so the module is signed with
+the kernel's key and installed with its modules. `v4l2loopback-utils` builds `v4l2loopback-ctl`
+from the same tarball, under the same file name and checksum, at that version as its own
+`version`. The version checker reads only a recipe's first source, so a v4l2loopback release
+reaches the tree as a bump of `v4l2loopback-utils`, and preflight fails until `linux`'s helper and
+its `sha256` line name the same release.
+
 ## Checking a recipe change
 
 When you change a recipe, you usually want to know what the change did to the package. `kpkg verify`
@@ -3754,9 +3774,9 @@ needs is not.
 
 A bump that does not build in time goes back to the recipe a release shipped, and is held there.
 The hold is a line in a holds file that records the port, its version and the reason, and the next
-release retries every port listed. A check does not consult the file. Only a `series` key in the
-recipe keeps the checker from offering a later release (see [Filtering](#filtering)). One command
-reverts a port and writes its hold:
+release retries every port listed. The version check does not consult the file. Only a `series`
+key in the recipe keeps the checker from offering a later release (see [Filtering](#filtering)).
+One command reverts a port and writes its hold:
 
 ```sh
 ports/update --revert goxel --reason "fails against ICU 79"
@@ -3775,6 +3795,11 @@ ports/update --revert --from <pass-1-commit> --reason "..." kdenlive
 4. Unless `--no-fetch` is given, `ports/fetch` then fetches the restored source.
 
 Several ports may be named at once; a port refused is named and the rest still go.
+
+The line in `ports/holds-v0.3` holds while the recipe stays at that version.
+`testing/updatecompat.sh` (`make updatecompat`, part of `make check`) fails on a hold whose recipe
+names another version or that names no port, so a bump of a held port removes its line in the
+same change.
 
 Nothing is changed in three cases:
 

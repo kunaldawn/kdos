@@ -143,11 +143,13 @@ switcheroo-control dmidecode pipewire wireplumber xdg-utils xdg-user-dirs
 shared-mime-info desktop-file-utils hicolor-icon-theme adwaita-icon-theme
 
 # Guest tools, so the medium booted in a virtual machine shares the clipboard
-# and follows the window's size: the SPICE agent for QEMU and open-vm-tools
-# for VMware. Each init script starts its service only in its own hypervisor
-# (`kdos in-vm --name`); the SPICE session agent, which every login starts,
-# exits at once where the machine has no SPICE channel.
-spice-vdagent open-vm-tools
+# and follows the window's size: the SPICE agent for QEMU, the VirtualBox
+# Guest Additions' programs and open-vm-tools for VMware. Each init script
+# starts its service only in its own hypervisor (`kdos in-vm --name`); the
+# SPICE session agent, which every login starts, exits at once where the
+# machine has no SPICE channel, and VirtualBox's starts nothing where there
+# is no /dev/vboxuser.
+spice-vdagent virtualbox-guest-additions open-vm-tools
 
 # Printing and scanning.
 cups cups-filters cups-browsed ipp-usb ghostscript sane-backends sane-airscan

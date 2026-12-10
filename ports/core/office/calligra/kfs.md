@@ -93,6 +93,12 @@ its product off as well. Quick Widgets and libgit2, which only Gemini and its Gi
 therefore neither required nor in `depends`; whether the configure finds them changes nothing
 that is built.
 
+`build.sh` deletes `calligra.desktop`, a hidden entry whose only command is
+`khelpcenter help:/calligra`. Calligra is on the installation medium and
+[khelpcenter](#port-khelpcenter) is not, so the entry would name a program the medium does not
+have. The handbook stays installed and `help:/calligra` still opens it. Sheets and Stage
+keep their own handbook entries, through the `X-DocPath` key of their desktop files.
+
 [kirigami](#port-kirigami) and [kirigami-addons](#port-kirigami-addons) are in `depends` for run
 time: the launcher, `calligralauncher`, imports their QML modules.
 

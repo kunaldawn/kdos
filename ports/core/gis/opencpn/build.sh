@@ -12,6 +12,7 @@ patch -p1 -i "$PORT_SRC/mdns.patch"
 patch -p1 -i "$PORT_SRC/system-shapelib.patch"
 patch -p1 -i "$PORT_SRC/openssl4.patch"
 patch -p1 -i "$PORT_SRC/udev-rule-destdir.patch"
+patch -p1 -i "$PORT_SRC/lz4-compress-hc.patch"
 
 export LDFLAGS="$LDFLAGS -Wl,--strip-debug"
 

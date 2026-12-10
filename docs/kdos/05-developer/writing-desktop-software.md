@@ -300,6 +300,18 @@ The third step is needed because the attached `Plasmoid` is typed as the base `P
 which does not have your class's members. qmllint, Qt's checker for QML files, runs in
 [`make plasmatest`](testing.md) and fails a member read through the plain `Plasmoid`.
 
+A widget reads its settings through a `var` property that holds its configuration map
+(`readonly property var settings: Plasmoid.configuration`). A wallpaper's `configuration` and a
+System Monitor face's `controller.faceConfiguration` are read the same way. The QML type
+information that libplasma and libksysguard install describes that map as a
+`KConfigPropertyMap` with no members, so qmllint fails every setting read through it directly.
+Held as a `var` it is the same map, and a binding on one of its settings still follows the
+setting.
+
+A `QModelIndex`, the handle a Qt model gives for one of its items, is opaque to qmllint in the
+same way. QML hands an index back to its model (`model.data(model.index(row, 0), role)`) and never
+reads a member such as `row` from one.
+
 A QML module that several pieces import is built and installed as a module of its own. The
 checklist's `org.kdos.checklist` is one: the Welcome pages show it as well.
 
@@ -602,8 +614,8 @@ text dump of the tree with that surface's golden, the saved expected dump, under
 Only `make atspi ATSPI_ARGS=--update` writes a golden, because a golden describes the shipped
 image. Either way of running the gate fails a visible control without a name.
 
-`make check` runs the gate's own fixtures (`atspi-selftest`) and every preflight check above. It
-does not run the Qt suite, which needs the development image.
+`make check` runs the gate's own fixtures and loads every surface file (`atspi-selftest`), and
+runs every preflight check above. It does not run the Qt suite, which needs the development image.
 
 The C pieces (`kdos-runner`, `kdos-notice`) and the C helpers are tested by `testing/selftest.sh`,
 on the host. [Testing](testing.md) describes every harness.

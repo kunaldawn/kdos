@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = pam_u2f
+version     = 1.4.0
+release     = 1
+source      = https://developers.yubico.com/pam-u2f/Releases/$name-$version.tar.gz
+sha256      = a59927cea38ea8d91a6836a04e20fc629edde4204b16082f703f6db378e9c634  pam_u2f-1.4.0.tar.gz
+description = PAM module for FIDO2 and U2F security keys, in no PAM stack until you add it
+homepage    = https://developers.yubico.com/pam-u2f/
+license     = BSD-2-Clause
+depends     = pkgconf asciidoc pam libfido2 openssl

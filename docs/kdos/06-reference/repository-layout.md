@@ -82,7 +82,7 @@ kdos/
 │   ├── core/<shelf>/<name>/   one directory per upstream port, on one of 102 shelves
 │   │   ├── kpkgbuild          declarative metadata — parsed, never sourced
 │   │   ├── build.sh           the build; bash, run in the unpacked source
-│   │   ├── postinstall.sh     optional install-time hook (28 ports have one)
+│   │   ├── postinstall.sh     optional install-time hook (30 ports have one)
 │   │   ├── *.patch            optional patches, tracked (776 files)
 │   │   ├── kfs.md             optional: the port's note in KDOS from Scratch; never hashed
 │   │   ├── other support files  configuration, data files, single-file sources — tracked
@@ -257,7 +257,8 @@ kdos/
 │   ├── passplan.sh           the make commands that carry the changes since a commit onto a
 │   │                         tree built from it
 │   ├── rclanes.sh            a built tree's tree, binhost and slot image, as a release candidate
-│   ├── updatecompat.sh       the published v0.2 update client against a release candidate
+│   ├── updatecompat.sh       the published v0.2 update client against a release candidate,
+│   │                         and each hold in ports/holds-v0.3 against its recipe
 │   ├── recipemeta.py         every recipe's description, homepage and licence, and its catalogue row
 │   ├── optdeps.py            features a recipe switches off although a port provides them
 │   ├── visible-entries.allow the visible desktop entries preflight accepts though they read
@@ -273,7 +274,7 @@ kdos/
 │   ├── plasma-probe.sh, session-cost.sh, aboutcheck.sh
 │   │                         in a booted guest: the Plasma session whole, its cost, the About rows
 │   ├── atspi/                AT-SPI dumps of KDOS's surfaces and their goldens
-│   ├── fixtures/             recorded system state, 34 directories
+│   ├── fixtures/             recorded system state, 35 directories
 │   ├── vnc-shot.py           drive and photograph a real session
 │   ├── siteshots.sh          kdos.dev's screenshot gallery, taken from the release ISO
 │   ├── rig-image.sh          builds kdos-qemu-py, the image vnc-shot.py runs in
@@ -293,6 +294,7 @@ kdos/
 │   │                         on a booted machine
 │   ├── appsweep.sh, appreport.sh   launch catalogue applications and report
 │   ├── catsizes.py           what each catalogue application row adds, from apt's sizes
+│   ├── catcheck.py           every catalogue row against the snapshot, its vendors and its runtime
 │   ├── oomd-fire.sh          make the memory-pressure killer fire in a guest
 │   ├── usability.sh, usability.md   drive the desktop the way a person does, and its checklist
 │   ├── test_runner.py, report_gen.py   build individual ports, each in a fresh container

@@ -33,12 +33,15 @@ group with `sudo kdos update install`.
   installer and an installed system install from it with no network.
 - Laptop hardware on the medium: Qualcomm Atheros and Broadcom Wi-Fi and
   Bluetooth, and the Cirrus and TI speaker amplifiers.
-- Virtual machines: under QEMU with SPICE and under VMware, the guest tools
-  start by themselves, so the screen follows the window and the clipboard
-  is shared.
+- Virtual machines: under VirtualBox, under QEMU with SPICE and under
+  VMware, the guest tools start by themselves, so the screen follows the
+  window and the clipboard is shared. VirtualBox's shared folders appear
+  under /media.
 - Indian languages: Hindi, Tamil, Bengali and the other Indic scripts type
-  from the live session through the m17n engine, and the installer ticks
-  `lang-in`, the Indic tables, for an Indian keyboard or time zone.
+  through the m17n engine, in the live session too once its method is added
+  in System Settings → Input Method. For an Indian keyboard or time zone,
+  the installer ticks `lang-in`, the Indic tables, and each new account's
+  input methods include Hindi and Tamil.
 - VPNs in System Settings: OpenVPN, WireGuard, Cisco IPsec through vpnc,
   and AnyConnect, GlobalProtect, Fortinet and the other corporate VPNs
   through OpenConnect.
@@ -110,8 +113,6 @@ notes`, or Release Notes in the menu, shows them at any time.
 
 - KDOS is an early release by one person, tested mostly in virtual
   machines: on your hardware you may be the first to see a fault.
-- VirtualBox gets no guest additions: its screen does not follow the window
-  and the clipboard is not shared. Set the resolution in System Settings.
 - Phosphor mode, the CRT look, needs hardware OpenGL, and a virtual machine
   without it cannot turn it on.
 - The proprietary applications and the others that come from their
@@ -136,6 +137,10 @@ notes`, or Release Notes in the menu, shows them at any time.
   `sudo kdos update fetch` and then `sudo kdos update apply` install it in
   place, with no previous version to go back to; copy your home folder
   somewhere safe first.
+- On UEFI, Windows or another system on the same computer joins the boot
+  menu during the first start of 0.3, once its desktop has stayed up for a
+  minute; `sudo kdos-bootctl loaders` looks again after a system is
+  installed or removed.
 - PostgreSQL is now 19, which does not start on a database cluster 0.2's
   PostgreSQL 18 made. Before updating, dump every database into your home
   folder, which both versions share:

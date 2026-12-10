@@ -46,10 +46,12 @@ windows. libobs links libX11 and xcb on Linux unconditionally, and that plugin i
   GPL of the OBS binary that ships. FFmpeg's AAC encoder is used instead.
 - `ENABLE_SNDIO=OFF` — Used with `ENABLE_AJA=OFF`, `ENABLE_DECKLINK=OFF`, `ENABLE_NVENC=OFF`,
   `ENABLE_FFMPEG_NVENC=OFF` and `ENABLE_QSV11=OFF`. Together they leave out the sndio audio
-  input, AJA and DeckLink capture cards, NVIDIA NVENC and Intel QSV. sndio, AJA's libajantv2,
-  NVENC's FFnvcodec headers and QSV's libvpl are not ports. DeckLink builds from the SDK headers
-  in OBS's own tree, but a card works only through `libDeckLinkAPI.so`. That library is loaded
-  at run time from Blackmagic's proprietary Desktop Video driver, which is not a port.
+  input, AJA and DeckLink capture cards, NVIDIA NVENC and Intel QSV. sndio, AJA's libajantv2 and
+  NVENC's FFnvcodec headers are not ports. DeckLink builds from the SDK headers in OBS's own tree,
+  but a card works only through `libDeckLinkAPI.so`. That library is loaded at run time from
+  Blackmagic's proprietary Desktop Video driver, which is not a port. QSV would link
+  [libvpl](#port-libvpl), a port this build leaves out. OBS encodes on Intel graphics through its
+  VA-API encoders instead.
 - `ENABLE_TEST_INPUT=OFF` — Builds no test sources.
 
 ## Notes

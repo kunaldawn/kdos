@@ -688,9 +688,20 @@ gen_vendor() {
             done
 
             # If we collected any requirements in this batch, download them all at once
+            # One resolution for the whole round fails outright when two
+            # packages pin the same backend apart (babel's hatchling~=1.27
+            # beside platformdirs' hatchling>=1.29), and would leave every
+            # requirement of the round out; each is then downloaded alone.
             if [ -s "batch_requirements.txt" ]; then
                 echo "   Downloading batched build dependencies..."
-                pip3 download --no-binary :all: --dest vendor -r batch_requirements.txt || echo "⚠  Batched build dependency download failed"
+                if ! pip3 download --no-binary :all: --dest vendor -r batch_requirements.txt; then
+                    echo "⚠  Batched build dependency download failed; downloading each requirement alone"
+                    sort -u batch_requirements.txt | while IFS= read -r req; do
+                        [ -n "$req" ] || continue
+                        pip3 download --no-binary :all: --dest vendor "$req" ||
+                            echo "⚠  Build dependency $req could not be downloaded"
+                    done
+                fi
                 rm batch_requirements.txt
             fi
 

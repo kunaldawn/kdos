@@ -36,7 +36,7 @@ KDOS also makes choices that most distributions do not, and each choice has a co
 - **[No systemd init](https://kdos.dev/features/#no-systemd-init)**: Most distributions start with systemd, a large program that brings the system up and runs its background services. KDOS starts with sysvinit, a much smaller one, and shell scripts you can read. A separate program, elogind, gives Plasma the logins and sessions it needs.
 - **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: The desktop is KDE Plasma 6.8.4 on Wayland, the display system that puts windows on the screen, with KDE's applications (KDE Gear 26.08.3). KDOS adds its own settings pages, widgets, effects and look.
 - **[Updates you can undo](https://kdos.dev/features/#updates-you-can-undo)**: On a whole-disk install of 25 GiB or more, KDOS keeps a second copy of the system. An update is written whole into that second copy. If the updated copy does not start, the computer goes back to the version that worked.
-- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,472 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
+- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,488 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
 - **[Signed end to end](https://kdos.dev/features/#signed-end-to-end)**: The recipes, the package list, every package and every update are signed. A signature shows who made a file and that nobody has changed it since. Your machine checks the signature before it installs anything.
 
 ## See it
@@ -72,7 +72,7 @@ Start here. It says what KDOS is and why it is built this way, how to install an
 
 For readers who want to see how KDOS is built. It goes step by step, in the manner of *Linux From Scratch*, with an entry for every package, and it has the commands for looking after a running machine.
 
-*17 parts · 452 chapters · an entry for each of the 2,472 packages · HTML and PDF*
+*17 parts · 452 chapters · an entry for each of the 2,488 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 
@@ -193,7 +193,7 @@ In VirtualBox 7, set the machine up like this:
 - Give it 4096 MB of memory.
 - Keep the **VMSVGA** graphics controller. VBoxVGA and VBoxSVGA leave the desktop frozen or black.
 
-KDOS ships no guest additions, so the screen does not follow the window and there is no shared clipboard. Set the resolution in System Settings › Display Configuration.
+The guest additions are already in KDOS, so there is no CD to insert. The screen follows the window, and the clipboard is shared once Devices › Shared Clipboard is set to Bidirectional.
 
 [Getting started](docs/kdos/02-user-guide/getting-started.md#try-it-in-a-virtual-machine-first) has the firmware paths of other distributions and the rest of VirtualBox's settings.
 
@@ -270,9 +270,9 @@ Software comes three ways. Discover, the software centre, shows all three side b
 
 | Way | What it is | From a terminal |
 |---|---|---|
-| **Native, prebuilt** | Any of the 2,472 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
+| **Native, prebuilt** | Any of the 2,488 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
 | **Native, built here** | The same port, compiled on your machine from its recipe. Discover labels it *Built from source* | `sudo kdos update install --source <name>` |
-| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 97 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
+| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 98 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
 
 Each native application with a menu entry has been started on KDOS, but they have [not been used in earnest](docs/kdos/06-reference/known-gaps.md#the-native-applications-have-been-opened-not-used), so expect rough edges.
 

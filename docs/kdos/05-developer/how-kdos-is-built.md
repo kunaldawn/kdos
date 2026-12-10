@@ -146,7 +146,11 @@ a released KDOS build tree and published as the release asset `kdos-sdk-<tag>.ta
 - This image trusts no KDOS binary. That makes it the bootstrap from nothing.
 - It is also the other half of a reproducibility cross-check. A build's packages come out the
   same in either image, which the package store's check mode measures
-  ([The package store](../03-architecture/packaging.md#the-package-store)).
+  ([The package store](../03-architecture/packaging.md#the-package-store)). `linux`, `python3`
+  and `libcamera` are the exceptions: they differ between any two builds
+  ([Reproducible packages](../03-architecture/packaging.md#reproducible-packages)). Every port
+  above `python3` is then keyed anew, so check mode builds those without a stored package to
+  compare.
 - A tree whose `ports/sdk.idx` pins nothing builds in `os-dev` and says so.
 
 `KDOS_ENGINE` names the engine. When it is unset, `script/lib/engine.sh` takes a real Docker whose
@@ -233,12 +237,12 @@ manager makes it, and it is held to its own `sha256 =` line like any other sourc
 
 These ports carry one:
 
-- 168 recipes in `ports/core` declare one with a `vendoring =` key: 80 Rust, 39 Go, 43 Python,
+- 169 recipes in `ports/core` declare one with a `vendoring =` key: 81 Rust, 39 Go, 43 Python,
   4 Haskell and 2 Node.
 - Five more name a vendor bundle with no `vendoring =` key: `python3-lsp-ruff` through its
   `pypackages` line, and the hand-made bundles of `pdfium`, `libreoffice`, `librepcb` and
   `surfer`.
-- That makes 173 ports that carry one in all.
+- That makes 174 ports that carry one in all.
 
 KDE's Rust is vendored the same way. `cxx-rust-cssparser`, `kdeplasma-addons`, `akonadi-search`
 and `kdepim-addons` build their Rust parts with cargo, through CMake or Corrosion, and cargo finds
@@ -359,9 +363,10 @@ phase again in the same run, `kpkg` first; see
 
 ## The cross toolchain: `00_cross`
 
-The first problem is that there is no compiler that produces KDOS programs. The container's
-compiler produces programs for Alpine. It looks for headers in the container's `/usr/include` and
-links against the container's libraries. A program built that way and copied into KDOS would carry
+The first problem is that there is no compiler that produces programs for the tree being built.
+The container's compiler, the previous release's in the KDOS SDK or Alpine's in `os-dev`, produces
+programs for the container. It looks for headers in the container's `/usr/include` and links
+against the container's libraries. A program built that way and copied into KDOS would carry
 the container's assumptions with it.
 
 So the first phase, `00_cross`, builds a **cross toolchain**: a compiler that runs in the

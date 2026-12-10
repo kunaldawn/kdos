@@ -997,9 +997,15 @@ private Q_SLOTS:
     }
 
     /* The Keyboard page's search: Alt with a letter types nothing into
-     * it, and a search that matches no layout says so where the list was. */
+     * it, a search that matches no layout says so where the list was, and
+     * emptying the search comes back to the chosen layout. The page reads
+     * a row's layout by KeyboardModel's role, which the application's QML
+     * module registers; this module is the page's QML alone, so the test
+     * registers the type under the module's name. */
     void keyboardSearch()
     {
+        qmlRegisterUncreatableType<KeyboardModel>("org.kdos.installer", 1, 0, "KeyboardModel",
+                                                  QStringLiteral("The keyboard list belongs to the Backend"));
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
@@ -1084,6 +1090,9 @@ private Q_SLOTS:
         search->setProperty("text", QString());
         QTRY_COMPARE(list->property("count").toInt(), 3);
         QTRY_VERIFY(!noMatch->property("visible").toBool());
+        // English (US), the chosen layout, is the second of the three in
+        // the order of their descriptions.
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
     }
 
     /* Tab reaches every group row of the Applications page, native and

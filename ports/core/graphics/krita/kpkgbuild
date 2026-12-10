@@ -9,10 +9,13 @@
 # ---------------------------------
 
 name        = krita
-version     = 6.0.4
-release     = 3
-source      = https://download.kde.org/stable/krita/$version/krita-$version.tar.xz
-sha256      = ef73e57fe20fa5bd896d53d4af6eb254e5ade83e6a39b47273dd320f9823ab4b  krita-6.0.4.tar.xz
+version     = 6.0.5.1
+release     = 1
+_minor      = ${version#*.}
+_patch      = ${_minor#*.}
+_dir        = ${version%%.*}.${_minor%%.*}.${_patch%%.*}
+source      = https://download.kde.org/stable/krita/$_dir/krita-$version.tar.xz
+sha256      = 1b51add796777b2821de7bab5877aba098ae3eaff78165f7d3f7853a2ee3ef7d  krita-6.0.5.1.tar.xz
 description = Krita: digital painting, illustration and frame-by-frame animation, for Qt 6
 homepage    = https://krita.org/
 license     = GPL-3.0-or-later

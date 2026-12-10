@@ -332,6 +332,16 @@ KDOS ships these:
 | `kdos-speech-sync.desktop` | `kdos speech sync` | Read Aloud for the clipboard |
 | `kdos-library-place.desktop` | `/usr/libexec/kdos/kdos-library-place` | The Library entry in Dolphin's Places |
 
+Two guest agents also start at every login. Each does nothing outside its own hypervisor (the
+program that runs the virtual machine):
+
+- `spice-vdagent.desktop` starts SPICE's session agent, which exits at once where the machine has
+  no SPICE channel.
+- `vboxclient.desktop` starts VirtualBox's shared clipboard. Its launcher starts `VBoxClient` only
+  where `/dev/vboxuser` exists.
+
+See [Virtual machines](../../kfs/16-wiki/virtual-machines.md#running-kdos-as-a-guest).
+
 The KDOS kded module, `kded-kdos`, is loaded by kded6 at start. Besides watching plasmashell, as
 described above, it does these jobs:
 
@@ -901,7 +911,9 @@ The engine is `fcitx5`, with these add-ons:
 - m17n (the Indic scripts and some sixty other languages, through `m17n-lib` and `m17n-db`);
 - table (`fcitx5-table-other`, `fcitx5-table-extra`);
 - Sayura (Sinhala);
-- Unikey (Vietnamese).
+- Unikey (Vietnamese);
+- Rime (Chinese through Rime's schemas, over `librime` and `rime-data`);
+- Chewing (Zhuyin, over `libchewing`).
 
 The m17n add-on is on the base image; the others come with a language group or by name.
 
@@ -946,7 +958,14 @@ none, `kdos-session-wrapper` and the Plasma environment script write one before 
   neither does;
 - then `pinyin`, `anthy` and `hangul`, the engines of the `lang-zh`, `lang-ja` and `lang-ko`
   groups;
-- then, when fcitx5-m17n is installed, `m17n_hi_inscript` and `m17n_ta_tamil99`.
+- then, on a machine set up for India, `m17n_hi_inscript` and `m17n_ta_tamil99`, when fcitx5-m17n
+  is installed.
+
+A machine is set up for India by the same rule the installer uses to tick `lang-in`: `in` is one
+of `XKBLAYOUT`'s layouts, or `/etc/localtime` links to `Asia/Kolkata`'s zone file. Other machines
+get no m17n item. The first `Ctrl+Space` turns the input method on at the first installed engine
+after the layout, so on a machine with no CJK group an m17n item would switch an English typist to
+Hindi. Those machines add an m17n method on the Input Method page.
 
 An existing profile is never rewritten, so the Input Method page's choices stand.
 

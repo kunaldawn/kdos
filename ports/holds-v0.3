@@ -16,9 +16,9 @@
 # rebuilt from that recipe against this tree's libraries, and is listed
 # here; `kdos-portup --revert <port>` does both, and the next release
 # retries every port listed. The version is the recipe's `version =`: a
-# line whose recipe names another version is stale, and the release's
-# update gate fails on it. A line starting with '#' and a blank line are
-# skipped.
+# line whose recipe names another version is stale, and
+# testing/updatecompat.sh fails on it, as on a line naming no port or
+# giving no reason. A line starting with '#' and a blank line are skipped.
 
 icu 78.3 ICU 79 (Unicode 18) aborts V8's gen-regexp-special-case in nodejs 26.10.0 and 26.13.1 (Check failed: ch <= 0xffff); lifts when nodejs carries V8 main's RemoveSupplementary change
 python3 3.14.10 Python 3.15 removes PyWeakref_GetObject(), which python3-pyqt5 5.15.11 (its last release) calls, so pyqt5 and its consumers (gnuradio, gr-osmosdr, python3-pyqtgraph) do not build; 3.14.10 is the newest 3.14
@@ -38,3 +38,16 @@ python3-pydantic-core 2.46.5 the pydantic 2.13.5 vendored in ocrmypdf 17.13.0 pi
 ocrmypdf 17.13.0 17.14.x needs pydantic 2.14, which pins pydantic-core 2.50.5, and python3-pydantic-core is held at 2.46.5
 python3-pyqt6-webengine 6.11.0 6.140.1 built over Qt 6.12 enables its QtWebEngine_6_12_0 bindings, which name API that Qt WebEngine 6.11.3 lacks; moves with qt6-qtwebengine (series = 6.11), for which Qt has published no 6.12
 netgen 6.2.2604 6.2.2608 removes netgen::Point3d, makes PointIndex(int) and Segment's fields private and renames EdgePointGeomInfo's u/v, all of which FreeCAD 1.1.4's bundled NETGENPlugin (salomesmesh) uses
+elogind 255.27 257.16 does not build on musl after its upstreamed patches are dropped and nss-elogind and userdb are disabled: userdb.c uses struct sgrp, which 0001 does not cover, and netlink-types-rtnl.c includes <linux/if_tunnel.h> without <netinet/ip.h>; 255.27 is the newest 255 (series = 255)
+mumble 1.5.939 1.6 moves to Qt 6 and so to OpenSSL 4 in place of the openssl3 slot, and SelfSignedCertificate.cpp does not compile against OpenSSL 4's const X509_get_subject_name; it needs a recipe rewrite, a patch and system rnnoise
+libtraceevent 1.9.0 git.kernel.org answers the 1.9.1 snapshot with an empty HTTP 200, so there is no 1.9.1 source to hash
+libtracefs 1.8.3 git.kernel.org answers the 1.8.4 snapshot with an empty HTTP 200, so there is no 1.8.4 source to hash
+libdbusmenu-lxqt 0.4.0 0.5.0 requires lxqt2-build-tools (find_package REQUIRED), which is not a port
+openvdb 13.0.0 14.0 removes io::File::setCopyMaxBytes, which Blender 5.3 calls; the version follows Blender's pin (series = 13.0)
+opencascade 7.9.3 OCCT 8.0 makes broad source-incompatible changes and none of its 8 consumers supports it; 7.9.3 is the newest 7.x (series = 7)
+wine-mono 10.4.1 Wine 11.0 looks for wine-mono 10.4.1 exactly (MONO_VERSION in dlls/appwiz.cpl/addons.c), so 11.3.0 breaks Wine's run-time lookup; moves only with Wine (series = 10.4.1)
+libixion 0.20.0 labplot 2.12.1, its newest release, finds libixion and liborcus only up to 0.20; lifts with liborcus and mdds once a labplot release finds libixion 0.21 and liborcus 0.22 (series = 0.20)
+liborcus 0.20.2 held with libixion for labplot 2.12.1; orcus 0.22 also needs ixion 0.21 and mdds 4 (series = 0.20)
+mdds 3.2.1 mdds 4 works only with ixion 0.21 and orcus 0.22, which are held for labplot (series = 3)
+python3-ipykernel 6.31.0 the spyder-kernels in spyder's vendor bundle pins ipykernel below 7, and 7.x needs nest-asyncio2, which is not a port (series = 6)
+ca-certificates 3.130 the recipe fetches certdata.txt from raw.githubusercontent.com/nss-dev/nss, which answers 404 for every tag, 3.130's included: GitHub redirects that repository to mozilla/nss and raw.githubusercontent.com does not follow, so no newer NSS release is found at the recipe's URL; 3.134 is at raw.githubusercontent.com/mozilla/nss and the bump moves the source URL there

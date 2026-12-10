@@ -17,7 +17,9 @@
  * A SHORT RUN IS WAITED FOR. `kdos-bootctl status`, `try` and `mark-good`
  * each read or write one small file on the ESP and exit; run_sync waits for
  * one with the bus unattended for those milliseconds rather than splitting
- * every caller into two halves.
+ * every caller into two halves. The one longer run is a root's first
+ * confirmed boot, whose `mark-good` also mounts each other ESP read-only to
+ * look for another system's loader.
  *
  * Every child execs an argument vector, never a shell, starts with the
  * signals a process starts with, and has /dev/null for its input. Its output

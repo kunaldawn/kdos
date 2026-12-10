@@ -18,8 +18,9 @@ package, and a `disabled` one stays off whatever else is installed first.
 
 The vendor GPU plugins `nvcodec`, `qsv` and `hip` are the exception: they stay at `auto` and are
 built. They link no library beyond GLib and GStreamer's own, and load NVIDIA's, Intel's or AMD's
-runtime only when they run. `qsv` compiles Intel's dispatcher from the copy in the source and
-reaches the GPU through the VA library built here.
+runtime only when they run. Intel's runtime is [vpl-gpu-rt](#port-vpl-gpu-rt), which drives the
+GPU through [intel-media-driver](#port-intel-media-driver). `qsv` compiles Intel's dispatcher from
+the copy in the source and reaches the GPU through the VA library built here.
 
 - `-Dintrospection=enabled` — Generates the GIR files for the libraries, such as `GstPlay-1.0`
   and `GstWebRTC-1.0`. A GIR file describes a library's functions so that other languages can call

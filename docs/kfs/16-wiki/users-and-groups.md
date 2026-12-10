@@ -264,16 +264,26 @@ Keep at least one account in `wheel` while `root` is locked, or nobody can admin
 
 ### Changing a login shell
 
-The login shell is the program that reads your commands in a terminal. This changes your own to
-zsh:
+The login shell is the program that reads your commands in a terminal. This installs fish and
+changes your own to it:
 
 ```bash
-chsh -s /bin/zsh
+sudo kdos update install fish
+chsh -s /usr/bin/fish
 ```
 
-The shell must be listed in `/etc/shells` and installed. The session wrapper, the script the
-greeter runs to start the desktop, starts Plasma from a login shell of whichever of bash or zsh it
-is, so either one's profile reaches the desktop.
+The shell must be listed in `/etc/shells` and installed. bash is on the image; [zsh](#port-zsh)
+and [fish](#port-fish) are ports that `/etc/shells` lists already.
+
+The session wrapper, the script the greeter runs to start the desktop, makes sure your profile
+reaches the desktop whichever shell you choose:
+
+- For bash or zsh, it starts Plasma from a login shell of that shell, which reads that shell's own
+  login files.
+- For any other shell, fish among them, it reads `/etc/profile` and `~/.profile` itself.
+
+A console or SSH login into fish reads `/etc/profile` through `/etc/fish/conf.d/kdos-profile.fish`,
+which the fish package installs.
 
 ### On the live medium
 

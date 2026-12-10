@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = tor
+version     = 0.4.9.18
+release     = 1
+source      = https://dist.torproject.org/$name-$version.tar.gz
+sha256      = d40321e3b9fadd8783e2c9d1606586592f2c65184b1c6e81d1fbe3fd586cdc59  tor-0.4.9.18.tar.gz
+description = The Tor onion router: an anonymising SOCKS proxy, off until it is given a torrc
+homepage    = https://www.torproject.org/
+license     = BSD-3-Clause AND GPL-3.0-only
+depends     = pkgconf libevent openssl zlib xz zstd libseccomp libcap

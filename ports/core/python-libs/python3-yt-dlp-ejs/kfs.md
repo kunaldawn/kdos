@@ -9,9 +9,8 @@ package and runs them in a JavaScript engine. In KDOS that engine is
 Without the scripts yt-dlp lists no playable format for most YouTube videos. Haruna, mpv and
 PlasmaTube play YouTube through the `yt-dlp` command, so they would play nothing.
 
-AudioTube is the exception. It calls yt-dlp as a Python module, which reads no configuration file
-and so looks only for Deno, another JavaScript runtime; see
-[Known gaps](../../../../docs/kdos/06-reference/known-gaps.md#audiotube-cannot-solve-youtubes-javascript-challenges).
+AudioTube calls yt-dlp as a Python module instead, and a module reads no configuration file.
+[audiotube](#port-audiotube)'s patch has it take the JavaScript runtimes from the same file.
 
 ## Notes
 

@@ -60,3 +60,10 @@ Saved passwords go through libsecret.
 
 ## Patches
 - `vnc-link-gnutls.patch` — Adds `gnutls` to the libraries the VNC plugin, `remmina-plugin-vnc`, links in `plugins/vnc/CMakeLists.txt`.
+
+## Notes
+On Plasma, Remmina asks KWin which monitor comes first through `kde-output-order-v1`, a Wayland
+protocol from [plasma-wayland-protocols](#port-plasma-wayland-protocols), and takes that
+monitor's geometry for the connection window. The configure step finds the protocol's XML file
+and generates its client code with `wayland-scanner` from [wayland](#port-wayland), so both are
+in `depends`. Without the XML file the support is left out with only a status message.

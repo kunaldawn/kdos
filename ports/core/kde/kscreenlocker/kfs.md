@@ -39,7 +39,10 @@ four parts.
 - `-D KSCREENLOCKER_PAM_FACE_SERVICE=disabled` — Compiles face unlocking out. It needs a PAM module
   for face recognition, such as Howdy's, and none is a port.
 - `-D KSCREENLOCKER_PAM_UNIVERSAL2FACTOR_SERVICE=disabled` — Compiles unlocking with a U2F or FIDO2
-  key out. It needs `pam_u2f`, which is not a port.
+  key out. The authenticator runs a PAM service of its own whose stack names `pam_u2f`, from
+  [pam_u2f](#port-pam_u2f), and KDOS puts that module in no stack: a key is added to a stack by
+  the administrator (see
+  [Known gaps](../../../../docs/kdos/06-reference/known-gaps.md#a-security-key-unlocks-nothing-until-you-add-it-to-a-pam-stack)).
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_loginctl=ON` — Makes `loginctl`, from [elogind](#port-elogind),
   a requirement of the configure, the step where CMake checks what the build needs. The window a
   crashed greeter leaves tells the user to run `loginctl unlock-session` from another virtual

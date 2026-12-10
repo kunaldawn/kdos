@@ -2,16 +2,16 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
 
 --- a/Main.qml
 +++ b/Main.qml
-@@ -14,6 +14,8 @@
+@@ -13,6 +13,8 @@
+ import org.kde.plasma.components as PlasmaComponents3
  import org.kde.plasma.private.keyboardindicator as KeyboardIndicator
- import org.kde.plasma.workspace.keyboardlayout as Keyboards
  import org.kde.kirigami as Kirigami
 +import org.kde.plasma.plasma5support as P5Support
 +import org.kde.plasma.workspace.components as WorkspaceComponents
  
  import org.kde.breeze.components
  
-@@ -43,13 +45,26 @@
+@@ -42,13 +44,26 @@
      Item {
          id: wallpaper
          anchors.fill: parent
@@ -39,7 +39,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
                  sceneBackgroundImage: config.background
              }
          }
-@@ -133,7 +148,7 @@
+@@ -132,7 +147,7 @@
              }
          }
  
@@ -48,7 +48,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
              id: clock
              property Item shadow: clockShadow
              visible: y > 0 && config.showClock === "true"
-@@ -214,6 +229,7 @@
+@@ -213,6 +228,7 @@
                          text: i18ndc("plasma-desktop-sddm-theme", "Suspend to disk", "Hibernate")
                          onClicked: sddm.hibernate()
                          enabled: sddm.canHibernate
@@ -56,7 +56,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
                      },
                      ActionButton {
                          icon.name: "system-suspend"
-@@ -459,10 +475,25 @@
+@@ -461,10 +477,25 @@
                  }
              }
  
@@ -84,7 +84,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
                      // Otherwise the password field loses focus and virtual keyboard
                      // keystrokes get eaten
                      userListComponent.mainPasswordBox.forceActiveFocus();
-@@ -500,6 +531,51 @@
+@@ -502,6 +533,51 @@
                  Layout.fillWidth: true
              }
  
@@ -136,7 +136,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
              Battery {}
          }
      }
-@@ -519,6 +595,7 @@
+@@ -521,6 +597,7 @@
              //takes to complete the init
              mainStack.opacity = 0
              footer.opacity = 0
@@ -144,7 +144,7 @@ Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent b
          }
      }
  
-@@ -533,4 +610,42 @@
+@@ -535,4 +612,42 @@
          interval: 3000
          onTriggered: notificationMessage = ""
      }

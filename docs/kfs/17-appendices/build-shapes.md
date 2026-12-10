@@ -94,7 +94,7 @@ Use this shape for a project that ships a `configure` script. The script is run 
 [pv](#port-pv) and [acl](#port-acl) are built with this shape, each with its own switches in place
 of some of these:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1128-1130 pin=1455cb9a0681 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1130-1132 pin=1455cb9a0681 lang=bash -->
 
 configure takes the exported flags by itself. In the chroot phases it also reads the site file
 `script/env/config.site`, which `CONFIG_SITE` names. That file places `sysconfdir`,
@@ -107,7 +107,7 @@ read the site file. See [autotools](../../kdos/05-developer/writing-ports.md#aut
 Use this shape for a project that ships a `meson.build` file. meson configures into a build
 directory and ninja builds it:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1157-1160 pin=f119190e4a66 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1159-1162 pin=f119190e4a66 lang=bash -->
 
 Three things in it are deliberate:
 
@@ -136,7 +136,7 @@ project itself. It writes build files for another tool, such as make or Ninja, t
 part of CMake that writes them for one such tool is called a generator. The reference shape uses
 make as CMake's generator:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1228-1233 pin=d390ab3f3189 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1230-1235 pin=d390ab3f3189 lang=bash -->
 
 The tree's commonest form uses Ninja instead, with CMake's own build and install commands. The KDE
 Frameworks are built this way, here [karchive](#port-karchive):
@@ -162,7 +162,7 @@ See [cmake](../../kdos/05-developer/writing-ports.md#cmake) and
 cargo is the build tool of the Rust language. A Rust program builds from its vendor bundle, with
 no network:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1273-1279 pin=56bff5f813e7 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1275-1281 pin=56bff5f813e7 lang=bash -->
 
 The bundle, `<name>-vendor-<version>.tar.xz`, holds every crate the program needs and the cargo
 configuration that points cargo at them. A crate is a package of Rust code.
@@ -181,7 +181,7 @@ The program is copied into `$PKG` by hand, since `cargo build` installs nothing.
 
 A Go program builds from its module vendor tree, also offline:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1349-1352 pin=945a281da9a7 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1351-1354 pin=945a281da9a7 lang=bash -->
 
 `-ldflags "-s -w"` is required, because the Go linker otherwise writes DWARF and a symbol table that
 kpkg does not strip. DWARF is the format debugging information is stored in.
@@ -224,7 +224,7 @@ kpkg compiles the bytecode afterwards. See
 qmake is the build tool that comes with Qt. Use this shape for a Qt project that ships a `.pro`
 file:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1419-1422 pin=3c09c3145853 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1421-1424 pin=3c09c3145853 lang=bash -->
 
 qmake reads no flags from the environment, so the three `QMAKE_*_RELEASE` variables hand it the
 exported ones, and `CONFIG+=release` keeps a debug build out. The install goes to `INSTALL_ROOT`,
@@ -257,7 +257,7 @@ See [Python, Perl, Haskell, Node and OCaml modules](../../kdos/05-developer/writ
 
 Use this shape for a project with only a makefile:
 
-<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1529-1531 pin=88831e0ba377 lang=bash -->
+<!-- kfs:include docs/kdos/05-developer/writing-ports.md lines=1531-1533 pin=88831e0ba377 lang=bash -->
 
 The flags are exported, not passed as make arguments. A variable on the make command line overrides
 the makefile's own assignment of it. Passing `CFLAGS=...` there would discard whatever the

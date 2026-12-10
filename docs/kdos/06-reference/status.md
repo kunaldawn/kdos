@@ -106,7 +106,7 @@ skip with its reason rather than passing silently.
 
 **Native applications.** The natively ported applications are mostly unproved.
 
-- The lists of the userland phases, `40_lang` to `44_apps`, name 2,209 recipes for the languages,
+- The lists of the userland phases, `40_lang` to `44_apps`, name 2,223 recipes for the languages,
   the system, the graphical stacks, the toolkits and the applications. Every source is fetched
   and hashed.
 - On the live ISO under QEMU, Dolphin, Konsole, Kate, Okular, Discover, System Settings, KRunner,
@@ -134,7 +134,7 @@ describes it, and its *recipe* is the set of files that say how to build it. See
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| The ports tree | Stable | 2,472 recipes, 2,428 of them upstream ports on 102 shelves, listed by shelf in the [Ports catalogue](ports-catalogue.md). Preflight checks three things: that every recipe parses, that it sits where the layout says under a name no other port has, and that every dependency resolves |
+| The ports tree | Stable | 2,488 recipes, 2,444 of them upstream ports on 102 shelves, listed by shelf in the [Ports catalogue](ports-catalogue.md). Preflight checks three things: that every recipe parses, that it sits where the layout says under a name no other port has, and that every dependency resolves |
 | kpkg, the package manager | Stable | It has built the whole tree. The self-test builds and installs synthetic ports through it. It asserts ownership under merged `/usr`, the shared indexes a package feeds, and skip-if-installed comparing the recipe hash. A staged tree that breaks a packaging rule is refused with that rule's message |
 | Reproducible packages | Stable | The self-test builds one synthetic port twice, the second time with umask `077`, `TZ=Asia/Kolkata`, `XZ_OPT='-e --check=sha256 -T1'` and a 300 MiB `XZ_DEFAULTS` memory limit. It requires the two packages to be byte-identical, owned by uid and gid 0 with epoch modification times, and equal to their tar recompressed on two threads with `xz -9 --block-size=32MiB`. It also installs the port through `kpkg install`, once with the deleted `xz -0` package and once with a kept cache that must match the `-9` bytes. Full-size ports are not rebuilt twice by any harness |
 | The build system | Stable | It builds the distribution. The self-test drives `kdosbuild` headless over a synthetic two-phase tree: a build, a snapshot, a restore that resumes after it, plan narrowing (which suppresses snapshots and sets `KDOS_REPLAY`), a deliberate failure that stops the build without a snapshot, and the `--json` event stream. A second fixture checks that a chroot package phase runs no step for a port installed and current, and does run one for a forced, an edited (before the phase or during it) or an unfindable port. `kdosbuild --selftest` separately asserts the view geometry, the log classifier, the retry of a failed phase, the jobserver and the merge of `build/snapshots/timings.json`, with the machine each figure is filed under. The KDE ports of `43_toolkits`, `44_apps` and `50_desktop` have not been through a full build |
@@ -143,19 +143,19 @@ describes it, and its *recipe* is the set of files that say how to build it. See
 | The pack format | Stable | Malformed footers, both footer formats, signature states and a flipped payload byte are each asserted by the library self-test |
 | The binary host | In progress | Signing, the index and deltas are asserted against a synthetic port, and `kdos update` installing only what a signed index covers is asserted against a fixture binhost. `make build KDOS_MAKE_BINHOST=1` writes a signed one to `build/binhost/` with its release index, and `ports/publish --release` publishes it sharded across releases of at most 1,000 assets, the v0.2 binhost among them. The self-test asserts `kdos update install` against a fixture binhost: a port prebuilt, a port planned as a build here, a group by its members, an install into another root (prebuilt only), the installer's pending record, and a package whose origin is `source` counted as a build rather than looked for in the index. No machine has installed a port from the published binhost under a harness |
 | Updates | In progress | The self-test signs a slot image, rebuilds it from a seed root and its delta, refuses a tampered one, carries a machine's configuration into an armed slot, writes a newer image into the inactive slot, and arms only a slot an acquire filled. The release index is asserted to split 2,001 files 1,000, 1,000 and 1 in path order, and to find a slot image through its sharded, signed form. It is asserted to be refused unsigned, signed by an untrusted key, edited, for another release, with no `releases` root, or naming a file of other bytes; a binhost index or manifest it does not name is never offered. `kdos-sysupdated` is driven over fixture slots the way Discover calls it, its API diffed against Discover's own. `kpkg fetch`'s archive-then-upstream order and its refusal of a copy with the wrong hash are asserted. The self-test also asserts that a slot image carries the base alone, and that a port installed on purpose which the release's binhost does not hold refuses the image lane before the slot is written unless it was built here. v0.2 publishes a binhost and no slot image, and there is no later release for an installed machine to update to, so no update from a published release has been applied on one; the image lane has run on an installed virtual machine from a signed local image only. See [Known gaps](known-gaps.md#the-update-path-has-not-been-run-against-a-published-tree) |
-| The application catalogue | Stable | 97 applications and 2 datasets over 8 runtimes and 2 base packs, offered in 6 groups (16 `group` lines), none preselected, at a Debian snapshot and base image pinned to one date. 31 come from their publishers (9 GitHub `.deb` releases, 3 `.deb` URLs, 11 apt repositories, 8 archives), 14 of them proprietary. Boxed applications are updated with `kdos app update` and from Discover. Preflight checks the catalogue's rows against the tree. Applications are built on demand on the machine; the image carries the catalogue and no applications |
+| The application catalogue | Stable | 98 applications and 2 datasets over 8 runtimes and 2 base packs, offered in 6 groups (15 `group` lines), none preselected, at a Debian snapshot and base image pinned to one date. 31 come from their publishers (9 GitHub `.deb` releases, 3 `.deb` URLs, 11 apt repositories, 8 archives), 14 of them proprietary. Boxed applications are updated with `kdos app update` and from Discover. Preflight checks the catalogue's rows against the tree. Applications are built on demand on the machine; the image carries the catalogue and no applications |
 
 Four of the rows above are shortened. This is what each one rests on.
 
 **The ports tree.**
 
-- Of the 2,472 recipes, 0 are absent from the build tree's package database once a build has run
+- Of the 2,488 recipes, 0 are absent from the build tree's package database once a build has run
   every phase, and the database holds no name that no recipe gives.
 - Every port is installed by a package phase, as a name on its list or as a dependency of one
   that no earlier phase installed: 15 by `20_selfhost` (its list names 9), 127 by `30_foundation`
-  (its list names 138, 11 of them installed by `20_selfhost`), 22 by `31_compilers`, 189 by
-  `40_lang`, 1,057 by `41_system`, 194 by `42_graphics`, 345 by `43_toolkits`, 424 by `44_apps`,
-  97 by `50_desktop` and 2 by `60_kernel`. `python3 testing/phaseclosure.py` prints these figures,
+  (its list names 138, 11 of them installed by `20_selfhost`), 22 by `31_compilers`, 190 by
+  `40_lang`, 1,067 by `41_system`, 196 by `42_graphics`, 345 by `43_toolkits`, 425 by `44_apps`,
+  99 by `50_desktop` and 2 by `60_kernel`. `python3 testing/phaseclosure.py` prints these figures,
   and `testing/bookcounts.py` fails on a recipe that no phase installs unless `ports/unbuilt` names
   it.
 - On a built tree, you can list the absent names yourself. They are what `comm -23` prints when it
@@ -247,7 +247,7 @@ integration, updates, look and accessibility that KDOS adds to it. See
 | Phosphor mode | Experimental | `kdos phosphor` is asserted to put back every key it changed. The KDOS motion effects have run in a headless KWin on software rendering with animations forced, which shows the motion and says nothing about its cost on a GPU. The CRT pass refuses software rendering and has not been seen. See [Known gaps](known-gaps.md#phosphor-mode-needs-hardware-opengl) |
 | The `kdos` command | In progress | The self-test compiles `kdos-tools` and runs most of the 47 subcommands against fixtures or a fake session bus: `app`, `appid`, `backup`, `checklist`, `clone`, `cve`, `desk`, `doctor`, `help`, `hey`, `hostname`, `keymap`, `locale`, `march`, `menu`, `notify`, `panel`, `persist`, `phosphor`, `places`, `privacy`, `rebuild`, `remind`, `report`, `search`, `share`, `speech`, `theme`, `thumb`, `tiling`, `timezone`, `toggle` and `update` among them. See [The kdos command](../04-programs/kdos-command.md) |
 | The theme system | Stable | `kdos-theme` generates every accent's colour scheme, editor theme, Konsole profile, qt5ct palette, wallpaper and greeter look at build time and fails the build on a scheme below its contrast floor. `kdos theme --audit` re-runs the terminal programs' generators and compares. The self-test requires an edited, a deleted and a stray file each to be caught and repaired, and an accent change in a session to move only what is KDOS's |
-| Accessibility | Experimental | `testing/atspi/` dumps each KDOS surface's AT-SPI tree (the description of a window that a screen reader reads) and compares it with a committed golden on a booted image. `make atspi-selftest` checks the dump format on fixtures, and no golden has been taken from an image yet. Orca has not been heard on one |
+| Accessibility | Experimental | `testing/atspi/` dumps each KDOS surface's AT-SPI tree (the description of a window that a screen reader reads) and compares it with a committed golden on a booted image. `make atspi-selftest` checks the dump format on fixtures and loads every surface file, and no golden has been taken from an image yet. Orca has not been heard on one |
 
 ## Applications and boxes
 
@@ -313,8 +313,8 @@ checkout and you should get the same number.
 
 | Measurement | Value | Command |
 |---|---|---|
-| Port recipes | 2,472 | `find ports/core src/system src/art src/desktop src/daemons -name kpkgbuild \| wc -l` |
-| — in `ports/core` | 2,428 | `find ports/core -name kpkgbuild \| wc -l` |
+| Port recipes | 2,488 | `find ports/core src/system src/art src/desktop src/daemons -name kpkgbuild \| wc -l` |
+| — in `ports/core` | 2,444 | `find ports/core -name kpkgbuild \| wc -l` |
 | — in `src/system` | 8 | `find src/system -name kpkgbuild \| wc -l` |
 | — in `src/art` | 8 | `find src/art -name kpkgbuild \| wc -l` |
 | — in `src/desktop` | 21 | `find src/desktop -name kpkgbuild \| wc -l` |

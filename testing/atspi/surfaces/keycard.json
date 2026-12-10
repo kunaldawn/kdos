@@ -1,0 +1,9 @@
+{
+  "app": "dbus-send --session --print-reply --dest=org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'string:KDOS Key Card'",
+  "attach": "kwin_wayland",
+  "close": "dbus-send --session --print-reply --dest=org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'string:KDOS Key Card'",
+  "settle": 3,
+  "steps": [],
+  "mask": [],
+  "allow_unnamed": []
+}

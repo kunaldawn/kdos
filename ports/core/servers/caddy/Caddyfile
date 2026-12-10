@@ -1,0 +1,19 @@
+# Caddy on KDOS. `caddy run --config /etc/caddy/Caddyfile` starts it.
+#
+# Certificates come from Caddy's own local CA (`local_certs`, `tls internal`).
+# Caddy's default asks Let's Encrypt for one, which fails at every start on a
+# machine with no route to the internet, and the site then serves nothing.
+# Trust the local CA's root once and every site below is https.
+{
+	auto_https disable_redirects
+	local_certs
+}
+
+# The offline library, served to any browser on the LAN with no client
+# install, once `kdos-power firewall caddy on` has opened 8443. The firewall's
+# `caddy` name opens 8443 alone, so a site on another port needs a rule of its
+# own in /etc/nftables.d. kiwix-serve is expected on 8080.
+:8443 {
+	tls internal
+	reverse_proxy localhost:8080
+}

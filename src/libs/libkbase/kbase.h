@@ -79,12 +79,9 @@ const char *kb_human_size(unsigned long long bytes);
  * the same small score, because a caller filtering as somebody types starts
  * with nothing typed.
  *
- * THERE IS ONE OF THESE ON PURPOSE. The palette, the launcher and the Start
- * menu search the same applications, and three private matchers meant three
- * answers to one query — which teaches a person that the search cannot be
- * relied on. A caller that sorts on this must sort DESCENDING; the matcher
- * this replaced in `launcher.c` was lower-is-better, and a sort left ascending
- * ranks a correct list backwards.
+ * No program outside the self-test calls it; KRunner does the desktop's
+ * searching. A caller that sorts on this must sort DESCENDING: a sort written
+ * for a lower-is-better matcher ranks a correct list backwards.
  */
 int kb_fuzzy(const char *hay, const char *needle);
 
@@ -209,11 +206,6 @@ int kb_trash_empty(void);		/* items removed, or -1             */
 const char *kb_runtime_dir(void);	/* $XDG_RUNTIME_DIR, or /tmp       */
 const char *kb_home_dir(void);		/* $HOME, or /root                 */
 
-/* A virtual machine, by the DMI vendor string. The idle timers and the lid
- * policy both default to off here: a blanked screen over VNC cannot be told
- * from a crash, and a VM's lid event is a stray ACPI report. Misses a
- * hypervisor not on its list, which fails in the safe direction. */
-int kb_in_vm(void);
 /* a + "/" + b, malloc'd, with exactly one slash at the join: none is added
  * after an `a` that ends in one, and the leading slashes of `b` are dropped,
  * so ("/", "usr/share/man") is "/usr/share/man". An empty `a` gives "/" + b.

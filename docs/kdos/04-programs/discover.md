@@ -257,14 +257,16 @@ application backend has none.
 **The Home page.** On KDOS the Home page is therefore Editor's Choice alone: the eight entries of
 `featured.json`.
 
-- Five native ports lead it: Krita, GIMP, Inkscape, Kdenlive and Endless Sky. Each is a
+- Five native ports lead it: Krita, darktable, Inkscape, OBS Studio and Endless Sky. Each is a
   `kdos-backend://port/<name>` link to the binary host's prebuilt package.
 - Three boxed catalogue applications follow: VSCodium, Xournal++ and KStars.
 
 A port's card appears once the binary host's catalogue has been read, which needs the network once.
-Offline, the Home page shows the boxed three. No GTK 4 application is featured, because GTK 4 exits
-at start on a software renderer. A boxed application that duplicates one the base system carries is
-not featured either.
+Offline, the Home page shows the boxed three. Three kinds of application are not featured:
+
+- a GTK 4 application, because GTK 4 exits at start on a software renderer;
+- a port that `ports/base` names, because every machine already has it installed;
+- a boxed application that duplicates one the base system carries.
 
 **A catalogue application's page** shows:
 
@@ -289,8 +291,8 @@ Two backend tests hold this. They run over the shipped `featured.json` and catal
 host catalogue that mirrors the release's entries for the featured ports:
 
 - `featuredIcons` fails when an entry is neither a port nor a catalogue application, when a port
-  follows a boxed entry, when a boxed entry is a GTK 4 row, or when an entry would draw
-  `kcolorchooser` or `applications-other`.
+  follows a boxed entry or is one `ports/base` names, when a boxed entry is a GTK 4 row, or when an
+  entry would draw `kcolorchooser` or `applications-other`.
 - `featuredComplete` fails when an entry's page would lack an author, a licence or a description,
   or its summary repeats its name.
 

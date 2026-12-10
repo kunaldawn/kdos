@@ -9,6 +9,9 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 -i "$PORT_SRC/msghdr-musl.patch"
+patch -p1 -i "$PORT_SRC/ffmpeg81-cuda-types.patch"
+
 case "$(uname -m)" in
 	aarch64) _march=armv8-a ;;
 	*) _march=x86-64 ;;
@@ -53,6 +56,9 @@ cmake -B build -G Ninja \
 	-DENABLE_FOBOS=ON \
 	-DENABLE_PACK_MIRSDRAPI=OFF \
 	-DCSPICE_INCLUDE_DIR=/usr/include/cspice \
+	-DAPT_FOUND=ON \
+	-DAPT_INCLUDE_DIR=/usr/include/apt \
+	-DAPT_LIBRARIES=/usr/lib/libapt.so \
 	-DCM256CC_DIR=/usr \
 	-DCMAKE_DISABLE_FIND_PACKAGE_CUDAToolkit=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineCore=ON \

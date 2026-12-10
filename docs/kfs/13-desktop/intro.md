@@ -144,7 +144,10 @@ languages they handle:
 - the tables of [fcitx5-table-other](#port-fcitx5-table-other) and
   [fcitx5-table-extra](#port-fcitx5-table-extra);
 - [fcitx5-sayura](#port-fcitx5-sayura) for Sinhala;
-- [fcitx5-unikey](#port-fcitx5-unikey) for Vietnamese.
+- [fcitx5-unikey](#port-fcitx5-unikey) for Vietnamese;
+- [fcitx5-rime](#port-fcitx5-rime) over [librime](#port-librime) and [rime-data](#port-rime-data),
+  and [fcitx5-chewing](#port-fcitx5-chewing) over [libchewing](#port-libchewing), for more
+  Chinese.
 
 After the engines come [fcitx5-qt](#port-fcitx5-qt), [fcitx5-gtk](#port-fcitx5-gtk) and
 [fcitx5-configtool](#port-fcitx5-configtool). [plasma-keyboard](#port-plasma-keyboard) is the

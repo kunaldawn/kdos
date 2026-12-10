@@ -49,6 +49,10 @@ cyrus-sasl-xoauth2
 libfprint
 fprintd
 
+# A FIDO2 or U2F key as a second factor or a password's replacement. It is in
+# no PAM stack: an administrator adds the line to the stack they choose.
+pam_u2f
+
 cracklib
 libpwquality
 

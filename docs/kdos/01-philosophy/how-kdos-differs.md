@@ -425,7 +425,7 @@ names after upstream has moved them. The recipes name 2,903 distinct files, abou
 network at all. A recipe that tries to download anything during its build therefore fails on the
 machine that added it. Language ecosystems that fetch their dependencies at build time (Rust, Go,
 Python, Haskell) get a vendor bundle, a reproducible tarball of those dependencies that is itself
-hashed and archived; 173 ports carry one.
+hashed and archived; 174 ports carry one.
 
 This is the Nix and Guix model of hash-pinned inputs applied to a conventional ports tree. The cost
 falls on whoever adds a port: vendoring, publishing new sources to the archive before pushing, and
@@ -447,10 +447,13 @@ very small binary seed.
 
 KDOS is self-hosting in the Gentoo sense.
 
-### How the first build gets its compiler
+### How a build gets its compiler
 
-The first build runs in numbered stages, called phases, inside a container. The container's
-starting compilers come from Alpine 3.23 packages, the base of the build image. From there:
+The build runs in numbered stages, called phases, inside a container. The container's starting
+compilers are KDOS's own: the KDOS SDK, the previous release's build tools as one image, which the
+tree pins by SHA-256 in `ports/sdk.idx`. Alpine 3.23 supplies them in two cases only: where no SDK
+is pinned, which is the bootstrap from nothing, and as a second builder that checks the packages
+come out the same. From there:
 
 1. The first phase, `00_cross`, uses those compilers to build a cross compiler. A cross compiler
    runs on one kind of system and produces programs for another.
@@ -487,7 +490,9 @@ gaps](../06-reference/known-gaps.md#an-offline-kdos-rebuild-from-the-medium-has-
 
 KDOS does not attempt Guix's reduced-seed bootstrap. Six compilers written in themselves (Rust,
 Go, Zig, GHC, OpenJDK and OCaml) start from upstream bootstrap binaries or images that are pinned
-by hash and never installed, and the first C compilers come from Alpine. See
+by hash and never installed, and the first C compilers are a binary seed too: the previous
+release's, in the KDOS SDK, whose own chain starts at the Alpine compilers that built the first
+one. See [Decisions](decisions.md#one-sdk-image-as-the-builder),
 [Why KDOS](why-kdos.md), [How KDOS is built](../05-developer/how-kdos-is-built.md) and the
 [build system](../05-developer/build-system.md).
 
@@ -510,9 +515,13 @@ function rather than of each recipe. Two things make it so:
 
 `kpkg verify --repro` builds a recipe twice and compares the two packages.
 
-The one exception is the kernel package. Each kernel module is signed with ECDSA, a signature
-algorithm which draws a fresh random number for every signature, so the modules' signatures differ
-between two builds.
+Three packages are exceptions, for reasons inside their builds:
+
+- The kernel package. Each kernel module is signed with ECDSA, a signature algorithm which draws
+  a fresh random number for every signature, so the modules' signatures differ between two builds.
+- `libcamera`, which signs its plugins with a key each build generates afresh.
+- `python3`, which is built with profile-guided optimisation. Its compiled code follows the
+  execution counts of a training run, and those differ from run to run.
 
 The reason is what reproducibility enables: a signed binary host whose packages can be checked
 against a local build, and binary deltas whose output verifies against the original signature. The
@@ -593,7 +602,7 @@ catalogue](../06-reference/ports-catalogue.md) lists them.
 
 ### Boxed applications
 
-Beside the native ports, the catalogue of boxed applications lists 97 applications. Each is
+Beside the native ports, the catalogue of boxed applications lists 98 applications. Each is
 declared as a few Debian trixie packages, or its publisher's own package or download, over a
 shared Debian base and, for most of them, one of eight shared runtimes (GTK, Qt, KDE, media,
 science, Electron, gaming and Wine).

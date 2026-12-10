@@ -16,4 +16,4 @@ sha256      = 42f829927d2d459f5733fcdb38a5bf2455a8b84072193092450a9c69d6596eca  
 description = Logical volume management tools
 homepage    = https://sourceware.org/lvm2/
 license     = GPL-2.0-only AND LGPL-2.1-only
-depends     = libaio eudev util-linux readline libnvme
+depends     = libaio eudev util-linux readline libnvme liburing

@@ -35,10 +35,16 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
 
-    readonly property bool showSeconds: Plasmoid.configuration.showSeconds
-    readonly property bool use24Hour: Plasmoid.configuration.use24Hour
-    readonly property bool showDate: Plasmoid.configuration.showDate
-    readonly property bool blinks: Plasmoid.configuration.blinkSeparator && Kirigami.Units.longDuration > 0
+    // The settings, held as var: libplasma's type information describes
+    // Plasmoid.configuration as an opaque KConfigPropertyMap with no members,
+    // so a setting read through that type is a member qmllint cannot find.
+    // As var it is the same QQmlPropertyMap, whose properties are the
+    // settings.
+    readonly property var settings: Plasmoid.configuration
+    readonly property bool showSeconds: settings.showSeconds
+    readonly property bool use24Hour: settings.use24Hour
+    readonly property bool showDate: settings.showDate
+    readonly property bool blinks: settings.blinkSeparator && Kirigami.Units.longDuration > 0
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
         || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 

@@ -230,9 +230,15 @@ On VirtualBox 7, a few settings matter:
 - EFI is optional.
 - Turn on 3D acceleration for Phosphor mode.
 
-KDOS ships no VirtualBox guest additions, so the screen does not follow the window and there is no
-shared clipboard. Set the resolution in System Settings → Display Configuration. Under QEMU with a
-SPICE display and under VMware, the medium's guest tools start on their own. More is in
+The medium carries VirtualBox's guest tools, so there is no Guest Additions CD to insert. With
+them:
+
+- the screen follows the window;
+- a shared folder marked *Auto-mount* appears under `/media`;
+- the clipboard is shared once *Devices → Shared Clipboard* is set to *Bidirectional*.
+
+Under QEMU with a SPICE display and under VMware, the medium's guest tools start on their own too.
+More is in
 [Virtual machines](../../kfs/16-wiki/virtual-machines.md#running-kdos-on-virtualbox).
 
 ### When the machine has too little memory
@@ -462,17 +468,20 @@ machine's accent (see [The boot menu, the splash and the text consoles](theming.
 ### The first session
 
 The first login of an account opens Welcome Center on the KDOS tour. The tour introduces the
-system and lets you set it up to your taste. Its pages cover:
+system and lets you set it up to your taste. Its nine pages cover:
 
 - accessibility;
 - the look: the accent colour, light or dark, Phosphor mode, Night Light and reduced motion;
 - the *desk*, how the panels are laid out (see [The desks](desktop.md#the-desks));
-- the system, software and boxes;
-- the offline library;
+- your system: the versions in its system slots, and how an update reaches it;
 - Keys: the keyboard shortcuts;
 - privacy and the network;
-- help, and a first-run checklist;
-- **Make It Yours**, the groups of programs KDOS offers.
+- help and the offline library;
+- a first-run checklist;
+- **Make It Yours**, the groups of programs KDOS offers, and Discover and boxes for the rest.
+
+In December a tenth page, **Holiday Look**, offers the winter wallpaper, sounds and snow; see
+[kdos season](../04-programs/kdos-command.md#kdos-season).
 
 Every choice on the tour takes effect at once and can be changed later.
 
@@ -480,8 +489,10 @@ Every choice on the tour takes effect at once and can be changed later.
 
 Make It Yours lists the groups (everyday apps, games, office, graphics, the KDE collections,
 Chinese, Japanese and Korean input, and more), each with what it downloads. Tick some and press
-**Install**. After you give your password, each is downloaded ready-made, one at a time. The page
-ends with a button to Discover for everything else.
+**Install**. After you give your password, each is downloaded ready-made, one at a time.
+
+Under the groups, the page points to Discover for everything else. It also says what ports, packs
+and boxes are and what a box may touch, and opens the Boxes settings page.
 
 The page needs the release's package list before it can show sizes or offer anything to install,
 so it fetches the list as it opens. Two things can stop it:

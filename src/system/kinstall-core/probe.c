@@ -2347,7 +2347,10 @@ void ki_groups_collect(void)
  * and Sinhala. The installer asks for no locale (the first login's language
  * is plasma-setup's or the live session's), so the keyboard and the zone are
  * what it has. The keyboard is checked first, so its reason is the one a
- * group reports.
+ * group reports. The session reads an installed machine by the `in` and
+ * `Asia/Kolkata` rows (kdos_session_india in session-common.sh) to name Hindi
+ * and Tamil in a new account's input methods, so a change to those rows is
+ * made there too.
  */
 enum { LANG_XKB, LANG_KEYMAP, LANG_ZONE };
 

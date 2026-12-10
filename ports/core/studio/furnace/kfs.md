@@ -15,7 +15,8 @@ toolkit such as GTK or Qt.
 - `-DSYSTEM_SDL2=ON` — and `SYSTEM_FMT`, `SYSTEM_FFTW`, `SYSTEM_FREETYPE`, `SYSTEM_LIBSNDFILE`,
   `SYSTEM_PORTAUDIO`, `SYSTEM_RTMIDI`, `SYSTEM_ZLIB`: take each library from its port instead of
   the copy under `extern/`, which is left unbuilt. Upstream's default is the vendored copy, the
-  one shipped inside Furnace's source, for every one of them.
+  one shipped inside Furnace's source, for every one of them. For RtMidi the switch swaps only the library, because
+  `src/audio/rtmidi.h` names the vendored header by its path (see `system-rtmidi-header.patch`).
 - `-DUSE_SDL2=ON` — and `USE_SNDFILE`, `USE_RTMIDI`, `USE_FREETYPE`, `WITH_PORTAUDIO`: the
   features that use those libraries. They are SDL2, which the interface requires; libsndfile for
   reading and writing audio files; MIDI through [rtmidi](#port-rtmidi) over ALSA; FreeType for

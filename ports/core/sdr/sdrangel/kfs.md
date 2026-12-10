@@ -66,6 +66,12 @@ HTTP.
   marks for personal use only.
 - `-DCSPICE_INCLUDE_DIR=/usr/include/cspice` — Says where the cspice headers are. cspice keeps
   them in `/usr/include/cspice`, which the bundled find module does not search.
+- `-DAPT_FOUND=ON`, `-DAPT_INCLUDE_DIR=/usr/include/apt`, `-DAPT_LIBRARIES=/usr/lib/libapt.so` —
+  Hand the APT demodulator its library from [aptdec](#port-aptdec). The demodulator is built only
+  when `APT_FOUND` is set, but the `FindAptDec.cmake` module reports what it finds as
+  `AptDec_FOUND`, so without the three variables the demodulator is left out and the check at the
+  end of `build.sh` fails. With `APT_FOUND` set the module skips its search, so the header directory
+  and the library are named too.
 - `-DCM256CC_DIR=/usr` — Search that installation for cm256cc directly. Without it, the bundled
   find module first asks pkg-config, the tool that reports what libraries are installed, for a
   minimum version of `libcm256cc`. The `libcm256cc.pc` that the [cm256cc](#port-cm256cc) port
@@ -88,6 +94,8 @@ Four plugins are missing on x86-64. The remote input, remote sink, remote source
 output plugins are built only when the compiler has SSE3 or NEON, two sets of processor
 instructions. `ARCH_OPT`'s x86-64 baseline defines no SSE3, so those four are built on aarch64
 only.
+
+The ACARS demodulator is missing on every architecture: it needs libacars, which is not a port.
 
 The configuration drops a radio, decoder or tool whose library it does not find, and prints only
 a status message. `build.sh` therefore ends with checks, so that losing the library behind a

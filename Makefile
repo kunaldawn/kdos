@@ -481,9 +481,10 @@ clean: ## wipe build/ except keys and binhost-key
 # booted tree; sitecheck is README.md against the pages under site/;
 # clicheck is the command-line convention, the completions and their
 # options, with its proof), and
-# updatecompat, the v0.2 client against the release candidate
-# testing/rclanes.sh wrote to build/rc, which says so and passes when there
-# is none; UPDATECOMPAT_ARGS goes to it, e.g.
+# updatecompat, ports/holds-v0.3 against the recipes, then the v0.2 client
+# against the release candidate testing/rclanes.sh wrote to build/rc, which
+# says so and passes when there is none and the holds are right;
+# UPDATECOMPAT_ARGS goes to it, e.g.
 #   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.2 build/rc0"
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
 # which is root's, so they are run from a container or as root. SELFTEST_CC is
@@ -554,7 +555,7 @@ clicheck: ## one command-line convention, and every CLI's verbs and options agai
 aboutcheck: ## the proof that each About-page verdict can fail; the full run needs a booted tree
 	bash testing/aboutcheck.sh --selftest
 
-updatecompat: ## the v0.2 update client against the candidate in build/rc; passes when there is none
+updatecompat: ## ports/holds-v0.3 against the recipes, then the v0.2 update client against build/rc; passes with no candidate when the holds are right
 	bash testing/updatecompat.sh $(UPDATECOMPAT_ARGS)
 
 depdrift: ## undeclared same-phase link dependencies in build/fs
@@ -640,7 +641,8 @@ quick: ## rebuild QUICK's ports and patch them into a booted ISO
 # photographs the desktop, Kickoff, KRunner and the Overview into build/shots.
 # atspi dumps every KDOS surface's accessibility tree and checks it against
 # testing/atspi/goldens; ATSPI_ARGS=--update writes the goldens. atspi-selftest
-# needs no ISO: the dump format and the gate, on fixtures.
+# needs no ISO: the dump format and the gate, on fixtures, and every surface
+# file loaded.
 SESSION_ARGS ?=
 PROBE_ARGS ?=
 ATSPI_ARGS ?=
@@ -659,7 +661,7 @@ shots: ## boot the ISO and photograph the desktop, Kickoff, KRunner and the Over
 atspi: ## boot the ISO and check every KDOS surface's AT-SPI tree against its golden
 	testing/atspi/golden.sh $(ATSPI_ARGS)
 
-atspi-selftest: ## the AT-SPI dump format and gate, on fixtures; no ISO
+atspi-selftest: ## the AT-SPI dump format and gate, on fixtures, and every surface file; no ISO
 	python3 -I testing/atspi/atspi.py selftest
 
 rig-image: ## build the rig container kdos-qemu-py:latest (networked, once)

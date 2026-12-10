@@ -1,8 +1,8 @@
 [
     "kdos-backend://port/krita",
-    "kdos-backend://port/gimp",
+    "kdos-backend://port/darktable",
     "kdos-backend://port/inkscape",
-    "kdos-backend://port/kdenlive",
+    "kdos-backend://port/obs-studio",
     "kdos-backend://port/endless-sky",
     "kdos-backend://catalogue/app.vscodium",
     "kdos-backend://catalogue/app.xournalpp",

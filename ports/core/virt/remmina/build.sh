@@ -10,6 +10,7 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/vnc-link-gnutls.patch"
+patch -p1 -i "$PORT_SRC/kde-output-order-generated.patch"
 
 LDFLAGS="$LDFLAGS -lintl" \
 cmake -S . -B build -G Ninja \

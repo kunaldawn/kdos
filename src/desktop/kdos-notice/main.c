@@ -158,8 +158,10 @@ static void post(const KnPost *p)
 		r = sd_bus_message_open_container(call, 'a', "s");
 	for (int i = 0; r >= 0 && p->actions[i]; i++)
 		r = sd_bus_message_append(call, "s", p->actions[i]);
-	/* A click on the notification itself is the first action. */
-	if (r >= 0 && p->actions[0])
+	/* A click on the notification itself is "default", which runs the
+	 * details action, on the kinds kn_click_acts() accepts; the others
+	 * offer no default, and the server runs nothing for a click on them. */
+	if (r >= 0 && p->actions[0] && kn_click_acts(p->kind))
 		r = sd_bus_message_append(call, "ss", "default", p->actions[1]);
 	if (r >= 0)
 		r = sd_bus_message_close_container(call);

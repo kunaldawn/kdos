@@ -81,6 +81,10 @@ hostapd
 wireguard-tools
 openvpn
 networkmanager-openvpn
+
+# Tor runs only once /etc/tor/torrc exists, and carries only what a program
+# is pointed at its SOCKS port to send.
+tor
 iptables
 batctl
 babeld

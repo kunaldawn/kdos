@@ -311,15 +311,19 @@ runtime rt-media  base     ffmpeg gstreamer1.0-plugins-good gstreamer1.0-plugins
 
 runtime rt-sci    base     python3 python3-numpy python3-scipy python3-matplotlib
 
-# Electron's and Chromium's shared set, which every browser-engine row sits
-# on. What such a program needs on its command line in a box is not this
-# row's: each application image records which of its programs run on a
-# browser engine as it is built, and the launcher generator adds the engine's
-# flags to their launchers (kdos-appbox.md, "Browser engines").
+# Electron's and Chromium's shared set, which the browser-engine rows sit on
+# (Opera, which links Qt 5, sits on rt-qt). GTK 3 is in it because Electron
+# and Chrome, Edge and Brave all depend on it: carried here, it is stored
+# once rather than again in each of their layers, and it is what an Electron
+# program's own dialogs draw with, in the base's Breeze GTK theme. What such
+# a program needs on its command line in a box is not this row's: each
+# application image records which of its programs run on a browser engine as
+# it is built, and the launcher generator adds the engine's flags to their
+# launchers (kdos-appbox.md, "Browser engines").
 # ELECTRON_OZONE_PLATFORM_HINT is how an Electron older than 38 is told to
 # pick Wayland when a box has one, for a program started from a prompt or a
 # script as much as from its launcher.
-runtime rt-electron base   libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbfile1 libsecret-1-0
+runtime rt-electron base   libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbfile1 libsecret-1-0 libgtk-3-0t64
 env rt-electron ELECTRON_OZONE_PLATFORM_HINT=auto
 
 # GAMES: VULKAN, 32-BIT AND A NEWER MESA. A game reaches the card through the
@@ -454,7 +458,14 @@ repo app.1password   https://downloads.1password.com/linux/debian/amd64 stable m
 grant app.1password  secrets
 app app.sublime-text rt-gtk       sublime-text
 repo app.sublime-text https://download.sublimetext.com/ apt/stable/ - https://download.sublimetext.com/sublimehq-pub.gpg 1EDDE2CDFC025D17F6DA9EC0ADAE6AD28A8F901A,1B64279675A4299DCFC70858CA464A9A222D23D0,EBC733B78AAB352DC773BF857FE2FA12CF6E38F2
-app app.opera        rt-electron  opera-stable
+# OPERA LINKS QT 5: opera-stable depends on libqt5widgets5, and the Qt in
+# its process is what its system theme reads. It sits on rt-qt for the gtk3
+# platform theme; on rt-electron Qt finds none and draws in its built-in
+# light palette. Its own Depends bring the rest of rt-electron's set but
+# libsecret, which Chromium opens for the Secret Service its `grant` row
+# names. It is a Chromium build, not Electron, so rt-electron's environment
+# is nothing to it.
+app app.opera        rt-qt        opera-stable libsecret-1-0
 repo app.opera       https://deb.opera.com/opera-stable/ stable non-free https://deb.opera.com/archive.key 6C86BE214648376680CA957B11EE8C00B693A745
 grant app.opera      secrets
 # THE OTHER KIND OF BROWSER: no tabs, no toolbar, no preferences — a window, a
@@ -490,7 +501,12 @@ app app.nwchem           rt-sci       nwchem
 app app.quantum-espresso rt-sci       quantum-espresso
 app app.cp2k             rt-sci       cp2k
 app app.gromacs          rt-sci       gromacs lammps
-app app.jmol             rt-sci       jmol pymol
+# Two molecular viewers, a row each, because they draw through two
+# toolkits: Jmol is Java, whose runtime pulls GTK 3, so it sits on rt-gtk,
+# and PyMOL is PyQt5, which takes rt-qt's platform theme or Qt's built-in
+# light palette.
+app app.jmol             rt-gtk       jmol
+app app.pymol            rt-qt        pymol
 app app.kstars           rt-kde       kstars indi-bin
 app app.astrometry       rt-sci       astrometry.net
 app app.siril            rt-gtk       siril
@@ -517,18 +533,18 @@ app app.meshlab          rt-qt        meshlab
 app app.colmap           rt-qt        colmap
 app app.scribus          rt-qt        scribus
 app app.gmic             rt-gtk       gmic
-app app.hugin            rt-gtk       hugin luminance-hdr entangle
+app app.hugin            rt-gtk       hugin entangle
+# Luminance HDR is Qt 5 and Hugin and Entangle are GTK 3, so it is a row of
+# its own, on rt-qt for the platform theme a Qt program needs; beside Hugin
+# on rt-gtk it would draw in Qt's built-in light palette.
+app app.luminance-hdr    rt-qt        luminance-hdr
 app app.aegisub          rt-gtk       aegisub subtitleeditor
 app app.audio-plugins   rt-media     lsp-plugins-jack lsp-plugins-lv2 x42-plugins calf-plugins zynaddsubfx drumgizmo
-# qpwgraph is a Qt 6 program that speaks PipeWire's own protocol, so it sits
-# on rt-qt, which gives it a platform theme and a palette, and not on
-# rt-media, whose JACK route it does not take: there Qt finds no platform
-# theme and draws its built-in light palette.
-app app.qpwgraph         rt-qt        qpwgraph
 # Sonic Pi is a Qt 5 program, so it sits on rt-qt for its platform plugin
-# and theme, as qpwgraph does; its SuperCollider server is a JACK client and
-# carries rt-media's route to the host's PipeWire itself, pipewire-jack and
-# the env line above.
+# and theme: on rt-media Qt finds no platform theme and draws its built-in
+# light palette. Its SuperCollider server is a JACK client and carries
+# rt-media's route to the host's PipeWire itself, pipewire-jack and the env
+# line above.
 app app.sonicpi          rt-qt        sonic-pi supercollider csound puredata pipewire-jack
 app app.vorta            rt-qt        vorta
 
@@ -719,12 +735,11 @@ group office      Office and documents
 group office      app.xournalpp app.pdfarranger
 
 group graphics    Graphics, photos and 3D
-group graphics    app.scribus app.hugin app.gmic
+group graphics    app.scribus app.hugin app.luminance-hdr app.gmic
 group graphics    app.meshlab app.f3d app.colmap
 
 group multimedia  Audio and video: players, recording and editing
 group multimedia  app.aegisub app.audio-plugins app.sonicpi
-group multimedia  app.qpwgraph
 
 group development Programming, debugging and electronics
 group development app.vscodium app.meld app.okteta app.heaptrack
@@ -732,7 +747,7 @@ group development app.arduino app.pulseview app.nanovna-saver
 
 group science     Science, maps and engineering
 group science     app.maxima app.scilab app.pspp app.scipy-stack
-group science     app.paraview app.siril app.jmol
+group science     app.paraview app.siril app.jmol app.pymol
 
 group gaming      Game tools, stores and launchers
 group gaming      app.heroic app.lutris app.prismlauncher
@@ -796,7 +811,7 @@ meta rt-qt                    Qt runtime|System|178508316|Qt 5 and Qt 6 widgets 
 meta rt-kde                   KDE runtime|System|457474005|KDE Frameworks, KIO and Breeze, on the Qt runtime
 meta rt-media                 Media runtime|System|323452835|FFmpeg, GStreamer and PipeWire's JACK and Pulse clients
 meta rt-sci                   Scientific Python runtime|System|411788044|Python 3 with NumPy, SciPy and Matplotlib
-meta rt-electron              Electron runtime|System|7204171|The libraries an Electron application loads
+meta rt-electron              Electron runtime|System|59385163|The libraries an Electron application loads, GTK 3 among them
 meta rt-gaming                Gaming runtime|System|720701093|Vulkan, 32-bit GL and Vulkan, and Mesa from trixie-backports, with MangoHud
 meta rt-wine                  Wine runtime|System|1483546615|Wine, 64-bit and 32-bit, on the gaming runtime
 meta app.aegisub             Aegisub|AudioVideo|187214848|A free, cross-platform open source tool for creating and modifying subtitles
@@ -830,16 +845,17 @@ meta app.gwyddion             Gwyddion|Science|40542208|Program for SPM (scannin
 meta app.heaptrack            Heaptrack|Development|8252416|A heap memory profiler for Linux
 meta app.heroic               Heroic Games Launcher|Game|417373268|Play games from the Epic, GOG and Amazon stores
 about app.heroic              GPL-3.0-only|Heroic Games Launcher|https://heroicgameslauncher.com/|Heroic is a launcher for the games you own on the Epic Games Store, GOG and Amazon Prime Gaming. It downloads the games and the Wine or Proton builds that run them into its box. Its publisher's .deb is fetched from GitHub when it is installed.
-meta app.hugin                Hugin|Graphics|949478400|Panorama stitching, with Luminance HDR and Entangle for tethered capture
+meta app.hugin                Hugin|Graphics|713285632|Panorama stitching, with Entangle for tethered capture
 meta app.hexchat              HexChat|Network|33311744|IRC Client
 meta app.igv                  Integrative Genomics Viewer|Science|312945664|desktop genome vizualisation tool
 meta app.imagej               ImageJ|Graphics|212652032|Image processing and analysis
 meta app.jetbrains-toolbox    JetBrains Toolbox|Development|206554254|Install, update and open the JetBrains IDEs
 about app.jetbrains-toolbox   LicenseRef-proprietary|JetBrains|https://www.jetbrains.com/toolbox-app/|The JetBrains Toolbox installs, updates and opens JetBrains' IDEs, into its box. It is proprietary software, fetched from JetBrains when it is installed and used under JetBrains' terms; KDOS does not host or redistribute it.
-meta app.jmol                 Jmol|Development|441469952|Java molecular viewer for three-dimensional chemical structures
+meta app.jmol                 Jmol|Development|237739008|Java molecular viewer for three-dimensional chemical structures
 meta app.kstars               KStars|Education|193717248|Desktop Planetarium
-meta app.logseq               Logseq|Office|590366669|An outliner for notes and knowledge, kept as plain files
+meta app.logseq               Logseq|Office|538185677|An outliner for notes and knowledge, kept as plain files
 about app.logseq              AGPL-3.0-only|Logseq|https://logseq.com/|Logseq is an outliner for notes, journals and linked knowledge, kept as Markdown files on your disk. Its publisher's Linux release is fetched from GitHub when it is installed.
+meta app.luminance-hdr        Luminance HDR|Graphics|328777728|Merge bracketed exposures into one high dynamic range image and tone-map it
 meta app.lutris               Lutris|Game|350403051|Install and run Windows and emulated games, through Wine and more
 about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris installs and runs games from many sources, Windows games through Wine among them, from scripts its community writes. It runs on the catalogue's Wine runtime. Its publisher's .deb is fetched from GitHub when it is installed.
 meta app.maxima               wxMaxima|Education|462189568|A graphical user interface for Maxima, a powerful computer algebra system
@@ -854,13 +870,13 @@ meta app.openfoam             OpenFOAM|Science|701276160|Computational fluid dyn
 meta app.paraview             ParaView|Science|1468859392|Data analysis and visualization
 meta app.pcmanfm              PCMan File Manager|System|7753728|Browse the file system and manage the files
 meta app.pdfarranger          PDF Arranger|Office|54761472|Merge, shuffle, and crop PDFs
-meta app.postman              Postman|Development|594153012|Build, test and document HTTP APIs
+meta app.postman              Postman|Development|541972020|Build, test and document HTTP APIs
 about app.postman             LicenseRef-proprietary|Postman, Inc.|https://www.postman.com/|Postman builds, tests and documents HTTP APIs. It is proprietary software, fetched from Postman when it is installed and used under Postman's terms; KDOS does not host or redistribute it.
 meta app.prismlauncher        Prism Launcher|Game|146413301|Manage and play Minecraft instances, with mods
 about app.prismlauncher       GPL-3.0-only|Prism Launcher|https://prismlauncher.org/|Prism Launcher manages Minecraft instances, each with its own version and mods, and downloads the Java each one needs. Minecraft itself needs a Microsoft account that owns it. Its publisher's portable release is fetched from GitHub when it is installed.
+meta app.pymol                PyMOL|Science|141885440|Molecular graphics for proteins and other structures, scriptable in Python
 meta app.pspp                 GNU PSPP|Science|34804736|Statistical analysis of sampled data
 meta app.pulseview            PulseView|Development|38709248|Logic analyzer, oscilloscope and MSO GUI
-meta app.qpwgraph             qpwgraph|AudioVideo|14527488|A PipeWire Graph Qt GUI Interface
 meta app.quadrapassel         Quadrapassel|Game|9833472|Fit falling blocks together
 meta app.quantum-espresso     Quantum ESPRESSO|Science|546312192|Electronic-structure calculations and materials modelling with plane waves
 meta app.rr                   rr|Development|46336000|Record a program's execution and replay it deterministically under gdb
@@ -881,45 +897,45 @@ about app.telegram            GPL-3.0-only|Telegram|https://desktop.telegram.org
 meta app.tor-browser          Tor Browser|Network|377243179|Browse privately through the Tor network
 about app.tor-browser         MPL-2.0|The Tor Project|https://www.torproject.org/|Tor Browser routes everything it loads through the Tor network and resists fingerprinting. The newest release is fetched from the Tor Project when it is installed and accepted only when it is signed by the Tor Browser developers' key; it updates itself inside its box.
 meta app.vorta                Vorta|Utility|52883456|Backup client
-meta app.vscodium             VSCodium|Development|686511104|Code editor: VS Code built from its open-source repository, without telemetry
+meta app.vscodium             VSCodium|Development|634330112|Code editor: VS Code built from its open-source repository, without telemetry
 about app.vscodium            MIT|VSCodium|https://vscodium.com/|VSCodium is a community-driven, freely licensed binary distribution of Microsoft's editor VS Code, built from its open source repository without Microsoft's telemetry and branding.
-meta app.joplin               Joplin|Office|704640000|Notes and to-do lists in Markdown, synchronised through a cloud of your choice
+meta app.joplin               Joplin|Office|652459008|Notes and to-do lists in Markdown, synchronised through a cloud of your choice
 about app.joplin              AGPL-3.0-or-later|Joplin|https://joplinapp.org/|Joplin keeps notes, notebooks and to-do lists in Markdown, encrypts them end to end and synchronises them through Nextcloud, Dropbox, OneDrive, WebDAV or a file system.
-meta app.bruno                Bruno|Development|631033856|API client that keeps its collections as plain files beside your code
+meta app.bruno                Bruno|Development|578852864|API client that keeps its collections as plain files beside your code
 about app.bruno               MIT|Bruno|https://www.usebruno.com/|Bruno sends and tests HTTP, GraphQL and gRPC requests, and stores its collections as plain-text files that live in a Git repository with the code they test.
 meta app.localsend            LocalSend|Network|32349184|Sends files to nearby devices on the local network, with no account
 about app.localsend           Apache-2.0|LocalSend|https://localsend.org/|LocalSend shares files and messages between devices on the same network over an encrypted connection, with no server and no account.
-meta app.vesktop              Vesktop|Network|345325568|Discord client with Vencord's privacy and plugin features
+meta app.vesktop              Vesktop|Network|293144576|Discord client with Vencord's privacy and plugin features
 about app.vesktop             GPL-3.0-only|Vencord|https://vesktop.dev/|Vesktop is a Discord client built on Vencord, with its plugins, better screen sharing on Linux and no telemetry.
 meta app.bitwarden            Bitwarden|Utility|452610048|Password manager with end-to-end encrypted sync
 about app.bitwarden           GPL-3.0-only|Bitwarden|https://bitwarden.com/|Bitwarden stores passwords, passkeys and notes in an end-to-end encrypted vault that synchronises with Bitwarden's service or a server you host.
-meta app.brave                Brave|Network|566750208|Web browser that blocks ads and trackers by default
+meta app.brave                Brave|Network|514569216|Web browser that blocks ads and trackers by default
 about app.brave               MPL-2.0|Brave Software|https://brave.com/|Brave is a Chromium-based web browser that blocks advertisements and trackers by default.
-meta app.signal               Signal|Network|424552448|End-to-end encrypted messages, voice and video calls
+meta app.signal               Signal|Network|372371456|End-to-end encrypted messages, voice and video calls
 about app.signal              AGPL-3.0-only|Signal Messenger|https://signal.org/|Signal Desktop links to the Signal app on your phone and sends end-to-end encrypted messages, voice and video calls.
-meta app.element              Element|Network|614716416|Matrix chat client with end-to-end encryption
+meta app.element              Element|Network|562535424|Matrix chat client with end-to-end encryption
 about app.element             AGPL-3.0-only OR GPL-3.0-only|Element|https://element.io/|Element is a client for Matrix, the open, decentralised network for end-to-end encrypted chat and calls.
-meta app.google-chrome        Google Chrome|Network|533052416|Web browser by Google, with Google account sync
+meta app.google-chrome        Google Chrome|Network|480871424|Web browser by Google, with Google account sync
 about app.google-chrome       LicenseRef-proprietary=https://www.google.com/chrome/terms/|Google|https://www.google.com/chrome/|Google Chrome is Google's web browser. It is proprietary software, downloaded from Google under the Google Chrome Terms of Service.
-meta app.edge                 Microsoft Edge|Network|778567680|Web browser by Microsoft, built on Chromium
+meta app.edge                 Microsoft Edge|Network|726386688|Web browser by Microsoft, built on Chromium
 about app.edge                LicenseRef-proprietary=https://www.microsoft.com/servicesagreement|Microsoft|https://www.microsoft.com/edge|Microsoft Edge is Microsoft's web browser. It is proprietary software, downloaded from Microsoft under Microsoft's licence terms.
-meta app.vscode               Visual Studio Code|Development|1197406208|Code editor by Microsoft, with its extension marketplace
+meta app.vscode               Visual Studio Code|Development|1145225216|Code editor by Microsoft, with its extension marketplace
 about app.vscode              LicenseRef-proprietary=https://code.visualstudio.com/license|Microsoft|https://code.visualstudio.com/|Visual Studio Code is Microsoft's build of its code editor, with Microsoft's extension marketplace and telemetry. It is proprietary software, downloaded from Microsoft under its licence; VSCodium is the same editor under the MIT licence.
-meta app.discord              Discord|Network|62413824|Voice, video and text chat for communities
+meta app.discord              Discord|Network|10232832|Voice, video and text chat for communities
 about app.discord             LicenseRef-proprietary=https://discord.com/terms|Discord|https://discord.com/|Discord is a voice, video and text chat service. Its client is proprietary software, downloaded from Discord under its Terms of Service; Vesktop is a free client for the same service.
-meta app.spotify              Spotify|AudioVideo|458282971|Music and podcast streaming
+meta app.spotify              Spotify|AudioVideo|406101979|Music and podcast streaming
 about app.spotify             LicenseRef-proprietary=https://www.spotify.com/legal/end-user-agreement/|Spotify|https://www.spotify.com/|Spotify streams music and podcasts. Its client is proprietary software, downloaded from Spotify under its Terms of Use.
 meta app.zoom                 Zoom|Network|1226272768|Video meetings, webinars and team chat
 about app.zoom                LicenseRef-proprietary=https://www.zoom.com/en/trust/terms/|Zoom Communications|https://www.zoom.com/|Zoom Workplace holds video meetings and webinars. It is proprietary software, downloaded from Zoom under its Terms of Service.
-meta app.slack                Slack|Network|201718784|Team messaging in channels and threads
+meta app.slack                Slack|Network|149537792|Team messaging in channels and threads
 about app.slack               LicenseRef-proprietary=https://slack.com/terms-of-service|Slack Technologies|https://slack.com/|Slack is a team messaging service. Its client is proprietary software, downloaded from Slack under its Terms of Service.
-meta app.obsidian             Obsidian|Office|408791040|Knowledge base on local Markdown files, with linked notes
+meta app.obsidian             Obsidian|Office|356610048|Knowledge base on local Markdown files, with linked notes
 about app.obsidian            LicenseRef-proprietary=https://obsidian.md/license|Dynalist|https://obsidian.md/|Obsidian writes linked notes as Markdown files in a folder on this computer. It is proprietary software, free for personal use, downloaded from its publisher under the Obsidian licence.
-meta app.1password            1Password|Utility|671102976|Password manager and digital vault
+meta app.1password            1Password|Utility|618921984|Password manager and digital vault
 about app.1password           LicenseRef-proprietary=https://1password.com/legal/terms-of-service|AgileBits|https://1password.com/|1Password keeps passwords, passkeys and documents in an encrypted vault that synchronises through a 1Password account. It is proprietary software, downloaded from AgileBits under its Terms of Service.
 meta app.sublime-text         Sublime Text|Development|70977536|Fast, extensible text and code editor
 about app.sublime-text        LicenseRef-proprietary=https://www.sublimehq.com/eula|Sublime HQ|https://www.sublimetext.com/|Sublime Text is a text and code editor. It is proprietary software, downloaded from Sublime HQ under its licence, which asks for a paid licence for continued use.
-meta app.opera                Opera|Network|488176640|Web browser with a built-in VPN and sidebar messengers
+meta app.opera                Opera|Network|411827200|Web browser with a built-in VPN and sidebar messengers
 about app.opera               LicenseRef-proprietary=https://legal.opera.com/eula/computers/|Opera|https://www.opera.com/|Opera is a Chromium-based web browser. It is proprietary software, downloaded from Opera under its end-user licence.
 meta app.xarchiver            Xarchiver|Utility|8986624|Create, extract and modify archives
 meta app.xournalpp            Xournal++|Office|25592832|Take handwritten notes

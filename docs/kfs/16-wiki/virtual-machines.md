@@ -60,7 +60,8 @@ what KDOS calls one piece of software as the tree describes it:
 
 None of the ports in the table but passt is in the [base](../17-appendices/glossary.md#base) the
 ISO carries. The guest side, for KDOS itself running in a virtual machine, is in the base:
-[spice-vdagent](#port-spice-vdagent) and [open-vm-tools](#port-open-vm-tools); see
+[spice-vdagent](#port-spice-vdagent), [virtualbox-guest-additions](#port-virtualbox-guest-additions)
+and [open-vm-tools](#port-open-vm-tools); see
 [Running KDOS as a guest](#running-kdos-as-a-guest).
 
 Install the ones you need with `kdos update install`; see
@@ -457,22 +458,27 @@ these keys are what keeps a guest awake; see
 
 **Screen size.** A viewer that resizes its window resizes the guest's screen on QEMU's virtio GPU,
 which reports the window's size to the guest as its display's preferred mode; KWin follows the new
-size. On QXL and on VirtualBox the screen keeps its size. Set it in System Settings → Display
-Configuration, or with `kscreen-doctor`: `kscreen-doctor -o` names the output, and
+size. On VirtualBox's VMSVGA and on VMware the guest tools hand the window's size to the `vmwgfx`
+driver, which reports it the same way. On QXL the screen keeps its size. Set it in System Settings →
+Display Configuration, or with `kscreen-doctor`: `kscreen-doctor -o` names the output, and
 `kscreen-doctor output.<name>.mode.1920x1080@60` sets it.
 
 **Guest tools.** The guest tools on the medium each start only under their own hypervisor, which
-`kdos in-vm --name` names (`qemu`, `vmware`, …):
+`kdos in-vm --name` names (`qemu`, `virtualbox`, `vmware`, …):
 
 | Hypervisor | Service | What it gives the guest |
 |---|---|---|
 | QEMU with a SPICE agent channel (`com.redhat.spice.0`, which virt-manager adds to a SPICE display) | `58_spice-vdagentd`, and the session agent `spice-vdagent` from `/etc/xdg/autostart` | The clipboard shared with the SPICE viewer |
+| VirtualBox | `58_vboxservice`, and the session agent `VBoxClient --clipboard` from `/etc/xdg/autostart` | The clock kept with the host's, the guest's name, addresses and logged-in users shown to the host, the shared folders marked *Auto-mount* at `/media/sf_<name>` for the group `vboxsf`, the clipboard shared with the host, and, on the VMSVGA controller, the screen following the window (*View → Auto-resize Guest Display*) through `VBoxDRMClient` and the `vmwgfx` driver |
 | VMware | `58_vmtoolsd` | The clock kept with the host's, the guest's name and addresses shown to the host, the host's power buttons, the screen following the window through the `vmwgfx` driver, and `vmhgfs-fuse` for shared folders |
 
-On another machine each script prints `[SKIP]` and starts nothing. KDOS ships no VirtualBox guest
-utilities, so a VirtualBox guest has no shared clipboard, drag and drop or shared-folder
-automount. SPICE's session agent shares the clipboard through Xwayland, which KWin bridges to
-Wayland programs; drag and drop does not cross.
+On another machine each script prints `[SKIP]` and starts nothing.
+
+SPICE's session agent shares the clipboard through Xwayland, which KWin bridges to Wayland
+programs; drag and drop does not cross. VirtualBox's agent shares it through KWin's Wayland
+data-control protocol. VirtualBox's drag and drop and seamless mode exist only for X11, so they
+are not started. A VirtualBox shared folder that is not marked *Auto-mount* is mounted by hand with
+`sudo mount -t vboxsf <name> <directory>`.
 
 **Sleep.** On QEMU's virtio GPU the session offers no Sleep. A virtio-gpu driver without freeze
 and restore hooks leaves the screen dark and the console and a reboot hanging after a resume. The
@@ -518,9 +524,17 @@ The ISO boots on VirtualBox 7 with these settings, chosen by hand in the New VM 
   `DEVICE MANAGER` stage; `--portcount 2` avoids it.
 - **EFI is optional.** The ISO boots on VirtualBox's BIOS and on its EFI firmware.
 
-KDOS ships no VirtualBox guest utilities. The screen does not follow the window (*Auto-resize Guest
-Display* stays greyed out), and there is no shared clipboard, drag and drop or shared-folder
-automount. The resolution is set inside the guest, as for QXL above.
+The medium carries the programs of the VirtualBox Guest Additions, and the kernel has their
+drivers, so nothing is installed in the guest: no Guest Additions CD and no kernel module build.
+
+- On the VMSVGA controller the screen follows the window.
+- The clipboard is shared once *Devices → Shared Clipboard* is set to *Bidirectional*. VirtualBox's
+  default is *Disabled*.
+- A shared folder marked *Auto-mount* appears at `/media/sf_<name>`, open to the group `vboxsf`,
+  which the desktop account is in. An account made later, in System Settings or by Plasma Setup,
+  is not in it. Add it with `sudo usermod -a -G vboxsf <user>`, and it reads the folder from its
+  next login.
+- Drag and drop and seamless mode are not offered.
 
 ### 3D for a guest
 

@@ -49,8 +49,8 @@ kdos_session_open() {
 # because what they turn off is wrong for that machine whatever the image
 # says. ~/.config still outranks both, so a person can turn either back on.
 #
-#   /usr/share/kdos/xdg-vm    in a virtual machine (`kdos in-vm`, the DMI
-#                             vendor test of libkbase): no idle dimming,
+#   /usr/share/kdos/xdg-vm    in a virtual machine (`kdos in-vm`, by the
+#                             DMI vendor and product): no idle dimming,
 #                             blanking or timed lock, which from outside the
 #                             guest read as a hung one
 #   /usr/share/kdos/xdg-live  on the live medium, whose root is an overlay
@@ -166,10 +166,18 @@ kdos_session_boxes() {
 # keymap; `us` when neither names one. A value outside xkb.conf's character
 # set (letters, digits, `_+:.-`) is not used. The group is the layout, then
 # pinyin, anthy and hangul, the engines of the lang-zh, lang-ja and lang-ko
-# groups, then, when fcitx5-m17n's addon is installed (m17n.conf in
-# /usr/share/fcitx5/addon, a directory the second argument replaces), m17n's
-# Hindi Inscript and Tamil 99. fcitx5 offers an item only when its engine is
-# installed.
+# groups; fcitx5 offers an item only when its engine is installed.
+#
+# HINDI AND TAMIL ONLY ON A MACHINE SET UP FOR INDIA. fcitx5-m17n is on every
+# machine, and the first Ctrl+Space turns the input method on at the first
+# installed engine after the layout: on a machine with no CJK group, an m17n
+# item there would switch an English typist to Hindi. So m17n's Hindi Inscript
+# and Tamil 99 follow only where fcitx5-m17n's addon is installed (m17n.conf
+# in /usr/share/fcitx5/addon, a directory the second argument replaces) and
+# kdos_session_india says yes, by the rule the installer ticks lang-in by:
+# `in` among the XKB layouts, or /etc/localtime (the third argument replaces
+# it) naming Asia/Kolkata. Any other machine types Indic scripts once a
+# person adds an m17n item on the Input Method page.
 #
 # An existing profile is never touched, so the Input Method page's choices,
 # and a layout a person picked, stand. The file is written whole under a
@@ -193,6 +201,8 @@ kdos_session_fcitx5_profile() {
 		_fx_l=$(kdos_session_locale1 X11Layout)
 		_fx_v=$(kdos_session_locale1 X11Variant)
 	fi
+	_fx_in=
+	kdos_session_india "$_fx_l" "${3:-/etc/localtime}" && _fx_in=1
 	_fx_l=$(kdos_session_xkb_first "$_fx_l")
 	_fx_v=$(kdos_session_xkb_first "$_fx_v")
 	[ -n "$_fx_l" ] || { _fx_l=us; _fx_v=; }
@@ -206,7 +216,7 @@ kdos_session_fcitx5_profile() {
 			'[Groups/0/Items/1]' '# Name' 'Name=pinyin' '# Layout' 'Layout=' '' \
 			'[Groups/0/Items/2]' '# Name' 'Name=anthy' '# Layout' 'Layout=' '' \
 			'[Groups/0/Items/3]' '# Name' 'Name=hangul' '# Layout' 'Layout=' '' &&
-		if [ -e "${2:-/usr/share/fcitx5/addon}/m17n.conf" ]; then
+		if [ -n "$_fx_in" ] && [ -e "${2:-/usr/share/fcitx5/addon}/m17n.conf" ]; then
 			printf '%s\n' \
 				'[Groups/0/Items/4]' '# Name' 'Name=m17n_hi_inscript' '# Layout' 'Layout=' '' \
 				'[Groups/0/Items/5]' '# Name' 'Name=m17n_ta_tamil99' '# Layout' 'Layout=' ''
@@ -218,7 +228,28 @@ kdos_session_fcitx5_profile() {
 	else
 		rm -f "$_fx_dir/.profile.kdos.$$" 2>/dev/null
 	fi
-	unset _fx_dir _fx_l _fx_v _fx_line
+	unset _fx_dir _fx_l _fx_v _fx_line _fx_in
+}
+
+# Whether this machine is set up for India, by the installer's rule for
+# ticking lang-in: `in` is one of the XKB layouts of the first argument (a
+# comma list, quotes allowed), or the second argument is a link to the zone
+# file of Asia/Kolkata. A path that is no link names no zone.
+kdos_session_india() {
+	_ki=$1
+	case $_ki in
+		\"*\") _ki=${_ki#\"}; _ki=${_ki%\"} ;;
+		\'*\') _ki=${_ki#\'}; _ki=${_ki%\'} ;;
+	esac
+	case ",$_ki," in
+		*,in,*) unset _ki; return 0 ;;
+	esac
+	_ki=$(readlink "$2" 2>/dev/null) || _ki=
+	case $_ki in
+		*/Asia/Kolkata) unset _ki; return 0 ;;
+	esac
+	unset _ki
+	return 1
 }
 
 # The first entry of an XKB comma list, quotes removed, or nothing when it

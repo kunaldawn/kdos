@@ -5,7 +5,8 @@ port: kdos-appbox
 gdbus's default reply timeout is 25 SECONDS. notify() uses --timeout 2 and is
 backgrounded, so the toast can never sit in front of the app it is announcing.
 
-Same family: a blind `flock -w 120` on the login warmup lock made a click wait
-for the entire container init, up to two minutes of dead-looking desktop. The
-launch path waits out an in-flight warmup only when the box is already running
-and container_setup_done has not yet appeared in podman logs.
+Same family: a launch never takes the login warmup's lock, which the warmup
+holds while it starts every favourite box one at a time, so a click that
+waited on it would wait for boxes it never asked for, on a desktop that
+looks dead. The launch waits only for its own box: once the box is running,
+until container_setup_done appears in that box's podman logs.

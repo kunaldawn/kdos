@@ -1,0 +1,208 @@
+Subject: Build the VirtualBox Guest Additions against musl
+
+Takes the glibc-only paths only where __GLIBC__ is defined: the
+__GLIBC_PREREQ tests in the Linux semaphore and CPU-affinity code,
+which are preprocessor errors on another C library; the .symver pins to
+GLIBC_2.x symbol versions in symvers.h, which every Guest Additions
+program includes and no musl symbol carries; and the GNU strerror_r()
+in the bundled OpenSSL, which VirtualBox selects by _GNU_SOURCE alone
+and which on musl returns an int. Drops VBoxClient's --wrap=memcpy and
+the __wrap_memcpy stub, which exist only to bind memcpy@GLIBC_2.2.5.
+Reads stat times from st_atim and its siblings, the timespec fields
+musl declares; uses off_t for copy_file_range()'s offsets; sets file
+times with futimens(); and includes <paths.h> for _PATH_MOUNTED, which
+glibc's <mntent.h> brings in and musl's does not.
+
+The futimens, semaphore, affinity, off_t, symvers and VBoxClient changes
+are Alpine Linux's virtualbox-guest-additions patches (aports,
+community/virtualbox-guest-additions), brought to 7.2; the stat-time
+change keeps the nanoseconds Alpine's version drops.
+
+--- a/include/iprt/linux/symvers.h
++++ b/include/iprt/linux/symvers.h
+@@ -49,6 +49,7 @@
+ /* Use versions of glibc symbols which are available in 32-bit EL3 or
+  * 64-bit EL4.  Currently only those symbols needed by the Additions,
+  * though this could probably be extended to work for host builds too. */
++#if defined(__GLIBC__)
+ #if defined(RT_ARCH_AMD64)
+ __asm__(".symver memcpy,memcpy@GLIBC_2.2.5");
+ __asm__(".symver posix_spawn,posix_spawn@GLIBC_2.2.5");
+@@ -58,6 +59,7 @@
+ #else  /* RT_ARCH_X86 */
+ __asm__(".symver posix_spawn,posix_spawn@GLIBC_2.2");
+ #endif
++#endif
+ 
+ /* Do not use *_chk functions */
+ #undef _FORTIFY_SOURCE
+@@ -80,6 +82,7 @@
+ #ifdef fnctl
+ # undef fcntl
+ #endif
++#if defined(__GLIBC__)
+ #if defined(RT_ARCH_AMD64)
+ __asm__(".symver fcntl64,fcntl@GLIBC_2.2.5");
+ #elif defined(RT_ARCH_ARM64)
+@@ -87,6 +90,7 @@
+ #else
+ __asm__(".symver fcntl64,fcntl@GLIBC_2.0");
+ #endif
++#endif
+ 
+ /* Do not use ISO C99 scanf which has a glibc 2.7 dependency. */
+ #undef __GLIBC_USE_DEPRECATED_SCANF
+--- a/src/libs/openssl-3.5.8/crypto/o_str.c
++++ b/src/libs/openssl-3.5.8/crypto/o_str.c
+@@ -374,7 +374,7 @@
+ {
+ #if defined(_MSC_VER) && _MSC_VER >= 1400 && !defined(_WIN32_WCE)
+     return !strerror_s(buf, buflen, errnum);
+-#elif defined(_GNU_SOURCE) /*VBox:*/ && !defined(RT_OS_SOLARIS)
++#elif defined(_GNU_SOURCE) /*VBox:*/ && !defined(RT_OS_SOLARIS) && defined(__GLIBC__)
+     char *err;
+ 
+     /*
+--- a/src/VBox/Additions/x11/VBoxClient/chk_stubs.c
++++ b/src/VBox/Additions/x11/VBoxClient/chk_stubs.c
+@@ -53,17 +53,3 @@
+     fprintf(stderr, "Stack check failed!\n");
+     _exit(1);
+ }
+-
+-#ifdef __x86_64
+-/* Furthermore, wrap references to memcpy to force them to go to the right
+- * version.  We are forced to do it this way because the shared libraries
+- * supc++ and gcc_eh contain references which we cannot change. */
+-
+-extern void *__wrap_memcpy(void *dest, const void *src, size_t n);
+-
+-asm (".symver memcpy, memcpy@GLIBC_2.2.5");
+-void *__wrap_memcpy(void *dest, const void *src, size_t n)
+-{
+-    return memcpy(dest, src, n);
+-}
+-#endif
+--- a/src/VBox/Additions/x11/VBoxClient/Makefile.kmk
++++ b/src/VBox/Additions/x11/VBoxClient/Makefile.kmk
+@@ -100,14 +100,6 @@
+  endif
+ endif
+ 
+-# This forces the memcpy references in the static libraries to go to
+-# __wrap_memcpy, which we can wrap around memcpy@GLIBC_2.2.5.  I do not know
+-# how else to do that without recompiling or implementing our own memcpy.
+-ifeq ($(KBUILD_TARGET),linux)
+- VBoxClient_LDFLAGS.amd64 += \
+- 	-Wl,--wrap=memcpy
+-endif
+-
+ ifdef VBOX_WITH_GUEST_PROPS
+  VBoxClient_DEFS    += VBOX_WITH_GUEST_PROPS
+  VBoxClient_SOURCES += \
+--- a/src/VBox/Runtime/include/internal/fs.h
++++ b/src/VBox/Runtime/include/internal/fs.h
+@@ -70,7 +70,7 @@
+ #endif /* RT_OS_WINDOWS */
+ 
+ #ifdef RT_OS_LINUX
+-# ifdef __USE_MISC
++# if defined(__USE_MISC) || !defined(__GLIBC__)
+ #  define HAVE_STAT_TIMESPEC_BRIEF
+ # else
+ #  define HAVE_STAT_NSEC
+--- a/src/VBox/Runtime/r3/linux/RTFileCopyPartEx-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/RTFileCopyPartEx-linux.cpp
+@@ -73,8 +73,8 @@
+ static int32_t volatile g_fCopyFileRangeSupported = -1;
+ 
+ 
+-DECLINLINE(loff_t)
+-MyCopyFileRangeSysCall(int fdIn, loff_t *poffIn, int fdOut, loff_t *poffOut, size_t cbChunk, unsigned int fFlags)
++DECLINLINE(off_t)
++MyCopyFileRangeSysCall(int fdIn, off_t *poffIn, int fdOut, off_t *poffOut, size_t cbChunk, unsigned int fFlags)
+ {
+     return syscall(__NR_copy_file_range, fdIn, poffIn, fdOut, poffOut, cbChunk, fFlags);
+ }
+@@ -154,8 +154,8 @@
+     do
+     {
+         size_t  cbThisCopy = (size_t)RT_MIN(cbToCopy - cbCopied, _1G);
+-        loff_t  offThisDst = offSrc + cbCopied;
+-        loff_t  offThisSrc = offDst + cbCopied;
++        off_t  offThisDst = offSrc + cbCopied;
++        off_t  offThisSrc = offDst + cbCopied;
+         ssize_t cbActual   = MyCopyFileRangeSysCall((int)RTFileToNative(hFileSrc), &offThisSrc,
+                                                     (int)RTFileToNative(hFileDst), &offThisDst,
+                                                     cbThisCopy, 0);
+--- a/src/VBox/Runtime/r3/linux/semevent-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/semevent-linux.cpp
+@@ -35,7 +35,7 @@
+  */
+ 
+ #include <features.h>
+-#if __GLIBC_PREREQ(2,6) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++#if defined(__GLIBC__) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
+ 
+ /*
+  * glibc 2.6 fixed a serious bug in the mutex implementation. We wrote this
+--- a/src/VBox/Runtime/r3/linux/semeventmulti-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/semeventmulti-linux.cpp
+@@ -36,7 +36,7 @@
+ 
+ 
+ #include <features.h>
+-#if __GLIBC_PREREQ(2,6) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++#if defined(__GLIBC__) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
+ 
+ /*
+  * glibc 2.6 fixed a serious bug in the mutex implementation. We wrote this
+--- a/src/VBox/Runtime/r3/linux/thread-affinity-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/thread-affinity-linux.cpp
+@@ -42,6 +42,8 @@
+ # define _GNU_SOURCE
+ #endif
+ #include <features.h>
++
++#if defined(__GLIBC__)
+ #if __GLIBC_PREREQ(2,4)
+ 
+ #include <sched.h>
+@@ -100,6 +102,11 @@
+ 
+ #else
+ # include "../../generic/RTThreadGetAffinity-stub-generic.cpp"
++# include "../../generic/RTThreadSetAffinity-stub-generic.cpp"
++#endif
++
++#else
++# include "../../generic/RTThreadGetAffinity-stub-generic.cpp"
+ # include "../../generic/RTThreadSetAffinity-stub-generic.cpp"
+ #endif
+ 
+--- a/src/VBox/Runtime/r3/posix/fileio2-posix.cpp
++++ b/src/VBox/Runtime/r3/posix/fileio2-posix.cpp
+@@ -198,7 +198,12 @@
+ 
+     /* XXX this falls back to utimes("/proc/self/fd/...",...) for older kernels/glibcs and this
+      * will not work for hardened builds where this directory is owned by root.root and mode 0500 */
+-    if (futimes(RTFileToNative(hFile), aTimevals))
++    struct timespec aTimespecs[2] = {
++    	{ aTimevals[0].tv_sec, aTimevals[0].tv_usec * 1000 },
++    	{ aTimevals[1].tv_sec, aTimevals[1].tv_usec * 1000 },
++    };
++
++    if (futimens(RTFileToNative(hFile), aTimespecs))
+     {
+         int rc = RTErrConvertFromErrno(errno);
+         Log(("RTFileSetTimes(%RTfile,%p,%p,,): returns %Rrc\n", hFile, pAccessTime, pModificationTime, rc));
+--- a/src/VBox/Runtime/r3/posix/RTFsMountpointsEnum-posix.cpp
++++ b/src/VBox/Runtime/r3/posix/RTFsMountpointsEnum-posix.cpp
+@@ -44,6 +44,7 @@
+ #include <stdio.h>
+ #ifdef RT_OS_LINUX
+ # include <mntent.h>
++# include <paths.h>
+ #endif
+ #if defined(RT_OS_DARWIN) || defined(RT_OS_FREEBSD)
+ # include <sys/mount.h>

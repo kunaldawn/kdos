@@ -420,12 +420,12 @@ inspection impossible.
 Five classes are exempt, and nothing outside them is:
 
 - **Firmware and code for another processor.** `linux-firmware`'s vendor ports, `intel-ucode`,
-  `sof-firmware`, the GPU kernels in `intel-media-driver` and `libva-intel-driver`, the SOF
-  coefficient files in `alsa-ucm-conf`, the device stubs uploaded by `espflash`, `probe-rs`,
-  `python3-esptool` and `openfpgaloader`, the riscv64 EDK2 image that `qemu` installs from its
-  tarball, the radio firmware in `meshtastic-firmware`, `rnode-firmware` and `libperseus-sdr`, the
-  guest ROMs and replacement BIOSes the emulators carry, and `wine-mono` and `wine-gecko`. This
-  code runs on a
+  `sof-firmware`, the GPU kernels in `intel-media-driver`, `libva-intel-driver` and `vpl-gpu-rt`,
+  the SOF coefficient files in `alsa-ucm-conf`, the device stubs uploaded by `espflash`,
+  `probe-rs`, `python3-esptool` and `openfpgaloader`, the riscv64 EDK2 image that `qemu` installs
+  from its tarball, the radio firmware in `meshtastic-firmware`, `rnode-firmware` and
+  `libperseus-sdr`, the guest ROMs and replacement BIOSes the emulators carry, and `wine-mono` and
+  `wine-gecko`. This code runs on a
   DSP, a GPU, a microcontroller, a radio or a guest (an emulated machine, or a Windows program
   under Wine), and most of it has no published source.
 - **Compiled font data.** `noto-fonts`, `noto-fonts-extra`, `noto-cjk`, `nerd-fonts-symbols`,
@@ -500,16 +500,17 @@ build time needs a *vendor bundle*: a reproducible tarball of those dependencies
 `make fetch` and then held in the archive like any other source. A build with network access would
 fetch these dependencies itself.
 
-A recipe asks for a bundle with `vendoring =`, and 168 recipes in `ports/core` do: 80 Rust, 39 Go,
+A recipe asks for a bundle with `vendoring =`, and 169 recipes in `ports/core` do: 81 Rust, 39 Go,
 43 Python, 4 Haskell and 2 Node. `python3-lsp-ruff` gets a Python bundle from its `pypackages` line
 alone, and four more (`pdfium`, `libreoffice`, `librepcb` and `surfer`) carry bundles no tool
-writes, assembled by hand, so 173 ports carry a vendor bundle in all. See
+writes, assembled by hand, so 174 ports carry a vendor bundle in all. See
 [Writing ports](../05-developer/writing-ports.md#vendoring) and
 [A bundle no tool writes](../05-developer/writing-ports.md#a-bundle-no-tool-writes).
 
 ### The running machine
 
-The running machine keeps the same rule. Nothing KDOS ships downloads anything of its own accord:
+The running machine keeps the same rule, with two exceptions named below. Nothing else KDOS ships
+downloads anything of its own accord:
 
 - **No "Get New…".** KNewStuff, KDE's service for fetching themes, wallpapers and scripts from
   store.kde.org, is switched off for every program by `ghns=false` under `[KDE Action
@@ -528,6 +529,14 @@ The running machine keeps the same rule. Nothing KDOS ships downloads anything o
 - **No shipped timer touches the network.** The nightly update check compares what is installed
   with the tree, cache or medium already on the machine, and fwupd lists firmware from the LVFS
   metadata snapshot each release carries.
+
+The two exceptions reach the network without being asked:
+
+- **The clock.** chrony sets it from `pool.ntp.org`, the pool its port's `/etc/chrony/chrony.conf`
+  names, whenever the machine has a network.
+- **The location a program asks for.** GeoClue looks it up from the Wi-Fi networks around the
+  machine at beaconDB, upstream's lookup service, without asking first
+  ([Known gaps](../06-reference/known-gaps.md#a-boxed-application-is-given-your-location-without-being-asked)).
 
 The network is used when the person at the machine asks for it:
 
@@ -565,6 +574,10 @@ The environment every build phase sources, `script/env/common.env`, pins `SOURCE
 `1735689600`, and with the variable unset the mtime is `0`, so the answer never depends on when the
 build ran. Keeping all of this in one place is why `kpkg` rolls the package archive itself instead
 of letting each recipe do it.
+
+Three packages are not byte-identical: `linux`, `python3` and `libcamera`. The reasons are inside
+their own builds, where the archive cannot normalise them; see
+[Reproducible packages](../03-architecture/packaging.md#reproducible-packages).
 
 Reproducibility is what gives the other package mechanisms their meaning:
 

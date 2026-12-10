@@ -2388,11 +2388,12 @@ static void on_wait_term(int sig)
  *
  * box_wait_ready_note calls `note` once, inside the same wait and under the
  * same mark, when the box is still not ready `quiet` seconds of
- * CLOCK_MONOTONIC after the wait began, or at the last poll when that comes
- * sooner; never when the box is ready first or a SIGTERM ends the wait. The
- * wait and the grace are both clocked, not counted in polls, because each
- * poll runs podman twice besides its sleep: a count of polls would stretch
- * both well past the seconds named on a rootless podman. One
+ * CLOCK_MONOTONIC after the wait began, or as the time runs out when that
+ * comes sooner, however few polls fitted before it; never when the box is
+ * ready first or a SIGTERM ends the wait. The wait and the grace are both
+ * clocked, not counted in polls, because each poll runs podman twice besides
+ * its sleep: a count of polls would stretch both well past the seconds named
+ * on a rootless podman. One
  * wait rather than two keeps the mark up throughout: between two, a stop
  * would find no mark, signal nothing, and leave the second wait polling a
  * stopped box until its time ran out. */
@@ -2431,14 +2432,15 @@ int box_wait_ready_note(const char *box, int seconds, int quiet,
 			rc = 0;
 			break;
 		}
-		if (note && !noted && !wait_stopped &&
-		    (ms >= quiet * 1000LL || ms + 200 >= seconds * 1000LL)) {
+		if (note && !noted && !wait_stopped && ms >= quiet * 1000LL) {
 			noted = 1;
 			note(box);
 		}
 		if (!wait_stopped)
 			usleep(200000);
 	}
+	if (note && !noted && !wait_stopped && rc == -1)
+		note(box);
 	if (have)
 		unlink(mark);
 	if (wait_stopped)

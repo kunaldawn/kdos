@@ -27,3 +27,4 @@ spice
 freerdp
 wlvncc
 open-vm-tools
+virtualbox-guest-additions

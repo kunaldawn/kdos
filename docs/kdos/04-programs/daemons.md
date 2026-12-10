@@ -1648,7 +1648,10 @@ A slot is confirmed only when two marks exist, tested together, both root's regu
 
 Then the daemon runs `kdos-bootctl mark-good`, once per boot, and writes `/run/kdos/bless/confirmed`
 after it succeeds. Either mark alone confirms nothing: a system whose services all start but whose
-desktop crashes is the failure a trial exists to catch.
+desktop crashes is the failure a trial exists to catch. At the first boot of a root that it
+confirms, `mark-good` also searches every ESP for [other systems'
+loaders](../03-architecture/boot-and-init.md#other-systems-loaders), mounting each other ESP
+read-only, so that one run takes longer and the daemon waits for it.
 
 **When the greeter counts.** The [greeter](../06-reference/glossary.md#greeter) is the login
 screen. It counts only on a machine with no automatic login, and only before any user session has

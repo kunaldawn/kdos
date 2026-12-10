@@ -187,7 +187,7 @@ the slot to start from now on) by two marks, both files owned by root under `/ru
 `rcS` is the script that starts the system's services at boot. The end of `rcS`, after every
 service script has run, writes the first, `userspace`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=de5053d13197 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=3289d07c7bfa -->
 
 The second, `graphical`, is written by kdos-sysupdated once the desktop has been up for a minute.
 What counts as the desktop being up depends on the machine:

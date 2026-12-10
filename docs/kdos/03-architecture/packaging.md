@@ -106,13 +106,13 @@ A port repository is a directory that holds ports. There are five, all in the sa
 
 | Repository (inside the build chroot) | In the tree | Recipes | What it holds |
 |---|---|---|---|
-| `/ports/core` | `ports/core/` | 2,428 | Upstream software, filed on 102 shelves |
+| `/ports/core` | `ports/core/` | 2,444 | Upstream software, filed on 102 shelves |
 | `/kdos/src/system` | `src/system/` | 8 | KDOS's own `kdos` command and tools, the packer, the box runtime, its init and its Wayland socket holder, the installer, and the two books: `kdos-doc`, the KDOS book on the image, and `kdos-kfs`, *KDOS from Scratch*, which is not on the image and installs with `sudo kdos update install kdos-kfs` |
 | `/kdos/src/art` | `src/art/` | 8 | KDOS's own theme generator, icon themes, wallpapers, sounds, login screen, boot splash, offline add-ons and demo |
 | `/kdos/src/desktop` | `src/desktop/` | 21 | KDOS's own Plasma code and data: the global themes and Plasma style, the settings pages, widgets, KWin effects and scripts, the KRunner runner, the Discover backend, the welcome pages, the kded module and the graphical installer |
 | `/kdos/src/daemons` | `src/daemons/` | 7 | KDOS's own root daemons, and `kdos-mdnsd` |
 
-That is 2,472 recipes in all (counted as directories holding a `kpkgbuild`).
+That is 2,488 recipes in all (counted as directories holding a `kpkgbuild`).
 
 A repository holds a port in one of two places: directly, as `<repo>/<name>/`, or one level down,
 as `<repo>/<shelf>/<name>/`. The `src/` areas hold theirs directly. `ports/core` holds none
@@ -255,17 +255,17 @@ byte order as one list. A phase has one or the other, never both.
 | `20_selfhost` | `packages.txt` | 9 | 15 |
 | `30_foundation` | `packages.txt` | 138 | 127 |
 | `31_compilers` | `packages.txt` | 22 | 22 |
-| `40_lang` | `packages.d/`, 13 files | 189 | 189 |
-| `41_system` | `packages.d/`, 98 files | 1,057 | 1,057 |
-| `42_graphics` | `packages.d/`, 53 files | 194 | 194 |
+| `40_lang` | `packages.d/`, 13 files | 190 | 190 |
+| `41_system` | `packages.d/`, 98 files | 1,067 | 1,067 |
+| `42_graphics` | `packages.d/`, 53 files | 196 | 196 |
 | `43_toolkits` | `packages.d/`, 55 files | 345 | 345 |
-| `44_apps` | `packages.d/`, 61 files | 424 | 424 |
-| `50_desktop` | `packages.txt` | 97 | 97 |
+| `44_apps` | `packages.d/`, 61 files | 425 | 425 |
+| `50_desktop` | `packages.txt` | 99 | 99 |
 | `60_kernel` | `packages.txt` | 2 | 2 |
 
 "Names" counts the port names a list writes. "Installs" counts the packages the phase installs
-that no earlier phase did. Between them the lists name 2,468 distinct ports and install 2,472:
-2,428 of the 2,428 in `ports/core`, and every recipe under `src/`.
+that no earlier phase did. Between them the lists name 2,484 distinct ports and install 2,488:
+2,444 of the 2,444 in `ports/core`, and every recipe under `src/`.
 
 Two things account for every recipe, so that none is left unbuilt by oversight:
 
@@ -734,7 +734,7 @@ Whatever verifies is entered into the cache, so switching branches downloads not
 ### Vendor bundles
 
 A **vendor bundle** is a port's language dependencies (Go modules, Rust crates, Python or Haskell
-packages) packed as `<name>-vendor-<version>.tar.xz`; 173 ports carry one. It has a `sha256 =`
+packages) packed as `<name>-vendor-<version>.tar.xz`; 174 ports carry one. It has a `sha256 =`
 line but no `source =` URL. When no copy exists anywhere, it is therefore generated, not
 downloaded. The generation runs inside a container whose toolchains are the tree's: the KDOS SDK
 when its labels say so, else the `kdos-fetch` container that `ports/Containerfile.fetch`
@@ -1993,7 +1993,7 @@ same two places in the same order, so the file it unpacks is the file that was c
 
 The check covers more than the `source =` list on purpose, because of vendor bundles (see [Where
 sources come from](#where-sources-come-from)). A vendor bundle is declared with a hash but named by
-no `source =` line. 173 ports carry a vendor bundle, most of them Go, Rust, Python or Haskell
+no `source =` line. 174 ports carry a vendor bundle, most of them Go, Rust, Python or Haskell
 programs, with pdfium among the rest, and each unpacks it in `build.sh` itself. A check that walked
 `source =` alone would compile those ports from bytes nothing had looked at.
 
@@ -2299,6 +2299,10 @@ builds every hit anyway and compares the result with the stored file. A differen
 `build/logs/pkgstore-check.log`, and the entry is replaced; the install never fails. A port that
 shows up there is not reproducible, or reads an input the key does not cover.
 
+`linux`, `python3` and `libcamera` show up there whenever they are rebuilt over a stored entry
+(see [Reproducible packages](#reproducible-packages)). Every port above `python3` then builds
+under a new key, with nothing stored to compare.
+
 ### Why the binhost's identity is not reused
 
 A binhost entry is matched on architecture, build-config hash and recipe hash
@@ -2413,10 +2417,24 @@ Left unset, `uname -v` and the boot banner carry the build container's hostname 
 build ran. Its module-signing key is pinned too, in `build/keys/` (see
 [Module signing](security-model.md#module-signing)).
 
-The `linux` package is still the one exception to byte-identical builds. An ECDSA signature uses a
-fresh random number each time it is made, so every module's appended signature differs between two
-builds of the same tree (see
+The `linux` package is still not byte-identical. An ECDSA signature uses a fresh random number
+each time it is made, so every module's appended signature differs between two builds of the same
+tree (see
 [Known gaps](../06-reference/known-gaps.md#the-kernel-package-differs-between-two-builds-of-the-same-tree)).
+
+#### Python and libcamera
+
+`python3` differs between two builds of the same tree as well. It is built with profile-guided
+optimisation: its compiled code follows the execution counts of a training run of CPython's test
+suite. Those counts move from run to run with the string hash seed, the address-space layout,
+threads, subprocesses, random temporary file names and the clock. So `libpython` and the extension
+modules under `lib-dynload` differ. A store key names each dependency's package hash, so every port
+whose closure reaches `python3` gets a new key whenever `python3` is rebuilt (see
+[Known gaps](../06-reference/known-gaps.md#python3-differs-between-two-builds-of-the-same-tree)).
+
+`libcamera` differs too. It signs its IPA modules with a key its build generates afresh, and
+compiles the public half of that key into its library (see
+[Known gaps](../06-reference/known-gaps.md#libcamera-differs-between-two-builds-of-the-same-tree)).
 
 #### What reproducibility is for
 
@@ -3750,7 +3768,7 @@ them, a `group <id> <title>` line and then its member ports. The image stages th
 | `office` | `libreoffice`, `calibre`, `texstudio` |
 | `graphics` | `gimp`, `gimp-help`, `krita`, `inkscape`, `darktable`, `blender` |
 | `internet` | `thunderbird`, `chromium`, `librewolf`, `nextcloud-desktop` |
-| `multimedia` | `vlc`, `mpv`, `obs-studio`, `audacity`, `shotcut`, `handbrake`, `kodi`, `easyeffects` |
+| `multimedia` | `vlc`, `mpv`, `obs-studio`, `audacity`, `shotcut`, `handbrake`, `kodi`, `easyeffects`, `qpwgraph` |
 | `games` | `supertux`, `supertuxkart`, `neverball`, `wesnoth`, `xonotic`, `openttd`, `openttd-opensfx`, `openttd-openmsx`, `freeciv`, `crawl-tiles`, `brogue-ce`, `nethack`, `powder-toy`, `chocolate-doom`, `luanti`, `scummvm`, `retroarch`, `retroarch-assets`, `libretro-database` |
 | `science` | `octave`, `qgis`, `stellarium`, `freecad`, `kicad`, `openscad` |
 | `development` | `rust`, `go`, `nodejs`, `zig`, `gdb`, `valgrind`, `strace`, `lldb`, `podman-compose` |

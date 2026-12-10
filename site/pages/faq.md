@@ -229,8 +229,9 @@ has the steps.
 ### Does it run in VirtualBox?
 
 Yes, in VirtualBox 7, with the type set by hand to **Linux**, version **Other Linux (64-bit)**,
-and the **VMSVGA** graphics controller. There are no guest additions, so the screen does not
-follow the window and there is no shared clipboard.
+and the **VMSVGA** graphics controller. The guest additions, VirtualBox's drivers inside the
+virtual machine, are part of KDOS. With them the screen follows the window, shared folders are
+mounted and the clipboard is shared. Drag and drop and seamless mode do not work.
 
 QEMU with KVM is what KDOS is developed and tested in.
 [Boot it in a virtual machine](page:download#boot-it-in-a-virtual-machine) has both.

@@ -8,8 +8,8 @@
  *   ksvc / service — the service table and the supervisor
  *
  * The init.d scripts are shell: they are a service TABLE, and shell reads
- * better as one. The supervisor and its client are here, because three rules
- * they have to keep are the ones shell cannot.
+ * better as one. The supervisor and its client are here, because the rules
+ * below are ones shell cannot keep.
  *
  * - **The supervisor LEADS its process group.** It calls setsid(), so `stop`'s
  *   `kill -- -$pid` reaches the daemon under it. A respawn loop in a

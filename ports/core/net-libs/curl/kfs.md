@@ -70,8 +70,9 @@ whatever the switches say. The Notes describe the two checks `build.sh` adds aft
   [zsh](#port-zsh) loads completions from. A completion is the file that lets the shell finish
   curl's options when you press Tab. Configure generates it with a Perl script, and skips it,
   with a warning, when Perl is missing; [perl](#port-perl) is in the recipe's `depends`.
-- `--without-fish-functions-dir` — install no fish completion. That is configure's default already;
-  fish is not a port in this tree.
+- `--without-fish-functions-dir` — install no fish completion. That is configure's default
+  already. [fish](#port-fish) is built later, in `41_system`, and carries a `curl`
+  completion of its own.
 
 ## Notes
 

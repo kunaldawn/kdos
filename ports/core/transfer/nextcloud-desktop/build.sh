@@ -11,6 +11,8 @@
 
 export CXXFLAGS="$CXXFLAGS -D_LARGEFILE64_SOURCE"
 
+patch -p1 -i "$PORT_SRC/qt612-qfileinfo-include.patch"
+
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \
 	-D CMAKE_INSTALL_LIBDIR=lib \

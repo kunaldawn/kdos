@@ -21,6 +21,21 @@ other. It calls [python3-ytmusicapi](#port-python3-ytmusicapi) for the catalogue
   English-only rule would remove them anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
 
+## Patches
+
+`yt-dlp-config.patch` gives AudioTube's downloader the JavaScript runtimes that yt-dlp's
+configuration files name. YouTube hides most stream addresses behind JavaScript challenges, which
+yt-dlp solves by running [python3-yt-dlp-ejs](#port-python3-yt-dlp-ejs)'s scripts in a JavaScript
+engine it is allowed to use, and its built-in default allows only Deno, which is not a port.
+`/etc/yt-dlp/config` allows [quickjs-ng](#port-quickjs-ng)'s `qjs` with `--js-runtimes quickjs`,
+but AudioTube imports yt-dlp as a Python module, and a `YoutubeDL` built with no options reads no
+configuration file. Unpatched, every song whose stream needs a challenge solved fails to play.
+The patch reads the configuration files through `yt_dlp.parse_options`, as the `yt-dlp` command
+does, and takes only `js_runtimes` and `remote_components` from them; the command's other
+options, its output templates and post-processors among them, stay the command's. A
+`~/.config/yt-dlp/config` of the user's own reaches AudioTube's runtimes as it reaches the
+command's, and an `--ignore-config` in it skips `/etc/yt-dlp/config` for both.
+
 ## Notes
 
 AudioTube plays only through Qt Multimedia's GStreamer backend. The configure step stops with

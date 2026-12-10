@@ -164,8 +164,8 @@ In VirtualBox 7, set the machine up like this:
 - Keep the **VMSVGA** graphics controller. VBoxVGA and VBoxSVGA leave the desktop frozen or
   black.
 
-KDOS ships no guest additions, so the screen does not follow the window and there is no shared
-clipboard. Set the resolution in System Settings › Display Configuration.
+The guest additions are already in KDOS, so there is no CD to insert. The screen follows the
+window, and the clipboard is shared once Devices › Shared Clipboard is set to Bidirectional.
 
 [Getting started](book:02-user-guide/getting-started.md#try-it-in-a-virtual-machine-first) has the
 firmware paths of other distributions and the rest of VirtualBox's settings.

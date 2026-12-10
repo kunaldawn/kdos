@@ -38,10 +38,10 @@ definition, and 7.8 for GCC.
 
 ## Why a cross compiler
 
-The container already has a compiler, Alpine's. It is a
-[musl](../../kdos/06-reference/glossary.md#musl) compiler for x86-64, the 64-bit PC processor
-family. That is the same architecture and the same C library that KDOS uses, and it would turn out
-working programs.
+The container already has a compiler: the previous KDOS release's, in the KDOS SDK, or Alpine's,
+in `os-dev`. Either is a [musl](../../kdos/06-reference/glossary.md#musl) compiler for x86-64, the
+64-bit PC processor family. That is the same architecture and the same C library that KDOS uses,
+and it would turn out working programs.
 
 They would still be the container's programs:
 

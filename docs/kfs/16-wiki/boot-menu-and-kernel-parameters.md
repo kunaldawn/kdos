@@ -36,7 +36,7 @@ else does:
 |---|---|---|
 | `script/phases/70_image/110_iso.sh` | `boot/limine/limine.conf` on the ISO9660 filesystem of the medium | Image build |
 | `kinstall`, from [kdos-installer](#port-kdos-installer) and its backend `src/system/kinstall-core` | `limine.conf` at the root of the installed machine's EFI system partition (ESP), [`/boot/efi/limine.conf`]{.idx} on the running system | Install |
-| [`kdos-bootctl`]{.idx}, from [kdos-tools](#port-kdos-tools) | The `/KDOS` entries, `default_entry` and the [theme]{.idx} keys of that same file; during a UEFI update trial, also a copy at `EFI/kdos/trial/limine.conf` | Every change of the [A/B]{.idx term="A/B slots"} boot state (`set-slot`, `try`, `deploy`, `select` in the initramfs, `mark-good` once the boot is confirmed), and every `kdos theme` |
+| [`kdos-bootctl`]{.idx}, from [kdos-tools](#port-kdos-tools) | The `/KDOS` entries, `default_entry` and the [theme]{.idx} keys of that same file; during a UEFI update trial, also a copy at `EFI/kdos/trial/limine.conf`; and the entries that start other systems' EFI loaders, after the `/KDOS` entries | Every change of the [A/B]{.idx term="A/B slots"} boot state (`set-slot`, `try`, `deploy`, `select` in the initramfs, `mark-good` once the boot is confirmed), and every `kdos theme`. The other systems' entries: `kdos-bootctl loaders`, which the installer runs and you run after adding or removing a system, and `mark-good` once at each root's first confirmed boot ([Other systems' loaders](../../kdos/03-architecture/boot-and-init.md#other-systems-loaders)) |
 
 The [ESP](../../kdos/06-reference/glossary.md#esp) is the partition UEFI firmware loads its boot
 program from. A/B refers to the two [root slots](../../kdos/06-reference/glossary.md#root-slot),
@@ -127,7 +127,7 @@ update stopped writing therefore cannot be picked by hand until the update finis
 `kdos-bootctl` builds every `/KDOS` command line from the **first** `/KDOS` entry's, less the
 words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=960-1015 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=961-1016 pin=c32ce6375367 -->
 
 Every other word carries over. This has two consequences:
 

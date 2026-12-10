@@ -374,7 +374,7 @@ does, so it runs in a build container. `testing/selftest.sh` runs it against
 
 The shipped catalogue carries:
 
-- 97 `app` rows and 2 `data` rows;
+- 98 `app` rows and 2 `data` rows;
 - 2 base rows (`alpine` and `base`) that they are built on;
 - 8 runtimes (`rt-gtk`, `rt-qt`, `rt-kde`, `rt-media`, `rt-sci`, `rt-electron`, `rt-gaming`,
   `rt-wine`);
@@ -719,6 +719,21 @@ packages installed on top therefore cannot disagree with the root filesystem und
 machine builds what the release's sweep tested. A release moves both in one change, to Debian's
 newest dated `trixie-<date>-slim` tag and the date its sources file names. `testing/selftest.sh`
 fails while the two dates differ.
+
+The proof of a pin is in two parts. The first is `testing/catcheck.py`, which reads the pinned
+snapshot's indexes with no container and checks every row:
+
+- that its chain resolves layer by layer as apt resolves it, i386 and the `release` suite
+  included;
+- that each `cmd` and desktop entry it relies on is shipped by its packages;
+- that each vendor source it names answers, and each `repo` key holds its pinned fingerprints;
+- that its toolkit has the runtime it needs.
+
+The second is the store lane of `testing/appsweep.sh`. It builds each row on a booted machine with
+`kdos app install` and launches it. It then records the window's look against the colour scheme,
+its GPU driver, its PipeWire node, and whether the portal, the tray and notifications answer from
+inside its box. See [catcheck.py](../05-developer/testing.md#catcheckpy) and
+[The store lane](../05-developer/testing.md#the-store-lane).
 
 The `snapshot` line has two other values:
 

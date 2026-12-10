@@ -35,6 +35,16 @@ the EFI System Partition, which is the partition the machine's firmware reads bo
 A [root slot](../../../../docs/kdos/06-reference/glossary.md#root-slot) is one of the two root
 filesystems, A and B, on an installed disk.
 
+The package also carries one module the kernel tree does not have: [v4l2loopback]{.idx}. It makes
+virtual video devices: a program writes frames into one, and every other program reads it as a
+camera. The module is built from its own tarball, the recipe's second source, against this
+kernel's tree in the same build. So it is signed with the same key, and it is installed as
+`/lib/modules/<version>/updates/v4l2loopback.ko.zst`. Its control program and udev rule are the
+[v4l2loopback-utils](#port-v4l2loopback-utils) port, built from the same tarball. Nothing loads
+the module at boot. OBS Studio's virtual camera loads it through `pkexec modprobe`, and how to
+load it by hand is in
+[Media, colour and time](../../../../docs/kdos/02-user-guide/administration.md#media-colour-and-time).
+
 Several of the build dependencies are there for one configuration option each:
 
 - `rust`, `bindgen` and `clang` are what `CONFIG_RUST` needs, and with it the QR-code panic
@@ -93,6 +103,12 @@ Several of the build dependencies are there for one configuration option each:
   `modules_install` runs `scripts/depmod.sh`, which calls `$DEPMOD`. Naming `/bin/true` makes
   that step do nothing, so the package carries no `modules.dep` or other module index.
   `postinstall.sh` runs `depmod -b` against the root the package was installed into.
+- `M="$v4l2lb"` — Builds, and then installs, the external module in the directory the second
+  tarball unpacked into, `$SRC_ROOT/v4l2loopback-<version>`. It is built against the kernel tree
+  just built: its `.config`, its `Module.symvers` and the signing key `CONFIG_MODULE_SIG_KEY`
+  names. The install takes the same `INSTALL_MOD_PATH`, `INSTALL_MOD_STRIP` and `DEPMOD` as the
+  kernel's own modules. An external module goes under `updates/`, which `depmod` searches ahead
+  of the kernel's own directories.
 - `INSTALL_HDR_PATH=$PKG/usr` — Where `make headers_install` writes the sanitised API headers:
   `$PKG/usr/include`.
 
@@ -141,5 +157,13 @@ Several of the build dependencies are there for one configuration option each:
   The hook then prints `linux <version> is already on the ESP` and builds and deploys nothing.
   That is what a source build's restore of the kernel's development files does to it. A kernel
   rebuilt at the same version differs from the ESP's copy and is deployed.
+- **v4l2loopback's version is the helper `_v4l2loopback`.** It must equal the `version` of
+  [v4l2loopback-utils](#port-v4l2loopback-utils), with the same `sha256` for
+  `v4l2loopback-<version>.tar.gz`, because `v4l2loopback-ctl` speaks the module's control
+  interface, which changes between releases. `ports/update` checks only the kernel's own source.
+  A new v4l2loopback release is therefore offered as a bump of `v4l2loopback-utils`, and
+  `testing/preflight.sh` then fails until this helper and its checksum follow. Every kernel
+  release can break an out-of-tree module's build, and this one fails the kernel's build when it
+  does.
 - **The package is not byte-identical between builds.** An ECDSA signature uses a fresh random
   number each time, so every module's appended signature differs even with the same key.

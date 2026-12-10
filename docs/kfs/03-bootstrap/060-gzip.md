@@ -52,9 +52,9 @@ them differently:
 - `zless` is installed only when configure finds `less` on the `PATH` it runs with. The `PATH` is
   the list of directories the shell searches for programs.
 
-Here that `PATH` is the container's, whose busybox provides `less`. The container is the Alpine
-system the build runs in, and busybox is a single program that supplies many small command-line
-tools. So `make install` puts `zless` and its manual page `zless.1` in the root.
+Here that `PATH` is the builder container's. The builder is the container image the build runs
+in, so whether this step installs `zless` and its manual page `zless.1` depends on the builder
+image.
 
 The [gzip](#port-gzip) port's page describes each program.
 
@@ -66,16 +66,18 @@ system it will run on, inside the [chroot](../17-appendices/glossary.md#chroot).
 [kpkg](../17-appendices/glossary.md#kpkg), the KDOS package manager, then adopts the files this
 step installed, so they become files of the gzip package.
 
-Apart from the two switches of the cross build, the two builds run the same commands, and both
-install `zless`:
+Apart from the two switches of the cross build, the two builds differ only in where configure
+looks for `less`:
 
-- This step's configure looks for `less` in the container and finds busybox's.
+- This step's configure looks in the builder container, so it finds `less` only when the builder
+  image has one.
 - The port's configure looks in the chroot. The port names [less](#port-less) in its `depends`,
   so `less` is always installed there before gzip is built, in whatever order the rest of the
   phase runs.
 
-The package therefore carries every file this step installed, `zless` included, and adopts them
-all (see [What the bootstrap leaves behind](intro.md#what-the-bootstrap-leaves-behind)).
+The package therefore always carries `zless` and `zless.1`. It adopts every file this step
+installed, a `zless` this step left included (see
+[What the bootstrap leaves behind](intro.md#what-the-bootstrap-leaves-behind)).
 
 ## See also
 

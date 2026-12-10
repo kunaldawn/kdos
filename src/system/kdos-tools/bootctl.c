@@ -29,7 +29,8 @@
  *   kdos-bootctl select [<slot>]       DECIDE and count down (the initramfs);
  *                                      the slot is the menu entry's kdos_slot=
  *   kdos-bootctl mark-good             this boot worked (kdos-sysupdated, once
- *                                      rcS and the session have both said so)
+ *                                      rcS and the session have both said so);
+ *                                      a root's first also runs `loaders`
  *   kdos-bootctl theme <accent>        repaint the boot menu and the text
  *                                      consoles in that scheme
  *   kdos-bootctl theme --print <name>  the theme block, to stdout
@@ -1234,6 +1235,44 @@ static int cmd_splash(int argc, char **argv)
 	return 0;
 }
 
+/* The ESP a limine.conf is on: the directory that holds it. */
+static void esp_of(const char *path, char *esp, size_t n)
+{
+	kb_strlcpy(esp, path, n);
+	char *slash = strrchr(esp, '/');
+	if (slash == esp)
+		esp[1] = 0;
+	else if (slash)
+		*slash = 0;
+	else
+		kb_strlcpy(esp, ".", n);
+}
+
+/* The other systems' entries merged into the limine.conf at `path`, the
+ * file written only when that changed it; *n is how many entries there are.
+ * 0 done, -1 the file cannot be read, -2 it cannot be written. */
+static int loaders_sync(const char *path, int *n, int *changed)
+{
+	char esp[PATH_MAX];
+	KbBuf block = {0}, out = {0};
+
+	esp_of(path, esp, sizeof(esp));
+	*n = kdt_loaders_block(esp, &block);
+	*changed = 0;
+	char *conf = kb_read_all(path, NULL);
+	if (!conf) {
+		kb_buf_free(&block);
+		return -1;
+	}
+	kdt_loaders_merge(conf, block.p, &out);
+	*changed = strcmp(out.p, conf) != 0;
+	int rc = *changed && esp_write(path, out.p) != 0 ? -2 : 0;
+	kb_buf_free(&out);
+	kb_buf_free(&block);
+	free(conf);
+	return rc;
+}
+
 /*
  * THE OTHER SYSTEMS' ENTRIES (loaders.c), into the limine.conf named, else
  * the one at the root of the ESP. The ESP searched first is the directory
@@ -1243,7 +1282,7 @@ static int cmd_splash(int argc, char **argv)
  */
 static int cmd_loaders(int argc, char **argv)
 {
-	int print = 0;
+	int print = 0, n = 0, changed = 0;
 	const char *path = NULL;
 
 	for (int i = 2; i < argc; i++) {
@@ -1259,41 +1298,79 @@ static int cmd_loaders(int argc, char **argv)
 	}
 	if (!path)
 		path = limine_path();
-	char esp[PATH_MAX];
-	kb_strlcpy(esp, path, sizeof(esp));
-	char *slash = strrchr(esp, '/');
-	if (slash == esp)
-		esp[1] = 0;
-	else if (slash)
-		*slash = 0;
-	else
-		kb_strlcpy(esp, ".", sizeof(esp));
-
-	KbBuf block = {0};
-	int n = kdt_loaders_block(esp, &block);
 	if (print) {
+		char esp[PATH_MAX];
+		KbBuf block = {0};
+
+		esp_of(path, esp, sizeof(esp));
+		kdt_loaders_block(esp, &block);
 		fputs(block.p, stdout);
 		kb_buf_free(&block);
 		return 0;
 	}
-	char *conf = kb_read_all(path, NULL);
-	if (!conf) {
-		fprintf(stderr, "bootctl: cannot read %s\n", path);
-		kb_buf_free(&block);
+	int rc = loaders_sync(path, &n, &changed);
+	if (rc != 0) {
+		fprintf(stderr, "bootctl: cannot %s %s\n",
+			rc == -1 ? "read" : "write", path);
 		return 1;
 	}
-	KbBuf out = {0};
-	kdt_loaders_merge(conf, block.p, &out);
-	int rc = strcmp(out.p, conf) ? esp_write(path, out.p) : 0;
+	printf("%d other system%s in the boot menu\n", n, n == 1 ? "" : "s");
+	return 0;
+}
+
+/*
+ * THE OTHER SYSTEMS' ENTRIES, SEARCHED ONCE PER ROOT, at the first boot of it
+ * that mark-good confirms. kinstall writes them at an install, and that
+ * root's own search finds the same set again; a root that came another way
+ * gets them only here: a slot an update applied, and a machine installed
+ * from v0.2, whose installer had no search and whose update client, frozen,
+ * never runs one. The menu is the one menu_sync keeps, the limine.conf beside
+ * the boot state's ESP. The record is a file of the root's own, LOADERS_MARK
+ * under the running root, holding the search's line; no update carries it
+ * into a new slot, so each newly applied slot searches once. It is written
+ * only after a search that read the menu, so a boot whose ESP was not
+ * mounted searches at the next one.
+ *
+ * Never on the live medium, whose menu is the ISO's own, nor where that menu
+ * is missing, since the search mounts the other ESPs read-only and a machine
+ * with no menu has nothing for it to go into. Against a fixture boot state
+ * it searches only with KDOS_SYSROOT, a root to record in, and
+ * KDOS_BOOTCTL_ESPS, the other ESPs, set: a test never mounts this
+ * machine's partitions. On a machine with no other system the merge changes
+ * nothing, and nothing is written to the ESP.
+ */
+#define LOADERS_MARK "var/lib/kdos/loaders-searched"
+
+static void loaders_once(void)
+{
+	const char *root = sysroot(), *s = getenv("KDOS_BOOTSTATE");
+	char esp[1024], conf[PATH_MAX], mark[PATH_MAX], line[64];
+	struct stat st;
+	int n = 0, changed = 0;
+
+	if (!root || (s && *s && strcmp(s, BOOTSTATE_DEFAULT) &&
+		      !getenv("KDOS_BOOTCTL_ESPS")))
+		return;
+	if (kdt_root_is_live() || esp_root(esp, sizeof(esp)) != 0)
+		return;
+	menu_path(esp, conf, sizeof(conf));
+	if (stat(conf, &st) != 0 || !S_ISREG(st.st_mode))
+		return;
+	snprintf(mark, sizeof(mark), "%s%s" LOADERS_MARK, root,
+		 root[0] && root[strlen(root) - 1] == '/' ? "" : "/");
+	if (kb_path_exists(mark))
+		return;
+	int rc = loaders_sync(conf, &n, &changed);
+	if (rc == -2)
+		fprintf(stderr, "bootctl: cannot write %s\n", conf);
 	if (rc != 0)
-		fprintf(stderr, "bootctl: cannot write %s\n", path);
-	else
-		printf("%d other system%s in the boot menu\n", n,
-		       n == 1 ? "" : "s");
-	kb_buf_free(&out);
-	kb_buf_free(&block);
-	free(conf);
-	return rc ? 1 : 0;
+		return;
+	snprintf(line, sizeof(line), "%d other system%s in the boot menu\n", n,
+		 n == 1 ? "" : "s");
+	if (changed)
+		fputs(line, stdout);
+	if (kb_write_file(mark, line) != 0)
+		fprintf(stderr, "bootctl: cannot write %s\n", mark);
 }
 
 static int ident_from_esp(const char *esp, int i, SlotIdent *id);
@@ -3397,7 +3474,7 @@ static int cmdline_bootstate(void)
  * only). Confirming earlier would confirm a system that has not yet failed
  * rather than one that has succeeded.
  */
-static int cmd_mark_good(BootState *st, int have)
+static int mark_good(BootState *st, int have, int *confirmed)
 {
 	/* No state is nothing to confirm, unless the kernel was told where
 	 * the state is: then it was there for the initramfs and is not here
@@ -3409,6 +3486,7 @@ static int cmd_mark_good(BootState *st, int have)
 			state_path());
 		return 1;
 	}
+	*confirmed = 1;
 	if (!have)
 		return 0;	/* nothing to confirm is not a failure */
 	/*
@@ -3424,6 +3502,7 @@ static int cmd_mark_good(BootState *st, int have)
 	    !strcmp(now, st->armed)) {
 		printf("slot %s is armed for the next boot; nothing in this "
 		       "boot to confirm\n", slot_name(st->trying));
+		*confirmed = 0;
 		return 0;
 	}
 	/* Every boot that gets here has had its BootNext, so the option that
@@ -3476,6 +3555,19 @@ static int cmd_mark_good(BootState *st, int have)
 		fprintf(stderr, "bootctl: cannot rewrite the boot menu\n");
 	printf("slot %s confirmed good\n", slot_name(st->active));
 	return 0;
+}
+
+/* A boot this confirms, with a boot state or with none, is also the one
+ * that searches for the other systems' loaders if its root never has
+ * (loaders_once); a boot that only armed a trial confirms nothing. */
+static int cmd_mark_good(BootState *st, int have)
+{
+	int confirmed = 0;
+	int rc = mark_good(st, have, &confirmed);
+
+	if (rc == 0 && confirmed)
+		loaders_once();
+	return rc;
 }
 
 static int bootctl_run(int argc, char **argv);

@@ -1098,6 +1098,24 @@ if [ -n "$bad" ]; then
     echo "catalogue taglines name a thing twice in two spellings: $bad" >&2
     exit 1
 fi
+# catcheck.py checks every row against the archive and the vendors, which is
+# networked and stays out of this run; its proof is not: each fault the
+# fixture plants under testing/fixtures/catcheck is reported, and no clean
+# row is. Its structure checks need no network and run on the shipped file.
+python3 testing/catcheck.py --self-test > "$OUT/catcheck" 2>&1 \
+    || { echo "  FAIL  catcheck.py --self-test"; cat "$OUT/catcheck"; exit 1; }
+python3 testing/catcheck.py --offline > "$OUT/catcheck" 2>&1 \
+    || { echo "  FAIL  catcheck.py --offline"; cat "$OUT/catcheck"; exit 1; }
+# The sweep's store lane takes its rows from `kdos-appbox catalogue`, and its
+# dry run reads them as the guest's run does: one line for each app row.
+n=$(KDOS_APPBOX="$OUT/kdos-appbox" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    bash testing/appsweep.sh --dry-run - store | wc -l)
+want=$(KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kdos-appbox" catalogue \
+    | grep -c '^app\.')
+if [ "$n" != "$want" ] || [ "$want" = 0 ]; then
+    echo "  FAIL  appsweep.sh --dry-run store lists $n rows of $want" >&2
+    exit 1
+fi
 echo "  catalogue"
 # The Containerfile generator. podman is not here and never will be, so what is
 # under test is the one part that is pure — and it is the part that matters: a
@@ -2339,6 +2357,12 @@ case "$1" in
     logs) b="${!#}"; [ -e "$S/badlog.$b" ] && exit 1
           [ -e "$S/slow.$b" ] && sleep 0.4
           since=; [ "$2" = --since ] && since=$3
+          if [ -n "$since" ]; then
+              echo >> "$S/polls.$b"
+              if [ -e "$S/late.$b" ] && [ "$(wc -l < "$S/polls.$b")" -ge "$(cat "$S/at.$b")" ]; then
+                  cat "$S/late.$b" >> "$S/log.$b"; rm -f "$S/late.$b"
+              fi
+          fi
           [ -e "$S/log.$b" ] && awk -v s="$since" '$1 > s' "$S/log.$b"; exit 0 ;;
     exec) echo "$*" >> "$S/exec.log"; b=$2; shift 2
           [ "$1" = test ] && { [ -e "$S/done.$b" ]; exit $?; }
@@ -2420,12 +2444,18 @@ echo "  ok    an exported application carries its icon and its comment, and unex
 # container_setup_done, so an in-place enter, past its quiet grace, says it
 # is setting the box up and waits; a SIGTERM (what `kdos-box stop` sends a
 # waiting launch through its wait mark) ends it with status 1, the stopped
-# line and no mark left.
+# line and no mark left. The waits below for a line or a mark to appear are
+# deadlines of a minute by the clock, polled, so a loaded host only makes
+# them slower; the enter's own wait is 120 s, longer than any of them.
+# The fake counts each `logs --since` read in polls.<box>, and with late.<box>
+# present appends it to the log at the read at.<box> names: a marker that
+# lands at a poll, not at a moment, so no check races the clock.
 : > "$EX/state/c.t4"; : > "$EX/state/r.t4"
 ex "$OUT/kdos-box" enter t4 true > "$EX/w1" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 200); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     grep -q 'first use' "$EX/w1" 2>/dev/null \
         && WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
@@ -2443,7 +2473,8 @@ echo "  ok    an enter into a box not set up says so, and a stop while it waits 
 ex "$OUT/kdos-box" run t4 true > "$EX/w2" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 100); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
 done
@@ -2473,15 +2504,15 @@ WRC=0; ex KDOS_BOX_SETUP_WAIT=1 "$OUT/kdos-box" enter t6 true > "$EX/w4" 2>&1 ||
 [ "$WRC" = 1 ] && grep -q '^kdos-box: t6 did not finish setting up in 1 s' "$EX/w4" \
     && grep -q '^kdos-box: waiting for t6 to start$' "$EX/w4" && ! grep -q 'first use' "$EX/w4" \
     || { echo "  FAIL  a marker from an earlier start does not make a box ready, and the wait is not a first use (got $WRC)"; cat "$EX/w4"; exit 1; }
-# A restart of a box set up before: this start's marker lands 0.4 s in and
+# A restart of a box set up before: this start's marker lands at the wait's
+# first poll, the log's second read, a few milliseconds into a 3 s grace, and
 # an older one is in the whole log, so the enter prints nothing and runs.
 : > "$EX/state/c.t10"; : > "$EX/state/r.t10"
 printf '2025-12-31T00:00:00Z container_setup_done\n' > "$EX/state/log.t10"
-( sleep 0.4; printf '2026-01-01T00:00:01Z container_setup_done\n' >> "$EX/state/log.t10" ) &
-BGP=$!
+printf '2026-01-01T00:00:01Z container_setup_done\n' > "$EX/state/late.t10"
+echo 2 > "$EX/state/at.t10"
 rm -f "$EX/state/exec.log"
 WRC=0; ex "$OUT/kdos-box" enter t10 true > "$EX/w11" 2>&1 || WRC=$?
-wait "$BGP"
 [ "$WRC" = 0 ] && grep -q ' t10 true$' "$EX/state/exec.log" 2>/dev/null && ! grep -q 'kdos-box:' "$EX/w11" \
     || { echo "  FAIL  a restart of a set-up box ready within the grace enters with no line (got $WRC)"; cat "$EX/w11"; exit 1; }
 rm -f "$EX/state/"*.t10
@@ -2517,31 +2548,37 @@ WRC=0; ex KDOS_BOX_SETUP_WAIT=1 "$OUT/kdos-box" enter t11 true > "$EX/w12" 2>&1 
     && ! grep -q 'waiting for' "$EX/w12" \
     || { echo "  FAIL  /.containersetupdone beside a readable log with no marker is still a first use (got $WRC)"; cat "$EX/w12"; exit 1; }
 rm -f "$EX/state/"*.t11
-# The grace is clocked, not counted in polls: with each `podman logs` taking
-# 0.4 s, 15 polls run past 4.5 s, and a marker landing at 4.5 s must still
-# find the line printed at 3 s.
+# The grace is clocked, not counted in polls: each `podman logs` takes 0.4 s
+# and each poll sleeps 0.2 s besides, so the wait's sixth poll starts at least
+# 3 s in, by any clock and under any load, and a grace kept by the clock has
+# printed its line by then; one counted in polls (15 of them) has not. The
+# marker lands at the wait's tenth poll, the log's eleventh read (the enter
+# reads it once before it waits), so the line is there and the enter goes in.
 : > "$EX/state/c.t12"; : > "$EX/state/r.t12"; : > "$EX/state/slow.t12"
-printf '2026-01-01T00:00:01Z installing packages
-' > "$EX/state/log.t12"
-( sleep 4.5; printf '2026-01-01T00:00:02Z container_setup_done
-' >> "$EX/state/log.t12" ) &
-BGP=$!
-WRC=0; ex KDOS_BOX_SETUP_WAIT=20 "$OUT/kdos-box" enter t12 true > "$EX/w13" 2>&1 || WRC=$?
-wait "$BGP"
+printf '2026-01-01T00:00:01Z installing packages\n' > "$EX/state/log.t12"
+printf '2026-01-01T00:00:02Z container_setup_done\n' > "$EX/state/late.t12"
+echo 11 > "$EX/state/at.t12"
+WRC=0; ex KDOS_BOX_SETUP_WAIT=120 "$OUT/kdos-box" enter t12 true > "$EX/w13" 2>&1 || WRC=$?
 [ "$WRC" = 0 ] && grep -q '^kdos-box: setting up t12 for its first use; this can take a minute$' "$EX/w13" \
-    || { echo "  FAIL  the quiet grace ends 3 s in by the clock however slow each poll is (got $WRC)"; cat "$EX/w13"; exit 1; }
+    && [ "$(wc -l < "$EX/state/polls.t12")" = 11 ] \
+    || { echo "  FAIL  the quiet grace ends 3 s in by the clock however slow each poll is (got $WRC after $(wc -l < "$EX/state/polls.t12") reads)"; cat "$EX/w13"; exit 1; }
 rm -f "$EX/state/"*.t12
-# The wait is clocked too: with each `podman logs` taking 0.4 s, a 2 s wait
-# counted in polls runs past 6 s; by the clock it ends within one poll of 2 s.
+# The wait is clocked too: a 2 s wait counted in polls (10 of them) would
+# read the log 11 times. By the clock, with each poll taking at least 0.6 s,
+# its fifth poll would start 2.4 s in, past the wait: it reads the log at
+# most 5 times (once before it waits, then four polls), never ends before
+# 2 s, and prints its line as the time runs out. A loaded host only makes
+# each poll slower, and the reads fewer.
 : > "$EX/state/c.t13"; : > "$EX/state/r.t13"; : > "$EX/state/slow.t13"
-printf '2026-01-01T00:00:01Z installing packages
-' > "$EX/state/log.t13"
+printf '2026-01-01T00:00:01Z installing packages\n' > "$EX/state/log.t13"
 WT0=$(date +%s%N)
 WRC=0; ex KDOS_BOX_SETUP_WAIT=2 "$OUT/kdos-box" enter t13 true > "$EX/w14" 2>&1 || WRC=$?
 WMS=$(( ($(date +%s%N) - WT0) / 1000000 ))
+WRD=$(wc -l < "$EX/state/polls.t13")
 [ "$WRC" = 1 ] && grep -q '^kdos-box: t13 did not finish setting up in 2 s' "$EX/w14" \
-    && [ "$WMS" -ge 2000 ] && [ "$WMS" -lt 3500 ] \
-    || { echo "  FAIL  a 2 s setup wait ends 2 s in by the clock however slow each poll is (got $WRC after $WMS ms)"; cat "$EX/w14"; exit 1; }
+    && grep -q '^kdos-box: setting up t13 for its first use; this can take a minute$' "$EX/w14" \
+    && [ "$WMS" -ge 2000 ] && [ "$WRD" -le 5 ] \
+    || { echo "  FAIL  a 2 s setup wait ends 2 s in by the clock however slow each poll is (got $WRC after $WMS ms and $WRD reads)"; cat "$EX/w14"; exit 1; }
 rm -f "$EX/state/"*.t13
 echo "  ok    the enter grace is clocked, and a readable log with no marker is a first use"
 : > "$EX/state/c.t7"; : > "$EX/state/r.t7"
@@ -2591,7 +2628,8 @@ chmod +x "$EX/bin/konsole"; ln -sf "$OUT/kdos-box" "$EX/bin/kdos-box"
 ex "$OUT/kdos-box" enter t4 --window > "$EX/w7" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 100); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
 done
@@ -3527,6 +3565,41 @@ fi
 grep -q '^version *= 2.0$' "$RV/ports/core/s/foo/kpkgbuild" || { echo "  a refused revert changed the recipe"; exit 1; }
 rm -rf "$RV"
 echo "  restored, held, re-held in place; a new port, an unknown ref and an untracked file refused"
+
+echo
+echo "==> updatecompat.sh holds each hold to its recipe's version"
+# The holds are checked with no release candidate too, against the recipes
+# of the checkout the script sits in, so a copy in a scratch tree reads that
+# tree. A recipe bumped past its hold, a hold for no port, a hold with no
+# reason and a second hold for one port each fail the run; a hold at its
+# recipe's version passes.
+HD="$OUT/holds"
+rm -rf "$HD"
+mkdir -p "$HD/testing" "$HD/ports/core/s/foo" "$HD/src/desktop/bar"
+cp testing/updatecompat.sh "$HD/testing/"
+printf 'name        = foo\nversion     = 1.0\nrelease     = 1\n' > "$HD/ports/core/s/foo/kpkgbuild"
+printf 'name        = bar\nversion     = 6.2.1\nrelease     = 1\n' > "$HD/src/desktop/bar/kpkgbuild"
+printf '# <port> <version> <reason>\n\nfoo 1.0 fails to build\nbar 6.2.1 moves with foo\n' > "$HD/ports/holds-v0.3"
+bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1 &&
+    grep -q '^  ok    2 holds, each at its recipe' "$OUT/holds.out" || {
+    echo "  holds at their recipes' versions were not passed"; cat "$OUT/holds.out"; exit 1; }
+_holds_fails() {
+    if bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1; then
+        echo "  $1 passed"; cat "$OUT/holds.out"; exit 1
+    fi
+    grep -qF "  FAIL  ports/holds-v0.3:$2" "$OUT/holds.out" || {
+        echo "  $1 failed without naming ports/holds-v0.3:$2"; cat "$OUT/holds.out"; exit 1; }
+}
+printf 'name        = foo\nversion     = 1.1\nrelease     = 1\n' > "$HD/ports/core/s/foo/kpkgbuild"
+_holds_fails "a recipe bumped past its hold" "3: foo is held at 1.0, but ports/core/s/foo/kpkgbuild is version 1.1"
+printf '# <port> <version> <reason>\nbaz 1 not a port\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a hold for no port" "2: baz is 0 ports"
+printf 'foo 1.1\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a hold with no reason" "1: foo is not"
+printf 'foo 1.1 a\nfoo 1.1 b\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a port held twice" "2: foo is held on an earlier line too"
+rm -rf "$HD"
+echo "  a hold at its recipe's version passes; a stale one, one for no port, one with no reason and a second one fail"
 
 echo
 echo "==> kpkgdepends still agrees with the ports tree"
@@ -8265,20 +8338,32 @@ fi
 # already there, the person's own, is never rewritten; a value outside
 # xkb.conf's character set is not written; with no layout anywhere, `us`.
 # The m17n items follow the pinyin, anthy and hangul ones only where
-# fcitx5-m17n's addon file is (the second argument names the directory).
-# dbus-send is a stub that answers nothing, so locale1 has no say.
+# fcitx5-m17n's addon file is (the second argument names the directory) AND
+# the machine is set up for India, by the installer's lang-in rule: `in`
+# among the layouts, or a zone link (the third argument; this host's own
+# /etc/localtime is never read) to Asia/Kolkata. Anywhere else the first
+# Ctrl+Space would switch an English typist to Hindi. dbus-send is a stub
+# that answers nothing, so locale1 has no say.
 #
 echo "==> a new account's fcitx5 profile takes the system layout, and an existing one is kept"
 _fx="$OUT/fcitx5profile"
-mkdir -p "$_fx/bin" "$_fx/h1" "$_fx/h2" "$_fx/h3" "$_fx/h4" "$_fx/addon-none" "$_fx/addon-m17n"
+mkdir -p "$_fx/bin" "$_fx/h1" "$_fx/h2" "$_fx/h3" "$_fx/h4" "$_fx/h5" "$_fx/h6" "$_fx/h7" \
+    "$_fx/h8" "$_fx/addon-none" "$_fx/addon-m17n"
 : > "$_fx/addon-m17n/m17n.conf"
 printf '#!/bin/sh\nexit 0\n' > "$_fx/bin/dbus-send"
 chmod 755 "$_fx/bin/dbus-send"
 printf '# the fixture\nXKBMODEL=pc105\nXKBLAYOUT=de,us\nXKBVARIANT=nodeadkeys,\nXKBOPTIONS=\n' > "$_fx/xkb.conf"
+printf 'XKBLAYOUT="us,in"\nXKBVARIANT=",bolnagri"\n' > "$_fx/in.conf"
 printf 'XKBLAYOUT=de;rm\nXKBVARIANT=\n' > "$_fx/bad.conf"
+ln -s /usr/share/zoneinfo/Europe/Berlin "$_fx/tz-berlin"
+ln -s ../usr/share/zoneinfo/Asia/Kolkata "$_fx/tz-kolkata"
+ln -s /usr/share/zoneinfo/Asia/Kolkata-not "$_fx/tz-near"
 _fxrun() { env -i PATH="$_fx/bin:/usr/bin:/bin" HOME="$1" sh -c \
-    '. fs/usr/local/lib/kdos/session-common.sh && kdos_session_fcitx5_profile "$1" "$2"' \
-    sh "$2" "${3:-$_fx/addon-none}"; }
+    '. fs/usr/local/lib/kdos/session-common.sh && kdos_session_fcitx5_profile "$1" "$2" "$3"' \
+    sh "$2" "${3:-$_fx/addon-none}" "${4:-$_fx/tz-berlin}"; }
+_fxitems() { grep -e '^Name=' -e '^\[' "$1/.config/fcitx5/profile" 2>/dev/null | tr '\n' ' '; }
+_fx4="[Groups/0] Name=Default [Groups/0/Items/0] Name=keyboard-de-nodeadkeys [Groups/0/Items/1] Name=pinyin [Groups/0/Items/2] Name=anthy [Groups/0/Items/3] Name=hangul [GroupOrder] "
+_fx6="[Groups/0] Name=Default [Groups/0/Items/0] Name=keyboard-de-nodeadkeys [Groups/0/Items/1] Name=pinyin [Groups/0/Items/2] Name=anthy [Groups/0/Items/3] Name=hangul [Groups/0/Items/4] Name=m17n_hi_inscript [Groups/0/Items/5] Name=m17n_ta_tamil99 [GroupOrder] "
 _fxfail=""
 _fxp="$_fx/h1/.config/fcitx5/profile"
 _fxrun "$_fx/h1" "$_fx/xkb.conf"
@@ -8296,11 +8381,20 @@ grep -qx 'Default Layout=us' "$_fx/h2/.config/fcitx5/profile" 2>/dev/null || _fx
 _fxrun "$_fx/h3" "$_fx/absent.conf"
 grep -qx 'DefaultIM=keyboard-us' "$_fx/h3/.config/fcitx5/profile" 2>/dev/null || _fxfail="$_fxfail no-fallback"
 _fxrun "$_fx/h4" "$_fx/xkb.conf" "$_fx/addon-m17n"
-[ "$(grep -e '^Name=' -e '^\[' "$_fx/h4/.config/fcitx5/profile" 2>/dev/null | tr '\n' ' ')" = \
-  "[Groups/0] Name=Default [Groups/0/Items/0] Name=keyboard-de-nodeadkeys [Groups/0/Items/1] Name=pinyin [Groups/0/Items/2] Name=anthy [Groups/0/Items/3] Name=hangul [Groups/0/Items/4] Name=m17n_hi_inscript [Groups/0/Items/5] Name=m17n_ta_tamil99 [GroupOrder] " ] \
-    || _fxfail="$_fxfail m17n-items-$(grep '^Name=' "$_fx/h4/.config/fcitx5/profile" 2>/dev/null | tr '\n' ,)"
+[ "$(_fxitems "$_fx/h4")" = "$_fx4" ] || _fxfail="$_fxfail m17n-items-outside-india-$(_fxitems "$_fx/h4")"
+_fxrun "$_fx/h5" "$_fx/xkb.conf" "$_fx/addon-m17n" "$_fx/tz-kolkata"
+[ "$(_fxitems "$_fx/h5")" = "$_fx6" ] || _fxfail="$_fxfail no-m17n-items-in-kolkata-$(_fxitems "$_fx/h5")"
+_fxrun "$_fx/h6" "$_fx/in.conf" "$_fx/addon-m17n"
+grep -qx 'Default Layout=us' "$_fx/h6/.config/fcitx5/profile" 2>/dev/null \
+    && grep -qx 'Name=m17n_hi_inscript' "$_fx/h6/.config/fcitx5/profile" \
+    && grep -qx 'Name=m17n_ta_tamil99' "$_fx/h6/.config/fcitx5/profile" \
+    || _fxfail="$_fxfail no-m17n-items-for-the-second-layout-in"
+_fxrun "$_fx/h7" "$_fx/in.conf" "$_fx/addon-none" "$_fx/tz-kolkata"
+grep -q 'm17n' "$_fx/h7/.config/fcitx5/profile" 2>/dev/null && _fxfail="$_fxfail m17n-items-without-the-engine"
+_fxrun "$_fx/h8" "$_fx/xkb.conf" "$_fx/addon-m17n" "$_fx/tz-near"
+[ "$(_fxitems "$_fx/h8")" = "$_fx4" ] || _fxfail="$_fxfail m17n-items-for-another-zone"
 if [ -z "$_fxfail" ]; then
-    echo "  de/nodeadkeys gives Default Layout=de-nodeadkeys and its four items, six with fcitx5-m17n; an edited profile is kept; a bad or absent layout gives us"
+    echo "  de/nodeadkeys gives Default Layout=de-nodeadkeys and its four items; fcitx5-m17n adds Hindi and Tamil only for an in layout or Asia/Kolkata; an edited profile is kept; a bad or absent layout gives us"
 else
     echo "  THE FCITX5 PROFILE IS WRONG:$_fxfail"
     cat "$_fxp" 2>/dev/null
@@ -8641,6 +8735,13 @@ echo "  the pack column is cut at the launcher's tab; a launcher row wins over a
 # reminder with nowhere to appear is NOT spent, or a machine that happened to
 # have no session at the wrong minute eats it.
 #
+# NOTHING HERE RACES THE CLOCK. A toast (kb_notify) and an arming (the snooze)
+# are written by a detached grandchild after the command returns, so a check
+# for one waits for it, polled, up to a minute (_rwait); and a file is emptied
+# only once every write expected into it has landed, so a late one is never
+# taken for the next command's. The due time is checked against every second
+# between the two readings of the clock around the command.
+#
 echo "==> a reminder is written as a timer row and delivered exactly once"
 _rw=$(mktemp -d)
 mkdir -p "$_rw/bin"
@@ -8655,12 +8756,21 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$REMIND_TOAST"\n' \
 chmod +x "$_rw/bin/snooze" "$_rw/bin/gdbus"
 : > "$_rw/armed"
 : > "$_rw/toast"
+_rwait() {  # <file> <grep pattern> [<count>]: the pattern on <count> lines, default 1
+    _rd=$(( $(date +%s) + 60 ))
+    while :; do
+        _rn=$(grep -c -- "$2" "$1" 2>/dev/null) || true
+        [ "${_rn:-0}" -ge "${3:-1}" ] && return 0
+        [ "$(date +%s)" -lt "$_rd" ] || return 1
+        sleep 0.05
+    done
+}
 _rt="$_rw/home/.config/kdos/timers.d"
 _renv="HOME=$_rw/home XDG_CONFIG_HOME=$_rw/home/.config REMIND_ARMED=$_rw/armed REMIND_TOAST=$_rw/toast PATH=$_rw/bin:$PATH"
 # shellcheck disable=SC2086
-_rs0=$(date +%S)
+_rq0=$(date +%s)
 env $_renv "$OUT/kdos" remind in 90m tea and biscuits > "$_rw/set.out" 2>&1
-_rs1=$(date +%S)
+_rq1=$(date +%s)
 grep -q 'tea and biscuits at ' "$_rw/set.out" \
     || { echo "  setting a reminder said: $(cat "$_rw/set.out")"; exit 1; }
 _rf=$(ls "$_rt" 2>/dev/null | head -1)
@@ -8676,24 +8786,34 @@ grep -q -- '-t .*\.timer' "$_rt/$_rf" \
     || { echo "  no -t timefile, so a missed slot would never fire"; exit 1; }
 grep -q -- '-- kdos remind fire ' "$_rt/$_rf" \
     || { echo "  the row does not run the once-only deliverer"; exit 1; }
-# `in` IS THAT LONG FROM NOW TO THE SECOND: ninety minutes on, the clock's
-# seconds are what they were when it was set, never the minute's start.
-grep -qE -- "-S (${_rs0#0}|${_rs1#0}) " "$_rt/$_rf" \
-    || { echo "  'in 90m' is not 90 minutes to the second (set at :$_rs0)"; cat "$_rt/$_rf"; exit 1; }
+# `in` IS THAT LONG FROM NOW TO THE SECOND: the row's month, day, hour, minute
+# and second are those ninety minutes after a moment the command ran in,
+# never the minute's start.
+_rok=
+_rq=$_rq0
+while [ "$_rq" -le "$_rq1" ]; do
+    grep -qF -- "$(python3 -c 'import sys, time
+t = time.localtime(int(sys.argv[1]))
+print("-m %d -d %d -H %d -M %d -S %d -s " % (t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec))' \
+        $((_rq + 5400)))" "$_rt/$_rf" && _rok=1
+    _rq=$((_rq + 1))
+done
+[ -n "$_rok" ] \
+    || { echo "  'in 90m' is not 90 minutes to the second (set between $_rq0 and $_rq1)"; cat "$_rt/$_rf"; exit 1; }
 # AND IT WAS ARMED NOW, not left for the next login.
-grep -q 'remind fire' "$_rw/armed" \
+_rwait "$_rw/armed" 'remind fire' \
     || { echo "  nothing was armed, so it would wait for a re-login"; exit 1; }
 # `ls` NAMES THE TIME IT FIRES, the one `set` printed, not the time it was set.
 _rdue=$(sed -n 's/^tea and biscuits at //p' "$_rw/set.out")
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-grep -qF "due $_rdue  tea and biscuits" "$_rw/toast" \
+_rwait "$_rw/toast" "due $_rdue  tea and biscuits" \
     || { echo "  ls does not list the due time $_rdue:"; cat "$_rw/toast"; exit 1; }
 : > "$_rw/toast"
 printf '# odd\nremind-x no pattern here\n' > "$_rt/remind-000000000000.timer"
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-grep -q '000000000000  set .*  odd' "$_rw/toast" \
+_rwait "$_rw/toast" '000000000000  set .*  odd' \
     || { echo "  a row with no pattern is not listed by its set time:"; cat "$_rw/toast"; exit 1; }
 rm -f "$_rt/remind-000000000000.timer"
 # `ls` IS SOONEST FIRST, whatever order the directory gives, and a row with
@@ -8709,24 +8829,31 @@ printf '# odd\nremind-x no pattern here\n' > "$_rt/remind-000000000000.timer"
 : > "$_rw/toast"
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-for _i in $(seq 50); do grep -q Reminders "$_rw/toast" && break; sleep 0.1; done
+_rwait "$_rw/toast" 'zz-third.* 5000$' || true
 _rord=$(grep -oE 'zz-first|zz-second|zz-third|tea and biscuits|  odd' "$_rw/toast" | tr '\n' ,)
 [ "$_rord" = "zz-first,tea and biscuits,zz-second,zz-third," ] \
     || { echo "  ls is not soonest first (the toast shows four): $_rord"; cat "$_rw/toast"; exit 1; }
 for _f in "$_rt"/remind-*.timer; do grep -qE '^# (zz-|odd)' "$_f" && rm -f "$_f"; done
+# The three zz armings land before the record is emptied: tea's and theirs.
+_rwait "$_rw/armed" 'remind fire' 4 \
+    || { echo "  the three reminders set without a runner were not each armed:"; cat "$_rw/armed"; exit 1; }
 : > "$_rw/armed"
 : > "$_rw/toast"
 # WITH THIS USER'S TIMER RUNNER ALIVE, the runner is told with SIGUSR1 and no
 # snooze of the command's own is started; SIGHUP would restart every job.
+# The runner says it is ready once its traps are set, and only then is it
+# signalled: a SIGUSR1 before the trap would end it unheard.
 mkdir -p "$_rw/run/kdos"
 sh -c 'trap "echo usr1 >> \"$1\"; exit 0" USR1; trap "echo hup >> \"$1\"" HUP
-       while :; do sleep 0.1; done' runner "$_rw/runner.got" &
+       echo ready > "$2"
+       while :; do sleep 0.1; done' runner "$_rw/runner.got" "$_rw/runner.ready" &
 _rpid=$!
 echo "$_rpid" > "$_rw/run/kdos/user-timers.pid"
+_rwait "$_rw/runner.ready" ready || { echo "  the stand-in runner never started"; exit 1; }
 : > "$_rw/armed"
 # shellcheck disable=SC2086
 env $_renv XDG_RUNTIME_DIR="$_rw/run" "$OUT/kdos" remind in 2h kettle >/dev/null 2>&1
-for _i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$_rw/runner.got" ] && break; sleep 0.2; done
+_rwait "$_rw/runner.got" . || true
 kill "$_rpid" 2>/dev/null || true; wait "$_rpid" 2>/dev/null || true
 [ "$(cat "$_rw/runner.got" 2>/dev/null)" = usr1 ] \
     || { echo "  the runner was not sent SIGUSR1 alone: $(cat "$_rw/runner.got" 2>/dev/null)"; exit 1; }
@@ -8748,7 +8875,7 @@ _rid=$(printf '%s' "$_rf" | sed 's/^remind-//; s/\.timer$//')
 # shellcheck disable=SC2086
 env $_renv DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-kdos-bus \
     "$OUT/kdos" remind fire "$_rid" >/dev/null 2>&1
-grep -q 'tea and biscuits' "$_rw/toast" \
+_rwait "$_rw/toast" 'tea and biscuits.* 5000$' \
     || { echo "  the reminder was not raised"; cat "$_rw/toast"; exit 1; }
 grep -qF "{'x-kde-appname': <'kdos'>}" "$_rw/toast" \
     || { echo "  the reminder names no notifyrc, so Plasma keeps it out of the history"; exit 1; }
@@ -9671,6 +9798,89 @@ env KDOS_BOOTCTL_ESPS= "$OUT/kdos-bootctl" loaders "$LD/esp/limine.conf" >/dev/n
     awk 'NR > 1 && p == "" && $0 == "" { bad = 1 } { p = $0 } END { exit bad }' "$LD/esp/limine.conf" \
     || { echo "  dropping the last chainload entry left the menu malformed:"; cat "$LD/esp/limine.conf"; exit 1; }
 echo "  Windows, a shim and another disk's loader in 12.9.0's efi shape, after KDOS, kept by the A/B rewrite, dropped when gone"
+
+echo
+echo "==> a root searches for the other systems' loaders once, at the first boot mark-good confirms"
+# A machine installed from v0.2 has no chainload entries: its installer had
+# no search and its update client, frozen, runs none. The first boot of a root
+# that mark-good confirms searches once and records it in the root's own
+# /var/lib/kdos/loaders-searched, which no update carries into a new slot.
+# Fixture boot states: the root is KDOS_SYSROOT and the other ESPs are
+# KDOS_BOOTCTL_ESPS, without which a fixture searches nothing, so this host's
+# partitions are never mounted.
+LO="$OUT/loaders-once"
+rm -rf "$LO"
+mkdir -p "$LO/esp/EFI/kdos" "$LO/esp/EFI/Microsoft/Boot" "$LO/root/var/lib/kdos" \
+         "$LO/other/EFI/fedora" "$LO/none/EFI/kdos" "$LO/noneroot/var/lib/kdos"
+: > "$LO/esp/EFI/Microsoft/Boot/bootmgfw.efi"
+: > "$LO/other/EFI/fedora/shimx64.efi"
+cp "$LD/plain.conf" "$LO/esp/limine.conf"
+cp "$LD/plain.conf" "$LO/none/limine.conf"
+printf 'root=UUID=AAAA-1111 rw quiet\n' > "$LO/cmdline"
+lo() { env KDOS_BOOTSTATE="$LO/esp/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/root" \
+           KDOS_BOOTCTL_ESPS="$_lg=$LO/other" KDOS_CMDLINE="$LO/cmdline" \
+           KDOS_BOOT_ID=boot-1 "$OUT/kdos-bootctl" "$@"; }
+# A root with no boot state, as every one-slot install has: the boot is
+# confirmed, and the menu gains Windows' and the other disk's entries.
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -qx '2 other systems in the boot menu' "$LO/out" \
+    && grep -qx '2 other systems in the boot menu' "$LO/root/var/lib/kdos/loaders-searched" \
+    || { echo "  a first confirmed boot with no boot state did not search (exit $rc):"; cat "$LO/out"; exit 1; }
+awk '/^\//{print}' "$LO/esp/limine.conf" | diff -u - <(printf '%s\n' '/KDOS' '/KDOS (verbose)' \
+    '/KDOS (single user)' '/Windows Boot Manager' '/Fedora (partition 7d2a5f4e)' \
+    '/Memory Test (memtest86+)') \
+    || { echo "  the first confirmed boot's search left the menu wrong"; exit 1; }
+# Once: a loader that appears afterwards waits for `kdos-bootctl loaders`.
+mkdir -p "$LO/esp/EFI/debian"
+: > "$LO/esp/EFI/debian/grubx64.efi"
+cp "$LO/esp/limine.conf" "$LO/after-first.conf"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && ! test -s "$LO/out" && cmp -s "$LO/after-first.conf" "$LO/esp/limine.conf" \
+    || { echo "  a second confirmed boot of the same root searched again (exit $rc)"; cat "$LO/out"; exit 1; }
+# A slot an update applies is a root with no record: its first confirmed
+# boot, an A/B one with a boot state, searches again and finds Debian too.
+lo set-slot a AAAA-1111 >/dev/null
+lo set-slot b BBBB-2222 >/dev/null
+rm "$LO/root/var/lib/kdos/loaders-searched"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -qx '3 other systems in the boot menu' "$LO/root/var/lib/kdos/loaders-searched" \
+    && grep -qx '/Debian' "$LO/esp/limine.conf" \
+    || { echo "  a new root's first confirmed boot with a boot state did not search (exit $rc)"; cat "$LO/out"; exit 1; }
+# A boot that only armed a trial confirms nothing, and searches nothing.
+rm "$LO/root/var/lib/kdos/loaders-searched"
+sed -i 's/^try *=.*/try      = b/; s/^armed *=.*/armed    = boot-1/; s/^attempts *=.*/attempts = 1/' \
+    "$LO/esp/EFI/kdos/bootstate"
+rm -r "$LO/esp/EFI/debian"
+cp "$LO/esp/limine.conf" "$LO/armed.conf"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -q 'armed for the next boot' "$LO/out" \
+    && ! test -e "$LO/root/var/lib/kdos/loaders-searched" && cmp -s "$LO/armed.conf" "$LO/esp/limine.conf" \
+    || { echo "  a boot that armed a trial searched (exit $rc)"; cat "$LO/out"; exit 1; }
+# A machine with no other system: the search finds nothing and the menu is
+# not written; the record still says the root has searched.
+cp "$LO/none/limine.conf" "$LO/none.conf"
+rc=0; env KDOS_BOOTSTATE="$LO/none/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot" \
+    KDOS_BOOTCTL_ESPS= KDOS_CMDLINE="$LO/cmdline" "$OUT/kdos-bootctl" mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && ! test -s "$LO/out" && cmp -s "$LO/none.conf" "$LO/none/limine.conf" \
+    && grep -qx '0 other systems in the boot menu' "$LO/noneroot/var/lib/kdos/loaders-searched" \
+    || { echo "  a machine with no other system had its menu changed (exit $rc)"; cat "$LO/out"; exit 1; }
+# Never on the live medium, never without a menu, and never for a fixture
+# that names no other ESPs or no root: an ESP with Windows on it keeps its
+# menu, and no record is written.
+mkdir -p "$LO/neg/EFI/kdos" "$LO/neg/EFI/Microsoft/Boot"
+: > "$LO/neg/EFI/Microsoft/Boot/bootmgfw.efi"
+cp "$LD/plain.conf" "$LO/neg/limine.conf"
+printf 'overlay / overlay rw 0 0\n' > "$LO/live-mounts"
+rm -f "$LO/noneroot/var/lib/kdos/loaders-searched"
+lon() { env KDOS_CMDLINE="$LO/cmdline" "$@" "$OUT/kdos-bootctl" mark-good >/dev/null 2>&1; }
+lon KDOS_MOUNTS="$LO/live-mounts" KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" \
+    KDOS_SYSROOT="$LO/noneroot" KDOS_BOOTCTL_ESPS=
+lon KDOS_BOOTSTATE="$LO/nomenu/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot" KDOS_BOOTCTL_ESPS=
+lon KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot"
+lon KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" KDOS_BOOTCTL_ESPS=
+! test -e "$LO/noneroot/var/lib/kdos/loaders-searched" && cmp -s "$LD/plain.conf" "$LO/neg/limine.conf" \
+    || { echo "  the live medium, a missing menu or an unbounded fixture searched"; exit 1; }
+echo "  a v0.2 root's first confirmed boot adds Windows and another disk's loader, once; a new slot searches again; an armed boot, a bare machine, the live medium and a fixture searching this host do not"
 
 echo
 echo "==> on UEFI a candidate gets one boot, through BootNext"
@@ -17921,33 +18131,49 @@ fi
 echo "  devices, modules and the kernel log map to vendor ports; nothing unshipped is guessed"
 
 echo
-echo "==> kdos in-vm --name names the hypervisor the guest services start on"
-# A /sys with one DMI vendor string per case. The guest-tools init scripts
-# test these exact words, so a vendor string that maps to another word, or
-# hardware that names one, starts the wrong service or none.
+echo "==> kdos in-vm names the hypervisor the guest services start on, and a Surface is no guest"
+# A /sys with one DMI vendor and product per case. The guest-tools init
+# scripts test these exact words, so a vendor string that maps to another
+# word, or hardware that names one, starts the wrong service or none; and the
+# session gives a machine the bare form says yes to the VM defaults, so a
+# laptop taken for a guest never dims, locks or suspends. Microsoft and Google
+# make laptops too and write the same sys_vendor as their hypervisors: only
+# the guest's product name makes either a guest. Both forms read one table,
+# so the bare form's exit status is checked beside each word.
 VMN="$OUT/in-vm"
 rm -rf "$VMN"
-for case in "QEMU:qemu" "innotek GmbH:virtualbox" "VMware, Inc.:vmware" \
-    "Microsoft Corporation:hyperv" "LENOVO:" "Dell Inc.:"; do
-    vendor=${case%%:*} want=${case#*:}
-    mkdir -p "$VMN/$want-root/sys/class/dmi/id"
-    printf '%s\n' "$vendor" > "$VMN/$want-root/sys/class/dmi/id/sys_vendor"
+for case in "QEMU|Standard PC (Q35 + ICH9, 2009)|qemu" \
+    "innotek GmbH|VirtualBox|virtualbox" "VMware, Inc.|VMware Virtual Platform|vmware" \
+    "Microsoft Corporation|Virtual Machine|hyperv" \
+    "Microsoft Corporation|Surface Laptop 5|" "Microsoft Corporation||" \
+    "Google|Google Compute Engine|google" "Google|Eve|" \
+    "LENOVO|21AH00ABUS|" "Dell Inc.|XPS 13 9310|"; do
+    vendor=${case%%|*} rest=${case#*|}
+    product=${rest%%|*} want=${rest#*|}
+    rm -rf "$VMN/root"
+    mkdir -p "$VMN/root/sys/class/dmi/id"
+    printf '%s\n' "$vendor" > "$VMN/root/sys/class/dmi/id/sys_vendor"
+    [ -n "$product" ] && printf '%s\n' "$product" > "$VMN/root/sys/class/dmi/id/product_name"
     rc=0
-    got=$(env KDOS_IN_VM_SYSROOT="$VMN/$want-root" "$OUT/kdos-tools" kdos in-vm --name) || rc=$?
+    got=$(env KDOS_IN_VM_SYSROOT="$VMN/root" "$OUT/kdos-tools" kdos in-vm --name) || rc=$?
+    brc=0
+    bare=$(env KDOS_IN_VM_SYSROOT="$VMN/root" "$OUT/kdos-tools" kdos in-vm) || brc=$?
     if [ -n "$want" ]; then
-        test "$rc" = 0 && test "$got" = "$want" ||
-            { echo "  '$vendor' gave '$got' (exit $rc), not '$want'"; exit 1; }
+        test "$rc" = 0 && test "$got" = "$want" && test "$brc" = 0 && test -z "$bare" ||
+            { echo "  '$vendor' '$product' gave '$got' (exit $rc, bare $brc), not '$want'"; exit 1; }
     else
-        test "$rc" = 1 && test -z "$got" ||
-            { echo "  hardware '$vendor' gave '$got' (exit $rc), not nothing and 1"; exit 1; }
+        test "$rc" = 1 && test -z "$got" && test "$brc" = 1 && test -z "$bare" ||
+            { echo "  hardware '$vendor' '$product' gave '$got' (exit $rc, bare $brc), not nothing and 1"; exit 1; }
     fi
-    rm -rf "$VMN/$want-root"
 done
+rm -rf "$VMN/root"
 rc=0; env KDOS_IN_VM_SYSROOT="$VMN/none" "$OUT/kdos-tools" kdos in-vm --name > "$VMN.out" || rc=$?
 test "$rc" = 1 && ! test -s "$VMN.out" || { echo "  no DMI table gave exit $rc"; exit 1; }
 rc=0; "$OUT/kdos-tools" kdos in-vm --bogus 2>/dev/null || rc=$?
 test "$rc" = 2 || { echo "  'kdos in-vm --bogus' exited $rc, not 2"; exit 1; }
-echo "  QEMU, VirtualBox, VMware and Hyper-V by name; hardware and no table print nothing and exit 1"
+rc=0; "$OUT/kdos-tools" kdos in-vm --name extra 2>/dev/null || rc=$?
+test "$rc" = 2 || { echo "  'kdos in-vm --name extra' exited $rc, not 2"; exit 1; }
+echo "  QEMU, VirtualBox, VMware, Hyper-V and GCE by name; a Surface, a Chromebook, other hardware and no table print nothing and exit 1, bare or named"
 
 echo
 echo "==> kdos-notice says each change once, and blesses only a desktop that stays up"

@@ -238,6 +238,10 @@ The table lists every stack, the program that uses it, and what it does:
 | `turnstiled` | The session `turnstiled` opens for a user's services | turnstile's own: `pam_limits` and `pam_elogind`, so PipeWire gets the audio group's limits and elogind sees the session |
 | `other` | Any PAM service with no file | Refuses everything and logs it (`pam_warn`, `pam_deny`) |
 
+No stack names `pam_u2f`, the module for FIDO2 and U2F security keys. It is a port that is not on
+the image. Adding it to a stack, `sudo`'s for one, is the administrator's choice; see
+[A security key for sudo](../02-user-guide/administration.md#a-security-key-for-sudo).
+
 `pam_turnstile` comes before `pam_elogind` in `system-login`, the order Chimera Linux uses.
 [turnstile](../06-reference/glossary.md#turnstile) makes the runtime directory and exports it
 before [elogind](../06-reference/glossary.md#elogind) registers the session. What the two do for a
@@ -387,6 +391,8 @@ A few of these do more than create one account:
   libvirt's own polkit rule admits and which has no member.
 - `brltty`'s hook creates the group `brlapi` and adds the desktop account to it. That is the group
   brltty's own polkit rule admits to its braille display interface.
+- `virtualbox-guest-additions`' hook creates the group `vboxsf` and adds the desktop account to
+  it. `VBoxService` mounts a VirtualBox guest's shared folders for root and that group, mode 0770.
 - `/etc/init.d/62_plasma-setup.sh` creates the system account `plasma-setup` with
   `useradd --system` on a machine installed for somebody else. The first-boot wizard runs as that
   account.
@@ -423,6 +429,11 @@ carry PipeWire's real-time limits. Two settings see to it:
 The person at the machine needs no group for the display, the input devices or a removable drive.
 elogind gives the active session access to the devices udev tags `uaccess`, and takes it away when
 the session is switched away from.
+
+One device is open to every account. In a VirtualBox guest, `virtualbox-guest-additions`' udev rule
+gives `/dev/vboxuser`, the unprivileged side of the guest device, mode 0666, as VirtualBox's own
+installer does, because each session's clipboard agent opens it. `/dev/vboxguest`, which
+`VBoxService` opens, stays root's.
 
 ## Root daemons
 

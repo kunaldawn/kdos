@@ -1,0 +1,17 @@
+{
+  "app": "plasma-welcome --pages 95-MakeItYours.qml",
+  "settle": 10,
+  "mask": [
+    {
+      "name": "\\b\\d+\\.\\d+(\\.\\d+)*\\b"
+    },
+    {
+      "name": "\\b\\d+([.,]\\d+)? ?([KMGT]i?B|%)\\b"
+    },
+    {
+      "name": "\\b\\d+ packages?\\b"
+    }
+  ],
+  "steps": [],
+  "allow_unnamed": []
+}

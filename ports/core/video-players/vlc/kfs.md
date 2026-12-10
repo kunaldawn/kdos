@@ -47,9 +47,11 @@ which VLC opens when it runs without the Qt interface and with no X display, as 
 - `--enable-telx` — VLC's own Teletext decoder, the one built when zvbi is absent. zvbi is not a
   port.
 - `--disable-live555` — and `dc1394`, `dv1394`, `linsys`, `dsm`, `smb2`, `shout`, `mpc`, `shine`,
-  `dca`, `tremor`, `daala`, `openapv`, `bpg`, `x262`, `vpl`, `zvbi`, `aribsub`,
+  `dca`, `tremor`, `daala`, `openapv`, `bpg`, `x262`, `zvbi`, `aribsub`,
   `aribb25`, `kate`, `tiger`, `vdpau`, `caca`, `goom`, `projectm`, `vsxu`, `upnp`, `microdns`,
   `libcddb`, `aom` and `fluidlite`: modules whose library is not a port, so they cannot be built.
+- `--disable-vpl` — no Intel Quick Sync codec module. Its library, [libvpl](#port-libvpl), is a
+  port, but this build does not link it. VLC decodes on Intel graphics through VA-API.
 - `--disable-x26410b` — no separate 10-bit H.264 encoder module. Its library is
   [x264](#port-x264), which the `x264` module uses.
 - `--disable-libplacebo` — VLC 3 accepts only libplacebo older than 6, and the

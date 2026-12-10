@@ -30,10 +30,12 @@
  * $KDOS_NOTICE_ADMIN_GROUP stands for `wheel`; pending-cases sets it for
  * both an administrator and an account outside `wheel`.
  *
- * Each prints what kdos-notice would do — `post KIND`, `close KIND` or
- * `none KIND` — and records it in $XDG_STATE_HOME/kdos/notice as main.c
- * does after a server accepted it, ids counting up, so a run of calls is a
- * session seeing its facts change. $KDOS_NOTICE_BOOT_ID is the boot.
+ * Each prints what kdos-notice would do — `post KIND` with the notice's
+ * text, its actions and the one a click on it runs (`click none` when it
+ * offers no default), `close KIND` or `none KIND` — and records it in
+ * $XDG_STATE_HOME/kdos/notice as main.c does after a server accepted it,
+ * ids counting up, so a run of calls is a session seeing its facts change.
+ * $KDOS_NOTICE_BOOT_ID is the boot.
  * ---------------------------------
  */
 
@@ -70,6 +72,8 @@ static void apply(int got, int kind, const KnPost *p)
 		       p->body, p->icon ? p->icon : "");
 		for (int i = 0; p->actions[i]; i += 2)
 			printf("  action %s %s\n", p->actions[i], p->actions[i + 1]);
+		printf("  click %s\n", p->actions[0] && kn_click_acts(p->kind)
+					      ? KN_ACT_DETAILS : "none");
 		st.id[p->kind] = id;
 		kb_strlcpy(st.key[p->kind], p->key, sizeof(st.key[0]));
 	}

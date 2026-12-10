@@ -19,7 +19,8 @@
 # shots.tsv lists must be shown on some page of the site, or mksite.py stops.
 # The raw frames stay in build/siteshots/<run>/ for review.
 #
-# A RUN IS ONE BOOT. The runs, in the order they are taken:
+# A RUN IS ONE BOOT, but for season's three. The runs, in the order they are
+# taken:
 #
 #   boot       the Limine menu and the boot splash, from power-on; QEMU is
 #              driven directly, because vnc-shot.py starts typing only once
@@ -31,11 +32,18 @@
 #   installer  the graphical installer's pages, with a blank disk attached
 #   console    the text console's login banner and the kdos-bb demo
 #   installed  the SDDM greeter, on an installed disk
+#   season     the holiday look, on an overlay of the installed disk: logged
+#              in, the default accent and `kdos season on --splash` (the
+#              winter desktop), then with --snow (Snowfall) and the welcome
+#              tour's December page; booted again for the snow splash, by
+#              time as the boot run takes it; and again for the winter
+#              greeter. December only, since the tour shows that page only
+#              then; in another month a run of everything leaves it out
 #
 # Needs the rig image (testing/rig-image.sh), /dev/kvm, /dev/dri for the runs
 # that use --gl, and python3 with Pillow built with WebP on the host. The
-# installed run boots a throwaway qcow2 overlay of an installed disk:
-# KDOS_SITESHOTS_DISK (default build/kdos-target.qcow2), made by
+# installed and season runs boot a throwaway qcow2 overlay of an installed
+# disk: KDOS_SITESHOTS_DISK (default build/kdos-target.qcow2), made by
 # testing/install-to-disk.sh from the same ISO, since the greeter names the
 # release it runs.
 # KDOS_RIG_IMAGE names another rig image; KDOS_SITESHOTS_DOCKER_ARGS adds
@@ -57,7 +65,7 @@ ROOTLESS=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh rootless)
 DISK=${KDOS_SITESHOTS_DISK:-build/kdos-target.qcow2}
 RAW=build/siteshots
 OUT=site/assets/shots
-ALL_RUNS="boot desktop accents installer console installed"
+ALL_RUNS="boot desktop accents installer console installed season"
 
 usage() {
     sed -n '9,13p' "$0" | sed 's/^# \{0,1\}//'
@@ -79,7 +87,21 @@ for a in "$@"; do
             ;;
     esac
 done
-[ "$convert_only" = 1 ] || [ "${#runs[@]}" -gt 0 ] || read -r -a runs <<<"$ALL_RUNS"
+# The guest takes the host's clock in UTC, the installed disk's time zone, and
+# the tour shows its December page only in December: outside it the season
+# run is refused when named and left out when every run is taken, so the
+# frames the last December run left in build/siteshots/season are converted.
+december=0
+[ "$(date -u +%m)" = 12 ] && december=1
+if [ "$convert_only" = 0 ] && [ "${#runs[@]}" = 0 ]; then
+    read -r -a runs <<<"$ALL_RUNS"
+    if [ "$december" = 0 ]; then
+        keep=()
+        for r in "${runs[@]}"; do [ "$r" = season ] || keep+=("$r"); done
+        runs=("${keep[@]}")
+        echo "siteshots: not December, so the season run is left out" >&2
+    fi
+fi
 
 python3 -c 'from PIL import features; assert features.check("webp")' 2>/dev/null || {
     echo "siteshots: python3 with Pillow built with WebP is needed to convert" >&2
@@ -129,23 +151,26 @@ docker_args() {   # docker_args gl|plain
     printf '%s\n' "${args[@]}"
 }
 
-# rig RUN gl|plain [MOUNT...] -- VNC-SHOT ARGS...
+# rig RUN[/BOOT] gl|plain [MOUNT...] -- VNC-SHOT ARGS...
+# BOOT names one of a run's several boots, which gets a container and a
+# serial log (serial-BOOT.log) of its own.
 rig() {
-    local run=$1 mode=$2
+    local run=${1%%/*} label=$1 mode=$2
     shift 2
     local extra=()
     while [ "$1" != -- ]; do extra+=(-v "$1"); shift; done
     shift
-    local name="siteshots-$run-$$"
+    local name="siteshots-${label//\//-}-$$" log=serial.log
+    [ "$label" = "$run" ] || log="serial-${label#*/}.log"
     containers+=("$name")
     local args
     mapfile -t args < <(docker_args "$mode")
     local gl=()
     [ "$mode" = gl ] && gl=(--gl)
-    echo "==> $run"
+    echo "==> $label"
     "$ENGINE" run --name "$name" "${args[@]}" "${extra[@]}" "$IMAGE" \
         python3 testing/vnc-shot.py --size 1920x1080 "${gl[@]}" \
-        --serial-log "$RAW/$run/serial.log" "$@"
+        --serial-log "$RAW/$run/$log" "$@"
 }
 
 # ── what runs in the guest ──────────────────────────────────────────────
@@ -219,27 +244,46 @@ SETUP=(--root-script "$RAW/guest-setup.sh kdos")
 # with room either side. The firmware and Limine draw at the firmware's
 # 1280x800; the kernel's mode switch to 1920x1080 is the splash's first frame,
 # and 7 s after it the splash is about a third of the way through rcS.
-run_boot() {
-    local name="siteshots-boot-$$" args
+#
+# timed_boot RUN MEDIUM MENU_AT NAME=SECONDS... boots MEDIUM, `iso` or a
+# qcow2 overlay of KDOS_SITESHOTS_DISK, and writes RUN's limine.ppm MENU_AT
+# seconds from power-on (none for 0) and each NAME.ppm SECONDS after the
+# mode switch.
+timed_boot() {
+    local run=$1 medium=$2 menu_at=$3
+    shift 3
+    local name="siteshots-$run-timed-$$" args mounts=() backing
     containers+=("$name")
     mapfile -t args < <(docker_args plain)
-    echo "==> boot"
-    "$ENGINE" run --name "$name" -i "${args[@]}" "$IMAGE" python3 - "$RAW/boot" <<'PY'
+    if [ "$medium" != iso ]; then
+        backing=$(dirname "$(readlink -f "$DISK")")
+        mounts=(-v "$backing:$backing:ro")
+    fi
+    echo "==> $run, by time"
+    "$ENGINE" run --name "$name" -i "${args[@]}" "${mounts[@]}" "$IMAGE" \
+        python3 - "$RAW/$run" "$medium" "$menu_at" "$@" <<'PY'
 import importlib.util, os, subprocess, sys, tempfile, time
 spec = importlib.util.spec_from_file_location("vs", "testing/vnc-shot.py")
 vs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vs)
-out = sys.argv[1]
-MENU_AT, SPLASH_AFTER, LIMIT = 5.0, 7.0, 120.0
+out, medium, menu_at = sys.argv[1], sys.argv[2], float(sys.argv[3])
+pending = sorted(((n, float(t)) for n, t in (a.split("=", 1) for a in sys.argv[4:])),
+                 key=lambda shot: shot[1])
+LIMIT = 120.0
 ovmf = next(f for f in ("/usr/share/ovmf/OVMF.fd", "/usr/share/OVMF/OVMF.fd",
                         "/usr/share/qemu/OVMF.fd") if os.path.isfile(f))
+if medium == "iso":
+    boot = ["-cdrom", vs.ISO]
+else:
+    boot = ["-drive", "if=none,id=hd0,format=qcow2,file=" + medium,
+            "-device", "virtio-blk-pci,drive=hd0", "-boot", "order=c"]
 run = tempfile.mkdtemp()
 ser_sock, mon_sock = run + "/serial.sock", run + "/monitor.sock"
 vm = subprocess.Popen([
     "qemu-system-x86_64", "-enable-kvm", "-cpu", "host",
     "-smp", str(min(8, os.cpu_count() or 4)), "-m", "4G", "-bios", ovmf,
     "-vga", "none", "-device", "virtio-vga,xres=1920,yres=1080",
-    "-display", "none", "-usb", "-device", "usb-tablet", "-cdrom", vs.ISO,
+    "-display", "none", "-usb", "-device", "usb-tablet", *boot,
     "-chardev", "socket,id=ser0,path=%s,server=on,wait=off" % ser_sock,
     "-serial", "chardev:ser0",
     "-chardev", "socket,id=mon0,path=%s,server=on,wait=off" % mon_sock,
@@ -257,27 +301,34 @@ try:
         with open(path, "rb") as f:
             return f.readline() and tuple(int(v) for v in f.readline().split())
 
-    while time.time() - t0 < MENU_AT:
-        ser.pump()
-        time.sleep(0.1)
-    print("limine %dx%d at %.1fs" % (dump(out + "/limine.ppm") + (time.time() - t0,)))
+    if menu_at:
+        while time.time() - t0 < menu_at:
+            ser.pump()
+            time.sleep(0.1)
+        print("limine %dx%d at %.1fs" % (dump(out + "/limine.ppm") + (time.time() - t0,)))
     probe, mode = out + "/probe.ppm", None
-    while time.time() - t0 < LIMIT:
+    while pending and time.time() - t0 < LIMIT:
         ser.pump()
         if mode is None and dump(probe) == (1920, 1080):
             mode = time.time()
-        if mode is not None and time.time() - mode >= SPLASH_AFTER:
-            dump(out + "/splash.ppm")
-            print("splash %.1fs after the mode switch" % (time.time() - mode))
-            break
+        if mode is not None and time.time() - mode >= pending[0][1]:
+            shot, _ = pending.pop(0)
+            dump(out + "/" + shot + ".ppm")
+            print("%s %.1fs after the mode switch" % (shot, time.time() - mode))
+            continue
         time.sleep(0.25)
-    else:
-        sys.exit("no mode switch within %ds" % LIMIT)
+    if pending:
+        sys.exit("no mode switch within %ds" % LIMIT if mode is None
+                 else "%s not taken within %ds" % (pending[0][0], LIMIT))
     os.remove(probe)
 finally:
     vm.terminate()
     vm.wait(10)
 PY
+}
+
+run_boot() {
+    timed_boot boot iso 5 splash=7
 }
 
 # Konsole is opened with Meta+Return, as a person opens it, and not by --cmd:
@@ -404,6 +455,46 @@ run_installed() {
     rm -f "$d/disk.qcow2"
 }
 
+# THE HOLIDAY LOOK IS A MACHINE'S AS WELL AS A SESSION'S, so it is taken on an
+# installed disk: `--splash` writes kdos.splash=snow into the ESP's
+# limine.conf and the winter picture behind the login, through kdos-powerd,
+# which the live medium cannot keep across a boot. One overlay is booted three
+# times. The first logs in at the greeter as a person does (the password field
+# has the focus), waits for plasmashell and KSplash's end, closes the
+# first-login tour, puts the desktop in the default accent, since the
+# installed disk wears the Phosphor accent (not Phosphor mode, whose CRT
+# splash would outrank the snow), and turns the look on twice, without and
+# then with Snowfall, before opening the tour on its December page alone. It
+# ends with a sync, since the rig stops the emulator without a shutdown. The
+# second boot photographs the splash 3 s after the mode switch, inside the six
+# seconds in which the flakes start; the third waits for the greeter.
+run_season() {
+    local d=$RAW/season disk backing args
+    disk=$(readlink -f "$DISK")
+    [ -f "$disk" ] || { echo "siteshots: no installed disk at $DISK (KDOS_SITESHOTS_DISK)" >&2; exit 1; }
+    backing=$(dirname "$disk")
+    mapfile -t args < <(docker_args plain)
+    rm -f "$d/disk.qcow2"
+    "$ENGINE" run "${args[@]}" -v "$backing:$backing:ro" "$IMAGE" \
+        qemu-img create -q -f qcow2 -b "$disk" -F qcow2 "$d/disk.qcow2"
+    rig season/desktop gl "$backing:$backing:ro" -- \
+        --disk "$d/disk.qcow2" --no-cdrom --until greeter "${SETUP[@]}" \
+        --sleep 4 --type kdos \
+        --root-cmd '(i=0; while [ $i -lt 180 ] && ! { pgrep -u kdos -x plasmashell >/dev/null && ! pgrep -u kdos -x ksplashqml >/dev/null; }; do sleep 1; i=$((i + 1)); done; echo "session after ${i}s")' \
+        --dismiss-picker \
+        --cmd "kdos theme $DEFAULT_ACCENT" --sleep 12 \
+        --cmd 'kdos season on --splash' --sleep 15 --shot "$d/season-desktop.ppm" \
+        --cmd 'kdos season on --snow --splash' --sleep 15 --shot "$d/season-snowfall.ppm" \
+        --cmd 'plasma-welcome --pages 05-Season.qml' --sleep 6 \
+        --cmd "$PLACE welcome 460 140 1000 800" --sleep 3 --shot "$d/season-welcome.ppm" \
+        --root-cmd 'pkill -x plasma-welcome; ls /etc/kdos/season; grep -c kdos.splash=snow /boot/efi/limine.conf; sync'
+    timed_boot season "$d/disk.qcow2" 0 splash-snow=3
+    rig season/greeter gl "$backing:$backing:ro" -- \
+        --disk "$d/disk.qcow2" --no-cdrom --until greeter \
+        --sleep 4 --shot "$d/season-greeter.ppm"
+    rm -f "$d/disk.qcow2"
+}
+
 # ── converting ──────────────────────────────────────────────────────────
 
 convert() {
@@ -416,6 +507,7 @@ FULL_Q, THUMB_W = 80, 640
 
 head = open("src/libs/libkcolor/kcolor.h").read()
 accents = [m.group(1) for m in re.finditer(r'^\s*X\((\w+), "', head, re.M)]
+default = re.search(r'^#define KCOL_DEFAULT_ID (\w+)$', head, re.M).group(1)
 # Each accent's character, in the words of theming.md's table; an accent not
 # named here is still photographed and captioned by its name alone.
 LOOK = {
@@ -442,6 +534,42 @@ def accent_shot(a):
     alt += ("with the Start menu open on the left and a Konsole window top right "
             "showing kdos theme %s and the list of accents." % a)
     return ("accent-" + a, "accents/accent-%s.ppm" % a, "The %s accent" % t, caption, alt)
+
+
+def season_shots(a):
+    """The holiday look's pictures, all in the default accent `a`."""
+    t = a.capitalize()
+    colours = LOOK[a][0] if a in LOOK else "the %s accent's colours" % t
+    picture = ("a winter night in %s: a moon low in the sky over snowy ridges, pine trees "
+               "and snow on the ground" % colours)
+    return [
+        ("season-desktop", "season/season-desktop.ppm", "The holiday look",
+         "The holiday look, off until it is turned on, puts a winter picture in the accent's own "
+         "colours on the desktop, here %s, the default." % t,
+         "The desktop with the winter wallpaper in the %s accent, %s, and the panel along the "
+         "bottom." % (t, picture)),
+        ("season-snowfall", "season/season-snowfall.ppm", "Snowfall",
+         "Snowfall, the holiday look's falling snow, drifts flakes over the winter picture.",
+         "The winter wallpaper in the %s accent with flakes of snow falling across the whole "
+         "screen, and the panel along the bottom." % t),
+        ("season-welcome", "season/season-welcome.ppm", "The holiday look in the welcome tour",
+         "In December the welcome tour offers the holiday look with one switch; nothing turns it "
+         "on by date.",
+         "The Welcome Center window on its Holiday Look page over the snowy desktop: the Holiday "
+         "look switch set to On, two ticked check boxes, Falling snow on the desktop and Snow when "
+         "the computer starts, and on the login screen, and a note that switching it off puts "
+         "back exactly what was there."),
+        ("season-splash", "season/splash-snow.ppm", "The snowy boot splash",
+         "With the holiday look's start-up snow chosen, flakes fall behind the boot splash's mark "
+         "for its first seconds.",
+         "The boot splash: the penguin and a large pixel KDOS logo with small square flakes "
+         "falling behind them, a progress bar and lines naming services as they start."),
+        ("season-greeter", "season/season-greeter.ppm", "The winter login screen",
+         "The same choice puts the winter picture behind the login screen.",
+         "The SDDM login screen: a large clock and date, the account KDOS Test with a password "
+         "field and a row of power buttons, over a dimmed winter picture in the %s accent, a "
+         "moon over snowy ridges and pine trees." % t),
+    ]
 
 # The pictures: name, raw file, title, caption, alt. ANIM marks
 # where the animation goes.
@@ -524,7 +652,7 @@ SHOTS = [
     ("installer-look", "installer/installer-look.ppm", "Choosing a look",
      "The Look page picks the accent and the desk before the first login.",
      "The installer's Look page with eight accent previews and small drawings of the three desks."),
-]
+] + season_shots(default)
 # The animation's frames, the burst's interval, its width and its quality:
 # text in motion is the costliest thing WebP compresses, so it is cut to the
 # opening titles and drawn at 800 pixels, about 1.5 MB. Its thumbnail is one
@@ -641,9 +769,11 @@ if [ "$convert_only" = 0 ]; then
     RENDER=$(find /dev/dri -name 'renderD*' -print -quit 2>/dev/null || true)
     for r in "${runs[@]}"; do
         case $r in
-            desktop|accents|installer|installed)
+            desktop|accents|installer|installed|season)
                 [ -n "$RENDER" ] || { echo "siteshots: the $r run uses --gl, which needs a render node under /dev/dri" >&2; exit 1; } ;;
         esac
+        [ "$r" != season ] || [ "$december" = 1 ] ||
+            { echo "siteshots: the season run photographs the welcome tour's December page, so it runs only in December (UTC)" >&2; exit 1; }
     done
     for r in "${runs[@]}"; do
         rm -rf "${RAW:?}/$r"

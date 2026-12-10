@@ -1,8 +1,8 @@
 # The ports catalogue
 
 This chapter lists every port KDOS can build. A port is the set of instructions for building one
-piece of software. The list covers each of the 2,428 recipes under `ports/core` and the 44 recipes
-KDOS writes itself under `src/`, 2,472 in all, and each one appears here exactly once.
+piece of software. The list covers each of the 2,444 recipes under `ports/core` and the 44 recipes
+KDOS writes itself under `src/`, 2,488 in all, and each one appears here exactly once.
 
 Use this chapter when you need to know whether a piece of software is in the tree, which version it
 is at, where its recipe lives, and which phase of the build installs it.
@@ -160,18 +160,18 @@ explaining:
 | `20_selfhost` | Self-Hosting Bootstrap | `packages.txt` | 9 | 15 |
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
-| `40_lang` | Languages | `packages.d/`, 13 files | 189 | 189 |
-| `41_system` | System | `packages.d/`, 98 files | 1,057 | 1,057 |
-| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 194 | 194 |
+| `40_lang` | Languages | `packages.d/`, 13 files | 190 | 190 |
+| `41_system` | System | `packages.d/`, 98 files | 1,067 | 1,067 |
+| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 196 | 196 |
 | `43_toolkits` | Toolkits | `packages.d/`, 55 files | 345 | 345 |
-| `44_apps` | Applications | `packages.d/`, 61 files | 424 | 424 |
-| `50_desktop` | Desktop | `packages.txt` | 97 | 97 |
+| `44_apps` | Applications | `packages.d/`, 61 files | 425 | 425 |
+| `50_desktop` | Desktop | `packages.txt` | 99 | 99 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
-| Total | | | 2,477 | 2,472 |
+| Total | | | 2,493 | 2,488 |
 
-The two totals count different things. The lists hold 2,477 lines naming 2,468 distinct ports; 9 of
-those ports are named by more than one phase. Following `depends =` from the lists reaches 2,472
+The two totals count different things. The lists hold 2,493 lines naming 2,484 distinct ports; 9 of
+those ports are named by more than one phase. Following `depends =` from the lists reaches 2,488
 ports, every recipe in the tree.
 
 `ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
@@ -235,25 +235,25 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 |---|---|
 | [`base`](#base) | 33 |
 | [`base-libs`](#base-libs) | 17 |
-| [`auth`](#auth) | 28 |
+| [`auth`](#auth) | 29 |
 | [`boot`](#boot) | 28 |
 | [`toolchain`](#toolchain) | 39 |
-| [`buildtools`](#buildtools) | 22 |
+| [`buildtools`](#buildtools) | 23 |
 | [`lang`](#lang) | 28 |
 | [`devtools`](#devtools) | 47 |
 | [`vcs`](#vcs) | 11 |
 | [`editors`](#editors) | 16 |
 | [`doctools`](#doctools) | 28 |
-| [`devlibs`](#devlibs) | 35 |
+| [`devlibs`](#devlibs) | 36 |
 | [`formats`](#formats) | 35 |
-| [`database`](#database) | 14 |
+| [`database`](#database) | 15 |
 | [`archiver`](#archiver) | 31 |
-| [`shells`](#shells) | 11 |
+| [`shells`](#shells) | 12 |
 | [`cli`](#cli) | 20 |
 | [`files`](#files) | 15 |
 | [`sysmon`](#sysmon) | 12 |
 | [`hardware`](#hardware) | 32 |
-| [`input`](#input) | 26 |
+| [`input`](#input) | 31 |
 | [`mobile`](#mobile) | 15 |
 | [`disk`](#disk) | 34 |
 | [`filesystem`](#filesystem) | 21 |
@@ -261,9 +261,9 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`crypto`](#crypto) | 32 |
 | [`security`](#security) | 32 |
 | [`containers`](#containers) | 19 |
-| [`virt`](#virt) | 28 |
+| [`virt`](#virt) | 29 |
 | [`net-libs`](#net-libs) | 39 |
-| [`network`](#network) | 31 |
+| [`network`](#network) | 32 |
 | [`net-diag`](#net-diag) | 16 |
 | [`servers`](#servers) | 10 |
 | [`transfer`](#transfer) | 21 |
@@ -273,7 +273,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`web-engines`](#web-engines) | 14 |
 | [`x11`](#x11) | 45 |
 | [`wl`](#wl) | 10 |
-| [`gpu`](#gpu) | 29 |
+| [`gpu`](#gpu) | 31 |
 | [`graphics-libs`](#graphics-libs) | 27 |
 | [`image-libs`](#image-libs) | 48 |
 | [`graphics`](#graphics) | 30 |
@@ -293,14 +293,14 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`kf6`](#kf6) | 71 |
 | [`kde`](#kde) | 71 |
 | [`toolkits`](#toolkits) | 4 |
-| [`audio-io`](#audio-io) | 17 |
+| [`audio-io`](#audio-io) | 18 |
 | [`audio-codecs`](#audio-codecs) | 28 |
 | [`audio-dsp`](#audio-dsp) | 29 |
 | [`music-libs`](#music-libs) | 18 |
 | [`studio`](#studio) | 13 |
 | [`music-players`](#music-players) | 14 |
 | [`video-libs`](#video-libs) | 23 |
-| [`media-frameworks`](#media-frameworks) | 17 |
+| [`media-frameworks`](#media-frameworks) | 18 |
 | [`video-players`](#video-players) | 11 |
 | [`video-tools`](#video-tools) | 10 |
 | [`game-libs`](#game-libs) | 20 |
@@ -339,7 +339,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`src/art`](#srcart) | 8 |
 | [`src/desktop`](#srcdesktop) | 21 |
 | [`src/daemons`](#srcdaemons) | 7 |
-| Total | 2,472 |
+| Total | 2,488 |
 
 ## The shelves
 
@@ -446,7 +446,7 @@ Notes:
 
 ### auth
 
-Authentication, authorisation, accounts and directory services. 28 ports, under `ports/core/auth/`.
+Authentication, authorisation, accounts and directory services. 29 ports, under `ports/core/auth/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -468,6 +468,7 @@ Authentication, authorisation, accounts and directory services. 28 ports, under 
 | `oath-toolkit` | 2.6.15 | One-time passwords from the command line — HOTP and TOTP | `41_system` |
 | `openldap` | 2.6.16 | The LDAP client library and the ldapsearch family of tools | `30_foundation` |
 | `pam` | 1.7.3 | Linux Pluggable Authentication Modules (libpam + pam_unix against /etc/shadow) | `41_system` |
+| `pam_u2f` | 1.4.0 | PAM module for FIDO2 and U2F security keys, in no PAM stack until you add it | `41_system` |
 | `polkit` | 128 | Authorization framework for unprivileged processes (NetworkManager, fwupd, bolt, fprintd) | `41_system` |
 | `sddm` | 0.21.0 | Display manager — the QML login greeter, run on kwin_wayland | `50_desktop` |
 | `shadow` | 4.20.4 | Password and user-account management programs | `30_foundation` |
@@ -654,7 +655,7 @@ Notes:
 
 ### buildtools
 
-Build systems and build helpers. 22 ports, under `ports/core/buildtools/`.
+Build systems and build helpers. 23 ports, under `ports/core/buildtools/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -667,9 +668,10 @@ Build systems and build helpers. 22 ports, under `ports/core/buildtools/`.
 | `ccache-manual` | 4.14.4 | The ccache manual page | `31_compilers` |
 | `cmake` | 4.5.1 | Cross-platform build-system generator | `30_foundation` |
 | `corrosion` | 0.6.1 | The CMake bridge that builds a cargo crate as a CMake target | `40_lang` |
-| `gn` | 0.2540 | Chromium's meta-build system, which writes ninja files from BUILD.gn | `40_lang` |
+| `gn` | 0.2603 | Chromium's meta-build system, which writes ninja files from BUILD.gn | `40_lang` |
 | `intltool` | 0.51.0 | An internationalization tool used for extracting translatable strings from source files | `30_foundation` |
 | `itstool` | 2.0.7 | Translates XML documents with PO files | `30_foundation` |
+| `kbuild` | 0.1.9998.3660 | kBuild, the makefile framework and its make, kmk, that VirtualBox builds with | `40_lang` |
 | `libtool` | 2.6.2 | The GNU generic library support script | `30_foundation` |
 | `meson` | 1.12.1 | Build system that generates Ninja build files | `30_foundation` |
 | `muon` | 0.7.0 | An implementation of the meson build system in C99, with a built-in ninja — the build system pkgconf is built with | `30_foundation` |
@@ -695,6 +697,8 @@ Notes:
   `git archive --prefix=gn/` of that commit plus `out/last_commit_position.h`, holding the
   position that is the version's minor number. A gn older than the pin rejects variables
   Chromium's BUILD files use.
+- `kbuild`: `kmk` is GNU make 4.2.1 and stops on the FIFO jobserver `common.env` puts in
+  `GNUMAKEFLAGS`, so its build and every `kmk` run in a recipe unset that variable first.
 
 ### lang
 
@@ -1010,7 +1014,7 @@ Notes:
 
 ### devlibs
 
-General-purpose C and C++ utility libraries with no domain. 35 ports, under `ports/core/devlibs/`.
+General-purpose C and C++ utility libraries with no domain. 36 ports, under `ports/core/devlibs/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1032,6 +1036,7 @@ General-purpose C and C++ utility libraries with no domain. 35 ports, under `por
 | `libsass` | 3.6.6 | C/C++ implementation of the Sass stylesheet compiler | `41_system` |
 | `libtommath` | 1.3.0 | Multiple-precision integers — tcl bundles a renamed copy and yosys needs the real one | `41_system` |
 | `liburcu` | 0.15.7 | Userspace RCU — required by xfsprogs, no --disable option exists | `41_system` |
+| `marisa` | 0.3.1 | MARISA, a static and space-efficient trie: compact string dictionaries with prefix, predictive and reverse lookup | `41_system` |
 | `mustache` | 4.1 | Kainjow Mustache, a header-only Mustache template engine for C++11 | `41_system` |
 | `onetbb` | 2023.2.0 | oneAPI Threading Building Blocks: task-parallel C++ runtime | `42_graphics` |
 | `pcre2` | 10.49 | Perl Compatible Regular Expressions library, version 2 | `30_foundation` |
@@ -1135,7 +1140,7 @@ Notes:
 
 ### database
 
-Database engines, embedded key-value stores, database servers, clients and full-text indexes. 14
+Database engines, embedded key-value stores, database servers, clients and full-text indexes. 15
 ports, under `ports/core/database/`.
 
 | Port | Version | Description | Phase |
@@ -1143,6 +1148,7 @@ ports, under `ports/core/database/`.
 | `db` | 5.3.28 | Berkeley DB — the embedded key/value database library, with its C++ binding and db_* utilities | `41_system` |
 | `duckdb` | 2.0.1 | In-process SQL database that queries CSV, JSON and Parquet files directly | `41_system` |
 | `gdbm` | 1.26 | The GNU Database Manager | `30_foundation` |
+| `leveldb` | 1.23 | Embedded key-value store from Google: sorted keys, snapshots and atomic write batches in a directory of files | `41_system` |
 | `libspatialite` | 5.1.0 | SpatiaLite — spatial SQL for SQLite, as a library and as mod_spatialite | `41_system` |
 | `lmdb` | 0.9.37 | Lightning Memory-Mapped Database: an embedded B+tree key-value store, and its mdb_* tools | `41_system` |
 | `postgresql` | 19.0 | PostgreSQL relational database server | `41_system` |
@@ -1252,7 +1258,7 @@ Notes:
 
 ### shells
 
-Interactive shells and their add-ons, terminal multiplexers, and terminal emulators. 11 ports, under
+Interactive shells and their add-ons, terminal multiplexers, and terminal emulators. 12 ports, under
 `ports/core/shells/`.
 
 | Port | Version | Description | Phase |
@@ -1261,6 +1267,7 @@ Interactive shells and their add-ons, terminal multiplexers, and terminal emulat
 | `bash-completion` | 2.18.0 | Programmable completion for the bash shell | `41_system` |
 | `byobu` | 7.24 | Text-based window manager and terminal multiplexer | `41_system` |
 | `direnv` | 2.38.2 | Loads and unloads environment variables per directory | `41_system` |
+| `fish` | 4.9.3 | The friendly interactive shell: autosuggestions, highlighting and completions with no setup | `41_system` |
 | `konsole` | 26.08.3 | KDE terminal emulator — tabs, split views, profiles, SSH manager | `43_toolkits` |
 | `qmlkonsole` | 26.08.3 | Touch terminal emulator — a Kirigami terminal with a toolbar of special keys | `44_apps` |
 | `starship` | 1.27.0 | Configurable shell prompt | `41_system` |
@@ -1467,7 +1474,7 @@ Notes:
 
 ### input
 
-Input-device libraries, keyboard data, input methods and on-screen keyboards. 26 ports, under
+Input-device libraries, keyboard data, input methods and on-screen keyboards. 31 ports, under
 `ports/core/input/`.
 
 | Port | Version | Description | Phase |
@@ -1475,27 +1482,32 @@ Input-device libraries, keyboard data, input methods and on-screen keyboards. 26
 | `anthy-unicode` | 1.0.0.20260213 | Japanese kana-kanji conversion engine, the maintained Anthy fork | `50_desktop` |
 | `fcitx5` | 5.1.24 | Input method framework, Wayland only on KDOS | `50_desktop` |
 | `fcitx5-anthy` | 5.1.12 | Japanese input for fcitx5, via anthy-unicode | `50_desktop` |
+| `fcitx5-chewing` | 5.1.13 | Chewing input for fcitx5: Zhuyin (Bopomofo) phonetic input for Traditional Chinese, through libchewing | `50_desktop` |
 | `fcitx5-chinese-addons` | 5.1.16 | Pinyin, shuangpin and table input for fcitx5 | `50_desktop` |
 | `fcitx5-configtool` | 5.1.17 | Fcitx 5 settings — the System Settings input-method page and fcitx5-config-qt | `50_desktop` |
 | `fcitx5-gtk` | 5.1.8 | Fcitx 5 input-method modules for GTK 3 and GTK 4 | `50_desktop` |
 | `fcitx5-hangul` | 5.1.11 | Korean input for fcitx5, via libhangul | `50_desktop` |
 | `fcitx5-m17n` | 5.1.9 | m17n input for fcitx5: Indic, Southeast Asian and 60 other languages' input methods | `50_desktop` |
 | `fcitx5-qt` | 5.1.17 | Fcitx 5 input-method module and helper libraries for Qt 6 | `50_desktop` |
+| `fcitx5-rime` | 5.1.17 | Rime input for fcitx5: Chinese through Rime's schemas, Luna Pinyin, Bopomofo and Cangjie among them | `50_desktop` |
 | `fcitx5-sayura` | 5.1.7 | Sinhala input for fcitx5, the Sayura phonetic method | `50_desktop` |
 | `fcitx5-table-extra` | 5.1.13 | Chinese table input methods for fcitx5: Cangjie, Quick, Array 30, Boshiamy, Zhengma, Wubi 98 and Cantonese | `50_desktop` |
 | `fcitx5-table-other` | 5.1.8 | Table input methods for fcitx5: Indic, Amharic, Arabic, Cyrillic, IPA, LaTeX and emoji | `50_desktop` |
 | `fcitx5-unikey` | 5.1.13 | Vietnamese input for fcitx5 through Unikey: Telex, VNI and VIQR, with a Qt 6 macro editor | `50_desktop` |
+| `libchewing` | 0.13.1 | Chewing, the intelligent Zhuyin (Bopomofo) phonetic input method library for Traditional Chinese, with its dictionaries | `41_system` |
 | `libei` | 1.6.0 | Emulated input: libei for clients, libeis for compositors, liboeffis for the RemoteDesktop portal | `42_graphics` |
 | `libevdev` | 1.14.0 | Wrapper library for kernel evdev input devices | `41_system` |
 | `libhangul` | 0.2.0 | Hangul input processing library | `50_desktop` |
 | `libime` | 1.1.18 | Pinyin and table input method engine library for fcitx5 | `50_desktop` |
 | `libinput` | 1.32.0 | Input device handling for Wayland compositors: pointer acceleration, gestures, touchpads and tablets | `41_system` |
+| `librime` | 1.18.0 | The Rime input method engine: schema-driven Chinese input (pinyin, zhuyin, Cangjie, stroke) for fcitx5-rime | `41_system` |
 | `libwacom` | 2.20.1 | The tablet database libinput reads to pair a stylus with its pad and tell a pen display from a tablet | `41_system` |
 | `libxkbcommon` | 1.13.2 | Keymap compiler and support library, with its Wayland tools and xkbcommon-x11 | `42_graphics` |
 | `m17n-db` | 1.8.20 | The m17n database: input methods, character properties and font tables for m17n-lib | `41_system` |
 | `m17n-lib` | 1.8.7 | Multilingual text library: the m17n input method engine and text layout over m17n-db | `41_system` |
 | `mtdev` | 1.1.7 | Translates every kernel multitouch event variant to the slotted type B protocol | `41_system` |
 | `plasma-keyboard` | 6.8.4 | Plasma's on-screen keyboard — a Wayland input method over Qt Virtual Keyboard, for the session and the login screen | `50_desktop` |
+| `rime-data` | 2026.12.06 | Rime's preset schemas and dictionaries: Luna Pinyin, Terra Pinyin, Bopomofo, Cangjie 5 and Stroke | `41_system` |
 | `spacenavd` | 1.4 | The 6-DoF 3D mouse daemon — serves 3Dconnexion devices to libspnav clients over /run/spnav.sock | `41_system` |
 | `xkeyboard-config` | 2.48 | Keyboard configuration database (keymap data, used by libxkbcommon) | `41_system` |
 
@@ -1895,7 +1907,7 @@ Notes:
 
 ### virt
 
-Virtual machines, their tooling, and remote-desktop and VNC protocols. 28 ports, under
+Virtual machines, their tooling, and remote-desktop and VNC protocols. 29 ports, under
 `ports/core/virt/`.
 
 | Port | Version | Description | Phase |
@@ -1927,6 +1939,7 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 28 ports,
 | `usbredir` | 0.15.0 | USB-over-network redirection protocol libraries and usbredirect, for SPICE and QEMU | `41_system` |
 | `virt-manager` | 5.1.0 | Creates, runs and connects to libvirt/QEMU virtual machines, with virt-install, virt-clone and virt-xml | `44_apps` |
 | `virtiofsd` | 1.15.0 | The virtio-fs daemon — shares a host directory with a qemu guest | `41_system` |
+| `virtualbox-guest-additions` | 7.2.22 | VirtualBox Guest Additions' programs — clock sync, guest information, shared folders, the shared clipboard and the screen following the window in a VirtualBox guest | `42_graphics` |
 | `wlvncc` | 0.1.0.20260429 | Wayland-native VNC client drawing through EGL/GLES2, with H.264 decoding by FFmpeg | `42_graphics` |
 
 Notes:
@@ -1963,6 +1976,10 @@ Notes:
 - `virtiofsd`: libvirt finds it only through the vhost-user descriptor in
   `/usr/share/qemu/vhost-user`, which names the installed binary; without one libvirt refuses a
   guest with a virtiofs share.
+- `virtualbox-guest-additions`: the guest programs alone, built with [kbuild](#buildtools)'s
+  `kmk` from the VirtualBox source; the kernel's `vboxguest`, `vboxsf` and `vmwgfx` drivers are
+  the other half. `VBoxClient` loads libwayland-client, and guest control loads libpam, with
+  `dlopen()`, so `wayland` and `pam` are in `runtime`.
 - `wlvncc`: every optional library is probed with `required: false` and dropped silently when
   absent, so each is in `depends`.
 
@@ -2035,7 +2052,7 @@ Notes:
 ### network
 
 Host network configuration and connection management: links, Wi-Fi, DHCP, DNS forwarding, time,
-modems, firewall and VPN. 31 ports, under `ports/core/network/`.
+modems, firewall and VPN. 32 ports, under `ports/core/network/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2066,6 +2083,7 @@ modems, firewall and VPN. 31 ports, under `ports/core/network/`.
 | `openresolv` | 3.17.4 | resolvconf: one writer of /etc/resolv.conf for NetworkManager, dhcpcd and wg-quick | `41_system` |
 | `openvpn` | 2.7.9 | SSL/TLS VPN daemon | `41_system` |
 | `ppp` | 2.5.4 | Point-to-Point Protocol daemon (PPPoE and serial modems for NetworkManager) | `41_system` |
+| `tor` | 0.4.9.18 | The Tor onion router: an anonymising SOCKS proxy, off until it is given a torrc | `41_system` |
 | `vpnc` | 0.5.3.git20261102 | Client for Cisco IPsec (EasyVPN) concentrators | `41_system` |
 | `vpnc-script` | 20240208 | Routing and DNS script openconnect runs when a tunnel connects | `41_system` |
 | `wireguard-tools` | 1.0.20260223 | WireGuard VPN userspace tools — wg and wg-quick | `41_system` |
@@ -2490,7 +2508,7 @@ Wayland libraries and protocols, and Wayland-only desktop utilities. 10 ports, u
 
 ### gpu
 
-The GPU stack: Mesa, DRM, GL and Vulkan loaders and headers, shader compilers, VA-API, OpenCL. 29
+The GPU stack: Mesa, DRM, GL and Vulkan loaders and headers, shader compilers, VA-API, OpenCL. 31
 ports, under `ports/core/gpu/`.
 
 | Port | Version | Description | Phase |
@@ -2511,6 +2529,7 @@ ports, under `ports/core/gpu/`.
 | `libva` | 2.24.1 | VA-API — hardware video decode and encode | `42_graphics` |
 | `libva-intel-driver` | 2.4.1 | Intel i965 VA-API driver for GMA 4500 through Coffee Lake — the one Sandy Bridge, Ivy Bridge and Haswell decode with | `42_graphics` |
 | `libva-utils` | 2.24.0 | VA-API utilities — vainfo and the conformance test programs | `42_graphics` |
+| `libvpl` | 2.17.0 | Intel Video Processing Library dispatcher — the libvpl API that loads a oneVPL GPU runtime | `41_system` |
 | `mesa` | 26.3.1 | OpenGL compatible 3D graphics library: EGL and Vulkan for Wayland, GLX for X11 clients under Xwayland | `42_graphics` |
 | `mesa-opencl` | 26.3.1 | Mesa's OpenCL implementation, rusticl: the OpenCL ICD for the GPUs Mesa drives and for llvmpipe on the processor | `42_graphics` |
 | `mesa-demos` | 9.0.0 | Mesa EGL, GLES2 and Vulkan demos for Wayland — es2gears_wayland, eglinfo, vkgears | `42_graphics` |
@@ -2521,6 +2540,7 @@ ports, under `ports/core/gpu/`.
 | `spirv-headers` | 1.202609.0 | SPIR-V headers and the machine-readable grammar the shader tools are built from | `41_system` |
 | `spirv-tools` | 2026.4 | API and commands for processing SPIR-V modules | `41_system` |
 | `virglrenderer` | 1.3.0 | virglrenderer — renders a virtual machine's OpenGL and Vulkan on the host GPU, for QEMU's virtio-gpu | `42_graphics` |
+| `vpl-gpu-rt` | 26.4.3 | Intel oneVPL GPU runtime — Quick Sync decode, encode and video processing on Tiger Lake and newer | `42_graphics` |
 | `vulkan-headers` | 1.4.369 | Vulkan API headers, with the registry XML and its generator scripts | `41_system` |
 | `vulkan-loader` | 1.4.369 | Khronos Vulkan ICD loader (libvulkan.so.1) — dispatches to Mesa venus/lavapipe ICDs | `42_graphics` |
 | `vulkan-tools` | 1.4.369 | Khronos Vulkan tools — vkcube, vkcubepp and vulkaninfo, Wayland and KMS display WSI | `42_graphics` |
@@ -2714,7 +2734,7 @@ and image optimisers. 30 ports, under `ports/core/graphics/`.
 | `kolourpaint` | 26.08.3 | Paint program — draw, crop, recolour and scan | `44_apps` |
 | `kontrast` | 26.08.3 | Colour contrast checker — WCAG contrast ratios for text and background pairs, with saved favourites | `44_apps` |
 | `kphotoalbum` | 6.2.0 | Photo and video organiser — tag people, places and events, then find any picture by them | `44_apps` |
-| `krita` | 6.0.4 | Krita: digital painting, illustration and frame-by-frame animation, for Qt 6 | `44_apps` |
+| `krita` | 6.0.5.1 | Krita: digital painting, illustration and frame-by-frame animation, for Qt 6 | `44_apps` |
 | `kruler` | 26.08.3 | Screen ruler — measure distances on screen in pixels, from the tray | `44_apps` |
 | `optipng` | 7.9.1 | Lossless PNG optimiser | `41_system` |
 | `oxipng` | 10.2.1 | Lossless PNG optimiser | `41_system` |
@@ -2820,7 +2840,7 @@ Mechanical, architectural and 2D CAD, geometry kernels, meshing and FEM. 17 port
 | `gmsh` | 4.15.2 | 3D finite element mesh generator with CAD, meshing and post-processing (FLTK) | `44_apps` |
 | `ifcopenshell` | 0.9.0post1 | IFC (BIM) toolkit: the C++ parser and OpenCASCADE geometry, IfcConvert and the ifcopenshell Python module FreeCAD's BIM workbench imports | `42_graphics` |
 | `librecad` | 2.2.1.6 | 2D CAD drafting with DXF and DWG import (Qt 5) | `44_apps` |
-| `netgen` | 6.2.2608 | Automatic 3D tetrahedral mesh generator (nglib, OpenCASCADE geometry and the Python module FreeCAD's FEM drives) | `42_graphics` |
+| `netgen` | 6.2.2604 | Automatic 3D tetrahedral mesh generator (nglib, OpenCASCADE geometry and the Python module FreeCAD's FEM drives) | `42_graphics` |
 | `opencascade` | 7.9.3 | Open CASCADE Technology, the B-rep CAD kernel with STEP, IGES and glTF exchange | `42_graphics` |
 | `openscad` | 2026.09.27 | The programmer's solid 3D CAD modeller: models written as scripts, rendered with Manifold and CGAL | `44_apps` |
 | `pivy` | 0.6.11 | Python bindings for Coin and SoQt, the scene-graph API FreeCAD's workbenches script | `43_toolkits` |
@@ -3592,7 +3612,7 @@ Notes:
 
 ### audio-io
 
-The sound stack: ALSA, PipeWire and WirePlumber, PulseAudio client, and portable audio I/O APIs. 17
+The sound stack: ALSA, PipeWire and WirePlumber, PulseAudio client, and portable audio I/O APIs. 18
 ports, under `ports/core/audio-io/`.
 
 | Port | Version | Description | Phase |
@@ -3610,6 +3630,7 @@ ports, under `ports/core/audio-io/`.
 | `pipewire` | 1.6.12 | Audio and video stream router (replaces PulseAudio; carries Wayland screencast) | `42_graphics` |
 | `portaudio` | 19.7.0 | Portable real-time audio I/O library, with its C++ binding, over ALSA and JACK | `42_graphics` |
 | `pulseaudio-qt` | 1.9.0 | Qt 6 bindings for the PulseAudio client API, served here by pipewire-pulse | `43_toolkits` |
+| `qpwgraph` | 1.0.5 | PipeWire graph editor: every node, port and link as boxes and wires, to connect, disconnect and save as patchbays | `44_apps` |
 | `rtaudio` | 6.0.1 | C++ real-time audio I/O classes over ALSA and PulseAudio | `41_system` |
 | `shairplay` | 0.9.0.git20180824 | AirPlay (RAOP) audio receiver library — Kodi's AirTunes target | `41_system` |
 | `wiremix` | 0.11.0 | PipeWire mixer and routing panel for the terminal | `42_graphics` |
@@ -3916,7 +3937,7 @@ Notes:
 
 ### media-frameworks
 
-Multimedia frameworks, capture, and media inspection. 17 ports, under
+Multimedia frameworks, capture, and media inspection. 18 ports, under
 `ports/core/media-frameworks/`.
 
 | Port | Version | Description | Phase |
@@ -3938,6 +3959,7 @@ Multimedia frameworks, capture, and media inspection. 17 ports, under
 | `qv4l2` | 1.32.0 | qv4l2 and qvidcap — Qt 6 test benches for Video4Linux devices: every control, format and stream, and a capture viewer | `44_apps` |
 | `totem-pl-parser` | 3.26.7 | Playlist parser library — m3u, pls, xspf and podcast feeds | `41_system` |
 | `v4l-utils` | 1.32.0 | Video4Linux userspace — libv4l2 and libv4lconvert, libdvbv5, v4l2-ctl, media-ctl, ir-keytable, cec-ctl | `41_system` |
+| `v4l2loopback-utils` | 0.15.4 | v4l2loopback-ctl — add, list and remove the virtual video devices of the v4l2loopback module | `41_system` |
 
 Notes:
 
@@ -5354,7 +5376,9 @@ Notes:
   and no per-version method constructors and declares no guard for either, so build.sh sets the
   `OPENSSL_NO_*` guards or `_ssl` fails to import. The Tk-only standard library (turtle, idlelib,
   turtledemo, idle3) is removed with tkinter. `EXTERNALLY-MANAGED` makes pip refuse a system-wide
-  install outside a virtual environment; a port's `pip install --root=$PKG` is unaffected.
+  install outside a virtual environment; a port's `pip install --root=$PKG` is unaffected. Not
+  byte-reproducible: the profile-guided build follows the execution counts of a training run,
+  which differ from run to run, so `kpkg verify --repro python3` reports a difference.
 - `python3-maturin`: `MATURIN_SETUP_ARGS` replaces setup.py's argument list whole, so it repeats
   `--no-default-features` and names every feature: upstream's `full` set less `xwin`.
 - `python3-pip`: without the wheel in `/usr/share/python-wheels`, `python3 -m venv` exits 1 and

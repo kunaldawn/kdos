@@ -17,7 +17,7 @@ covers the rest of the script:
 - the tools that Rust and BTF need;
 - the commands that compile and stage everything.
 
-**Source:** the archive of the [linux](#port-linux) port\
+**Source:** the archive of the [linux](#port-linux) port, and the v4l2loopback tarball beside it\
 **Installs into:** `/boot`, `/lib/modules/<version>` and `/usr/include`\
 **Depends on:** [dwarves](#port-dwarves), built just before it in the same phase, and ports that
 earlier phases installed
@@ -220,7 +220,7 @@ The other dependencies have these jobs:
 The rest of `build.sh` does the main work. It compiles the kernel, installs the results into the
 staging directory, and removes what must not be packaged:
 
-<!-- kfs:include ports/core/boot/linux/build.sh lines=45-55 pin=8b40360422ca -->
+<!-- kfs:include ports/core/boot/linux/build.sh lines=45-60 pin=b27184f50814 -->
 
 ### The meaning of the options
 
@@ -249,6 +249,21 @@ staging directory, and removes what must not be packaged:
   the package carries no `modules.dep` or other module index. `postinstall.sh` builds the index in
   the root the package is installed into.
 
+`M="$v4l2lb"`
+: Build, and then install, the one module the kernel tree does not carry:
+  [v4l2loopback]{.idx}, from the recipe's second source, which `kpkg` unpacked beside the kernel
+  tree as `$SRC_ROOT/v4l2loopback-<version>`. kbuild compiles an external module against the tree
+  it is run in, reading its `.config` and `Module.symvers` and touching nothing in it, so the
+  module matches this kernel exactly and is signed with the same key. The install takes the same
+  three variables as the kernel's own modules and puts it under `updates/`. Its version is the
+  recipe's `_v4l2loopback` helper, which must equal the version of the
+  [v4l2loopback-utils](#port-v4l2loopback-utils) port that builds `v4l2loopback-ctl` from the
+  same tarball; `testing/preflight.sh` fails while they differ.
+
+`install -Dm644 "$v4l2lb/COPYING" …`
+: v4l2loopback's licence, GPL version 2 or later, beside the kernel's own under
+  `/usr/share/licenses/linux/`.
+
 `rm -f "$PKG/lib/modules/$version/build"` and `…/source`
 : Both are links into the directory the kernel was built in, which is gone once the package is
   made. A link whose target is gone is a dangling link, and `70_image`'s checks stop the build on
@@ -272,8 +287,9 @@ staging directory, and removes what must not be packaged:
 
 - `/boot/vmlinuz-kdos`, the kernel;
 - `/boot/System.map-<version>`, its symbol map;
-- the module tree `/lib/modules/<version>/` (`kernel/`, `modules.order`, `modules.builtin` and
-  `modules.builtin.modinfo`; the indexes depmod writes appear after `postinstall.sh`);
+- the module tree `/lib/modules/<version>/` (`kernel/`, `updates/v4l2loopback.ko.zst`,
+  `modules.order`, `modules.builtin` and `modules.builtin.modinfo`; the indexes depmod writes
+  appear after `postinstall.sh`);
 - the API headers under `/usr/include`.
 
 The [linux](#port-linux) port's page lists every file the package owns.

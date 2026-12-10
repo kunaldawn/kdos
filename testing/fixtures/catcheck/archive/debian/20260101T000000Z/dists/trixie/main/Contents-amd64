@@ -1,0 +1,14 @@
+usr/share/applications/gtkapp.desktop                  x11/gtkapp
+usr/share/applications/gtkapp2.desktop                  x11/gtkapp2
+usr/share/applications/plainapp.desktop                  x11/plainapp
+usr/share/applications/plainapp2.desktop                  x11/plainapp2
+usr/share/applications/provapp.desktop                  x11/provapp
+usr/share/applications/qtapp.desktop                  x11/qtapp
+usr/share/applications/kf5app.desktop                  x11/kf5app
+usr/share/applications/kf5app2.desktop                  x11/kf5app2
+usr/share/applications/kf6app.desktop                  x11/kf6app
+usr/bin/clitool                                     utils/clitool
+usr/bin/clitool2                                    utils/clitool2
+usr/share/full/data.txt                             misc/fulldata
+usr/share/doc/emptydata/copyright                   misc/emptydata
+usr/bin/surf                                        web/surf

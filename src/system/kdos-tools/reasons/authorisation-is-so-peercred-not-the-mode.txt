@@ -3,8 +3,9 @@ cite: kdos-powerd
 port: kdos-powerd
 
 A mode that looked like the authorisation is a mode somebody eventually
-loosens. Both root daemons here are 0666 on purpose: anyone may connect, and
-anyone unauthorised gets "err not permitted".
+loosens. The sockets of kdos-powerd, kdos-packd, kdos-oomd and kdos-energyd
+are 0666 on purpose: anyone may connect, and anyone unauthorised gets
+"err not permitted".
 
 Checking the credential on the CONNECTION rather than taking a user name from
 the message means there is nothing to forge. KDOS_POWERD_SOCKET moves the

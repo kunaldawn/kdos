@@ -36,6 +36,10 @@ shaderc
 # version coupling is hard: media-driver 26.2.4 needs igdgmm 12.10.x.
 intel-gmmlib
 
+# The oneVPL dispatcher: libvpl.so.2, which loads vpl-gpu-rt (42_graphics) at
+# run time and links nothing of the graphics stack itself.
+libvpl
+
 opencl-clhpp
 
 clinfo

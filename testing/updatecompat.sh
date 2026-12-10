@@ -15,8 +15,8 @@
 #              default: tree/ (kdos-ports.tar.xz and its .sig), binhost/ (a
 #              binhost with its kdos-update.idx) and image/ (what
 #              script/release-image.sh writes). With none named and no
-#              build/rc the check says so and exits 0; a CANDIDATE named
-#              that is no directory is a usage error.
+#              build/rc the check says so and exits 0 when the holds pass;
+#              a CANDIDATE named that is no directory is a usage error.
 #   --ref      the published v0.2 artefacts: kdos.iso and PACKAGES, each
 #              taken only when its SHA-256 is the published one. Default
 #              $KDOS_V02_REF, else ~/.cache/kdos-portwork/v0.3/v0.2-artefacts;
@@ -82,8 +82,16 @@
 #     no firmware-* port is on that list; every port of the candidate tree
 #     has a stanza in the candidate's PACKAGES.
 #
-# Exit 0 when everything holds or there is no candidate, 1 on any FAIL, 2 for
-# a usage error.
+# Before any of that, and with no candidate too, the holds: every line
+# `<port> <version> <reason>` of ports/holds-v0.3 names a port of this
+# checkout (ports/core/<shelf>/<port>/ or src/<area>/<port>/) whose recipe's
+# `version =` is that version, carries a reason, and is the port's only
+# line. A line naming another version is a hold the recipe has already moved
+# past or a recipe bumped without its hold dropped, and the next release
+# would retry the wrong one.
+#
+# Exit 0 when everything holds, or when the holds do and there is no
+# candidate; 1 on any FAIL; 2 for a usage error.
 # ---------------------------------
 
 set -uo pipefail
@@ -133,20 +141,59 @@ while [ $# -gt 0 ]; do
         *)      [ -z "$CAND" ] || usage; CAND=$(caller "$1"); shift ;;
     esac
 done
+
+fails=0
+fail() { echo "  FAIL  $*"; fails=$((fails + 1)); }
+ok() { echo "  ok    $*"; }
+note() { echo "  --    $*"; }
+
+echo "==> ports/holds-v0.3 against this checkout's recipes"
+HOLDS=$REPO/ports/holds-v0.3
+if [ -f "$HOLDS" ]; then
+    nheld=0 lineno=0 seen=" "
+    while IFS= read -r line || [ -n "$line" ]; do
+        lineno=$((lineno + 1))
+        read -r p v reason <<< "$line"
+        case $p in ''|'#'*) continue ;; esac
+        nheld=$((nheld + 1))
+        case $seen in *" $p "*) fail "ports/holds-v0.3:$lineno: $p is held on an earlier line too"; continue ;; esac
+        seen+="$p "
+        if [ -z "$v" ] || [ -z "$reason" ]; then
+            fail "ports/holds-v0.3:$lineno: $p is not <port> <version> <reason>"
+            continue
+        fi
+        recipes=()
+        for r in "$REPO"/ports/core/*/"$p"/kpkgbuild "$REPO"/src/*/"$p"/kpkgbuild; do
+            [ -f "$r" ] && recipes+=("$r")
+        done
+        if [ ${#recipes[@]} -ne 1 ]; then
+            fail "ports/holds-v0.3:$lineno: $p is ${#recipes[@]} ports of this tree, not one"
+            continue
+        fi
+        have=$(awk '$1 == "version" && $2 == "=" { sub(/^[^=]*=[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }' "${recipes[0]}")
+        [ "$have" = "$v" ] ||
+            fail "ports/holds-v0.3:$lineno: $p is held at $v, but ${recipes[0]#"$REPO"/} is version ${have:-(none)}"
+    done < "$HOLDS"
+    [ "$fails" != 0 ] || ok "$nheld holds, each at its recipe's version"
+else
+    note "no ports/holds-v0.3"
+fi
+
 if [ -z "$CAND" ]; then
     CAND=build/rc
     if [ ! -d "$CAND" ]; then
+        echo
+        if [ "$fails" != 0 ]; then
+            echo "updatecompat: $fails FAILED in ports/holds-v0.3; no release candidate at $CAND"
+            exit 1
+        fi
         echo "updatecompat: no release candidate at $CAND (testing/rclanes.sh $CAND writes one); skipped"
         exit 0
     fi
 fi
 [ -d "$CAND" ] || { echo "updatecompat: $CAND is not a directory" >&2; exit 2; }
 CAND=$(cd "$CAND" && pwd)
-
-fails=0
-fail() { echo "  FAIL  $*"; fails=$((fails + 1)); }
-ok() { echo "  ok    $*"; }
-note() { echo "  --    $*"; }
+echo
 finish() {
     echo
     if [ "$fails" = 0 ]; then

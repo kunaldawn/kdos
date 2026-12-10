@@ -453,6 +453,27 @@ for pair in "linux perf" "python3 python3-tkinter" "gettext libintl" \
 done
 [ "$shared" = 0 ] && note "shared-tarball ports" "none declared"
 
+# linux builds the v4l2loopback module from a second source whose version is
+# its _v4l2loopback helper; v4l2loopback-utils builds v4l2loopback-ctl from
+# the same tarball under that port's version. The program drives the module's
+# control ioctls, so the two halves must be one release, and only the utils
+# port is seen by ports/update.
+if has_port linux && has_port v4l2loopback-utils; then
+    _lv=$(sed -n 's/^_v4l2loopback[[:blank:]]*=[[:blank:]]*//p' "${PDIR[linux]}/kpkgbuild" | head -1)
+    _uv=$(sed -n 's/^version[[:blank:]]*=[[:blank:]]*//p' "${PDIR[v4l2loopback-utils]}/kpkgbuild" | head -1)
+    _lh=$(sed -n "s/^sha256[[:blank:]]*=[[:blank:]]*\([0-9a-f]*\)[[:blank:]]*v4l2loopback-$_lv\.tar\.gz\$/\1/p" "${PDIR[linux]}/kpkgbuild" | head -1)
+    _uh=$(sed -n "s/^sha256[[:blank:]]*=[[:blank:]]*\([0-9a-f]*\)[[:blank:]]*v4l2loopback-$_uv\.tar\.gz\$/\1/p" "${PDIR[v4l2loopback-utils]}/kpkgbuild" | head -1)
+    if [ -z "$_lv" ]; then
+        bad "linux/v4l2loopback-utils" "linux sets no _v4l2loopback helper"
+    elif [ "$_lv" != "$_uv" ]; then
+        bad "linux/v4l2loopback-utils" "versions differ: linux builds v4l2loopback $_lv, v4l2loopback-utils is $_uv"
+    elif [ -z "$_lh" ] || [ "$_lh" != "$_uh" ]; then
+        bad "linux/v4l2loopback-utils" "v4l2loopback-$_lv.tar.gz has no sha256 in one recipe, or a different one in each"
+    else
+        note "linux and v4l2loopback-utils" "both v4l2loopback $_lv, same tarball"
+    fi
+fi
+
 echo
 echo "==> the firmware vendor ports split one build, and the meta names them all"
 # Every firmware-* port builds linux-firmware's tarball with one build.sh and
@@ -1152,6 +1173,89 @@ for d in "${PORTS_ALL[@]}"; do
     ' "$d/build.sh")
 done
 note "pip ignore-installed" "$pip_checked pip installs into a package root checked"
+
+echo
+echo "==> no build.sh edits a file in place with sed or perl"
+# An in-place edit of an upstream file is a patch nobody can read, rebase or
+# offer upstream: a recipe uses a flag, or ships a .patch beside it. Read as
+# the go check reads a command, from each `sed` or `perl` to the end of its
+# command: sed's -i, any short-option cluster ending in i (-Ei, -ni) and
+# --in-place, and perl's -i alone or in a cluster (-pi, -0pi, -i.bak).
+# Quoted words are blanked before the command is cut at | ; &, so a sed
+# expression such as 's|a|b|' does not end the command early.
+# INPLACE_OK names a port whose edit is of a file its own build generated and
+# for which no flag has been proven, in a built tree, to do the same; it
+# leaves the list in the change that proves one, no other port joins it, and
+# the check fails while it names a port whose build.sh makes no such edit.
+INPLACE_OK=" gnutls "
+inplace_checked=0
+inplace_ok_seen=" "
+for d in "${PORTS_ALL[@]}"; do
+    [ -f "$d/build.sh" ] || continue
+    grep -qE '(^|[^[:alnum:]_.-])(sed|perl)([[:space:]]|$)' "$d/build.sh" || continue
+    while IFS= read -r line; do
+        inplace_checked=$((inplace_checked + 1))
+        case $INPLACE_OK in *" ${d##*/} "*) inplace_ok_seen+="${d##*/} "; continue ;; esac
+        bad "${d##*/}" "build.sh edits in place (a flag, or a .patch beside the recipe): ${line:0:100}"
+    done < <(awk '
+        { if (acc != "") { line = acc " " $0 } else { line = $0 } }
+        /\\$/ { sub(/\\$/, "", line); acc = line; next }
+        { acc = "" }
+        line ~ /^[[:space:]]*#/ { next }
+        {
+            rest = line
+            while (match(rest, /(^|[^[:alnum:]_.-])(sed|perl)([[:space:]]|$)/)) {
+                tool = substr(rest, RSTART, RLENGTH)
+                cmd = substr(rest, RSTART + RLENGTH)
+                rest = cmd
+                gsub(/\047[^\047]*\047/, "Q", cmd)
+                gsub(/"[^"]*"/, "Q", cmd)
+                sub(/[|;&].*/, "", cmd)
+                n = split(cmd, tok, /[[:space:]]+/)
+                for (i = 1; i <= n; i++) {
+                    if (tool ~ /sed/ && (tok[i] ~ /^-[nrEsuz]*i/ || tok[i] ~ /^--in-place/)) { print line; next }
+                    if (tool ~ /perl/ && tok[i] ~ /^-[0-9alnpwsE]*i/) { print line; next }
+                }
+            }
+        }
+    ' "$d/build.sh")
+done
+for p in $INPLACE_OK; do
+    case $inplace_ok_seen in *" $p "*) continue ;; esac
+    bad "$p" "INPLACE_OK names a port whose build.sh edits nothing in place: drop it from the list"
+done
+note "in-place edits" "$inplace_checked found; INPLACE_OK allows:$INPLACE_OK"
+
+echo
+echo "==> no build.sh rasterises an SVG with rsvg-convert"
+# An icon theme takes an SVG as it is, at every size, so a PNG rendered from
+# it at build time is a copy that can only be worse, and rsvg-convert is one
+# more build dependency for it. RSVG_OK names the ports that still render one:
+# kdos-addons, whose login-screen pictures are PNGs that kdos-theme
+# greeter-picture dims, and the ports that still rasterise an icon, each of
+# which leaves the list in the change that drops its rsvg-convert. No port
+# joins it.
+RSVG_OK="translatelocally gmsh dino imhex gnome-disk-utility impression koreader lxi-tools
+         xnec2c lite-xl wine love gnome-mahjongg gnome-mines gnome-sudoku cataclysm-dda
+         ioquake3 glaxnimate grafx2 gthumb chirp js8call klog xastir retroarch rhythmbox
+         xfburn gqrx urh resources qt5ct deja-dup celluloid kdos-addons"
+RSVG_OK=" $(printf '%s ' $RSVG_OK)"
+rsvg_users=0
+for d in "${PORTS_ALL[@]}"; do
+    [ -f "$d/build.sh" ] || continue
+    grep -v '^[[:space:]]*#' "$d/build.sh" | grep -q 'rsvg-convert' || continue
+    rsvg_users=$((rsvg_users + 1))
+    case $RSVG_OK in *" ${d##*/} "*) continue ;; esac
+    bad "${d##*/}" "build.sh runs rsvg-convert: install upstream's SVG as it is"
+done
+for p in $RSVG_OK; do
+    if ! has_port "$p"; then
+        bad "$p" "RSVG_OK names a port that does not exist"
+    elif ! grep -v '^[[:space:]]*#' "${PDIR[$p]}/build.sh" 2>/dev/null | grep -q 'rsvg-convert'; then
+        bad "$p" "RSVG_OK names a port whose build.sh no longer runs rsvg-convert: drop it from the list"
+    fi
+done
+note "rsvg-convert" "$rsvg_users build scripts run it; RSVG_OK names $(wc -w <<< "$RSVG_OK")"
 
 #
 # WHAT AN ARCHIVE IS, READ OUT OF THE FILE RATHER THAN ASKED OF `file`.
