@@ -602,8 +602,8 @@ applications unless a ported application is clearly better at the job:
 - video opens in Haruna;
 - web links open in Firefox ESR.
 
-The installation medium carries all of them, and VLC, which Elisa plays through, takes video when
-Haruna is removed. Three kinds of file depend on what you have installed:
+The installation medium carries all of them, and VLC, which Calligra plays sound through, takes
+video when Haruna is removed. Three kinds of file depend on what you have installed:
 
 - E-books open in Calibre's viewer once it is installed.
 - Office documents open in LibreOffice once it is installed, and until then in Calligra, which the

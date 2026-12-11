@@ -43,7 +43,7 @@ psmisc
 lsof
 
 # s6-ipcserver and s6-setuidgid run utmps' utmpd and wtmpd (06_utmps.sh);
-# execline is s6's library and gives the service its execline-cd.
+# execline is s6's library and gives the service its cd.
 execline
 s6
 

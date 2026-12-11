@@ -11,10 +11,6 @@ KOrganizer setup is diagnosed. The console:
 
 ## Flags
 
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — takes KMime, KDE's library for mail messages, from
-  its Frameworks package. The configure step asks for `KF6Mime` first and falls back to the
-  PIM-era `KPim6Mime`. With the flag `KF6Mime` is required, so the fallback can never be taken.
-  [kmime](#port-kmime) is a framework here and installs `KF6Mime`.
 - `-D KF_SKIP_PO_PROCESSING=ON` — builds none of the interface translations in `po/`. kpkg's
   English-only rule would remove them from the package anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).

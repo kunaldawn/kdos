@@ -9,7 +9,7 @@
 # ---------------------------------
 
 name        = go
-version     = 1.27.4
+version     = 1.27.5
 release     = 1
 
 _bootstrap  = 1.25.9
@@ -17,7 +17,7 @@ _arch       = linux-amd64
 
 source      = https://go.dev/dl/go$version.src.tar.gz
 source      = https://go.dev/dl/go$_bootstrap.$_arch.tar.gz
-sha256      = 73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099  go-1.27.4.tar.gz
+sha256      = 72b8bac669666b1a72706f0703babf8936f316183afd4cdc479adb2a59b34779  go-1.27.5.tar.gz
 sha256      = 00859d7bd6defe8bf84d9db9e57b9a4467b2887c18cd93ae7460e713db774bc1  go1.25.9.linux-amd64.tar.gz
 description = The Go programming language toolchain (with bootstrap)
 homepage    = https://go.dev/

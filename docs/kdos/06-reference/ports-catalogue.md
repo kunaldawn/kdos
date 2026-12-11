@@ -1,8 +1,8 @@
 # The ports catalogue
 
 This chapter lists every port KDOS can build. A port is the set of instructions for building one
-piece of software. The list covers each of the 2,444 recipes under `ports/core` and the 44 recipes
-KDOS writes itself under `src/`, 2,488 in all, and each one appears here exactly once.
+piece of software. The list covers each of the 2,442 recipes under `ports/core` and the 44 recipes
+KDOS writes itself under `src/`, 2,486 in all, and each one appears here exactly once.
 
 Use this chapter when you need to know whether a piece of software is in the tree, which version it
 is at, where its recipe lives, and which phase of the build installs it.
@@ -161,17 +161,17 @@ explaining:
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
 | `40_lang` | Languages | `packages.d/`, 13 files | 190 | 190 |
-| `41_system` | System | `packages.d/`, 98 files | 1,067 | 1,067 |
+| `41_system` | System | `packages.d/`, 98 files | 1,065 | 1,065 |
 | `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 196 | 196 |
 | `43_toolkits` | Toolkits | `packages.d/`, 55 files | 345 | 345 |
 | `44_apps` | Applications | `packages.d/`, 61 files | 425 | 425 |
 | `50_desktop` | Desktop | `packages.txt` | 99 | 99 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
-| Total | | | 2,493 | 2,488 |
+| Total | | | 2,491 | 2,486 |
 
-The two totals count different things. The lists hold 2,493 lines naming 2,484 distinct ports; 9 of
-those ports are named by more than one phase. Following `depends =` from the lists reaches 2,488
+The two totals count different things. The lists hold 2,491 lines naming 2,482 distinct ports; 9 of
+those ports are named by more than one phase. Following `depends =` from the lists reaches 2,486
 ports, every recipe in the tree.
 
 `ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
@@ -236,7 +236,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`base`](#base) | 33 |
 | [`base-libs`](#base-libs) | 17 |
 | [`auth`](#auth) | 29 |
-| [`boot`](#boot) | 28 |
+| [`boot`](#boot) | 25 |
 | [`toolchain`](#toolchain) | 39 |
 | [`buildtools`](#buildtools) | 23 |
 | [`lang`](#lang) | 28 |
@@ -289,7 +289,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`gtk`](#gtk) | 28 |
 | [`qt6`](#qt6) | 32 |
 | [`qt5`](#qt5) | 11 |
-| [`qt-extra`](#qt-extra) | 30 |
+| [`qt-extra`](#qt-extra) | 31 |
 | [`kf6`](#kf6) | 71 |
 | [`kde`](#kde) | 71 |
 | [`toolkits`](#toolkits) | 4 |
@@ -314,10 +314,10 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`education`](#education) | 28 |
 | [`office`](#office) | 27 |
 | [`documents`](#documents) | 23 |
-| [`pim`](#pim) | 48 |
+| [`pim`](#pim) | 47 |
 | [`printing`](#printing) | 29 |
 | [`math`](#math) | 31 |
-| [`sci-libs`](#sci-libs) | 21 |
+| [`sci-libs`](#sci-libs) | 22 |
 | [`astronomy`](#astronomy) | 14 |
 | [`bioscience`](#bioscience) | 12 |
 | [`gis`](#gis) | 27 |
@@ -339,7 +339,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`src/art`](#srcart) | 8 |
 | [`src/desktop`](#srcdesktop) | 21 |
 | [`src/daemons`](#srcdaemons) | 7 |
-| Total | 2,488 |
+| Total | 2,486 |
 
 ## The shelves
 
@@ -363,10 +363,10 @@ The minimal userland and system daemons that every KDOS image boots with. 33 por
 |---|---|---|---|
 | `bash` | 5.3 | The Bourne-Again SHell | `30_foundation` |
 | `bc` | 1.08.2 | An arbitrary precision calculator language | `30_foundation` |
-| `ca-certificates` | 3.130 | Bundle of CA Root Certificates from Mozilla | `30_foundation` |
+| `ca-certificates` | 3.135 | Bundle of CA Root Certificates from Mozilla | `30_foundation` |
 | `coreutils` | 9.12 | The GNU core utilities — the file, text and shell commands, one program each | `30_foundation` |
 | `cronie` | 1.7.2 | Cron daemon and crontab: the scheduler for the crontabs users write | `41_system` |
-| `dbus` | 1.16.4 | Message bus system for communication between processes | `41_system` |
+| `dbus` | 1.16.6 | Message bus system for communication between processes | `41_system` |
 | `diffutils` | 3.12 | Utility programs for comparing files | `20_selfhost`, named again by `30_foundation` |
 | `eudev` | 3.3.0 | Programs for dynamic creation of device nodes | `30_foundation` |
 | `execline` | 2.10.0.0 | A non-interactive scripting language of chained programs, and the library s6 links | `41_system` |
@@ -375,7 +375,7 @@ The minimal userland and system daemons that every KDOS image boots with. 33 por
 | `gawk` | 5.4.2 | GNU awk pattern scanning and processing language | `20_selfhost`, named again by `30_foundation` |
 | `grep` | 3.12 | Searches text for patterns — grep, egrep and fgrep, with PCRE2 for -P | `30_foundation` |
 | `gzip` | 1.15 | GNU compression utility | `30_foundation` |
-| `iana-etc` | 20260911 | /etc/services, /etc/protocols and /etc/rpc, generated from IANA's registries | `41_system` |
+| `iana-etc` | 20261130 | /etc/services, /etc/protocols and /etc/rpc, generated from IANA's registries | `41_system` |
 | `kbd` | 2.10.0 | Key-table files, console utilities and the vlock console lock | `42_graphics` |
 | `kmod` | 34.4 | Libraries and utilities for loading kernel modules | `30_foundation` |
 | `less` | 710 | A text file viewer | `30_foundation` |
@@ -456,9 +456,9 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `cyrus-sasl-xoauth2` | 0.2 | The XOAUTH2 SASL mechanism — what mbsync authenticates with where a provider has withdrawn app passwords | `41_system` |
 | `elogind` | 255.27 | Standalone logind: seats, sessions, login1 on the system bus, pam_elogind and libelogind | `41_system` |
 | `fprintd` | 1.94.5 | The fingerprint daemon and its PAM module, so a reader can unlock a session | `41_system` |
-| `kaccounts-integration` | 26.08.3 | Online accounts for KDE: the KAccounts library, its QML module, the Online Accounts settings page and the kded module | `43_toolkits` |
-| `kaccounts-providers` | 26.08.3 | Online account providers for KAccounts — Google, ownCloud and Nextcloud | `43_toolkits` |
-| `kldap` | 26.08.3 | KDE PIM LDAP client libraries for address lookup, and the ldap:// KIO worker | `43_toolkits` |
+| `kaccounts-integration` | 26.12.0 | Online accounts for KDE: the KAccounts library, its QML module, the Online Accounts settings page and the kded module | `43_toolkits` |
+| `kaccounts-providers` | 26.12.0 | Online account providers for KAccounts — Google, ownCloud and Nextcloud | `43_toolkits` |
+| `kldap` | 26.12.0 | KDE PIM LDAP client libraries for address lookup, and the ldap:// KIO worker | `43_toolkits` |
 | `krb5` | 1.22.3 | Kerberos 5 authentication libraries and tools | `41_system` |
 | `kwallet-pam` | 6.8.4 | PAM module that unlocks the KDE wallet with the login password | `50_desktop` |
 | `libaccounts-glib` | 1.27.git20250603 | Accounts database library for GLib — accounts, providers and services that applications share | `41_system` |
@@ -467,12 +467,12 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `libpwquality` | 1.4.5 | Password quality checking and random password generation library, over cracklib | `41_system` |
 | `oath-toolkit` | 2.6.15 | One-time passwords from the command line — HOTP and TOTP | `41_system` |
 | `openldap` | 2.6.16 | The LDAP client library and the ldapsearch family of tools | `30_foundation` |
-| `pam` | 1.7.3 | Linux Pluggable Authentication Modules (libpam + pam_unix against /etc/shadow) | `41_system` |
+| `pam` | 1.7.4 | Linux Pluggable Authentication Modules (libpam + pam_unix against /etc/shadow) | `41_system` |
 | `pam_u2f` | 1.4.0 | PAM module for FIDO2 and U2F security keys, in no PAM stack until you add it | `41_system` |
 | `polkit` | 128 | Authorization framework for unprivileged processes (NetworkManager, fwupd, bolt, fprintd) | `41_system` |
 | `sddm` | 0.21.0 | Display manager — the QML login greeter, run on kwin_wayland | `50_desktop` |
 | `shadow` | 4.20.4 | Password and user-account management programs | `30_foundation` |
-| `signon-kwallet-extension` | 26.08.3 | signond extension that keeps the credentials of online accounts in KWallet | `43_toolkits` |
+| `signon-kwallet-extension` | 26.12.0 | signond extension that keeps the credentials of online accounts in KWallet | `43_toolkits` |
 | `signon-plugin-oauth2` | 0.25 | OAuth 1.0 and 2.0 authentication plugin for signond | `43_toolkits` |
 | `signon-ui` | 0.17.git20231016 | signond's browser dialog: shows a provider's sign-in page for an OAuth login | `43_toolkits` |
 | `signond` | 8.61 | Single sign-on daemon — stores credentials and runs authentication plugins over D-Bus for its clients | `43_toolkits` |
@@ -500,7 +500,7 @@ Notes:
 ### boot
 
 Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI
-tooling; and perf, built from the kernel's source. 28 ports, under `ports/core/boot/`.
+tooling; and perf, built from the kernel's source. 25 ports, under `ports/core/boot/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -509,27 +509,24 @@ tooling; and perf, built from the kernel's source. 28 ports, under `ports/core/b
 | `efibootmgr` | 18 | Lists, adds and reorders EFI boot entries | `41_system` |
 | `efivar` | 39 | Read and write EFI variables — the library efibootmgr needs | `41_system` |
 | `firmware-amd` | 20261124 | AMD device firmware from linux-firmware — amdgpu and radeon graphics, the NPU, the security processor, and AMD CPU microcode | `41_system` |
-| `firmware-amplifier` | 20261124 | Laptop sound amplifier firmware from linux-firmware — Cirrus Logic CS35L and CS42L43, and TI TAS2563, TAS257x, TAS2781 and TAS2783 | `41_system` |
-| `firmware-atheros` | 20261124 | Qualcomm Atheros laptop Wi-Fi and Bluetooth firmware from linux-firmware — ath10k, ath11k and ath12k Wi-Fi and qca Bluetooth | `41_system` |
-| `firmware-brcm` | 20261124 | Broadcom and Cypress Wi-Fi and Bluetooth firmware from linux-firmware — brcmfmac and cyfmac Wi-Fi and their Bluetooth | `41_system` |
-| `firmware-broadcom` | 20261124 | Broadcom NetXtreme Ethernet firmware from linux-firmware — bnx2, bnx2x and tigon | `41_system` |
+| `firmware-broadcom` | 20261124 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
 | `firmware-intel` | 20261124 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
 | `firmware-map` | 20261124 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
 | `firmware-mediatek` | 20261124 | MediaTek and Ralink device firmware from linux-firmware — mt76 Wi-Fi and Bluetooth, the Wi-Fi of most AMD laptops | `41_system` |
-| `firmware-misc` | 20261124 | Device firmware from linux-firmware no other port takes — server networking, TV tuners, capture cards, older Wi-Fi | `41_system` |
+| `firmware-misc` | 20261124 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, older Wi-Fi | `41_system` |
 | `firmware-nvidia` | 20261124 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
-| `firmware-qualcomm` | 20261124 | Qualcomm and Atheros device firmware from linux-firmware — ath6k and ath9k_htc Wi-Fi, the older Atheros USB devices, and the Qualcomm accelerators | `41_system` |
+| `firmware-qualcomm` | 20261124 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
 | `firmware-realtek` | 20261124 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
 | `fwupd` | 2.1.10 | Daemon and client for updating device firmware | `42_graphics` |
 | `fwupd-efi` | 1.9 | The EFI program fwupd boots into to hand a firmware capsule to the machine's firmware | `41_system` |
-| `fwupd-snapshot` | 20261028 | The LVFS firmware metadata as of a KDOS release, for fwupd's offline kdos-snapshot remote | `42_graphics` |
+| `fwupd-snapshot` | 20261210 | The LVFS firmware metadata as of a KDOS release, for fwupd's offline kdos-snapshot remote | `42_graphics` |
 | `gnu-efi` | 4.0.4 | GNU EFI library | `41_system` |
 | `intel-ucode` | 20261110 | Intel processor microcode, bundled for early loading | `41_system` |
 | `limine` | 12.11.3 | BIOS and UEFI bootloader and boot manager | `41_system` |
-| `linux` | 7.3.7 | Linux kernel | `60_kernel` |
-| `linux-firmware` | 20261124 | All of linux-firmware, as the ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm, the laptop Wi-Fi and amplifier sets and the rest | `41_system` |
-| `memtest86plus` | 9.00 | Standalone memory tester that runs outside the operating system | `41_system` |
-| `perf` | 7.3.7 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
+| `linux` | 7.3.8 | Linux kernel | `60_kernel` |
+| `linux-firmware` | 20261124 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
+| `memtest86plus` | 9.10 | Standalone memory tester that runs outside the operating system | `41_system` |
+| `perf` | 7.3.8 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
 | `sof-firmware` | 2026.09.2 | Intel Sound Open Firmware DSP firmware and topologies | `41_system` |
 | `wireless-regdb` | 2026.09.03 | Signed wireless regulatory database — without it the kernel applies the restrictive world domain | `41_system` |
 
@@ -573,7 +570,7 @@ The native compilers, the linker, the C library, and the LLVM family. 39 ports, 
 | `clang` | 23.1.6 | The C/C++ compiler, plus clangd, clang-tidy and clang-format | `31_compilers` |
 | `clang21` | 21.1.8 | Clang 21 libraries and compiler, installed under /usr/lib/llvm21 for zig | `31_compilers` |
 | `compiler-rt` | 23.1.6 | clang's runtime libraries — builtins, the profile runtime and UndefinedBehaviorSanitizer | `31_compilers` |
-| `crubit` | 0.20261015 | Crubit's cc_bindings_from_rs, which writes C++ headers for calling Rust crates, and its C++ support library | `40_lang` |
+| `crubit` | 0.20261104 | Crubit's cc_bindings_from_rs, which writes C++ headers for calling Rust crates, and its C++ support library | `40_lang` |
 | `elfutils` | 0.197 | utilities and libraries for handling ELF files | `30_foundation` |
 | `flex` | 2.7.13 | Lexical analyser generator | `30_foundation` |
 | `fortify-headers` | 3.0.2 | Standalone _FORTIFY_SOURCE implementation for musl, as overlay headers | `20_selfhost`, named again by `30_foundation` |
@@ -668,7 +665,7 @@ Build systems and build helpers. 23 ports, under `ports/core/buildtools/`.
 | `ccache-manual` | 4.14.4 | The ccache manual page | `31_compilers` |
 | `cmake` | 4.5.1 | Cross-platform build-system generator | `30_foundation` |
 | `corrosion` | 0.6.1 | The CMake bridge that builds a cargo crate as a CMake target | `40_lang` |
-| `gn` | 0.2603 | Chromium's meta-build system, which writes ninja files from BUILD.gn | `40_lang` |
+| `gn` | 0.2616 | Chromium's meta-build system, which writes ninja files from BUILD.gn | `40_lang` |
 | `intltool` | 0.51.0 | An internationalization tool used for extracting translatable strings from source files | `30_foundation` |
 | `itstool` | 2.0.7 | Translates XML documents with PO files | `30_foundation` |
 | `kbuild` | 0.1.9998.3660 | kBuild, the makefile framework and its make, kmk, that VirtualBox builds with | `40_lang` |
@@ -713,7 +710,7 @@ ports, under `ports/core/lang/`.
 | `duktape` | 2.7.0 | Embeddable JavaScript engine (polkit's rule engine) and its duk command-line interpreter | `40_lang` |
 | `esbuild` | 0.28.2 | JavaScript and TypeScript bundler and minifier | `40_lang` |
 | `ghc` | 9.12.4 | The Glasgow Haskell Compiler, its libraries and GHCi | `31_compilers` |
-| `go` | 1.27.4 | The Go programming language toolchain (with bootstrap) | `31_compilers` |
+| `go` | 1.27.5 | The Go programming language toolchain (with bootstrap) | `31_compilers` |
 | `guile` | 3.0.11 | Scheme implementation GnuCash and Aisleriot embed, with guild | `41_system` |
 | `lua` | 5.5.1 | Lightweight programming language designed for extending applications | `30_foundation` |
 | `lua54` | 5.4.9 | Lua 5.4, installed beside Lua 5.5 for software that requires 5.4 | `30_foundation` |
@@ -782,7 +779,7 @@ ports, under `ports/core/devtools/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `accessibility-inspector` | 26.08.3 | Accessibility inspector — browse the AT-SPI tree a program shows to screen readers | `44_apps` |
+| `accessibility-inspector` | 26.12.0 | Accessibility inspector — browse the AT-SPI tree a program shows to screen readers | `44_apps` |
 | `antlr2` | 2.7.7 | ANTLR 2 parser generator — the antlr tool and the C++ runtime library | `42_graphics` |
 | `bcc` | 0.37.0 | The BPF Compiler Collection library, USDT probe support and the libbpf-tools tracers | `40_lang` |
 | `bpftool` | 7.8.1 | Inspect and manage BPF programs and maps, and generate BPF skeletons | `40_lang` |
@@ -800,18 +797,18 @@ ports, under `ports/core/devtools/`.
 | `hyperfine` | 2.0.0 | Statistical command-line benchmarking with warmup and outliers | `40_lang` |
 | `imhex` | 1.38.1 | Hex editor for reverse engineering — pattern language, disassembler, diffing and data inspectors | `42_graphics` |
 | `just` | 1.59.0 | A command runner for project-specific recipes | `40_lang` |
-| `kapptemplate` | 26.08.3 | Project template generator — KDE Frameworks, Kirigami, plasmoid and KParts skeletons for a new program | `44_apps` |
-| `kcachegrind` | 26.08.3 | Profile data visualiser for Callgrind and Cachegrind — call graphs, treemaps and annotated source | `44_apps` |
-| `kde-dev-scripts` | 26.08.3 | KDE developer scripts — include and moc fixers, extractrc, export-header generation and uncrustify settings | `44_apps` |
-| `kde-dev-utils` | 26.08.3 | KUIViewer for Qt Designer .ui files, its part and thumbnailer, and the kpartloader test tool | `44_apps` |
-| `kdebugsettings` | 26.08.3 | Turns the Qt logging categories of KDE programs on and off | `44_apps` |
+| `kapptemplate` | 26.12.0 | Project template generator — KDE Frameworks, Kirigami, plasmoid and KParts skeletons for a new program | `44_apps` |
+| `kcachegrind` | 26.12.0 | Profile data visualiser for Callgrind and Cachegrind — call graphs, treemaps and annotated source | `44_apps` |
+| `kde-dev-scripts` | 26.12.0 | KDE developer scripts — include and moc fixers, extractrc, export-header generation and uncrustify settings | `44_apps` |
+| `kde-dev-utils` | 26.12.0 | KUIViewer for Qt Designer .ui files, its part and thumbnailer, and the kpartloader test tool | `44_apps` |
+| `kdebugsettings` | 26.12.0 | Turns the Qt logging categories of KDE programs on and off | `44_apps` |
 | `kdevelop-pg-qt` | 2.4.0 | LL(1) parser generator, for KDevelop's QMake project manager | `43_toolkits` |
-| `kirigami-gallery` | 26.08.3 | Gallery of every Kirigami component, for developers of Kirigami applications | `44_apps` |
+| `kirigami-gallery` | 26.12.0 | Gallery of every Kirigami component, for developers of Kirigami applications | `44_apps` |
 | `libbpf` | 1.8.0 | The userspace side of BPF — load a program, read a map | `40_lang` |
 | `libtraceevent` | 1.9.0 | Parser for the kernel's ftrace event format | `40_lang` |
 | `libtracefs` | 1.8.3 | API for the tracefs filesystem | `40_lang` |
 | `ltrace` | 0.8.1 | Library call tracer | `40_lang` |
-| `massif-visualizer` | 26.08.3 | Viewer for Valgrind Massif heap profiles — memory use over time, peak snapshots and allocation trees | `44_apps` |
+| `massif-visualizer` | 26.12.0 | Viewer for Valgrind Massif heap profiles — memory use over time, peak snapshots and allocation trees | `44_apps` |
 | `plasma-sdk` | 6.8.4 | Plasma development tools — plasmoidviewer, lookandfeelexplorer, themeexplorer, iconexplorer, engineexplorer and kqml | `44_apps` |
 | `rizin` | 0.9.1 | Reverse-engineering framework — disassembler and binary analysis in the terminal | `41_system` |
 | `ruff` | 0.17.6 | The Python linter and formatter, as the ruff command and the Python module that runs it | `40_lang` |
@@ -823,7 +820,7 @@ ports, under `ports/core/devtools/`.
 | `tinyxxd` | 1.3.17 | xxd — hex dump and its reverse, as a small standalone program | `40_lang` |
 | `tokei` | 15.0.0 | Counts lines of code by language | `40_lang` |
 | `tree-sitter` | 0.27.2 | The parser library and CLI — grammars compiled here, never fetched | `40_lang` |
-| `umbrello` | 26.08.3 | UML modeller — class, sequence, state and entity diagrams, code import and code generation | `44_apps` |
+| `umbrello` | 26.12.0 | UML modeller — class, sequence, state and entity diagrams, code import and code generation | `44_apps` |
 | `universal-ctags` | 6.2.1 | Source-code tag index generator | `41_system` |
 | `valgrind` | 3.28.0 | Instrumentation framework for memory debugging and profiling | `40_lang` |
 | `xh` | 0.26.3 | Command-line HTTP client | `41_system` |
@@ -878,10 +875,10 @@ Version control and diff/merge tools. 11 ports, under `ports/core/vcs/`.
 | `git-lfs` | 3.8.1 | Git extension that stores large files out of band | `40_lang` |
 | `jujutsu` | 0.47.1 | Git-compatible version control system with an operation log | `40_lang` |
 | `kdiff3` | 1.12.6 | Two- and three-way file and folder comparison and merge | `44_apps` |
-| `kompare` | 26.08.3 | Diff and patch viewer — side-by-side differences, applying hunks, and a part other programs embed | `44_apps` |
+| `kompare` | 26.12.0 | Diff and patch viewer — side-by-side differences, applying hunks, and a part other programs embed | `44_apps` |
 | `lazygit` | 0.66.3 | Terminal UI for git commands | `40_lang` |
 | `libgit2` | 1.9.7 | Portable, linkable C implementation of the Git core methods | `30_foundation` |
-| `libkomparediff2` | 26.08.3 | Diff parsing and models, for KDevelop's patch review | `43_toolkits` |
+| `libkomparediff2` | 26.12.0 | Diff parsing and models, for KDevelop's patch review | `43_toolkits` |
 | `tig` | 2.6.1 | ncurses interface for reading a git repository | `40_lang` |
 
 Notes:
@@ -903,15 +900,15 @@ Text editors, IDEs, notebooks and REPLs. 16 ports, under `ports/core/editors/`.
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `geany` | 2.1 | GTK programmer's editor — syntax highlighting, symbols, build commands | `44_apps` |
-| `ghostwriter` | 26.08.3 | Markdown editor — distraction-free writing with a live preview, outline, statistics and export | `44_apps` |
+| `ghostwriter` | 26.12.0 | Markdown editor — distraction-free writing with a live preview, outline, statistics and export | `44_apps` |
 | `helix` | 25.07.1 | Modal terminal text editor with tree-sitter syntax and language-server support (Rust) | `41_system` |
 | `ipython` | 9.19.1 | Interactive Python shell | `41_system` |
 | `jupyterlab` | 4.6.6 | JupyterLab and Jupyter Notebook — computational notebooks served locally to the web browser | `41_system` |
-| `kate` | 26.08.3 | KDE advanced text editor — tabs, split views, LSP, projects, search, terminal | `44_apps` |
-| `kdev-php` | 26.08.3 | PHP language support for KDevelop — parser, semantic highlighting, code completion and PHPUnit tests | `44_apps` |
-| `kdev-python` | 26.08.3 | Python 3 language support for KDevelop — parser, code completion, the pdb debugger and documentation files | `44_apps` |
-| `kdevelop` | 26.08.3 | The KDE IDE for C, C++ and more, with libclang code analysis | `43_toolkits` |
-| `kimagemapeditor` | 26.08.3 | HTML image-map editor — draw clickable regions over an image and write the map markup | `44_apps` |
+| `kate` | 26.12.0 | KDE advanced text editor — tabs, split views, LSP, projects, search, terminal | `44_apps` |
+| `kdev-php` | 26.12.0 | PHP language support for KDevelop — parser, semantic highlighting, code completion and PHPUnit tests | `44_apps` |
+| `kdev-python` | 26.12.0 | Python 3 language support for KDevelop — parser, code completion, the pdb debugger and documentation files | `44_apps` |
+| `kdevelop` | 26.12.0 | The KDE IDE for C, C++ and more, with libclang code analysis | `43_toolkits` |
+| `kimagemapeditor` | 26.12.0 | HTML image-map editor — draw clickable regions over an image and write the map markup | `44_apps` |
 | `lite-xl` | 2.1.8 | Text editor written in Lua, drawn with SDL3 and no toolkit | `44_apps` |
 | `micro` | 2.0.15 | Terminal text editor with familiar keybindings and mouse support (Go) | `41_system` |
 | `nano` | 9.3 | Small terminal text editor in the manner of Pico, with syntax colouring | `41_system` |
@@ -1116,7 +1113,7 @@ data query and convert tools. 35 ports, under `ports/core/formats/`.
 | `visidata` | 3.5 | Terminal spreadsheet for tabular files | `42_graphics` |
 | `xerces-c` | 3.3.0 | Validating XML parser library in C++ (DOM, SAX, schema) | `41_system` |
 | `yajl` | 2.1.0 | Yet Another JSON Library — small, event-driven C JSON parser | `41_system` |
-| `yaml` | 0.2.5 | C library for parsing and emitting YAML | `30_foundation` |
+| `yaml` | 0.2.7 | C library for parsing and emitting YAML | `30_foundation` |
 | `yaml-cpp` | 0.9.0 | YAML 1.2 parser and emitter for C++ | `41_system` |
 | `yq` | 4.54.3 | Portable YAML / JSON / TOML / XML processor (Go, Mike Farah) | `41_system` |
 
@@ -1158,7 +1155,7 @@ ports, under `ports/core/database/`.
 | `tdb` | 1.4.15 | Trivial database library and tdbtool — Samba's databases, Rhythmbox's metadata cache, libcanberra's sound cache | `41_system` |
 | `unixodbc` | 2.3.14 | The ODBC driver manager KiCad and LibreOffice Base connect to databases through | `41_system` |
 | `usql` | 0.21.6 | Command-line SQL client for PostgreSQL, SQLite and other databases | `41_system` |
-| `valkey` | 9.2.1 | In-memory key-value store — the BSD continuation of Redis | `41_system` |
+| `valkey` | 9.2.2 | In-memory key-value store — the BSD continuation of Redis | `41_system` |
 | `xapian-core` | 2.1.0 | The search engine library recoll indexes into | `41_system` |
 
 Notes:
@@ -1193,7 +1190,7 @@ Compression libraries and archive tools. 31 ports, under `ports/core/archiver/`.
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `7zip` | 26.06 | Packs and unpacks 7z, zip, rar, tar, iso, cab, deb, rpm and disk images, with 7-Zip's 7zz | `41_system` |
-| `ark` | 26.08.3 | Archive manager — browse, extract and create tar, zip, 7z and compressed archives | `44_apps` |
+| `ark` | 26.12.0 | Archive manager — browse, extract and create tar, zip, 7z and compressed archives | `44_apps` |
 | `brotli` | 1.2.1 | Brotli compression library | `30_foundation` |
 | `bzip2` | 1.0.8 | Block-sorting compressor: libbz2 and the bzip2, bunzip2 and bzcat commands | `30_foundation` |
 | `c-blosc` | 1.21.7 | Blosc: a blocking, shuffling compressor for binary data — OpenVDB's grid codec | `41_system` |
@@ -1216,7 +1213,7 @@ Compression libraries and archive tools. 31 ports, under `ports/core/archiver/`.
 | `unshield` | 1.6.2 | Extract InstallShield cabinet (.cab) archives | `41_system` |
 | `unzip` | 6.0 | ZIP extraction utilities | `41_system` |
 | `wimlib` | 1.14.5 | Library and wimlib-imagex tool for Windows Imaging (WIM) archives | `41_system` |
-| `xz` | 5.8.4 | XZ compression utilities | `30_foundation` |
+| `xz` | 5.8.5 | XZ compression utilities | `30_foundation` |
 | `zip` | 3.0 | Info-ZIP archive creation utilities | `41_system` |
 | `zlib` | 1.4 | Compression library implementing the deflate compression method | `20_selfhost`, named again by `30_foundation` |
 | `zlib-ng` | 2.3.3 | zlib data compression with SIMD, under its own zng_ names beside the system zlib | `41_system` |
@@ -1268,11 +1265,11 @@ Interactive shells and their add-ons, terminal multiplexers, and terminal emulat
 | `byobu` | 7.24 | Text-based window manager and terminal multiplexer | `41_system` |
 | `direnv` | 2.38.2 | Loads and unloads environment variables per directory | `41_system` |
 | `fish` | 4.9.3 | The friendly interactive shell: autosuggestions, highlighting and completions with no setup | `41_system` |
-| `konsole` | 26.08.3 | KDE terminal emulator — tabs, split views, profiles, SSH manager | `43_toolkits` |
-| `qmlkonsole` | 26.08.3 | Touch terminal emulator — a Kirigami terminal with a toolbar of special keys | `44_apps` |
+| `konsole` | 26.12.0 | KDE terminal emulator — tabs, split views, profiles, SSH manager | `43_toolkits` |
+| `qmlkonsole` | 26.12.0 | Touch terminal emulator — a Kirigami terminal with a toolbar of special keys | `44_apps` |
 | `starship` | 1.27.0 | Configurable shell prompt | `41_system` |
-| `tmux` | 3.8 | Terminal multiplexer | `41_system` |
-| `yakuake` | 26.08.3 | Drop-down terminal — a Konsole that slides down from the top of the screen on a global shortcut | `44_apps` |
+| `tmux` | 3.8a | Terminal multiplexer | `41_system` |
+| `yakuake` | 26.12.0 | Drop-down terminal — a Konsole that slides down from the top of the screen on a global shortcut | `44_apps` |
 | `zoxide` | 0.10.0 | A cd command that ranks directories by use | `41_system` |
 | `zsh` | 5.9.2 | Z shell, with an extensive completion system | `41_system` |
 
@@ -1349,13 +1346,13 @@ File managers, disk-usage analysers, duplicate finders and file locators. 15 por
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `dolphin` | 26.08.3 | File manager — tabs, split views, places, previews, a terminal panel and devices | `43_toolkits` |
-| `dolphin-plugins` | 26.08.3 | Dolphin plugins — Git status overlays and actions, Makefile targets and ISO image mounting | `44_apps` |
+| `dolphin` | 26.12.0 | File manager — tabs, split views, places, previews, a terminal panel and devices | `43_toolkits` |
+| `dolphin-plugins` | 26.12.0 | Dolphin plugins — Git status overlays and actions, Makefile targets and ISO image mounting | `44_apps` |
 | `duf` | 0.9.1 | Disk usage and free space, in the manner of df | `41_system` |
 | `dust` | 1.2.8 | Disk usage as a tree, a du alternative (Rust) | `41_system` |
-| `filelight` | 26.08.3 | Disk usage — folders drawn as concentric rings, sized by what they hold | `44_apps` |
-| `kdf` | 26.08.3 | Disk free — mounted filesystems, their usage and mount points, with a tray mounter | `44_apps` |
-| `kfind` | 26.08.3 | File finder — search by name, type, date, size and contents, with a results view | `44_apps` |
+| `filelight` | 26.12.0 | Disk usage — folders drawn as concentric rings, sized by what they hold | `44_apps` |
+| `kdf` | 26.12.0 | Disk free — mounted filesystems, their usage and mount points, with a tray mounter | `44_apps` |
+| `kfind` | 26.12.0 | File finder — search by name, type, date, size and contents, with a results view | `44_apps` |
 | `krusader` | 2.9.0 | Twin-panel file manager — archives, remote folders, folder compare and synchronise, batch rename | `44_apps` |
 | `lf` | 42 | Terminal file manager (Go, single binary) | `41_system` |
 | `mc` | 4.8.33 | Norton-style two-panel terminal file manager (GNU Midnight Commander) | `41_system` |
@@ -1386,7 +1383,7 @@ Process, resource and system-information monitors. 12 ports, under `ports/core/s
 | `htop` | 3.5.3 | Interactive process viewer | `41_system` |
 | `iotop` | 1.33 | A top-like utility for I/O (C rewrite) | `41_system` |
 | `kinfocenter` | 6.8.4 | Info Center — the hardware, graphics, firmware security, network, energy and distribution pages of System Settings | `50_desktop` |
-| `ksystemlog` | 26.08.3 | System log viewer — syslog, kernel, authentication, cron, CUPS and Samba logs in tabs, with filters | `44_apps` |
+| `ksystemlog` | 26.12.0 | System log viewer — syslog, kernel, authentication, cron, CUPS and Samba logs in tabs, with filters | `44_apps` |
 | `ksystemstats` | 6.8.4 | Plasma's sensor daemon — CPU, memory, disks, network, GPUs, power and hardware sensors over D-Bus | `50_desktop` |
 | `nvtop` | 3.4.0 | GPU utilisation from DRM fdinfo — top for every vendor's GPU | `42_graphics` |
 | `plasma-systemmonitor` | 6.8.4 | Plasma System Monitor — sensor pages, history charts and the process table, over ksystemstats | `50_desktop` |
@@ -1418,7 +1415,7 @@ Device access, bus and sensor tools, power management, and Bluetooth. 32 ports, 
 | `dmidecode` | 3.7 | Prints the SMBIOS table in readable form | `41_system` |
 | `freeipmi` | 1.6.20 | IPMI tools and libraries — sensors, event log, power control and serial-over-LAN for server BMCs and IPMI power supplies | `41_system` |
 | `hidapi` | 0.16.0 | HID device access — CMSIS-DAP debuggers and instruments speak it | `41_system` |
-| `hwdata` | 0.413 | Hardware identification and configuration data | `41_system` |
+| `hwdata` | 0.414 | Hardware identification and configuration data | `41_system` |
 | `hwloc` | 2.16.0 | Portable hardware locality — the CPU, cache, NUMA and device topology, with lstopo | `42_graphics` |
 | `i2c-tools` | 4.4 | i2cdetect, i2cget, i2cset and the SMBus library, over /dev/i2c-* | `41_system` |
 | `iio-sensor-proxy` | 3.9 | IIO sensors to D-Bus — accelerometer, ambient light, compass and proximity for screen rotation and auto-brightness | `41_system` |
@@ -1539,11 +1536,11 @@ Phones, media players and cameras over USB or the network. 15 ports, under `port
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `android-file-transfer` | 4.6 | An Android phone's storage in a window, as a FUSE directory (aft-mtp-mount) and in the aft-mtp-cli shell | `44_apps` |
-| `android-tools` | 37.0.0p1 | Android platform tools — adb, fastboot, and the sparse-image and boot-image utilities | `41_system` |
+| `android-tools` | 37.0.1 | Android platform tools — adb, fastboot, and the sparse-image and boot-image utilities | `41_system` |
 | `gphoto2` | 2.5.32 | Tethered capture and card download from a prompt | `44_apps` |
 | `ifuse` | 1.2.1 | FUSE filesystem that mounts an iPhone's or iPad's media and app documents | `41_system` |
-| `kamera` | 26.08.3 | camera:/ KIO worker and settings module for gPhoto2 digital cameras | `44_apps` |
-| `kdeconnect` | 26.08.3 | Files, clipboard, notifications and media control between this machine and a phone, over the LAN or Bluetooth | `44_apps` |
+| `kamera` | 26.12.0 | camera:/ KIO worker and settings module for gPhoto2 digital cameras | `44_apps` |
+| `kdeconnect` | 26.12.0 | Files, clipboard, notifications and media control between this machine and a phone, over the LAN or Bluetooth | `44_apps` |
 | `libgphoto2` | 2.5.34 | Drive a camera over PTP — the udev rules already grant the class | `42_graphics` |
 | `libgpod` | 0.8.3 | Library to read and write the music database of an iPod classic, nano and shuffle | `41_system` |
 | `libimobiledevice` | 1.4.0 | Library and idevice* tools that speak the iPhone and iPad protocols: pairing, backup, files, syslog | `41_system` |
@@ -1580,8 +1577,8 @@ async I/O. 34 ports, under `ports/core/disk/`.
 | `gptfdisk` | 1.0.10 | A text-mode partitioning tool that works on GUID Partition Table (GPT) disks | `41_system` |
 | `hdparm` | 9.65 | Set and read ATA power management, spindown and secure erase | `41_system` |
 | `impression` | 3.8.0 | Write a disk image to a USB drive or memory card | `44_apps` |
-| `isoimagewriter` | 26.08.3 | ISO Image Writer — writes a disk image to a USB stick, checking a known distribution's signature | `44_apps` |
-| `kpmcore` | 26.08.3 | KDE Partition Manager core: partition and filesystem backend with a polkit root helper | `43_toolkits` |
+| `isoimagewriter` | 26.12.0 | ISO Image Writer — writes a disk image to a USB stick, checking a known distribution's signature | `44_apps` |
+| `kpmcore` | 26.12.0 | KDE Partition Manager core: partition and filesystem backend with a polkit root helper | `43_toolkits` |
 | `libaio` | 0.3.113 | The Linux-native asynchronous I/O facility (aio) library | `41_system` |
 | `libatasmart` | 0.19 | ATA S.M.A.R.T. reading and parsing library | `41_system` |
 | `libblockdev` | 3.6.0 | Library for manipulating block devices: partitions, filesystems, LVM, MD RAID, crypto, NVMe | `43_toolkits` |
@@ -1594,9 +1591,9 @@ async I/O. 34 ports, under `ports/core/disk/`.
 | `mdadm` | 4.6 | Linux software RAID management | `41_system` |
 | `ndctl` | 85 | Userspace tools and libraries for NVDIMM, DAX and CXL devices (ndctl, daxctl, cxl) | `41_system` |
 | `nvme-cli` | 3.3 | NVMe management — the drive's log pages, SMART data and self-tests | `41_system` |
-| `partclone` | 0.3.55 | Filesystem-aware imaging — copies the used blocks and skips the rest | `41_system` |
+| `partclone` | 0.3.56 | Filesystem-aware imaging — copies the used blocks and skips the rest | `41_system` |
 | `parted` | 3.8 | Disk partitioning and partition resizing tool | `41_system` |
-| `partitionmanager` | 26.08.3 | Partition editor — create, resize, move, copy, check and format partitions and file systems | `44_apps` |
+| `partitionmanager` | 26.12.0 | Partition editor — create, resize, move, copy, check and format partitions and file systems | `44_apps` |
 | `plasma-disks` | 6.8.4 | Drive health monitor — reads SMART through smartctl and warns before a disk fails | `50_desktop` |
 | `smartmontools` | 7.5 | SMART attribute reporting and disk self-tests | `41_system` |
 | `testdisk` | 7.3pre20260819 | Recover lost partitions and, as photorec and the QPhotoRec window, deleted files | `44_apps` |
@@ -1683,13 +1680,13 @@ CD, DVD and Blu-ray burning, mastering and CD reading or ripping. 16 ports, unde
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `audex` | 26.08.3 | CD ripper — audio CDs to FLAC, Ogg, Opus or MP3, with CDDB lookup and naming schemes | `44_apps` |
-| `audiocd-kio` | 26.08.3 | audiocd:/ KIO worker — browse audio CDs and rip them to WAV, FLAC, Ogg Vorbis, Opus or MP3 | `44_apps` |
+| `audex` | 26.12.0 | CD ripper — audio CDs to FLAC, Ogg, Opus or MP3, with CDDB lookup and naming schemes | `44_apps` |
+| `audiocd-kio` | 26.12.0 | audiocd:/ KIO worker — browse audio CDs and rip them to WAV, FLAC, Ogg Vorbis, Opus or MP3 | `44_apps` |
 | `brasero` | 3.12.4 | GNOME disc burner and copier — data, audio and video CDs and DVDs | `43_toolkits` |
 | `cdparanoia` | 10.2 | Paranoia III audio CD ripper and its libcdda_interface and libcdda_paranoia libraries | `41_system` |
 | `cdrdao` | 1.2.6 | Disc-at-once CD writer — audio CDs, CD-TEXT and exact copies | `41_system` |
 | `dvd+rw-tools` | 7.1 | growisofs and friends — DVD and Blu-ray writing, formatting and media inspection | `41_system` |
-| `k3b` | 26.08.3 | KDE disc burner — data, audio and video CDs, DVDs and Blu-ray, copies and rips | `44_apps` |
+| `k3b` | 26.12.0 | KDE disc burner — data, audio and video CDs, DVDs and Blu-ray, copies and rips | `44_apps` |
 | `libburn` | 1.5.8 | Library for writing data to optical media | `41_system` |
 | `libcdio` | 2.4.0 | CD-ROM and ISO 9660 access — audio CDs for mpv, mpd and GStreamer | `41_system` |
 | `libcdio-paranoia` | 10.2+2.0.2 | Audio CD reading that verifies and repairs — cd-paranoia, and CD audio in mpv and mpd | `41_system` |
@@ -1697,7 +1694,7 @@ CD, DVD and Blu-ray burning, mastering and CD reading or ripping. 16 ports, unde
 | `libdiscid` | 0.7.0 | MusicBrainz disc ID library — reads an audio CD's table of contents | `41_system` |
 | `libisoburn` | 1.5.8.pl02 | Frontend for libburn and libisofs which enables creation and expansion of ISO-9660 filesystems | `41_system` |
 | `libisofs` | 1.5.8.pl02 | Library for creating and manipulating ISO 9660 filesystem images | `41_system` |
-| `libkcddb` | 26.08.3 | KDE CDDB client library — audio CD track names for K3b | `43_toolkits` |
+| `libkcddb` | 26.12.0 | KDE CDDB client library — audio CD track names for K3b | `43_toolkits` |
 | `xfburn` | 0.8.0 | GTK 3 disc burner over libburn — data and audio CDs, DVDs and ISO images | `44_apps` |
 
 Notes:
@@ -1735,17 +1732,17 @@ Cryptographic libraries, PKCS#11, smartcards and TPM. 32 ports, under `ports/cor
 | `libp11` | 0.4.21 | PKCS#11 wrapper library, with the OpenSSL pkcs11 engine and provider for hardware tokens | `41_system` |
 | `libsodium` | 1.0.22 | Cryptography library with NaCl's API, portable | `41_system` |
 | `libtasn1` | 4.21.0 | Portable C library that encodes and decodes DER/BER data following an ASN.1 schema | `41_system` |
-| `libtpms` | 0.10.2 | A software TPM 1.2 and 2.0 as a library — the TPM inside swtpm | `41_system` |
+| `libtpms` | 0.10.3 | A software TPM 1.2 and 2.0 as a library — the TPM inside swtpm | `41_system` |
 | `mbedtls` | 3.6.8 | Mbed TLS: a small TLS and cryptography library, the 3.6 long-term line | `41_system` |
 | `nettle` | 4.0 | Low-level cryptographic library | `41_system` |
 | `npth` | 1.8 | Portable POSIX/ANSI-C based library for Unix platforms which provides non-preemptive priority-based scheduling for multiple threads of execution (multithreading) inside event-driven applications | `41_system` |
 | `nspr` | 4.41 | Netscape Portable Runtime — the platform layer under NSS | `41_system` |
 | `nss` | 3.134 | Mozilla Network Security Services — TLS, PKCS #11 and certificate libraries | `41_system` |
 | `opensc` | 0.27.1 | The PKCS#11 module for PIV, CAC, OpenPGP and national eID smart cards, and the tools to manage them | `41_system` |
-| `openssl` | 4.1.0 | Management tools and libraries relating to cryptography | `30_foundation` |
-| `openssl3` | 3.5.9 | OpenSSL 3 runtime libraries for programs built against libssl.so.3 | `30_foundation` |
+| `openssl` | 4.1.1 | Management tools and libraries relating to cryptography | `30_foundation` |
+| `openssl3` | 3.5.10 | OpenSSL 3 runtime libraries for programs built against libssl.so.3 | `30_foundation` |
 | `p11-kit` | 0.26.6 | Provides a way to load and enumerate PKCS #11 (a Cryptographic Token Interface Standard) modules | `41_system` |
-| `pcsc-lite` | 2.5.4 | PC/SC smart card middleware — the pcscd daemon and libpcsclite | `41_system` |
+| `pcsc-lite` | 2.5.5 | PC/SC smart card middleware — the pcscd daemon and libpcsclite | `41_system` |
 | `qca` | 2.3.12 | Qt Cryptographic Architecture for Qt 6, with the OpenSSL, GnuPG and SASL providers | `43_toolkits` |
 | `qca-qt5` | 2.3.12 | Qt Cryptographic Architecture for Qt 5, with the OpenSSL, GnuPG and SASL providers | `43_toolkits` |
 | `qgpgme` | 2.2.0 | The Qt 6 binding to GnuPG Made Easy | `43_toolkits` |
@@ -1800,18 +1797,18 @@ forensics and audit. 32 ports, under `ports/core/security/`.
 | `age` | 1.3.2 | File encryption tool | `41_system` |
 | `aircrack-ng` | 1.7 | 802.11 Wi-Fi auditing and diagnosis tools | `42_graphics` |
 | `clamav` | 1.5.5 | Anti-virus toolkit — clamscan, the clamd daemon, sigtool and the libclamav scanning engine | `41_system` |
-| `gnupg` | 2.5.24 | GNU Privacy Guard — OpenPGP encryption and signing | `43_toolkits` |
+| `gnupg` | 2.5.25 | GNU Privacy Guard — OpenPGP encryption and signing | `43_toolkits` |
 | `john` | 1.9.0.jumbo1 | John the Ripper password hash cracker | `41_system` |
 | `keepassxc` | 2.8.0 | Password manager — KeePass databases, TOTP, SSH agent, browser integration and the Secret Service | `44_apps` |
-| `keepsecret` | 26.08.3 | Secret Service browser — the collections and passwords any provider keeps for the session | `44_apps` |
-| `keysmith` | 26.08.3 | One-time password generator — TOTP and HOTP codes for two-factor sign-in, kept encrypted | `44_apps` |
-| `kgpg` | 26.08.3 | GnuPG key manager — keys, signing, trust, key servers, and an editor that encrypts text | `44_apps` |
-| `kleopatra` | 26.08.3 | Certificate manager and graphical front end to GnuPG — OpenPGP and S/MIME keys, signing and encryption | `44_apps` |
+| `keepsecret` | 26.12.0 | Secret Service browser — the collections and passwords any provider keeps for the session | `44_apps` |
+| `keysmith` | 26.12.0 | One-time password generator — TOTP and HOTP codes for two-factor sign-in, kept encrypted | `44_apps` |
+| `kgpg` | 26.12.0 | GnuPG key manager — keys, signing, trust, key servers, and an editor that encrypts text | `44_apps` |
+| `kleopatra` | 26.12.0 | Certificate manager and graphical front end to GnuPG — OpenPGP and S/MIME keys, signing and encryption | `44_apps` |
 | `ksshaskpass` | 6.8.4 | SSH passphrase prompt for ssh-add and git, keeping passphrases in the session's secret store | `50_desktop` |
-| `kwalletmanager` | 26.08.3 | KWallet manager — browse, create and edit wallets and their passwords, with the wallet settings page | `44_apps` |
+| `kwalletmanager` | 26.12.0 | KWallet manager — browse, create and edit wallets and their passwords, with the wallet settings page | `44_apps` |
 | `libbfio` | 20260623 | libyal basic file input/output abstraction library — the I/O layer of the libyal image and volume readers | `41_system` |
 | `libewf` | 20260924 | Expert Witness Format (E01, Ex01) forensic image library, the ewf tools and ewfmount | `41_system` |
-| `libkleo` | 26.08.3 | KDE PIM library for key management and cryptography widgets over GnuPG | `43_toolkits` |
+| `libkleo` | 26.12.0 | KDE PIM library for key management and cryptography widgets over GnuPG | `43_toolkits` |
 | `libsecret` | 0.21.8.2 | Secret Service client library — stores and looks up passwords over D-Bus | `41_system` |
 | `libvhdi` | 20260901 | Virtual Hard Disk (VHD, VHDX) image library, vhdiinfo and vhdimount | `41_system` |
 | `libvmdk` | 20260714 | VMware Virtual Disk (VMDK) image library, vmdkinfo and vmdkmount | `41_system` |
@@ -1825,7 +1822,7 @@ forensics and audit. 32 ports, under `ports/core/security/`.
 | `sleuthkit` | 4.15.0 | Filesystem forensics tools that read disk images directly | `41_system` |
 | `step-ca` | 0.30.2 | Private certificate authority with ACME | `41_system` |
 | `step-cli` | 0.31.0 | The step-cli command — creates a CA for step-ca, and requests, renews and inspects certificates | `41_system` |
-| `sweeper` | 26.08.3 | Privacy cleaner — clear recent documents, activity history, web history, cookies, caches and thumbnails | `44_apps` |
+| `sweeper` | 26.12.0 | Privacy cleaner — clear recent documents, activity history, web history, cookies, caches and thumbnails | `44_apps` |
 | `yara` | 4.6.0 | Rule-based pattern matching for classifying files | `41_system` |
 | `zenmap` | 7.993 | The GTK front end to nmap: scan profiles, saved results, topology map and scan comparison | `44_apps` |
 
@@ -1886,7 +1883,7 @@ Container runtimes, image tools, container networking and sandbox primitives. 19
 | `podman-compose` | 1.6.0 | Run compose files with podman — the provider behind podman compose | `44_apps` |
 | `podman-tui` | 2.0.0 | Terminal UI for podman | `44_apps` |
 | `skopeo` | 1.25.2 | Inspect, copy, and sign container images and image registries | `44_apps` |
-| `slirp4netns` | 1.3.7 | User-mode networking for unprivileged network namespaces | `41_system` |
+| `slirp4netns` | 1.3.8 | User-mode networking for unprivileged network namespaces | `41_system` |
 | `xdg-dbus-proxy` | 0.1.9 | Filtering D-Bus proxy — the bus a sandboxed WebKitGTK web process is given | `41_system` |
 
 Notes:
@@ -1914,14 +1911,14 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 29 ports,
 |---|---|---|---|
 | `aml` | 1.0.0 | Event loop library for main-loop driven Wayland services | `41_system` |
 | `freerdp` | 3.34.0 | Remote Desktop Protocol libraries, client and server, and the SDL3 client sdl-freerdp; the RDP engine of Remmina and krdp | `42_graphics` |
-| `gtk-vnc` | 1.6.0 | VNC client library and GTK 3 viewer widget, with its PulseAudio bridge — virt-manager's VNC console | `43_toolkits` |
-| `krdc` | 26.08.3 | Remote desktop client — VNC and RDP viewer with bookmarks, network discovery and SSH tunnels | `44_apps` |
+| `gtk-vnc` | 1.6.1 | VNC client library and GTK 3 viewer widget, with its PulseAudio bridge — virt-manager's VNC console | `43_toolkits` |
+| `krdc` | 26.12.0 | Remote desktop client — VNC, RDP and SPICE viewer with bookmarks, network discovery and SSH tunnels | `44_apps` |
 | `krdp` | 6.8.4 | RDP server library and krdpserver, which shares a Plasma desktop over the Remote Desktop Protocol | `43_toolkits` |
-| `krfb` | 26.08.3 | Desktop sharing — serve this screen over VNC, through the PipeWire screencast portal on Wayland | `44_apps` |
+| `krfb` | 26.12.0 | Desktop sharing — serve this screen over VNC, through the PipeWire screencast portal on Wayland | `44_apps` |
 | `libcacard` | 2.8.2 | Virtual CAC smartcard emulation — the card a SPICE or QEMU guest sees, backed by NSS or a real reader | `41_system` |
 | `libnbd` | 1.24.4 | NBD client library and the nbdsh, nbdcopy, nbdinfo, nbddump and nbdfuse tools | `41_system` |
 | `libosinfo` | 1.12.0 | Library of operating-system facts for virtualisation — installer media, devices, requirements | `41_system` |
-| `libslirp` | 4.9.7 | User-mode networking library (TCP/IP emulator) used by slirp4netns and QEMU | `41_system` |
+| `libslirp` | 4.9.8 | User-mode networking library (TCP/IP emulator) used by slirp4netns and QEMU | `41_system` |
 | `libvirt` | 12.9.0 | Virtualisation API and the libvirtd daemon, driving QEMU/KVM guests, networks and storage; virsh | `43_toolkits` |
 | `libvirt-glib` | 5.0.0 | GLib, GObject and GConfig wrappers of the libvirt API, with introspection data and Vala bindings | `43_toolkits` |
 | `libvncserver` | 0.9.15 | VNC server and client libraries | `41_system` |
@@ -1930,7 +1927,7 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 29 ports,
 | `osinfo-db` | 20260812 | The osinfo database: every operating system, installer and virtual device libosinfo knows | `41_system` |
 | `osinfo-db-tools` | 1.12.0 | Tools that import, export, validate and locate the osinfo operating-system database | `41_system` |
 | `phodav` | 3.2 | WebDAV server library on libsoup, with chezdav — the folder sharing behind spice-gtk's shared directory | `41_system` |
-| `qemu` | 11.1.3 | Machine emulator and virtualiser | `43_toolkits` |
+| `qemu` | 11.1.4 | Machine emulator and virtualiser | `43_toolkits` |
 | `remmina` | 1.4.44 | Remote desktop client (GTK 3) for RDP, VNC, SPICE and SSH | `44_apps` |
 | `spice` | 0.16.0 | SPICE server library — what QEMU links to offer a guest's display, sound and USB to a SPICE client | `42_graphics` |
 | `spice-gtk` | 0.43 | SPICE client library and GTK 3 widget — the VM console of virt-manager — with spicy and the USB redirection | `43_toolkits` |
@@ -1993,7 +1990,7 @@ Networking and protocol libraries. 39 ports, under `ports/core/net-libs/`.
 | `avahi` | 0.9rc5 | mDNS/DNS-SD stack — what makes network printers discoverable | `41_system` |
 | `c-ares` | 1.34.9 | C library for asynchronous DNS requests | `30_foundation` |
 | `cppzmq` | 4.11.0 | Header-only C++ binding for ZeroMQ — Horizon EDA's pool updater and GNU Radio's gr-zeromq blocks | `41_system` |
-| `curl` | 8.23.0 | Utility and a library used for transferring files | `30_foundation` |
+| `curl` | 8.24.0 | Utility and a library used for transferring files | `30_foundation` |
 | `glib-networking` | 2.90.1 | GIO modules for TLS and proxy resolution (the TLS backend every GIO and libsoup https connection needs) | `41_system` |
 | `libevent` | 2.1.13 | Asynchronous event notification software library | `41_system` |
 | `libidn` | 1.44 | Implementation of the Stringprep, Punycode and IDNA specifications | `41_system` |
@@ -2063,7 +2060,7 @@ modems, firewall and VPN. 32 ports, under `ports/core/network/`.
 | `dhcpcd` | 10.5.3 | An implementation of the DHCP client specified in RFC2131 | `41_system` |
 | `dnsmasq` | 2.93 | DNS forwarder, DHCP server and TFTP server (NetworkManager hotspot mode) | `41_system` |
 | `ethtool` | 7.2 | Network interface settings — link state, ring sizes, offloads | `41_system` |
-| `hostapd` | 2.12 | Wireless access point daemon | `41_system` |
+| `hostapd` | 2.12.2 | Wireless access point daemon | `41_system` |
 | `iproute2` | 7.3.0 | Programs for basic and advanced IPV4-based networking | `41_system` |
 | `iptables` | 1.8.13 | iptables, ip6tables, ebtables and arptables over the nftables kernel API | `41_system` |
 | `iw` | 6.17 | Wireless device configuration over nl80211, including monitor mode | `41_system` |
@@ -2081,13 +2078,13 @@ modems, firewall and VPN. 32 ports, under `ports/core/network/`.
 | `nftables` | 1.1.7 | Netfilter packet filtering and classification framework, and the nft tool the firewall is written in | `41_system` |
 | `openconnect` | 9.21 | Client for AnyConnect, GlobalProtect, Fortinet and Pulse VPNs | `41_system` |
 | `openresolv` | 3.17.4 | resolvconf: one writer of /etc/resolv.conf for NetworkManager, dhcpcd and wg-quick | `41_system` |
-| `openvpn` | 2.7.9 | SSL/TLS VPN daemon | `41_system` |
+| `openvpn` | 2.7.10 | SSL/TLS VPN daemon | `41_system` |
 | `ppp` | 2.5.4 | Point-to-Point Protocol daemon (PPPoE and serial modems for NetworkManager) | `41_system` |
 | `tor` | 0.4.9.18 | The Tor onion router: an anonymising SOCKS proxy, off until it is given a torrc | `41_system` |
 | `vpnc` | 0.5.3.git20261102 | Client for Cisco IPsec (EasyVPN) concentrators | `41_system` |
 | `vpnc-script` | 20240208 | Routing and DNS script openconnect runs when a tunnel connects | `41_system` |
 | `wireguard-tools` | 1.0.20260223 | WireGuard VPN userspace tools — wg and wg-quick | `41_system` |
-| `wpa_supplicant` | 2.12 | IEEE 802.1X / WPA/WPA2/WPA3 supplicant (Wi-Fi authentication backend for NetworkManager) | `41_system` |
+| `wpa_supplicant` | 2.12.2 | IEEE 802.1X / WPA/WPA2/WPA3 supplicant (Wi-Fi authentication backend for NetworkManager) | `41_system` |
 
 Notes:
 
@@ -2177,7 +2174,7 @@ Daemons that serve other machines: remote shell, web, mail, XMPP, IRC, CalDAV/Ca
 | `openssh` | 10.6p2 | OpenSSH client and server | `41_system` |
 | `prosody` | 13.0.8 | XMPP chat server, written in Lua | `41_system` |
 | `radicale` | 3.9.2 | A CalDAV and CardDAV server — shared calendars and contacts on a LAN with no internet | `41_system` |
-| `samba` | 4.25.2 | SMB/CIFS file and print server and client tools | `41_system` |
+| `samba` | 4.25.3 | SMB/CIFS file and print server and client tools | `41_system` |
 
 Notes:
 
@@ -2213,12 +2210,12 @@ File transfer, synchronisation, backup and BitTorrent. 21 ports, under `ports/co
 | `deluge` | 2.2.0 | BitTorrent client with a daemon, a GTK 3 interface, a web UI and a console UI | `44_apps` |
 | `filezilla` | 3.71.0 | FTP, FTPS and SFTP client (wxWidgets, GTK 3) with a two-pane site manager | `44_apps` |
 | `fzssh` | 1.4.0 | FileZilla's SSH and SFTP client library | `41_system` |
-| `kbackup` | 26.08.3 | Backup program — profiles of folders archived to a local or remote tar, full or incremental | `44_apps` |
-| `kget` | 26.08.3 | Download manager — queued, resumable, segmented HTTP and FTP downloads, Metalink and BitTorrent | `44_apps` |
-| `ktorrent` | 26.08.3 | BitTorrent client — downloads with search, RSS feeds, IP filtering, bandwidth scheduling, UPnP and a media player | `44_apps` |
+| `kbackup` | 26.12.0 | Backup program — profiles of folders archived to a local or remote tar, full or incremental | `44_apps` |
+| `kget` | 26.12.0 | Download manager — queued, resumable, segmented HTTP and FTP downloads, Metalink and BitTorrent | `44_apps` |
+| `ktorrent` | 26.12.0 | BitTorrent client — downloads with search, RSS feeds, IP filtering, bandwidth scheduling, UPnP and a media player | `44_apps` |
 | `kup` | 6.8.4 | Backup scheduler for Plasma — rsync, bup and encrypted restic plans run by hand, on a timer or after active use | `50_desktop` |
 | `libfilezilla` | 0.57.0 | FileZilla's C++ platform library: events, sockets, TLS over GnuTLS, hashing and time | `41_system` |
-| `libktorrent` | 26.08.3 | BitTorrent protocol library behind KTorrent: DHT, uTP, encryption, magnet links and UPnP | `43_toolkits` |
+| `libktorrent` | 26.12.0 | BitTorrent protocol library behind KTorrent: DHT, uTP, encryption, magnet links and UPnP | `43_toolkits` |
 | `libtorrent-rasterbar` | 2.0.16 | Arvid Norberg's BitTorrent library, with its Python binding — the engine of qBittorrent and Deluge | `41_system` |
 | `nextcloud-desktop` | 35.0.5 | Nextcloud sync client — keeps folders in step with a Nextcloud server, with Dolphin overlay icons | `44_apps` |
 | `qbittorrent` | 5.3.1 | BitTorrent client (Qt 6) with a web UI, plus qbittorrent-nox for a machine with no display | `44_apps` |
@@ -2226,8 +2223,8 @@ File transfer, synchronisation, backup and BitTorrent. 21 ports, under `ports/co
 | `restic` | 0.20.0 | Deduplicating backup program, a single static binary | `41_system` |
 | `rsync` | 3.5.2 | Utilities for synchronizing large file archives over a network | `41_system` |
 | `syncthing` | 2.1.7 | Continuous peer-to-peer file synchronisation | `41_system` |
-| `syncthingtray` | 2.1.9 | Status, folders, devices and control of a local Syncthing from the panel tray (Qt 6) | `44_apps` |
-| `transmission` | 4.1.4 | BitTorrent daemon with a web UI, command-line tools and a Qt 6 client | `44_apps` |
+| `syncthingtray` | 2.1.10 | Status, folders, devices and control of a local Syncthing from the panel tray (Qt 6) | `44_apps` |
+| `transmission` | 4.1.5 | BitTorrent daemon with a web UI, command-line tools and a Qt 6 client | `44_apps` |
 
 Notes:
 
@@ -2258,37 +2255,37 @@ Email clients, fetch and send tools, mail libraries, and feed readers. 32 ports,
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `aerc` | 0.22.0 | A terminal mail client that speaks IMAP, Maildir and notmuch | `44_apps` |
-| `akonadi-mime` | 26.08.3 | KDE PIM library that stores mail in Akonadi: message models, the mail serializer and the standard mail actions | `43_toolkits` |
-| `akregator` | 26.08.3 | KDE feed reader — RSS and Atom feeds with a built-in article viewer | `44_apps` |
-| `alligator` | 26.08.3 | KDE feed reader — RSS and Atom subscriptions in a Kirigami window for desktop and phone | `44_apps` |
+| `akonadi-mime` | 26.12.0 | KDE PIM library that stores mail in Akonadi: message models, the mail serializer and the standard mail actions | `43_toolkits` |
+| `akregator` | 26.12.0 | KDE feed reader — RSS and Atom feeds with a built-in article viewer | `44_apps` |
+| `alligator` | 26.12.0 | KDE feed reader — RSS and Atom subscriptions in a Kirigami window for desktop and phone | `44_apps` |
 | `gmime` | 3.2.15 | MIME parsing and generation — notmuch reads every message through it | `43_toolkits` |
-| `grantlee-editor` | 26.08.3 | Theme editors for KMail message headers and KAddressBook contact views and printouts | `44_apps` |
+| `grantlee-editor` | 26.12.0 | Theme editors for KMail message headers and KAddressBook contact views and printouts | `44_apps` |
 | `isync` | 1.5.1 | mbsync — synchronises IMAP mailboxes with a local Maildir, XOAUTH2 included | `41_system` |
-| `kidentitymanagement` | 26.08.3 | KDE PIM identity library: sender name, address, signature and crypto keys, with widget and QML front ends | `43_toolkits` |
-| `kimap` | 26.08.3 | KDE PIM IMAP client library used by the Akonadi IMAP resource and KMail | `43_toolkits` |
-| `kmail` | 26.08.3 | KDE email client — IMAP, POP3 and local mail on Akonadi, with OpenPGP and S/MIME | `44_apps` |
-| `kmail-account-wizard` | 26.08.3 | Account setup wizard for KMail — looks up the IMAP and SMTP settings for an address | `43_toolkits` |
-| `kmailtransport` | 26.08.3 | KDE PIM library that configures mail transports and sends mail over SMTP | `43_toolkits` |
-| `kmbox` | 26.08.3 | KDE PIM library for reading and writing mbox mail folders | `43_toolkits` |
-| `kpimtextedit` | 26.08.3 | KDE PIM library of rich-text editor widgets for the mail composer | `43_toolkits` |
-| `ksmtp` | 26.08.3 | KDE PIM SMTP client library with SASL authentication, for KMail and Akonadi | `43_toolkits` |
-| `ktnef` | 26.08.3 | KDE PIM library that reads and writes Outlook TNEF (winmail.dat) attachments | `43_toolkits` |
+| `kidentitymanagement` | 26.12.0 | KDE PIM identity library: sender name, address, signature and crypto keys, with widget and QML front ends | `43_toolkits` |
+| `kimap` | 26.12.0 | KDE PIM IMAP client library used by the Akonadi IMAP resource and KMail | `43_toolkits` |
+| `kmail` | 26.12.0 | KDE email client — IMAP, POP3 and local mail on Akonadi, with OpenPGP and S/MIME | `44_apps` |
+| `kmail-account-wizard` | 26.12.0 | Account setup wizard for KMail — looks up the IMAP and SMTP settings for an address | `43_toolkits` |
+| `kmailtransport` | 26.12.0 | KDE PIM library that configures mail transports and sends mail over SMTP | `43_toolkits` |
+| `kmbox` | 26.12.0 | KDE PIM library for reading and writing mbox mail folders | `43_toolkits` |
+| `kpimtextedit` | 26.12.0 | KDE PIM library of rich-text editor widgets for the mail composer | `43_toolkits` |
+| `ksmtp` | 26.12.0 | KDE PIM SMTP client library with SASL authentication, for KMail and Akonadi | `43_toolkits` |
+| `ktnef` | 26.12.0 | KDE PIM library that reads and writes Outlook TNEF (winmail.dat) attachments | `43_toolkits` |
 | `libetpan` | 2.0.1 | Mail protocol library — IMAP, SMTP, POP3, NNTP, MIME and mailbox formats | `41_system` |
-| `libgravatar` | 26.08.3 | KDE PIM library that looks up Gravatar and Libravatar pictures for mail addresses | `43_toolkits` |
-| `libksieve` | 26.08.3 | KDE PIM Sieve libraries: ManageSieve client, script parser and the sieve script editor | `43_toolkits` |
+| `libgravatar` | 26.12.0 | KDE PIM library that looks up Gravatar and Libravatar pictures for mail addresses | `43_toolkits` |
+| `libksieve` | 26.12.0 | KDE PIM Sieve libraries: ManageSieve client, script parser and the sieve script editor | `43_toolkits` |
 | `libpst` | 0.6.76 | Outlook PST and OST reader — readpst, lspst and the libpst library | `41_system` |
-| `mailcommon` | 26.08.3 | KDE PIM mail library: folder tree, mail filters and filter manager, and shared Akonadi mail utilities | `43_toolkits` |
-| `mailimporter` | 26.08.3 | KDE PIM library that imports mail from Thunderbird, Evolution, Claws, mbox and others into Akonadi | `43_toolkits` |
-| `mbox-importer` | 26.08.3 | Imports an mbox mail file into an Akonadi mail folder | `44_apps` |
-| `messagelib` | 26.08.3 | KDE PIM message libraries: viewer, composer, message list, templates and the MIME tree parser | `43_toolkits` |
-| `mimetreeparser` | 26.08.3 | KDE PIM library that parses and renders signed and encrypted MIME messages | `43_toolkits` |
+| `mailcommon` | 26.12.0 | KDE PIM mail library: folder tree, mail filters and filter manager, and shared Akonadi mail utilities | `43_toolkits` |
+| `mailimporter` | 26.12.0 | KDE PIM library that imports mail from Thunderbird, Evolution, Claws, mbox and others into Akonadi | `43_toolkits` |
+| `mbox-importer` | 26.12.0 | Imports an mbox mail file into an Akonadi mail folder | `44_apps` |
+| `messagelib` | 26.12.0 | KDE PIM message libraries: viewer, composer, message list, templates and the MIME tree parser | `43_toolkits` |
+| `mimetreeparser` | 26.12.0 | KDE PIM library that parses and renders signed and encrypted MIME messages | `43_toolkits` |
 | `msmtp` | 1.8.34 | SMTP client — sends a message from standard input to an SMTP server | `41_system` |
 | `newsboat` | 2.45.1 | RSS and Atom feed reader for the terminal | `41_system` |
 | `notmuch` | 0.40 | Mail indexer with tag-based search | `43_toolkits` |
-| `pim-sieve-editor` | 26.08.3 | Editor for Sieve mail-filter scripts on ManageSieve servers | `44_apps` |
+| `pim-sieve-editor` | 26.12.0 | Editor for Sieve mail-filter scripts on ManageSieve servers | `44_apps` |
 | `pizauth` | 1.1.1 | Obtains and refreshes OAuth2 tokens for mail clients | `41_system` |
 | `sfeed` | 2.4 | RSS and Atom feeds as a tab-separated file, and the programs that read it | `44_apps` |
-| `thunderbird` | 153.8.0 | Mail, calendar, contacts and feeds, offline-first, on GTK 3 for Wayland and X11 | `44_apps` |
+| `thunderbird` | 153.9.0 | Mail, calendar, contacts and feeds, offline-first, on GTK 3 for Wayland and X11 | `44_apps` |
 
 Notes:
 
@@ -2326,14 +2323,14 @@ libraries. 14 ports, under `ports/core/chat/`.
 | `dino` | 0.5.1 | XMPP chat (GTK 4, libadwaita) with OMEMO and OpenPGP encryption, file transfer, and voice and video calls | `44_apps` |
 | `iamb` | 0.13.1 | Terminal Matrix client with vim key bindings | `41_system` |
 | `ii` | 2.0 | An IRC client that is a directory of FIFOs and text files | `41_system` |
-| `konversation` | 26.08.3 | IRC client (Qt 6, KDE Frameworks) with TLS, DCC transfers and Blowfish-encrypted channels | `44_apps` |
+| `konversation` | 26.12.0 | IRC client (Qt 6, KDE Frameworks) with TLS, DCC transfers and Blowfish-encrypted channels | `44_apps` |
 | `libomemo-c` | 0.5.1 | The Signal double ratchet with OMEMO's wire format — end-to-end encryption for XMPP clients | `41_system` |
 | `libre` | 4.13.0 | The SIP, RTP and STUN protocol stack baresip is built on | `41_system` |
 | `libstrophe` | 0.14.0 | The XMPP client library profanity speaks the protocol with | `41_system` |
 | `mumble` | 1.5.939 | Low-latency voice chat — the Mumble client and mumble-server, for group voice on a LAN | `44_apps` |
 | `profanity` | 0.20.0 | Console XMPP client | `44_apps` |
 | `quassel` | 0.14.0 | IRC client (Qt 5) — the monolithic client, the core that stays connected, and the client for it | `44_apps` |
-| `tokodon` | 26.08.3 | Mastodon and fediverse client — timelines, posting with media and polls, notifications and push | `44_apps` |
+| `tokodon` | 26.12.0 | Mastodon and fediverse client — timelines, posting with media and polls, notifications and push | `44_apps` |
 | `toot` | 0.52.1 | The Fediverse from a terminal, as a TUI and as a command | `41_system` |
 | `weechat` | 4.10.5 | Extensible IRC client for the terminal, with a relay and scripting | `41_system` |
 
@@ -2364,14 +2361,14 @@ Web, Gemini and text-mode browsers. 12 ports, under `ports/core/browsers/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `angelfish` | 26.08.3 | KDE web browser for phone and desktop — QtWebEngine tabs, a built-in ad blocker and web-app launchers | `44_apps` |
-| `chromium` | 158.0.8127.88 | Chromium web browser, on GTK 3 with Wayland and X11 | `44_apps` |
-| `falkon` | 26.08.3 | Qt WebEngine web browser from KDE, with KWallet and KIO integration | `44_apps` |
-| `firefox-esr` | 153.8.0 | Firefox Extended Support Release web browser, on GTK 3 with Wayland and X11 | `44_apps` |
+| `angelfish` | 26.12.0 | KDE web browser for phone and desktop — QtWebEngine tabs, a built-in ad blocker and web-app launchers | `44_apps` |
+| `chromium` | 159.0.8154.58 | Chromium web browser, on GTK 3 with Wayland and X11 | `44_apps` |
+| `falkon` | 26.12.0 | Qt WebEngine web browser from KDE, with KWallet and KIO integration | `44_apps` |
+| `firefox-esr` | 153.9.0 | Firefox Extended Support Release web browser, on GTK 3 with Wayland and X11 | `44_apps` |
 | `inlyne` | 0.5.3 | GPU-drawn Markdown and HTML viewer with live reload and no browser engine | `44_apps` |
-| `konqueror` | 26.08.3 | Web browser and file manager — QtWebEngine pages and KIO folders in one window, with tabs, split views and a sidebar | `44_apps` |
+| `konqueror` | 26.12.0 | Web browser and file manager — QtWebEngine pages and KIO folders in one window, with tabs, split views and a sidebar | `44_apps` |
 | `lagrange` | 2.0.5 | Gemini, Gopher, Spartan and Finger browser, with a terminal build (clagrange) beside the SDL one | `44_apps` |
-| `librewolf` | 161.0.1 | LibreWolf, the privacy-hardened Firefox fork, on GTK 3 with Wayland and X11 | `44_apps` |
+| `librewolf` | 162.0.1 | LibreWolf, the privacy-hardened Firefox fork, on GTK 3 with Wayland and X11 | `44_apps` |
 | `lynx` | 2.9.3 | Text-based web browser | `41_system` |
 | `netsurf` | 3.11 | Web browser with its own layout engine, on GTK 3 | `44_apps` |
 | `qutebrowser` | 3.7.0 | Keyboard-driven web browser with vim-like bindings, on Qt WebEngine | `44_apps` |
@@ -2633,7 +2630,7 @@ under `ports/core/image-libs/`.
 | `aalib` | 1.4rc5 | ASCII art graphics library — renders true-color images to text | `41_system` |
 | `chafa` | 1.18.3 | Images as terminal graphics: sixel, kitty, iTerm2 or Unicode | `42_graphics` |
 | `exempi` | 2.6.6 | XMP metadata library and the exempi tool, from Adobe's XMP SDK | `41_system` |
-| `exiftool` | 13.64 | Reads and writes metadata in image, audio and video files | `41_system` |
+| `exiftool` | 13.67 | Reads and writes metadata in image, audio and video files | `41_system` |
 | `exiv2` | 0.28.9 | Read and write image metadata — EXIF, IPTC and XMP | `41_system` |
 | `farbfeld` | 4 | Lossless image format designed for piping, and its converters | `41_system` |
 | `gexiv2` | 0.14.7 | GObject wrapper around exiv2 image metadata, the 0.14 API GIMP links | `42_graphics` |
@@ -2654,8 +2651,8 @@ under `ports/core/image-libs/`.
 | `libiptcdata` | 1.0.5 | IPTC photo metadata library and the iptc tool | `41_system` |
 | `libjpeg-turbo` | 3.2.1 | A fork of the original IJG libjpeg which uses SIMD to accelerate baseline JPEG compression and decompression | `41_system` |
 | `libjxl` | 0.13.0 | JPEG XL reference implementation — libjxl, cjxl, djxl and the gdk-pixbuf loader | `41_system` |
-| `libkdcraw` | 26.08.3 | Qt 6 wrapper around LibRaw for decoding camera raw files | `43_toolkits` |
-| `libkexiv2` | 26.08.3 | Qt 6 wrapper around exiv2 for reading and writing picture metadata | `43_toolkits` |
+| `libkdcraw` | 26.12.0 | Qt 6 wrapper around LibRaw for decoding camera raw files | `43_toolkits` |
+| `libkexiv2` | 26.12.0 | Qt 6 wrapper around exiv2 for reading and writing picture metadata | `43_toolkits` |
 | `libmypaint` | 1.6.1 | MyPaint brush engine library, used by GIMP and Krita | `41_system` |
 | `libpng` | 1.6.59 | A collection of routines used to create PNG format graphics files | `41_system` |
 | `libraw` | 0.22.3 | Camera raw file decoding library | `41_system` |
@@ -2671,7 +2668,7 @@ under `ports/core/image-libs/`.
 | `openexr` | 3.5.5 | High dynamic range image format library | `41_system` |
 | `openimageio` | 3.2.3.0 | Image reading, writing and processing for film pipelines — Blender's image I/O, with oiiotool | `42_graphics` |
 | `openjpeg` | 2.5.4 | JPEG 2000 codec — what scanners, archives and PDFs put images in | `41_system` |
-| `qrca` | 26.08.3 | QR and barcode scanner — read codes through the camera, join Wi-Fi networks or import contacts from them, and make codes | `44_apps` |
+| `qrca` | 26.12.0 | QR and barcode scanner — read codes through the camera, join Wi-Fi networks or import contacts from them, and make codes | `44_apps` |
 | `qrencode` | 4.1.1 | Write a QR code, including as terminal characters | `41_system` |
 | `webp-pixbuf-loader` | 0.2.7 | WebP loader for gdk-pixbuf, so GTK programs open and thumbnail WebP images | `41_system` |
 | `zbar` | 0.23.95 | Read a QR or barcode from an image or a camera | `43_toolkits` |
@@ -2725,17 +2722,17 @@ and image optimisers. 30 ports, under `ports/core/graphics/`.
 | `glaxnimate` | 0.6.0 | Glaxnimate: vector animation and motion design, Lottie, SVG and video export, for Qt 6 | `44_apps` |
 | `grafx2` | 2.9 | Pixel-art paint program in the Deluxe Paint tradition, on SDL2 with no toolkit | `44_apps` |
 | `gthumb` | 4.0 | gThumb: browse, view, tag and edit photos and videos, for GTK 4 and libadwaita | `44_apps` |
-| `gwenview` | 26.08.3 | Image viewer and browser — RAW, annotation, slideshow and a camera importer | `44_apps` |
+| `gwenview` | 26.12.0 | Image viewer and browser — RAW, annotation, slideshow and a camera importer | `44_apps` |
 | `imv` | 5.0.1 | Image viewer for Wayland (Wayland-only build, meson) | `44_apps` |
 | `inkscape` | 1.4.4 | Vector graphics editor — SVG drawing, PDF import, CorelDRAW and Visio files | `44_apps` |
-| `kcolorchooser` | 26.08.3 | Colour chooser — a colour dialog with a screen picker that can print the chosen colour | `44_apps` |
-| `kgraphviewer` | 26.08.3 | Graphviz viewer — DOT graphs laid out and drawn, with zoom, a bird's-eye view and printing | `43_toolkits` |
-| `koko` | 26.08.3 | Photo and video gallery — browse by folder, place and date, with slideshows and basic image editing | `44_apps` |
-| `kolourpaint` | 26.08.3 | Paint program — draw, crop, recolour and scan | `44_apps` |
-| `kontrast` | 26.08.3 | Colour contrast checker — WCAG contrast ratios for text and background pairs, with saved favourites | `44_apps` |
+| `kcolorchooser` | 26.12.0 | Colour chooser — a colour dialog with a screen picker that can print the chosen colour | `44_apps` |
+| `kgraphviewer` | 26.12.0 | Graphviz viewer — DOT graphs laid out and drawn, with zoom, a bird's-eye view and printing | `43_toolkits` |
+| `koko` | 26.12.0 | Photo and video gallery — browse by folder, place and date, with slideshows and basic image editing | `44_apps` |
+| `kolourpaint` | 26.12.0 | Paint program — draw, crop, recolour and scan | `44_apps` |
+| `kontrast` | 26.12.0 | Colour contrast checker — WCAG contrast ratios for text and background pairs, with saved favourites | `44_apps` |
 | `kphotoalbum` | 6.2.0 | Photo and video organiser — tag people, places and events, then find any picture by them | `44_apps` |
 | `krita` | 6.0.5.1 | Krita: digital painting, illustration and frame-by-frame animation, for Qt 6 | `44_apps` |
-| `kruler` | 26.08.3 | Screen ruler — measure distances on screen in pixels, from the tray | `44_apps` |
+| `kruler` | 26.12.0 | Screen ruler — measure distances on screen in pixels, from the tray | `44_apps` |
 | `optipng` | 7.9.1 | Lossless PNG optimiser | `41_system` |
 | `oxipng` | 10.2.1 | Lossless PNG optimiser | `41_system` |
 | `pencil2d` | 0.7.2 | Pencil2D: hand-drawn 2D animation with bitmap and vector layers, for Qt 6 | `44_apps` |
@@ -3032,8 +3029,8 @@ notifications, event sounds, script dialogs. 20 ports, under `ports/core/xdg/`.
 | `chemical-mime-data` | 0.1.94 | MIME types for chemistry file formats — CML, PDB, MDL Molfile, XYZ, Gaussian and about 70 more | `41_system` |
 | `debian-dep11` | 20261028 | Debian trixie's AppStream catalogue, for Discover's Debian lane offline | `41_system` |
 | `desktop-file-utils` | 0.29 | Command line utilities for working with Desktop entries | `41_system` |
-| `kdialog` | 26.08.3 | Script dialogs — message boxes, prompts, file pickers and progress bars from the shell | `44_apps` |
-| `kunifiedpush` | 26.08.3 | UnifiedPush client library, push distributor daemon and its System Settings page | `43_toolkits` |
+| `kdialog` | 26.12.0 | Script dialogs — message boxes, prompts, file pickers and progress bars from the shell | `44_apps` |
+| `kunifiedpush` | 26.12.0 | UnifiedPush client library, push distributor daemon and its System Settings page | `43_toolkits` |
 | `libayatana-appindicator` | 0.6.1 | Ayatana application indicators — a GTK 3 program's tray icon and menu as a StatusNotifierItem | `43_toolkits` |
 | `libayatana-indicator` | 0.9.5 | Ayatana indicator library — the shared object behind application and system indicators | `43_toolkits` |
 | `libcanberra` | 0.30 | XDG sound theme event sounds over ALSA, PulseAudio and GStreamer, with the GTK 3 module | `43_toolkits` |
@@ -3074,7 +3071,7 @@ Screen readers, speech, braille and alternative input. 10 ports, under `ports/co
 | `brltty` | 6.9.1 | Braille display and console speech — the screen reader | `41_system` |
 | `dasher` | 5.0.0.beta.20200420 | Text entry by steering a pointer, eye tracker or switch through a predictive language model | `44_apps` |
 | `espeak-ng` | 1.52.0 | Speech synthesis for over 100 languages, in about 15 MB | `41_system` |
-| `kmouth` | 26.08.3 | Speech synthesiser front end — type sentences or pick them from phrase books and have them spoken | `44_apps` |
+| `kmouth` | 26.12.0 | Speech synthesiser front end — type sentences or pick them from phrase books and have them spoken | `44_apps` |
 | `liblouis` | 3.39.0 | Braille translation — contracted and uncontracted tables for well over a hundred languages | `41_system` |
 | `orca` | 51.2 | The screen reader: speech and braille over the AT-SPI accessibility tree | `44_apps` |
 | `pcaudiolib` | 1.3 | The audio output layer espeak-ng speaks through | `41_system` |
@@ -3116,7 +3113,7 @@ Unicode, locale, text shaping and segmentation, conversion, and translation. 20 
 | `gettext` | 1.0 | Utilities for internationalization and localization | `30_foundation` |
 | `icu` | 78.3 | International Components for Unicode library | `30_foundation` |
 | `iso-codes` | 4.20.1 | List of country, language and currency names | `41_system` |
-| `kcharselect` | 26.08.3 | Character selector — every Unicode block, searchable, with each character's details | `44_apps` |
+| `kcharselect` | 26.12.0 | Character selector — every Unicode block, searchable, with each character's details | `44_apps` |
 | `libdatrie` | 0.2.14 | Double-array trie — the dictionary structure libthai looks words up in | `41_system` |
 | `libgrapheme` | 3.0.0 | Unicode string segmentation — grapheme clusters, words, sentences and line breaks | `41_system` |
 | `liblangtag` | 0.6.8 | Library for parsing, matching and canonicalising BCP 47 language tags | `41_system` |
@@ -3124,10 +3121,10 @@ Unicode, locale, text shaping and segmentation, conversion, and translation. 20 
 | `libthai` | 0.1.30 | Thai word segmentation — where pango may wrap a line of Thai | `41_system` |
 | `libunibreak` | 8.0.1 | Unicode line, word and grapheme breaking — where libass may wrap a subtitle | `41_system` |
 | `libunistring` | 1.5 | Library for manipulating Unicode strings and C strings | `30_foundation` |
-| `lokalize` | 26.08.3 | Translation editor — Gettext PO and XLIFF files with translation memory, glossary and quality checks | `44_apps` |
+| `lokalize` | 26.12.0 | Translation editor — Gettext PO and XLIFF files with translation memory, glossary and quality checks | `44_apps` |
 | `oniguruma` | 6.9.10 | Regular expression library with Ruby, Perl and POSIX syntaxes over many character encodings | `41_system` |
 | `opencc` | 1.4.2 | Conversion between Traditional and Simplified Chinese | `41_system` |
-| `poxml` | 26.08.3 | Translates DocBook XML through gettext PO files — xml2pot, po2xml, split2po and swappo | `44_apps` |
+| `poxml` | 26.12.0 | Translates DocBook XML through gettext PO files — xml2pot, po2xml, split2po and swappo | `44_apps` |
 | `snowball` | 3.2.0 | Snowball stemming compiler and libstemmer, the stemmers for 30 languages | `41_system` |
 | `uchardet` | 0.0.8 | Guesses the character encoding of a text file — how mpv reads a subtitle that is not UTF-8 | `41_system` |
 | `utf8proc` | 2.12.0 | Unicode normalization, case folding and grapheme segmentation library | `41_system` |
@@ -3229,7 +3226,7 @@ The Qt 6 modules, and everything in `group = qt6`. 32 ports, under `ports/core/q
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `python3-pyside6` | 6.12.0 | PySide6 and Shiboken6, the official Qt 6 bindings for Python (FreeCAD's scripting GUI) | `43_toolkits` |
+| `python3-pyside6` | 6.12.1 | PySide6 and Shiboken6, the official Qt 6 bindings for Python (FreeCAD's scripting GUI) | `43_toolkits` |
 | `qt6-qt3d` | 6.12.1 | Qt 6 3D — scene graph, render, input, logic, animation and extras aspects, C++ and QML | `43_toolkits` |
 | `qt6-qt5compat` | 6.12.1 | Qt 6 Core5Compat — QTextCodec, QRegExp and the Qt 5 graphical effects for code ported from Qt 5 | `43_toolkits` |
 | `qt6-qtbase` | 6.12.1 | Qt 6 core, GUI, widgets, network, SQL, D-Bus and printing, with the Wayland and X11 platform plugins | `43_toolkits` |
@@ -3341,12 +3338,13 @@ Notes:
 
 ### qt-extra
 
-Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 30 ports, under
+Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 31 ports, under
 `ports/core/qt-extra/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `cpp-utilities` | 5.37.0 | Martchus's C++ utility library: argument parsing, conversions, I/O and the CMake modules his programs build with | `41_system` |
+| `dragon-media-backend` | 0.90.1 | KDE audio playback library for music players — FFmpeg decoding, PipeWire, PulseAudio and SDL output, spectrum data, audio CDs | `43_toolkits` |
 | `futuresql` | 0.1.1 | Asynchronous, non-blocking SQLite access for Qt, with results returned as futures | `43_toolkits` |
 | `kcolorpicker` | 0.3.1 | Qt colour picker button with a palette popup, used by kImageAnnotator | `43_toolkits` |
 | `kddockwidgets` | 2.5.1 | KDAB dock widget framework for Qt 6, with the Widgets and Qt Quick front ends | `43_toolkits` |
@@ -3357,7 +3355,7 @@ Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 30 ports, un
 | `kimageannotator` | 0.7.2 | Qt image annotation widgets — arrows, text, blur and stickers — used by Gwenview | `43_toolkits` |
 | `kirigami-addons` | 1.16.1 | Additional Kirigami components: form cards, dialogs and pickers | `43_toolkits` |
 | `kirigami-app-components` | 1.1.1 | Kirigami application components: an action collection with a shortcut editor and a command bar | `43_toolkits` |
-| `kqtquickcharts` | 26.08.3 | KDE QtQuick chart components — the line and bar charts in KTouch's statistics | `43_toolkits` |
+| `kqtquickcharts` | 26.12.0 | KDE QtQuick chart components — the line and bar charts in KTouch's statistics | `43_toolkits` |
 | `kquickimageeditor` | 0.7.0.1 | QML image editing components: crop, rotate, resize and annotate, with Highway-vectorised filters | `43_toolkits` |
 | `ktextaddons` | 2.3.0 | KDE text add-ons: translation, grammar check, autocorrection, emoji and text-to-speech for text editors | `43_toolkits` |
 | `libdbusmenu-lxqt` | 0.4.0 | DBusMenu for Qt 6 — exports and imports the menus of tray icons over D-Bus | `43_toolkits` |
@@ -3371,7 +3369,7 @@ Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 30 ports, un
 | `qcoro` | 0.13.0 | C++20 coroutines for Qt — co_await on network replies, D-Bus calls, processes, timers and QML | `43_toolkits` |
 | `qscintilla` | 2.14.1 | The Scintilla editor widget for Qt 6, in Octave and QGIS | `43_toolkits` |
 | `qtforkawesome` | 0.3.4 | The Fork Awesome icon font as a Qt 6 library, icon engine plugin and Qt Quick image provider | `43_toolkits` |
-| `qtutilities` | 6.23.0 | Martchus's Qt 6 utility library: settings dialogs, about dialog, notifications and resources | `43_toolkits` |
+| `qtutilities` | 6.24.0 | Martchus's Qt 6 utility library: settings dialogs, about dialog, notifications and resources | `43_toolkits` |
 | `quazip` | 1.7.2 | Qt 6 C++ wrapper for zip archives | `43_toolkits` |
 | `qwt` | 6.3.0 | Qt widgets for plots, dials and scales, for QGIS | `43_toolkits` |
 | `qwt-qt5` | 6.3.0 | Qwt for Qt 5 — plot, dial and scale widgets for GNU Radio's gr-qtgui and Qt 5 SDR tools | `43_toolkits` |
@@ -3493,13 +3491,13 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `aurorae` | 6.8.4 | Themeable SVG window decoration engine for KWin, with the Plastik theme | `50_desktop` |
-| `baloo-widgets` | 26.08.3 | File metadata panel, tag and rating editors used by Dolphin | `43_toolkits` |
+| `baloo-widgets` | 26.12.0 | File metadata panel, tag and rating editors used by Dolphin | `43_toolkits` |
 | `bluedevil` | 6.8.4 | Plasma Bluetooth — the tray applet, the settings page, pairing wizard, file sending and OBEX browsing | `50_desktop` |
 | `cxx-rust-cssparser` | 1.1.0 | C++ library over Mozilla's Rust cssparser crate, for Union's style sheets | `41_system` |
 | `discover` | 6.8.4 | Software centre — system updates over the A/B slots and firmware updates through fwupd | `50_desktop` |
-| `ffmpegthumbs` | 26.08.3 | KIO thumbnailer for video files, through FFmpeg | `43_toolkits` |
+| `ffmpegthumbs` | 26.12.0 | KIO thumbnailer for video files, through FFmpeg | `43_toolkits` |
 | `kactivitymanagerd` | 6.8.4 | KDE activity manager — the daemon behind activities, recent documents and resource scoring | `50_desktop` |
-| `kcron` | 26.08.3 | Task Scheduler — a System Settings page for user and system crontabs | `44_apps` |
+| `kcron` | 26.12.0 | Task Scheduler — a System Settings page for user and system crontabs | `44_apps` |
 | `kde-all` | 1 | All of KDE: the Plasma session and every KDE Gear application, as the two metas kde-plasma and kde-gear | `50_desktop` |
 | `kde-cli-tools` | 6.8.4 | KDE command-line tools — kde-open, kioclient, kstart, kdesu, keditfiletype, kinfo and plasma-open-settings | `50_desktop` |
 | `kde-gear` | 1 | Every KDE Gear application, as the eight kde-gear-* metas | `50_desktop` |
@@ -3512,23 +3510,23 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `kde-gear-pim` | 1 | KDE Gear personal information management: KMail, Kontact, KOrganizer, KAddressBook, Akregator, Merkuro, the Akonadi resources and tools, KGpg and Itinerary | `50_desktop` |
 | `kde-gear-utilities` | 1 | The remaining KDE Gear applications: desktop utilities, network and chat clients, the convergent mobile applications, Calligra and Lokalize | `50_desktop` |
 | `kde-gtk-config` | 6.8.4 | Plasma's settings bridge to GTK — theme, fonts, icons, cursor and window buttons for GTK 3 and 4 applications | `50_desktop` |
-| `kde-inotify-survey` | 26.08.3 | Warns when the inotify watch and instance limits run out, and raises them on request | `44_apps` |
+| `kde-inotify-survey` | 26.12.0 | Warns when the inotify watch and instance limits run out, and raises them on request | `44_apps` |
 | `kde-plasma` | 1 | The KDE Plasma session: KWin, the shell and its daemons, SDDM, the portal, the input method, and KDOS's own Plasma code, artwork and daemons | `50_desktop` |
 | `kdecoration` | 6.8.4 | KDecoration3 — the plugin library KWin's window decorations are written against | `43_toolkits` |
-| `kdegraphics-mobipocket` | 26.08.3 | Mobipocket (.mobi, .prc, .azw) reader library Okular and the thumbnailers open e-books through | `43_toolkits` |
-| `kdegraphics-thumbnailers` | 26.08.3 | KIO thumbnailers for PostScript, PDF, Blender and camera raw files | `43_toolkits` |
-| `kdenetwork-filesharing` | 26.08.3 | Dolphin properties pages that share a folder over Samba and edit its access control list | `44_apps` |
+| `kdegraphics-mobipocket` | 26.12.0 | Mobipocket (.mobi, .prc, .azw) reader library Okular and the thumbnailers open e-books through | `43_toolkits` |
+| `kdegraphics-thumbnailers` | 26.12.0 | KIO thumbnailers for PostScript, PDF, Blender and camera raw files | `43_toolkits` |
+| `kdenetwork-filesharing` | 26.12.0 | Dolphin properties pages that share a folder over Samba and edit its access control list | `44_apps` |
 | `kdeplasma-addons` | 6.8.4 | Extra Plasma widgets, runners, wallpapers, window switchers, the desktop cube and accent-coloured keyboard lights | `50_desktop` |
-| `kdesdk-kio` | 26.08.3 | perldoc:/ KIO worker that renders Perl POD documentation as HTML | `44_apps` |
-| `kdesdk-thumbnailers` | 26.08.3 | Thumbnailer for gettext PO files — Dolphin shows each catalogue's translation progress | `44_apps` |
-| `keditbookmarks` | 26.08.3 | Bookmark editor — the bookmarks every KDE application's Bookmarks menu shares | `44_apps` |
+| `kdesdk-kio` | 26.12.0 | perldoc:/ KIO worker that renders Perl POD documentation as HTML | `44_apps` |
+| `kdesdk-thumbnailers` | 26.12.0 | Thumbnailer for gettext PO files — Dolphin shows each catalogue's translation progress | `44_apps` |
+| `keditbookmarks` | 26.12.0 | Bookmark editor — the bookmarks every KDE application's Bookmarks menu shares | `44_apps` |
 | `kglobalacceld` | 6.8.4 | Global shortcut registry library that KWin loads to serve org.kde.kglobalaccel | `50_desktop` |
-| `khelpcenter` | 26.08.3 | Help centre — application handbooks, manual and info pages, with full-text search | `44_apps` |
-| `kio-admin` | 26.08.3 | admin:/ KIO worker — read and write root-owned files from Dolphin through a polkit-authorised helper | `44_apps` |
-| `kio-extras` | 26.08.3 | Extra KIO workers, thumbnailers and settings modules: SMB, SFTP, archives, man pages, MTP and iOS devices, recent files, file previews | `43_toolkits` |
+| `khelpcenter` | 26.12.0 | Help centre — application handbooks, manual and info pages, with full-text search | `44_apps` |
+| `kio-admin` | 26.12.0 | admin:/ KIO worker — read and write root-owned files from Dolphin through a polkit-authorised helper | `44_apps` |
+| `kio-extras` | 26.12.0 | Extra KIO workers, thumbnailers and settings modules: SMB, SFTP, archives, man pages, MTP and iOS devices, recent files, file previews | `43_toolkits` |
 | `kio-fuse` | 5.1.1 | FUSE bridge that mounts KIO locations so programs without KIO can open remote files by path | `43_toolkits` |
-| `kio-gdrive` | 26.08.3 | gdrive:/ KIO worker for Google Drive, with a share plugin and file properties page | `44_apps` |
-| `kio-zeroconf` | 26.08.3 | zeroconf:/ KIO worker — browse the DNS-SD services advertised on the local network | `44_apps` |
+| `kio-gdrive` | 26.12.0 | gdrive:/ KIO worker for Google Drive, with a share plugin and file properties page | `44_apps` |
+| `kio-zeroconf` | 26.12.0 | zeroconf:/ KIO worker — browse the DNS-SD services advertised on the local network | `44_apps` |
 | `kmenuedit` | 6.8.4 | KDE menu editor — edits the application launcher's menu entries, categories and shortcuts | `50_desktop` |
 | `knighttime` | 6.8.4 | Day and night schedule library and session daemon, for Night Light and automatic light and dark themes | `50_desktop` |
 | `kpipewire` | 6.8.4 | Qt and QML components for PipeWire screen-cast streams: display, DMA-BUF import and recording | `43_toolkits` |
@@ -3542,7 +3540,7 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `libkscreen` | 6.8.4 | Display configuration library over KWin's output protocols, and kscreen-doctor | `43_toolkits` |
 | `libksysguard` | 6.8.4 | Process list, sensors and system statistics libraries behind System Monitor, ksystemstats and KDevelop's attach to process | `43_toolkits` |
 | `libplasma` | 6.8.4 | Plasma's library of applets, containments and desktop themes, and its QML components | `43_toolkits` |
-| `markdownpart` | 26.08.3 | KParts viewer for Markdown documents, behind Kate's Markdown preview and Konqueror | `44_apps` |
+| `markdownpart` | 26.12.0 | KParts viewer for Markdown documents, behind Kate's Markdown preview and Konqueror | `44_apps` |
 | `milou` | 6.8.4 | KRunner search results view, as a QML module and a Plasma search applet | `50_desktop` |
 | `plasma-activities` | 6.8.4 | Client library and QML bindings for Plasma activities, and the plasma-activities-cli6 tool | `43_toolkits` |
 | `plasma-activities-stats` | 6.8.4 | Library that queries the activity manager's record of recently and often used files and applications | `43_toolkits` |
@@ -3560,7 +3558,7 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `powerdevil` | 6.8.4 | KDE power management — idle dimming and suspend, lid and power-key policy, brightness, the battery applet and the Power settings | `50_desktop` |
 | `qqc2-breeze-style` | 6.8.4 | Breeze style for Qt Quick Controls, drawn in QML for Kirigami applications | `43_toolkits` |
 | `sddm-kcm` | 6.8.4 | Login Screen (SDDM) page of System Settings — greeter theme, autologin, sessions and the Plasma settings sync | `50_desktop` |
-| `svgpart` | 26.08.3 | KParts viewer for SVG images, embedded by Konqueror, Ark's preview and other part hosts | `44_apps` |
+| `svgpart` | 26.12.0 | KParts viewer for SVG images, embedded by Konqueror, Ark's preview and other part hosts | `44_apps` |
 | `systemsettings` | 6.8.4 | KDE System Settings — the window that hosts every settings module, with its search and KRunner entry | `50_desktop` |
 | `union` | 6.8.4 | Union — KDE's CSS-driven style engine for Qt Widgets, Qt Quick and Kirigami | `43_toolkits` |
 
@@ -3622,7 +3620,7 @@ ports, under `ports/core/audio-io/`.
 | `alsa-ucm-conf` | 1.2.16.1 | ALSA Use Case Manager configuration (and topologies) | `41_system` |
 | `alsa-utils` | 1.2.16 | Various utilities for controlling sound card | `41_system` |
 | `easyeffects` | 8.3.3 | Audio effects for PipeWire — equaliser, compressor, limiter, noise reduction and more on every stream and microphone | `44_apps` |
-| `kmix` | 26.08.3 | Sound mixer — per-channel volume over PulseAudio and ALSA, with a tray icon and media keys | `44_apps` |
+| `kmix` | 26.12.0 | Sound mixer — per-channel volume over PulseAudio and ALSA, with a tray icon and media keys | `44_apps` |
 | `libao` | 1.2.2 | Audio output library over ALSA and PulseAudio | `41_system` |
 | `libpulse` | 17.0 | PulseAudio client libraries and pactl/pacat — the server is pipewire-pulse | `41_system` |
 | `libsoundio` | 2.0.0 | Cross-backend real-time audio input and output, through PulseAudio or ALSA | `41_system` |
@@ -3630,11 +3628,11 @@ ports, under `ports/core/audio-io/`.
 | `pipewire` | 1.6.12 | Audio and video stream router (replaces PulseAudio; carries Wayland screencast) | `42_graphics` |
 | `portaudio` | 19.7.0 | Portable real-time audio I/O library, with its C++ binding, over ALSA and JACK | `42_graphics` |
 | `pulseaudio-qt` | 1.9.0 | Qt 6 bindings for the PulseAudio client API, served here by pipewire-pulse | `43_toolkits` |
-| `qpwgraph` | 1.0.5 | PipeWire graph editor: every node, port and link as boxes and wires, to connect, disconnect and save as patchbays | `44_apps` |
+| `qpwgraph` | 1.1.0 | PipeWire graph editor: every node, port and link as boxes and wires, to connect, disconnect and save as patchbays | `44_apps` |
 | `rtaudio` | 6.0.1 | C++ real-time audio I/O classes over ALSA and PulseAudio | `41_system` |
 | `shairplay` | 0.9.0.git20180824 | AirPlay (RAOP) audio receiver library — Kodi's AirTunes target | `41_system` |
 | `wiremix` | 0.11.0 | PipeWire mixer and routing panel for the terminal | `42_graphics` |
-| `wireplumber` | 0.5.19 | PipeWire's session manager — device policy, routing and Bluetooth profiles | `42_graphics` |
+| `wireplumber` | 0.5.21 | PipeWire's session manager — device policy, routing and Bluetooth profiles | `42_graphics` |
 
 Notes:
 
@@ -3777,7 +3775,7 @@ ports, under `ports/core/music-libs/`.
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `adplug` | 2.4 | AdLib/OPL2 sound player library for DOS-era game and tracker music, with the adplugdb database tool | `41_system` |
-| `fluidr3-gm-sf3` | 4.7.7 | FluidR3 Mono General MIDI SoundFont, compressed — the default instrument set for fluidsynth and every MIDI player | `41_system` |
+| `fluidr3-gm-sf3` | 4.7.8 | FluidR3 Mono General MIDI SoundFont, compressed — the default instrument set for fluidsynth and every MIDI player | `41_system` |
 | `fluidsynth` | 2.6.3 | SoundFont MIDI synthesiser | `42_graphics` |
 | `libbinio` | 1.5 | Binary I/O stream class library, the file layer AdPlug reads through | `41_system` |
 | `libgig` | 4.6.1 | Gigasampler, DLS, SoundFont 2 and KORG sample-library file access, with the gigextract and dlsdump tools | `41_system` |
@@ -3821,8 +3819,8 @@ Music production: DAWs, audio editors, trackers, drum machines and notation. 13 
 | `ft2-clone` | 2.30 | Fasttracker II clone — the XM tracker, pixel for pixel, on SDL2 | `44_apps` |
 | `furnace` | 0.6.8.3 | Chiptune tracker for over fifty sound chips of consoles, computers and arcades | `44_apps` |
 | `hydrogen` | 1.2.7 | Pattern-based drum machine and sequencer with sample drum kits | `44_apps` |
-| `krecorder` | 26.08.3 | KDE audio recorder — record, list and play back voice clips | `44_apps` |
-| `kwave` | 26.08.3 | KDE sound editor — record, cut, filter and convert WAV, FLAC, MP3, Ogg Vorbis and Opus | `44_apps` |
+| `krecorder` | 26.12.0 | KDE audio recorder — record, list and play back voice clips | `44_apps` |
+| `kwave` | 26.12.0 | KDE sound editor — record, cut, filter and convert WAV, FLAC, MP3, Ogg Vorbis and Opus | `44_apps` |
 | `lmms` | 1.2.2 | Pattern-based music production: sequencer, synthesizers, samples and LADSPA effects (Qt 5) | `44_apps` |
 | `milkytracker` | 1.06 | Fast Tracker II–style music tracker for XM and MOD files, on SDL2 | `44_apps` |
 | `musescore` | 4.7.7 | MuseScore Studio — music notation: write, play back, print and export scores, with the MS Basic soundfont | `44_apps` |
@@ -3856,11 +3854,11 @@ Music players, library managers and taggers. 14 ports, under `ports/core/music-p
 |---|---|---|---|
 | `audacious` | 4.6.2 | Playlist-oriented music player — Qt 6 interface, MPRIS on the session bus | `43_toolkits` |
 | `audacious-plugins` | 4.6.2 | Audacious decoders, outputs, effects and the Qt interface — without them the player opens no window and plays nothing | `44_apps` |
-| `audiotube` | 26.08.3 | YouTube Music client — search, stream and keep a library through ytmusicapi and yt-dlp | `44_apps` |
+| `audiotube` | 26.12.0 | YouTube Music client — search, stream and keep a library through ytmusicapi and yt-dlp | `44_apps` |
 | `cmus` | 2.13.0 | Console music player with a library view | `44_apps` |
-| `elisa` | 26.08.3 | KDE music player — a local music collection, played through libVLC | `44_apps` |
-| `juk` | 26.08.3 | Jukebox and music manager — a tagged collection, playlists, a tag editor and file renamer | `44_apps` |
-| `kasts` | 26.08.3 | Podcast player — subscriptions, an episode queue, downloads and chapters, on Kirigami | `44_apps` |
+| `elisa` | 26.12.0 | KDE music player — a local music collection, played through Dragon Media Backend | `44_apps` |
+| `juk` | 26.12.0 | Jukebox and music manager — a tagged collection, playlists, a tag editor and file renamer | `44_apps` |
+| `kasts` | 26.12.0 | Podcast player — subscriptions, an episode queue, downloads and chapters, on Kirigami | `44_apps` |
 | `kid3` | 3.10.2 | Audio tag editor — MP3, FLAC, Ogg, Opus, MP4 and more, with online lookup and a kid3-cli command | `44_apps` |
 | `mpd` | 0.25 | Music Player Daemon — plays music for separate client programs | `42_graphics` |
 | `picard` | 3.0.5 | Tag and rename music files from the MusicBrainz database | `44_apps` |
@@ -3988,14 +3986,14 @@ Video players and media centres, and their front-end add-ons. 11 ports, under
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `celluloid` | 0.30 | GTK 4 video player over libmpv | `44_apps` |
-| `dragon` | 26.08.3 | Dragon Player — a simple video player for files, discs and streams | `44_apps` |
+| `dragon` | 26.12.0 | Dragon Player — a simple video player for files, discs and streams | `44_apps` |
 | `haruna` | 1.9.1 | Haruna: a Qt 6 and Kirigami video player over libmpv | `44_apps` |
 | `kodi` | 21.3 | Ten-foot media centre for local and network video, music and pictures, with add-ons | `44_apps` |
 | `mpv` | 0.42.0 | Command-line media player for Wayland, with no toolkit | `42_graphics` |
 | `mpv-mpris` | 1.3 | Puts mpv on the session bus, so the media keys and the panel reach it | `44_apps` |
-| `plasmatube` | 26.08.3 | Video client — watch YouTube through Invidious or Piped, and PeerTube, played by mpv | `44_apps` |
+| `plasmatube` | 26.12.0 | Video client — watch YouTube through Invidious or Piped, and PeerTube, played by mpv | `44_apps` |
 | `smplayer` | 26.8.29 | Qt front end for mpv that remembers where every file stopped | `44_apps` |
-| `telly-skout` | 26.08.3 | TV guide — programme listings by channel from TV Spielfilm or any XMLTV source | `44_apps` |
+| `telly-skout` | 26.12.0 | TV guide — programme listings by channel from TV Spielfilm or any XMLTV source | `44_apps` |
 | `uosc` | 5.13.0 | Minimalist, proximity-based on-screen controls, menus and playlist for mpv | `44_apps` |
 | `vlc` | 3.0.24 | VLC media player 3 with its Qt 5 interface — plays files, discs, devices and streams | `43_toolkits` |
 
@@ -4030,13 +4028,13 @@ Video editing, transcoding, muxing, recording, streaming and webcam apps. 10 por
 | `avidemux` | 2.8.1 | Qt 6 video cutter, filter and encoder | `44_apps` |
 | `blind` | 1.1 | Video editing as a pipeline of small programs over raw frames | `44_apps` |
 | `handbrake` | 1.11.2 | HandBrake video transcoder: the GTK 4 application and HandBrakeCLI | `44_apps` |
-| `kamoso` | 26.08.3 | KDE webcam booth — take pictures and record videos from a camera | `44_apps` |
-| `kdenlive` | 26.08.3 | Kdenlive: the KDE multi-track video editor, on MLT | `44_apps` |
+| `kamoso` | 26.12.0 | KDE webcam booth — take pictures and record videos from a camera | `44_apps` |
+| `kdenlive` | 26.12.0 | Kdenlive: the KDE multi-track video editor, on MLT | `44_apps` |
 | `mkvtoolnix` | 104.0 | MKVToolNix: create, split, edit and inspect Matroska files, with the Qt 6 GUI | `44_apps` |
 | `obs-studio` | 33.0.3 | OBS Studio: screen recording and live streaming, with PipeWire screen capture on Wayland | `44_apps` |
-| `plasma-camera` | 26.08.3 | Camera app — photos and video from libcamera devices such as laptop webcams | `44_apps` |
+| `plasma-camera` | 26.12.0 | Camera app — photos and video from libcamera devices such as laptop webcams | `44_apps` |
 | `shotcut` | 26.11.15 | Shotcut: a Qt 6 video editor on MLT, with no KDE Frameworks | `44_apps` |
-| `yt-dlp` | 2026.11.23 | Download video and audio from YouTube and thousands of other sites | `41_system` |
+| `yt-dlp` | 2026.12.06 | Download video and audio from YouTube and thousands of other sites | `41_system` |
 
 Notes:
 
@@ -4064,8 +4062,8 @@ ports, under `ports/core/game-libs/`.
 | `enet` | 1.3.18 | Reliable UDP networking for games | `41_system` |
 | `gamemode` | 1.8.2 | Feral GameMode — a per-user daemon that sets the CPU governor and I/O priority while a game runs | `41_system` |
 | `glm` | 1.0.3 | OpenGL Mathematics: header-only C++ vectors and matrices in GLSL's terms | `41_system` |
-| `libkdegames` | 26.08.3 | Common code, card decks and sound for the KDE games | `43_toolkits` |
-| `libkmahjongg` | 26.08.3 | Tile sets, backgrounds and the rendering code shared by the KDE Mahjongg games | `43_toolkits` |
+| `libkdegames` | 26.12.0 | Common code, card decks and sound for the KDE games | `43_toolkits` |
+| `libkmahjongg` | 26.12.0 | Tile sets, backgrounds and the rendering code shared by the KDE Mahjongg games | `43_toolkits` |
 | `love` | 11.5 | Lua 2D game framework, and the runtime that opens a .love game | `42_graphics` |
 | `mangohud` | 0.8.4 | MangoHud — a Vulkan and OpenGL overlay showing frame rate, frame times and CPU and GPU load | `42_graphics` |
 | `physfs` | 3.2.0 | Read game data from directories and ZIP, 7z, WAD, GRP and other archives as one tree | `41_system` |
@@ -4105,12 +4103,12 @@ Action, arcade, racing, platform and sandbox games. 13 ports, under `ports/core/
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `bomber` | 26.08.3 | Arcade game: bomb the city flat before the plane comes down on the buildings | `44_apps` |
+| `bomber` | 26.12.0 | Arcade game: bomb the city flat before the plane comes down on the buildings | `44_apps` |
 | `ddnet` | 20.2.1 | DDraceNetwork — the cooperative Teeworlds racing game, its client, server and map tools | `44_apps` |
-| `granatier` | 26.08.3 | Bomberman-style arcade game: blast the other players out of the arena | `44_apps` |
-| `ksnakeduel` | 26.08.3 | Light-cycle duel: make the other snake crash first, against the computer or a second player | `44_apps` |
-| `kspaceduel` | 26.08.3 | Two satellites duel around a sun, with gravity, energy and bullets | `44_apps` |
-| `luanti` | 5.18.0 | Voxel game engine, with Minetest Game for offline play | `44_apps` |
+| `granatier` | 26.12.0 | Bomberman-style arcade game: blast the other players out of the arena | `44_apps` |
+| `ksnakeduel` | 26.12.0 | Light-cycle duel: make the other snake crash first, against the computer or a second player | `44_apps` |
+| `kspaceduel` | 26.12.0 | Two satellites duel around a sun, with gravity, energy and bullets | `44_apps` |
+| `luanti` | 5.18.1 | Voxel game engine, with Minetest Game for offline play | `44_apps` |
 | `moon-buggy` | 1.1.0 | Drive a buggy across the moon, jumping craters and shooting meteors | `41_system` |
 | `neverball` | 1.6.0 | Neverball and Neverputt — tilt the floor to roll a ball through 3D obstacle courses, and minigolf on the same engine | `44_apps` |
 | `powder-toy` | 100.1.400 | The Powder Toy — a falling-sand physics sandbox of air pressure, heat, gravity and electronics, with local saves | `44_apps` |
@@ -4145,7 +4143,7 @@ First-person shooters, Doom and Quake engines, and their data. 11 ports, under
 | `chocolate-doom` | 3.1.1 | Doom engine faithful to the DOS original — Doom, Heretic, Hexen and Strife | `44_apps` |
 | `crispy-doom` | 7.2 | Limit-removing Doom engine — Chocolate Doom with higher resolution and quality-of-life fixes | `44_apps` |
 | `deutex` | 5.2.3 | Doom WAD composer and decomposer — builds an IWAD from lumps, PNGs and sounds | `41_system` |
-| `dsda-doom` | 0.30.1 | Speedrunning Doom engine from the PrBoom+ line — Boom, MBF21, UMAPINFO, OpenGL renderer | `44_apps` |
+| `dsda-doom` | 0.30.2 | Speedrunning Doom engine from the PrBoom+ line — Boom, MBF21, UMAPINFO, OpenGL renderer | `44_apps` |
 | `freedoom` | 0.13.0 | Free game data for Doom engines — Phase 1, Phase 2 and FreeDM IWADs built from their lumps | `42_graphics` |
 | `ioquake3` | 1.36.20260917 | Quake III Arena engine — the maintained id Tech 3 with SDL, OpenAL, VoIP and current renderers | `44_apps` |
 | `ironwail` | 0.8.2 | Quake engine from the QuakeSpasm line, with an OpenGL renderer that keeps the original look | `44_apps` |
@@ -4178,7 +4176,7 @@ Strategy, simulation and space-trading games, and their data. 13 ports, under
 | `endless-sky` | 0.11.4 | 2D space trading, exploration and combat in the spirit of Escape Velocity | `44_apps` |
 | `fheroes2` | 1.1.18 | Heroes of Might and Magic II engine, for a player's own copy of the game data | `44_apps` |
 | `freeciv` | 3.2.7 | Turn-based empire-building strategy in the Civilization tradition, SDL2 client and server | `44_apps` |
-| `ksirk` | 26.08.3 | World-domination strategy game in the style of Risk, with a skin editor | `44_apps` |
+| `ksirk` | 26.12.0 | World-domination strategy game in the style of Risk, with a skin editor | `44_apps` |
 | `openrct2` | 0.5.7 | RollerCoaster Tycoon 2 engine, for a player's own copy of the RCT2 or RCT Classic data | `44_apps` |
 | `openttd` | 15.3 | Transport Tycoon Deluxe engine — build rail, road, air and sea networks | `44_apps` |
 | `openttd-opengfx` | 8.0 | OpenGFX: the free graphics base set for OpenTTD | `41_system` |
@@ -4211,7 +4209,7 @@ RPGs, roguelikes and interactive fiction. 8 ports, under `ports/core/games-rpg/`
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `brogue-ce` | 1.15.1 | Brogue Community Edition — a roguelike of 26 dungeon levels, drawn in SDL2 tiles or glyphs | `44_apps` |
+| `brogue-ce` | 1.16 | Brogue Community Edition — a roguelike of 26 dungeon levels, drawn in SDL2 tiles or glyphs | `44_apps` |
 | `cataclysm-dda` | 0.I.1 | Cataclysm: Dark Days Ahead — turn-based survival in a procedurally generated post-apocalyptic world, in its tiles build | `44_apps` |
 | `crawl-tiles` | 0.34.1 | Dungeon Crawl Stone Soup — the open-ended roguelike of the Orb of Zot, in its graphical tiles build | `44_apps` |
 | `devilutionx` | 1.5.5 | Diablo and Hellfire engine, for a player's own copy of the game data | `44_apps` |
@@ -4243,51 +4241,51 @@ from. 48 ports, under `ports/core/games-board/`.
 |---|---|---|---|
 | `aisleriot` | 3.22.35 | Over eighty solitaire card games, each written in Scheme | `44_apps` |
 | `black-hole-solver` | 1.14.0 | Solver for the Black Hole, All in a Row and Golf patience games | `41_system` |
-| `bovo` | 26.08.3 | Gomoku: five in a row against the computer on a pen-and-paper board | `44_apps` |
+| `bovo` | 26.12.0 | Gomoku: five in a row against the computer on a pen-and-paper board | `44_apps` |
 | `bsd-games` | 2.17 | Three of the BSD games — Colossal Cave, tetris and worm | `41_system` |
 | `chess-tui` | 2.9.0 | Chess in a terminal, against Stockfish or a second player | `41_system` |
 | `freecell-solver` | 6.16.0 | Solver for Freecell, Simple Simon and related patience games, as a library and a command | `41_system` |
-| `gnome-mahjongg` | 51.1 | Match pairs of mahjong tiles until the board is clear | `44_apps` |
+| `gnome-mahjongg` | 51.2 | Match pairs of mahjong tiles until the board is clear | `44_apps` |
 | `gnome-mines` | 50.0 | Clear hidden mines from a minefield | `44_apps` |
 | `gnome-sudoku` | 51.0.1 | Sudoku, the number-grid puzzle, generated at four difficulties | `44_apps` |
 | `gnugo` | 3.8 | GNU Go — a Go engine that plays over GTP, and the opponent for KDE's Kigo | `41_system` |
-| `kajongg` | 26.08.3 | Classical four-player Mah Jongg, with computer players and a game server | `44_apps` |
-| `kapman` | 26.08.3 | Pac-Man clone: eat every pill in the maze while the ghosts hunt you | `44_apps` |
-| `katomic` | 26.08.3 | Slide atoms into place to build the molecule | `44_apps` |
-| `kblackbox` | 26.08.3 | Black Box logic game: find the hidden balls by firing laser rays into the box | `44_apps` |
-| `kblocks` | 26.08.3 | The falling-blocks game, against the clock or a computer player | `44_apps` |
-| `kbounce` | 26.08.3 | Fence off the field while the balls bounce around it | `44_apps` |
-| `kbreakout` | 26.08.3 | Breakout: keep the ball in play with the paddle and break every brick | `44_apps` |
-| `kdiamond` | 26.08.3 | Match three: swap neighbouring diamonds into lines of three or more | `44_apps` |
-| `kdominate` | 26.08.3 | Ataxx-style tactics: spread across the board and convert your opponent's pieces | `44_apps` |
-| `kfourinline` | 26.08.3 | Four in a row against the computer, or against another player over the network | `44_apps` |
-| `kgoldrunner` | 26.08.3 | Lode Runner-style puzzle: collect the gold, dig traps and dodge the enemies | `44_apps` |
-| `kigo` | 26.08.3 | Go board game, played against GNU Go or any engine that speaks GTP | `44_apps` |
-| `killbots` | 26.08.3 | Turn-based robot evasion: lure the killer robots into wrecking each other | `44_apps` |
-| `kiriki` | 26.08.3 | Yahtzee-style dice game for up to six players, human or computer | `44_apps` |
-| `kjumpingcube` | 26.08.3 | Territory dice game: grow your cubes until they jump and take their neighbours | `44_apps` |
-| `klickety` | 26.08.3 | SameGame-style puzzle: clear the board by removing groups of same-coloured blocks | `44_apps` |
-| `klines` | 26.08.3 | Color Lines: line up five balls of one colour before the board fills | `44_apps` |
-| `kmahjongg` | 26.08.3 | Mahjong solitaire: clear the board by matching pairs of free tiles | `44_apps` |
-| `kmines` | 26.08.3 | The classic minesweeper, on a themed board | `44_apps` |
-| `knavalbattle` | 26.08.3 | Battleship: sink the hidden fleet, against the computer or over the network | `44_apps` |
-| `knetwalk` | 26.08.3 | Turn the cable pieces until every terminal is connected to the server | `44_apps` |
-| `knights` | 26.08.3 | Chess board for local engines, two players at one desk or the Free Internet Chess Server | `44_apps` |
-| `kolf` | 26.08.3 | Miniature golf on top-down courses, with a course editor | `44_apps` |
-| `kollision` | 26.08.3 | Steer a ball clear of the others bouncing around the field | `44_apps` |
-| `konquest` | 26.08.3 | Conquer the galaxy by sending fleets of ships between planets | `44_apps` |
-| `kpat` | 26.08.3 | KPatience — fourteen solitaire card games, with a solver for each deal | `44_apps` |
-| `kreversi` | 26.08.3 | Reversi against the computer or a second player | `44_apps` |
-| `kshisen` | 26.08.3 | Shisen-Sho: clear the board by joining pairs of tiles with a path of at most two turns | `44_apps` |
-| `ksquares` | 26.08.3 | Dots and Boxes: draw lines and complete squares, against the computer or friends | `44_apps` |
-| `ksudoku` | 26.08.3 | Sudoku, jigsaw, killer and 3-D Roxdoku puzzles, generated and solved | `44_apps` |
-| `ktuberling` | 26.08.3 | Potato Guy: a picture-stamping game for children, with sounds and several playgrounds | `44_apps` |
-| `kubrick` | 26.08.3 | Rubik's Cube puzzles in 3D, in several sizes and shapes, with solving demos | `44_apps` |
-| `lskat` | 26.08.3 | Lieutenant Skat: a card game for two, from the Skat family | `44_apps` |
-| `palapeli` | 26.08.3 | Jigsaw puzzles cut from any picture, with pieces moved freely on an open table | `44_apps` |
-| `picmi` | 26.08.3 | Nonograms: reveal the hidden picture from the number clues | `44_apps` |
+| `kajongg` | 26.12.0 | Classical four-player Mah Jongg, with computer players and a game server | `44_apps` |
+| `kapman` | 26.12.0 | Pac-Man clone: eat every pill in the maze while the ghosts hunt you | `44_apps` |
+| `katomic` | 26.12.0 | Slide atoms into place to build the molecule | `44_apps` |
+| `kblackbox` | 26.12.0 | Black Box logic game: find the hidden balls by firing laser rays into the box | `44_apps` |
+| `kblocks` | 26.12.0 | The falling-blocks game, against the clock or a computer player | `44_apps` |
+| `kbounce` | 26.12.0 | Fence off the field while the balls bounce around it | `44_apps` |
+| `kbreakout` | 26.12.0 | Breakout: keep the ball in play with the paddle and break every brick | `44_apps` |
+| `kdiamond` | 26.12.0 | Match three: swap neighbouring diamonds into lines of three or more | `44_apps` |
+| `kdominate` | 26.12.0 | Ataxx-style tactics: spread across the board and convert your opponent's pieces | `44_apps` |
+| `kfourinline` | 26.12.0 | Four in a row against the computer, or against another player over the network | `44_apps` |
+| `kgoldrunner` | 26.12.0 | Lode Runner-style puzzle: collect the gold, dig traps and dodge the enemies | `44_apps` |
+| `kigo` | 26.12.0 | Go board game, played against GNU Go or any engine that speaks GTP | `44_apps` |
+| `killbots` | 26.12.0 | Turn-based robot evasion: lure the killer robots into wrecking each other | `44_apps` |
+| `kiriki` | 26.12.0 | Yahtzee-style dice game for up to six players, human or computer | `44_apps` |
+| `kjumpingcube` | 26.12.0 | Territory dice game: grow your cubes until they jump and take their neighbours | `44_apps` |
+| `klickety` | 26.12.0 | SameGame-style puzzle: clear the board by removing groups of same-coloured blocks | `44_apps` |
+| `klines` | 26.12.0 | Color Lines: line up five balls of one colour before the board fills | `44_apps` |
+| `kmahjongg` | 26.12.0 | Mahjong solitaire: clear the board by matching pairs of free tiles | `44_apps` |
+| `kmines` | 26.12.0 | The classic minesweeper, on a themed board | `44_apps` |
+| `knavalbattle` | 26.12.0 | Battleship: sink the hidden fleet, against the computer or over the network | `44_apps` |
+| `knetwalk` | 26.12.0 | Turn the cable pieces until every terminal is connected to the server | `44_apps` |
+| `knights` | 26.12.0 | Chess board for local engines, two players at one desk or the Free Internet Chess Server | `44_apps` |
+| `kolf` | 26.12.0 | Miniature golf on top-down courses, with a course editor | `44_apps` |
+| `kollision` | 26.12.0 | Steer a ball clear of the others bouncing around the field | `44_apps` |
+| `konquest` | 26.12.0 | Conquer the galaxy by sending fleets of ships between planets | `44_apps` |
+| `kpat` | 26.12.0 | KPatience — fourteen solitaire card games, with a solver for each deal | `44_apps` |
+| `kreversi` | 26.12.0 | Reversi against the computer or a second player | `44_apps` |
+| `kshisen` | 26.12.0 | Shisen-Sho: clear the board by joining pairs of tiles with a path of at most two turns | `44_apps` |
+| `ksquares` | 26.12.0 | Dots and Boxes: draw lines and complete squares, against the computer or friends | `44_apps` |
+| `ksudoku` | 26.12.0 | Sudoku, jigsaw, killer and 3-D Roxdoku puzzles, generated and solved | `44_apps` |
+| `ktuberling` | 26.12.0 | Potato Guy: a picture-stamping game for children, with sounds and several playgrounds | `44_apps` |
+| `kubrick` | 26.12.0 | Rubik's Cube puzzles in 3D, in several sizes and shapes, with solving demos | `44_apps` |
+| `lskat` | 26.12.0 | Lieutenant Skat: a card game for two, from the Skat family | `44_apps` |
+| `palapeli` | 26.12.0 | Jigsaw puzzles cut from any picture, with pieces moved freely on an open table | `44_apps` |
+| `picmi` | 26.12.0 | Nonograms: reveal the hidden picture from the number clues | `44_apps` |
 | `qqwing` | 1.3.4 | Sudoku generator and solver, as a C++ library and a command | `41_system` |
-| `skladnik` | 26.08.3 | Sokoban: push every gem into the store room | `44_apps` |
+| `skladnik` | 26.12.0 | Sokoban: push every gem into the store room | `44_apps` |
 | `stockfish` | 19 | UCI chess engine, with its evaluation network built in | `41_system` |
 
 Notes:
@@ -4319,10 +4317,10 @@ Standalone emulators of computers and consoles, and compatibility layers. 19 por
 | `amiberry` | 8.5.0 | Amiga emulator from the A500 to the A4000 and CD32, with WHDLoad booting and the AROS ROMs | `44_apps` |
 | `dosbox-staging` | 0.83.1 | DOS PC emulator for games and old software | `44_apps` |
 | `dosbox-x` | 2026.10.01 | x86 PC emulator for DOS, Windows 3.x/9x, PC-98 and PCjr/Tandy software | `44_apps` |
-| `fuse-emulator` | 1.10.1 | The Free Unix Spectrum Emulator: ZX Spectrum 16K to +3, Pentagon and Timex, with its ROMs | `44_apps` |
+| `fuse-emulator` | 1.10.2 | The Free Unix Spectrum Emulator: ZX Spectrum 16K to +3, Pentagon and Timex, with its ROMs | `44_apps` |
 | `hatari` | 2.6.1 | Atari ST, STE, TT and Falcon emulator, with the Hatari UI configuration front end | `44_apps` |
 | `libretro-mgba` | 0.10.5 | mGBA as a libretro core — Game Boy Advance, Game Boy and Game Boy Color in RetroArch | `41_system` |
-| `libspectrum` | 1.8.0 | ZX Spectrum emulator file formats — snapshots, tapes, disks and RZX recordings | `41_system` |
+| `libspectrum` | 1.9.0 | ZX Spectrum emulator file formats — snapshots, tapes, disks and RZX recordings | `41_system` |
 | `mednafen` | 1.32.1 | Command-line multi-system emulator: NES, SNES, Game Boy, GBA, Mega Drive, PC Engine, PlayStation, Saturn and more | `44_apps` |
 | `mgba` | 0.10.5 | Game Boy Advance, Game Boy and Game Boy Color emulator, SDL front end | `44_apps` |
 | `mupen64plus` | 2.6.0 | Nintendo 64 emulator: core, console front end, SDL audio and input, HLE RSP, Rice and Glide64mk2 video | `44_apps` |
@@ -4387,33 +4385,33 @@ Learning software, offline encyclopedias and reference dictionaries. 28 ports, u
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `artikulate` | 26.08.3 | KDE pronunciation trainer — record yourself and compare with native speakers | `44_apps` |
-| `blinken` | 26.08.3 | KDE memory game — repeat ever longer sequences of lights and sounds | `44_apps` |
+| `artikulate` | 26.12.0 | KDE pronunciation trainer — record yourself and compare with native speakers | `44_apps` |
+| `blinken` | 26.12.0 | KDE memory game — repeat ever longer sequences of lights and sounds | `44_apps` |
 | `gcompris` | 26.2 | Educational activities for children aged 2 to 10 — reading, counting, science, games and art | `44_apps` |
 | `goldendict-ng` | 26.11.1 | Dictionary lookup — StarDict, DSL, MDict, ZIM, Babylon and hunspell morphology, offline | `44_apps` |
-| `kalm` | 26.08.3 | Breathing exercises — guided techniques with an animated pace to follow | `44_apps` |
-| `kalzium` | 26.08.3 | KDE periodic table of the elements — properties, isotopes, spectra and a molar mass calculator | `44_apps` |
-| `kanagram` | 26.08.3 | KDE anagram game — unscramble words from KVTML vocabulary lists, with spoken hints | `44_apps` |
-| `kbruch` | 26.08.3 | KDE fraction trainer — exercises on fractions, ratios, percentages and factorisation | `44_apps` |
-| `kdeedu-data` | 26.08.3 | KDE Education shared data — KVTML vocabulary lists and icons for the education apps | `43_toolkits` |
-| `kgeography` | 26.08.3 | KDE geography trainer — maps, capitals and flags of countries and regions, as quizzes | `44_apps` |
-| `khangman` | 26.08.3 | KDE hangman game — guess words from KVTML vocabulary lists in many languages | `44_apps` |
-| `kiten` | 26.08.3 | KDE Japanese reference — EDICT and KANJIDIC dictionary, kanji browser and radical search | `44_apps` |
+| `kalm` | 26.12.0 | Breathing exercises — guided techniques with an animated pace to follow | `44_apps` |
+| `kalzium` | 26.12.0 | KDE periodic table of the elements — properties, isotopes, spectra and a molar mass calculator | `44_apps` |
+| `kanagram` | 26.12.0 | KDE anagram game — unscramble words from KVTML vocabulary lists, with spoken hints | `44_apps` |
+| `kbruch` | 26.12.0 | KDE fraction trainer — exercises on fractions, ratios, percentages and factorisation | `44_apps` |
+| `kdeedu-data` | 26.12.0 | KDE Education shared data — KVTML vocabulary lists and icons for the education apps | `43_toolkits` |
+| `kgeography` | 26.12.0 | KDE geography trainer — maps, capitals and flags of countries and regions, as quizzes | `44_apps` |
+| `khangman` | 26.12.0 | KDE hangman game — guess words from KVTML vocabulary lists in many languages | `44_apps` |
+| `kiten` | 26.12.0 | KDE Japanese reference — EDICT and KANJIDIC dictionary, kanji browser and radical search | `44_apps` |
 | `kiwix-desktop` | 2.5.1 | Offline reader for ZIM libraries such as Wikipedia, with search, tabs and a reading list | `44_apps` |
 | `kiwix-tools` | 3.8.2 | kiwix-serve, kiwix-manage and kiwix-search over ZIM archives | `41_system` |
-| `klettres` | 26.08.3 | KDE alphabet trainer — letters and syllables spoken aloud, in 22 languages | `44_apps` |
+| `klettres` | 26.12.0 | KDE alphabet trainer — letters and syllables spoken aloud, in 22 languages | `44_apps` |
 | `kolibri` | 0.19.5 | Offline learning platform — courses, lessons and quizzes from content channels, served on the LAN | `41_system` |
-| `ktouch` | 26.08.3 | KDE touch typing tutor — graded courses, keyboard layouts and progress statistics | `44_apps` |
-| `kturtle` | 26.08.3 | KDE educational programming environment — steer a turtle with TurtleScript and learn to program | `44_apps` |
-| `kwordquiz` | 26.08.3 | KDE flashcard trainer — flashcards, multiple choice and question-and-answer quizzes on KVTML decks | `44_apps` |
-| `libkeduvocdocument` | 26.08.3 | KDE vocabulary document library — reads and writes the KVTML files of Parley and KWordQuiz | `43_toolkits` |
+| `ktouch` | 26.12.0 | KDE touch typing tutor — graded courses, keyboard layouts and progress statistics | `44_apps` |
+| `kturtle` | 26.12.0 | KDE educational programming environment — steer a turtle with TurtleScript and learn to program | `44_apps` |
+| `kwordquiz` | 26.12.0 | KDE flashcard trainer — flashcards, multiple choice and question-and-answer quizzes on KVTML decks | `44_apps` |
+| `libkeduvocdocument` | 26.12.0 | KDE vocabulary document library — reads and writes the KVTML files of Parley and KWordQuiz | `43_toolkits` |
 | `libkiwix` | 14.2.1 | The library under kiwix-serve and kiwix-desktop that searches and serves ZIM archives | `41_system` |
 | `libzim` | 9.8.2 | Library that reads and writes ZIM archives, the format offline Wikipedia ships in | `41_system` |
-| `minuet` | 26.08.3 | KDE ear trainer — intervals, chords, scales and rhythm, played through FluidSynth | `44_apps` |
-| `parley` | 26.08.3 | KDE vocabulary trainer — spaced repetition over KVTML word lists, with themes and HTML export | `44_apps` |
-| `rocs` | 26.08.3 | KDE graph theory IDE — draw graphs and run algorithms on them in JavaScript | `44_apps` |
+| `minuet` | 26.12.0 | KDE ear trainer — intervals, chords, scales and rhythm, played through FluidSynth | `44_apps` |
+| `parley` | 26.12.0 | KDE vocabulary trainer — spaced repetition over KVTML word lists, with themes and HTML export | `44_apps` |
+| `rocs` | 26.12.0 | KDE graph theory IDE — draw graphs and run algorithms on them in JavaScript | `44_apps` |
 | `sdcv` | 0.5.5 | Look a word up in a StarDict dictionary, offline | `41_system` |
-| `step` | 26.08.3 | KDE physics simulator — mechanics, springs, gases and charged particles | `44_apps` |
+| `step` | 26.12.0 | KDE physics simulator — mechanics, springs, gases and charged particles | `44_apps` |
 | `tuxpaint` | 0.9.35 | Drawing program for children — brushes, stamps, shapes, text and magic tools | `44_apps` |
 
 Notes:
@@ -4437,7 +4435,7 @@ office-format import libraries. 27 ports, under `ports/core/office/`.
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `abiword` | 3.0.8 | AbiWord word processor — reads and writes Word, OpenDocument, RTF and HTML | `44_apps` |
-| `calligra` | 26.08.3 | Office suite — Words, Sheets, Stage and Karbon on OpenDocument, with import filters | `44_apps` |
+| `calligra` | 26.12.0 | Office suite — Words, Sheets, Stage and Karbon on OpenDocument, with import filters | `44_apps` |
 | `freexl` | 2.0.0 | Reads Excel .xls, .xlsx and LibreOffice .ods sheets, for SpatiaLite and GDAL | `41_system` |
 | `gnucash` | 5.17 | Double-entry accounting — personal and small-business books, invoices, reports | `44_apps` |
 | `gnumeric` | 1.12.62 | GNOME spreadsheet — accurate statistics, and reads Excel, OpenDocument and Lotus files | `44_apps` |
@@ -4505,7 +4503,7 @@ ports, under `ports/core/documents/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `arianna` | 26.08.3 | E-book reader — an EPUB library with progress, search and themes, rendered by foliate-js | `44_apps` |
+| `arianna` | 26.12.0 | E-book reader — an EPUB library with progress, search and themes, rendered by foliate-js | `44_apps` |
 | `calibre` | 9.19.0 | E-book library manager, converter, viewer and editor | `44_apps` |
 | `catdoc` | 0.95 | The text of Word, Excel and PowerPoint 97–2003 files on standard output — catdoc, xls2csv and catppt | `41_system` |
 | `chmlib` | 0.40a | Library for reading Microsoft Compiled HTML Help (CHM) files, with extract_chmLib | `41_system` |
@@ -4520,7 +4518,7 @@ ports, under `ports/core/documents/`.
 | `libharu` | 2.4.6 | Haru: a C library for writing PDF files — Blender's Grease Pencil PDF export | `41_system` |
 | `libspectre` | 0.2.12 | PostScript rendering library over the Ghostscript API | `41_system` |
 | `mupdf` | 1.28.7 | mutool — the PDF the command line can take apart — and the mupdf-gl and mupdf-x11 viewers | `42_graphics` |
-| `okular` | 26.08.3 | Universal document viewer — PDF, PostScript, DjVu, EPUB, XPS, comics, Markdown | `43_toolkits` |
+| `okular` | 26.12.0 | Universal document viewer — PDF, PostScript, DjVu, EPUB, XPS, comics, Markdown | `43_toolkits` |
 | `pdf4qt` | 1.7.1.0 | PDF viewer and editor — annotate, redact, sign, compare, split and merge pages | `44_apps` |
 | `pdfio` | 1.6.7 | C library for reading and writing PDF files | `41_system` |
 | `pdfium` | 7988 | Chromium's PDF renderer, as a shared library with its C headers | `42_graphics` |
@@ -4554,58 +4552,57 @@ Notes:
 
 ### pim
 
-Personal information: calendars, contacts, tasks, time tracking, notes and genealogy. 48 ports,
+Personal information: calendars, contacts, tasks, time tracking, notes and genealogy. 47 ports,
 under `ports/core/pim/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `akonadi` | 26.08.3 | KDE PIM storage service: the Akonadi server, its agent framework and its client libraries | `43_toolkits` |
-| `akonadi-calendar` | 26.08.3 | KDE PIM library that keeps calendars in Akonadi, with iTIP handling and the kalendarac reminder daemon | `43_toolkits` |
-| `akonadi-calendar-tools` | 26.08.3 | Command-line tools for Akonadi calendars — konsolekalendar and calendarjanitor | `44_apps` |
-| `akonadi-contacts` | 26.08.3 | KDE PIM libraries that keep contacts in Akonadi, with the contact editor, viewer and vCard serializer | `43_toolkits` |
-| `akonadi-import-wizard` | 26.08.3 | Wizard that imports mail, accounts, contacts and calendars from other mail clients into KDE PIM | `43_toolkits` |
-| `akonadi-search` | 26.08.3 | Xapian indexing and search for Akonadi: the indexing agent, the search plugin and the contacts runner | `43_toolkits` |
-| `akonadiconsole` | 26.08.3 | Akonadi management and debugging console — agents, collections, items, the database and notifications | `44_apps` |
+| `akonadi` | 26.12.0 | KDE PIM storage service: the Akonadi server, its agent framework and its client libraries | `43_toolkits` |
+| `akonadi-calendar` | 26.12.0 | KDE PIM library that keeps calendars in Akonadi, with iTIP handling and the kalendarac reminder daemon | `43_toolkits` |
+| `akonadi-calendar-tools` | 26.12.0 | Command-line tools for Akonadi calendars — konsolekalendar and calendarjanitor | `44_apps` |
+| `akonadi-contacts` | 26.12.0 | KDE PIM libraries that keep contacts in Akonadi, with the contact editor, viewer and vCard serializer | `43_toolkits` |
+| `akonadi-import-wizard` | 26.12.0 | Wizard that imports mail, accounts, contacts and calendars from other mail clients into KDE PIM | `43_toolkits` |
+| `akonadi-search` | 26.12.0 | Xapian indexing and search for Akonadi: the indexing agent, the search plugin and the contacts runner | `43_toolkits` |
+| `akonadiconsole` | 26.12.0 | Akonadi management and debugging console — agents, collections, items, the database and notifications | `44_apps` |
 | `calcurse` | 4.9.1 | A calendar and todo list whose storage is two text files | `41_system` |
-| `calendarsupport` | 26.08.3 | KDE PIM calendar support library: printing, incidence helpers and calendar selection for KOrganizer | `43_toolkits` |
-| `calindori` | 26.08.3 | Kirigami calendar — events, to-dos and reminders in local iCalendar files | `44_apps` |
-| `eventviews` | 26.08.3 | KDE PIM library of calendar views: agenda, month, timeline, to-do list and journal | `43_toolkits` |
-| `francis` | 26.08.3 | Pomodoro timer — focus and break periods with a progress ring and notifications | `44_apps` |
+| `calendarsupport` | 26.12.0 | KDE PIM calendar support library: printing, incidence helpers and calendar selection for KOrganizer | `43_toolkits` |
+| `calindori` | 26.12.0 | Kirigami calendar — events, to-dos and reminders in local iCalendar files | `44_apps` |
+| `eventviews` | 26.12.0 | KDE PIM library of calendar views: agenda, month, timeline, to-do list and journal | `43_toolkits` |
+| `francis` | 26.12.0 | Pomodoro timer — focus and break periods with a progress ring and notifications | `44_apps` |
 | `gramps` | 6.0.8 | Genealogy: family trees, people, places, sources and reports | `44_apps` |
-| `grantleetheme` | 26.08.3 | KDE PIM library that loads and renders KTextTemplate themes for mail, contacts and feeds | `43_toolkits` |
-| `incidenceeditor` | 26.08.3 | KDE PIM library of the event, to-do and journal editor dialogs | `43_toolkits` |
-| `itinerary` | 26.08.3 | KDE Itinerary — tickets, bookings and boarding passes on one timeline, with live connections | `44_apps` |
-| `kaddressbook` | 26.08.3 | KDE address book — Akonadi contacts and groups, LDAP search and vCard import and export | `43_toolkits` |
-| `kalarm` | 26.08.3 | Personal alarm scheduler — message, sound, command and email reminders | `44_apps` |
-| `kcalutils` | 26.08.3 | KDE PIM library of calendar utilities: incidence formatting, iCalendar to HTML and date helpers | `43_toolkits` |
-| `kclock` | 26.08.3 | Clock — alarms, timers, a stopwatch and world clocks, with a panel widget | `44_apps` |
-| `kdepim-addons` | 26.08.3 | Plugins for KDE PIM — message viewer formatters, an ad blocker, editor tools, and calendar events for the Plasma clock | `44_apps` |
-| `kdepim-runtime` | 26.08.3 | Akonadi resources and agents — IMAP, POP3, Maildir, mbox, CalDAV, CardDAV, Google, EWS and local files | `43_toolkits` |
+| `grantleetheme` | 26.12.0 | KDE PIM library that loads and renders KTextTemplate themes for mail, contacts and feeds | `43_toolkits` |
+| `incidenceeditor` | 26.12.0 | KDE PIM library of the event, to-do and journal editor dialogs | `43_toolkits` |
+| `itinerary` | 26.12.0 | KDE Itinerary — tickets, bookings and boarding passes on one timeline, with live connections | `44_apps` |
+| `kaddressbook` | 26.12.0 | KDE address book — Akonadi contacts and groups, LDAP search and vCard import and export | `43_toolkits` |
+| `kalarm` | 26.12.0 | Personal alarm scheduler — message, sound, command and email reminders | `44_apps` |
+| `kclock` | 26.12.0 | Clock — alarms, timers, a stopwatch and world clocks, with a panel widget | `44_apps` |
+| `kdepim-addons` | 26.12.0 | Plugins for KDE PIM — message viewer formatters, an ad blocker, editor tools, and calendar events for the Plasma clock | `44_apps` |
+| `kdepim-runtime` | 26.12.0 | Akonadi resources and agents — IMAP, POP3, Maildir, mbox, CalDAV, CardDAV, Google, EWS and local files | `43_toolkits` |
 | `khal` | 0.14.1 | Terminal calendar over a vdir | `41_system` |
 | `khard` | 0.22.0 | Terminal address book over a vdir | `41_system` |
-| `khealthcertificate` | 26.08.3 | Library that decodes and verifies digital health and vaccination certificates | `43_toolkits` |
-| `kitinerary` | 26.08.3 | KDE PIM library that extracts travel bookings from mail, PDF, Apple Wallet passes and ticket barcodes | `43_toolkits` |
-| `kongress` | 26.08.3 | Conference companion — talk schedules, favourites, reminders and venue indoor maps | `44_apps` |
-| `kontact` | 26.08.3 | KDE personal information suite — KMail, KOrganizer, KAddressBook and Akregator in one window | `44_apps` |
-| `kontactinterface` | 26.08.3 | KDE PIM library that embeds PIM applications in Kontact as plugins | `43_toolkits` |
-| `korganizer` | 26.08.3 | KDE calendar and scheduler — events, to-dos and journals on Akonadi | `44_apps` |
-| `kpkpass` | 26.08.3 | KDE PIM library that reads Apple Wallet .pkpass boarding passes and tickets | `43_toolkits` |
-| `kteatime` | 26.08.3 | Tea timer — counts down a steeping time from the tray and says when the tea is ready | `44_apps` |
-| `ktimer` | 26.08.3 | Countdown launcher — run a command or raise a notification once a set delay has passed | `44_apps` |
+| `khealthcertificate` | 26.12.0 | Library that decodes and verifies digital health and vaccination certificates | `43_toolkits` |
+| `kitinerary` | 26.12.0 | KDE PIM library that extracts travel bookings from mail, PDF, Apple Wallet passes and ticket barcodes | `43_toolkits` |
+| `kongress` | 26.12.0 | Conference companion — talk schedules, favourites, reminders and venue indoor maps | `44_apps` |
+| `kontact` | 26.12.0 | KDE personal information suite — KMail, KOrganizer, KAddressBook and Akregator in one window | `44_apps` |
+| `kontactinterface` | 26.12.0 | KDE PIM library that embeds PIM applications in Kontact as plugins | `43_toolkits` |
+| `korganizer` | 26.12.0 | KDE calendar and scheduler — events, to-dos and journals on Akonadi | `44_apps` |
+| `kpkpass` | 26.12.0 | KDE PIM library that reads Apple Wallet .pkpass boarding passes and tickets | `43_toolkits` |
+| `kteatime` | 26.12.0 | Tea timer — counts down a steeping time from the tray and says when the tea is ready | `44_apps` |
+| `ktimer` | 26.12.0 | Countdown launcher — run a command or raise a notification once a set delay has passed | `44_apps` |
 | `libical` | 4.0.8 | Reference implementation of the iCalendar and vCard formats | `41_system` |
-| `libkdepim` | 26.08.3 | KDE PIM shared widgets: progress manager, multi-line editors and service D-Bus interfaces | `43_toolkits` |
-| `libkgapi` | 26.08.3 | KDE library for Google Calendar, People, Drive, Tasks and Blogger APIs, with a SASL XOAUTH2 plugin | `43_toolkits` |
-| `merkuro` | 26.08.3 | Kirigami calendar, contacts and mail applications on Akonadi, with a Plasma contacts widget | `44_apps` |
+| `libkdepim` | 26.12.0 | KDE PIM shared widgets: progress manager, multi-line editors and service D-Bus interfaces | `43_toolkits` |
+| `libkgapi` | 26.12.0 | KDE library for Google Calendar, People, Drive, Tasks and Blogger APIs, with a SASL XOAUTH2 plugin | `43_toolkits` |
+| `merkuro` | 26.12.0 | Kirigami calendar, contacts and mail applications on Akonadi, with a Plasma contacts widget | `44_apps` |
 | `nb` | 7.25.6 | Notes and bookmarks in a git repository, from one command | `41_system` |
-| `pim-data-exporter` | 26.08.3 | Backs up and restores KDE PIM mail, accounts, identities, contacts, calendars and settings | `44_apps` |
-| `pimcommon` | 26.08.3 | KDE PIM shared library: autocorrection, address completion, Akonadi folder widgets and plugin interfaces | `43_toolkits` |
-| `plasma-phonebook` | 26.08.3 | Kirigami contact book — view and edit vCard contacts through KPeople | `44_apps` |
+| `pim-data-exporter` | 26.12.0 | Backs up and restores KDE PIM mail, accounts, identities, contacts, calendars and settings | `44_apps` |
+| `pimcommon` | 26.12.0 | KDE PIM shared library: autocorrection, address completion, Akonadi folder widgets and plugin interfaces | `43_toolkits` |
+| `plasma-phonebook` | 26.12.0 | Kirigami contact book — view and edit vCard contacts through KPeople | `44_apps` |
 | `qownnotes` | 26.11.18 | Plain-text Markdown notes with a live preview, to-do lists and optional Nextcloud sync | `44_apps` |
 | `taskwarrior` | 3.6.0 | Tasks with dates, dependencies and a query language | `41_system` |
 | `taskwarrior-tui` | 0.27.0 | Terminal UI for taskwarrior | `41_system` |
 | `timewarrior` | 1.10.0 | Time tracking in a text file | `41_system` |
 | `vdirsyncer` | 0.21.0 | Makes a CalDAV or CardDAV collection and a local vdir equal | `41_system` |
-| `zanshin` | 26.08.3 | Getting Things Done task manager on Akonadi to-dos, with a KRunner plugin | `44_apps` |
+| `zanshin` | 26.12.0 | Getting Things Done task manager on Akonadi to-dos, with a KRunner plugin | `44_apps` |
 | `zim` | 0.77.2 | Desktop wiki — linked notebook pages, journal, tasks and attachments in plain text | `44_apps` |
 
 Notes:
@@ -4638,11 +4635,11 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `brlaser` | 6.2.8 | CUPS driver for Brother monochrome laser printers | `41_system` |
-| `cups` | 2.4.20 | Print spooler and associated utilities | `41_system` |
+| `cups` | 2.4.21 | Print spooler and associated utilities | `41_system` |
 | `cups-browsed` | 2.1.1 | Daemon that turns printers announced on the network into local CUPS queues | `43_toolkits` |
 | `cups-filters` | 2.0.1 | The filters CUPS needs to turn a job into something a printer prints | `43_toolkits` |
 | `epson-inkjet-printer-escpr` | 1.8.10 | CUPS driver for Epson inkjet printers that speak ESC/P-R | `41_system` |
-| `foomatic-db` | 20261130 | Foomatic printer database — printer and driver XML plus manufacturer PPDs for CUPS | `44_apps` |
+| `foomatic-db` | 20261209 | Foomatic printer database — printer and driver XML plus manufacturer PPDs for CUPS | `44_apps` |
 | `foomatic-db-engine` | 4.0.13 | Foomatic PPD generator — builds CUPS PPDs from the foomatic-db printer database | `43_toolkits` |
 | `ghostscript` | 10.08.0 | PostScript and PDF interpreter | `41_system` |
 | `gimagereader` | 3.4.5 | OCR front end for Tesseract — scan or open images and PDFs, recognise and edit text | `44_apps` |
@@ -4650,9 +4647,9 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | `gutenprint` | 5.3.5 | Printer drivers for inkjet and dye-sublimation printers | `41_system` |
 | `hplip` | 3.26.6 | HP printer and scanner drivers — hpcups, the hp backend, PPDs and the hpaio SANE backend | `44_apps` |
 | `ipp-usb` | 0.9.34 | A USB printer that speaks IPP-over-USB, presented to cups as a network one | `41_system` |
-| `ksanecore` | 26.08.3 | Qt 6 library that drives SANE scanners, without a user interface | `43_toolkits` |
+| `ksanecore` | 26.12.0 | Qt 6 library that drives SANE scanners, without a user interface | `43_toolkits` |
 | `libcupsfilters` | 2.2.1 | The filter functions behind every CUPS print filter, as a library | `43_toolkits` |
-| `libksane` | 26.08.3 | Qt 6 scanner widget over ksanecore, used by Skanlite and KolourPaint | `43_toolkits` |
+| `libksane` | 26.12.0 | Qt 6 scanner widget over ksanecore, used by Skanlite and KolourPaint | `43_toolkits` |
 | `libpaper` | 2.3.0 | Library and paper(1) tool for the system's default paper size and the known paper sizes | `41_system` |
 | `libppd` | 2.1.1 | The PPD handling CUPS 3 drops, as a library for its filters and daemons | `43_toolkits` |
 | `ocrmypdf` | 17.13.0 | Adds an invisible OCR text layer to a scanned PDF, in place | `42_graphics` |
@@ -4660,8 +4657,8 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | `ptouch-print` | 1.9 | Prints text and images on Brother P-touch label printers over USB | `42_graphics` |
 | `sane-airscan` | 0.99.38 | Driverless scanning over eSCL and WSD | `44_apps` |
 | `sane-backends` | 1.4.0 | The scanner driver set, and the udev rules 70-kdos-*.rules already grant | `43_toolkits` |
-| `skanlite` | 26.08.3 | Image scanning application — preview, select and save scans through SANE | `44_apps` |
-| `skanpage` | 26.08.3 | Document scanner — scan pages through SANE, reorder and edit them, recognise the text and save searchable PDFs | `44_apps` |
+| `skanlite` | 26.12.0 | Image scanning application — preview, select and save scans through SANE | `44_apps` |
+| `skanpage` | 26.12.0 | Document scanner — scan pages through SANE, reorder and edit them, recognise the text and save searchable PDFs | `44_apps` |
 | `splix` | 2.0.2 | CUPS driver for Samsung, Xerox, Dell and Lexmark SPL2/SPLc laser printers | `44_apps` |
 | `system-config-printer` | 1.5.18 | Printer configuration tool for CUPS — add, configure and manage print queues (GTK 3) | `43_toolkits` |
 | `tessdata-eng` | 4.1.0 | English and script-detection models for the tesseract OCR engine | `41_system` |
@@ -4722,20 +4719,20 @@ statistics and plotting apps. 31 ports, under `ports/core/math/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `analitza` | 26.08.3 | KDE mathematical expression library — the parser, evaluator and 2D/3D plotter behind KAlgebra | `43_toolkits` |
-| `cantor` | 26.08.3 | Worksheet front end for Python, R, Octave, Lua, Qalculate and KAlgebra | `43_toolkits` |
+| `analitza` | 26.12.0 | KDE mathematical expression library — the parser, evaluator and 2D/3D plotter behind KAlgebra | `43_toolkits` |
+| `cantor` | 26.12.0 | Worksheet front end for Python, R, Octave, Lua, Qalculate and KAlgebra | `43_toolkits` |
 | `ceres-solver` | 2.2.0.git20251109 | Ceres Solver: non-linear least squares — Blender's camera and motion tracker | `41_system` |
 | `coolprop` | 8.1.0 | Thermophysical properties for 122 fluids, IAPWS-95 water/steam and humid air | `41_system` |
 | `cudd` | 3.0.0 | CUDD, the Colorado decision-diagram package — BDDs, ADDs and ZDDs for yices2's bit-vector reasoning | `41_system` |
 | `glpk` | 5.0 | Linear and mixed-integer programming, with its own modelling language | `41_system` |
 | `gmp` | 6.3.0 | Arbitrary-precision arithmetic library | `20_selfhost` (as a dependency) |
 | `gnuplot` | 6.0.6 | Plotting program driven by scripts, drawing to the terminal, to a Qt window or to PNG | `43_toolkits` |
-| `highs` | 1.16.0 | Linear and mixed-integer programming solver | `41_system` |
-| `kalgebra` | 26.08.3 | KDE graph calculator — expressions, 2D and 3D plots, and a console calculator | `44_apps` |
-| `kalk` | 26.08.3 | Convergent calculator — expressions, unit conversion and binary arithmetic on libqalculate | `44_apps` |
-| `kcalc` | 26.08.3 | Scientific calculator — arbitrary precision, bases, bit editing, constants and statistics | `44_apps` |
-| `kig` | 26.08.3 | KDE interactive geometry — constructions, loci, macros and Python scripts | `44_apps` |
-| `kmplot` | 26.08.3 | KDE function plotter — Cartesian, parametric, polar, implicit and differential plots | `44_apps` |
+| `highs` | 1.16.1 | Linear and mixed-integer programming solver | `41_system` |
+| `kalgebra` | 26.12.0 | KDE graph calculator — expressions, 2D and 3D plots, and a console calculator | `44_apps` |
+| `kalk` | 26.12.0 | Convergent calculator — expressions, unit conversion and binary arithmetic on libqalculate | `44_apps` |
+| `kcalc` | 26.12.0 | Scientific calculator — arbitrary precision, bases, bit editing, constants and statistics | `44_apps` |
+| `kig` | 26.12.0 | KDE interactive geometry — constructions, loci, macros and Python scripts | `44_apps` |
+| `kmplot` | 26.12.0 | KDE function plotter — Cartesian, parametric, polar, implicit and differential plots | `44_apps` |
 | `labplot` | 2.12.1 | Data visualisation and analysis: plots, fits, FFT, spreadsheets and live data | `44_apps` |
 | `libpoly` | 0.2.1 | Polynomial arithmetic and real algebraic numbers — the library yices2's MCSAT solver reasons with | `41_system` |
 | `libqalculate` | 5.13.2 | Calculator library with unit and expression parsing | `41_system` |
@@ -4773,7 +4770,7 @@ Notes:
 
 ### sci-libs
 
-Numerical and scientific-data libraries, and the unprefixed core Python science stack. 21 ports,
+Numerical and scientific-data libraries, and the unprefixed core Python science stack. 22 ports,
 under `ports/core/sci-libs/`.
 
 | Port | Version | Description | Phase |
@@ -4783,6 +4780,7 @@ under `ports/core/sci-libs/`.
 | `fftw` | 3.3.11 | Fast Fourier transform library | `41_system` |
 | `gsl` | 2.8 | GNU Scientific Library — numerical routines outside linear algebra | `41_system` |
 | `hdf5` | 2.3.0 | Hierarchical Data Format library for scientific data | `41_system` |
+| `kissfft` | 131.2.0 | Small mixed-radix fast Fourier transform library in C, real and complex, in one or more dimensions | `41_system` |
 | `libcerf` | 3.9 | Complex error, Faddeeva, Voigt and Dawson functions | `41_system` |
 | `libmed` | 6.0.1 | MED-file, the Salome mesh and field format library over HDF5 (FreeCAD FEM meshes) | `41_system` |
 | `matio` | 1.6.0 | Reads and writes MATLAB MAT files, v4, v5 and the HDF5-based v7.3 | `41_system` |
@@ -4845,7 +4843,7 @@ Astronomy, planetaria, ephemerides, FITS and satellite prediction. 14 ports, und
 | `gnuastro` | 0.24 | The GNU astronomy toolset — arithmetic, cropping, photometry, on FITS | `41_system` |
 | `gpredict` | 2.7 | Real-time satellite tracking and pass prediction with radio and rotator control | `44_apps` |
 | `libnova` | 0.15.0 | Celestial mechanics and astronomical calculation library — sun and moon rise, set and phase for Viking | `41_system` |
-| `predict` | 3.0.2 | Curses satellite tracker — passes, doppler and footprints from a TLE | `41_system` |
+| `predict` | 3.0.3 | Curses satellite tracker — passes, doppler and footprints from a TLE | `41_system` |
 | `sgp4` | 3.0 | C++ library for satellite orbit propagation from two-line element sets | `41_system` |
 | `skyfield` | 1.55 | Planet, moon and satellite positions from JPL kernels | `41_system` |
 | `stellarium` | 26.3 | Planetarium — a realistic sky in 3D, as seen with the eye, binoculars or a telescope | `44_apps` |
@@ -4911,24 +4909,24 @@ GIS, maps, projections, GPS, navigation and location. 27 ports, under `ports/cor
 | `go-pmtiles` | 1.31.2 | Create, inspect and serve PMTiles map archives | `41_system` |
 | `gpsd` | 3.28 | GPS daemon that presents receivers as a socket | `41_system` |
 | `gpxsee` | 16.20 | GPXSee: GPS track, route and waypoint viewer and analyser over offline raster and vector maps | `44_apps` |
-| `josm` | 19722 | Java OpenStreetMap editor: map data, GPS traces, imagery and validation (Java Swing) | `42_graphics` |
-| `kopeninghours` | 26.08.3 | Library that parses, validates and evaluates OpenStreetMap opening_hours expressions | `43_toolkits` |
-| `kosmindoormap` | 26.08.3 | OpenStreetMap indoor map renderer for stations and airports, with QML components | `43_toolkits` |
-| `kpublictransport` | 26.08.3 | Library and QML module for public-transport journeys, departures and onboard train Wi-Fi APIs | `43_toolkits` |
-| `ktrip` | 26.08.3 | Public transport journey planner — connections and departures through KPublicTransport | `44_apps` |
-| `kweather` | 26.08.3 | Weather forecasts — hourly and daily forecasts for saved places, with a Plasma widget and a KRunner plugin | `44_apps` |
-| `kweathercore` | 26.08.3 | Library that fetches met.no weather forecasts and alerts by place, with QML bindings | `43_toolkits` |
+| `josm` | 19729 | Java OpenStreetMap editor: map data, GPS traces, imagery and validation (Java Swing) | `42_graphics` |
+| `kopeninghours` | 26.12.0 | Library that parses, validates and evaluates OpenStreetMap opening_hours expressions | `43_toolkits` |
+| `kosmindoormap` | 26.12.0 | OpenStreetMap indoor map renderer for stations and airports, with QML components | `43_toolkits` |
+| `kpublictransport` | 26.12.0 | Library and QML module for public-transport journeys, departures and onboard train Wi-Fi APIs | `43_toolkits` |
+| `ktrip` | 26.12.0 | Public transport journey planner — connections and departures through KPublicTransport | `44_apps` |
+| `kweather` | 26.12.0 | Weather forecasts — hourly and daily forecasts for saved places, with a Plasma widget and a KRunner plugin | `44_apps` |
+| `kweathercore` | 26.12.0 | Library that fetches met.no weather forecasts and alerts by place, with QML bindings | `43_toolkits` |
 | `libgeotiff` | 1.7.4 | Reads and writes the georeferencing tags of GeoTIFF rasters, with listgeo and geotifcp | `41_system` |
 | `librttopo` | 1.1.0 | RT Topology Library — PostGIS-style topology and validity functions, for SpatiaLite | `41_system` |
 | `libspatialindex` | 2.1.0 | R-tree spatial indexing, under QGIS | `41_system` |
-| `marble` | 26.08.3 | Marble: virtual globe and world atlas, with offline Atlas, satellite and OpenStreetMap vector views | `43_toolkits` |
+| `marble` | 26.12.0 | Marble: virtual globe and world atlas, with offline Atlas, satellite and OpenStreetMap vector views | `43_toolkits` |
 | `opencpn` | 5.14.2 | Chart plotter and navigation for S-57/S-63 ENC and raster charts, AIS and GPS (wxWidgets) | `44_apps` |
 | `osm-gps-map` | 1.2.2 | GTK 3 widget that shows and caches OpenStreetMap tiles, with tracks, images and markers | `43_toolkits` |
 | `organicmaps` | 2025.09.05.1 | Organic Maps: offline maps with search and turn-by-turn routing for walking, cycling and driving, from OpenStreetMap data | `44_apps` |
 | `pdal` | 2.10.2 | Point cloud translation and processing: LAS/LAZ, E57, Draco, HDF and the pdal tool | `43_toolkits` |
 | `proj` | 9.9.0 | Cartographic projection and coordinate transformation library | `41_system` |
 | `qgis` | 4.4.0 | Desktop geographic information system, with PyQGIS and Processing | `44_apps` |
-| `qmapshack` | 1.22.0 | QMapShack: offline topographic maps, elevation models, GPS tracks and route planning with Routino | `44_apps` |
+| `qmapshack` | 1.23.0 | QMapShack: offline topographic maps, elevation models, GPS tracks and route planning with Routino | `44_apps` |
 | `routino` | 3.5 | Offline route planning over an OSM extract | `41_system` |
 | `shapelib` | 1.6.3 | Read and write ESRI shapefiles and their dBase attribute tables | `41_system` |
 | `viking` | 1.11 | GPS track, waypoint and route manager on maps, with MBTiles and gpsd (GTK 3) | `44_apps` |
@@ -5249,7 +5247,7 @@ radio. 26 ports, under `ports/core/hamradio/`.
 | `js8call` | 3.0.3 | Weak-signal keyboard-to-keyboard and store-and-forward messaging for HF amateur radio | `44_apps` |
 | `klog` | 2.6 | Amateur radio logbook with DXCC and award tracking, ADIF, LoTW and a DX cluster | `44_apps` |
 | `meshtastic-firmware` | 2.7.26 | Meshtastic radio firmware images, to flash a LoRa node with no network | `41_system` |
-| `nomadnet` | 1.5.1 | Messages, pages and files over a Reticulum mesh, in a terminal | `42_graphics` |
+| `nomadnet` | 1.5.2 | Messages, pages and files over a Reticulum mesh, in a terminal | `42_graphics` |
 | `pat` | 1.0.1 | Winlink email client for amateur radio, over ARDOP, AX.25 packet and telnet | `41_system` |
 | `qsstv` | 9.5.8 | Slow-scan television and digital image modes (HamDRM) for amateur radio | `44_apps` |
 | `rnode-firmware` | 1.86 | RNode LoRa radio firmware images, for rnodeconf to flash with no network | `41_system` |
@@ -5258,7 +5256,7 @@ radio. 26 ports, under `ports/core/hamradio/`.
 | `tlf` | 1.4.1 | Curses contest logger with hamlib and Cabrillo output | `41_system` |
 | `voacapl` | 0.7.7 | HF propagation prediction (VOACAP) | `41_system` |
 | `wsjtx` | 3.0.1 | FT8, FT4, JT65, Q65, WSPR and other weak-signal digital modes for amateur radio | `44_apps` |
-| `xastir` | 2.2.4 | APRS mapping and messaging over TNCs, AX.25 and APRS-IS (Motif, under Xwayland) | `44_apps` |
+| `xastir` | 2.2.6 | APRS mapping and messaging over TNCs, AX.25 and APRS-IS (Motif, under Xwayland) | `44_apps` |
 
 Notes:
 
@@ -5331,7 +5329,7 @@ The python3 interpreter, tkinter, and Python build, packaging and extension tool
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `python3` | 3.14.10 | The Python 3 interpreter and standard library, without tkinter | `30_foundation` |
+| `python3` | 3.14.11 | The Python 3 interpreter and standard library, without tkinter | `30_foundation` |
 | `python3-calver` | 2025.10.20 | Date-based versions for setuptools — trove-classifiers builds with it | `30_foundation` |
 | `python3-cffi` | 2.1.1 | Foreign function interface for calling C from Python | `40_lang` |
 | `python3-cppy` | 1.3.1 | C++ headers for writing CPython extensions — kiwisolver builds with it | `40_lang` |
@@ -5362,7 +5360,7 @@ The python3 interpreter, tkinter, and Python build, packaging and extension tool
 | `python3-setuptools-rust` | 1.13.0 | Builds a Rust extension from setup.py — how maturin bootstraps itself | `40_lang` |
 | `python3-setuptools-scm` | 10.3.4 | Version from VCS — matplotlib requires it at build time | `30_foundation` |
 | `python3-sip` | 6.17.3 | The binding generator PyQt6, QScintilla and QGIS are built with | `40_lang` |
-| `python3-tkinter` | 3.14.10 | Python's binding to Tk, the _tkinter module and the tkinter package, with turtle and the IDLE editor (X11 under Xwayland) | `42_graphics` |
+| `python3-tkinter` | 3.14.11 | Python's binding to Tk, the _tkinter module and the tkinter package, with turtle and the IDLE editor (X11 under Xwayland) | `42_graphics` |
 | `python3-tomlkit` | 0.15.3 | Style-preserving TOML reading and writing — hatchling requires it | `30_foundation` |
 | `python3-trove-classifiers` | 2026.9.21.13 | The canonical PyPI classifier list hatchling validates metadata against | `30_foundation` |
 | `python3-vcs-versioning` | 2.6.0 | The VCS version machinery setuptools-scm is built on | `30_foundation` |
@@ -5433,7 +5431,7 @@ files, crypto, imaging. 74 ports, under `ports/core/python-libs/`.
 | `python3-orjson` | 3.13.0 | JSON for Python, written in Rust | `40_lang` |
 | `python3-pathvalidate` | 3.3.1 | Validates and sanitises file names and paths for every platform's rules | `40_lang` |
 | `python3-pefile` | 2024.8.26 | Read and rewrite the headers of a PE executable, the format of every EFI binary | `40_lang` |
-| `python3-pikepdf` | 10.18.3 | qpdf bindings — read and rewrite a PDF without rasterising it | `42_graphics` |
+| `python3-pikepdf` | 10.18.4 | qpdf bindings — read and rewrite a PDF without rasterising it | `42_graphics` |
 | `python3-pillow` | 13.0.0 | Python imaging library | `42_graphics` |
 | `python3-pillow-heif` | 1.9.0 | HEIF and AVIF for Pillow, through libheif | `42_graphics` |
 | `python3-platformdirs` | 4.14.9 | Where a python program's config, cache and data directories are | `40_lang` |
@@ -5461,10 +5459,10 @@ files, crypto, imaging. 74 ports, under `ports/core/python-libs/`.
 | `python3-tinycss2` | 1.5.1 | CSS parser for Python — Inkscape's extension library reads style with it | `40_lang` |
 | `python3-typing-extensions` | 4.16.0 | Backported and experimental type hints for Python's typing module | `40_lang` |
 | `python3-uharfbuzz` | 0.57.0 | Cython bindings to HarfBuzz — text shaping from Python | `42_graphics` |
-| `python3-wcwidth` | 0.9.5 | The column width of a Unicode string in a terminal | `40_lang` |
+| `python3-wcwidth` | 0.9.6 | The column width of a Unicode string in a terminal | `40_lang` |
 | `python3-yaml` | 6.0.4 | Python bindings for YAML, using libyaml | `30_foundation` |
 | `python3-yapps` | 2.2.0 | Yet Another Python Parser System, the yapps2 LL(1) parser generator | `40_lang` |
-| `python3-yt-dlp-ejs` | 0.8.0 | yt-dlp's JavaScript challenge solver for YouTube, run by an external JavaScript runtime | `40_lang` |
+| `python3-yt-dlp-ejs` | 0.9.0 | yt-dlp's JavaScript challenge solver for YouTube, run by an external JavaScript runtime | `40_lang` |
 | `python3-zope-interface` | 8.7 | Interfaces for Python: declared contracts that objects provide and adapters look up | `40_lang` |
 | `python3-zstandard` | 0.25.0 | Python bindings for the zstd library | `40_lang` |
 
@@ -5519,21 +5517,21 @@ python3-* HTTP, web-framework, TLS-trust and network-stack modules. 25 ports, un
 | `python3-html5lib` | 1.1 | An HTML parser following the WHATWG HTML specification, for Python | `40_lang` |
 | `python3-httplib2` | 0.32.1 | An HTTP client with caching, keep-alive and digest authentication | `40_lang` |
 | `python3-hyperlink` | 21.0.0 | Immutable URL objects for Python, with parsing, joining and IRI to URI conversion | `40_lang` |
-| `python3-idna` | 3.20 | Internationalised domain names in applications (IDNA 2008 and UTS #46) | `40_lang` |
+| `python3-idna` | 3.21 | Internationalised domain names in applications (IDNA 2008 and UTS #46) | `40_lang` |
 | `python3-itsdangerous` | 2.2.0 | Cryptographically signed serialisation of data for passing through untrusted channels | `40_lang` |
-| `python3-lxmf` | 1.3.1 | Store-and-forward messaging over Reticulum, and the lxmd propagation node | `40_lang` |
+| `python3-lxmf` | 1.3.2 | Store-and-forward messaging over Reticulum, and the lxmd propagation node | `40_lang` |
 | `python3-meshtastic` | 2.7.11 | Meshtastic LoRa mesh client — text and position messages | `40_lang` |
 | `python3-pysocks` | 1.7.1 | SOCKS4 and SOCKS5 proxy client module for Python sockets and urllib | `40_lang` |
 | `python3-requests` | 2.34.2 | HTTP client library for Python | `40_lang` |
-| `python3-rns` | 1.6.1 | Reticulum encrypted mesh networking over LoRa, packet radio, WiFi or anything that carries bytes | `40_lang` |
-| `python3-soupsieve` | 4.1.3 | CSS selectors for Beautiful Soup | `40_lang` |
+| `python3-rns` | 1.6.2 | Reticulum encrypted mesh networking over LoRa, packet radio, WiFi or anything that carries bytes | `40_lang` |
+| `python3-soupsieve` | 4.1.4 | CSS selectors for Beautiful Soup | `40_lang` |
 | `python3-truststore` | 0.10.5 | Verify TLS against the system certificate store through the ssl module | `40_lang` |
 | `python3-twisted` | 26.10.0 | Event-driven networking engine for Python: TCP, UDP, TLS, HTTP, SSH, DNS and mail protocols | `40_lang` |
 | `python3-urllib3` | 2.8.0 | HTTP client with connection pooling, retries and TLS verification | `40_lang` |
 | `python3-waitress` | 3.0.2 | Waitress, a pure-Python production WSGI server | `40_lang` |
 | `python3-webencodings` | 0.6.1 | The WHATWG Encoding standard's labels and legacy decoders, for Python | `40_lang` |
 | `python3-werkzeug` | 3.1.9 | Werkzeug, the WSGI toolkit under Flask: request, response, routing and a development server | `40_lang` |
-| `python3-ytmusicapi` | 1.12.2 | Unofficial YouTube Music API for Python: search, library, playlists and uploads | `40_lang` |
+| `python3-ytmusicapi` | 1.12.3 | Unofficial YouTube Music API for Python: search, library, playlists and uploads | `40_lang` |
 
 Notes:
 
@@ -5553,7 +5551,7 @@ python3-* science, numerics, astronomy and geo modules. 13 ports, under `ports/c
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `python3-astropy-iers-data` | 0.2026.11.30.0.36.9 | The IERS Earth-orientation and leap-second tables astropy reads, frozen at release | `40_lang` |
+| `python3-astropy-iers-data` | 0.2026.12.7.0.34.41 | The IERS Earth-orientation and leap-second tables astropy reads, frozen at release | `40_lang` |
 | `python3-contourpy` | 1.4.0 | Contour lines and filled contours over a 2D grid — matplotlib's contouring | `41_system` |
 | `python3-cycler` | 0.12.1 | Composable style cycles — matplotlib's property cycle | `40_lang` |
 | `python3-gmpy2` | 2.3.2 | Multiple-precision integers, rationals, reals and complex numbers from python, through GMP, MPFR and MPC | `40_lang` |
@@ -5638,7 +5636,7 @@ python3-* Jupyter, kernel, language-server and debugger modules. 14 ports, under
 | `python3-nest-asyncio` | 1.6.0 | Re-entrant asyncio event loops, which ipykernel runs cells in | `40_lang` |
 | `python3-pygccxml` | 3.0.2 | C++ declarations from CastXML as a Python object tree | `40_lang` |
 | `python3-pyzmq` | 27.3.0 | Python bindings for ZeroMQ, the transport of Jupyter kernels | `41_system` |
-| `python3-tornado` | 6.6.1 | The asynchronous web server and networking library under Jupyter | `40_lang` |
+| `python3-tornado` | 6.6.2 | The asynchronous web server and networking library under Jupyter | `40_lang` |
 
 Notes:
 
@@ -5701,7 +5699,7 @@ The perl interpreter and every perl-* CPAN module. 20 ports, under `ports/core/p
 | `perl-file-sharedir` | 1.118 | Locate per-distribution and per-module shared files of perl modules | `30_foundation` |
 | `perl-file-sharedir-install` | 0.14 | Install shared files of a perl distribution — the configure-time half of File::ShareDir | `30_foundation` |
 | `perl-file-which` | 1.27 | Find the full path of an executable on PATH, in pure perl | `40_lang` |
-| `perl-font-ttf` | 1.06 | Read, edit and write TrueType and OpenType font tables from perl | `40_lang` |
+| `perl-font-ttf` | 1.07 | Read, edit and write TrueType and OpenType font tables from perl | `40_lang` |
 | `perl-io-socket-ssl` | 2.099 | TLS sockets for perl, over Net::SSLeay | `40_lang` |
 | `perl-io-string` | 1.08 | Emulate a file handle over an in-memory string in perl | `40_lang` |
 | `perl-mime-base32` | 1.303 | Base32 encoding and decoding for perl (MIME::Base32) | `40_lang` |
@@ -5710,7 +5708,7 @@ The perl interpreter and every perl-* CPAN module. 20 ports, under `ports/core/p
 | `perl-uri` | 5.40 | URI class for Perl | `40_lang` |
 | `perl-xml-parser` | 2.61 | Expat-based XML parser module for perl | `30_foundation` |
 | `perl-xml-simple` | 2.25 | Perl module that reads and writes XML as nested data structures (config files especially) | `40_lang` |
-| `perl-yaml-tiny` | 1.76 | Read and write a subset of YAML in pure perl | `40_lang` |
+| `perl-yaml-tiny` | 1.77 | Read and write a subset of YAML in pure perl | `40_lang` |
 
 Notes:
 

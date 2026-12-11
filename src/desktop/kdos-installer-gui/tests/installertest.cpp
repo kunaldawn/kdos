@@ -527,7 +527,9 @@ private Q_SLOTS:
     }
 
     /* Welcome stops when no disk can take the install, saying why in the
-     * first refused disk's words, and goes on once one can. */
+     * first refused disk's words, and goes on once one can. Under the
+     * probe's memory line it warns and still goes on; at the line, with no
+     * MemTotal read or with no line in the probe, it warns of nothing. */
     void welcomeNeedsUsableDisk()
     {
         QTemporaryDir dir;
@@ -587,6 +589,34 @@ private Q_SLOTS:
                                                        QVariantMap{{QStringLiteral("path"), QStringLiteral("/dev/vda")}, {QStringLiteral("fits"), true}}}}}))));
         QCOMPARE(page->property("complete").toBool(), true);
         QCOMPARE(page->property("problem").toString(), QString());
+        QObject *memory = page->findChild<QObject *>(QStringLiteral("memoryLow"));
+        QVERIFY(memory);
+        QCOMPARE(memory->property("visible").toBool(), false);
+
+        const QVariantList usable{QVariantMap{{QStringLiteral("path"), QStringLiteral("/dev/vda")}, {QStringLiteral("fits"), true}}};
+        const auto withMemory = [&](const QVariant &kb, const QVariant &line) {
+            QVariantMap p{{QStringLiteral("disks"), usable}};
+            if (kb.isValid()) {
+                p.insert(QStringLiteral("memory_kb"), kb);
+            }
+            if (line.isValid()) {
+                p.insert(QStringLiteral("memory_low_kb"), line);
+            }
+            QVERIFY(QMetaObject::invokeMethod(engine.rootObjects().constFirst(), "setProbe", Q_ARG(QVariant, QVariant(p))));
+        };
+        withMemory(1989632, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), true);
+        QCOMPARE(memory->property("visible").toBool(), true);
+        QVERIFY(memory->property("text").toString().contains(QStringLiteral("2037383168 B of memory, less than the 4 GB KDOS needs")));
+        QCOMPARE(page->property("complete").toBool(), true);
+        QCOMPARE(page->property("problem").toString(), QString());
+        withMemory(2883584, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        withMemory(0, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        withMemory(1989632, QVariant());
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        QCOMPARE(memory->property("visible").toBool(), false);
     }
 
     /* A disk and what an erase destroys, in the words the Disk page's row,

@@ -197,9 +197,13 @@ static void welcome_draw(KRect b)
 	snprintf(v, sizeof(v), "%s  (%d thread%s)", ki_sys.cpu, ki_sys.cores,
 		 ki_sys.cores == 1 ? "" : "s");
 	y += kv_wrap(b, y, "processor", v, KT_TEXT);
-	y += kv_wrap(b, y, "memory",
-		     kb_human_size((unsigned long long)ki_sys.mem_kb * 1024),
-		     KT_TEXT);
+	/* Under KI_MEM_LOW_KB the row says so in the warning slot, and the
+	 * install goes on: rcS's splash says the same at every boot. */
+	snprintf(v, sizeof(v), "%s%s",
+		 kb_human_size((unsigned long long)ki_sys.mem_kb * 1024),
+		 ki_mem_low() ? ", under the 4 GB KDOS needs: the largest "
+				"application is closed when memory runs out" : "");
+	y += kv_wrap(b, y, "memory", v, ki_mem_low() ? KT_WARN : KT_TEXT);
 	snprintf(v, sizeof(v), "%d disk%s visible", ki_ndisk,
 		 ki_ndisk == 1 ? "" : "s");
 	y += kv_wrap(b, y, "storage", v, ki_ndisk ? KT_TEXT : KT_ERR);

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = signon-kwallet-extension
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e80090087eddc7f823ac5647e290288e890bd6d2372aaeaa24ff17cecd0480a9  signon-kwallet-extension-26.08.3.tar.xz
+sha256      = 12488ead5a326a2d120009f86038fce64d71b9b0a88b7f35f0f61a9016f2eec4  signon-kwallet-extension-26.12.0.tar.xz
 description = signond extension that keeps the credentials of online accounts in KWallet
 homepage    = https://invent.kde.org/network/signon-kwallet-extension
 license     = GPL-2.0-or-later AND CC0-1.0

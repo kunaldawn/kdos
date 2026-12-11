@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = akonadi-calendar
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = c4d639b37e0fadf51d2ab97612bbfa1899fdb4810a24c0c9ebd9d5b35ec92d0c  akonadi-calendar-26.08.3.tar.xz
+sha256      = 4c717f781ae8356b5cea37085f8b5d7f3f602680b82c728e9dcd50982d3fedc1  akonadi-calendar-26.12.0.tar.xz
 description = KDE PIM library that keeps calendars in Akonadi, with iTIP handling and the kalendarac reminder daemon
 homepage    = https://invent.kde.org/pim/akonadi-calendar
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-3.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kcoreaddons kmime ki18n kwidgetsaddons kxmlgui kio kcodecs kdbusaddons knotifications kjobwidgets kcalendarcore kcrash kmailtransport kidentitymanagement kcalutils messagelib libkleo akonadi akonadi-contacts akonadi-mime gpgmepp qgpgme
+depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kcoreaddons kmime ki18n kwidgetsaddons kxmlgui kio kcodecs kdbusaddons knotifications kjobwidgets kcalendarcore kcrash kmailtransport kidentitymanagement messagelib libkleo akonadi akonadi-contacts akonadi-mime gpgmepp qgpgme

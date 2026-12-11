@@ -21,17 +21,13 @@ accelerated display:
   and the GuC is a microcontroller inside the Intel graphics hardware.
 
 This port is a meta, a package that installs nothing itself and exists for what it depends on. It
-depends on the eleven ports that split upstream's tree between them, so
+depends on the eight vendor ports that split upstream's tree between them, so
 `kpkg install linux-firmware` or `sudo kdos update install linux-firmware` installs the whole
-tree.
-
-Eight of the eleven are split by vendor. The other three take a laptop's Wi-Fi, Bluetooth and
-speaker amplifiers out of their vendor's port, so that the installation medium can carry them
-without the rest of that vendor. Each port builds the same tarball and keeps its share.
+tree. Each port builds the same tarball and keeps its share.
 [firmware-map](#port-firmware-map) builds it once more and records which port ships each file,
 for [`kdos firmware sync`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-firmware).
 
-The installation medium carries the seven ports most machines and most laptops need. Every
+The installation medium carries the six ports most machines and most laptops need. Every
 other one is a prebuilt package from the release's binary host, its store of packages that are
 already compiled (see
 [The base image](../../../../docs/kdos/03-architecture/packaging.md#the-base-image)).
@@ -42,18 +38,14 @@ already compiled (see
 | [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 1,047 | 49,740,843 | yes |
 | [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files | 135 | 40,039,808 | yes |
 | [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 169 | 10,742,646 | yes |
-| [firmware-atheros](#port-firmware-atheros) | `ath10k/`, `ath11k/`, `ath12k/`, `qca/` | 353 | 70,408,619 | yes |
-| [firmware-brcm](#port-firmware-brcm) | `brcm/`, `cypress/` | 142 | 12,332,752 | yes |
-| [firmware-amplifier](#port-firmware-amplifier) | `cirrus/`, `cs42l43.bin`, `ti/audio/` and the TI amplifier links at the top | 2,929 | 6,136,520 | yes |
+| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/` (`ath10k`, `ath11k` and `ath12k` among them), `qca/`, `ar3k/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 468 | 86,103,920 | yes |
+| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 163 | 14,900,487 | yes |
 | [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 507 | 114,317,252 | no |
-| [firmware-qualcomm](#port-firmware-qualcomm) | the other `ath*/`, `ar3k/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 115 | 15,695,301 | no |
-| [firmware-broadcom](#port-firmware-broadcom) | `bnx2/`, `bnx2x/`, `tigon/` | 21 | 2,567,735 | no |
-| [firmware-misc](#port-firmware-misc) | everything else: Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 953 | 118,171,243 | no |
+| [firmware-misc](#port-firmware-misc) | everything else: the Cirrus Logic and TI speaker amplifiers (`cirrus/`, `cs42l43.bin`, `ti/audio/` and the TI links at the top), Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 3,882 | 124,307,763 | no |
 
 The bytes are the files each package installs, measured from a build of upstream's 20261124
-release. Each package also carries the licence texts, 1,040,417 bytes. The medium's seven come to
-368,616,501 bytes and the four left off it to 250,751,531. The three laptop ports add
-91,999,142 bytes to the medium, licence texts included.
+release. Each package also carries the licence texts, 1,040,417 bytes. The medium's six come to
+380,743,017 bytes and the two left off it to 238,625,015.
 
 AMD's CPU microcode, the updates a processor loads for its own internal code, is in
 firmware-amd, under `amd-ucode/`. `090_initramfs.sh` concatenates it into the early microcode
@@ -99,9 +91,7 @@ meta's `depends` leaves out. That one script does six things:
 3. It fails if any symlink in the staging tree is left without a target.
 4. It gives every file and link to one port with `fw_vendor`, a shell `case` over the path
    relative to `/lib/firmware`. The first match wins, and anything unmatched goes to
-   firmware-misc. The laptop ports' patterns come before their vendor's, which would otherwise
-   match the same paths: `ath10k/`, `ath11k/` and `ath12k/` before firmware-qualcomm's
-   `ath[0-9]*/`. A link is given to the vendor of the file it resolves to, never by its own
+   firmware-misc. A link is given to the vendor of the file it resolves to, never by its own
    path. So the top-level `iwlwifi-*` links travel with `intel/iwlwifi/` and the TI amplifier
    links at the top with `ti/audio/`, and no package holds a link to another package's file. The
    vendor port's build fails if one does.
@@ -128,13 +118,16 @@ files. `replaces` otherwise asks for the replaced package to be in `depends`. Th
 in the vendor ports' `depends`, because it depends on them. It owns no path, so installing it
 again never contends with them.
 
-Each laptop port also names the port its files were split from in `replaces`: firmware-atheros
-names firmware-qualcomm, firmware-brcm names firmware-broadcom and firmware-amplifier names
-firmware-misc. On a root whose older vendor package still owns those paths, the laptop port takes
-them whichever of the two is installed first. The vendor port's own upgrade does not ship those
-paths, so it neither contends for them nor deletes them. The vendor port is not in the laptop
-port's `depends`, because that would put the whole vendor on the medium. Nothing reinstalls an
-older vendor package that still holds the paths, which is the one install the takeover refuses.
+A file never moves from one vendor port to another while a released client can update a root in
+place. `kdos update apply` on a root with no second slot installs a newer version of each package
+the root holds and every package of the world set it lacks, and the v0.2 client, which every v0.2
+machine runs for its update to the next release, installs no dependency a package gained. The
+older port's upgrade then deletes the files it no longer ships, and nothing installs the port that
+took them. On a laptop that loses its Wi-Fi firmware this way, `kdos firmware sync` has no network
+to fetch it back with. `testing/updatecompat.sh` fails a release candidate in which a file a v0.2
+package shipped belongs to a package that a v0.2 root holding the first may lack. That is why the
+medium carries firmware-qualcomm and firmware-broadcom whole and not only their laptop Wi-Fi and
+Bluetooth, and why the speaker amplifiers stay in firmware-misc, which the medium leaves out.
 
 The packages install into `/lib/firmware`. `/lib` is a link to `/usr/lib` in the KDOS root, so
 the files land in `/usr/lib/firmware`, the directory the image phase reads microcode from.

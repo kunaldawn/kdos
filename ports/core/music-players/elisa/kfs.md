@@ -1,15 +1,15 @@
 ## About
 [Elisa]{.idx} is KDE's music player for a local collection. It indexes the music on the machine,
-lets you browse it by album, artist, genre and folder, and plays it through libVLC from
-[vlc](#port-vlc). Its interface is written in QML with Kirigami.
+lets you browse it by album, artist, genre and folder, and plays it through
+[dragon-media-backend](#port-dragon-media-backend). That is KDE's audio library, which decodes with
+FFmpeg and plays through its PipeWire, PulseAudio or SDL output plugin. Its interface is written
+in QML with Kirigami.
 
 ## Flags
 
 - `-D KF_SKIP_PO_PROCESSING=ON` — builds none of the interface translations in `po/`. The image is
   English only (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_LIBVLC=ON` — stops the configure step if libVLC is missing.
-  Upstream marks libVLC as recommended and plays through QtMultimedia without it.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_Qt6DBus=ON` — with
   `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6DBusAddons=ON`, `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Crash=ON`,
   `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6FileMetaData=ON` and
@@ -35,6 +35,12 @@ is cut mid-word. The patch adds a fourth form without the remaining time, such a
 It is to be offered upstream as a merge request against `multimedia/elisa`.
 
 ## Notes
+The configure step requires Dragon Media Backend 0.90.0 or newer. Upstream's `Fetch` option would
+download and build that library inside Elisa's own build. The option is off by default and the
+build has no network, so a missing library stops the configure step. Album covers in formats Qt
+cannot read on its own come from [kimageformats](#port-kimageformats) at run time. The configure
+step looks for it but does not require it.
+
 The radio list Elisa ships points at internet streams, so it plays nothing offline. The collection
 itself is local.
 

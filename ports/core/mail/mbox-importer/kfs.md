@@ -17,6 +17,9 @@ import menu runs [akonadi-import-wizard](#port-akonadi-import-wizard) instead.
   non-English catalogue from the package anyway (see
   [size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)),
   so this only saves build time.
+- `-D USE_MOLD_LINKER=OFF` — Link with the toolchain's own linker. Upstream's default switches to
+  `mold` whenever one is installed, so the linker would depend on what happened to be present in the
+  build root.
 
 ## Notes
 

@@ -59,12 +59,11 @@ from the system before it works. The ISO has:
 
 - Intel's, AMD's, MediaTek's and Realtek's
 - the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops
-- the Cirrus and TI amplifiers of laptop speakers
 
-An NVIDIA graphics card from the GeForce GTX 950 on and less common devices need
-`sudo kdos firmware sync` first. That command needs a network: Ethernet, a USB-tethered phone or
-a Wi-Fi card that already works. The installer adds the firmware to the new system when it has a
-network.
+An NVIDIA graphics card from the GeForce GTX 950 on, the Cirrus and TI amplifiers of some laptops'
+speakers and less common devices need `sudo kdos firmware sync` first. That command needs a
+network: Ethernet, a USB-tethered phone or a Wi-Fi card that already works. The installer adds the
+firmware to the new system when it has a network.
 
 ## Download and install
 
@@ -304,15 +303,13 @@ applications still come from Debian over the network.
 
 It is many times the size of the live ISO, so it is stored in parts of under 2 GB each,
 `kdos-full-{{TAG}}.iso.part01` onwards. The [release page]({{RELEASE_URL}}) gives the exact size
-and the number of parts, and the full ISO needs a USB stick at least that large. The same parts
-are on GitHub and on the
-[SourceForge mirror](https://sourceforge.net/projects/kdos-linux/files/{{TAG}}/), and
-`SHA256SUMS` lists every part and the whole image.
+and the number of parts, and the full ISO needs a USB stick at least that large. `SHA256SUMS`
+lists every part and the whole image.
 
 The script [`kdos-get-full.sh`]({{DOWNLOAD}}/kdos-get-full.sh) does it all on Linux. It:
 
 - checks `SHA256SUMS` against the release key `{{KEYID}}` as [Check it](#check-it) does by hand
-- downloads each part from GitHub, or from SourceForge when GitHub fails
+- downloads each part from GitHub, and once more when one arrives corrupt
 - picks up where a stopped download left off
 - checks every part, joins them and checks the image
 

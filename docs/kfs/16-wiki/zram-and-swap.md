@@ -332,4 +332,4 @@ in Known gaps and [What happens around a suspend](../../kdos/04-programs/daemons
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 390.* Previous: [389. Modules and sysctl](modules-and-sysctl.md) · [Contents](../README.md) · Next: [391. Out of memory](out-of-memory.md)
+*Part XVI. System administration, chapter 391.* Previous: [390. Modules and sysctl](modules-and-sysctl.md) · [Contents](../README.md) · Next: [392. Out of memory](out-of-memory.md)

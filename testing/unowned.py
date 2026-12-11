@@ -94,6 +94,7 @@ GENERATED = (
     'usr/share/texmf-local/ls-R',
     'usr/share/kdos/alien-apps',
     'usr/share/kdos/SOURCES',
+    'usr/share/kdos/etc-pristine/image',
     'usr/share/licenses/kdos/LICENSE',
     'usr/share/swcatalog/xml/kdos-ports.xml',
     'usr/share/swcatalog/xml/kdos-debian-exclude.xml',

@@ -10,7 +10,7 @@
 
 name        = pdal
 version     = 2.10.2
-release     = 1
+release     = 2
 source      = https://github.com/PDAL/PDAL/releases/download/$version/PDAL-$version-src.tar.bz2
 sha256      = 882b97aa3ae5db682c3b2dc8edef4e29bcc7ecea51c70592e71bc1f34112ad00  pdal-2.10.2.tar.bz2
 description = Point cloud translation and processing: LAS/LAZ, E57, Draco, HDF and the pdal tool

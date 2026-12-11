@@ -1,8 +1,8 @@
-Subject: Hide the running medium, name drives by /dev node, report open errors
+Subject: Hide the running medium, name drives by /dev node
 
 ISO Image Writer lists every removable or USB block device UDisks2
-reports, in the hash order of its GetManagedObjects reply, names each by
-its UDisks2 object path, and writes on when OpenDevice fails.
+reports, in the hash order of its GetManagedObjects reply, and names each
+by its UDisks2 object path.
 
 - Skip a block device whose org.freedesktop.UDisks2.Block HintIgnore is
   true (udev's UDISKS_IGNORE), the mark a system puts on the medium it
@@ -11,33 +11,11 @@ its UDisks2 object path, and writes on when OpenDevice fails.
   selected first are the same on every launch.
 - Show each drive by its /dev node (Block.Device), not its object path:
   "/dev/sdb - QEMU HARDDISK (8.0 GiB)".
-- Check the OpenDevice reply and the QFile open, and report the error
-  text ("Could not open /dev/sda: ...") instead of failing on the first
-  block with "-1 of 1,048,576 bytes".
 - Name the chosen drive, by the same display name, in the confirmation
   before writing.
 
 To offer upstream: utilities/isoimagewriter.
 
---- a/isoimagewriter/imagewriter.cpp
-+++ b/isoimagewriter/imagewriter.cpp
-@@ -201,9 +201,15 @@
- #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
-         QDBusInterface deviceDBus("org.freedesktop.UDisks2", m_Device->m_PhysicalDevice, "org.freedesktop.UDisks2.Block", QDBusConnection::systemBus(), this);
-         QDBusReply<QDBusUnixFileDescriptor> reply = deviceDBus.call(QDBus::Block, "OpenDevice", "rw", Properties{{"flags", O_EXCL | O_SYNC | O_CLOEXEC}} );
-+        // A refused open (the device busy, or polkit saying no) carries its
-+        // reason in the reply; writing on without a descriptor would report
-+        // only a short write of -1 bytes.
-+        if (!reply.isValid())
-+            throw i18n("Could not open %1: %2", m_Device->m_Volumes.join(", "), reply.error().message());
-         QDBusUnixFileDescriptor fd = reply.value();
-         QFile deviceFile;
--        deviceFile.open(fd.fileDescriptor(), QIODevice::WriteOnly);
-+        if (!deviceFile.open(fd.fileDescriptor(), QIODevice::WriteOnly))
-+            throw i18n("Could not open %1: %2", m_Device->m_Volumes.join(", "), deviceFile.errorString());
- #endif
- 
-         qint64 readBytes;
 --- a/isoimagewriter/mainwindow.cpp
 +++ b/isoimagewriter/mainwindow.cpp
 @@ -164,16 +164,15 @@

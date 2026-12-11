@@ -303,7 +303,7 @@ The *Repeats* column marks the keys that may appear on more than one line.
 |---|---|---|---|
 | `name` | yes | | The package name |
 | `version` | yes | | Upstream's version, written without a hyphen. A package file is named `<name>-<version>-<release>.tar.xz` and is taken apart from the right, so a hyphenated version makes that name ambiguous, and preflight refuses it. Spell a tag like `1.9.0-Jumbo-1` as `1.9.0.jumbo1`, and carry upstream's own form in a helper the `source` line reads |
-| `release` | yes | | The recipe's own revision number. Bump it to force a rebuild for a reason the recipe hash cannot see |
+| `release` | yes | | The recipe's own revision number. Bump it to force a rebuild for a reason the recipe hash cannot see, and when a library the package links changes its soname while the port's version stays (see [Installed consumers of a bump](#installed-consumers-of-a-bump)) |
 | `source` | | yes | An upstream URL, a `filename::url` pair, or a bare file name beside the recipe |
 | `sha256` | | yes | `<64 hex>  <filename>`, one per declared file: every `source`, plus a vendor bundle or anything else beside the recipe the build opens |
 | `description` | preflight | | One line. `kpkg info` prints it and the binary-package index carries it; it is not a comment. It reads exactly as the port's row in [the ports catalogue](../06-reference/ports-catalogue.md) |
@@ -1743,7 +1743,7 @@ DESTDIR=$PKG cmake --install build
 | `KDE_INSTALL_LIBDIR=lib` | ECM's `KDEInstallDirs` picks `lib64` by itself, apart from the tree's `GNUInstallDirs` default, and a `usr/lib64` payload path is refused. `CMAKE_INSTALL_LIBDIR=lib` reaches it too, with a warning at every configure |
 | `KDE_INSTALL_USE_QT_SYS_PATHS=ON` | Plugins, QML modules and mkspecs go into Qt's own directories (`/usr/lib/qt6/plugins`, `/usr/lib/qt6/qml`), which is where Qt, Plasma and KIO look for them |
 | `BUILD_TESTING=OFF` | The test programs are not built or installed |
-| `KF_SKIP_PO_PROCESSING=ON` | The interface translations are not built. The image is English only and the package prune removes every other language anyway (see [Size and language policy](#size-and-language-policy)), so the flag saves build time. It also leaves out the few English catalogues some Frameworks ship, which hold only plural forms, so a count those Frameworks spell out reads as the source writes it (`5 millisecond(s)`); each such port's `kfs.md` says so. A module whose `CMakeLists.txt` depends on the translations target without checking that it exists stops the configure under it; `minuet` carries upstream's fix for that as a patch |
+| `KF_SKIP_PO_PROCESSING=ON` | The interface translations are not built. The image is English only and the package prune removes every other language anyway (see [Size and language policy](#size-and-language-policy)), so the flag saves build time. It also leaves out the few English catalogues some Frameworks ship, which hold only plural forms, so a count those Frameworks spell out reads as the source writes it (`5 millisecond(s)`); each such port's `kfs.md` says so. A module whose `CMakeLists.txt` depends on the translations target without checking that it exists stops the configure under it. Such a module needs a patch that adds the dependency only when the target exists |
 | `CMAKE_REQUIRE_FIND_PACKAGE_<Name>=ON` | ECM's feature summary drops an optional component that is not found and the build carries on, so every optional dependency the port has is named, and one that is missing stops the configure. `CMAKE_DISABLE_FIND_PACKAGE_<Name>=ON` names what must not be picked up, such as `KF6UserFeedback` and `PackageKitQt6` |
 | `-Wno-dev` | CMake's developer warnings about upstream's own CMake code fill the log and say nothing about the build |
 
@@ -1834,7 +1834,6 @@ Most fall into a few kinds:
 - **A "Get New…" entry hidden when KNewStuff is turned off:** `plasma-systemmonitor`, `kalzium`,
   `klettres`, `kwordquiz`.
 - **A path musl's layout differs on:** `plasma-workspace`'s `locales.patch`.
-- **An upstream fix not yet released:** `minuet`.
 - **KDOS's own features where they must live inside a module:** `kwin`'s sandbox policy and CRT
   effect, the sandbox badge in `kdecoration`, `breeze`, `plasma-workspace` and `plasma-desktop`,
   the boot entries on `plasma-workspace`'s logout screen, `discover`'s offline ratings,
@@ -2936,7 +2935,7 @@ on disk:
 | `/usr/share/texmf-dist/`, `/usr/share/texmf-local/` | `mktexlsr` over those two trees and `/usr/share/texmf-var`, the `ls-R` files through which every TeX program finds a file |
 | `/usr/share/applications/` | `update-desktop-database`, the `mimeinfo.cache` that `kdos-appbox open` reads for a type no `mimeapps.list` names |
 | `/usr/share/icons/<theme>/` | `gtk-update-icon-cache -q -t -f`, the `icon-theme.cache` of each theme the package touched that holds an `index.theme`; without one, every GTK program walks the theme's directories at start |
-| `/usr/lib/vlc/plugins/` | `/usr/lib/vlc/vlc-cache-gen`, the `plugins.dat` libvlc reads each plugin's description from; without it libvlc loads every plugin into the program that starts it, and a Qt 6 program such as Elisa crashes in VLC's Qt 5 interface. Under `--root` it runs inside the root, which needs root; a root whose `vlc-cache-gen` has gone loses the cache |
+| `/usr/lib/vlc/plugins/` | `/usr/lib/vlc/vlc-cache-gen`, the `plugins.dat` libvlc reads each plugin's description from; without it libvlc loads every plugin into the program that starts it, and a Qt 6 program such as Kasts crashes in VLC's Qt 5 interface. Under `--root` it runs inside the root, which needs root; a root whose `vlc-cache-gen` has gone loses the cache |
 
 A port therefore installs its schema, loader, MIME XML, font, info page, hwdb file, manual page,
 TeX file, desktop entry, icon or VLC plugin and does nothing else. A per-port hook would be the
@@ -3766,6 +3765,11 @@ this:
 - **A port not installed in that database** reads `not installed here`, never 0.
 - **A package with no needs record** is in no count. The last line says how many there are, so a
   0 beside a non-zero figure there is a floor.
+
+A soname bump also raises `release` in every consumer whose version stays. A machine with one slot
+updates from the binhost package by package, and it takes a package only when its version or its
+release differs from the installed one. A consumer left at the same version and release keeps its
+old build, which links a soname the update removed, and fails to start.
 
 Only shared libraries are counted. A Python module, a QML module or an interpreter another package
 needs is not.

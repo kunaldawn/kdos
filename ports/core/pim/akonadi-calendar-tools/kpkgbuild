@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = akonadi-calendar-tools
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 0d40c12988d8633f956a86c22f8dfd2980676576380951d649d7e9d7ebe268a8  akonadi-calendar-tools-26.08.3.tar.xz
+sha256      = 82ae203d1aced5764d0da8b06e865b2898e42eabc96d9faffa149100ba20e309  akonadi-calendar-tools-26.12.0.tar.xz
 description = Command-line tools for Akonadi calendars — konsolekalendar and calendarjanitor
 homepage    = https://invent.kde.org/pim/akonadi-calendar-tools
 license     = GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

@@ -46,8 +46,8 @@ On Linux the configure step requires `KPim6AkonadiSearch` from
 [akonadi-search](#port-akonadi-search) unless `FORCE_DISABLE_AKONADI_SEARCH` is set. This recipe
 leaves that option off, because the message list's quick search reads the index through it.
 
-Every KPim library the configure step finds must be at least PIM 6.8.3, the version of Gear
-26.08.3: [akonadi](#port-akonadi), [akonadi-mime](#port-akonadi-mime),
+Every KPim library the configure step finds must be at least PIM 6.9.0, the version of Gear
+26.12.0: [akonadi](#port-akonadi), [akonadi-mime](#port-akonadi-mime),
 [akonadi-contacts](#port-akonadi-contacts), [grantleetheme](#port-grantleetheme),
 [libgravatar](#port-libgravatar), [kidentitymanagement](#port-kidentitymanagement),
 [libkleo](#port-libkleo), [kmailtransport](#port-kmailtransport), [kmbox](#port-kmbox),

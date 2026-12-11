@@ -38,3 +38,8 @@ ticket and session-cache modules. Consumers allocate these structures themselves
 compiled without the define would disagree with the library about their layout. With the define
 in `mbedtls_config.h`, every program that includes Mbed TLS's headers sees the same value the
 library was built with.
+
+`kdos cve` lists this port behind CVE-2026-90471, because Alpine records that CVE's fix in 4.1.2
+and has no 3.6 row for it. Mbed TLS's advisory names 4.1.0 to 4.2.0 as the affected versions, and
+3.6.8's release notes, which list every other CVE fixed with it, do not name it: the 3.6 line is
+not affected, and 3.6.8 is the newest 3.6 release.

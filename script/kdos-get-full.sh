@@ -22,11 +22,12 @@
 #    raw Ed25519 key), and `openssl pkeyutl -verify` must accept the
 #    signature by that key. Nothing is downloaded past a list that fails.
 # 2. Each part SHA256SUMS lists, kdos-full-TAG.iso.part01 onwards, is
-#    downloaded from the GitHub release, and from the SourceForge mirror
-#    when GitHub fails or sends other bytes. A part arrives as <part>.dl and
-#    is renamed only once it hashes to its line, so a run that is stopped
-#    leaves <part>.dl, which the next run resumes, and a part already there
-#    is hashed again and fetched again when it does not match.
+#    downloaded from the GitHub release, and downloaded once more from the
+#    start when the bytes that came do not hash to its line. A part arrives
+#    as <part>.dl and is renamed only once it hashes to its line, so a run
+#    that is stopped leaves <part>.dl, which the next run resumes, and a
+#    part already there is hashed again and fetched again when it does not
+#    match.
 # 3. The parts are joined in order into kdos-full-TAG.iso.tmp, which is
 #    renamed only once it hashes to the whole image's line.
 # An image already in DIR that hashes to its line ends the run after step 1,
@@ -42,12 +43,11 @@
 # EXIT: 0 the image is joined and checked, 1 a check or a download failed
 # (run it again to resume), 2 usage.
 #
-# KDOS_GET_GITHUB and KDOS_GET_SF replace the two download roots, each
-# followed by /TAG/<file>, for running this against a local server.
+# KDOS_GET_GITHUB replaces the download root, followed by /TAG/<file>, for
+# running this against a local server.
 
 KEYID=ccb53bac7fdba3cd
 GITHUB=${KDOS_GET_GITHUB:-https://github.com/kunaldawn/kdos/releases/download}
-SF=${KDOS_GET_SF:-https://downloads.sourceforge.net/project/kdos-linux}
 
 usage() {
     echo "usage: sh kdos-get-full.sh [-d DIR] [-k KEYID] [--remove-parts] TAG" >&2
@@ -130,20 +130,14 @@ else
     }
 fi
 
-# small <name> — a small file of the release, whole and fresh: GitHub's,
-# else SourceForge's.
+# small <name> — a small file of the release, whole and fresh.
 small() {
-    for root in "$GITHUB" "$SF"; do
-        rm -f "$W/$1"
-        if fetch "$root/$TAG/$1" "$W/$1" && [ -s "$W/$1" ]; then
-            mv -f "$W/$1" "$1" && return 0
-        fi
-    done
-    return 1
+    rm -f "$W/$1"
+    fetch "$GITHUB/$TAG/$1" "$W/$1" && [ -s "$W/$1" ] && mv -f "$W/$1" "$1"
 }
 
 for f in SHA256SUMS SHA256SUMS.sig kdos-release.pub; do
-    small "$f" || die "cannot download $f of $TAG from GitHub or SourceForge"
+    small "$f" || die "cannot download $f of $TAG from GitHub"
 done
 
 # 1. The list, against the release key.
@@ -197,26 +191,25 @@ grep '^part ' "$W/list" | while read -r _ h p; do
         rm -f "$p"
     fi
     ok=0
-    for root in "$GITHUB" "$SF"; do
-        case $root in "$GITHUB") from=GitHub ;; *) from=SourceForge ;; esac
-        [ -s "$p.dl" ] && say "$p ($i of $n): resuming from $from" ||
-            say "$p ($i of $n): downloading from $from"
-        rc=0; fetch "$root/$TAG/$p" "$p.dl" || rc=$?
+    for try in 1 2; do
+        [ -s "$p.dl" ] && say "$p ($i of $n): resuming" ||
+            say "$p ($i of $n): downloading"
+        rc=0; fetch "$GITHUB/$TAG/$p" "$p.dl" || rc=$?
         # A part whose transfer ended in an error may still be whole: a
         # resume past its end is answered with an error.
         if [ "$rc" != 0 ] && [ -s "$p.dl" ] && [ "$(sha "$p.dl")" = "$h" ]; then
             rc=0
         elif [ "$rc" = "$HTTP_ERR" ] && [ -s "$p.dl" ]; then
             rm -f "$p.dl"
-            rc=0; fetch "$root/$TAG/$p" "$p.dl" || rc=$?
+            rc=0; fetch "$GITHUB/$TAG/$p" "$p.dl" || rc=$?
         fi
-        [ "$rc" = 0 ] || continue
+        [ "$rc" = 0 ] || break
         if [ "$(sha "$p.dl")" = "$h" ]; then
             mv -f "$p.dl" "$p" || exit 1
             ok=1
             break
         fi
-        say "$p from $from does not match SHA256SUMS; discarded"
+        say "$p does not match SHA256SUMS; discarded"
         rm -f "$p.dl"
     done
     [ "$ok" = 1 ] || die "cannot download $p whole; run again to resume"

@@ -520,7 +520,7 @@ The exact recipe counts are kept in [Status](../06-reference/status.md#scale) an
 | C libraries written for this system, under `src/libs` | 9 |
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
-| Kernel | Linux 7.3.7 |
+| Kernel | Linux 7.3.8 |
 | Applications in the catalogue | 98 |
 | Shared runtimes beneath them | 8 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |
@@ -544,11 +544,11 @@ radio or a guest. A guest is a virtual or emulated machine, or a Windows program
 code is shipped as upstream built it. For most of it no source is published. The rest needs a
 cross toolchain this tree does not carry.
 
-These ports are nothing else, `linux-firmware`'s eleven ports counted as one:
+These ports are nothing else, `linux-firmware`'s eight ports counted as one:
 
 | Port | Version | Download | What it is |
 |---|---|---|---|
-| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-brcm`, `firmware-qualcomm`, `firmware-atheros`, `firmware-amplifier`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eleven | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor, with a laptop's Wi-Fi, Bluetooth and speaker amplifiers in ports of their own; `linux-firmware` is the meta that installs all eleven |
+| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
 | `intel-ucode` | 20261110 | 18 MiB | Upstream's whole Intel microcode set, concatenated into one bundle that sits in front of the initramfs for the kernel's early loader |
 | `sof-firmware` | 2026.09.2 | 17 MiB | Intel SOF audio DSP firmware and topologies. They are not part of `linux-firmware`, and Tiger Lake and newer machines have no sound without them |
 | `meshtastic-firmware` | 2.7.26 | 260 MiB | Meshtastic's release images for ESP32, nRF52840, RP2040, RP2350 and STM32 boards, installed for flashing a radio, not for running here |
@@ -606,7 +606,7 @@ copy first. That copy is the *seed*. The table shows the seed each port uses:
 | Port | Version | Bootstrap payload |
 |---|---|---|
 | `rust` | 1.100.1 | 155 MiB of upstream 1.99.0 stage-0 binaries (`rustc` 104 MiB, `rust-std` 40 MiB and `cargo` 12 MiB) beside the 251 MiB source |
-| `go` | 1.27.4 | 57 MiB of upstream 1.25.9 bootstrap toolchain beside the 34 MiB source |
+| `go` | 1.27.5 | 57 MiB of upstream 1.25.9 bootstrap toolchain beside the 34 MiB source |
 | `zig` | 0.16.0 | `stage1/zig1.wasm`, inside the source tarball: a WebAssembly build of the compiler that the build translates to C and compiles to start its own bootstrap |
 | `ghc` | 9.12.4 | 239 MiB of upstream GHC 9.10.3 for musl, the statically linked Alpine build, beside the 32 MiB source. It compiles Hadrian, GHC's build system, and GHC's first stage |
 | `openjdk` | 25.0.5.1 | 134 MiB of Adoptium's Temurin 25.0.4.1 JDK for Alpine (musl), the same feature release, beside the 114 MiB source. It is the boot JDK the build compiles the class library and tools with |

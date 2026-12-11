@@ -8,6 +8,9 @@ checking for a language. Its editing component is [ktexteditor](#port-ktextedito
 
 ## Flags
 
+- `-D_DEFAULT_SOURCE` in `CFLAGS` — Lets the bundled `3rdparty/libreadtags`, compiled with
+  `-std=c99`, see `strdup`. musl declares it under `-std=c99` only when a feature macro asks, and
+  the implicit declaration is an error.
 - `-D KF_SKIP_PO_PROCESSING=ON` — Builds none of the interface translations in `po/`. The image is
   English only (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).

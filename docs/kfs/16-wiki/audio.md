@@ -324,4 +324,4 @@ checks both in its Hardware section, and `dmesg | grep -i sof` shows what the dr
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 424.* Previous: [423. Printing and scanning](printing-and-scanning.md) · [Contents](../README.md) · Next: [425. Displays and scaling](displays-and-scaling.md)
+*Part XVI. System administration, chapter 425.* Previous: [424. Printing and scanning](printing-and-scanning.md) · [Contents](../README.md) · Next: [426. Displays and scaling](displays-and-scaling.md)

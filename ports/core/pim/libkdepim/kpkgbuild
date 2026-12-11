@@ -10,10 +10,10 @@
 
 
 name        = libkdepim
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e68637f6b5224542c3ca8d042fc3eb104969313ee0148119b9f93fa32711f378  libkdepim-26.08.3.tar.xz
+sha256      = f584edfdfe2e535c95d923951060b567e76fae57f8eb1facfdcffb990ec77501  libkdepim-26.12.0.tar.xz
 description = KDE PIM shared widgets: progress manager, multi-line editors and service D-Bus interfaces
 homepage    = https://invent.kde.org/pim/libkdepim
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0) AND BSD-3-Clause AND MIT AND CC0-1.0

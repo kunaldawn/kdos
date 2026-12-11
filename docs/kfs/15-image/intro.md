@@ -1,7 +1,7 @@
 # The image
 
 <!-- kfs:phase 70_image -->
-<!-- kfs:order 010-binhost 015-pkgstore 017-stage 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 110-iso 115-sdk -->
+<!-- kfs:order 010-binhost 015-pkgstore 017-stage 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 108-etc-pristine 110-iso 115-sdk -->
 
 This part follows the last phase of the build, `70_image`. A [phase](../17-appendices/glossary.md#phase)
 is one stage of the build, and this one turns the installed tree of packages into the ISO you write
@@ -21,7 +21,8 @@ and does six things in order:
 3. It writes the launchers, the identity stamp, the theme, the user homes and the indexes that the
    shipped system expects.
 4. It checks the result and writes a ledger of what the image spends its bytes on.
-5. It builds the initramfs, the optional base pack, the recipe tree and the ISO.
+5. It builds the initramfs, the optional base pack, the recipe tree, the list of the `/etc` files
+   the image ships, and the ISO.
 6. With `KDOS_SDK_IMAGE=1`, it writes the [SDK image]{.idx} from `build/fs`. The SDK image is the
    container image the build itself runs in.
 
@@ -201,6 +202,8 @@ sequencing, and these orderings matter:
 - `105_ports.sh` stages the recipe tree that `110_iso.sh` appends as `/ports` to `system.sfs`, the
   SquashFS image of the root that the ISO carries. SquashFS is a compressed, read-only filesystem
   stored in one file.
+- `108_etc_pristine.sh` runs after `105_ports.sh`, the last step that writes `/etc`, and before
+  `110_iso.sh`, so its list holds the bytes `system.sfs` carries.
 - `115_sdk.sh` runs last and reads `build/fs`, never the stage. It therefore adds no time before
   the ISO, and its image carries the compilers the trim took off the stage.
 

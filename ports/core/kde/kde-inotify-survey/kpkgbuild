@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kde-inotify-survey
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 0c36382b51ece4e82e6079b41931ee4f815c64dd89fce3b0d730ee64e01f40e2  kde-inotify-survey-26.08.3.tar.xz
+sha256      = 423e0af0570e2b5f4ec52dbc7c2dd063fed77ee9d93ca5ad1b8cfd60f16575cd  kde-inotify-survey-26.12.0.tar.xz
 description = Warns when the inotify watch and instance limits run out, and raises them on request
 homepage    = https://invent.kde.org/system/kde-inotify-survey
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND FSFAP AND CC0-1.0

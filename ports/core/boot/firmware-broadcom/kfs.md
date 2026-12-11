@@ -1,12 +1,16 @@
 ## About
 
 Firmware is code that a device driver loads into the hardware it drives. This port is Broadcom's
-NetXtreme Ethernet firmware from [linux-firmware](#port-linux-firmware), the collection of such
-files: `bnx2/`, `bnx2x/` and `tigon/`.
+and Cypress' share of [linux-firmware](#port-linux-firmware), the collection of such files. It
+holds:
 
-That is 21 files and links, 2,567,735 bytes. This port is not on the installation medium;
-`kdos firmware sync` installs it. Broadcom's and Cypress' Wi-Fi and Bluetooth firmware is
-[firmware-brcm](#port-firmware-brcm).
+- `brcm/`, the `brcmfmac` Wi-Fi firmware with its per-board NVRAM files and the `btbcm` Bluetooth
+  patches;
+- `cypress/`, for the `cyfmac` chips that `brcmfmac` also drives;
+- `bnx2/`, `bnx2x/` and `tigon/`, the NetXtreme Ethernet firmware.
+
+That is 163 files and links, 14,900,487 bytes. The installation medium carries this port, so a
+laptop with a Broadcom or Cypress card has Wi-Fi and Bluetooth in the live session.
 
 ## Flags
 

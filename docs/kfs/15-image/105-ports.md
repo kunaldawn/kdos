@@ -271,4 +271,4 @@ appends it to `system.sfs`:
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 381.* Previous: [380. The pack store and the base pack](100-packs.md) · [Contents](../README.md) · Next: [382. The ISO](110-iso.md)
+*Part XV. The image, chapter 381.* Previous: [380. The pack store and the base pack](100-packs.md) · [Contents](../README.md) · Next: [382. The /etc release lists](108-etc-pristine.md)

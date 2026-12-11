@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kbruch
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 308c0a30d186906ef59eeaed27e4e1a95a7e6270cf3e2889a10c5d1a990521e3  kbruch-26.08.3.tar.xz
+sha256      = ba69fcd71990b8bbab9ca932b0b7e3e4a02d317e3eb94f95fa8e0be8f21c6a31  kbruch-26.12.0.tar.xz
 description = KDE fraction trainer — exercises on fractions, ratios, percentages and factorisation
 homepage    = https://apps.kde.org/kbruch/
 license     = GPL-2.0-or-later AND GFDL-1.2-only AND CC0-1.0

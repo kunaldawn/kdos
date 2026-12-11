@@ -1,10 +1,12 @@
 ## About
 
 KRDC is KDE's remote desktop client: a program that shows the screen of another machine in a
-window and lets you control it. It speaks two protocols:
+window and lets you control it. It speaks three protocols:
 
 - VNC, through [libvncserver](#port-libvncserver)'s client library;
-- RDP, through FreeRDP 3 ([freerdp](#port-freerdp)).
+- RDP, through FreeRDP 3 ([freerdp](#port-freerdp));
+- SPICE, the protocol of QEMU's virtual displays, through [spice-gtk](#port-spice-gtk)'s GLib
+  client library.
 
 KRDC keeps bookmarks of the machines you connect to. It finds VNC and RDP servers on the local
 network over DNS-SD, the way services announce themselves through DNS, with
@@ -14,9 +16,10 @@ to the Secret Service, the desktop interface for storing passwords, through
 
 ## Flags
 
-- `-D WITH_VNC=ON` — With `-D WITH_RDP=ON`: the two protocols. Both are on by default upstream,
-  and each then makes its library a requirement. They are named so that a default that changes
-  cannot turn either off.
+- `-D WITH_VNC=ON` — With `-D WITH_RDP=ON` and `-D WITH_SPICE=ON`: the three protocols. All three
+  are on by default upstream, and each then makes its library a requirement. SPICE takes
+  `spice-client-glib-2.0` and [glib](#port-glib). They are named so that a default that changes
+  cannot turn any of them off.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_LibSSH=ON` — The SSH tunnel for VNC connections, through
   [libssh](#port-libssh). Upstream looks for the library as optional and leaves the tunnel out
   without it. Made required, a missing library stops the configure instead.
@@ -32,6 +35,12 @@ to the Secret Service, the desktop interface for storing passwords, through
   only when it finds [shared-mime-info](#port-shared-mime-info), and the desktop entry claims the
   type either way. Without the definition the claim names a type that does not exist, and `.rdp`
   files do not open in KRDC.
+- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Screen=ON` — With
+  `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Solid=ON` and `-D CMAKE_REQUIRE_FIND_PACKAGE_Qt6DBus=ON`: the
+  RDP plugin's parts. It lays out the remote monitors from [libkscreen](#port-libkscreen), shares
+  removable drives with the remote session through [solid](#port-solid), and talks D-Bus.
+  Upstream looks for each as optional and builds the plugin without it. Made required, a missing
+  one stops the configure instead.
 - `-D KF_SKIP_PO_PROCESSING=ON` — Skips building the interface translations, which the
   package-wide English-only rule would remove anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
@@ -53,7 +62,12 @@ anything that reads `StartupWMClass` alone.
 Network discovery needs avahi-daemon running. Without it the browser lists nothing, and
 connections by address still work.
 
-The desktop entry claims `x-scheme-handler/vnc` and `x-scheme-handler/rdp`, the handlers for
-`vnc:` and `rdp:` links, and Remmina claims them too. The desktop's mimeapps table,
-`/usr/share/kdos/xdg/kde-mimeapps.list`, opens both kinds of link in Remmina. KRDC is therefore
-started from its menu entry or with an address on its command line.
+The desktop entry claims `x-scheme-handler/vnc`, `x-scheme-handler/rdp` and
+`x-scheme-handler/spice`, the handlers for `vnc:`, `rdp:` and `spice:` links, and Remmina claims
+them too. It also claims `application/x-virt-viewer`, the `.vv` connection file a virtual machine
+manager hands out. The desktop's mimeapps table, `/usr/share/kdos/xdg/kde-mimeapps.list`, opens
+the three kinds of link in Remmina. KRDC is therefore started from its menu entry, with an
+address on its command line, or by opening a `.vv` file.
+
+The RDP plugin links [krb5](#port-krb5) when pkg-config finds it, to keep the configured Kerberos
+domain-to-realm mappings for RDP logins. FreeRDP depends on krb5, so it is always there.

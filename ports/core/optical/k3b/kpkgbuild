@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = k3b
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a726c99221f1da02ea47bbe63a282fb510ca996eb449461d4b9ecdfbe69ed8f5  k3b-26.08.3.tar.xz
+sha256      = 99ee3f13cc16af402380c3dca0e91f403e09607d4b1b924c859dc074a9382114  k3b-26.12.0.tar.xz
 description = KDE disc burner — data, audio and video CDs, DVDs and Blu-ray, copies and rips
 homepage    = https://apps.kde.org/k3b/
 license     = GPL-2.0-or-later

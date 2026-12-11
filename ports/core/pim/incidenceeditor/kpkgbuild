@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = incidenceeditor
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 931517a43e6f908baafc67502ed63de6ca33e9e731d5ac497b1019be4893ce93  incidenceeditor-26.08.3.tar.xz
+sha256      = c4ab364638fca8d239943ed446928002e1cbf33a87022b9fc296aa7db39e5ed4  incidenceeditor-26.12.0.tar.xz
 description = KDE PIM library of the event, to-do and journal editor dialogs
 homepage    = https://invent.kde.org/pim/incidenceeditor
 license     = LGPL-2.0-or-later AND GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase kguiaddons kcalendarcore kcodecs ki18n kiconthemes kio ktextwidgets kwidgetsaddons kxmlgui kcompletion kcontacts kmime kdiagram akonadi akonadi-mime akonadi-calendar kldap calendarsupport eventviews libkdepim kcalutils pimcommon kpimtextedit kidentitymanagement
+depends     = cmake ninja extra-cmake-modules qt6-qtbase kguiaddons kcalendarcore kcodecs ki18n kiconthemes kio ktextwidgets kwidgetsaddons kxmlgui kcompletion kcontacts kmime kdiagram akonadi akonadi-mime akonadi-calendar kldap calendarsupport eventviews libkdepim pimcommon kpimtextedit kidentitymanagement

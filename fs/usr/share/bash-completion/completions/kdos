@@ -173,7 +173,7 @@ _kdos() {
             esac ;;
         image)
             case "$prev" in
-                image) COMPREPLY=($(compgen -W "make verify unpack carry" -- "$cur")) ;;
+                image) COMPREPLY=($(compgen -W "make verify unpack carry settle" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -d -- "$cur")) ;;
             esac ;;
         firmware)

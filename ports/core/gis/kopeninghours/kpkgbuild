@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kopeninghours
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 0d785277e38bf37e1bed5d85749c48f7fc228a3f94b995236f4bf52db445241a  kopeninghours-26.08.3.tar.xz
+sha256      = ff5ccd7d19b525131baa5b905cf81e637123e291ff2d36e10cd29cf9ea779069  kopeninghours-26.12.0.tar.xz
 description = Library that parses, validates and evaluates OpenStreetMap opening_hours expressions
 homepage    = https://invent.kde.org/libraries/kopeninghours
 license     = LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = alligator
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a8bdd269ad9620f3107c0db2ba8046fcb0d7bf0f52501a6583f4e60f58b8e95a  alligator-26.08.3.tar.xz
+sha256      = 627bff2abcd31c36ae90cdf65f45ebcf0bac648d37d878025a2c1a086446dbc0  alligator-26.12.0.tar.xz
 description = KDE feed reader — RSS and Atom subscriptions in a Kirigami window for desktop and phone
 homepage    = https://apps.kde.org/alligator/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-3.0-or-later AND GPL-2.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND CC-BY-SA-4.0

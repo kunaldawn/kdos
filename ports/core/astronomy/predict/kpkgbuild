@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = predict
-version     = 3.0.2
+version     = 3.0.3
 release     = 1
 source      = https://www.qsl.net/kd2bd/$name-$version.tar.gz
-sha256      = e1385de66c4740336be4c6bfabd3d5d4270dce4ba36642d608aa9787d6c3ae61  predict-3.0.2.tar.gz
+sha256      = 6e1e3a448d6d169e2be4a535d955049221e20bbf3bde6d0e4b0800d4f1dfcae1  predict-3.0.3.tar.gz
 description = Curses satellite tracker — passes, doppler and footprints from a TLE
 homepage    = https://www.qsl.net/kd2bd/predict.html
 license     = GPL-2.0-or-later

@@ -1436,9 +1436,9 @@ A program configured against any of the last three reads the same set.
 The bundle is built, not downloaded ready-made:
 
 - The `ca-certificates` port pins `certdata.txt`, the list of roots that the NSS library
-  publishes, at an NSS release tag. The port's version is that release, 3.130.
-- It converts the list with curl's `mk-ca-bundle.pl` from a pinned curl release (8.22.0).
-- It takes the roots NSS trusts to issue server certificates: 121 in this `certdata.txt`.
+  publishes, at an NSS release tag. The port's version is that release, 3.135.
+- It converts the list with curl's `mk-ca-bundle.pl` from a pinned curl release (8.24.0).
+- It takes the roots NSS trusts to issue server certificates: 113 in this `certdata.txt`.
 - The converter drops any root already expired when it runs, so a rebuild after a root expires
   ships one fewer.
 

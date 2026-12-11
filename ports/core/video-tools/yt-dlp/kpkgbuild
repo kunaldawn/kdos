@@ -10,10 +10,10 @@
 
 
 name        = yt-dlp
-version     = 2026.11.23
+version     = 2026.12.06
 release     = 1
 source      = https://github.com/yt-dlp/yt-dlp/releases/download/$version/yt-dlp.tar.gz
-sha256      = 8f757547e94c723415fd82bb5da857d8e1b24be2e34218890dfaac134907723e  yt-dlp-2026.11.23.tar.gz
+sha256      = cab73de8438ec1e56bd7bc50d7924e56cce46a75927cd58c5ea9ca8ad0676e4f  yt-dlp-2026.12.06.tar.gz
 description = Download video and audio from YouTube and thousands of other sites
 homepage    = https://github.com/yt-dlp/yt-dlp
 license     = Unlicense

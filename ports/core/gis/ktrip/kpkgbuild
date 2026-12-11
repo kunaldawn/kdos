@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ktrip
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 620addbb2b4f9246ba68234fc9ec5e8ec1acb4d9c897b43b40bc451a5cdf98bf  ktrip-26.08.3.tar.xz
+sha256      = 821aaf11850589362897415d02a53d74e2512f6c411cad5f2469ba6711634437  ktrip-26.12.0.tar.xz
 description = Public transport journey planner — connections and departures through KPublicTransport
 homepage    = https://apps.kde.org/ktrip/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND CC-BY-SA-4.0

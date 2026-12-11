@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = linux
-version     = 7.3.7
-release     = 2
+version     = 7.3.8
+release     = 1
 _v4l2loopback = 0.15.4
 source      = https://cdn.kernel.org/pub/linux/kernel/v${version:0:1}.x/$name-$version.tar.xz
 source      = v4l2loopback-$_v4l2loopback.tar.gz::https://github.com/v4l2loopback/v4l2loopback/archive/refs/tags/v$_v4l2loopback.tar.gz
-sha256      = c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d  linux-7.3.7.tar.xz
+sha256      = 92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec  linux-7.3.8.tar.xz
 sha256      = 21a17702648aa6a937b88a93bd71ef9f547815ead28719cafcfcc247396643dc  v4l2loopback-0.15.4.tar.gz
 description = Linux kernel
 homepage    = https://www.kernel.org/

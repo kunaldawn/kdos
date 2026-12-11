@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kio-extras
-version     = 26.08.3
+version     = 26.12.0
 release     = 2
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 5ff1e1091b162cd02c226880a6af93e6908ab32993b420fbe8fc10718e168780  kio-extras-26.08.3.tar.xz
+sha256      = 03aaf123292172b189d22f2591fa6aded3cd97be0647998d7290aabed53f2883  kio-extras-26.12.0.tar.xz
 description = Extra KIO workers, thumbnailers and settings modules: SMB, SFTP, archives, man pages, MTP and iOS devices, recent files, file previews
 homepage    = https://invent.kde.org/network/kio-extras
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT AND LGPL-2.0-only AND CC0-1.0 AND GPL-2.0-only AND (LGPL-2.0-or-later OR BSD-2-Clause) AND BSD-2-Clause AND LGPL-2.1-only AND (LGPL-2.1-or-later OR LicenseRef-KDE-Accepted-GPL)

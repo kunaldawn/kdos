@@ -253,7 +253,7 @@ kdos doctor --cve
 
 The comparison is offline, against the database shipped with the image (Alpine's security
 database). The report's first line gives the database's date and age, as in
-`Alpine secdb of 2026-08-12 (<n> days old)`. A warning under the summary flags a database more
+`Alpine secdb of 2026-12-10 (<n> days old)`. A warning under the summary flags a database more
 than 180 days old.
 
 A package the database does not carry is reported as unknown, never as clean. The summary line
@@ -397,4 +397,4 @@ Those columns are filled for root only. Run `sudo lsblk -f`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 445.* Previous: [444. Portals and screen sharing](portals-and-screen-sharing.md) · [Contents](../README.md) · Next: [446. Desktop troubleshooting](desktop-troubleshooting.md)
+*Part XVI. System administration, chapter 446.* Previous: [445. Portals and screen sharing](portals-and-screen-sharing.md) · [Contents](../README.md) · Next: [447. Desktop troubleshooting](desktop-troubleshooting.md)

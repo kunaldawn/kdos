@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = konqueror
-version     = 26.08.3
+version     = 26.12.0
 release     = 2
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = de83371791cf582c19ce51cda1089a21c6a45c34a564b73cf1df9c12fa47ac95  konqueror-26.08.3.tar.xz
+sha256      = 03739817ea2dd23e795baab9e783f9205cd0368667b75674dcd6bb7be196f3e9  konqueror-26.12.0.tar.xz
 description = Web browser and file manager — QtWebEngine pages and KIO folders in one window, with tabs, split views and a sidebar
 homepage    = https://apps.kde.org/konqueror/
 license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND LGPL-2.0-only AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND GFDL-1.2-only

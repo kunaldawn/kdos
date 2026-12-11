@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kaccounts-providers
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = bec64fd9f9098969b12136af44c0b9b3a983cfba10a5fd25a035b8e9a09c743b  kaccounts-providers-26.08.3.tar.xz
+sha256      = b8280a06b5fafb39da52cfb758df7f71ff027ed07f8a80701e39c7c0729f854d  kaccounts-providers-26.12.0.tar.xz
 description = Online account providers for KAccounts — Google, ownCloud and Nextcloud
 homepage    = https://invent.kde.org/network/kaccounts-providers
 license     = GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.0-or-later AND CC0-1.0

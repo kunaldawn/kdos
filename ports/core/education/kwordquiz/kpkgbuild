@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwordquiz
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 67b1641b3e1a1261dfa0554044b8e14feed9b463efc587a01bcf970436c0a72d  kwordquiz-26.08.3.tar.xz
+sha256      = f373b970864eab7677e85a83ee6f915de7fb5a19592394fcdbe1a7cb8b226c01  kwordquiz-26.12.0.tar.xz
 description = KDE flashcard trainer — flashcards, multiple choice and question-and-answer quizzes on KVTML decks
 homepage    = https://apps.kde.org/kwordquiz/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GPL-3.0-or-later

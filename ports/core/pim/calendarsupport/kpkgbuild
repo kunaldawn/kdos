@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = calendarsupport
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a7d811f14c84a1a736cdfe7dbd9c18a14cd4a44c4a8cfcf72ff84dfbb476706f  calendarsupport-26.08.3.tar.xz
+sha256      = be7b54353f7df5e96da344d88b50f1889c8a75a7fbbeddf9c46ec6a49e5d8dab  calendarsupport-26.12.0.tar.xz
 description = KDE PIM calendar support library: printing, incidence helpers and calendar selection for KOrganizer
 homepage    = https://invent.kde.org/pim/calendarsupport
 license     = GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kcompletion ki18n kguiaddons kio kmime kcodecs kcalendarcore kholidays kcalutils kidentitymanagement akonadi akonadi-calendar ktextaddons
+depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kcompletion ki18n kguiaddons kio kmime kcodecs kcalendarcore kholidays kidentitymanagement akonadi akonadi-calendar ktextaddons kiconthemes ktexttemplate grantleetheme

@@ -22,10 +22,6 @@ timeline of several tracks and render the result to a file. It builds on other p
 - `-D BUILD_QCH=OFF` — Used with `-D BUILD_FUZZING=OFF` and `-D BUILD_DESIGNERPLUGIN=OFF`.
   Together they build no API documentation in Qt Help format, no fuzzing target and no Qt
   Designer plugin. All three are upstream's defaults, and the recipe passes them by name.
-- `-D BUILD_RUN_QMLLINT=OFF` — Stops the build of the `kdenlive` target from first running
-  qmllint, a checker for QML code, over every QML module. Upstream's default is on, and a qmllint
-  error then fails the build. The lint installs nothing: the program and its QML are built and
-  installed the same either way.
 
 ## Notes
 - **Features that download.** Speech-to-text and object masking build a Python virtual

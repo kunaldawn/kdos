@@ -7,7 +7,9 @@ the `tesseract` command and the `libtesseract` library. In KDOS,
 text.
 
 Tesseract recognises a language only when that language's trained data is installed.
-[tessdata-eng](#port-tessdata-eng) provides English.
+[tessdata-eng](#port-tessdata-eng) provides English. An imported `data.tesseract-langs` data pack
+links six more languages into the same `/usr/share/tessdata`, one file each (see
+[Grafts and data packs](../../../../docs/kdos/03-architecture/packs-and-boxes.md#grafts-and-data-packs)).
 
 ## Flags
 

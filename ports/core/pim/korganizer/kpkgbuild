@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = korganizer
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8876d26d6a5528b32ca7aaddfd87a96928fc7b94cf33f1e07accf5f6c72acaa4  korganizer-26.08.3.tar.xz
+sha256      = ccaa3e4f85e5f0722521577d29c0522f933ea8d72c26001ef579a6bacbb3e1a2  korganizer-26.12.0.tar.xz
 description = KDE calendar and scheduler — events, to-dos and journals on Akonadi
 homepage    = https://apps.kde.org/korganizer/
 license     = GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND CC-BY-3.0 AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qttools kcalendarcore kcmutils kconfig kcontacts kcoreaddons kcrash kdoctools kholidays ki18n kiconthemes kio kitemviews kjobwidgets kmime kparts kwidgetsaddons kwindowsystem kxmlgui ktextaddons akonadi akonadi-calendar akonadi-contacts calendarsupport eventviews incidenceeditor kcalutils kidentitymanagement kldap kmailtransport kontactinterface libkdepim pimcommon plasma-activities kdepim-runtime
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qttools kcalendarcore kcmutils kconfig kcontacts kcoreaddons kcrash kdoctools kholidays ki18n kiconthemes kio kitemviews kjobwidgets kmime kparts kwidgetsaddons kwindowsystem kxmlgui ktextaddons akonadi akonadi-calendar akonadi-contacts calendarsupport eventviews incidenceeditor kidentitymanagement kldap kmailtransport kontactinterface libkdepim pimcommon plasma-activities kdepim-runtime

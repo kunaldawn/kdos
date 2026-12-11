@@ -428,6 +428,23 @@ To turn them back on, configure those four programs one at a time, knowing the s
 `plasma-keyboard` gives haptic feedback through feedbackd's session service, which is not a port,
 so a key press is silent to the touch.
 
+### Plasma Keyboard's Enter does not unlock the lock screen
+
+With Plasma Keyboard chosen as the on-screen keyboard (System Settings → Keyboard → Virtual
+Keyboard), the lock screen shows its **Virtual Keyboard** button, and a password typed on the
+on-screen keyboard reaches the password field. The on-screen keyboard's Enter key then left the
+screen locked in two tries of two, and the arrow button beside the field unlocked it in one of
+two. A physical Enter key unlocked it. A password typed on the physical keyboard, then Enter or the
+arrow, unlocked it in five tries of five.
+
+fcitx5, the default input method, draws no keyboard, so its lock screen has no **Virtual
+Keyboard** button and is not affected.
+
+Whether the on-screen Enter reaches an ordinary text field, and whether the typed text is still
+held uncommitted when it is pressed, has not been measured, so the cause is not known. KDOS
+changes neither Plasma Keyboard nor the screen locker. See
+[On the lock screen and the login screen](../02-user-guide/accessibility.md#on-the-lock-screen-and-the-login-screen).
+
 ### Info Center has no X Server and no GLX page
 
 Those two pages show what `xdpyinfo` and `glxinfo` print, and neither program ships: there is no X
@@ -763,9 +780,13 @@ box's security options, Chrome and an Electron application start with `--disable
 and their renderers run in user namespaces of their own, the namespace sandbox. A KDOS kernel or
 podman that refused a box's user a nested user namespace would stop every such program at start.
 
-Bitwarden's row takes the newest of the 30 releases the API lists whose asset is named
-`oss-Bitwarden-…-amd64.deb`. When Bitwarden names its desktop asset otherwise, the build stops
-with the row's no-asset sentence.
+Bitwarden's `releases/latest` is its command-line client, so its row takes the newest
+`desktop-v` tag in the repository's release feed, `releases.atom`. The feed lists the 10 newest
+releases of every product the repository ships (3 of 10 were `desktop-v` on 10 Dec 2026), and it
+lists pre-releases too. When 10 command-line, web and browser releases follow the last desktop
+one, the row stops with its `no release tagged desktop-v` sentence; a desktop pre-release, when
+one is newest, is the one installed. When Bitwarden names its desktop asset other than
+`oss-Bitwarden-<version>-amd64.deb`, the download fails.
 
 ### A box is not a security boundary against you
 
@@ -1250,6 +1271,19 @@ The installer has a `Secure Boot on` line. It is for a firmware that started KDO
 boot manager that skips verification such as Ventoy's secure-boot mode. There the installed
 machine still does not start.
 
+### The boot menu is small on a 4K screen
+
+The Limine menu draws Limine's 8x16 font doubled in height only (`term_font_scale: 1x2`; see
+[the menu's look](../03-architecture/boot-and-init.md#the-margin-ceiling)), and names no
+`interface_resolution`, so Limine picks the graphics mode itself. Where it comes up in a true
+3840x2160 mode, each character is 8 pixels wide and 32 tall, about 1.5% of the screen's height,
+and the menu is a small, narrow block in the middle of the screen.
+
+That was measured with the ISO's own Limine files on a test EFI partition with
+`interface_resolution: 3840x2160` added, in a virtual machine. The virtual machine's firmware
+(OVMF) hands over 1280x800 whatever the screen, so neither the shipped menu on a 4K screen nor a
+physical 4K firmware has been photographed.
+
 ### 32-bit UEFI is built and has never been booted
 
 Some machines have a 64-bit processor but 32-bit UEFI firmware, and need a 32-bit boot program,
@@ -1316,25 +1350,23 @@ because the medium carries only part of it.
 **On the medium:**
 
 - Intel's, AMD's, MediaTek's and Realtek's firmware, and SOF;
-- the `ath10k`, `ath11k`, `ath12k` and Qualcomm Bluetooth firmware (`firmware-atheros`);
-- Broadcom's and Cypress' Wi-Fi and Bluetooth firmware (`firmware-brcm`);
-- the Cirrus Logic and TI speaker amplifiers' (`firmware-amplifier`).
+- Qualcomm's and Atheros' Wi-Fi and Bluetooth firmware, `ath10k`, `ath11k` and `ath12k` among it
+  (`firmware-qualcomm`);
+- Broadcom's and Cypress' Wi-Fi and Bluetooth firmware (`firmware-broadcom`).
 
 **Not on the medium.** These are prebuilt packages in the release's binary host (the
 [binhost](glossary.md#binhost)):
 
 - NVIDIA's;
-- the older Qualcomm and Atheros chips' (`firmware-qualcomm`);
-- Broadcom's NetXtreme Ethernet (`firmware-broadcom`);
-- the rest (`firmware-misc`).
+- the rest (`firmware-misc`), the Cirrus Logic and TI speaker amplifiers' among it.
 
 `sudo kdos firmware sync` installs the packages the machine's devices need. It needs `sudo`
 because it installs packages on the system. Until it has run, a live session on hardware that
 needs one of those packages has:
 
 - software rendering on an NVIDIA GPU from second-generation Maxwell (the GeForce GTX 950) on;
-- no use of the device on the less common hardware, such as an `ath9k_htc` USB Wi-Fi stick or a
-  server network card.
+- silent laptop speakers behind a Cirrus Logic or TI amplifier, though headphones work;
+- no use of the device on the less common hardware, such as a server network card or a TV tuner.
 
 The command needs a network to fetch the packages: Ethernet, a USB-tethered phone, or a supported
 Wi-Fi card. The live session's notice names the port. The installer runs the command into the new
@@ -1384,20 +1416,23 @@ not installed.
 
 The root filesystem can live on LVM, but only some arrangements have been booted.
 
-**What has booted**, each in a virtual machine with UEFI firmware:
+**What has booted**, each in a virtual machine:
 
-- An unattended install onto plain LVM. Slot A's volume `kdos/root_a` was mounted by the
-  initramfs, and a slot B made as an LVM snapshot of it booted as `/dev/mapper/kdos-root_b`. (A
-  [root slot](glossary.md#root-slot) is one of the two root filesystems, A and B.)
-- An erase install of the two-slot layout, with no swap volume. It has booted slot A and then
-  slot B.
+- An unattended install onto plain LVM, on UEFI firmware. Slot A's volume `kdos/root_a` was
+  mounted by the initramfs, and a slot B made as an LVM snapshot of it booted as
+  `/dev/mapper/kdos-root_b`. (A [root slot](glossary.md#root-slot) is one of the two root
+  filesystems, A and B.)
+- An erase install of the two-slot layout, with no swap volume, on UEFI firmware. It has booted
+  slot A and then slot B.
+- The same erase install with the volume group inside a LUKS2 container, on UEFI and on BIOS
+  firmware. It has booted slot A and then slot B; see
+  [An encrypted root has been booted only on the two-slot layout in a virtual machine](#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine).
 
 **What has not booted:**
 
-- An encrypted, thin or cached root, or a volume group spread over more than one disk. The
-  initramfs carries `thin_check`, `cache_check` and the thin, cache and snapshot targets for them.
-- The erase install of the two-slot layout on physical hardware. Its encrypted form has not been
-  booted at all.
+- A thin or cached root, or a volume group spread over more than one disk. The initramfs carries
+  `thin_check`, `cache_check` and the thin, cache and snapshot targets for them.
+- The erase install of the two-slot layout, plain or encrypted, on physical hardware.
 
 The installer lays out only one shape: a volume group of one physical volume on the target disk.
 On a disk large enough for two slots it holds `root_a`, `root_b`, swap and `home`. On a smaller
@@ -1593,7 +1628,7 @@ suspend:
 5. init's reboot and power-off wait on that lock until the machine is reset.
 
 This was measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks.
-Linux 7.3.7's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`),
+Linux 7.3.8's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`),
 and no resume has been measured on it, so the refusal below stays until one is.
 
 **What KDOS does.** `40_elogind.sh` writes `AllowSuspend=no` to
@@ -1644,17 +1679,36 @@ None of the guest tools has been run in a VirtualBox guest. `VBoxService`, `VBox
 `VBoxDRMClient` are built to set the clock, mount the shared folders, share the clipboard and make
 the screen follow the window, and none of that has been measured on KDOS.
 
-### What a machine under the memory minimum does has not been measured
+### A machine under the memory minimum has been measured only in a virtual machine
 
 KDOS needs 4 GB of memory. When the kernel reports less than 2.75 GiB (`MemTotal` in
 `/proc/meminfo`), the boot splash shows a failed `MEMORY <N> MIB, NEEDS 4 GB` stage and the boot
-carries on.
+carries on, and both installers' Welcome pages say the machine is under the 4 GB KDOS needs. A
+2 GB machine reports about 1.9 GiB, so it gets both.
 
 `kdos-oomd`, the out-of-memory daemon, is meant to keep such a machine answering. Once the zram
 swap is nearly full (2% or less free) it ends a process while a quarter of memory is still
 reported available, rather than waiting for the tenth it uses otherwise.
 
-Whether a 1 GB or 512 MB machine reaches a usable desktop that way has not been measured.
+What was measured, in a virtual machine (KVM, virtio-gpu, KWin on llvmpipe). Plasma reached a
+settled session at every size. The load was the browser open on a web page with Dolphin, Kate,
+Konsole and System Settings beside it, read after a minute:
+
+| Memory | Available under the load | zram used | Out-of-memory kill |
+|---|---|---|---|
+| 3 GB, live | 1085 MiB | 75 MiB | none |
+| 3 GB, installed | 1147 MiB | 0 | none |
+| 2 GB, live | 674 MiB | 798 of 971 MiB | none |
+| 2 GB, installed, plain or with an encrypted root | 662 to 679 MiB | 475 to 487 MiB | none |
+| 1.5 GB, live, with the browser, Dolphin and Kate only | — | — | `kdos-oomd` ended the browser, with 317 MiB available |
+
+An encrypted container made by the installer on a 6 GB machine also opened at 2 GB.
+
+Not measured:
+
+- running the installer under 4 GB: every installed disk above was installed on a 6 GB machine;
+- a machine with 1 GB or less;
+- physical hardware, whose graphics driver takes memory that llvmpipe does not.
 
 ## Boot and updates
 
@@ -1663,20 +1717,31 @@ a disk with another system, and the two [root slots](glossary.md#root-slot). A r
 the two root filesystems, A and B, on an installed disk; an update is written into the one that is
 not running and tried on the next boot.
 
-### An encrypted root has not been booted from an install
+### An encrypted root has been booted only on the two-slot layout in a virtual machine
 
 The installer offers `Encrypt the root filesystem (LUKS2)` on the erase plan. LUKS2 is Linux's
-disk-encryption format. No encrypted install, plain or on the two-slot volume group, has been
-booted end to end with its passphrase typed, on UEFI or BIOS firmware, in a virtual machine or on
-hardware.
+disk-encryption format.
 
-What is measured is on the build host:
+**What has booted**, in a virtual machine, on UEFI firmware and on BIOS firmware (SeaBIOS): an
+unattended erase install of the two-slot layout, with the volume group inside one LUKS2 container
+(`testing/install-to-disk.sh` with `INSTALL_LUKS=1`). On each:
 
-- the initramfs unlock path runs against stub tools with no encrypted volume;
-- rolling from slot B back to A is asserted to hand back A's container.
+- the splash asked `DISK PASSPHRASE (attempt 1 of 3)`, the passphrase typed on the keyboard opened
+  the container, and slot A reached the login screen and a Plasma session;
+- `kdos-bootctl try b` booted slot B from the same container, through `BootNext` on UEFI and
+  through the menu on BIOS, and the Plasma session confirmed it;
+- `kpkg check --all` found nothing missing or changed.
 
-A machine ticked for encryption may therefore fail to unlock its root at the first boot, so keep
-the live medium at hand to reinstall from. See
+The container the installer made on a 6 GB machine also opened on a 2 GB one.
+
+**What has not booted:**
+
+- an encrypted install on the one-root layout (`lvm = 0`, or a disk too small for two slots);
+- an encrypted install on physical hardware;
+- a trial of slot B that was not confirmed. Rolling back from slot B to A is asserted on the build
+  host only, where it hands back A's container.
+
+On hardware, keep the live medium at hand the first time an encrypted install boots. See
 [Encrypting the root](../02-user-guide/installation.md#encrypting-the-root).
 
 ### A disk-encryption key is typed, not sealed in the TPM
@@ -1750,9 +1815,39 @@ A disk too small for two slots, and every manual layout, get slot A only. A seco
 made, filled and recorded by hand with `kdos-bootctl set-slot b <uuid> [<luks-uuid>]`; the steps
 are in [Installation](../02-user-guide/installation.md#ab-root-slots).
 
-A second *encrypted* slot has never been booted. What is measured is on the build host: rolling
-back from slot B to A hands back A's container and not B's, which is the failure the mechanism
-exists to prevent.
+On an encrypted erase install both slots are in one container, and slot B has booted from it in
+a virtual machine. A second slot in a LUKS container of its own, recorded by hand with
+`set-slot`, has never been booted. What is measured for it is on the build host: rolling back from
+slot B to A hands back A's container and not B's, which is the failure the mechanism exists to
+prevent.
+
+### A one-slot v0.2 machine's update leaves out the dependencies a package gained
+
+A machine with one root slot updates in place, package by package (see
+[Taking a path from another package](../03-architecture/packaging.md#taking-a-path-from-another-package)).
+The client that runs that update is the one the machine already has. v0.2's installs the newer
+version of each package the machine holds and each package of its world set it lacks, and no
+dependency a package gained. Measured against the v0.3 release candidate by
+`testing/updatecompat.sh`, these packages gained one that a v0.2 machine holding them may lack:
+
+| Package | Gained |
+|---|---|
+| `audacity` | `libid3tag`, `libsbsms`, `rapidjson`, `soundtouch`, `suil` |
+| `calibre` | `onnxruntime` |
+| `gst-plugins-base` | `cdparanoia` |
+| `ifcopenshell` | `python3-pyparsing` |
+| `pdf4qt` | `clipper2` |
+| `plasma-nm` | `networkmanager-openconnect`, `networkmanager-vpnc` |
+| `qemu` | `virglrenderer` |
+| `swayimg` | `minizip-ng` |
+| `wxwidgets` | `libayatana-appindicator` |
+| `yt-dlp` | `python3-yt-dlp-ejs`, `quickjs-ng` |
+
+On such a machine a program that links the missing library does not start after the update, and
+one that loads it as a plug-in goes without that plug-in. `sudo kdos update install <package>` with
+the name in the right-hand column installs it. A machine with two slots takes the release's slot
+image instead, and its world step installs each world package the image lacks with every
+dependency the slot lacks. v0.3's own client installs a gained dependency with the package.
 
 ### An update with --root compiles against the running system
 
@@ -1804,6 +1899,29 @@ binhost and image lanes stop the same way.
 ([Discover](../04-programs/discover.md#system-updates)). That path is proved against a fake daemon
 in `systemjobtest`, not yet in a booted session.
 
+### The /etc settle at boot has not run in an initramfs
+
+A slot that KDOS 0.2 armed holds 0.2's copy of every `/etc` file no package installed, and its
+initramfs puts the new copies in place with `kdos-bootctl settle` (see
+[Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)). The step is
+proved on fixtures by the self-test, and on the published 0.2 ISO's `/etc` against a candidate's
+by `testing/updatecompat.sh`, with 0.2's own carry. It has not run in the initramfs of a booted
+slot, so an updated machine's `/etc/os-release` naming the new release is not yet measured.
+
+**What lists the files kept.** `kdos update notes` prints the `/etc` files that kept this machine's
+copy, with the new default beside each as `.kdos-new`. The What's New page shows the release notes
+and not that list.
+
+### An update in place leaves the files KDOS ships in /etc at the installed release's
+
+On a machine with one root, and with `kdos update apply --in-place` anywhere, an update installs
+packages into the running root. The files KDOS ships from `fs/` under `/etc` (`os-release`,
+`inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration) belong to no
+package, and the published ports tree does not carry `fs/`. They reach a machine only in a slot
+image, so on such a machine they stay as the release it was installed from shipped them.
+`/etc/kdos-release` does follow the update, and what reads it (`kdos version`, the boot menu,
+What's New) names the new release.
+
 ### Without automatic login, a desktop that breaks only after a login is not rolled back
 
 After an update the machine makes a [trial boot](glossary.md#trial-boot) of the new slot, and
@@ -1833,11 +1951,13 @@ confirmed. This has been run in virtual machines and on no physical machine.
 `BootNext`, or deletes a `Boot####` entry that is not in `BootOrder`, has not been met. By the
 code it rolls every candidate back unbooted rather than looping.
 
-**On BIOS.** Both slots boot when picked from the menu, but:
+**On BIOS, in a virtual machine (SeaBIOS).** Both slots boot when picked from the menu. On an
+encrypted install of the two-slot layout, `kdos-bootctl try b` set a trial led by the menu: the
+menu led with `Try this version (slot B…)`, slot B booted with two attempts left, and the Plasma
+session confirmed it. Not run there:
 
-- no trial boot through `kdos-bootctl` has run there;
-- the `linux` postinstall's appended initramfs has not been started, as no newer `linux` package
-  exists to install.
+- a trial that fails and falls back to the confirmed slot;
+- the `linux` postinstall's appended initramfs, as no newer `linux` package exists to install.
 
 On BIOS, a candidate kernel that dies before its initramfs runs spends no attempt, because Limine
 counts nothing. The menu keeps leading with it until you pick the confirmed slot's

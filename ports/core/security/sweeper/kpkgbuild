@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = sweeper
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 4b15ccae1c1c3b20ae912e032b9cdea4d7801d5e3fd6710a01fac1c4973fccb8  sweeper-26.08.3.tar.xz
+sha256      = 2345bee50d89535f23cc7937a79a5f2f832c278a9482bd1552e27c47afede550  sweeper-26.12.0.tar.xz
 description = Privacy cleaner — clear recent documents, activity history, web history, cookies, caches and thumbnails
 homepage    = https://apps.kde.org/sweeper/
 license     = LGPL-2.1-or-later AND CC0-1.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = killbots
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d99ca0066f5950f0d2123daf9edf9d7d3d3a7a5441070512fc965814cf25a4b2  killbots-26.08.3.tar.xz
+sha256      = 92e2f90c786f7043c10eb0238926677fa3a3c840afd21d072f2e500cf3bc82ad  killbots-26.12.0.tar.xz
 description = Turn-based robot evasion: lure the killer robots into wrecking each other
 homepage    = https://apps.kde.org/killbots/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

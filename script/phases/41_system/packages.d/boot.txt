@@ -31,20 +31,16 @@ limine
 # framebuffer: a picture, no EGL, no compositor.
 #
 # Upstream's whole tree, installed by its own copy-firmware.sh and split by
-# vendor, with a laptop's Wi-Fi, Bluetooth and speaker amplifiers split out of
-# their vendors' ports: each firmware-* port builds the same tarball and keeps
-# its share, firmware-map records which port ships each file for
-# `kdos firmware sync`, and the linux-firmware meta is all of them.
+# vendor: each firmware-* port builds the same tarball and keeps its share,
+# firmware-map records which port ships each file for `kdos firmware sync`,
+# and the linux-firmware meta is all of them.
 firmware-intel
 firmware-amd
 firmware-nvidia
 firmware-realtek
 firmware-mediatek
-firmware-brcm
 firmware-broadcom
-firmware-atheros
 firmware-qualcomm
-firmware-amplifier
 firmware-misc
 firmware-map
 linux-firmware

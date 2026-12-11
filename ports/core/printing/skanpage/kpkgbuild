@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = skanpage
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f2c753349f8d9e49114ed037615baab54948a528ca7f464f730b7099e19a8e6f  skanpage-26.08.3.tar.xz
+sha256      = 3171ac6d4222b9eef9911bc7a674fbd5a5b348980ba829f5babd000b2f2065d1  skanpage-26.12.0.tar.xz
 description = Document scanner — scan pages through SANE, reorder and edit them, recognise the text and save searchable PDFs
 homepage    = https://apps.kde.org/skanpage/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0

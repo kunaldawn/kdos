@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kbackup
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = ad1947d145163f323a5be25e8fb5d5999a494ab10ade87ddc9ab0e548fbdb041  kbackup-26.08.3.tar.xz
+sha256      = c40f97cc360df67ed6ba97671d0aac62c895bea76967262610e99f6fd0d57ad4  kbackup-26.12.0.tar.xz
 description = Backup program — profiles of folders archived to a local or remote tar, full or incremental
 homepage    = https://apps.kde.org/kbackup/
 license     = GPL-2.0-only

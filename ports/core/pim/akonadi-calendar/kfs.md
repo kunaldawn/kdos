@@ -21,10 +21,6 @@ link or load it.
 - `-D BUILD_PYTHON_BINDINGS=OFF` — builds no Python bindings, the code that lets a Python program
   call the library. Upstream's default is on, and the configure step then requires Shiboken6 and
   PySide6, which are not ports.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — takes KMime, KDE's library for mail messages, from
-  its Frameworks package. The configure step asks for `KF6Mime` first and falls back to the
-  PIM-era `KPim6Mime`. With the flag `KF6Mime` is required, so the fallback can never be taken.
-  [kmime](#port-kmime) installs `KF6Mime`.
 - `-D KF_SKIP_PO_PROCESSING=ON` — builds none of the interface translations. kpkg's English-only
   rule would remove them from the package anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).

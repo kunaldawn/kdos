@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = thunderbird
-version     = 153.8.0
+version     = 153.9.0
 release     = 1
 _esr        = ${version}esr
 source      = $name-$version.tar.xz::https://archive.mozilla.org/pub/thunderbird/releases/$_esr/source/thunderbird-$_esr.source.tar.xz
-sha256      = a84eabed72f4813211932377e35376c2dd999df5e09070a05b8a55f42d0d48ac  thunderbird-153.8.0.tar.xz
+sha256      = ded56de6451d77f87b186b008c3c00e2b0a23f6f6c07b766cf04b08596e52127  thunderbird-153.9.0.tar.xz
 description = Mail, calendar, contacts and feeds, offline-first, on GTK 3 for Wayland and X11
 homepage    = https://www.thunderbird.net/
 license     = MPL-2.0

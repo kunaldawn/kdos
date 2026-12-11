@@ -251,7 +251,7 @@ root:
 sudo KDOS_BOOTSTATE=/mnt/target/boot/efi/EFI/kdos/bootstate kdos-bootctl deploy /mnt/target a
 ```
 
-It prints `slot a boots 7.3.7 from EFI/kdos/a` and regenerates the `/KDOS` entries of the ESP's
+It prints `slot a boots 7.3.8 from EFI/kdos/a` and regenerates the `/KDOS` entries of the ESP's
 `limine.conf`. With `KDOS_BOOTSTATE` redirected and `KDOS_EFIVARS` unset, it writes no firmware
 variable. It refuses, and writes nothing, when the ESP has no room for both files or the
 initramfs carries no modules for the kernel.
@@ -420,4 +420,4 @@ To shut down from a prompt on purpose, use `sudo poweroff`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 447.* Previous: [446. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)
+*Part XVI. System administration, chapter 448.* Previous: [447. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)

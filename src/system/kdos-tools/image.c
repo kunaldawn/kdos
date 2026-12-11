@@ -2431,10 +2431,15 @@ out:
  * armed they are carried into it, by one rule per file:
  *
  *   untouched   a file a package installed and nobody edited (its hash is
- *               the one the running root's package database recorded):
- *               the slot keeps ITS copy, which is the newer default
- *   edited or   a file somebody changed, or one no package owns (the
- *   unowned     hostname, fstab, machine-id, host keys, network profiles):
+ *               the one the running root's package database recorded), or
+ *               one a KDOS release shipped that no package installed as
+ *               it is, from fs/ or written by its image build, and nobody
+ *               edited (its hash is that release's in a list under
+ *               /usr/share/kdos/etc-pristine/ of the running root or of the
+ *               slot): the slot keeps ITS copy, which is the newer default
+ *   edited or   a file somebody changed, or one no package owns and no
+ *   unowned     release list names with these bytes (the hostname as the
+ *               installer wrote it, host keys, network profiles):
  *               the running root's copy wins, and a different copy the
  *               slot held is kept beside it as `<file>.kdos-new`, or as
  *               `.<file>.kdos-new` inside a directory whose name ends
@@ -2477,6 +2482,32 @@ typedef struct {
 	int n, cap;
 } Pristine;
 
+/* Where a root keeps the release lists: `<sha256>  etc/<path>` lines, one
+ * file per release (script/etc-pristine.sh, 70_image's etc-pristine step). */
+#define ETC_PRISTINE "usr/share/kdos/etc-pristine"
+
+static void pristine_add(Pristine *p, const char *sha, const char *rel)
+{
+	if (p->n == p->cap) {
+		p->cap = p->cap ? p->cap * 2 : 256;
+		p->path = kb_realloc(p->path, (size_t)p->cap * sizeof(char *));
+		p->sha = kb_realloc(p->sha, (size_t)p->cap * sizeof(char *));
+	}
+	p->sha[p->n] = kb_strdup(sha);
+	p->path[p->n] = kb_strdup(rel);
+	p->n++;
+}
+
+static int is_sha(const char *s, size_t n)
+{
+	if (n != 64)
+		return 0;
+	for (size_t i = 0; i < n; i++)
+		if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f')))
+			return 0;
+	return 1;
+}
+
 /* The running root's package database: every regular file under etc/ with
  * the hash it was installed with (`<db>/.files/<name>`). */
 static void pristine_load(Pristine *p, const char *db)
@@ -2485,7 +2516,6 @@ static void pristine_load(Pristine *p, const char *db)
 	int n = 0;
 	snprintf(dir, sizeof(dir), "%s/.files", db);
 	char **names = kb_listdir(dir, &n);
-	memset(p, 0, sizeof(*p));
 	for (int i = 0; names && i < n; i++) {
 		char *fp = kb_path_join(dir, names[i]);
 		char *d = kb_read_all(fp, NULL);
@@ -2499,17 +2529,40 @@ static void pristine_load(Pristine *p, const char *db)
 			char *sp2 = sp ? strchr(sp + 1, ' ') : NULL;
 			if (sp && sp2 && sp - l == 64 &&
 			    !strncmp(sp2 + 1, "./etc/", 6)) {
-				if (p->n == p->cap) {
-					p->cap = p->cap ? p->cap * 2 : 256;
-					p->path = kb_realloc(p->path, (size_t)p->cap
-							     * sizeof(char *));
-					p->sha = kb_realloc(p->sha, (size_t)p->cap
-							    * sizeof(char *));
-				}
 				*sp = 0;
-				p->sha[p->n] = kb_strdup(l);
-				p->path[p->n] = kb_strdup(sp2 + 3);
-				p->n++;
+				pristine_add(p, l, sp2 + 3);
+			}
+			l = nl ? nl + 1 : NULL;
+		}
+		free(d);
+	}
+	kb_strv_free(names);
+}
+
+/* Every release list `root` carries: each line `<sha256>  etc/<path>`, `#`
+ * lines and anything else skipped. */
+static void pristine_lists(Pristine *p, const char *root)
+{
+	char dir[4200];
+	int n = 0;
+	join(dir, sizeof(dir), root, ETC_PRISTINE);
+	char **names = kb_listdir(dir, &n);
+	for (int i = 0; names && i < n; i++) {
+		char *fp = kb_path_join(dir, names[i]);
+		char *d = kb_read_all(fp, NULL);
+		free(fp);
+		for (char *l = d; l && *l;) {
+			char *nl = strchr(l, '\n');
+			if (nl)
+				*nl = 0;
+			size_t h = strcspn(l, " \t");
+			char *r = l + h;
+			while (*r == ' ' || *r == '\t')
+				r++;
+			if (is_sha(l, h) && r > l + h && !strncmp(r, "etc/", 4) &&
+			    path_ok(r)) {
+				l[h] = 0;
+				pristine_add(p, l, r);
 			}
 			l = nl ? nl + 1 : NULL;
 		}
@@ -2528,14 +2581,23 @@ static void pristine_free(Pristine *p)
 	free(p->sha);
 }
 
-/* 1 when `rel` holds the bytes its package installed. */
+/* 1 when `rel` holds bytes its package installed or a release shipped:
+ * any entry for the path, since a path can be in several lists. */
 static int untouched(const Pristine *p, const char *full, const char *rel)
 {
 	char got[65];
-	for (int i = 0; i < p->n; i++)
-		if (!strcmp(p->path[i], rel))
-			return hash_file(full, -1, got) == 0 &&
-			       !strcmp(got, p->sha[i]);
+	int hashed = 0;
+	for (int i = 0; i < p->n; i++) {
+		if (strcmp(p->path[i], rel))
+			continue;
+		if (!hashed) {
+			if (hash_file(full, -1, got) != 0)
+				return 0;
+			hashed = 1;
+		}
+		if (!strcmp(got, p->sha[i]))
+			return 1;
+	}
 	return 0;
 }
 
@@ -3023,7 +3085,10 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		snprintf(why, wcap, "%s has no /etc to carry into", slot);
 		return -1;
 	}
+	memset(&p, 0, sizeof(p));
 	pristine_load(&p, db);
+	pristine_lists(&p, run);
+	pristine_lists(&p, slot);
 	if (carry_etc(run, slot, "etc", &p, root_dev, &nnew) != 0) {
 		snprintf(why, wcap, "the configuration under /etc could not "
 			 "all be carried into %s", slot);
@@ -3065,6 +3130,138 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		       "new default%s beside %s as .kdos-new\n", nnew,
 		       nnew == 1 ? "" : "s", nnew == 1 ? " is" : "s are",
 		       nnew == 1 ? "it" : "them");
+	return rc;
+}
+
+/* ── settling a root an update wrote ───────────────────────────────────── */
+
+/*
+ * A ROOT AN UPDATE WROTE CAN HOLD AN EARLIER RELEASE'S DEFAULT IN PLACE OF
+ * ITS OWN. The carry that arms a slot is the running release's, and a carry
+ * that knows only the package database takes every /etc file no package
+ * installed (fs/'s os-release, rcS, inittab, init.d scripts and polkit and
+ * SDDM files; the image build's CA bundle, keys and skel theme files) for
+ * one nobody owns: the running copy stays and the slot's
+ * own is left beside it as .kdos-new. The new release cannot change the
+ * client that armed it, so its root settles itself, from its own initramfs
+ * (`kdos-bootctl settle`), before its init reads any of those files:
+ *
+ *   each `<file>.kdos-new` under /etc, `.<file>.kdos-new` inside a directory
+ *   whose name ends `.d`, whose <file> holds the bytes one of the root's
+ *   release lists (ETC_PRISTINE) names for its path, replaces <file>; every
+ *   other pair stays, and its path is a line of /var/lib/kdos/etc-kept,
+ *   which `kdos update notes` prints
+ *
+ * It runs on every disk boot and changes nothing the second time: a pair it
+ * replaced is gone, and the list is written only when it differs and
+ * removed when it would be empty, so a pair resolved by hand leaves it on the
+ * next boot. A directory is entered, and a file hashed or replaced, only
+ * when lstat says it is one, so no link is followed out of the root. A root
+ * that cannot be written keeps every pair, and the next boot settles it.
+ */
+#define ETC_KEPT "var/lib/kdos/etc-kept"
+
+static int settle_dir(const char *root, const char *rel, const Pristine *p,
+		      int *nrep, KbBuf *kept)
+{
+	char dir[4200];
+	int n = 0, rc = 0;
+	size_t rl = strlen(rel);
+	int dotd = rl > 2 && !strcmp(rel + rl - 2, ".d");
+	join(dir, sizeof(dir), root, rel);
+	char **names = kb_listdir(dir, &n);
+
+	for (int i = 0; names && i < n; i++) {
+		char crel[4200], full[4300], krel[4200], kfull[4300];
+		struct stat st, ks;
+		snprintf(crel, sizeof(crel), "%s/%s", rel, names[i]);
+		join(full, sizeof(full), root, crel);
+		if (lstat(full, &st) != 0)
+			continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (settle_dir(root, crel, p, nrep, kept) != 0)
+				rc = -1;
+			continue;
+		}
+		size_t nl = strlen(names[i]);
+		if (!S_ISREG(st.st_mode) || nl <= 9 ||
+		    strcmp(names[i] + nl - 9, ".kdos-new"))
+			continue;
+		const char *base = names[i];
+		if (dotd && base[0] == '.')
+			base++;
+		size_t bl = strlen(base) - 9;
+		if (bl == 0)
+			continue;
+		snprintf(krel, sizeof(krel), "%s/%.*s", rel, (int)bl, base);
+		join(kfull, sizeof(kfull), root, krel);
+		if (lstat(kfull, &ks) == 0 && S_ISREG(ks.st_mode) &&
+		    untouched(p, kfull, krel)) {
+			if (rename(full, kfull) == 0) {
+				(*nrep)++;
+				continue;
+			}
+			rc = -1;
+		}
+		kb_buf_printf(kept, "/%s\n", krel);
+	}
+	kb_strv_free(names);
+	return rc;
+}
+
+/*
+ * Settle `root` (above). The number of files that took the new default into
+ * *nrep and of pairs kept into *nkept; 0 done, -1 with why when a pair
+ * could not be replaced or the list not written.
+ */
+int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
+		     size_t wcap)
+{
+	Pristine p;
+	KbBuf kept = {0};
+	char etc[4200], kp[4200];
+	struct stat st;
+
+	why[0] = 0;
+	*nrep = *nkept = 0;
+	join(etc, sizeof(etc), root, "etc");
+	if (lstat(etc, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		snprintf(why, wcap, "%s has no /etc to settle", root);
+		return -1;
+	}
+	memset(&p, 0, sizeof(p));
+	pristine_lists(&p, root);
+	int rc = settle_dir(root, "etc", &p, nrep, &kept);
+	pristine_free(&p);
+	if (rc)
+		snprintf(why, wcap, "a new default under %s could not replace "
+			 "the file it is beside", etc);
+	for (size_t i = 0; i < kept.n; i++)
+		*nkept += kept.p[i] == '\n';
+
+	join(kp, sizeof(kp), root, ETC_KEPT);
+	char *old = kb_read_all(kp, NULL);
+	if (!kept.n) {
+		if (old && unlink(kp) != 0 && !rc) {
+			snprintf(why, wcap, "%s could not be removed", kp);
+			rc = -1;
+		}
+	} else if (!old || strcmp(old, kept.p)) {
+		kdt_mkparent(kp);
+		if (kb_write_file_atomic(kp, kept.p) != 0 && !rc) {
+			snprintf(why, wcap, "%s could not be written", kp);
+			rc = -1;
+		}
+	}
+	free(old);
+	kb_buf_free(&kept);
+	if (*nrep) {
+		int fd = open(etc, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		if (fd >= 0) {
+			syncfs(fd);
+			close(fd);
+		}
+	}
 	return rc;
 }
 
@@ -3326,6 +3523,36 @@ static int cmd_carry(int argc, char **argv)
 	return 0;
 }
 
+/* `kdos image settle ROOT` and `kdos-bootctl settle ROOT`: what
+ * kdt_image_settle did, in one line; 1 when it could not do all of it. */
+int kdt_image_settle_cmd(const char *root)
+{
+	char why[512];
+	int nrep = 0, nkept = 0;
+	int rc = kdt_image_settle(root, &nrep, &nkept, why, sizeof(why));
+	if (nrep)
+		printf("%d configuration file%s took the new default\n", nrep,
+		       nrep == 1 ? "" : "s");
+	if (nkept)
+		printf("%d configuration file%s kept, the new default beside "
+		       "%s; listed in /%s\n", nkept, nkept == 1 ? "" : "s",
+		       nkept == 1 ? "it" : "each", ETC_KEPT);
+	if (rc) {
+		fprintf(stderr, "kdos image settle: %s\n", why);
+		return 1;
+	}
+	return 0;
+}
+
+static int cmd_settle(int argc, char **argv)
+{
+	if (argc != 1) {
+		fprintf(stderr, "usage: kdos image settle ROOT\n");
+		return 2;
+	}
+	return kdt_image_settle_cmd(argv[0]);
+}
+
 int kdt_image_main(int argc, char **argv)
 {
 	const char *what = argc > 0 ? argv[0] : "";
@@ -3337,8 +3564,10 @@ int kdt_image_main(int argc, char **argv)
 		return cmd_unpack(argc - 1, argv + 1);
 	if (!strcmp(what, "carry"))
 		return cmd_carry(argc - 1, argv + 1);
+	if (!strcmp(what, "settle"))
+		return cmd_settle(argc - 1, argv + 1);
 	fprintf(stderr,
-		"usage: kdos image {make|verify|unpack|carry}\n"
+		"usage: kdos image {make|verify|unpack|carry|settle}\n"
 		"  make    ROOT OUTDIR --version V [--key FILE] [--prev DIR "
 		"[--prev-root DIR]]...\n"
 		"          a signed slot image of ROOT and its deltas from "
@@ -3350,6 +3579,9 @@ int kdt_image_main(int argc, char **argv)
 		"already holds\n"
 		"  carry   RUNNING SLOT [--root-dev UUID=…]   a running "
 		"root's configuration\n"
-		"          and state into a slot\n");
+		"          and state into a slot\n"
+		"  settle  ROOT   the new default in place of every /etc file "
+		"an earlier\n"
+		"          release shipped and nobody edited\n");
 	return 2;
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kolourpaint
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f555380d7ef529f3c3a130ca39c0094fe4bef31eab052a8604a25560d8321424  kolourpaint-26.08.3.tar.xz
+sha256      = bcc112d6cfbb1aa815aa1c263f245ef0c2e49388ee8ff5c453afeae3c908077d  kolourpaint-26.12.0.tar.xz
 description = Paint program — draw, crop, recolour and scan
 homepage    = https://apps.kde.org/kolourpaint/
 license     = BSD-2-Clause AND LGPL-2.0-or-later

@@ -106,7 +106,7 @@ skip with its reason rather than passing silently.
 
 **Native applications.** The natively ported applications are mostly unproved.
 
-- The lists of the userland phases, `40_lang` to `44_apps`, name 2,223 recipes for the languages,
+- The lists of the userland phases, `40_lang` to `44_apps`, name 2,221 recipes for the languages,
   the system, the graphical stacks, the toolkits and the applications. Every source is fetched
   and hashed.
 - On the live ISO under QEMU, Dolphin, Konsole, Kate, Okular, Discover, System Settings, KRunner,
@@ -134,7 +134,7 @@ describes it, and its *recipe* is the set of files that say how to build it. See
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| The ports tree | Stable | 2,488 recipes, 2,444 of them upstream ports on 102 shelves, listed by shelf in the [Ports catalogue](ports-catalogue.md). Preflight checks three things: that every recipe parses, that it sits where the layout says under a name no other port has, and that every dependency resolves |
+| The ports tree | Stable | 2,486 recipes, 2,442 of them upstream ports on 102 shelves, listed by shelf in the [Ports catalogue](ports-catalogue.md). Preflight checks three things: that every recipe parses, that it sits where the layout says under a name no other port has, and that every dependency resolves |
 | kpkg, the package manager | Stable | It has built the whole tree. The self-test builds and installs synthetic ports through it. It asserts ownership under merged `/usr`, the shared indexes a package feeds, and skip-if-installed comparing the recipe hash. A staged tree that breaks a packaging rule is refused with that rule's message |
 | Reproducible packages | Stable | The self-test builds one synthetic port twice, the second time with umask `077`, `TZ=Asia/Kolkata`, `XZ_OPT='-e --check=sha256 -T1'` and a 300 MiB `XZ_DEFAULTS` memory limit. It requires the two packages to be byte-identical, owned by uid and gid 0 with epoch modification times, and equal to their tar recompressed on two threads with `xz -9 --block-size=32MiB`. It also installs the port through `kpkg install`, once with the deleted `xz -0` package and once with a kept cache that must match the `-9` bytes. Full-size ports are not rebuilt twice by any harness |
 | The build system | Stable | It builds the distribution. The self-test drives `kdosbuild` headless over a synthetic two-phase tree: a build, a snapshot, a restore that resumes after it, plan narrowing (which suppresses snapshots and sets `KDOS_REPLAY`), a deliberate failure that stops the build without a snapshot, and the `--json` event stream. A second fixture checks that a chroot package phase runs no step for a port installed and current, and does run one for a forced, an edited (before the phase or during it) or an unfindable port. `kdosbuild --selftest` separately asserts the view geometry, the log classifier, the retry of a failed phase, the jobserver and the merge of `build/snapshots/timings.json`, with the machine each figure is filed under. The KDE ports of `43_toolkits`, `44_apps` and `50_desktop` have not been through a full build |
@@ -149,12 +149,12 @@ Four of the rows above are shortened. This is what each one rests on.
 
 **The ports tree.**
 
-- Of the 2,488 recipes, 0 are absent from the build tree's package database once a build has run
+- Of the 2,486 recipes, 0 are absent from the build tree's package database once a build has run
   every phase, and the database holds no name that no recipe gives.
 - Every port is installed by a package phase, as a name on its list or as a dependency of one
   that no earlier phase installed: 15 by `20_selfhost` (its list names 9), 127 by `30_foundation`
   (its list names 138, 11 of them installed by `20_selfhost`), 22 by `31_compilers`, 190 by
-  `40_lang`, 1,067 by `41_system`, 196 by `42_graphics`, 345 by `43_toolkits`, 425 by `44_apps`,
+  `40_lang`, 1,064 by `41_system`, 196 by `42_graphics`, 345 by `43_toolkits`, 425 by `44_apps`,
   99 by `50_desktop` and 2 by `60_kernel`. `python3 testing/phaseclosure.py` prints these figures,
   and `testing/bookcounts.py` fails on a recipe that no phase installs unless `ports/unbuilt` names
   it.
@@ -226,9 +226,9 @@ between, an encrypted root, and the installer. See
 | Subsystem | Status | Evidence |
 |---|---|---|
 | Boot and init | Stable | The ISO boots under QEMU to the live Plasma session. Preflight checks that the ISO script builds every boot path: BIOS and UEFI, from a disc (El Torito) and from a written stick (the partition table). It also checks that every program `fs/etc/inittab` names is on the image. The self-test draws both splash motions and checks that the command line picks one |
-| The login | Experimental | `kdos-dm` runs SDDM's Wayland greeter, which SDDM calls experimental, and falls back to a console prompt; `kdos-session-wrapper` starts Plasma on the one session bus. elogind, turnstile and the user services are new to the image: the self-test runs the turnstile backend's start and stop order and the per-user timers. On the live ISO the login flows of `testing/flows/` pass: the automatic login opens an active Wayland session whose Plasma probe passes, and the lock screen, a console switch and a refused suspend each return to it. A password login through the greeter and a logout back to it (flows 02 and 03, which need an installed disk) have not run. See [Known gaps](known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental) |
-| A/B root slots | In progress | The state machine is complete and asserted on the build host: each slot boots its own kernel, the menu follows the state, a bad update led by the menu rolls itself back after three boots, and on UEFI a candidate gets one boot through `BootNext`. A trial is kept only when both halves of its bless are in, the end of `rcS` and a Plasma session that stayed up, which `kdos-notice`'s and `kdos-sysupdated`'s self-tests assert. The installer makes and fills slot B on an LVM erase install. On an installed virtual machine with UEFI firmware, slot B's own kernel booted through `BootNext`, a menu-led trial confirmed, and a hung trial rolled back to the confirmed slot. No physical firmware has run a trial; see [Known gaps](known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only) |
-| Encrypted root | In progress | The initramfs unlock path is exercised against stub tools, with no encrypted volume and without root privileges. The initramfs unlocks the chosen slot's own container, and rolling from slot B back to A is asserted to hand back A's container. A second encrypted slot has never been booted |
+| The login | Experimental | `kdos-dm` runs SDDM's Wayland greeter, which SDDM calls experimental, and falls back to a console prompt; `kdos-session-wrapper` starts Plasma on the one session bus. elogind, turnstile and the user services are new to the image: the self-test runs the turnstile backend's start and stop order and the per-user timers. On the live ISO the login flows of `testing/flows/` pass: the automatic login opens an active Wayland session whose Plasma probe passes, and the lock screen, a console switch and a refused suspend each return to it. On an installed disk the probes of flows 02 and 03 pass: a password typed at the greeter opens a session by the `sddm` PAM service whose Plasma probe passes, a logout returns to the greeter, and a second password login from that greeter opens a session again. See [Known gaps](known-gaps.md#the-login-screen-runs-on-a-wayland-greeter-upstream-calls-experimental) |
+| A/B root slots | In progress | The state machine is complete and asserted on the build host: each slot boots its own kernel, the menu follows the state, a bad update led by the menu rolls itself back after three boots, and on UEFI a candidate gets one boot through `BootNext`. A trial is kept only when both halves of its bless are in, the end of `rcS` and a Plasma session that stayed up, which `kdos-notice`'s and `kdos-sysupdated`'s self-tests assert. The installer makes and fills slot B on an LVM erase install. On an installed virtual machine with UEFI firmware, slot B's own kernel booted through `BootNext`, a menu-led trial confirmed, and a hung trial rolled back to the confirmed slot; with BIOS firmware a menu-led trial of an encrypted install confirmed. No physical firmware has run a trial; see [Known gaps](known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only) |
+| Encrypted root | In progress | An unattended erase install of the two-slot layout with LUKS2 around the volume group boots in a virtual machine on UEFI and on BIOS firmware: the passphrase typed at the splash opens the container, slot A reaches a Plasma session, and a trial of slot B from the same container is confirmed. The initramfs unlock path is also exercised against stub tools, and rolling from slot B back to A is asserted on the build host to hand back A's container. The one-root encrypted layout and physical hardware have not been booted; see [Known gaps](known-gaps.md#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine) |
 | kinstall, the installer | In progress | The terminal wizard installs, exercised on a disk by `testing/install-to-disk.sh`. `kinstall --dump probe` and `--dump plan` print what it sees and what it would run without installing anything. The self-test asserts the plan against saved answers, the event stream the graphical installer reads, the Plasma files it writes for the new machine and the A/B layout. Preflight checks that every filesystem it offers can be mounted by the initramfs. The graphical installer, `kdos-installer-gui`, has its QtTest suite and has not been run on a booted image |
 
 ## The desktop
@@ -240,7 +240,7 @@ integration, updates, look and accessibility that KDOS adds to it. See
 
 | Subsystem | Status | Evidence |
 |---|---|---|
-| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.4, Frameworks 6.32 and Gear 26.08.3, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running. `testing/plasma-probe.sh`, which checks that the session is whole, passes in the automatic-login flow. What the session costs in start-up time and memory is unmeasured; `testing/session-cost.sh` is the harness that measures it |
+| Plasma, KWin and the Gear applications | Experimental | Upstream's, at Plasma 6.8.4, Frameworks 6.32 and Gear 26.12.0, each pinned by a recipe with its flags explained in its `kfs.md`. KWin carries three KDOS patches, and `plasma-workspace`, `libksysguard` and others carry their own. Built into the ISO, the live session starts under QEMU with software rendering, with the shell, KWin, Dolphin and Konsole running. `testing/plasma-probe.sh`, which checks that the session is whole, passes in the automatic-login flow. What the session costs in start-up time and memory is unmeasured; `testing/session-cost.sh` is the harness that measures it |
 | KDOS's settings pages | In progress | Boxes, Firewall, Health, KDOS Look and System Versions each have a QtTest suite in `make plasmatest`, run against fake daemons that serve the same bus names. The root daemons behind them are asserted by the self-test |
 | The Plasma integration | In progress | `kded-kdos`, the KDOS runner, `kdos-notice`, the library worker, the System Monitor plugin, the privacy and checklist widgets, Transcribe, the key card and the KWin scripts each have their tests: QtTest where they are Qt, the self-test where they are C (`kdos-runner` and `kdos-notice` are). `testing/defaultscheck.py` and `testing/xdgcheck.sh` read every KDOS default for a KDE program back, `testing/lnfcheck.py` holds the global themes and desks to what Plasma reads, and `testing/chordcheck.py` finds a chord bound twice |
 | Discover and system updates | In progress | `kdos-discover`'s backend and notifier have QtTest suites over fixture catalogues and a fake `io.kdos.Slots1`. `kdos-sysupdated` answers a stock Discover's calls over fixture slots in the self-test. Discover starts on the live image and shows the catalogue, and opens with an "Update Issue" dialog there. No update has reached Discover on a booted image |
@@ -313,8 +313,8 @@ checkout and you should get the same number.
 
 | Measurement | Value | Command |
 |---|---|---|
-| Port recipes | 2,488 | `find ports/core src/system src/art src/desktop src/daemons -name kpkgbuild \| wc -l` |
-| — in `ports/core` | 2,444 | `find ports/core -name kpkgbuild \| wc -l` |
+| Port recipes | 2,486 | `find ports/core src/system src/art src/desktop src/daemons -name kpkgbuild \| wc -l` |
+| — in `ports/core` | 2,442 | `find ports/core -name kpkgbuild \| wc -l` |
 | — in `src/system` | 8 | `find src/system -name kpkgbuild \| wc -l` |
 | — in `src/art` | 8 | `find src/art -name kpkgbuild \| wc -l` |
 | — in `src/desktop` | 21 | `find src/desktop -name kpkgbuild \| wc -l` |
@@ -328,7 +328,7 @@ checkout and you should get the same number.
 | Catalogue base packs | 2 | `grep -c '^base ' src/system/kdos-appbox/catalogue` |
 | Catalogue `group` lines | 16 | `grep -c '^group ' src/system/kdos-appbox/catalogue` |
 | Catalogue groups | 6 | `awk '$1=="group"{print $2}' src/system/kdos-appbox/catalogue \| sort -u \| wc -l` |
-| Kernel | 7.3.7 | `grep '^version' ports/core/*/linux/kpkgbuild` |
+| Kernel | 7.3.8 | `grep '^version' ports/core/*/linux/kpkgbuild` |
 | C libraries written here | 9 | `ls -d src/libs/*/ \| wc -l` |
 | `kdos` subcommands | 47 | the verbs `kdos_dispatch()` in `src/system/kdos-tools/kdos.c` answers, counting `help` and each spelling once |
 | Names `kdos-tools` answers to | 12 | the `TOOLS[]` table in `src/system/kdos-tools/main.c` |

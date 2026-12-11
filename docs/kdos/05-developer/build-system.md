@@ -170,6 +170,8 @@ Nothing else under `script/` is a phase:
 | `site/` | The generator of the kdos.dev homepage and `README.md` |
 | `release-image.sh` | The writer of a release's signed whole-slot image and its deltas |
 | `release-check.sh` | The check, run by `make release-check`, that a checkout and its build are a release `make release` may upload |
+| `etc-pristine.sh` | The writer of an earlier release's `/etc` list, `fs/usr/share/kdos/etc-pristine/<tag>`, from its tag and from `etc-measured/<tag>`; `--measure <tag> <root>` writes that measured part from the release's published image; `--check`, which preflight runs, compares every committed list with what it writes (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
+| `etc-measured/` | One file per release whose image has no `/etc` list of its own: the `/etc` files its image build wrote, by hash, as `etc-pristine.sh --measure` read them from its published image |
 | `kdos-get-full.sh` | The script that downloads, checks and joins the full offline ISO of a release |
 | `migrate-phase-names.sh` | The tool that renames the state under a `build/` keyed by an older set of phase names |
 | `hooks/` | The git [pre-push hook](writing-ports.md#the-pre-push-hook) |
@@ -190,7 +192,7 @@ The phases themselves are these:
 | `44_apps` | Applications | Chroot | `packages.d/`: the natively ported graphical applications, KDE Gear's among them, on their subject shelves | `fs` |
 | `50_desktop` | Desktop | Chroot | `packages.txt`: the KDE Plasma session (KWin, `plasma-workspace`, `plasma-desktop`, System Settings, Discover and the other session modules), SDDM, the KDE portal, fcitx5 and its engines, KDOS's own Plasma integration from `src/art` and `src/desktop`, the seven daemons of `src/daemons` (six run as root; `kdos-mdnsd` runs as `nobody`), and the eleven meta ports | `fs` |
 | `60_kernel` | Kernel | Chroot | `packages.txt`: `dwarves` and `linux` | none |
-| `70_image` | Image | Chroot | 20 scripts: see [The packaging steps](#the-packaging-steps) | none |
+| `70_image` | Image | Chroot | 21 scripts: see [The packaging steps](#the-packaging-steps) | none |
 
 How many ports each list names and installs is counted in
 [The ports catalogue](../06-reference/ports-catalogue.md#the-phases).
@@ -1179,7 +1181,8 @@ each name fixes when it runs. The order has these reasons:
 - the sweeps and the theme run before the homes are made from `/etc/skel`;
 - `/etc/os-release` is stamped before the base pack is made;
 - the indexes, the software catalogue and the gates run over the finished tree before the
-  initramfs and the ISO carry it into the image.
+  initramfs and the ISO carry it into the image;
+- the `/etc` release list is taken after the last step that writes `/etc` and before the squash.
 
 | Step | Does |
 |---|---|
@@ -1201,6 +1204,7 @@ each name fixes when it runs. The order has these reasons:
 | `090_initramfs.sh` | Builds the initramfs (the small RAM filesystem the kernel boots into first) in `build/initramfs` and `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store directories, and with `KDOS_PACK_KDOS=1` the base pack `kdos` in `build/kdos-base` |
 | `105_ports.sh` | Stages the recipe-only ports tree in `build/image-ports`: every port's recipe files without the sources it hashes or any archive, `ports/shelves`, `ports/sources.idx`, `ports/groups`, `ports/RELEASE` (the release notes, refused over 16 KiB), `ports/buildonly`, `ports/buildheaders`, `src/`, `docs/kdos`, `docs/screenshots`, `docs/kfs`, `script/book` and a `TREE` stamp; puts `build/keys/kdos-release.pub` in `/etc/kdos/keys/tree`, and it and `build/binhost-key/kdos-binhost.pub`, where they exist, in `/etc/kdos/keys`; writes the source offer `/usr/share/kdos/SOURCES` (see [How KDOS is built](how-kdos-is-built.md#packaging-70_image)) |
+| `108_etc_pristine.sh` | Writes the image's own [release list](../03-architecture/packaging.md#what-the-arm-carries-into-the-slot), `/usr/share/kdos/etc-pristine/image`: every regular file under `/etc` with its SHA-256, as `<sha256>  etc/<path>` lines in path order, less the account files, `fstab`, `kdos-release`, `mtab`, `ld.so.cache` and `udev/hwdb.bin`. It runs after the last step that writes `/etc` (`105_ports.sh` puts the signing keys there), so each line holds the bytes the image ships. The lists of earlier releases are committed in `fs/` beside it |
 | `110_iso.sh` | Squashes the image root (the stage, or `build/fs` under `KDOS_IMAGE=full`) into `system.sfs`, a read-only squashfs image in 1 MiB blocks (`KDOS_ISO_BLOCK`, `4K` to `1M`) compressed with zstd at level 19, or with the codec `KDOS_ISO_COMP` names (`xz`, `xz-bcj` or `zstd:<1-22>`; anything else is fatal), appends the staged ports tree as `/ports`, assembles `iso_root` with the kernel, the initramfs and Limine (the bootloader), and writes `build/iso-build/kdos.iso`, then fails a base ISO larger than `KDOS_ISO_MAX` unless `KDOS_ISO_GATE=0` (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)). With `KDOS_PACK_KDOS=1` it also copies the base pack onto the ISO9660 filesystem at `/packs/kdos.kpack`. It draws the boot menu in the console's own font, converted by `psf2limine.py`, which sits beside it in `70_image/` |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`, writes the [SDK image](#the-sdk-image), `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`, from `/kdos/build/fs`; without it, does nothing |
 

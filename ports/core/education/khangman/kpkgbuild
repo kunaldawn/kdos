@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = khangman
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2523e94fbed2f23112e608103b8d565f3c185a45b25b692abcc9743320b5cbcf  khangman-26.08.3.tar.xz
+sha256      = 36ca3937ee33e7cc6cbbd3456b5a150abb4c092f22bc4a993aebf6dd59708f94  khangman-26.12.0.tar.xz
 description = KDE hangman game — guess words from KVTML vocabulary lists in many languages
 homepage    = https://apps.kde.org/khangman/
 license     = GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND GFDL-1.2-only AND CC0-1.0

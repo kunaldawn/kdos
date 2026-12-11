@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ktimer
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6507ba4e0c20183f43dcacfb9e328e6c40fb4364bb2b89db048fc397554c7c6f  ktimer-26.08.3.tar.xz
+sha256      = 201620c1a09fc217be8bc711b62c58d25f55f3952421c853d99e7b8d86dcd00a  ktimer-26.12.0.tar.xz
 description = Countdown launcher — run a command or raise a notification once a set delay has passed
 homepage    = https://apps.kde.org/ktimer/
 license     = GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qrca
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a68586780d3ca405855ab9fe9147882c1ebf9e44d6e2a9d1450072265cd70fa0  qrca-26.08.3.tar.xz
+sha256      = e8be08e953d762f21886521e940c03f37782660baca4f4fd8075ea3c1cd5f6a3  qrca-26.12.0.tar.xz
 description = QR and barcode scanner — read codes through the camera, join Wi-Fi networks or import contacts from them, and make codes
 homepage    = https://apps.kde.org/qrca/
 license     = GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtmultimedia kirigami ki18n kcontacts kcoreaddons knotifications prison kconfig kirigami-addons kservice kio kcrash kdbusaddons networkmanager-qt
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtmultimedia kirigami ki18n kcontacts kcoreaddons knotifications prison kconfig kirigami-addons kservice kio kcrash kdbusaddons networkmanager-qt purpose

@@ -362,4 +362,4 @@ on. Stop the box (`kdos-box stop <box>`) and open the application again.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 443.* Previous: [442. Fonts and theming](fonts-and-theming.md) · [Contents](../README.md) · Next: [444. Portals and screen sharing](portals-and-screen-sharing.md)
+*Part XVI. System administration, chapter 444.* Previous: [443. Fonts and theming](fonts-and-theming.md) · [Contents](../README.md) · Next: [445. Portals and screen sharing](portals-and-screen-sharing.md)

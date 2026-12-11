@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = kmail
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b67d3d47ab772a28916a1633302e0901ced65d36638a5806cf0c7134b6570436  kmail-26.08.3.tar.xz
+sha256      = 7e69ccdafa386724de90a6e2162dea247989f6bbbb3462869ce16a42a86a6a76  kmail-26.12.0.tar.xz
 description = KDE email client — IMAP, POP3 and local mail on Akonadi, with OpenPGP and S/MIME
 homepage    = https://apps.kde.org/kmail2/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GPL-2.0-only AND GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-only AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwebengine kbookmarks kcalendarcore kcmutils kcodecs kcompletion kconfig kcontacts kcoreaddons kcrash kdbusaddons kdoctools kguiaddons ki18n kiconthemes kio kitemmodels kitemviews kjobwidgets kmime knotifications knotifyconfig kparts kservice kstatusnotifieritem kwidgetsaddons kwindowsystem kxmlgui sonnet syntax-highlighting ktextaddons gpgmepp libgpg-error qtkeychain libkleo akonadi akonadi-contacts akonadi-mime akonadi-search kcalutils kidentitymanagement kldap kmailtransport kontactinterface kpimtextedit ktnef libgravatar libkdepim libksieve mailcommon messagelib pimcommon plasma-activities gnupg kdepim-runtime kmail-account-wizard akonadi-import-wizard
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwebengine kbookmarks kcalendarcore kcmutils kcodecs kcompletion kconfig kcontacts kcoreaddons kcrash kdbusaddons kdoctools kguiaddons ki18n kiconthemes kio kitemmodels kitemviews kjobwidgets kmime knotifications knotifyconfig kparts kservice kstatusnotifieritem kwidgetsaddons kwindowsystem kxmlgui sonnet syntax-highlighting ktextaddons gpgmepp libgpg-error qtkeychain libkleo akonadi akonadi-contacts akonadi-mime akonadi-search kidentitymanagement kldap kmailtransport kontactinterface kpimtextedit ktnef libgravatar libkdepim libksieve mailcommon messagelib pimcommon plasma-activities gnupg kdepim-runtime kmail-account-wizard akonadi-import-wizard

@@ -27,7 +27,7 @@ This table lists the ports, what each provides and where its files go.
 | Port | Provides | Where it lands |
 |---|---|---|
 | [intel-ucode](#port-intel-ucode) | Intel CPU microcode, as one bundle | `/usr/lib/firmware/intel-ucode.bin` |
-| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eleven ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek), [firmware-realtek](#port-firmware-realtek) and the laptop ports [firmware-atheros](#port-firmware-atheros), [firmware-brcm](#port-firmware-brcm) and [firmware-amplifier](#port-firmware-amplifier) on the image, [firmware-nvidia](#port-firmware-nvidia), [firmware-qualcomm](#port-firmware-qualcomm), [firmware-broadcom](#port-firmware-broadcom) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
+| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eight vendor ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek), [firmware-realtek](#port-firmware-realtek), [firmware-qualcomm](#port-firmware-qualcomm) and [firmware-broadcom](#port-firmware-broadcom) on the image, [firmware-nvidia](#port-firmware-nvidia) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
 | [firmware-map](#port-firmware-map) | Which vendor port ships each firmware file, for `kdos firmware sync` | `/usr/share/kdos/firmware-map` |
 | [sof-firmware](#port-sof-firmware) | Intel Sound Open Firmware: the audio DSP firmware and its topology files | `/usr/lib/firmware/intel/` |
 | [wireless-regdb](#port-wireless-regdb) | The signed table of radio channels and power levels per country | `/usr/lib/firmware/regulatory.db` and `regulatory.db.p7s` |
@@ -76,7 +76,7 @@ record's header is not microcode or a record runs past the end of the file:
 The image build turns both vendors' files into the uncompressed archive the early loader scans
 (`script/phases/70_image/090_initramfs.sh`):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1608-1672 pin=b6eaf412d8f2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1620-1684 pin=b6eaf412d8f2 -->
 
 ### Device firmware
 
@@ -87,13 +87,12 @@ Every port of the split runs the same `build.sh`, and each port keeps its own sh
 
 - The script gives each file and link to one port by its path. A link goes by the file it resolves
   to.
-- The first matching pattern wins. So `ath10k/`, `ath11k/` and `ath12k/` go to firmware-atheros
-  before firmware-qualcomm's `ath[0-9]*/` is tried.
+- The first matching pattern wins, and anything no pattern matches goes to firmware-misc.
 
 [firmware-map](#port-firmware-map) runs the same script too. Instead of keeping a share of the
 files, it records the whole split:
 
-<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-54 pin=fd92885e6a57 -->
+<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-51 pin=21c1587ddd08 -->
 
 The next recipe installs the SOF firmware and topologies, without which an Intel DSP loads and
 makes no sound:
@@ -327,4 +326,4 @@ or newer than the upstream release the recipe pins.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 397.* Previous: [396. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [398. A/B slots and rollback](ab-slots-and-rollback.md)
+*Part XVI. System administration, chapter 398.* Previous: [397. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [399. A/B slots and rollback](ab-slots-and-rollback.md)

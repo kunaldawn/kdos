@@ -34,9 +34,9 @@ KDOS also makes choices that most distributions do not, and each choice has a co
 
 - **[Built from source](https://kdos.dev/features/#built-from-source)**: Every package in a release is compiled from a recipe, which says where a program's source comes from and how to build it. All the recipes are in one public repository. The exceptions are firmware and a few others, which are listed. Every source a recipe uses is checked by its hash, a fingerprint that shows the file is the right one, and archived.
 - **[No systemd init](https://kdos.dev/features/#no-systemd-init)**: Most distributions start with systemd, a large program that brings the system up and runs its background services. KDOS starts with sysvinit, a much smaller one, and shell scripts you can read. A separate program, elogind, gives Plasma the logins and sessions it needs.
-- **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: The desktop is KDE Plasma 6.8.4 on Wayland, the display system that puts windows on the screen, with KDE's applications (KDE Gear 26.08.3). KDOS adds its own settings pages, widgets, effects and look.
+- **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: The desktop is KDE Plasma 6.8.4 on Wayland, the display system that puts windows on the screen, with KDE's applications (KDE Gear 26.12.0). KDOS adds its own settings pages, widgets, effects and look.
 - **[Updates you can undo](https://kdos.dev/features/#updates-you-can-undo)**: On a whole-disk install of 25 GiB or more, KDOS keeps a second copy of the system. An update is written whole into that second copy. If the updated copy does not start, the computer goes back to the version that worked.
-- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,488 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
+- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,486 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
 - **[Signed end to end](https://kdos.dev/features/#signed-end-to-end)**: The recipes, the package list, every package and every update are signed. A signature shows who made a file and that nobody has changed it since. Your machine checks the signature before it installs anything.
 
 ## See it
@@ -72,7 +72,7 @@ Start here. It says what KDOS is and why it is built this way, how to install an
 
 For readers who want to see how KDOS is built. It goes step by step, in the manner of *Linux From Scratch*, with an entry for every package, and it has the commands for looking after a running machine.
 
-*17 parts · 452 chapters · an entry for each of the 2,488 packages · HTML and PDF*
+*17 parts · 453 chapters · an entry for each of the 2,486 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 
@@ -112,9 +112,8 @@ Check this list before you download, so you know your computer can run KDOS:
 
 - Intel's, AMD's, MediaTek's and Realtek's
 - the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops
-- the Cirrus and TI amplifiers of laptop speakers
 
-An NVIDIA graphics card from the GeForce GTX 950 on and less common devices need `sudo kdos firmware sync` first. That command needs a network: Ethernet, a USB-tethered phone or a Wi-Fi card that already works. The installer adds the firmware to the new system when it has a network.
+An NVIDIA graphics card from the GeForce GTX 950 on, the Cirrus and TI amplifiers of some laptops' speakers and less common devices need `sudo kdos firmware sync` first. That command needs a network: Ethernet, a USB-tethered phone or a Wi-Fi card that already works. The installer adds the firmware to the new system when it has a network.
 
 ### Download and install
 
@@ -270,7 +269,7 @@ Software comes three ways. Discover, the software centre, shows all three side b
 
 | Way | What it is | From a terminal |
 |---|---|---|
-| **Native, prebuilt** | Any of the 2,488 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
+| **Native, prebuilt** | Any of the 2,486 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
 | **Native, built here** | The same port, compiled on your machine from its recipe. Discover labels it *Built from source* | `sudo kdos update install --source <name>` |
 | **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 98 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
 
@@ -294,12 +293,12 @@ The release also has a *full offline ISO*, `kdos-full-v0.3.iso`, for a computer 
 
 Started from it, the live session, Discover, the installer's groups and `sudo kdos update install` take native software from the stick with no network. An installed system does too once the stick is mounted at `/mnt/iso` ([The full offline ISO](docs/kdos/03-architecture/packaging.md#the-full-offline-iso)). Boxed applications still come from Debian over the network.
 
-It is many times the size of the live ISO, so it is stored in parts of under 2 GB each, `kdos-full-v0.3.iso.part01` onwards. The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.3) gives the exact size and the number of parts, and the full ISO needs a USB stick at least that large. The same parts are on GitHub and on the [SourceForge mirror](https://sourceforge.net/projects/kdos-linux/files/v0.3/), and `SHA256SUMS` lists every part and the whole image.
+It is many times the size of the live ISO, so it is stored in parts of under 2 GB each, `kdos-full-v0.3.iso.part01` onwards. The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.3) gives the exact size and the number of parts, and the full ISO needs a USB stick at least that large. `SHA256SUMS` lists every part and the whole image.
 
 The script [`kdos-get-full.sh`](https://github.com/kunaldawn/kdos/releases/download/v0.3/kdos-get-full.sh) does it all on Linux. It:
 
 - checks `SHA256SUMS` against the release key `ccb53bac7fdba3cd` as [Check it](#check-it) does by hand
-- downloads each part from GitHub, or from SourceForge when GitHub fails
+- downloads each part from GitHub, and once more when one arrives corrupt
 - picks up where a stopped download left off
 - checks every part, joins them and checks the image
 

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = knetwalk
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3546af0cb3e2d7807cd4c0a2f9710441f281d789bd23355f7fc860a3ba22dc68  knetwalk-26.08.3.tar.xz
+sha256      = 6252fe996a06942599fa057313de7bb8bcec2d8d4507d9f2e59f656f77976016  knetwalk-26.12.0.tar.xz
 description = Turn the cable pieces until every terminal is connected to the server
 homepage    = https://apps.kde.org/knetwalk/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

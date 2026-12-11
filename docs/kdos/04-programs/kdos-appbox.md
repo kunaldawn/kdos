@@ -587,8 +587,9 @@ sizes in the catalogue come from two measurements:
   vendor's packages with Debian's.
 
 `testing/catsizes.py` computes them and, with `--write`, rewrites the application and data rows'
-`meta` lines. A vendor index that carries no `Installed-Size` (Spotify's) is reported, and that
-row's figure is the unpacked package's, measured by hand.
+`meta` lines. A vendor package that carries no `Installed-Size` (Spotify's, Brave's keyring) is
+downloaded and unpacked, and the `du` of its files is counted instead; a row with a package it
+cannot size either way is reported, and `--write` leaves that row's figure as it stands.
 
 When the estimate is more than the free space, install builds nothing for that application and
 prints `<id>: not enough room — the build needs about <N> and <M> is free where podman keeps its

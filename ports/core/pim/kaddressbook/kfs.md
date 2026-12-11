@@ -36,6 +36,9 @@ which makes this a library port as well as an application.
 - `-D CMAKE_DISABLE_FIND_PACKAGE_KF6UserFeedback=ON` — Tells CMake not to look for KUserFeedback,
   the library through which KAddressBook would submit usage statistics. It is not a port, and
   refusing the search keeps a stray copy in the build root from turning telemetry on.
+- `-D USE_MOLD_LINKER=OFF` — Links with the toolchain's own linker. Upstream's default switches
+  to `mold` whenever one is installed, so without the flag the linker depends on what happens to
+  be in the build root.
 
 ## Notes
 

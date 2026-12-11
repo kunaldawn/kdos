@@ -11,8 +11,8 @@
 name        = linux-firmware
 version     = 20261124
 release     = 2
-description = All of linux-firmware, as the ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm, the laptop Wi-Fi and amplifier sets and the rest
+description = All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest
 homepage    = https://gitlab.com/kernel-firmware/linux-firmware
 license     = LicenseRef-linux-firmware
 group       = linux-firmware
-depends     = firmware-intel firmware-amd firmware-nvidia firmware-realtek firmware-mediatek firmware-brcm firmware-broadcom firmware-atheros firmware-qualcomm firmware-amplifier firmware-misc
+depends     = firmware-intel firmware-amd firmware-nvidia firmware-realtek firmware-mediatek firmware-broadcom firmware-qualcomm firmware-misc

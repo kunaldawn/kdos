@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kmouth
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 61bae594c4c35593b62873fade00ad11d456ca756cc75a81bd3f5a323edc91e6  kmouth-26.08.3.tar.xz
+sha256      = ca4051c68d943ee9312725ef1d712470eac029cec09bfe62099fc701ead3248c  kmouth-26.12.0.tar.xz
 description = Speech synthesiser front end — type sentences or pick them from phrase books and have them spoken
 homepage    = https://apps.kde.org/kmouth/
 license     = GPL-2.0-or-later AND GFDL-1.2-only

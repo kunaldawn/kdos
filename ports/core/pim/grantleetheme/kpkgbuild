@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = grantleetheme
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 17d50f800a51f87671d8f21fcf4d275401372f918a20edd90ecad30b5572ba4a  grantleetheme-26.08.3.tar.xz
+sha256      = 0a704244a8b859cb06f21ac73467d839f3a2cfc8dafc61a849c63bf3101673f7  grantleetheme-26.12.0.tar.xz
 description = KDE PIM library that loads and renders KTextTemplate themes for mail, contacts and feeds
 homepage    = https://invent.kde.org/pim/grantleetheme
 license     = LGPL-2.1-or-later AND LGPL-2.0-or-later AND GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT
-depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kguiaddons ki18n kiconthemes knewstuff kxmlgui kcolorscheme ktexttemplate
+depends     = cmake ninja extra-cmake-modules qt6-qtbase kconfig kguiaddons ki18n kiconthemes knewstuff kxmlgui kcolorscheme ktexttemplate kcoreaddons

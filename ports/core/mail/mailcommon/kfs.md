@@ -41,7 +41,7 @@ Some filter actions use libraries that the configure step requires:
   and [qgpgme](#port-qgpgme), 2.0 or newer. They run [gnupg](#port-gnupg)'s `gpg` at run time.
 - The "play a sound" action uses Qt Multimedia from [qt6-qtmultimedia](#port-qt6-qtmultimedia).
 
-Every KPim library it finds must be at least PIM 6.8.3, the version of Gear 26.08.3, so the PIM
+Every KPim library it finds must be at least PIM 6.9.0, the version of Gear 26.12.0, so the PIM
 ports move together. Those libraries are [akonadi](#port-akonadi),
 [akonadi-mime](#port-akonadi-mime), [akonadi-contacts](#port-akonadi-contacts),
 [libkdepim](#port-libkdepim), [mailimporter](#port-mailimporter),

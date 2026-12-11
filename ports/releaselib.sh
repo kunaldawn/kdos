@@ -45,6 +45,25 @@ rel_asset() {
     printf '%s\n' "${p//\//--}"
 }
 
+# rel_title <tag> <os-release> — the title of the tag's release: `KDOS <tag>`,
+# then ` — <edition>` when the PRETTY_NAME of <os-release> (the tagged
+# commit's fs/etc/os-release) names one after an em dash.
+rel_title() {
+    local tag=$1 pretty edition
+    pretty=$(sed -n 's/^PRETTY_NAME="\(.*\)"$/\1/p' "$2")
+    case $pretty in
+        *" — "*) edition=${pretty#* — } ;;
+        *) edition= ;;
+    esac
+    printf 'KDOS %s%s\n' "$tag" "${edition:+ — $edition}"
+}
+
+# rel_titled <name> <tag> — whether <name> titles the tag's own release, with
+# or without its edition. A lane's release (`KDOS <tag>: …`) does not.
+rel_titled() {
+    [ "$1" = "KDOS $2" ] || [[ $1 == "KDOS $2 — "* ]]
+}
+
 # rel_gh_name <asset> — the name GitHub will store it as: every character
 # outside [A-Za-z0-9._-] becomes `.` and a run of dots becomes one
 # (`libsigc++2` is stored as `libsigc.2`). ports/publish records the name

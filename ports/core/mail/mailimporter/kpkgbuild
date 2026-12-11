@@ -10,10 +10,10 @@
 
 
 name        = mailimporter
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = fd9dfee4e15a922f284575a68bdfb2e45613f207bdaeda07907d7562936d7f32  mailimporter-26.08.3.tar.xz
+sha256      = b295504fd8d499ee1117531c6fd9289f7df1c908174245fe082f3dcdfd31bf6d  mailimporter-26.12.0.tar.xz
 description = KDE PIM library that imports mail from Thunderbird, Evolution, Claws, mbox and others into Akonadi
 homepage    = https://invent.kde.org/pim/mailimporter
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND MIT AND CC0-1.0

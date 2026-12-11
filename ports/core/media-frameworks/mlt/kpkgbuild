@@ -10,7 +10,7 @@
 
 name        = mlt
 version     = 7.42.0
-release     = 2
+release     = 3
 source      = $name-$version.tar.gz::https://github.com/mltframework/mlt/releases/download/v$version/mlt-$version.tar.gz
 sha256      = 8800e343f43aaa885bd5d9d23553030fa220aa3e2f0c94d9fd6a936d41638cdd  mlt-7.42.0.tar.gz
 description = MLT multimedia framework: the video editing engine under Kdenlive and Shotcut

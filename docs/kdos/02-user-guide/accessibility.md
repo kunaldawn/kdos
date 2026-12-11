@@ -501,7 +501,9 @@ engine after either of these:
 
 The lock screen shows a **Virtual Keyboard** button only while the input method draws a keyboard.
 With fcitx5, which draws none, there is no button. Choose Plasma Keyboard first if you want to type
-on the lock screen without a keyboard.
+on the lock screen without a keyboard. Its own Enter key does not unlock the screen, and the arrow
+beside the password field does not always; a physical Enter key does. See
+[Known gaps](../06-reference/known-gaps.md#plasma-keyboards-enter-does-not-unlock-the-lock-screen).
 
 The login screen has Plasma Keyboard whatever the session's input method is, because its own KWin
 starts it. The keyboard appears when the password field is touched, and the **Virtual Keyboard**

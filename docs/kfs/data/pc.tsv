@@ -239,7 +239,6 @@ Qt6WebViewQuick	Qt WebViewQuick module	qt6-qtwebview
 Qt6Widgets	Qt Widgets module	qt6-qtbase
 Qt6Xml	Qt Xml module	qt6-qtbase
 QtSpell-qt6	Spell checking for Qt text widgets.	qtspell
-QuotientQt6	A Qt library to write cross-platfrom clients for Matrix	libquotient
 RBio	MATLAB Toolbox for reading/writing sparse matrices in Rutherford/Boeing format in SuiteSparse	suitesparse
 RapidJSON	A fast JSON parser/generator for C++ with both SAX/DOM style API	rapidjson
 SDL2_Pango	SDL2 library for internationalized text rendering	sdl2-pango
@@ -563,8 +562,8 @@ capstone	Capstone disassembly engine	capstone
 cfitsio	FITS File Subroutine Library	cfitsio
 chafa	Image to character art facsimile	chafa
 chemical-mime-data	Chemical MIME and file type support for KDE, GNOME and ROX desktops.	chemical-mime-data
+chewing	Intelligent Chinese phonetic input method library	libchewing
 codec2	A speech codec for 2400 bit/s and below	codec2
-coeurl	Simple library to do http requests asynchronously via CURL in C++.	coeurl
 com_err	Common error description library	e2fsprogs
 compositeproto	Composite extension headers	xorgproto
 cppzmq	C++ binding for libzmq	cppzmq
@@ -618,9 +617,11 @@ ext2fs	Ext2fs library	e2fsprogs
 faad2	Freeware Advanced Audio (AAC) Decoder	faad2
 fdisk	fdisk library	util-linux
 fdk-aac	AAC codec library	fdk-aac
+fdk-xhe-aac	xHE AAC encoder library	fdk-aac
 fftw3	fast Fourier transform library	fftw
 fftw3f	fast Fourier transform library	fftw
 fftw3l	fast Fourier transform library	fftw
+fish	fish, the friendly interactive shell	fish
 fixesproto	X Fixes extension headers	xorgproto
 flac	Free Lossless Audio Codec Library	flac
 flac++	Free Lossless Audio Codec Library (C++ API)	flac
@@ -644,6 +645,7 @@ fuse3	Filesystem in Userspace	fuse
 fwupd	fwupd is a system daemon for installing device firmware	fwupd
 fwupd-efi	fwupd-efi is the UEFI binary used with fwupd for installing UEFI firmware updates	fwupd-efi
 gail-3.0	GNOME Accessibility Implementation Library	gtk3
+gamemode	GameMode temporarily applies game specific optimisations to the host OS.	gamemode
 gavl	Gmerlin Audio Video Library	gavl
 gbm	Mesa gbm library	mesa
 gdal	Geospatial Data Abstraction Library	gdal
@@ -813,6 +815,7 @@ hdf5_fortran	HDF5 (Hierarchical Data Format 5) Software Library	hdf5
 hdf5_hl	HDF5 (Hierarchical Data Format 5) Software Library	hdf5
 hdf5_hl_cpp	HDF5 (Hierarchical Data Format 5) Software Library	hdf5
 hdf5_hl_fortran	HDF5 (Hierarchical Data Format 5) Software Library	hdf5
+hidapi	C Library for USB/Bluetooth HID device access from Linux, Mac OS X, FreeBSD, and Windows.	hidapi
 hidapi-hidraw	C Library for USB/Bluetooth HID device access from Linux, Mac OS X, FreeBSD, and Windows. This is the hidraw implementation.	hidapi
 highs	Linear Optimization Software	highs
 history	Gnu History library for managing previously-entered lines	readline
@@ -821,6 +824,7 @@ htslib	C library for high-throughput sequencing data formats	htslib
 hunspell	Hunspell spellchecking library	hunspell
 hwdata	Hardware identification and configuration data	hwdata
 hwloc	Hardware locality detection and management library	hwloc
+hyphen	Hyphenation library	hyphen
 ice	X Inter Client Exchange Library	libICE
 icon-naming-utils	Utilities for mapping legacy GNOME and KDE icon names to the new Icon Naming Specification	icon-naming-utils
 icu-i18n	International Components for Unicode: Internationalization library	icu
@@ -850,6 +854,7 @@ kadm-client	Kerberos administration client library	krb5
 kadm-server	Kerberos administration server library	krb5
 kbproto	KB extension headers	xorgproto
 kdb	Kerberos database access libraries	krb5
+kissfft-float	A Fast Fourier Transform (FFT) library that tries to Keep it Simple, Stupid	kissfft
 kmod	Tools to deal with kernel modules	kmod
 kpathsea	Kpathsea filename lookup library	texlive
 krb5	An implementation of Kerberos network authentication	krb5
@@ -900,8 +905,8 @@ libblack-hole-solver	Library for Solving Black Hole and All in a Row Solitaires	
 libbladeRF	C Library for the nuand bladeRF	bladerf
 libbluray	library supporting Blu-ray playback	libbluray
 libbpf	BPF library	libbpf
-libbrasero-burn3	Brasero Optical Media Burning library	brasero
-libbrasero-media3	Brasero Optical Media library	brasero
+libbrasero-burn3	brasero: brasero-burn3	brasero
+libbrasero-media3	brasero: brasero-media3	brasero
 libbrotlicommon	Brotli common dictionary library	brotli
 libbrotlidec	Brotli decoder library	brotli
 libbrotlienc	Brotli encoder library	brotli
@@ -989,6 +994,7 @@ libfdt	Flat Device Tree manipulation	dtc
 libffi	Library supporting Foreign Function Interfaces	libffi
 libfido2	A FIDO2 library	libfido2
 libfilezilla		libfilezilla
+libfl	Flex (the fast lexical analyzer) support library	flex
 libfobos	C Utility Library	libfobos
 libfprint-2	Generic C API for fingerprint reader access	libfprint
 libfreeaptx	Open Source aptX codec library	libfreeaptx
@@ -997,6 +1003,7 @@ libfreeipmi	FreeIPMI library	freeipmi
 libftdi1	Library to program and control the FTDI USB controller	libftdi
 libfyaml	Fancy YAML 1.3 parser library	libfyaml
 libfzssh-client	The FileZilla SSH client library	fzssh
+libgamemodeauto	GameMode temporarily applies game specific optimisations to the host OS.	gamemode
 libgcrypt	General purpose cryptographic library	libgcrypt
 libgeoclue-2.0	A convenience library to interact with Geoclue service	geoclue
 libgeotiff	GeoTIFF file format library	libgeotiff
@@ -1070,6 +1077,7 @@ libmatroska	Library for parsing EBML data structures	libmatroska
 libmaxminddb	C library for the MaxMind DB file format	libmaxminddb
 libmd	Message Digest functions from BSD systems	libmd
 libmediainfo	MediaInfoLib	libmediainfo
+libmfx-gen	Intel(R) Media SDK	vpl-gpu-rt
 libmicrohttpd	A library for creating an embedded HTTP server	libmicrohttpd
 libmikmod	Library for playing Module Files and for Sound Effects	libmikmod
 libmirisdr	C Utility Library	libmirisdr
@@ -1136,6 +1144,7 @@ liborcus-spreadsheet-model-0.20	Standalone file import filter library for spread
 libosinfo-1.0	libosinfo library	libosinfo
 libosmodsp	C Utility Library	libosmo-dsp
 libout123	A streaming audio output API derived from mpg123	mpg123
+libp11	libp11	libp11
 libparserutils	Utility library for facilitating parser development	libparserutils
 libparted	The GNU Parted disk partitioning shared library	parted
 libparted-fs-resize	The GNU Parted filesystem resize shared library	parted
@@ -1185,7 +1194,6 @@ libresidfp	cycle exact SID emulation library.	libresidfp
 librevenge-0.0	API library for generic document converters	librevenge
 librevenge-generators-0.0	Input generators implementation for librevenge	librevenge
 librevenge-stream-0.0	Sample Input stream implementation for librevenge	librevenge
-librfnm	Hardware Driver for the RFNM SDR	librfnm
 librinutils	Ad hoc headers library for C	rinutils
 librist	Reliable Internet Stream Transport (RIST)	librist
 librsvg-2.0	library that renders svg files	librsvg
@@ -1297,6 +1305,8 @@ libwebpdemux	Library for parsing the WebP graphics format container	libwebp
 libwebpmux	Library for manipulating the WebP graphics format container	libwebp
 libwebsockets	Websockets server and client library	libwebsockets
 libwebsockets_static	Websockets server and client static library	libwebsockets
+libweston-16	Header files for libweston compositors development	weston
+libweston-16-protocols	libWeston protocol files	weston
 libwoff2common	Shared data used by libwoff2 and libwoff2dec libraries	woff2
 libwoff2dec	WOFF2 decoder library	woff2
 libwoff2enc	WOFF2 encoder library	woff2
@@ -1330,8 +1340,14 @@ lua5.4	An Extensible Extension Language	lua54
 luajit	Just-in-time compiler for Lua	luajit
 lv2	Plugin standard for audio systems	lv2
 lzo2	LZO - a real-time data compression library	lzo
+m17n-core	Core API suport of the m17n library.	m17n-lib
+m17n-db	The m17n database used by the m17n library.	m17n-db
+m17n-flt	FLT API suport of the m17n library.	m17n-lib
+m17n-gui	GUI API suport of the m17n library.	m17n-lib
+m17n-shell	Shell API support of the m17n library.	m17n-lib
 mad	MPEG audio decoder library	libmad
 manifold	Geometry library for topological robustness	manifold
+marisa	Matching Algorithm with Recursively Implemented StorAge	marisa
 matio	MATIO Library	matio
 mbedcrypto	Mbed TLS is a C library that implements cryptographic primitives, X.509 certificate manipulation and the SSL/TLS and DTLS protocols. Its small code footprint makes it suitable for embedded systems.	mbedtls
 mbedtls	Mbed TLS is a C library that implements cryptographic primitives, X.509 certificate manipulation and the SSL/TLS and DTLS protocols. Its small code footprint makes it suitable for embedded systems.	mbedtls
@@ -1394,7 +1410,6 @@ odbc	unixODBC Driver Manager library	unixodbc
 odbccr	unixODBC Cursor Library	unixodbc
 odbcinst	unixODBC Configuration Library	unixodbc
 ogg	ogg is a library for manipulating ogg bitstreams	libogg
-olm	implementation of the Double Ratchet cryptographic ratchet in C++	olm
 oniguruma	Regular expression library	oniguruma
 openal	OpenAL is a cross-platform 3D audio API	openal-soft
 openbabel-3	libopenbabel	openbabel
@@ -1490,6 +1505,7 @@ remmina	The GTK+ Remote Desktop Client	remmina
 renderproto	Render extension headers	xorgproto
 resourceproto	Resource extension headers	xorgproto
 rhythmbox	plugin API for rhythmbox	rhythmbox
+rime	Rime Input Method Engine	librime
 rnnoise	RNN-based noise suppression	rnnoise
 rtaudio	RtAudio - a set of C++ classes that provide a common API for realtime audio input/output	rtaudio
 rtmidi	RtMidi - a set of C++ classes that provide a common API for realtime MIDI input/output	rtmidi
@@ -1649,11 +1665,14 @@ videoproto	Video extension headers	xorgproto
 vidstab	Vid.Stab, a library for stabilizing video clips	vidstab
 vips	Image processing library	libvips
 vips-cpp	C++ API for vips8 image processing library	libvips
+virglrenderer	virgl GL renderer	virglrenderer
 vlc-plugin	VLC media player plugin interface	vlc
+vmguestlib	Library for retrieving information from VMware hosts.	open-vm-tools
 volk	VOLK: Vector Optimized Library of Kernels	libvolk
 vorbis	vorbis is the primary Ogg Vorbis library	libvorbis
 vorbisenc	vorbisenc is a library that provides a convenient API for setting up an encoding environment using libvorbis	libvorbis
 vorbisfile	vorbisfile is a library that provides a convenient high-level API for decoding and basic manipulation of all Vorbis I audio streams	libvorbis
+vpl	Accelerated video decode, encode, and frame processing capabilities on Intel(R) GPUs	libvpl
 vpx	WebM Project VPx codec implementation	libvpx
 vte-2.91	VTE widget for GTK+ 3.0	vte3
 vte-2.91-gtk4	VTE widget for GTK+ 4.0	vte3
@@ -1683,6 +1702,7 @@ webkitgtk-6.0	Web content engine for GTK	webkitgtk6
 webkitgtk-web-process-extension-6.0	Web content engine for GTK - web process extensions	webkitgtk6
 webrtc-audio-processing-2	WebRTC Audio Processing library	webrtc-audio-processing
 weechat	WeeChat plugins headers	weechat
+weston	Header files for Weston plugin development	weston
 whisper	Port of OpenAI's Whisper model in C/C++	whisper.cpp
 wimlib	Library to extract, create, modify, and mount Windows Imaging (WIM) files	wimlib
 winpr-tools3	WinPR: Windows Portable Runtime	freerdp
@@ -1798,8 +1818,9 @@ yajl	A Portable JSON parsing and serialization library in ANSI C	yajl
 yaml-0.1	Library to parse and emit YAML	yaml
 yaml-cpp	A YAML parser and emitter for C++	yaml-cpp
 yara	YARA library	yara
+yices	The Yices 2 SMT solver	yices2
 z3	The Z3 Theorem Prover	z3
-zbar	bar code scanning and decoding	zbar
+zbar	Barcode scanning library	zbar
 zimg	Scaling, colorspace conversion, and dithering library	zimg
 zix-0	Lightweight C library of portability wrappers and data structures	zix
 zlib	zlib compression library	zlib

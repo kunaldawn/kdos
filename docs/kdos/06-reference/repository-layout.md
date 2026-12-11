@@ -119,8 +119,6 @@ kdos/
 │   ├── fetch                  download and verify sources; generate vendor bundles (`make fetch`)
 │   ├── publish                upload sources to the archive; freeze and publish a KDOS release
 │   │                          with its binhost, slot image and release index
-│   ├── sfmirror               copies a release's ISOs and signed SHA256SUMS to the SourceForge
-│   │                          mirror (`make sfmirror`)
 │   └── update                 front end of the upstream version checker (`make updates`)
 │
 ├── src/                   KDOS's own code; every port is at exactly src/<area>/<name>/
@@ -232,6 +230,11 @@ kdos/
 │   │                        published in the release by `ports/publish --release --full-iso`
 │   ├── release-image.sh     a release's signed whole-slot image and its deltas
 │   ├── release-check.sh     whether the tree and build/ are a release, item by item
+│   ├── etc-pristine.sh      the /etc files a published release shipped, by hash, from its
+│   │                        tag and etc-measured/; --check compares
+│   │                        fs/usr/share/kdos/etc-pristine/ with them
+│   ├── etc-measured/        per release: the /etc files its image build wrote, by hash,
+│   │                        measured from its published image (etc-pristine.sh --measure)
 │   ├── migrate-phase-names.sh  renames the snapshots, logs and marks of a build/ tree
 │   │                        made under other phase directory names to the current ones
 │   └── hooks/pre-push       refuses a push that breaks the ports layout, adds a patch with
@@ -730,7 +733,7 @@ by root, so delete them from inside a container rather than with `sudo`.
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
 | `CONTRIBUTING.md` | The contributor's front door, which GitHub links from every new issue and pull request: where to read first, the hard rules every change keeps, `core.hooksPath`, the checks, and that the maintainer commits what lands |
 | `SECURITY.md` | The security policy GitHub shows on the repository's Security tab: which releases get fixes, private vulnerability reporting, what is in scope, and fixes shipped as point releases |
-| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`, `sfmirror`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
+| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
 | `Dockerfile` | The Alpine builder image, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need, which `make build` runs in with `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins no KDOS SDK |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |

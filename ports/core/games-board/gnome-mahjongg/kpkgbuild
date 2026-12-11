@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = gnome-mahjongg
-version     = 51.1
+version     = 51.2
 release     = 1
 _series     = ${version%%.*}
 source      = https://download.gnome.org/sources/$name/$_series/$name-$version.tar.xz
-sha256      = 2ef9a1cd246d8ccc9ccd27fa435f972a81def9cf3eccc4c880cbb8929ffb8821  gnome-mahjongg-51.1.tar.xz
+sha256      = 35edf82b955041537ebc6abffc2bccd23780a5d34fc50bc4b8c2d135357921e4  gnome-mahjongg-51.2.tar.xz
 description = Match pairs of mahjong tiles until the board is clear
 homepage    = https://gitlab.gnome.org/GNOME/gnome-mahjongg
 license     = GPL-3.0-or-later

@@ -42,8 +42,8 @@ The other parts come from these ports:
   profile a headset uses, which is the mode it works in: one for music, another for calls.
 - **Adapter firmware.** Firmware is the code a Bluetooth adapter needs loaded before it works. It
   comes from the vendor's port of [linux-firmware](#port-linux-firmware). Intel's, Realtek's,
-  MediaTek's, Qualcomm's (`qca/`, in [firmware-atheros](#port-firmware-atheros)) and Broadcom's
-  (in [firmware-brcm](#port-firmware-brcm)) are on the installation medium. For any other
+  MediaTek's, Qualcomm's (`qca/`, in [firmware-qualcomm](#port-firmware-qualcomm)) and Broadcom's
+  (in [firmware-broadcom](#port-firmware-broadcom)) are on the installation medium. For any other
   adapter, `sudo kdos firmware sync` installs the firmware it asks for. The command needs `sudo`
   because it installs packages.
 
@@ -312,4 +312,4 @@ The line must carry `-E` and `--kernel=6fbaf188-05e0-496a-9885-d6ddfdb4e03e`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 422.* Previous: [421. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [423. Printing and scanning](printing-and-scanning.md)
+*Part XVI. System administration, chapter 423.* Previous: [422. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [424. Printing and scanning](printing-and-scanning.md)

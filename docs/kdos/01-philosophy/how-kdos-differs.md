@@ -724,8 +724,9 @@ USE flags. It takes as long as compiling does, which is hours for a large set.
 
 ### What has not been tested
 
-Slot trials have been booted on virtual firmware only, a second encrypted slot has never been
-booted, and the update path has not been run against a published release over the internet. See
+Slot trials have been booted on virtual firmware only, a second slot in a LUKS container of its
+own has never been booted, and the update path has not been run against a published release over
+the internet. See
 [Packaging](../03-architecture/packaging.md#updating-a-machine),
 [Boot and init](../03-architecture/boot-and-init.md#ab-slot-selection) and
 [Known gaps](../06-reference/known-gaps.md#boot-and-updates).

@@ -276,7 +276,9 @@ ellipsis. The button on the page before the Summary reads **Review** rather than
 answer anything:
 
 - the processor and thread count;
-- the memory;
+- the memory. Under `KI_MEM_LOW_KB`, 2.75 GiB of `MemTotal` and the line `rcS` fails its `MEMORY`
+  stage at, the row adds "under the 4 GB KDOS needs: the largest application is closed when memory
+  runs out" in the warning colour. It refuses nothing (`ki_mem_low()`);
 - the number of disks;
 - the install size. This is what the copy writes, `ki_copy_bytes()`, split into the system and the
   box store when there is a store. The box store is the live user's container storage, under
@@ -1442,7 +1444,8 @@ The rest of this section describes each dump in turn.
   - the firmware, with Secure Boot, and in the text form its width when it is 32-bit;
   - the processor with its thread count. The text form prints `(8 threads)`; the JSON key is
     `cores`, which the window reads;
-  - the memory;
+  - the memory, `memory_kb` in the JSON, with `memory_low_kb`, the `KI_MEM_LOW_KB` line under which
+    a front end warns. The text form adds `(under the 4 GB KDOS needs)` under it;
   - whether the session is live.
 
   *The sizes*, at the top:
@@ -2464,6 +2467,10 @@ and Done.
   zone is shown with it.
 - **The machine.** Beside it are the processor, memory, firmware, how many of the disks found can
   take the install, and the install size.
+- **Memory.** When the probe's `memory_kb` is under its `memory_low_kb`, a warning says "This
+  computer has <size> of memory, less than the 4 GB KDOS needs. When memory runs out, KDOS closes
+  the largest application." (`WelcomePage.memoryLow`). It does not hold **Next** back. A probe with
+  no `memory_kb`, or with no `memory_low_kb`, warns of nothing.
 - **The install size.** This is what the copy writes, the probe's `copy_system_bytes`. With a box
   store of at least 1 MiB it reads "<whole> — <system> system and <store> boxed-app store"
   (`Backend::installSize`). A smaller store is only its empty directories and is counted in the

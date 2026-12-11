@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = dragon
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b40f419c8ac5d16a36c39001b477b0a88d19ef1abd0c2671b47dc64d846a96e3  dragon-26.08.3.tar.xz
+sha256      = 047560b78527d79d9e78e11a99c980ce564718ad785812195bd95326dcd1697b  dragon-26.12.0.tar.xz
 description = Dragon Player — a simple video player for files, discs and streams
 homepage    = https://apps.kde.org/dragonplayer/
 license     = GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL

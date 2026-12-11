@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = bovo
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b21fcd3d355336ac71e1aa8be3507421e483216f783be66acb3928c5f72b1da8  bovo-26.08.3.tar.xz
+sha256      = 829faf1ce9bba0ea3632789d6e6004f00a532f7061c9faaaa8292b85ffff02b1  bovo-26.12.0.tar.xz
 description = Gomoku: five in a row against the computer on a pen-and-paper board
 homepage    = https://apps.kde.org/bovo/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

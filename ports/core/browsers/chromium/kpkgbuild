@@ -9,14 +9,14 @@
 # ---------------------------------
 
 name        = chromium
-version     = 158.0.8127.88
+version     = 159.0.8154.58
 release     = 1
-_copium     = 158.2
+_copium     = 159.2
 source      = https://github.com/chromium-linux-tarballs/chromium-tarballs/releases/download/$version/$name-$version-linux.tar.xz
 source      = copium-$_copium.tar.gz::https://codeberg.org/selfisekai/copium/archive/$_copium.tar.gz
-sha256      = 603f9ff4a42f7242fdcb2294f98e0ba2eee0486c141c4cc471d82f223d4e5cba  chromium-158.0.8127.88.tar.xz
-sha256      = 318400a33757b9e8977e180ed781b9b3504a2ee062dcb1e89cdb66b6d486719e  copium-158.2.tar.gz
-sha256      = 84cc77897cdcee21a1eba8631900bdcfc9053702d7462efffd4876eae64342cc  chromium-vendor-158.0.8127.88.tar.xz
+sha256      = 14785ef091598166f20dcd3b787f0e945929db56150010febecc5c7fdf5349c6  chromium-159.0.8154.58.tar.xz
+sha256      = 7569c74e642c742675f49c0e9903bceb9b7643ddea8b829468019966abd79723  copium-159.2.tar.gz
+sha256      = 84cc77897cdcee21a1eba8631900bdcfc9053702d7462efffd4876eae64342cc  chromium-vendor-159.0.8154.58.tar.xz
 description = Chromium web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.chromium.org/Home
 watch       = https://api.github.com/repos/chromium-linux-tarballs/chromium-tarballs/releases/latest

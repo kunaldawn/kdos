@@ -26,16 +26,25 @@ standalone one, with its own list of servers whose passwords it keeps through
   option on, which is upstream's default, the editor looks for ktextaddons'
   `TextAutoGenerateText` library and, when it finds one, offers to write scripts through a
   network language-model service.
+- `-D USE_MOLD_LINKER=OFF` — links with the toolchain's own linker. Upstream's default switches to
+  `mold` whenever one is installed, so the linker would depend on what happens to be present in
+  the build root.
+- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6TextSpeechToText=ON` — makes `KF6TextSpeechToText` from
+  [ktextaddons](#port-ktextaddons) a requirement. It gives the script editor speech-to-text
+  dictation. Upstream looks for it as optional and leaves dictation out without it. With the flag,
+  a ktextaddons without the library stops the configure step. Its engines send audio to a remote
+  service, or download a local model, only when the user picks one and sets it up.
 
 ## Patches
 
 `autogen-include.patch` is what lets the editor build with that option off. Every use of the
-text-generation manager is under `HAVE_TEXT_AUTOGENERATE_TEXT`, a macro the configure step sets
+text-generation library is under `HAVE_TEXT_AUTOGENERATE_TEXT`, a macro the configure step sets
 only when it has found the library. But `sieveeditormainwidget.cpp` includes the manager's header
-unconditionally. The header's directory reaches the compile only through the
+and `sieveeditortoolinternalinterface.h`, which includes another of the library's headers,
+unconditionally. The library's include directory reaches the compile only through the
 `KF6::TextAutoGenerateText` target, and that target is linked only when the option finds the
-library. The patch puts the include under the same condition. A release whose include is already
-guarded needs no patch.
+library. The patch puts both includes under the same condition. A release whose includes are
+already guarded needs no patch.
 
 ## Notes
 

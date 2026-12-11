@@ -242,7 +242,9 @@ cp /usr/lib/libzstd.so.1 lib/libzstd.so.1
 # Install kdos-bootctl, which decides WHICH root to boot when the machine has
 # two. Limine cannot count boots — that is a systemd-boot feature — so the
 # counting is ours and it has to happen here rather than in rcS: a kernel that
-# boots into a wedged userland must still spend an attempt.
+# boots into a wedged userland must still spend an attempt. It also settles
+# the root it boots (`kdos-bootctl settle`, in the disk boot below) before
+# init reads /etc.
 #
 # /usr/bin/kdos-bootctl IS A SYMLINK TO /usr/sbin/ksvc and cp copies through it,
 # so what lands here is the whole tool — linked -lpng for `kdos theme`'s
@@ -1094,6 +1096,16 @@ if [ -n "\$ROOT_UUID" ]; then
         mount "\$ROOT_DEV" /newroot
 
         if [ -x /newroot/sbin/init ]; then
+            # A ROOT AN UPDATE WROTE TAKES ITS OWN /etc DEFAULTS HERE, before
+            # init reads inittab or rcS. The client that armed it may have
+            # kept an earlier release's copy of a file KDOS ships, with this
+            # release's beside it as .kdos-new; each one whose kept copy is
+            # still that release's default (a list in
+            # /usr/share/kdos/etc-pristine/) takes the new one, and the rest
+            # are listed in /var/lib/kdos/etc-kept. It changes nothing on a
+            # root it has settled, and a failure leaves the files as they are
+            # and boots on.
+            [ -x /bin/kdos-bootctl ] && /bin/kdos-bootctl settle /newroot || true
             sp_ok
             # The last step is drawn before /dev moves, as everything sent to
             # the splash must be (see sp_release).

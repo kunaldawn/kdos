@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = kirigami-gallery
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8c4a72101703baaaae31ae44a2bbc41d1c59caa8d5727db6174fe218c70744e2  kirigami-gallery-26.08.3.tar.xz
+sha256      = 8f8af269f1b1c55baf84e30e1cc0c48eeaa3b0a8dd092be4a4974bfe5df7d086  kirigami-gallery-26.12.0.tar.xz
 description = Gallery of every Kirigami component, for developers of Kirigami applications
 homepage    = https://apps.kde.org/kirigami2.gallery/
 license     = LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg kirigami kitemmodels qqc2-desktop-style
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg kirigami kitemmodels qqc2-desktop-style kcoreaddons ki18n

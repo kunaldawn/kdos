@@ -20,10 +20,6 @@ KMail's itinerary formatter in kdepim-addons and KDE Itinerary are built on it.
 
 - `-D BUILD_TOOLS=OFF` — Build none of upstream's development tools under `src/tools`, which
   install nothing.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — Take KMime, the library that reads mail messages,
-  from its Frameworks package. The configure asks for `KF6Mime` first and falls back to the
-  PIM-era `KPim6Mime`. Required, the first search cannot fail and carry on, so the fallback can never
-  be taken. [kmime](#port-kmime) installs `KF6Mime`.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_libphonenumber=ON` — Make
   [libphonenumber](#port-libphonenumber) a requirement. Upstream looks for it as optional, which means a
   missing copy is not an error. Without it a phone number in a booking is kept as text, neither

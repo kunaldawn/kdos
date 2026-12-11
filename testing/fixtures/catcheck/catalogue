@@ -12,7 +12,8 @@
 # Frameworks 5 row on rt-kde with its own gtk3 platform theme, a row whose
 # launcher the generator writes (surf, in launchers.c's ENTRIES) though its
 # package ships no desktop entry, a GTK row off rt-gtk on a runtime that
-# carries GTK itself, and a data row whose graft source its package ships.
+# carries GTK itself, and a data row whose graft sources, a directory and a
+# file, its package ships.
 snapshot = 20260101T000000Z
 
 image   base       debian:trixie-20260101-slim
@@ -36,6 +37,7 @@ release app.cross   trixie-backports
 env app.kf5ok       QT_QPA_PLATFORMTHEME=gtk3
 data data.full      base       fulldata
 graft data.full     usr/share/full  full
+graft data.full     usr/share/full/data.txt  full-data.txt
 
 app app.missing     rt-gtk     gtkapp nosuchpkg
 app app.brokendep   rt-gtk     gtkapp brokenapp
@@ -48,6 +50,16 @@ cmd app.nocmd       notthere
 app app.nolauncher  base       clitool2
 data data.empty     base       emptydata
 graft data.empty    usr/share/nothing  nothing
+data data.crowded   base       fulldata
+graft data.crowded  usr/share/full  crowded/1
+graft data.crowded  usr/share/full  crowded/2
+graft data.crowded  usr/share/full  crowded/3
+graft data.crowded  usr/share/full  crowded/4
+graft data.crowded  usr/share/full  crowded/5
+graft data.crowded  usr/share/full  crowded/6
+graft data.crowded  usr/share/full  crowded/7
+graft data.crowded  usr/share/full  crowded/8
+graft data.crowded  usr/share/full  crowded/9
 app app.qtonbase    base       qtapp
 app app.kf5bare     rt-kde     kf5app
 app app.kf6onqt     rt-qt      kf6app
@@ -82,6 +94,7 @@ meta app.skew        Skew|Utility|1|A planted fault
 meta app.nocmd       Nocmd|Utility|1|A planted fault
 meta app.nolauncher  Nolauncher|Utility|1|A planted fault
 meta data.empty      Empty|Utility|1|A planted fault
+meta data.crowded    Crowded|Utility|1|A planted fault
 meta app.qtonbase    Qtonbase|Utility|1|A planted fault
 meta app.kf5bare     Kf5bare|Utility|1|A planted fault
 meta app.kf6onqt     Kf6onqt|Utility|1|A planted fault

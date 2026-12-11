@@ -25,8 +25,10 @@
 #              `meta` row standing after it, every chain closes in 16 rows,
 #              every group member and `needs` row exists, every app row has
 #              a source of packages and no `bin` row beside a `deb` or
-#              `repo` one, and every `repo` row pins https keys by full
-#              fingerprint;
+#              `repo` one, every `repo` row pins https keys by full
+#              fingerprint, and no data row has more `graft` or `boxgraft`
+#              rows than a pack's metadata keeps (kpack.h, KPK_GRAFT_MAX,
+#              read from there);
 #   chain      the row's packages, layer by layer up its chain, resolve at
 #              the catalogue's `snapshot` the way `apt-get install
 #              --no-install-recommends` does: each name and every Depends and
@@ -40,11 +42,12 @@
 #              layer installs declares and apt would leave standing;
 #   ships      every `cmd` names a file under a bin directory of a package in
 #              the row's closure, every `args` program likewise, every
-#              `graft` and `boxgraft` source is a directory the data row's
-#              packages ship, and an app row with neither `cmd` nor `entry`
-#              rows ships a desktop entry in a package its own layer adds,
-#              or names in its own list a package whose entry the launcher
-#              generator writes (launchers.c's ENTRIES, read from there);
+#              `graft` and `boxgraft` source is a file or a directory the
+#              data row's packages ship, and an app row with neither `cmd`
+#              nor `entry` rows ships a desktop entry in a package its own
+#              layer adds, or names in its own list a package whose entry
+#              the launcher generator writes (launchers.c's ENTRIES, read
+#              from there);
 #   vendor     every `deb github` release redirect and its asset, every `deb
 #              url` and `bin` download, every `repo` key holding its pinned
 #              fingerprints and its InRelease signed by one of them, every
@@ -116,6 +119,21 @@ TOOLKITS = (("kf5", ("libkf5",)), ("kf6", ("libkf6",)),
             ("qt", ("libqt5widgets5", "libqt6widgets6")),
             ("gtk", ("libgtk-3-0", "libgtk-4-1")))
 LAUNCHERS = os.path.join(ROOT, "src", "system", "kdos-appbox", "launchers.c")
+KPACK_H = os.path.join(ROOT, "src", "libs", "libkpack", "kpack.h")
+
+
+def graft_max(path=KPACK_H):
+    """KPK_GRAFT_MAX: the `graft` lines, and the `boxgraft` lines, a pack's
+    metadata keeps. The parser drops every line past it without a word, so a
+    row past it exports a pack that never lands the rest. Read from the
+    source; an unreadable header answers 0, and every graft row then fails
+    `structure` rather than passing unchecked."""
+    try:
+        src = open(path, encoding="utf-8").read()
+    except OSError:
+        return 0
+    m = re.search(r"#define\s+KPK_GRAFT_MAX\s+(\d+)", src)
+    return int(m.group(1)) if m else 0
 
 
 def written_entries(path=LAUNCHERS):
@@ -973,6 +991,14 @@ def check_structure(cat, rep):
         for d in w:
             if d not in cat.rows:
                 rep.fail(row, "structure", "needs %s, which is not a row" % d)
+    most = graft_max()
+    for key in ("graft", "boxgraft"):
+        for row in cat.order:
+            got = len(cat.of(key, row))
+            if got > most:
+                rep.fail(row, "structure", "%d %s rows, and a pack's metadata "
+                         "keeps %d (KPK_GRAFT_MAX): the rest never land"
+                         % (got, key, most))
 
 
 def toolkits(names):
@@ -1088,7 +1114,7 @@ def check_archive(cat, rep, want, vendor, verbose, mirror):
     prefixes = list(BIN_DIRS) + ["usr/share/applications/"]
     for key in ("graft", "boxgraft"):
         for _, w, _, _ in cat.kw[key]:
-            prefixes.append(w[0].strip("/") + "/")
+            prefixes.append(w[0].strip("/"))
     prefixes = tuple(sorted(set(prefixes)))
     files = {}
     drawn = set()
@@ -1141,8 +1167,9 @@ def check_archive(cat, rep, want, vendor, verbose, mirror):
                          "the chain ships" % prog)
         for key in ("graft", "boxgraft"):
             for _, w, n, _ in cat.of(key, row):
-                pre = w[0].strip("/") + "/"
-                if not any(p.startswith(pre) and o & added
+                one = w[0].strip("/")
+                pre = one + "/"
+                if not any((p == one or p.startswith(pre)) and o & added
                            for p, o in fl.items()):
                     rep.fail(row, "ships", "%s from %s: the row's packages "
                              "ship nothing there" % (key, w[0]))
@@ -1279,6 +1306,7 @@ EXPECT = {
     ("FAIL", "app.nocmd", "ships"): "cmd notthere",
     ("FAIL", "app.nolauncher", "ships"): "no desktop entry",
     ("FAIL", "data.empty", "ships"): "graft from usr/share/nothing",
+    ("FAIL", "data.crowded", "structure"): "9 graft rows",
     ("FAIL", "app.qtonbase", "toolkit"): "Qt widgets with no rt-qt",
     ("FAIL", "app.kf5bare", "toolkit"): "Frameworks 5 on rt-kde without",
     ("FAIL", "app.kf5ongtk", "toolkit"): "Frameworks 5 with no rt-qt",

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gwenview
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 14cd907c8290e49450e2e26dd894854eaed3a7d5dc383c744ab7cc4728ea2bee  gwenview-26.08.3.tar.xz
+sha256      = 68271461b2ba297bd2b231159fdac8094dcffb6a22f53ece627b456cdc82fd29  gwenview-26.12.0.tar.xz
 description = Image viewer and browser — RAW, annotation, slideshow and a camera importer
 homepage    = https://apps.kde.org/gwenview/
 license     = GPL-2.0-or-later

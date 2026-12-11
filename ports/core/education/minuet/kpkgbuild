@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = minuet
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8473a04b13d9c420e725967a32ca5dc89794515183ba35b55e182895918e7531  minuet-26.08.3.tar.xz
+sha256      = 28e8ddfdaba086e96f51b697ccabbc2b8123afe66c2fc9f795534cc14089df2e  minuet-26.12.0.tar.xz
 description = KDE ear trainer — intervals, chords, scales and rhythm, played through FluidSynth
 homepage    = https://apps.kde.org/minuet/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-2-Clause AND GFDL-1.3-only AND CC0-1.0 AND LicenseRef-GeneralUser-GS

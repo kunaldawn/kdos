@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = akonadi-mime
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 983f0984574bfdb3181f015f0358fa204a44df02c4d3abfe0390eff888700c4b  akonadi-mime-26.08.3.tar.xz
+sha256      = c3ef3578ee9a9cd3318f877eda316d2dfdaa2067c81517c5ea743a49c1d0d74a  akonadi-mime-26.12.0.tar.xz
 description = KDE PIM library that stores mail in Akonadi: message models, the mail serializer and the standard mail actions
 homepage    = https://invent.kde.org/pim/akonadi-mime
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-only AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-3-Clause AND CC0-1.0 AND MIT

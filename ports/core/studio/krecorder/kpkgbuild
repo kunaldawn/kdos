@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = krecorder
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6c0c8cea94241625bef4108026b57ed16199d1e58a6c3c3b8cd06044a6c161f8  krecorder-26.08.3.tar.xz
+sha256      = 30dcb972cb47cdea4b96e6b935faed3e2c36ade8fd7321a7abbcc7d326494d34  krecorder-26.12.0.tar.xz
 description = KDE audio recorder — record, list and play back voice clips
 homepage    = https://apps.kde.org/krecorder/
 license     = GPL-3.0-or-later AND BSD-3-Clause AND CC0-1.0 AND CC-BY-4.0

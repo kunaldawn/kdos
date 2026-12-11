@@ -418,7 +418,7 @@ virtio-fs lets a guest mount a directory of the host.
 A KDOS image runs under QEMU on any host with [KVM]{.idx}. The build tree's `make run` target is
 the command line KDOS is developed against; it is in the repository's `Makefile`:
 
-<!-- kfs:include Makefile lines=411-416 pin=f6593b8c0706 lang=make -->
+<!-- kfs:include Makefile lines=406-411 pin=f6593b8c0706 lang=make -->
 
 That target runs on the build machine and expects its OVMF (a UEFI firmware image for guests) at
 `/usr/share/ovmf/OVMF.fd`. On a KDOS host, use the firmware paths from
@@ -428,8 +428,10 @@ Give the guest enough memory. With too little it stops right after the boot menu
 loader's own panic, `PANIC: High memory allocator: Out of memory` or `PANIC: linux: Failed to
 allocate memory for kernel`, followed by a stack trace. QEMU's default of 128 MiB is one of those,
 so pass `-m 4G`. A guest with enough to boot but well under the 4 GB minimum (under 2.75 GiB) shows
-a failed `MEMORY` stage on the boot splash naming its size, and boots on. Its desktop may come up
-and close applications to stay up, or stall before its first frame.
+a failed `MEMORY` stage on the boot splash naming its size, and boots on. A 2 GB guest reached the
+desktop and ran a browser with four applications beside it; a 1.5 GB one reached it, and the
+memory guard closed the browser under that load. See
+[Known gaps](../../kdos/06-reference/known-gaps.md#a-machine-under-the-memory-minimum-has-been-measured-only-in-a-virtual-machine).
 
 The rest of this section lists what the guest does differently from real hardware.
 
@@ -660,4 +662,4 @@ only root. That is a known gap; use user-mode networking, or a libvirt network.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 436.* Previous: [435. Containers](containers.md) · [Contents](../README.md) · Next: [437. Session and environment](session-and-environment.md)
+*Part XVI. System administration, chapter 437.* Previous: [436. Containers](containers.md) · [Contents](../README.md) · Next: [438. Session and environment](session-and-environment.md)

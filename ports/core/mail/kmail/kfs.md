@@ -49,6 +49,14 @@ The port also builds:
 - `-D OPTION_ADD_AUTOGENERATETEXT=OFF` — builds no AI text-generation plugin. With the option on,
   which is upstream's default, KMail looks for ktextaddons' `TextAutoGenerateText` library and,
   when it finds one, offers to draft and rewrite text through a network language-model service.
+- `-D USE_MOLD_LINKER=OFF` — links with the toolchain's own linker. Upstream's default switches
+  to `mold` whenever one is installed, so without the flag the linker would depend on what is
+  present in the build root.
+- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6TextSpeechToText=ON` — requires the library behind dictation
+  in the composer, the `TextSpeechToText` library of [ktextaddons](#port-ktextaddons). Upstream
+  looks for it as optional and leaves dictation out without it. With it required, a ktextaddons
+  without it stops the configure. Its engines send audio to a remote service, or download a local
+  model, only when the user picks one and sets it up.
 
 ## Notes
 

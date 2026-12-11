@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kapman
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dd7a45cf90779b05f226481b5c492dc325de3186fb7db8a4c04d7d2d509f58f5  kapman-26.08.3.tar.xz
+sha256      = 3ada2df2bf5ae8a40bcb85ec51e949a9fdff0d841e49e9cba68ce547dbf76fa2  kapman-26.12.0.tar.xz
 description = Pac-Man clone: eat every pill in the maze while the ghosts hunt you
 homepage    = https://apps.kde.org/kapman/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

@@ -109,7 +109,7 @@ named, by the chosen slot's `crypt_` entry or by `cryptdevice=`. The block comes
 `script/phases/70_image/090_initramfs.sh` (the `\$` is the escape of the heredoc the init is
 written from):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1029-1049 pin=758c5dbefd1e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1031-1051 pin=758c5dbefd1e -->
 
 `unlock_root`, the function it calls, is walked through on
 [The initramfs init](../15-image/091-initramfs-init.md#the-unlock-function).
@@ -428,4 +428,4 @@ from the live medium as in
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 402.* Previous: [401. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [403. LVM and RAID](lvm-and-raid.md)
+*Part XVI. System administration, chapter 403.* Previous: [402. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [404. LVM and RAID](lvm-and-raid.md)

@@ -215,7 +215,7 @@ _kdos() {
     remind) compadd -- in at tomorrow ls clear --ask ;;
     notify) compadd -- --time --battery --dnd ;;
     image)
-      (( CURRENT == 2 )) && compadd make verify unpack carry || _files -/ ;;
+      (( CURRENT == 2 )) && compadd make verify unpack carry settle || _files -/ ;;
     firmware)
       if (( CURRENT == 2 )); then compadd sync
       elif [[ $words[CURRENT-1] == --root ]]; then _files -/

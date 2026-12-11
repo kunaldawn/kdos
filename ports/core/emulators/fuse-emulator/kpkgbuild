@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fuse-emulator
-version     = 1.10.1
+version     = 1.10.2
 release     = 1
 source      = $name-$version.tar.gz::https://downloads.sourceforge.net/project/fuse-emulator/fuse/$version/fuse-$version.tar.gz
-sha256      = f57cd30f15bac6fb7a873b0ee406eb0014617691f665caa01d001624b4953e97  fuse-emulator-1.10.1.tar.gz
+sha256      = 6f46ea54af78d0baaf86c5c27238d8bad98e5bf1b4ba6f31a3072e32ef9b429f  fuse-emulator-1.10.2.tar.gz
 description = The Free Unix Spectrum Emulator: ZX Spectrum 16K to +3, Pentagon and Timex, with its ROMs
 homepage    = https://fuse-emulator.sourceforge.net/
 license     = GPL-2.0-or-later

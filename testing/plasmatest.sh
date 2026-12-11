@@ -105,11 +105,15 @@ if [ -n "$missing" ]; then
 fi
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/plasmatest.XXXXXX")
-# /usr/share/kdos, while this run serves it (share_kdos below): the link is
-# removed on the way out, kept tree or not.
+# /usr/share/kdos, while this run serves it (share_kdos below): the link, or
+# the files this run added to a directory the system already had, is removed
+# on the way out, kept tree or not.
 SHARELINK=""
 leave() {
     [ "$SHARELINK" = 1 ] && [ -L /usr/share/kdos ] && rm -f /usr/share/kdos
+    if [ "$SHARELINK" = 2 ] && [ -f "$W/share.added" ]; then
+        while IFS= read -r f; do rm -f "/usr/share/kdos/$f"; done < "$W/share.added"
+    fi
     [ "$keep" = 1 ] || rm -rf "$W"
 }
 trap leave EXIT
@@ -303,6 +307,9 @@ int main(int argc, char **argv)
     int bad = 0;
     for (int i = 1; i < argc; ++i) {
         QPluginLoader loader(QString::fromLocal8Bit(argv[i]));
+        // Every symbol bound at load: with lazy binding, which the C library
+        // may grant, a missing function loads and fails only when called.
+        loader.setLoadHints(QLibrary::ResolveAllSymbolsHint);
         const QJsonObject md = loader.metaData();
         if (md.isEmpty()) {
             std::printf("%s\tcarries no Qt plugin metadata\n", argv[i]);
@@ -518,18 +525,30 @@ upstream_findings = 0
 
 
 def excuses(path):
-    pats = []
+    """The import findings let through in <path>, and the aliases of the host
+    modules it imports. qmllint reads a type through such an alias
+    (`Discover.AbstractResource`, `KWinComponents.Workspace`) as a member of
+    an unknown type, `missing-property` at the column after the dot."""
+    pats, aliases = [], []
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError:
-        return pats
+        return pats, aliases
     for mod, alias in IMPORT.findall(text):
         if mod in HOST_MODULES:
             pats.append(re.compile(r"(?<![\w.])%s(?![\w]|\.\w)" % re.escape(mod)))
             if alias:
                 pats.append(re.compile(r"^%s\.\w" % re.escape(alias)))
-    return pats
+                aliases.append(alias)
+    return pats, aliases
+
+
+def through_alias(lines, ln, col, aliases):
+    if not aliases or not isinstance(ln, int) or not isinstance(col, int) or not 0 < ln <= len(lines):
+        return False
+    before = lines[ln - 1][:max(col - 1, 0)]
+    return any(re.search(r"(?<![\w.])%s\.$" % re.escape(a), before) for a in aliases)
 
 
 reports = {}
@@ -545,17 +564,22 @@ for i in range(0, len(files), 40):
         continue
     for entry in data.get("files", []):
         name = os.path.normpath(entry["filename"])
-        pats = excuses(name)
+        pats, aliases = excuses(name)
         kind, theirs = origin.get(name, (None, None))
-        text = []
-        if kind == "made":
+        try:
             with open(name, encoding="utf-8", errors="replace") as fh:
-                text = fh.read().splitlines()
+                lines = fh.read().splitlines()
+        except OSError:
+            lines = []
+        text = lines if kind == "made" else []
         msgs = []
         for w in entry.get("warnings", []):
             if w.get("type") == "info":
                 continue
             if w.get("id") == "import" and any(p.search(w.get("message", "")) for p in pats):
+                continue
+            if w.get("id") == "missing-property" and \
+                    through_alias(lines, w.get("line"), w.get("column"), aliases):
                 continue
             ln = w.get("line")
             if kind == "made" and isinstance(ln, int) and 0 < ln <= len(text) and \
@@ -626,13 +650,28 @@ for d in /usr/lib/qt6/qml /usr/lib/qml; do [ -d "$d" ] && PT_QML="${PT_QML:+$PT_
 # the next, lets it: the SDDM theme draws its preview from kdos-plasma-look's
 # greeter sets. A KDOS port is the only owner of that directory, so where the
 # system has none, /usr/share/kdos is linked to the merged usr/share/kdos of
-# every port built so far. Where it exists it is a KDOS system's own and is
-# left alone; where the link cannot be made, a port that reads it fails to
-# build. A note says which of the two happened.
+# every port built so far. Where it exists (the development image has the
+# fs/ tree's /usr/share/kdos/xdg and no port's greeter sets), each file a port
+# built is copied in only where that path is free, so the system's own files
+# are never replaced and the added ones are removed on the way out. Where
+# neither can be done, a port that reads it fails to build. A note says so.
+share_add() {         # <pkg root>: its usr/share/kdos files, where the path is free
+    local f
+    (cd "$1/usr/share/kdos" && find . ! -type d -printf '%P\n') | while IFS= read -r f; do
+        [ -e "/usr/share/kdos/$f" ] || [ -L "/usr/share/kdos/$f" ] && continue
+        mkdir -p "/usr/share/kdos/$(dirname "$f")" &&
+            cp -a "$1/usr/share/kdos/$f" "/usr/share/kdos/$f" &&
+            printf '%s\n' "$f" >> "$W/share.added"
+    done
+}
 share_kdos() {        # <port name> <pkg root>
     [ -d "$2/usr/share/kdos" ] || return 0
     mkdir -p "$W/share/kdos"
     cp -a "$2/usr/share/kdos/." "$W/share/kdos/"
+    if [ "$SHARELINK" = 2 ]; then
+        share_add "$2"
+        return 0
+    fi
     [ -n "$SHARELINK" ] && return 0
     # A link into a scratch tree that is gone is a killed run's, which never
     # reached its EXIT trap; left alone it would pass for the system's own.
@@ -641,7 +680,10 @@ share_kdos() {        # <port name> <pkg root>
         */plasmatest.*/share/kdos) rm -f /usr/share/kdos ;;
         esac
     fi
-    if [ -e /usr/share/kdos ] || [ -L /usr/share/kdos ]; then
+    if [ -d /usr/share/kdos ] && [ ! -L /usr/share/kdos ] && [ -w /usr/share/kdos ]; then
+        SHARELINK=2
+        share_add "$2"
+    elif [ -e /usr/share/kdos ] || [ -L /usr/share/kdos ]; then
         nb "$1: /usr/share/kdos is this system's; a later build.sh reads it, not what $1 built"
         SHARELINK=0
     elif ln -s "$W/share/kdos" /usr/share/kdos 2>/dev/null; then

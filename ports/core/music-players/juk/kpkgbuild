@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = juk
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = bcbd3ad5dd961f6df9db1699905a85b667e7f8156835fe9611b31043d94f39d8  juk-26.08.3.tar.xz
+sha256      = 122a0d7ba69c46137a7a7c854075452223103af2a938206f975917ad0f20ab3b  juk-26.12.0.tar.xz
 description = Jukebox and music manager — a tagged collection, playlists, a tag editor and file renamer
 homepage    = https://apps.kde.org/juk/
 license     = GPL-2.0-or-later

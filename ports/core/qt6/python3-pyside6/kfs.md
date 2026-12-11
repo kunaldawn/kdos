@@ -47,7 +47,6 @@ Two programs in KDOS need it. It is FreeCAD's scripting interface. Falkon's Pyth
   Python.
 
 ## Patches
-- `pc-dirs.patch` — corrects two paths in `pyside6.pc.in`, the template of the `pkg-config` file. It makes `libdir` absolute (`@LIB_INSTALL_DIR@` is the relative `lib`). It also points `includedir` at `/usr/include/PySide6`, where the install step puts `libpyside`'s headers, instead of `/usr/PySide6/include`, which does not exist.
 - `pyi-build-tree-shiboken.patch` — adds the build tree's `sources` directory to the `--sys-path` of the step that writes each module's `.pyi` stub. That step imports the module just built, and the module imports `shiboken6`. Upstream looks for `shiboken6` in the installed site-packages, but in a build of both packages from one tree it is in the build tree's `sources` directory and is not installed yet.
 
 ## Notes

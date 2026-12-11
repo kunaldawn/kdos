@@ -9,16 +9,16 @@
 # ---------------------------------
 
 name        = ca-certificates
-version     = 3.130
+version     = 3.135
 release     = 1
 
 _tag        = NSS_${version//./_}_RTM
-_curl       = 8.22.0
+_curl       = 8.24.0
 
-source      = certdata-$version.txt::https://raw.githubusercontent.com/nss-dev/nss/$_tag/lib/ckfw/builtins/certdata.txt
+source      = certdata-$version.txt::https://raw.githubusercontent.com/mozilla/nss/$_tag/lib/ckfw/builtins/certdata.txt
 source      = mk-ca-bundle-$_curl.pl::https://raw.githubusercontent.com/curl/curl/curl-${_curl//./_}/scripts/mk-ca-bundle.pl
-sha256      = beb7e6dfe6499926e52c075c27bcfbe4c957f8609c575b3860273ae2806f63eb  certdata-3.130.txt
-sha256      = 8e278f4982210b37e4f9a048bd6ed23df41e4a054085bd73f8242628f03d09ca  mk-ca-bundle-8.22.0.pl
+sha256      = 6d177e33ab54b338edfee24dc3868585833636716a320a725137ab4a15927292  certdata-3.135.txt
+sha256      = 47e4d1ecaf71c6737cdd16c4aa967644e3de1e29a0a9c005b60ba4dd9dd51e0c  mk-ca-bundle-8.24.0.pl
 description = Bundle of CA Root Certificates from Mozilla
 homepage    = https://firefox-source-docs.mozilla.org/security/nss/
 license     = MPL-2.0

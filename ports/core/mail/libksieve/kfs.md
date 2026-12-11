@@ -30,6 +30,9 @@ built on it.
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
 - `-D KF_SKIP_PO_PROCESSING=ON` — Builds none of the translation catalogues under `po/`, the files
   that hold the interface text in other languages, for the same reason.
+- `-D USE_MOLD_LINKER=OFF` — Links with the toolchain's own linker. Upstream's default switches to
+  `mold` whenever one is installed, so the linker would depend on what happens to be present in
+  the build root.
 
 ## Notes
 
@@ -37,7 +40,7 @@ The configure step requires Qt WebEngine Widgets from [qt6-qtwebengine](#port-qt
 because the editor's help view shows the Sieve reference pages in a web view. It also requires
 Sasl2, for ManageSieve logins, through [cyrus-sasl](#port-cyrus-sasl).
 
-Every KPim library it finds must be at least PIM 6.8.3, the version of Gear 26.08.3, so the PIM
+Every KPim library it finds must be at least PIM 6.9.0, the version of Gear 26.12.0, so the PIM
 ports move together. Those libraries are [pimcommon](#port-pimcommon),
 [libkdepim](#port-libkdepim), [kidentitymanagement](#port-kidentitymanagement),
 [kmailtransport](#port-kmailtransport) and [kimap](#port-kimap). MIME parsing comes from KDE

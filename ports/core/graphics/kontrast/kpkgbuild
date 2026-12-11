@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kontrast
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 0d1bdd56e92f8f4d1a213522d2daf20ff1a6c371b24c457c17acb14d6760910d  kontrast-26.08.3.tar.xz
+sha256      = a4232267ea9c3f3cfb609945bff0e3bb6bb00674816f915dc7997b6977b48e78  kontrast-26.12.0.tar.xz
 description = Colour contrast checker — WCAG contrast ratios for text and background pairs, with saved favourites
 homepage    = https://apps.kde.org/kontrast/
 license     = GPL-3.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-SA-4.0 AND CC0-1.0

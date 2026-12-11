@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = crubit
-version     = 0.20261015
+version     = 0.20261104
 release     = 1
-_commit     = d757594f6f7ac27c0cf9c8ea63d9136f8e1f77ae
+_commit     = 6cdbd6b427cbaf539e32c84d8df42a4830981304
 source      = $name-$version.tar.gz::https://github.com/google/crubit/archive/$_commit.tar.gz
-sha256      = 6f60a697f75ca68cdcfa91c82f40d5975370ee1633b2b6b845c21578e3f83f14  crubit-0.20261015.tar.gz
-sha256      = e0221efdaf457e352d94d8978bf223f6f0fbb4e1c688947807fb32ae8a7620ba  crubit-vendor-0.20261015.tar.xz
+sha256      = 2376952d2f79295aafcaddb192372212e8a589419db6ee490e558631e5ce896e  crubit-0.20261104.tar.gz
+sha256      = 233cb944384887c1dee4ecb92238fdd4aeed4269152369e83713b1914abcdf9a  crubit-vendor-0.20261104.tar.xz
 description = Crubit's cc_bindings_from_rs, which writes C++ headers for calling Rust crates, and its C++ support library
 homepage    = https://github.com/google/crubit
 license     = Apache-2.0 WITH LLVM-exception

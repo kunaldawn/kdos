@@ -37,8 +37,8 @@ KAlarm can keep an icon in the system tray, through
   [ktextaddons](#port-ktextaddons), which exists only when ktextaddons found
   [qt6-qtspeech](#port-qt6-qtspeech). Upstream looks for it as optional. With it required, a
   ktextaddons without speech stops the configure step instead of dropping the choice.
-- `-D WITHOUT_X11=ON` — Builds no X11 code. Upstream finds the X11 libraries whenever they are
-  there, and then uses them to keep alarm windows off other virtual desktops and to raise an edit
+- `-D WITH_X11=OFF` — Builds no X11 code. Upstream builds it by default, through KWindowSystem's
+  `KX11Extras`, and uses it to keep alarm windows off other virtual desktops and to raise an edit
   dialog. All of that happens only when KAlarm runs as an X11 client, and on KDOS it runs as a
   Wayland client.
 

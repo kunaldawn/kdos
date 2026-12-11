@@ -1,3 +1,4 @@
+#!/bin/bash
 # ██╗  ██╗██████╗  ██████╗ ███████╗
 # ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
 # █████╔╝ ██║  ██║██║   ██║███████╗
@@ -8,14 +9,16 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-name        = firmware-amplifier
-version     = 20261124
-release     = 1
-source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
-sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
-description = Laptop sound amplifier firmware from linux-firmware — Cirrus Logic CS35L and CS42L43, and TI TAS2563, TAS257x, TAS2781 and TAS2783
-homepage    = https://gitlab.com/kernel-firmware/linux-firmware
-license     = LicenseRef-linux-firmware
-group       = linux-firmware
-depends     = zstd
-replaces    = linux-firmware firmware-misc
+cmake -S . -B build -G Ninja \
+	-D CMAKE_INSTALL_PREFIX=/usr \
+	-D CMAKE_INSTALL_LIBDIR=lib \
+	-D CMAKE_BUILD_TYPE=Release \
+	-D KISSFFT_DATATYPE=float \
+	-D KISSFFT_STATIC=OFF \
+	-D KISSFFT_PKGCONFIG=ON \
+	-D KISSFFT_OPENMP=OFF \
+	-D KISSFFT_TEST=OFF \
+	-D KISSFFT_TOOLS=OFF \
+	-Wno-dev
+cmake --build build
+DESTDIR=$PKG cmake --install build

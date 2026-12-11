@@ -3,9 +3,9 @@
 kdepim-addons is the plugin set of the KDE PIM applications, KDE's programs for mail, contacts
 and calendars. It adds:
 
-- For KMail's message viewer: formatters for vCards, iCalendar invitations, TNEF attachments,
-  Apple Wallet passes, travel itineraries, Markdown and highlighted source; header styles;
-  "create event" and "create to-do" actions; a do-not-track header; and an ad blocker.
+- For KMail's message viewer: formatters for vCards, iCalendar invitations, Apple Wallet passes,
+  travel itineraries, Markdown and highlighted source; header styles; "create event" and
+  "create to-do" actions; a do-not-track header; and an ad blocker.
 - For the composer: editor tools, send checks and grammar checking through LanguageTool and
   Grammalecte.
 - Plugins for KOrganizer, KAddressBook, the Sieve editor, KMailTransport, KLDAP and the import
@@ -21,11 +21,12 @@ storage service of the PIM programs.
   `pimautogeneratetext` and `kaichat-plugins`, which send mail text to network language-model
   services. KDOS builds the PIM stack without that client, as it does libksieve, kmail and
   pim-sieve-editor.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — Tells CMake to stop unless it finds the package
-  `KF6Mime`, so that KMime, the library for parsing mail messages, is taken from its Frameworks
-  package. The configure step asks for `KF6Mime` first and falls back to `KPim6Mime`, the same
-  library under its KDE PIM package name. With the package required, the fallback can never be
-  taken. [kmime](#port-kmime) installs `KF6Mime`.
+- `-D OPTION_ADD_MPCPROTOCOL=OFF` — Builds no Akonadi MCP server. When the option is on, the
+  configure step looks for ktextaddons' `KF6TextAutoGenerateTextMcpProtocolWidgets` and builds
+  `akonadi-mcp-server`. Through the Model Context Protocol, that server gives language-model agents
+  tools to search, open and answer mail and to read and change calendar events.
+  [ktextaddons](#port-ktextaddons) always installs the library, so the option alone decides. It
+  stays off with the AI plugins above.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KPim6PimCommonActivities=ON` — With
   `-D CMAKE_REQUIRE_FIND_PACKAGE_PlasmaActivities=ON`: keeps Plasma activities support, which
   comes from [pimcommon](#port-pimcommon)'s activities library and

@@ -84,7 +84,7 @@ failure: once you know the last step that completed, you know which program to l
 | 8 | Filesystem modules: `loop`, `isofs`, `squashfs`, `overlay` | The initramfs `init` |
 | 9 | A/B slot selection, when the command line names `bootstate=` | `kdos-bootctl select` |
 | 10 | Volume-group activation, then the encrypted-root unlock, then activation again | `lvm`, `cryptsetup` |
-| 11 | Find, check and mount the root (installed), or find the medium and build the overlay (live) | The initramfs `init` |
+| 11 | Find, check and mount the root and settle its `/etc` (installed), or find the medium and build the overlay (live) | The initramfs `init`; `kdos-bootctl settle` |
 | 12 | `switch_root` | util-linux's `switch_root` |
 | 13 | `/etc/init.d/rcS` | init (sysvinit), as its `sysinit` entry |
 | 14 | The numbered service scripts ([boot order](../02-user-guide/administration.md#services)) | `rcS` |
@@ -102,6 +102,9 @@ A few of the steps need a word of explanation:
 - **Step 7.** Software RAID is the kernel joining several disks into one array.
 - **Step 10.** A volume group is a pool of disk space that LVM, the Linux volume manager, divides
   into volumes.
+- **Step 11.** Settling puts each default an update kept from an earlier release where the new
+  release's copy belongs; it changes nothing on a root it has settled. See
+  [Settling a slot's `/etc`](#settling-a-slots-etc).
 - **Step 12.** `switch_root` is the command that makes the mounted root the root of the running
   system and starts its init in place of the initramfs.
 - **Step 17.** A getty is a program that puts a text login prompt on a terminal. A `respawn` entry
@@ -833,7 +836,8 @@ libpng16 is carried beside it. libz is already there and the libm of
 [musl](../06-reference/glossary.md#musl), the C library KDOS uses, is inside libc, so the set is
 closed. The copy is skipped entirely when libpng is absent. A `kdos-bootctl` that cannot run would
 mean A/B slot selection never happens, and the machine would look like one whose slot was never
-marked good rather than one missing a library.
+marked good rather than one missing a library. Without it the initramfs also does not
+[settle a slot's `/etc`](#settling-a-slots-etc).
 
 ### How it is packed
 
@@ -1292,17 +1296,55 @@ kernel, which clears the mark and brings the slot's menu entry back. It also car
 machine's own state into the slot, because the slot holds the release and not the machine's
 configuration:
 
-- **A file under `/etc` that a package installed and nobody edited** takes the slot's newer copy.
-- **An edited or unowned file** keeps the running machine's copy. A different copy the slot held
-  is kept beside it as `<file>.kdos-new`. Inside a directory whose name ends in `.d` it is kept as
-  the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole (SDDM's
-  `sddm.conf.d`, cron's `cron.d`) would otherwise read the slot's copy too, after the machine's.
+- **A file under `/etc` that nobody edited** takes the slot's newer copy. A file is unedited when
+  its bytes are the ones its package installed, as the running root's package database records
+  them, or the ones a KDOS release shipped for that path, as a release list records them. The
+  release lists cover the files of a release's image that no package installed as they are: the
+  ones KDOS ships from its own `fs/` tree (`os-release`, `inittab`, `rcS` and the service scripts,
+  the polkit and SDDM configuration) and the ones the image build writes (the CA bundle
+  `/etc/ssl/cert.pem`, the signing keys, the theme files of `/etc/skel`). Each list is
+  `/usr/share/kdos/etc-pristine/<release>`, and the carry reads those of the running root and of
+  the slot.
+- **An edited file, or one neither source names** (the host name as the installer wrote it, the
+  host keys, the network profiles), keeps the running machine's copy. A different copy the slot
+  held is kept beside it as `<file>.kdos-new`. Inside a directory whose name ends in `.d` it is
+  kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole
+  (SDDM's `sddm.conf.d`, cron's `cron.d`) would otherwise read the slot's copy too, after the
+  machine's.
 - **The account files** are merged by name.
 - **`fstab`** is the running machine's with the slot's own root line. Every absolute mount point
   it names (`/boot/efi` among them) is created in the slot where missing, at every arm, because a
   slot written from an image holds only what the image names.
 - **Machine state under `/var`** (the network's, Bluetooth's, the accounts service's, SDDM's and
   the rest) is copied whole.
+
+#### Settling a slot's `/etc`
+
+The carry that arms a slot is the code of the release that is running, not of the release going
+into the slot. KDOS 0.2's carry reads only the package database, so it keeps every `/etc` file
+no package installed as one nobody owns: the files KDOS ships from `fs/` and the ones its image
+build wrote. A slot it arms boots with 0.2's `os-release`, `rcS`, `inittab`, service scripts,
+polkit rules, SDDM configuration and CA bundle, each with the new release's copy beside it as
+`.kdos-new`. Nothing the new release ships can change the client that armed it, so
+the new root corrects itself on its first boot.
+
+After the initramfs mounts an installed root, and before `switch_root` hands it to init, it runs
+`kdos-bootctl settle /newroot`. For each `<file>.kdos-new` under `/etc` (`.<file>.kdos-new` in a
+`.d` directory):
+
+- **The kept file holds a release's default.** If its bytes are the ones one of the root's
+  release lists names for that path, the `.kdos-new` replaces it, with its own mode and owner.
+- **Anything else** stays as it is: a file someone edited, one no list names, a link, a pair whose
+  kept file is gone. The path of each such kept file is a line of `/var/lib/kdos/etc-kept`, which
+  [`kdos update notes`](../04-programs/kdos-command.md#kdos-update) prints after the release
+  notes.
+
+A directory is entered, and a file hashed or replaced, only when it is one, so no link is followed
+out of the root. The step changes nothing on a root it has already settled. It writes the list
+only when the list changes and removes the list when no pair is left, so a pair you resolve by
+hand drops out of it on the next boot. The initramfs mounts the root read-write, and a root it
+cannot write keeps every pair and boots as it is; the next boot settles it. Without `kdos-bootctl`
+in the initramfs (see [kdos-bootctl and libpng](#kdos-bootctl-and-libpng)) the step does not run.
 
 #### How the initramfs reads the state file
 
@@ -1338,6 +1380,7 @@ of its names. Its verbs:
 | `kdos-bootctl cancel` | Forget a trial that has not had its boot yet; the next boot starts the confirmed slot. A trial the running boot is already in is refused: it ends by being confirmed or rolled back |
 | `kdos-bootctl deploy <root> [<a\|b>]` | Put that root's kernel and initramfs in its slot's directory on the ESP, with the root's version as its `release` record; a deploy into the `unfilled` slot clears the mark and rewrites the menu, which brings the slot's entry back |
 | `kdos-bootctl select [<a\|b>]` | Decide which root to boot and spend an attempt (run by the initramfs); the argument is the entry's `kdos_slot=` |
+| `kdos-bootctl settle <root>` | Put the new default in place of every `/etc` file of that root that holds a release's default with the new one beside it as `.kdos-new`, and list the other pairs in its `/var/lib/kdos/etc-kept` (run by the initramfs on every boot from a disk; see [Settling a slot's `/etc`](#settling-a-slots-etc)). It reads and writes no boot state, and exits 1 when a file could not be replaced or the list not written |
 | `kdos-bootctl mark-good` | Confirm that this boot worked (run by `kdos-sysupdated` once both boot marks exist; see [Counting and confirming](#counting-and-confirming)), and at a root's first confirmed boot search for the other systems' loaders, printing `<n> other systems in the boot menu` when the menu changed. It exits 1 when the command line names `bootstate=` and the state file cannot be read |
 | `kdos-bootctl theme <accent>` | Repaint the boot menu and the text consoles in that scheme |
 | `kdos-bootctl theme --print [<accent>]` | Print the menu's theme block to standard output |
@@ -1711,7 +1754,7 @@ kernel.
 This section follows a kernel update from the package to the ESP: what the package installs, who
 copies it to where the boot loader reads it, and when that copy is refused.
 
-The `linux` package (kernel 7.3.7) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
+The `linux` package (kernel 7.3.8) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
 that file until `kdos-bootctl deploy` copies it into its slot's directory on the ESP. Each root
 slot boots its own kernel from `EFI/kdos/<slot>/`, because a kernel's modules exist only in the
 root it was installed into.
@@ -2687,7 +2730,7 @@ The library sends each call over a socket to one of two daemons, which `06_utmps
 
 Each is `utmps-utmpd` or `utmps-wtmpd` behind s6's `s6-ipcserver`, run as the `utmp` account
 through `s6-setuidgid`. `utmps-utmpd` opens `utmp` in its working directory, which execline's
-`execline-cd` sets.
+`cd` (`/usr/bin/cd`) sets.
 
 Each daemon reads the client's uid and gid from the socket, and uses them to decide who may write:
 

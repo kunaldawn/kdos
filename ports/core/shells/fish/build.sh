@@ -17,6 +17,9 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 export PCRE2_SYS_STATIC=0
 export FISH_BUILD_DOCS=1
 
+patch -p1 -i "$PORT_SRC/cmake-install-code.patch"
+patch -p1 -i "$PORT_SRC/firejail-comment-usr-etc.patch"
+
 cmake -B build \
 	-DCMAKE_BUILD_TYPE=Release \
 	-DCMAKE_INSTALL_PREFIX=/usr \

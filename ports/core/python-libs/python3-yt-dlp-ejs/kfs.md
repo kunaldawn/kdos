@@ -30,17 +30,17 @@ package, which carries the bundles upstream built. It does so with `pip3 install
 the wheel file itself.
 
 A wheel has no top directory for kpkg to look in, so kpkg copies no licence text from it. The
-wheel keeps its one text, the Unlicense, at `yt_dlp_ejs-0.8.0.dist-info/licenses/LICENSE`, and
+wheel keeps its one text, the Unlicense, at `yt_dlp_ejs-<version>.dist-info/licenses/LICENSE`, and
 pip installs it there under `site-packages`. `build.sh` copies that file to
 `/usr/share/licenses/python3-yt-dlp-ejs/LICENSE`.
 
 `lib.min.js` bundles two libraries under other licences: meriyah (ISC) and astring (MIT). Their
-copyright lines and licence texts are the comment that opens the file, its first 51 lines, and
+copyright lines and licence texts are the comment that opens the file, its first 50 lines, and
 the wheel holds them nowhere else. `build.sh` copies those lines to `NOTICE` beside `LICENSE`. A
-new version that bundles other libraries changes the length of that comment, and the `head -n 51`
+new version that bundles other libraries changes the length of that comment, and the `head -n 50`
 in `build.sh` has to follow it, or `NOTICE` loses a text or gains a line of code.
 
-yt-dlp pins this package to one version (`yt-dlp-ejs==0.8.0` in its `pyproject.toml`). A yt-dlp
+yt-dlp pins this package to one version (`yt-dlp-ejs==0.9.0` in its `pyproject.toml`). A yt-dlp
 release that moves the pin needs this port at the new version in the same change. To see which
 solver version yt-dlp loaded, run it with `-v`; it logs a line such as
-`Using challenge solver core script v0.8.0 (source: python package…)`.
+`Using challenge solver core script v0.9.0 (source: python package…)`.

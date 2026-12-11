@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ark
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 97063f4f714ceb76ce02b9ed806c3177216b3a39f6ddd05980d2dbb3f8c7ca7a  ark-26.08.3.tar.xz
+sha256      = 09bf4fb6e0a5624c20de58c15fcbfce9e9d55ae5df9daeed289a253cea4dd463  ark-26.12.0.tar.xz
 description = Archive manager — browse, extract and create tar, zip, 7z and compressed archives
 homepage    = https://apps.kde.org/ark/
 license     = GPL-2.0-or-later

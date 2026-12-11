@@ -24,7 +24,7 @@ Skanpage shows the saved PDF with Qt PDF. Qt PDF is part of
 [qt6-qtwebengine](#port-qt6-qtwebengine) and upstream requires it, which is why that port is in
 `depends`.
 
-The configure step works out the release branch Skanpage belongs to, 26.07 for any 26.08
+The configure step works out the release branch Skanpage belongs to, 26.11 for any 26.12
 release, and requires [ksanecore](#port-ksanecore) at that version or newer. So the two ports
 move together.
 

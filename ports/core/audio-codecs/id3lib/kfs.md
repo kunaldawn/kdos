@@ -3,7 +3,8 @@
 id3lib is a C++ library for reading, writing and stripping [ID3]{.idx} v1 and v2 tags in MP3
 files. An ID3 tag is the part of an MP3 file that holds its title, artist and similar details.
 The library has a C interface as well, and the port installs the `id3tag`, `id3info`,
-`id3convert` and `id3cp` commands. In KDOS, [kwave](#port-kwave) links it.
+`id3convert` and `id3cp` commands. No other port links it. [kwave](#port-kwave) reads and writes
+MP3 tags through [taglib](#port-taglib).
 
 The patches beside the recipe are Alpine's set for this release. They cover standard C++
 headers, the `iomanip.h` check, a `bool` typedef that C23 rejects, the UTF-16 writer, a

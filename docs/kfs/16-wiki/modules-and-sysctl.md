@@ -350,4 +350,4 @@ changes, as `12_zram.sh` does for `vm.page-cluster`, wins over the file.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 389.* Previous: [388. Logs](logs.md) · [Contents](../README.md) · Next: [390. zram and swap](zram-and-swap.md)
+*Part XVI. System administration, chapter 390.* Previous: [389. Logs](logs.md) · [Contents](../README.md) · Next: [391. zram and swap](zram-and-swap.md)

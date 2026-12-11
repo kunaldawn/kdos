@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = arianna
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 913cd04fbfb11c548f118a17d650c0316edd76d989351f0320a0f3bf9ed53806  arianna-26.08.3.tar.xz
+sha256      = 3e539d16b1dede64f0c1a1a2971f4c7e4d799e28f41393d9c8d683e1d61cd211  arianna-26.12.0.tar.xz
 description = E-book reader — an EPUB library with progress, search and themes, rendered by foliate-js
 homepage    = https://apps.kde.org/arianna/
 license     = GPL-3.0-only AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT

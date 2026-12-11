@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kblocks
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = ca023188e82ed81370b9bfc2f64e9440ab7fafd93dc0b8c64d744ab68d8ced3b  kblocks-26.08.3.tar.xz
+sha256      = 37f4b22451777e4983f698b5c2dc0c0b81b536632e9874894dfd6ecd8d6b347e  kblocks-26.12.0.tar.xz
 description = The falling-blocks game, against the clock or a computer player
 homepage    = https://apps.kde.org/kblocks/
 license     = GPL-2.0-or-later

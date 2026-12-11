@@ -182,12 +182,11 @@ Many devices need firmware, a file the system loads into the device before it wo
 carries:
 
 - Intel's, AMD's, MediaTek's and Realtek's firmware;
-- the Qualcomm Atheros and Broadcom Wi-Fi of most laptops;
-- the Cirrus and TI speaker amplifiers.
+- the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops.
 
-For other devices, `sudo kdos firmware sync` installs what they ask for over a network. That
-command has not yet been run on real hardware. The installer adds those files to the new system
-when it has a network.
+For other devices, the Cirrus and TI speaker amplifiers of some laptops among them, `sudo kdos
+firmware sync` installs what they ask for over a network. That command has not yet been run on real
+hardware. The installer adds those files to the new system when it has a network.
 
 Broad hardware support is not a goal, and nothing is tested against a wide range of devices.
 [Firmware](book:02-user-guide/administration.md#firmware) has the details.

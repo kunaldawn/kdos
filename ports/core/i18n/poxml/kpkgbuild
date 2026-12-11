@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = poxml
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f044b7e6e6f07a212a1f0f531ceb3cd6632fa2a84a6cb52b9ca781f67a9ad355  poxml-26.08.3.tar.xz
+sha256      = 841f8d34cfead8429a83b8830dd8e092b6529a3493c6537550e39a063ca37bdb  poxml-26.12.0.tar.xz
 description = Translates DocBook XML through gettext PO files — xml2pot, po2xml, split2po and swappo
 homepage    = https://invent.kde.org/sdk/poxml
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND CC0-1.0

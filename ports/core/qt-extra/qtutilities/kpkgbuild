@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = qtutilities
-version     = 6.23.0
+version     = 6.24.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/Martchus/qtutilities/archive/refs/tags/v$version.tar.gz
-sha256      = ae984301e080278b5eda612a8628845fd826efda5fb8b8aa651df7f28c347a78  qtutilities-6.23.0.tar.gz
+sha256      = d558b56157e77dece041f8a65179de6118115bb8b69e3dbda16b4fafd0ed5945  qtutilities-6.24.0.tar.gz
 description = Martchus's Qt 6 utility library: settings dialogs, about dialog, notifications and resources
 homepage    = https://github.com/Martchus/qtutilities
 license     = GPL-2.0-or-later

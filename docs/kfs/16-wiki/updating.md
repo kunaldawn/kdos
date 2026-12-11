@@ -754,7 +754,8 @@ it restarts. These steps finish the job.
    and back in for the desktop's own programs. A new kernel runs from the next boot.
 
 3. After a slot switch, list the configuration files where the new version's default and this
-   machine's copy differ, and merge what you want from each:
+   machine's copy differ, and merge what you want from each. `kdos update notes` lists them after
+   the release notes, and so does:
 
    ```bash
    find /etc -name '*.kdos-new'
@@ -762,7 +763,8 @@ it restarts. These steps finish the job.
 
    The new default sits beside this machine's copy as `<file>.kdos-new`. Inside a `*.d`
    directory it is the hidden `.<file>.kdos-new`, because a program that reads such a directory
-   whole would read a visible copy too. See
+   whole would read a visible copy too. A file you resolve by hand, by removing its
+   `.kdos-new`, leaves the list at the next boot. See
    [A/B slots and rollback](ab-slots-and-rollback.md#updating-through-the-inactive-slot).
 
 4. Read what the running version changed: `kdos update notes`.
@@ -1005,4 +1007,4 @@ Discover offers no system update, or `kdos update check` reports a problem
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 431.* Previous: [430. kpkg](kpkg.md) · [Contents](../README.md) · Next: [432. Local rebuilds and kdos march](local-rebuilds-and-march.md)
+*Part XVI. System administration, chapter 432.* Previous: [431. kpkg](kpkg.md) · [Contents](../README.md) · Next: [433. Local rebuilds and kdos march](local-rebuilds-and-march.md)

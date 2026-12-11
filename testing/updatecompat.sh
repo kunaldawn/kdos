@@ -57,7 +57,8 @@
 #     tree's by the first, and each verifies against the sysroot's rings;
 #   - every index line fits relidx.c's limits and a GitHub asset: release
 #     at most 47 characters, asset at most 255, any file under 2 GiB, an
-#     image part under 1,900 MiB, the image lane one release of 1,000;
+#     image part at most 1,900 MiB (image.c fills every part but the last
+#     to exactly that), the image lane one release of 1,000;
 #   - the tree's RELEASE is at most 16 KiB;
 #   - `kdos image verify` passes against the v0.2 keys, and every bundle
 #     decodes with the v0.2 root's own zstd to a `kdos-objects 1` stream;
@@ -77,10 +78,36 @@
 #     parser, so the menu the candidate's kdos-bootctl writes is proved on a
 #     v0.2 ESP only by a boot. Here every option name and line form it writes
 #     on a fixture ESP must be one v0.2's kdos-bootctl writes there;
+#   - one-slot continuity: a machine with one slot updates from the binhost
+#     package by package and takes a package only when its version or
+#     release moved, so every package at the same version and release in
+#     v0.2's PACKAGES and the candidate's keeps its v0.2 build. Each ELF file
+#     of that build (the package from $REF/binhost or binhost-superseded)
+#     must find every DT_NEEDED soname in the candidate's root (build/fs,
+#     where every port is installed, or $KDOS_UPDATECOMPAT_ROOT) or in the
+#     package itself; a soname that is gone needs the consumer's `release`
+#     raised;
+#   - /etc: the candidate slot's usr/share/kdos/etc-pristine/v0.2 names
+#     each file with the bytes the ISO's /etc holds; v0.2's `kdos image
+#     carry` from the unedited v0.2 root into a copy of the slot's /etc,
+#     then the candidate's own `kdos-bootctl settle` over it, leaves no
+#     .kdos-new beside a file holding v0.2's bytes, and os-release the
+#     candidate's;
 #   - port continuity: every package name v0.2 published is a port of the
 #     candidate tree, or a line `<port> <reason>` of ports/removed-v0.3, and
 #     no firmware-* port is on that list; every port of the candidate tree
-#     has a stanza in the candidate's PACKAGES.
+#     has a stanza in the candidate's PACKAGES;
+#   - files that change package: a root with one slot updates in place, and
+#     v0.2's client installs there the newer version of each package the
+#     root holds and every world package it lacks, never a dependency a
+#     package gained. So every file a v0.2 package P shipped (its package
+#     file from $REF/binhost or binhost-superseded) that the candidate ships
+#     in another package Q must find Q on every v0.2 root that holds P: in
+#     the v0.2 ISO's package database, or in P's v0.2 dependency closure over
+#     the edges a prebuilt install follows. Otherwise P's upgrade deletes the
+#     file and nothing installs it again. A file the candidate ships in no
+#     package is upstream's to drop and passes. A dependency a package
+#     gained that a v0.2 root holding it may lack is named on a `--` line.
 #
 # Before any of that, and with no candidate too, the holds: every line
 # `<port> <version> <reason>` of ports/holds-v0.3 names a port of this
@@ -221,7 +248,7 @@ for f in kdos-update.idx kdos-update.idx.sig kdos-image.manifest kdos-image.mani
 done
 [ ! -e /etc/kdos/update.conf ] ||
     stop "this host has /etc/kdos/update.conf, which the v0.2 client reads before KDOS_UPDATE_*; run the check elsewhere"
-for t in ${CC:-cc} git tar xz curl sha256sum unsquashfs xorriso python3; do
+for t in ${CC:-cc} git tar xz curl sha256sum unsquashfs xorriso python3 readelf; do
     command -v "${t%% *}" >/dev/null 2>&1 || stop "$t is not installed"
 done
 if [ "$(id -u)" = 0 ]; then
@@ -317,6 +344,9 @@ if [ -n "$TRUST" ]; then
         note "the v0.2 root also trusts ${k##*/} (--trust)"
     done
 fi
+# /etc as the ISO holds it, before anything here writes the root: the bytes
+# a v0.2 machine nobody edited keeps.
+(cd "$SR" && find etc -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$W/v02-etc.sums"
 awk '/^P:/ { print substr($0, 3) }' "$PKGS" | LC_ALL=C sort -u > "$SR/var/lib/kdos/world"
 nworld=$(wc -l < "$SR/var/lib/kdos/world")
 printf '/dev/sda2 / ext4 rw 0 0\n' > "$W/mounts"
@@ -396,7 +426,7 @@ idx_check() {   # <dir> <lane>
             if ($3 != "-" && !name_ok($3, rmax)) print $5 ": release " $3 " is past " rmax " characters or the alphabet"
             if (!name_ok($4, amax)) print $5 ": asset " $4 " is past " amax " characters or the alphabet"
             if ($2 + 0 >= big) print $5 ": " $2 " bytes, past one GitHub asset"
-            if (lane == "image" && $5 ~ /\.full\.[0-9]+$/ && $2 + 0 >= part) print $5 ": " $2 " bytes, past a 1,900 MiB part"
+            if (lane == "image" && $5 ~ /\.full\.[0-9]+$/ && $2 + 0 > part) print $5 ": " $2 " bytes, past a 1,900 MiB part"
             if (index($5, lane "/") != 1) print $5 " is not under " lane "/"
             if (prev != "" && $5 <= prev) print $5 " is out of order"
             prev = $5; n++
@@ -453,6 +483,77 @@ awk '/^P:/ { print substr($0, 3) }' "$CAND/binhost/PACKAGES" | LC_ALL=C sort -u 
 unbuilt=$(LC_ALL=C comm -23 "$W/ports.names" "$W/binhost.names")
 [ -z "$unbuilt" ] && ok "every one of $(wc -l < "$W/ports.names") ports has a stanza in the candidate binhost" ||
     fail "ports with no stanza in the candidate binhost: $(echo $unbuilt)"
+
+echo
+echo "==> one-slot continuity"
+OROOT=${KDOS_UPDATECOMPAT_ROOT:-$REPO/build/fs}
+if [ ! -d "$OROOT/usr/lib" ]; then
+    fail "no candidate root at $OROOT (build/fs, or KDOS_UPDATECOMPAT_ROOT): the v0.2 builds a one-slot machine keeps cannot be checked"
+elif [ ! -d "$REF/binhost" ]; then
+    fail "no v0.2 package files at $REF/binhost: the v0.2 builds a one-slot machine keeps cannot be checked"
+else
+    python3 -I - "$PKGS" "$CAND/binhost/PACKAGES" "$REF" "$OROOT" "$W/oneslot.tmp" > "$W/oneslot.out" 2>&1 <<'PY'
+import os, re, subprocess, sys, tarfile
+v2, v3, ref, root, tmp = sys.argv[1:]
+def stanzas(path):
+    out, cur = {}, {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        line = line.rstrip("\n")
+        if not line:
+            if "P" in cur:
+                out[cur["P"]] = cur
+            cur = {}
+        elif line[1:2] == ":":
+            cur[line[0]] = line[2:]
+    if "P" in cur:
+        out[cur["P"]] = cur
+    return out
+old, new = stanzas(v2), stanzas(v3)
+have = set()
+for d in ("lib", "usr/lib"):
+    for top, _, files in os.walk(os.path.join(root, d)):
+        have.update(f for f in files if ".so" in f)
+kept = bad = 0
+for name in sorted(old):
+    o, n = old[name], new.get(name)
+    if not n or (o.get("V"), o.get("R")) != (n.get("V"), n.get("R")):
+        continue
+    kept += 1
+    f = next((os.path.join(ref, d, o["F"]) for d in ("binhost", "binhost-superseded")
+              if os.path.isfile(os.path.join(ref, d, o["F"]))), None)
+    if not f:
+        print(f"{name} {o['V']}-{o['R']}: its v0.2 package {o['F']} is not under {ref}")
+        bad += 1
+        continue
+    missing = {}
+    with tarfile.open(f) as t:
+        members = t.getmembers()
+        own = {os.path.basename(m.name) for m in members}
+        for m in members:
+            if not m.isfile() or m.size < 64:
+                continue
+            data = t.extractfile(m).read()
+            if data[:4] != b"\x7fELF":
+                continue
+            with open(tmp, "wb") as out:
+                out.write(data)
+            r = subprocess.run(["readelf", "-d", "-W", tmp], capture_output=True, text=True, errors="replace")
+            for so in re.findall(r"\(NEEDED\)\s+Shared library: \[([^\]]+)\]", r.stdout):
+                if so not in have and so not in own:
+                    missing.setdefault(so, m.name)
+    if missing:
+        bad += 1
+        print(f"{name} {o['V']}-{o['R']}: " + ", ".join(f"{so} ({p})" for so, p in sorted(missing.items())))
+print(f"KEPT {kept} BAD {bad}")
+PY
+    sum=$(tail -n1 "$W/oneslot.out")
+    case $sum in
+        "KEPT "*" BAD 0") kept=${sum#KEPT }; ok "none of the ${kept%% *} v0.2 builds a one-slot machine keeps links a soname the candidate lacks" ;;
+        KEPT*) head -n -1 "$W/oneslot.out" | head -n 40 | sed 's/^/        /'
+               fail "${sum##* } v0.2 build(s) a one-slot machine keeps link a soname the candidate lacks: raise each port's release" ;;
+        *) sed 's/^/        /' "$W/oneslot.out" | tail -n 20; fail "the one-slot continuity check did not run" ;;
+    esac
+fi
 
 echo
 echo "==> kdos update fetch"
@@ -647,6 +748,140 @@ else
 fi
 
 echo
+echo "==> files that change package"
+# Every package file of both binhosts is listed once, in parallel, as
+# `<package>\t<path>` lines; v0.2's package files are found beside
+# PACKAGES under $REF, by name, and checked against the stanza's size.
+listpk() {   # <PACKAGES> <out> <dir>...
+    local idx=$1 out=$2 p f s d hit; shift 2
+    mkdir -p "$out.d" || return 1
+    while IFS=$'\t' read -r p f s; do
+        hit=""
+        for d in "$@"; do [ -f "$d/$f" ] && { hit=$d/$f; break; }; done
+        if [ -z "$hit" ] || [ "$(stat -c %s "$hit")" != "$s" ]; then
+            echo "$p $f" >> "$out.missing"; continue
+        fi
+        printf '%s\0%s\0%s\0' "$p" "$hit" "$out.d/$p"
+    done < <(awk '/^P:/ { p = substr($0, 3) } /^F:/ { f = substr($0, 3) } /^S:/ { print p "\t" f "\t" substr($0, 3) }' "$idx") |
+        xargs -0 -r -n3 -P "$(nproc)" sh -c 'tar -tJf "$2" | awk -v p="$1" "{ print p \"\t\" \$0 }" > "$3"' _
+    find "$out.d" -type f -exec cat {} + > "$out"
+}
+mkdir -p "$W/moved"
+git -C "$REPO" archive "$V02_TAG" ports/core ports/buildonly src |
+    tar -x -C "$W/moved" --wildcards '*/kpkgbuild' ports/buildonly 2>/dev/null
+mv "$W/moved/ports" "$W/moved/v02" && mv "$W/moved/src" "$W/moved/v02/src"
+mkdir -p "$W/moved/cand"
+tar -xJf "$TREE_TAR" -C "$W/moved/cand" --wildcards './core/*/kpkgbuild' './src/*/kpkgbuild' ./buildonly 2>/dev/null
+ls "$SR/var/lib/kpkg/db" | grep -v '^\.' | LC_ALL=C sort > "$W/moved/base"
+listpk "$PKGS" "$W/moved/v02.files" "$REF/binhost" "$REF/binhost-superseded" "$(dirname "$PKGS")"
+listpk "$CAND/binhost/PACKAGES" "$W/moved/cand.files" "$CAND/binhost"
+if [ -s "$W/moved/v02.files.missing" ] || [ -s "$W/moved/cand.files.missing" ]; then
+    cat "$W/moved/"*.missing | head -n 10 | sed 's/^/        /'
+    fail "$(cat "$W/moved/"*.missing | wc -l) package file(s) of v0.2's or the candidate's binhost are not here at their index's size: which files change package cannot be checked"
+else
+    python3 -I - "$W/moved" "$PKGS" "$CAND/binhost/PACKAGES" > "$W/moved.out" 2>&1 <<'PY'
+import collections, glob, os, sys
+w, pk02, pkc = sys.argv[1:]
+def canon(f):
+    f = f[2:] if f.startswith("./") else f
+    for a in ("bin", "sbin", "lib", "lib64", "lib32"):
+        if f.startswith(a + "/"):
+            return "usr/" + f
+    return f
+def owners(path):
+    own = collections.defaultdict(set)
+    for line in open(path, encoding="utf-8", errors="surrogateescape"):
+        p, _, f = line.rstrip("\n").partition("\t")
+        if f and not f.endswith("/") and f != "./.POSTINSTALL":
+            own[canon(f)].add(p)
+    return own
+def recipes(*globs):
+    deps = {}
+    for g in globs:
+        for k in glob.glob(g):
+            name, d = None, []
+            for l in open(k, encoding="utf-8", errors="replace"):
+                key, eq, v = l.partition("=")
+                if not eq or l.startswith("#"):
+                    continue
+                key = key.strip()
+                if key == "name":
+                    name = v.strip()
+                elif key == "depends" and not d:
+                    d = v.split()
+            if name:
+                deps[name] = d
+    return deps
+def words(path):
+    try:
+        return set(l.split("#")[0].strip() for l in open(path)) - {""}
+    except OSError:
+        return set()
+def needs(path):
+    n, p = {}, None
+    for l in open(path, encoding="utf-8", errors="replace"):
+        l = l.rstrip("\n")
+        if l.startswith("P:"):
+            p = l[2:]
+        elif l.startswith("N:") and p:
+            n[p] = set(l[2:].split())
+    return n
+def closure(root, deps, bo, nl):
+    seen, todo = set(), [root]
+    while todo:
+        x = todo.pop()
+        if x in seen:
+            continue
+        seen.add(x)
+        for d in deps.get(x, []):
+            if d not in bo or x not in nl or d in nl[x]:
+                todo.append(d)
+    return seen
+d02 = recipes(w + "/v02/core/*/*/kpkgbuild", w + "/v02/src/*/*/kpkgbuild")
+dc = recipes(w + "/cand/core/*/*/kpkgbuild", w + "/cand/src/*/*/kpkgbuild")
+bo02, boc = words(w + "/v02/buildonly"), words(w + "/cand/buildonly")
+n02, nc = needs(pk02), needs(pkc)
+base = words(w + "/base")
+o02, oc = owners(w + "/v02.files"), owners(w + "/cand.files")
+held = {}
+def holds(p):
+    if p not in held:
+        held[p] = closure(p, d02, bo02, n02) | base
+    return held[p]
+moved = collections.defaultdict(list)
+for f, ps in o02.items():
+    qs = oc.get(f)
+    if not qs:
+        continue
+    for p in ps:
+        if p not in qs and not qs & holds(p):
+            moved[(p, ",".join(sorted(qs)))].append(f)
+for (p, q), fs in sorted(moved.items()):
+    fs.sort()
+    print(f"MOVED {p} -> {q}: {len(fs)} file(s), {fs[0]}")
+for p in sorted(d02):
+    lack = sorted(d for d in dc.get(p, []) if d not in holds(p)
+                  and (d not in boc or p not in nc or d in nc[p]))
+    if lack:
+        print(f"GAINED {p}: {' '.join(lack)}")
+print(f"DONE {len(o02)} {len(moved)}")
+PY
+    sum=$(tail -n1 "$W/moved.out")
+    case $sum in
+        "DONE "*)
+            while IFS= read -r l; do
+                fail "${l#MOVED }: a v0.2 root holding the first may lack the second, and its in-place update deletes the files"
+            done < <(grep '^MOVED ' "$W/moved.out")
+            ngain=$(grep -c '^GAINED ' "$W/moved.out")
+            [ "$ngain" = 0 ] ||
+                note "$ngain package(s) gained a dependency a v0.2 root holding them may lack, which v0.2's in-place update does not install: $(grep '^GAINED ' "$W/moved.out" | cut -c8- | tr '\n' ';')"
+            set -- $sum
+            [ "$3" != 0 ] || ok "every one of the $2 paths v0.2's packages shipped stays in its package, in one a v0.2 root holding it keeps, or in none" ;;
+        *) tail -n 20 "$W/moved.out" | sed 's/^/        /'; fail "the check of files that change package did not run" ;;
+    esac
+fi
+
+echo
 echo "==> the boot menu"
 if grep -q 'print-config' <<< "$("$BIN/limine" --help 2>&1)"; then
     note "Limine 12.9.0 has a configuration parser here; add it to this check"
@@ -705,6 +940,56 @@ if menu "$W/menu-v02" "$BIN/kdos-bootctl" > "$W/menu-v02.log" 2>&1 &&
 else
     sed 's/^/        /' "$W/menu-v02.log" "$W/menu-cand.log"
     fail "a fixture ESP's menu could not be written by both kdos-bootctls"
+fi
+
+echo
+echo "==> /etc, carried by v0.2 and settled by the candidate"
+# v0.2's carry reads only its package database, so on every v0.2 machine it
+# keeps each /etc file no package installed (fs/'s, and those the image build
+# wrote) and leaves the candidate's beside it as .kdos-new. The candidate's initramfs runs its own kdos-bootctl settle
+# on that root before init, which puts in place the new copy of every file
+# whose kept bytes the v0.2 list (usr/share/kdos/etc-pristine/v0.2) names.
+# The list is checked against the ISO's own /etc first, then the carry and
+# the settle run on a copy of the slot's /etc from this unedited v0.2 root:
+# no pair may be left whose kept file is v0.2's, and os-release must be the
+# candidate's.
+EL=$SLOT/usr/share/kdos/etc-pristine/v0.2
+if [ ! -f "$EL" ]; then
+    fail "the candidate has no /usr/share/kdos/etc-pristine/v0.2: every v0.2 machine keeps v0.2's /etc"
+else
+    bad=$(awk 'NR == FNR { if ($0 !~ /^#/) want[$2] = $1; next }
+               ($2 in want) { if (want[$2] != $1) print $2; delete want[$2] }
+               END { for (p in want) print p " (not on the ISO)" }' "$EL" "$W/v02-etc.sums" | LC_ALL=C sort)
+    [ -z "$bad" ] && ok "the v0.2 list names $(grep -vc '^#' "$EL") files, each with the ISO's bytes" ||
+        fail "the v0.2 list does not match the ISO's /etc: $(echo $bad)"
+    CS=$W/carry-slot
+    rm -rf "$CS"
+    mkdir -p "$CS/usr/share/kdos"
+    cp -a "$SLOT/etc" "$CS/etc"
+    cp -a "$SLOT/usr/share/kdos/etc-pristine" "$CS/usr/share/kdos/"
+    if ! "$BIN/kdos" image carry "$SR" "$CS" > "$W/carry.log" 2>&1; then
+        sed 's/^/        /' "$W/carry.log"
+        fail "v0.2's kdos image carry failed on a copy of the slot's /etc"
+    else
+        nkept=$(find "$CS/etc" -name '*.kdos-new' | wc -l)
+        note "v0.2's carry left $nkept .kdos-new"
+        "$SLOT/usr/lib/libc.so" --library-path "$SLOT/usr/lib" "$W/kdos-bootctl" settle "$CS" \
+            > "$W/settle.log" 2>&1 || { sed 's/^/        /' "$W/settle.log"; fail "the candidate's kdos-bootctl settle failed"; }
+        left=$(cd "$CS" && find etc -name '*.kdos-new' -print | while read -r n; do
+                   d=${n%/*} b=${n##*/}
+                   case $d in *.d) b=${b#.} ;; esac
+                   k=$d/${b%.kdos-new}
+                   [ -f "$k" ] || continue
+                   h=$(sha256sum < "$k" | cut -d' ' -f1)
+                   grep -qxF "$h  $k" "$W/v02-etc.sums" && echo "/$k"
+               done | LC_ALL=C sort)
+        [ -z "$left" ] && ok "$(head -n1 "$W/settle.log"), none of them v0.2's own" ||
+            fail "after the settle, v0.2's copy stays in place of the candidate's: $(echo $left)"
+        cmp -s "$CS/etc/os-release" "$SLOT/etc/os-release" &&
+            ok "os-release is the candidate's: $(grep -m1 '^PRETTY_NAME=' "$CS/etc/os-release")" ||
+            fail "after the settle, /etc/os-release is not the candidate's"
+    fi
+    rm -rf "$CS"
 fi
 
 finish

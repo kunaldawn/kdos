@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = pim-sieve-editor
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = aa2c7b84da770799804e2dc80863af2017d92ff243cbccc0704c66bacd5810d8  pim-sieve-editor-26.08.3.tar.xz
+sha256      = d41562977e1786b16b74aa5820ad5a46376e0b09d4bb574c347704a2ea14f721  pim-sieve-editor-26.12.0.tar.xz
 description = Editor for Sieve mail-filter scripts on ManageSieve servers
 homepage    = https://apps.kde.org/sieveeditor/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

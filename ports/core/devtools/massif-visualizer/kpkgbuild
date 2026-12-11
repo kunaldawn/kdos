@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = massif-visualizer
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 01ce094d0c8c00147a17f8156db78c0f5c31953b6128d4f14d0d4271d035d9d5  massif-visualizer-26.08.3.tar.xz
+sha256      = 524f99ec1d28886baf30cad217f0a558e9f1443e82dbdbd97c91db4c70f9a2fc  massif-visualizer-26.12.0.tar.xz
 description = Viewer for Valgrind Massif heap profiles — memory use over time, peak snapshots and allocation trees
 homepage    = https://apps.kde.org/massif_visualizer/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND CC0-1.0

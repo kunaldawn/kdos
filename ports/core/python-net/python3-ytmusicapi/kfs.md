@@ -30,7 +30,7 @@ it:
   report errors to the distribution. The text goes to standard error, and the main window shows
   it as a passive notification, the short message at the bottom of a Kirigami window.
 
-audiotube then carries on with the installed version. audiotube 26.08.3 names 1.12.2, and this
+audiotube then carries on with the installed version. audiotube 26.12.0 names 1.12.3, and this
 port is held at that version so that neither report appears. A bump of this port alone brings
 them back, so its version moves with the one audiotube names.
 

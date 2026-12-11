@@ -74,8 +74,7 @@ fetch-check: ## offline: which archived sources are missing or corrupt
 # binhost or slot image is missing, or whose binhost is not the tag's;
 # PUBLISH_ARGS=--no-binhost or --no-image releases without that lane,
 # --sdk <path> adds the SDK image beside the ISO, and --full-iso <path> adds
-# the full offline ISO in parts. sfmirror copies TAG's ISO, the full ISO's
-# parts and the signed SHA256SUMS to the SourceForge project as SF_USER.
+# the full offline ISO in parts.
 #   make publish-dry
 #   make publish PORTS="zstd lz4"
 #   make publish-check PUBLISH_ARGS=--all
@@ -83,7 +82,6 @@ fetch-check: ## offline: which archived sources are missing or corrupt
 #   make release-check TAG=v0.3
 #   make release TAG=v0.3 PUBLISH_ARGS="--sdk build/sdk/kdos-sdk-v0.3.tar.xz"
 #   make release TAG=v0.3 PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"
-#   make sfmirror TAG=v0.3 SF_USER=<name> PUBLISH_ARGS=--dry-run
 PORTS ?=
 PUBLISH_ARGS ?=
 TAG ?=
@@ -123,9 +121,6 @@ release: need-tag ## create or update TAG's system release as a draft
 
 release-publish: need-tag ## make TAG's system release public and Latest
 	bash ports/publish --release $(TAG) --publish $(PUBLISH_ARGS)
-
-sfmirror: need-tag ## copy TAG's ISO, full-ISO parts and signed sums to SourceForge (SF_USER)
-	bash ports/sfmirror $(TAG) $(PUBLISH_ARGS)
 
 # Whether this checkout and its build are release TAG, item by item, every
 # failure named: the tag on a clean HEAD, os-release, ports/RELEASE, the
@@ -670,4 +665,4 @@ rig-image: ## build the rig container kdos-qemu-py:latest (networked, once)
 devdeps-image: ## build kdos-devdeps:latest and run selftest in it (testing/devdeps-image.sh plasmatest runs the Qt suite)
 	testing/devdeps-image.sh
 
-.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish sfmirror check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check
+.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check

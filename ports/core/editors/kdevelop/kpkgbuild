@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdevelop
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/kdevelop-$version.tar.xz
-sha256      = 30909673241fa5fd7cce31d7c28d8747c2de73874e9041efc518764ffc337267  kdevelop-26.08.3.tar.xz
+sha256      = 843b13098b8bf23dbeab7108bebb289b03f4cf73b63c6de5cf13912e8a9389cf  kdevelop-26.12.0.tar.xz
 description = The KDE IDE for C, C++ and more, with libclang code analysis
 homepage    = https://kdevelop.org/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only)

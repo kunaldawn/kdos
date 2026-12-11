@@ -2,13 +2,14 @@ Subject: Compile out mallinfo() and mallinfo2(), which musl's allocator lacks
 
 Compiles out the uses of `mallinfo()` and `mallinfo2()`, which musl's
 allocator does not provide, in Chromium's memory dump and process
-metrics, TensorFlow Lite's profiler and SwiftShader's LLVM, and drops
-the `mallinfo()` that PartitionAlloc's allocator shim exports in their
-place. The process metrics then report a malloc usage of 0.
+metrics and in SwiftShader's LLVM, and drops the `mallinfo()` that
+PartitionAlloc's allocator shim exports in their place. The process
+metrics then report a malloc usage of 0. TensorFlow Lite's profiler
+needs no change: it calls neither function without glibc.
 
 --- a/base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.cc
 +++ b/base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.cc
-@@ -1286,7 +1286,7 @@ SHIM_ALWAYS_EXPORT int mallopt(int cmd, int value) __THROW {
+@@ -1286,7 +1286,7 @@ SHIM_ALWAYS_EXPORT int mallopt(int cmd,
  
  #endif  // !PA_BUILDFLAG(IS_APPLE) && !PA_BUILDFLAG(IS_ANDROID)
  
@@ -19,7 +20,7 @@ place. The process metrics then report a malloc usage of 0.
    // TODO(crbug.com/477186304): Dump stats for all alloc tokens, by accumulating
 --- a/base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_unittest.cc
 +++ b/base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_unittest.cc
-@@ -76,7 +76,7 @@ INSTANTIATE_TEST_SUITE_P(All,
+@@ -84,7 +84,7 @@ INSTANTIATE_TEST_SUITE_P(All,
  #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
  
  // Platforms on which we override weak libc symbols.
@@ -30,7 +31,7 @@ place. The process metrics then report a malloc usage of 0.
    free(data);
 --- a/base/process/process_metrics_posix.cc
 +++ b/base/process/process_metrics_posix.cc
-@@ -108,7 +108,7 @@ void IncreaseFdLimitTo(unsigned int max_descriptors) {
+@@ -108,7 +108,7 @@ void IncreaseFdLimitTo(unsigned int max_
  
  #endif  // !BUILDFLAG(IS_FUCHSIA)
  
@@ -48,7 +49,7 @@ place. The process metrics then report a malloc usage of 0.
          // BUILDFLAG(IS_ANDROID)
  
  size_t ProcessMetrics::GetMallocUsage() {
-@@ -134,9 +134,9 @@ size_t ProcessMetrics::GetMallocUsage() {
+@@ -134,9 +134,9 @@ size_t ProcessMetrics::GetMallocUsage()
    malloc_statistics_t stats = {0};
    malloc_zone_statistics(nullptr, &stats);
    return stats.size_in_use;
@@ -62,7 +63,7 @@ place. The process metrics then report a malloc usage of 0.
  #endif
 --- a/base/trace_event/malloc_dump_provider.cc
 +++ b/base/trace_event/malloc_dump_provider.cc
-@@ -278,7 +278,6 @@ void ReportMallinfoStats(ProcessMemoryDump* pmd,
+@@ -327,7 +327,6 @@ void ReportMallinfoStats(ProcessMemoryDu
  #define MALLINFO2_FOUND_IN_LIBC
    struct mallinfo2 info = mallinfo2();
  #endif
@@ -70,23 +71,23 @@ place. The process metrics then report a malloc usage of 0.
  #if !defined(MALLINFO2_FOUND_IN_LIBC)
    struct mallinfo info = mallinfo();
  #endif
-@@ -300,6 +299,7 @@ void ReportMallinfoStats(ProcessMemoryDump* pmd,
-                               MemoryAllocatorDump::kUnitsBytes,
-                               total_allocated_size);
+@@ -389,6 +388,7 @@ void ReportMallinfoStats(ProcessMemoryDu
+     pmd->AddOwnershipEdge(sys_malloc_objects_dump->guid(),
+                           sys_malloc_dump->guid());
    }
 +#endif  // defined(__GLIBC__) && defined(__GLIBC_PREREQ)
  }
  #endif
  
-@@ -535,7 +535,7 @@ bool MallocDumpProvider::OnMemoryDump(const MemoryDumpArgs& args,
-                      nullptr);
+@@ -627,7 +627,7 @@ bool MallocDumpProvider::OnMemoryDump(co
+                 &excluded_waste);
  #elif BUILDFLAG(IS_FUCHSIA)
  // TODO(fuchsia): Port, see https://crbug.com/706592.
 -#else
 +#elif defined(__GLIBC__)
-   ReportMallinfoStats(/*pmd=*/nullptr, &total_virtual_size, &resident_size,
-                       &allocated_objects_size, &allocated_objects_count);
- #endif
+   ReportMallinfoStats(pmd, args.level_of_detail, &total_virtual_size,
+                       &resident_size, &allocated_objects_size,
+                       &allocated_objects_count);
 --- a/third_party/swiftshader/third_party/llvm-10.0/configs/linux/include/llvm/Config/config.h
 +++ b/third_party/swiftshader/third_party/llvm-10.0/configs/linux/include/llvm/Config/config.h
 @@ -125,7 +125,9 @@
@@ -115,14 +116,3 @@ place. The process metrics then report a malloc usage of 0.
    struct mallinfo mi;
    mi = ::mallinfo();
    return mi.uordblks;
---- a/third_party/tflite/src/tensorflow/lite/profiling/memory_info.cc
-+++ b/third_party/tflite/src/tensorflow/lite/profiling/memory_info.cc
-@@ -81,7 +81,7 @@ bool MemoryUsage::IsSupported() {
- 
- MemoryUsage GetMemoryUsage() {
-   MemoryUsage result;
--#ifdef __linux__
-+#if defined(__linux__) && defined(__GLIBC__)
-   rusage res;
-   if (getrusage(RUSAGE_SELF, &res) == 0) {
-     result.mem_footprint_kb = res.ru_maxrss;

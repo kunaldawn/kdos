@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = kgraphviewer
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 04fea783ee146267dfeb14c44d125e98b30241ff776494255dc026b2344164e8  kgraphviewer-26.08.3.tar.xz
+sha256      = b389625fa1a8097414cd60895533db9b2fdc250db7d069746ebb5f1f7724ac5e  kgraphviewer-26.12.0.tar.xz
 description = Graphviz viewer — DOT graphs laid out and drawn, with zoom, a bird's-eye view and printing
 homepage    = https://apps.kde.org/kgraphviewer/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtsvg qt6-qt5compat kcoreaddons ki18n kparts kwidgetsaddons kdoctools boost graphviz
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtsvg kcoreaddons ki18n kparts kwidgetsaddons kdoctools boost graphviz

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = calindori
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a05132359fcc91cee592bb41521fe51a859d907aacb9adbd60c6ca0497214cab  calindori-26.08.3.tar.xz
+sha256      = a8be5dfc112be681b59261c07a9b4122c51f14278d7f3ec5d8e73504e873cbfb  calindori-26.12.0.tar.xz
 description = Kirigami calendar — events, to-dos and reminders in local iCalendar files
 homepage    = https://apps.kde.org/calindori/
 license     = GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-3.0-or-later AND BSD-2-Clause AND CC0-1.0 AND CC-BY-4.0 AND CC-BY-SA-4.0

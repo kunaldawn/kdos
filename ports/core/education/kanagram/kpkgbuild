@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kanagram
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 5665a858eb517f0bcd2976e51e9100552c5d507bbbbcc4d0f630e21801133b20  kanagram-26.08.3.tar.xz
+sha256      = 1af2fbdf1569dc03ddd4ecea73c12bb2351f3dfe9ece601be811b3cce4085a08  kanagram-26.12.0.tar.xz
 description = KDE anagram game — unscramble words from KVTML vocabulary lists, with spoken hints
 homepage    = https://apps.kde.org/kanagram/
 license     = GPL-2.0-or-later AND GFDL-1.2-only

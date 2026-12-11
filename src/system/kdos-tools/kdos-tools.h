@@ -275,6 +275,12 @@ int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
  * fstab root device or NULL to keep the slot fstab's. */
 int kdt_image_carry(const char *run, const char *slot, const char *db,
 		    const char *root_dev, char *why, size_t wcap);
+/* Every `.kdos-new` under ROOT's /etc whose file still holds bytes an
+ * earlier release shipped takes that file's place; the other pairs are
+ * listed in ROOT's /var/lib/kdos/etc-kept. */
+int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
+		     size_t wcap);
+int kdt_image_settle_cmd(const char *root);
 
 /* $XDG_CONFIG_HOME/<rest>, falling back to ~/.config. Shared rather than
  * copied: two XDG helpers in one binary is how the two drift apart. */

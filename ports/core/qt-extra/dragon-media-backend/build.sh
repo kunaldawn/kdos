@@ -1,3 +1,4 @@
+#!/bin/bash
 # ██╗  ██╗██████╗  ██████╗ ███████╗
 # ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
 # █████╔╝ ██║  ██║██║   ██║███████╗
@@ -8,14 +9,14 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-name        = firmware-atheros
-version     = 20261124
-release     = 1
-source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
-sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
-description = Qualcomm Atheros laptop Wi-Fi and Bluetooth firmware from linux-firmware — ath10k, ath11k and ath12k Wi-Fi and qca Bluetooth
-homepage    = https://gitlab.com/kernel-firmware/linux-firmware
-license     = LicenseRef-linux-firmware
-group       = linux-firmware
-depends     = zstd
-replaces    = linux-firmware firmware-qualcomm
+cmake -S . -B build -G Ninja \
+	-D CMAKE_INSTALL_PREFIX=/usr \
+	-D KDE_INSTALL_LIBDIR=lib \
+	-D CMAKE_BUILD_TYPE=Release \
+	-D KDE_INSTALL_USE_QT_SYS_PATHS=ON \
+	-D BUILD_TESTING=OFF \
+	-D BUILD_EXAMPLES=OFF \
+	-D Fetch=OFF \
+	-Wno-dev
+cmake --build build
+DESTDIR=$PKG cmake --install build

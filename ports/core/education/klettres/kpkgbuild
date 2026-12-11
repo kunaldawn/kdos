@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = klettres
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = c62ad17896e8c6c1b4980dbd39a87537b43bdff261c54fb287ce1d0c74f6f0e8  klettres-26.08.3.tar.xz
+sha256      = d89e368dfd02bcfcd12a7e11c782708641168ca347d51b344ab51b94155d6164  klettres-26.12.0.tar.xz
 description = KDE alphabet trainer — letters and syllables spoken aloud, in 22 languages
 homepage    = https://apps.kde.org/klettres/
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND CC0-1.0

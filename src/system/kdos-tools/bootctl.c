@@ -43,6 +43,10 @@
  *   kdos-bootctl palette [<name>]      that scheme's setvtrgb table, to
  *                                      stdout — the default scheme's is what
  *                                      `fs/etc/vtrgb` has to be
+ *   kdos-bootctl settle <root>         the new default in place of every
+ *                                      /etc file of that root an earlier
+ *                                      release shipped and nobody edited
+ *                                      (the initramfs; image.c)
  *
  * The shape is RAUC's state machine and none of its dependencies: a file with
  * `active`, `try` and `attempts` in it, one decision, and one place that
@@ -3584,6 +3588,15 @@ int bootctl_main(int argc, char **argv)
 					       "mark-good", "set-slot", "deploy",
 					       "unfill", NULL };
 	const char *cmd = argc > 1 ? argv[1] : "status";
+	/* A root's own files, before its init reads them: no boot state is
+	 * read or written. */
+	if (!strcmp(cmd, "settle")) {
+		if (argc != 3) {
+			fprintf(stderr, "usage: kdos-bootctl settle <root>\n");
+			return 2;
+		}
+		return kdt_image_settle_cmd(argv[2]);
+	}
 	int rc = bootctl_run(argc, argv);
 
 	for (int i = 0; touches[i]; i++)
@@ -3941,6 +3954,7 @@ static int bootctl_run(int argc, char **argv)
 		"                     try <a|b> [n]|\n"
 		"                     unfill <a|b>|\n"
 		"                     deploy <root> [<a|b>]|\n"
+		"                     settle <root>|\n"
 		"                     palette [<accent>]|\n"
 		"                     splash phosphor|snow|modern|\n"
 		"                     loaders [--print] [<limine.conf>]|\n"

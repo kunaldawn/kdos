@@ -42,6 +42,9 @@ into a failed activation.
 
 tlp-pd is started at boot instead, by `56_tlppd.sh` under `ksvc`, the KDOS program that supervises
 daemons. That happens after `55_tlp.sh` has applied the boot profile, which tlp-pd reads back.
+Outside systemd tlp-pd forks into the background unless it is given `--foreground`, and the
+script passes it: a daemon that forks leaves `ksvc` watching a process that exits 0 at once, and
+`ksvc` then starts a second copy every five seconds, which finds the bus name taken and exits.
 
 `install-man-pd` still installs the manual page `tlp-pd.service(8)`, which documents the unit, and
 `build.sh` removes it. `tlp-pd(8)` and `tlpctl(1)` ship.

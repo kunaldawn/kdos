@@ -25,7 +25,11 @@
 # `releases/latest` redirect or the release feed, a `url` row's by its URL),
 # and its own Installed-Size is read out of the package; a `repo` row's
 # repository is added to the container under its pinned key first, so apt
-# resolves and sizes the vendor's packages with Debian's.
+# resolves and sizes the vendor's packages with Debian's. A package with no
+# Installed-Size in its index (some vendors leave it out) is downloaded and
+# unpacked, and the `du` of its files is counted instead; a row with a
+# package that cannot be sized either way is reported and --write leaves its
+# figure as it stands.
 #
 # Installed-Size is the unpacked files, which is what a row's figure means;
 # the base and runtime rows were measured with `du` of a built image, so they
@@ -302,16 +306,33 @@ def main():
                         int(f["Installed-Size"]) * 1024
         for i, (_, name, kib) in local.items():
             sizes["%s:amd64" % name] = kib * 1024
+        # A vendor may leave Installed-Size out of its index and its package
+        # alike (Spotify, Brave's keyring), so such a package is downloaded
+        # and unpacked, and its tree's `du` stands in: summing without it
+        # would write a figure short by the whole package.
+        for n in names:
+            if n in sizes:
+                continue
+            pkg, arch = n.split(":")
+            spec = "%s%s=%s" % (pkg, ":i386" if arch == "i386" else "", need[n])
+            kib = box.sh("d=$(mktemp -d) && cd \"$d\" && apt-get -o "
+                         "Acquire::Retries=3 download -qq '%s' >/dev/null "
+                         "2>&1 && dpkg-deb -x ./*.deb x && du -sk x | cut -f1; "
+                         "rm -rf \"$d\"" % spec, check=False).strip()
+            if kib.isdigit():
+                sizes[n] = int(kib) * 1024
 
         result = {}
+        unsized = set()
         print("%-26s %14s %14s %6s" % ("ROW", "META", "MEASURED", "PKGS"))
         for w in want:
             c = chain(w)
             added = set(sim(c)) - set(sim(c[:-1]))
             missing = [a for a in added if a not in sizes]
             if missing:
-                print("  %s: no Installed-Size for %s" % (w, " ".join(missing)),
-                      file=sys.stderr)
+                unsized.add(w)
+                print("  %s: no Installed-Size for %s; left as it stands"
+                      % (w, " ".join(missing)), file=sys.stderr)
             result[w] = sum(sizes.get(a, 0) for a in added)
             print("%-26s %14d %14d %6d" % (w, meta.get(w, 0), result[w],
                                             len(added)))
@@ -322,7 +343,8 @@ def main():
         text = open(o.catalogue, encoding="utf-8").read().split("\n")
         for n, line in enumerate(text):
             w = line.split()
-            if len(w) >= 3 and w[0] == "meta" and w[1] in result:
+            if len(w) >= 3 and w[0] == "meta" and w[1] in result \
+                    and w[1] not in unsized:
                 head, rest = line.split("|", 1)
                 f = rest.split("|")
                 f[1] = str(result[w[1]])

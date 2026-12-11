@@ -98,7 +98,7 @@ reason. kpkg writes the cache instead, once the files are in place, by running `
 whenever a package touches `/usr/lib/vlc/plugins` (see
 [Shared indexes](../../../../docs/kdos/05-developer/writing-ports.md#shared-indexes)).
 Without the cache libvlc loads every plugin at start to learn what it does, the Qt 5 interface
-included, and Elisa, a Qt 6 program that links libvlc, crashes inside it.
+included, and a Qt 6 program that links libvlc, such as [kasts](#port-kasts), crashes inside it.
 
 **Removed directories.** The browser-plugin directory `/usr/lib/mozilla` and the KDE 4 service
 menus in `/usr/share/kde4` name programs KDOS does not have, so `build.sh` removes them.
@@ -110,7 +110,8 @@ program offers to open. Other players' entries claim the audio and video types, 
 for each type is chosen in the desktop's mimeapps table, `/usr/share/kdos/xdg/kde-mimeapps.list`.
 Every video row of that table, and the WebM-audio and AC-3 rows, names `vlc.desktop` behind
 Haruna's entry. Those rows are the only place VLC is offered for a type. The installation medium
-carries both players, VLC because [elisa](#port-elisa) plays through libvlc. A video opens in
+carries both players. VLC is there because [calligra](#port-calligra) plays sound through
+Phonon's libvlc back end, [phonon-backend-vlc](#port-phonon-backend-vlc). A video opens in
 Haruna, and in VLC once Haruna is removed. The icons are upstream's, from `make install`.
 
 **The privacy question.** The Qt interface asks a privacy question on its first start, in a

@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = akonadi-search
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 vendordir   = agent/rs/htmlparser
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 18313bdae58e9a39b65da88809ba78260072faf118ce1e3c673966acdbf74101  akonadi-search-26.08.3.tar.xz
-sha256      = 4c9291ec99566e0c478cbc186568befcbab129dab68295efd34df4c5584530be  akonadi-search-vendor-26.08.3.tar.xz
+sha256      = 7c25601f0240c5b59af4023f7692fb6e4e3931781af63b59610a062d78ab2b35  akonadi-search-26.12.0.tar.xz
+sha256      = 4b4662f8844e387defabf43c4e3f07d8251683be3964691f725372ccd7173be8  akonadi-search-vendor-26.12.0.tar.xz
 description = Xapian indexing and search for Akonadi: the indexing agent, the search plugin and the contacts runner
 homepage    = https://invent.kde.org/pim/akonadi-search
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

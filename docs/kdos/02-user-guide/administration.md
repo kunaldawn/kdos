@@ -1104,23 +1104,21 @@ device is missing after installation or after you add new hardware.
 
 KDOS takes its firmware from upstream's `linux-firmware` tree. The tree is installed with its own
 script so that the alias links drivers ask for exist; an alias link is a second name for a
-firmware file. The tree is split into eleven packages:
-
-- **By vendor:** `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`,
-  `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm` and `firmware-misc`.
-- **A laptop's parts, split out of the last three:**
-  - `firmware-atheros` (the `ath10k`, `ath11k` and `ath12k` Wi-Fi and Qualcomm Bluetooth).
-  - `firmware-brcm` (Broadcom's and Cypress' Wi-Fi and Bluetooth).
-  - `firmware-amplifier` (the Cirrus Logic and TI speaker amplifiers).
+firmware file. The tree is split into eight packages by vendor: `firmware-intel`, `firmware-amd`,
+`firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom` (Broadcom's and
+Cypress'), `firmware-qualcomm` (Qualcomm's and Atheros') and `firmware-misc` (the rest, the Cirrus
+Logic and TI speaker amplifiers among it).
 
 Between them they ship every blob an x86 kernel can request. A blob is a firmware file, shipped as
 the vendor's binary. Only firmware for hardware this kernel cannot drive is left out (see the
 [ports catalogue](../06-reference/ports-catalogue.md#boot)).
 
-The installation medium, and so a new installation, carries Intel's, AMD's, MediaTek's and
-Realtek's and the three laptop packages, which are the graphics, Wi-Fi, Bluetooth and speakers of
-most machines. The other four are prebuilt packages. `linux-firmware` is the meta that installs
-all eleven; a meta is a package that holds nothing itself and installs others.
+The installation medium, and so a new installation, carries Intel's, AMD's, MediaTek's, Realtek's,
+Qualcomm's and Broadcom's, which are the graphics, Wi-Fi and Bluetooth of most machines. The other
+two are prebuilt packages. `linux-firmware` is the meta that installs all eight; a meta is a
+package that holds nothing itself and installs others. A laptop whose speakers are driven by a
+Cirrus Logic or TI amplifier plays nothing through them until `firmware-misc` is installed;
+headphones work.
 
 `kdos firmware sync` installs what this machine's hardware asks for and has not got. Installing
 needs `sudo`; the dry run only reports:
@@ -1763,10 +1761,14 @@ packages with a signed index.
 **What an update keeps.** Arming a slot makes it ready to start at the next restart. Whatever the
 lane, arming carries this machine's own state into the slot:
 
-- **A configuration file you edited** keeps your copy. The release's new default is put beside it
-  as `<file>.kdos-new`. Inside a directory whose name ends in `.d`, where every other file is read
-  as configuration, the new default is the hidden `.<file>.kdos-new`.
-- **A configuration file you did not edit** takes the new default.
+- **A configuration file you edited** keeps your copy. So does one the installer or a program
+  wrote for this machine, such as the host name. The release's new default is put beside it as
+  `<file>.kdos-new`. Inside a directory whose name ends in `.d`, where every other file is read as
+  configuration, the new default is the hidden `.<file>.kdos-new`. `kdos update notes` lists every
+  such file after the release notes.
+- **A configuration file you did not edit** takes the new default. That includes the files KDOS
+  itself puts in `/etc`, such as `/etc/os-release` and the service scripts. On a slot armed by
+  KDOS 0.2 those are corrected when the new slot first starts, before anything reads them.
 - **The account databases** are merged by name.
 - **These follow as they are:** the machine's network connections, Bluetooth pairings, crontabs,
   the login screen's state, the packages you added with `kdos update install`, and the paths named

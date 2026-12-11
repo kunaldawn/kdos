@@ -411,7 +411,7 @@ second-to-last thing it builds. Its twenty-two scripts run in this order:
 | Script | Builds or does | Why here |
 |---|---|---|
 | `000_file_system.sh` | The directory skeleton, the merged-`/usr` links (`/bin`, `/sbin`, `/lib` and `/lib64` point into `/usr`), `/var/run` as a link to `/run`, and a copy of the repository's `fs/` overlay, which makes `/usr/lib64` a link to `lib` | Everything later installs into these directories; the overlay carries KDOS's own configuration |
-| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.3.7) into `/usr/include` | The C library is compiled against them |
+| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.3.8) into `/usr/include` | The C library is compiled against them |
 | `020_musl_libc.sh` | musl 1.2.6, the C library | With it, the cross compiler can link a complete program |
 | `030_libstdc++.sh` | The C++ standard library, from the GCC sources | C++ programs, the native GCC among them, need it |
 | `040_ncurses.sh` | ncurses 6.6, after first building a `tic` for the container to compile terminal descriptions | readline and bash link it |
@@ -786,7 +786,7 @@ The dependency graph also puts `podman`, `distrobox` and `qemu` in `43_toolkits`
 - `qemu` is there because its display backend depends on GTK 3 (`gtk3`, `vte3`) directly.
 
 **KDE arrives in three releases**, each built as one set: KDE Frameworks 6.32 on the `kf6` shelf,
-the Plasma 6.8.4 modules, and KDE Gear 26.08.3. Preflight, the tree's own check script
+the Plasma 6.8.4 modules, and KDE Gear 26.12.0. Preflight, the tree's own check script
 (`testing/preflight.sh`), refuses a tree holding two releases of one of them, so a version bump
 moves a whole family at once. The KDE ports fall into phases like this:
 
@@ -888,7 +888,7 @@ session and KDOS's part in it are described in
 ## The kernel: `60_kernel`
 
 The kernel is the program that runs the hardware and every other program on the machine.
-`60_kernel` builds it. The phase names two ports, `dwarves` and `linux` (Linux 7.3.7), and is the
+`60_kernel` builds it. The phase names two ports, `dwarves` and `linux` (Linux 7.3.8), and is the
 last port phase before the image.
 
 The kernel's recipe depends on `bc`, `bison`, `flex`, `perl`, `openssl`, `elfutils`, `zstd`,
@@ -988,7 +988,7 @@ medium that carries the [base](../03-architecture/packaging.md#the-base-image): 
 package is left to the [binhost](../06-reference/glossary.md#binhost), a directory of prebuilt
 packages that a machine installs from.
 
-The phase has twenty scripts. They run inside the chroot in the order their numbers give. From
+The phase has twenty-one scripts. They run inside the chroot in the order their numbers give. From
 `017_stage.sh` on, the chroot is the image stage, an overlay over `build/fs` (below):
 
 | Step | Does |
@@ -1011,6 +1011,7 @@ The phase has twenty scripts. They run inside the chroot in the order their numb
 | `090_initramfs.sh` | Builds the initramfs, `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store's directories; with `KDOS_PACK_KDOS=1`, also packs the system as the base pack `kdos` |
 | `105_ports.sh` | Stages the recipe-only ports tree for `/ports` in `build/image-ports` with its `TREE` stamp (which names the release on a clean checkout of a tagged commit) and the release notes `RELEASE`, puts the release key's public half in `/etc/kdos/keys/tree` and the binhost and release keys in `/etc/kdos/keys`, and writes the source offer `/usr/share/kdos/SOURCES` |
+| `108_etc_pristine.sh` | Writes the image's own `/etc` release list, `/usr/share/kdos/etc-pristine/image`: every regular file under `/etc` with its SHA-256, less the account files, `fstab` and the files an update never carries. An update reads it to tell a default nobody edited from an edited file (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
 | `110_iso.sh` | Assembles the ISO tree; on a release build records `build/release/<tag>/image`'s signed manifest as the root's `/var/lib/kdos/image/MANIFEST` (`script/lib/imagerecord.sh`); appends the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso` (`kdos-full.iso` with `KDOS_ISO_SOURCES=1`), and fails a base ISO larger than 2,040 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`, writes the KDOS SDK container image, `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`: the closure of `ports/sdk`, the build's own tools and the vendoring toolchains, read from `build/fs` and written byte for byte the same by `script/lib/ociimage.py` (see [The SDK image](build-system.md#the-sdk-image)); otherwise does nothing |
 
@@ -1024,6 +1025,8 @@ The phase has twenty scripts. They run inside the chroot in the order their numb
   fonts and applications are not indexed.
 - `087_gates.sh` runs after the trim, the sweep and every index, so it checks what the image
   carries.
+- `108_etc_pristine.sh` runs after `105_ports.sh`, the last step that writes `/etc`, so its
+  list holds the bytes the image ships.
 
 The linkcheck and entrycheck in `087_gates.sh` are the proof that the base is whole. A program
 names the libraries it needs in `DT_NEEDED` entries, and a script names its interpreter on its

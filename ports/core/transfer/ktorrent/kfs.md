@@ -20,11 +20,10 @@ and a set of plugins:
 
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6DocTools=ON` — Requires [kdoctools](#port-kdoctools), which
   builds the handbook. Upstream asks for it as an optional component.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6TextWidgets=ON` — Requires
-  [ktextwidgets](#port-ktextwidgets), for the IP filter plugin. The same reasoning covers every
-  plugin flag below. Each plugin is built only when its library is found, and upstream looks for
-  every one as optional, so a missing library drops a plugin with no error. Once the library is
-  required, a missing one stops the configure.
+- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Archive=ON` — Requires [karchive](#port-karchive), for the IP
+  filter plugin. The same reasoning covers every plugin flag below. Each plugin is built only when
+  its library is found, and upstream looks for every one as optional, so a missing library drops
+  a plugin with no error. Once the library is required, a missing one stops the configure.
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Plotting=ON` — The statistics plugin's graphs, through
   [kplotting](#port-kplotting).
 - `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Syndication=ON` — Passed with

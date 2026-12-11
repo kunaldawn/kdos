@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = blinken
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dd8bc71f8c36ff9fd6d45dfbec4ec1f9d0ba15c3dd863be9433fa67169fdde2b  blinken-26.08.3.tar.xz
+sha256      = 5066c672951991d34cdfc11fda59bef601499d1800edf59a706106b71e3fc6b1  blinken-26.12.0.tar.xz
 description = KDE memory game — repeat ever longer sequences of lights and sounds
 homepage    = https://apps.kde.org/blinken/
 license     = GPL-2.0-or-later AND (GPL-2.0-or-later WITH Font-exception-2.0) AND GFDL-1.2-only AND CC0-1.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kiriki
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 65afb698a262498766952ae2b9d0c2d3544f8017582e7d58e987c82d84da9eb0  kiriki-26.08.3.tar.xz
+sha256      = ed1825e982bd5bd8c3e90e2ca921f7faca7a798452816dbb0db22f698778b05d  kiriki-26.12.0.tar.xz
 description = Yahtzee-style dice game for up to six players, human or computer
 homepage    = https://apps.kde.org/kiriki/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

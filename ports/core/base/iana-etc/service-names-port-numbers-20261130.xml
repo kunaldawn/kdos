@@ -4,52 +4,39 @@
 <registry xmlns="http://www.iana.org/assignments" id="service-names-port-numbers">
   <title>Service Name and Transport Protocol Port Number Registry</title>
   <category>Service Names and Transport Protocol Port Numbers</category>
-  <updated>2026-09-11</updated>
+  <updated>2026-11-30</updated>
   <xref type="rfc" data="rfc6335"/>
-  <expert>TCP/UDP: Joe Touch; Eliot Lear, Kumiko Ono, Wes Eddy, Brian Trammell,
-and Michael Scharf
-SCTP: Michael Tuexen
-DCCP: Eddie Kohler and Yoshifumi Nishida</expert>
-  <note>
-Service names and port numbers are used to distinguish between different
-services that run over transport protocols such as TCP, UDP, DCCP, and
-SCTP.
+  <expert>TCP/UDP: Joe Touch; Eliot Lear, Kumiko Ono, Wes Eddy, Brian Trammell, and Michael Scharf</expert>
+  <expert>SCTP: Michael Tuexen</expert>
+  <expert>DCCP: Eddie Kohler and Yoshifumi Nishida</expert>
+   <note>Service names and port numbers are used to distinguish between different services that run
+over transport protocols such as TCP, UDP, DCCP, and SCTP.
 
-Service names are assigned on a first-come, first-served process, as
-documented in <xref type="rfc" data="rfc6335"/>.
+Service names are assigned on a First Come First Served basis, as described in <xref type="rfc" data="rfc6335"/>.
 
-Port numbers are assigned in various ways, based on three ranges: System
-Ports (0-1023), User Ports (1024-49151), and the Dynamic and/or Private
-Ports (49152-65535); the different uses of these ranges are described in
-<xref type="rfc" data="rfc6335"/>. According to Section 8.1.2 of <xref type="rfc" data="rfc6335"/>, System Ports are 
-assigned by the "IETF Review" or "IESG Approval" procedures described in 
-<xref type="rfc" data="rfc8126"/>. User Ports are assigned by IANA using the "IETF Review" process, 
-the "IESG Approval" process, or the "Expert Review" process, as per 
-<xref type="rfc" data="rfc6335"/>. Dynamic Ports are not assigned.
+Port numbers are divided into three ranges, with their uses and assignment procedures specified in <xref type="rfc" data="rfc6335" section="8.1.2" label-format="of"/>:
 
-The registration procedures for service names and port numbers are
-described in <xref type="rfc" data="rfc6335"/>.
+- System Ports (0-1023) are assigned using the <xref type="rfc" data="rfc8126" section="4.8">IETF Review</xref> or <xref type="rfc" data="rfc8126" section="4.10">IESG Approval</xref> procedures.
+- User Ports (1024-49151) are assigned using the <xref type="rfc" data="rfc8126" section="4.8">IETF Review</xref>, <xref type="rfc" data="rfc8126" section="4.10">IESG Approval</xref>, or <xref type="rfc" data="rfc8126" section="4.5">Expert Review</xref> procedures.
+- Dynamic and/or Private Ports (49152-65535) are not assigned.
 
-Assigned ports both System and User ports SHOULD NOT be used without
-or prior to IANA registration.
+The registration procedures for service names and port numbers are specified in <xref type="rfc" data="rfc6335"/>, while the registration policies referenced above are defined in <xref type="rfc" data="rfc8126"/>.
 
-************************************************************************
-* PLEASE NOTE THE FOLLOWING:                                           *
-*                                                                      *
-* ASSIGNMENT OF A PORT NUMBER DOES NOT IN ANY WAY IMPLY AN             *
-* ENDORSEMENT OF AN APPLICATION OR PRODUCT, AND THE FACT THAT NETWORK  *
-* TRAFFIC IS FLOWING TO OR FROM A REGISTERED PORT DOES NOT MEAN THAT   *
-* IT IS "GOOD" TRAFFIC, NOR THAT IT NECESSARILY CORRESPONDS TO THE     *
-* ASSIGNED SERVICE. FIREWALL AND SYSTEM ADMINISTRATORS SHOULD          *
-* CHOOSE HOW TO CONFIGURE THEIR SYSTEMS BASED ON THEIR KNOWLEDGE OF    *
-* THE TRAFFIC IN QUESTION, NOT WHETHER THERE IS A PORT NUMBER          *
-* REGISTERED OR NOT.                                                   *
-************************************************************************
-
+Assigned ports both System and User ports SHOULD NOT be used without or prior to IANA registration.
 </note>
-<note title="Request an Assignment">
-  <xref type="uri" data="https://www.iana.org/protocols/apply"/>
 
+<note type="warning">Assignment of a port number does not in any way imply an
+endorsement of an application or product, and the fact that network
+traffic is flowing to or from a registered port does not mean that
+it is "good" traffic, nor that it necessarily corresponds to the
+assigned service. Firewall and system administrators should
+choose how to configure their systems based on their knowledge of
+the traffic in question, not whether there is a port number
+registered or not.</note>
+
+<note title="Registration Forms">
+- To request a new assignment, please use the <xref type="uri" data="https://www.iana.org/form/ports-services">Application for Service Names and User Port Numbers</xref> form.
+- To modify an existing assignment, please use the <xref type="uri" data="https://www.iana.org/form/port-modification">Modify a Port Number Assignment</xref> form.
 </note>
   <record updated="2024-12-20">
     <protocol>tcp</protocol>
@@ -9222,7 +9209,7 @@ common service discovery mechanisms.</note>
     </assignee>
     <xref type="person" data="IETF_Chair"/>
     <xref type="rfc" data="rfc5734"/>
-    <xref type="draft" data="RFC-ietf-regext-epp-quic-12"/>
+    <xref type="rfc" data="rfc10087"/>
     <description>EPP running over QUIC</description>
     <number>700</number>
   </record>
@@ -25764,32 +25751,30 @@ common service discovery mechanisms.</note>
     <description>Infowave Mobility Server</description>
     <number>2082</number>
   </record>
-  <record date="2005-05">
+  <record date="2005-05" updated="2026-11-24">
     <name>radsec</name>
     <protocol>tcp</protocol>
     <assignee><xref type="person" data="IESG"/></assignee>
     <xref type="person" data="IETF_Chair"/>
-    <xref type="rfc" data="rfc6614"/>
-    <description>Secure Radius Service</description>
+    <xref type="draft" data="RFC-ietf-radext-radiusdtls-bis-18"/>
+    <description>Secure RADIUS Service</description>
     <number>2083</number>
     <note>The TCP port 2083 was already
       previously assigned by IANA for "RadSec", an early implementation
-      of RADIUS/TLS, prior to issuance of this RFC.  This early
-      implementation can be configured to be compatible to RADIUS/TLS as
-      specified by the IETF.  See <xref type="rfc" data="rfc6614"/>,
-      Appendix A for details.</note>
+      of RADIUS/TLS, prior to issuance of the experimental <xref type="rfc" data="rfc6614"/>.  <xref type="draft" data="RFC-ietf-radext-radiusdtls-bis-18"/> updates <xref type="rfc" data="rfc6614"/> (RADIUS/TLS).</note>
   </record>
-  <record date="2005-05" updated="2014-07-14">
+  <record date="2005-05" updated="2026-11-24">
     <name>radsec</name>
     <protocol>udp</protocol>
     <assignee><xref type="person" data="IESG"/></assignee>
     <xref type="person" data="IETF_Chair"/>
-    <xref type="rfc" data="rfc7360"/>
-    <description>Secure Radius Service</description>
+    <xref type="draft" data="RFC-ietf-radext-radiusdtls-bis-18"/>
+    <description>Secure RADIUS Service</description>
     <number>2083</number>
     <note>The UDP port 2083 was already previously assigned by IANA for 
-      "RadSec", an early implementation of RADIUS/TLS, prior to issuance of this 
-      RFC.</note>
+      "RadSec", an early implementation of RADIUS/DTLS, prior to issuance 
+      of the experimental <xref type="rfc" data="rfc7360"/>. <xref type="draft" data="RFC-ietf-radext-radiusdtls-bis-18"/>
+    updates <xref type="rfc" data="rfc7360"/> (RADIUS/DTLS).</note>
   </record>
   <record date="2005-11" updated="2013-08-14">
     <name>sunclustergeo</name>
@@ -57228,23 +57213,23 @@ common service discovery mechanisms.</note>
     <description>Reserved</description>
     <number>4415</number>
   </record>  
-  <record date="2015-11-18">
-    <name>pjj-player</name>
+  <record date="2015-11-18" updated="2026-09-30">
+    <name>newmood-player</name>
     <protocol>tcp</protocol>
     <assignee>
-      <xref type="person" data="PJJ_Productions_Inc"/>
+      <xref type="person" data="Creation_Newmood_Inc"/>
     </assignee>
-    <description>PJJ Media Player</description>
+    <description>Newmood Media Player</description>
     <number>4416</number>
     <xref type="person" data="Bruno_Frechette"/>
   </record>
-  <record date="2015-11-18">
-    <name>pjj-player-disc</name>
+  <record date="2015-11-18" updated="2026-09-30">
+    <name>newmood-player</name>
     <protocol>udp</protocol>
     <assignee>
-      <xref type="person" data="PJJ_Productions_Inc"/>
+      <xref type="person" data="Creation_Newmood_Inc"/>
     </assignee>
-    <description>PJJ Media Player discovery</description>
+    <description>Newmood Media Player discovery</description>
     <number>4416</number>
     <xref type="person" data="Bruno_Frechette"/>
   </record>
@@ -59735,13 +59720,16 @@ Further keys may be added in the future.</note>
     <description>Reserved</description>
     <number>4788</number>
   </record>
-  <record date="2013-04-19" updated="2014-06-17">
+  <record date="2013-04-19" updated="2026-11-05">
     <name>vxlan</name>
     <protocol>udp</protocol>
+    <assignee>
+      <xref type="person" data="IESG"/>
+    </assignee>
     <description>Virtual eXtensible Local Area Network (VXLAN)</description>
     <number>4789</number>
-    <xref type="person" data="Lawrence_Kreeger"/>
-    <xref type="rfc" data="rfc7348"/>
+    <xref type="person" data="IETF_Chair"/>
+    <xref type="draft" data="RFC-ietf-nvo3-rfc7348bis-12"/>
   </record>
   <record>
     <protocol>tcp</protocol>
@@ -60542,7 +60530,26 @@ common service discovery mechanisms.</note>
   </record>
   <record>
     <description>Unassigned</description>
-    <number>4916-4935</number>
+    <number>4916-4929</number>
+  </record>
+  <record date="2026-10-15">
+    <name>fmsg</name>
+    <protocol>tcp</protocol>
+    <assignee>
+      <xref type="person" data="FMSG_AI_PTY_LTD"/>
+    </assignee>
+    <description>Host-to-host messaging</description>
+    <number>4930</number>
+    <xref type="person" data="Mark_Mennell"/>
+  </record>
+  <record>
+    <protocol>udp</protocol>
+    <description>Reserved</description>
+    <number>4930</number>
+  </record>
+  <record>
+    <description>Unassigned</description>
+    <number>4931-4935</number>
   </record>
   <record date="2014-06-06">
     <name>an-signaling</name>
@@ -63761,7 +63768,7 @@ common service discovery mechanisms.</note>
     <assignee><xref type="person" data="IESG"/></assignee>
     <xref type="person" data="IETF_Chair"/>
     <description>Roughtime time synchronization</description>
-    <xref type="draft" data="RFC-ietf-ntp-roughtime-19"/>
+    <xref type="rfc" data="rfc10049"/>
     <number>5319</number>
   </record>
   <record date="2026-03-27">
@@ -63770,7 +63777,7 @@ common service discovery mechanisms.</note>
     <assignee><xref type="person" data="IESG"/></assignee>
     <xref type="person" data="IETF_Chair"/>
     <description>Roughtime time synchronization</description>
-    <xref type="draft" data="RFC-ietf-ntp-roughtime-19"/>
+    <xref type="rfc" data="rfc10049"/>
     <number>5319</number>
   </record>
   <record date="2008-05-01">
@@ -72696,7 +72703,7 @@ common service discovery mechanisms.</note>
     <description>SNIF End-to-End TLS Relay Control Connection</description>
     <number>7123</number>
     <xref type="person" data="Jim_Zubov"/>
-    <xref type="draft" data="draft-zubov-snif-05" section="4.3">draft-zubov-snif-05, Section 4.3</xref>
+    <xref type="draft" data="draft-zubov-snif-05" section="4.3"/>
   </record>
   <record date="2026-07-22" updated="2026-07-22">
     <name>snif</name>
@@ -72707,7 +72714,7 @@ common service discovery mechanisms.</note>
     <description>SNIF End-to-End TLS Relay over QUIC</description>
     <number>7123</number>
     <xref type="person" data="Jim_Zubov"/>
-    <xref type="draft" data="draft-zubov-snif-05" section="4.4">draft-zubov-snif-05, Section 4.4</xref>
+    <xref type="draft" data="draft-zubov-snif-05" section="4.4"/>
   </record>
   <record>
     <description>Unassigned</description>
@@ -72743,7 +72750,26 @@ common service discovery mechanisms.</note>
   </record>
   <record>
     <description>Unassigned</description>
-    <number>7130-7160</number>
+    <number>7130-7150</number>
+  </record>
+  <record date="2026-11-19">
+    <name>ambesasql</name>
+    <protocol>tcp</protocol>
+    <assignee>
+      <xref type="person" data="Sergi_Ortiz_Gómez"/>
+    </assignee>
+    <description>AmbesaSQL Database Server</description>
+    <number>7151</number>
+    <xref type="person" data="Sergi_Ortiz_Gómez"/>
+  </record>
+  <record>
+    <protocol>udp</protocol>
+    <description>Reserved</description>
+    <number>7151</number>
+  </record>
+   <record>
+    <description>Unassigned</description>
+    <number>7152-7160</number>
   </record>
   <record date="2004-11">
     <name>cabsm-comm</name>
@@ -75765,9 +75791,25 @@ common service discovery mechanisms.</note>
     <unauthorized>yes</unauthorized>
     
   </record>
+  <record date="2026-10-22">
+    <name>bier-echo</name>
+    <protocol>udp</protocol>
+    <assignee>
+      <xref type="person" data="IESG"/>
+    </assignee>
+    <xref type="person" data="IETF_Chair"/>
+    <description>The UDP destination port number for the IP/UDP encapsulated BIER Echo Reply message.</description>
+    <xref type="draft" data="RFC-ietf-bier-ping-29"/>
+    <number>8011</number>
+  </record>
+  <record>
+    <protocol>tcp</protocol>
+    <description>Reserved</description>
+    <number>8011</number>
+  </record>
   <record>
     <description>Unassigned</description>
-    <number>8011-8014</number>
+    <number>8012-8014</number>
   </record>
   <record date="2019-01-09">
     <name>cfg-cloud</name>
@@ -75894,8 +75936,20 @@ common service discovery mechanisms.</note>
     <number>8023</number>
     <xref type="person" data="Yacince_Felk"/>
   </record>
+  <record date="2026-11-06">
+    <name>gaap</name>
+    <protocol>udp</protocol>
+    <assignee>
+      <xref type="person" data="IESG"/>
+    </assignee>
+    <xref type="person" data="IETF_Chair"/>
+    <description>GAAP Control Packets</description>
+    <xref type="draft" data="RFC-ietf-pim-gaap-25"/>
+    <number>8024</number>
+  </record>
   <record>
-    <description>Unassigned</description>
+    <protocol>tcp</protocol>
+    <description>Reserved</description>
     <number>8024</number>
   </record>
   <record date="2006-07">
@@ -78652,15 +78706,15 @@ common service discovery mechanisms.</note>
     <description>Reserved</description>
     <number>8805</number>
   </record>
-  <record date="2017-05-08">
+  <record date="2017-05-08" updated="2026-11-10">
     <name>pfcp</name>
     <protocol>udp</protocol>
     <assignee>
-      <xref type="person" data="Kimmo_Kymalainen"/>
+      <xref type="person" data="Dongwook_Kim"/>
     </assignee>
     <description>Destination Port number for PFCP</description>
     <number>8805</number>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
   </record>
   <record>
     <description>Unassigned</description>
@@ -79513,10 +79567,10 @@ common service discovery mechanisms.</note>
     <number>9081</number>
     <xref type="person" data="Manish_Surolia"/>
   </record>
-  <record date="2010-06-04">
+  <record date="2010-06-04" updated="2026-11-10">
     <name>lcs-ap</name>
     <protocol>sctp</protocol>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
     <description>LCS Application Protocol</description>
     <number>9082</number>
   </record>
@@ -79705,7 +79759,7 @@ common service discovery mechanisms.</note>
     <description>Printer PDL Data Stream</description>
     <number>9100</number>
     <note>The protocol name "pdl-datastream" is primarily registered for use
-in DNS SRV records (RFC 2782). DNS SRV records allow a protocol to run on
+in DNS SRV records (<xref type="rfc" data="rfc2782"/>). DNS SRV records allow a protocol to run on
 any port number, but the default port for this protocol is 9100.</note>
   </record>
   <record date="2002-09">
@@ -79715,7 +79769,7 @@ any port number, but the default port for this protocol is 9100.</note>
     <description>Printer PDL Data Stream</description>
     <number>9100</number>
     <note>The protocol name "pdl-datastream" is primarily registered for use
-in DNS SRV records (RFC 2782). DNS SRV records allow a protocol to run on
+in DNS SRV records (<xref type="rfc" data="rfc2782"/>). DNS SRV records allow a protocol to run on
 any port number, but the default port for this protocol is 9100.</note>
   </record>
   <record date="2002-01">
@@ -82027,7 +82081,7 @@ common service discovery mechanisms.</note>
     <description>Unassigned</description>
     <number>9982-9985</number>
   </record>
-  <record date="2025-10-30">
+  <record date="2025-10-30" updated="2026-11-04">
     <name>kaostransport</name>
     <protocol>tcp</protocol>
     <assignee>
@@ -82035,7 +82089,7 @@ common service discovery mechanisms.</note>
     </assignee>
     <description>KAOS secure message transport protocol for safety-critical environments</description>
     <number>9986</number>
-    <xref type="person" data="Philip_Duvalsaint"/>
+    <xref type="person" data="Jason_C._McKenna"/>
   </record>
   <record>
     <protocol>udp</protocol>
@@ -87923,10 +87977,10 @@ common service discovery mechanisms.</note>
     <description>Reserved</description>
     <number>23272</number>
   </record>
-  <record date="2009-08-26">
+  <record date="2009-08-26" updated="2026-11-10">
     <name>s102</name>
     <protocol>udp</protocol>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
     <description>S102 application</description>
     <number>23272</number>
   </record>
@@ -90852,10 +90906,10 @@ common service discovery mechanisms.</note>
     <description>Reserved</description>
     <number>36412</number>
   </record>
-  <record date="2009-09-01">
+  <record date="2009-09-01" updated="2026-11-10">
     <name>s1-control</name>
     <protocol>sctp</protocol>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
     <description>S1-Control Plane (3GPP)</description>
     <number>36412</number>
   </record>
@@ -90873,14 +90927,14 @@ common service discovery mechanisms.</note>
     <description>Reserved</description>
     <number>36422</number>
   </record>
-  <record date="2009-09-01">
+  <record date="2009-09-01" updated="2026-11-10">
     <name>x2-control</name>
     <protocol>sctp</protocol>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
     <description>X2-Control Plane (3GPP)</description>
     <number>36422</number>
   </record>
-  <record date="2015-06-18">
+  <record date="2015-06-18" updated="2026-11-10">
     <name>slmap</name>
     <protocol>sctp</protocol>
     <assignee>
@@ -90888,9 +90942,9 @@ common service discovery mechanisms.</note>
     </assignee>
     <description>SLm Interface Application Protocol</description>
     <number>36423</number>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
   </record>  
-  <record date="2015-06-18">
+  <record date="2015-06-18" updated="2026-11-10">
     <name>nq-ap</name>
     <protocol>sctp</protocol>
     <assignee>
@@ -90898,7 +90952,7 @@ common service discovery mechanisms.</note>
     </assignee>
     <description>Nq and Nq' Application Protocol</description>
     <number>36424</number>
-    <xref type="person" data="Kimmo_Kymalainen"/>
+    <xref type="person" data="Dongwook_Kim"/>
   </record>
   <record>
     <description>Unassigned</description>
@@ -91960,7 +92014,7 @@ common service discovery mechanisms.</note>
     <protocol>udp</protocol>
     <description>Unassigned</description>
     <number>44323</number>
-    <note>"pcp" assignment withdrawn, moved to port 5351 per RFC6887</note>
+    <note>"pcp" assignment withdrawn, moved to port 5351 per <xref type="rfc" data="rfc6887"/></note>
   </record>
   <record>
     <description>Unassigned</description>
@@ -93454,6 +93508,16 @@ common service discovery mechanisms.</note>
     <note>Defined TXT keys: txtvers, type</note>
     <xref type="person" data="Patrick_Noffke"/>
   </record>
+  <record date="2026-10-13">
+    <name>ae-control</name>
+    <protocol>tcp</protocol>
+    <assignee>
+      <xref type="person" data="Acoustics_Engineering"/>
+    </assignee>
+    <description>Acoustics Engineering network device control</description>
+    <note>Defined TXT keys: name, api-family, api, product, model, hw-rev, version</note>
+    <xref type="person" data="Han_Vertegaal"/>
+  </record>
   <record>
     <name>aecoretech</name>
     <description>Apple Application Engineering Services</description>
@@ -93528,6 +93592,17 @@ common service discovery mechanisms.</note>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Harry_Lian"/>
     <xref type="draft" data="draft-pro-adp-agent-discovery-00"/>
+  </record>
+  <record date="2026-10-27">
+    <name>ai-gateway</name>
+    <protocol>tcp</protocol>
+    <assignee>
+      <xref type="person" data="Changshan_Su"/>
+    </assignee>
+    <description>AI Gateway Local Discovery</description>
+    <note>Defined TXT keys: txtvers, path, tls, auth, auth_type, protocols, product, id, role</note>
+    <xref type="person" data="Changshan_Su"/>
+    <xref type="draft" data="draft-su-ai-gateway-discovery-00"/>
   </record>
   <record date="2012-03-02">
     <name>airdrop</name>
@@ -95145,7 +95220,7 @@ fwver=&lt;firmware version&gt;</note>
     </assignee>
     <description>DNS Push Notification Service Type</description>
     <note>Defined TXT Keys: None</note>
-    <xref type="rfc" data="rfc8765">RFC8765, Section 6.1</xref>
+    <xref type="rfc" data="rfc8765" section="6.1"/>
     <xref type="person" data="IETF_Chair"/>
   </record>
   <record date="2019-05-04">
@@ -95612,14 +95687,14 @@ reserved for use in illustrative examples in books and other documentation.</not
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Oriol_Ferrer_Mesia"/>
   </record>
-  <record date="2021-09-27">
+  <record date="2021-09-27" updated="2026-11-30">
     <name>fisk</name>
     <protocol>tcp</protocol>
     <assignee>
       <xref type="person" data="Armando_Vrushi"/>
     </assignee>
     <description>Fiscalization service of Click.al</description>
-    <note>Defined TXT keys: fisk-srv</note>
+    <note>Defined TXT keys: fisk-srv, txtvers, protovers, id, env, nipt, reg, more, sw</note>
     <xref type="person" data="Armando_Vrushi"/>
   </record>
   <record>
@@ -96319,6 +96394,16 @@ There is no possibility of name conflict because (by definition) GUIDs are globa
     <description>Instant Interactive Konane</description>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Ricky_Sharp"/>
+  </record>
+  <record date="2026-09-28">
+    <name>iip</name>
+    <protocol>udp</protocol>
+    <assignee>
+      <xref type="person" data="LinuxMC"/>
+    </assignee>
+    <description>Tool to get infos about a host</description>
+    <note>Defined TXT keys: none</note>
+    <xref type="person" data="Tim_Möller"/>
   </record>
   <record>
     <name>ilynx</name>
@@ -97743,6 +97828,16 @@ There is no possibility of name conflict because (by definition) GUIDs are globa
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Michael_Cartmel"/>
   </record>
+  <record date="2026-10-26">
+    <name>noonien</name>
+    <protocol>tcp</protocol>
+    <assignee>
+      <xref type="person" data="Sequi_Company"/>
+    </assignee>
+    <description>noonien peer-to-peer memory replication</description>
+    <note>Defined TXT keys: None</note>
+    <xref type="person" data="Samuele_Sequi_2"/>
+  </record>
   <record date="2022-07-11">
     <name>nq</name>
     <protocol>tcp</protocol>
@@ -98774,7 +98869,7 @@ Profiling and performance analysis protocol for Shark 4.0 and BigTop.</note>
   <record date="2015-01-07">
     <name>robustirc</name>
     <protocol>tcp</protocol>
-    <description>Like ircu (RFC1459), but failure tolerant due to strong consistency among n&gt;=3 servers</description>
+    <description>Like ircu (<xref type="rfc" data="rfc1459"/>), but failure tolerant due to strong consistency among n&gt;=3 servers</description>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Michael_Stapelberg"/>
   </record>
@@ -99414,7 +99509,7 @@ Profiling and performance analysis protocol for Shark 4.0 and BigTop.</note>
     <description>SNIF End-to-End TLS Relay Client Connection</description>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Jim_Zubov"/>
-    <xref type="draft" data="draft-zubov-snif-05" section="4.5">draft-zubov-snif-05, Section 4.5</xref>
+    <xref type="draft" data="draft-zubov-snif-05" section="4.5"/>
   </record>
   <record date="2021-12-15" updated="2026-07-22">
     <name>snif-fifo</name>
@@ -99425,7 +99520,7 @@ Profiling and performance analysis protocol for Shark 4.0 and BigTop.</note>
     <description>SNIF End-to-End TLS Relay Cluster</description>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Jim_Zubov"/>
-    <xref type="draft" data="draft-zubov-snif-05" section="4.6">draft-zubov-snif-05, Section 4.6</xref>
+    <xref type="draft" data="draft-zubov-snif-05" section="4.6"/>
   </record>
   <record date="2021-12-29" updated="2026-07-22">
     <name>snif-srv</name>
@@ -99436,7 +99531,7 @@ Profiling and performance analysis protocol for Shark 4.0 and BigTop.</note>
     <description>SNIF End-to-End TLS Relay Service Connection</description>
     <note>Defined TXT keys: None</note>
     <xref type="person" data="Jim_Zubov"/>
-    <xref type="draft" data="draft-zubov-snif-05" section="4.3">draft-zubov-snif-05, Section 4.3</xref>
+    <xref type="draft" data="draft-zubov-snif-05" section="4.3"/>
   </record>
   <record>
     <name>soap</name>
@@ -99978,7 +100073,7 @@ cport= the port for the content HTTP server
     </assignee>
     <description>Time Zone Data Distribution Service - non-TLS</description>
     <note>This is an extension of the http service.  Defined
-      TXT keys: path=&lt;context path&gt; (as per Section 6 of <xref type="rfc" data="rfc6763"/>).</note>
+      TXT keys: path=&lt;context path&gt; (as per <xref type="rfc" data="rfc6763" section="6" label-format="of"/>).</note>
     <xref type="person" data="IETF_Chair"/>
     <xref type="rfc" data="rfc7808"/>
   </record>
@@ -99990,7 +100085,7 @@ cport= the port for the content HTTP server
     </assignee>
     <description>Time Zone Data Distribution Service - over TLS</description>
     <note>This is an extension of the https service.  Defined
-      TXT keys: path=&lt;context path&gt; (as per Section 6 of <xref type="rfc" data="rfc6763"/>).</note>
+      TXT keys: path=&lt;context path&gt; (as per <xref type="rfc" data="rfc6763" section="6" label-format="of"/>).</note>
     <xref type="person" data="IETF_Chair"/>
     <xref type="rfc" data="rfc7808"/>
   </record>
@@ -100808,7 +100903,7 @@ cport= the port for the content HTTP server
       <paragraph>type: Type of the Thing Description, i.e. "Thing" or "Directory". If omitted, the type is assumed
       to be Thing.</paragraph>
       <paragraph>scheme: Scheme part of URL. One of the following values can be specified, with the standard
-      registered URI interpretations [RFC7595]: http (HTTP over TCP),https (HTTP over TLS/TCP),
+      registered URI interpretations <xref type="rfc" data="rfc7595"/>: http (HTTP over TCP),https (HTTP over TLS/TCP),
       coap+tcp (CoAP over TCP), or coaps+tcp (CoAP over TLS/TCP). If omitted, the scheme is
       assumed to be http.</paragraph>
     </note>
@@ -100828,7 +100923,7 @@ cport= the port for the content HTTP server
       <paragraph>type: Type of the Thing Description, i.e. "Thing" or "Directory". If omitted, the type is assumed
       to be Thing.</paragraph>
       <paragraph>scheme: Scheme part of URL. One of the following values can be specified, with the standard
-      registered URI interpretations [RFC7595]: coap (CoAP over UDP), coaps CoAP over DTLS/UDP.
+      registered URI interpretations <xref type="rfc" data="rfc7595"/>: coap (CoAP over UDP), coaps CoAP over DTLS/UDP.
       If omitted, the scheme is assumed to be coap.</paragraph>
     </note>
     <xref type="person" data="Kazuyuki_Ashimura"/>
@@ -101083,13 +101178,13 @@ cport= the port for the content HTTP server
   </record>
   <footnote anchor="1">It is only appropriate to use these values in explicitly-
 configured experiments; they MUST NOT be shipped as defaults in
-implementations.  See RFC 3692 for details.</footnote>
+implementations.  See <xref type="rfc" data="rfc3692"/> for details.</footnote>
 
   <people>
     <person id="_3GPP">
       <org>3GPP</org>
-      <uri>mailto:dongwook.kim&amp;etsi.org</uri>
-      <updated>2026-01-23</updated>
+      <uri>mailto:info&amp;3gpp.org</uri>
+      <updated>2026-10-20</updated>
     </person>
     <person id="_3GPP_2">
       <org>3GPP2</org>
@@ -101103,8 +101198,8 @@ implementations.  See RFC 3692 for details.</footnote>
     </person>
     <person id="_3GPP_4">
       <org>3GPP</org>
-      <uri>mailto:kimmo.kymalainen&amp;etsi.org</uri>
-      <updated>2015-06-18</updated>
+      <uri>mailto:info&amp;3gpp.org</uri>
+      <updated>2026-11-10</updated>
     </person>
     <person id="_88solutions_Corporation">
       <org>88solutions Corporation</org>
@@ -101254,6 +101349,11 @@ implementations.  See RFC 3692 for details.</footnote>
     </person>
     <person id="Acertant">
       <org>Acertant Technologies, Inc.</org>
+    </person>
+    <person id="Acoustics_Engineering">
+      <org>Acoustics Engineering</org>
+      <uri>mailto:info&amp;acoustics-engineering.com</uri>
+      <updated>2026-10-13</updated>
     </person>
     <person id="Acronis">
       <org>Acronis</org>
@@ -104385,9 +104485,9 @@ implementations.  See RFC 3692 for details.</footnote>
     </person>
     <person id="Bruno_Frechette">
       <name>Bruno Frechette</name>
-      <org>PJJ Productions Inc.</org>
-      <uri>mailto:bruno&amp;pjjproductions.com</uri>
-      <updated>2015-11-18</updated>
+      <org>Creation Newmood Inc.</org>
+      <uri>mailto:bruno&amp;newmood.com</uri>
+      <updated>2026-09-30</updated>
     </person>   
     <person id="Bruno_Rijsman">
       <name>Bruno Rijsman</name>
@@ -104726,6 +104826,11 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Chandar_Venkataraman">
       <name>Chandar Venkataraman</name>
       <uri>mailto:CVENKATA&amp;us.oracle.com</uri>
+    </person>
+    <person id="Changshan_Su">
+      <name>Changshan Su</name>
+      <uri>mailto:suchangshan&amp;foxmail.com</uri>
+      <updated>2026-10-27</updated>
     </person>
     <person id="Chaoyi_Lang">
       <name>Chaoyi Lang</name>
@@ -105904,6 +106009,11 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Craig_Weeks">
       <name>Craig Weeks</name>
       <uri>mailto:cweeks&amp;syspace.co.uk</uri>
+    </person>
+    <person id="Creation_Newmood_Inc">
+      <org>Creation Newmood Inc.</org>
+      <uri>mailto:it&amp;newmood.com</uri>
+      <updated>2026-09-30</updated>
     </person>
     <person id="Crestron_Electronics">
       <org>Crestron Electronics, Inc.</org>
@@ -107846,8 +107956,8 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Dongwook_Kim">
       <name>Dongwook Kim</name>
       <org>3GPP</org>
-      <uri>mailto:dongwook.kim&amp;etsi.org</uri>
-      <updated>2026-01-23</updated>
+      <uri>mailto:info&amp;3gpp.org</uri>
+      <updated>2026-10-20</updated>
     </person>
     <person id="Donna_Dillenberger">
       <name>Donna Dillenberger</name>
@@ -108943,6 +109053,11 @@ implementations.  See RFC 3692 for details.</footnote>
       <uri>mailto:flynn&amp;oaklabs.is</uri>
       <updated>2017-02-09</updated>
     </person>
+    <person id="FMSG_AI_PTY_LTD">
+      <org>FMSG AI PTY LTD</org>
+      <uri>mailto:mark&amp;fmsg.ai</uri>
+      <updated>2026-10-15</updated>
+    </person>
     <person id="fnxsoftware.com">
       <org>fnxsoftware.com</org>
       <uri>mailto:juan.guerrero&amp;fnxsoftware.com</uri>
@@ -109235,8 +109350,8 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="_3GPP_Specifications">
       <name>Dongwook Kim</name>
       <org>3GPP Specifications Manager</org>
-      <uri>mailto:dongwook.kim&amp;etsi.org</uri>
-      <updated>2026-01-23</updated>
+      <uri>mailto:info&amp;3gpp.org</uri>
+      <updated>2026-10-20</updated>
     </person>
     <person id="G_E_Ozz_Nixon_Jr">
       <name>G.E. Ozz Nixon Jr.</name>
@@ -110261,6 +110376,12 @@ implementations.  See RFC 3692 for details.</footnote>
       <name>Hamed Ishbaitah</name>
       <uri>mailto:Hamed.i&amp;icloud.com</uri>
       <updated>2014-07-30</updated>
+    </person>
+    <person id="Han_Vertegaal">
+      <name>Han Vertegaal</name>
+      <org>Acoustics Engineering</org>
+      <uri>mailto:h.vertegaal&amp;acoustics-engineering.com</uri>
+      <updated>2026-10-13</updated>
     </person>
     <person id="Han_Yingying">
       <name>Han Yingying</name>
@@ -111756,6 +111877,11 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Jason_Aubain">
       <name>Jason Aubain</name>
       <uri>mailto:jaubain&amp;kjt.com</uri>
+    </person>
+    <person id="Jason_C._McKenna">
+      <name>Jason C. McKenna</name>
+      <uri>mailto:jasonm&amp;GotKAOS.com</uri>
+      <updated>2026-11-04</updated>
     </person>
     <person id="Jason_Case">
       <name>Jason Case</name>
@@ -113838,8 +113964,8 @@ implementations.  See RFC 3692 for details.</footnote>
     </person>
     <person id="KAOS_Management_Group_LLC">
       <name>KAOS Management Group, LLC</name>
-      <uri>mailto:phil&amp;GotKAOS.com</uri>
-      <updated>2025-10-30</updated>
+      <uri>mailto:jasonm&amp;GotKAOS.com</uri>
+      <updated>2026-11-04</updated>
     </person>
     <person id="Karelia_Software">
       <name>Karelia Software</name>
@@ -114447,11 +114573,6 @@ implementations.  See RFC 3692 for details.</footnote>
       <org>IDEAQUEST Inc.</org>
       <uri>mailto:engineering&amp;ideaquest4u.com</uri>
       <updated>2016-12-12</updated>
-    </person>
-    <person id="Kimmo_Kymalainen">
-      <name>Kimmo Kymalainen</name>
-      <uri>mailto:kimmo.kymalainen&amp;etsi.org</uri>
-      <updated>2017-05-08</updated>
     </person>
     <person id="Kin_Chan">
       <name>Kin Chan</name>
@@ -115098,6 +115219,11 @@ implementations.  See RFC 3692 for details.</footnote>
       <name>Linus Torvalds</name>
       <uri>mailto:torvalds&amp;osdl.org</uri>
       <updated>2005-09</updated>
+    </person>
+    <person id="LinuxMC">
+      <org>LinuxMC</org>
+      <uri>mailto:timalois&amp;ik.me</uri>
+      <updated>2026-09-28</updated>
     </person>
     <person id="Lionel_Morand">
       <name>Lionel Morand</name>
@@ -115883,6 +116009,11 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Mark_McNamara">
       <name>Mark McNamara</name>
       <uri>mailto:markm&amp;research.canon.com.au</uri>
+    </person>
+    <person id="Mark_Mennell">
+      <name>Mark Mennell</name>
+      <uri>mailto:mark&amp;fmsg.ai</uri>
+      <updated>2026-10-15</updated>
     </person>
     <person id="Mark_Miller">
       <name>Mark Miller</name>
@@ -119877,11 +120008,6 @@ implementations.  See RFC 3692 for details.</footnote>
       <name>Philip Budne</name>
       <uri>mailto:budne&amp;auroratech.com</uri>
     </person>
-    <person id="Philip_Duvalsaint">
-      <name>Philip Duvalsaint</name>
-      <uri>mailto:phil&amp;GotKAOS.com</uri>
-      <updated>2025-10-30</updated>
-    </person>
     <person id="Philip_Line">
       <name>Philip Line</name>
       <org>Informatica</org>
@@ -120038,11 +120164,6 @@ implementations.  See RFC 3692 for details.</footnote>
       <name>Pit Vetterick</name>
       <uri>mailto:pit&amp;3dgo.com</uri>
       <updated>2002-05</updated>
-    </person>
-    <person id="PJJ_Productions_Inc">
-      <org>PJJ Productions Inc.</org>
-      <uri>mailto:admin&amp;pjjproductions.com</uri>
-      <updated>2015-11-18</updated>
     </person>
     <person id="PLASA">
       <org>PLASA</org>
@@ -122140,6 +122261,11 @@ implementations.  See RFC 3692 for details.</footnote>
       <uri>mailto:ProjectorSoft&amp;exc.epson.co.jp</uri>
       <updated>2008-11-17</updated>
     </person>
+    <person id="Sergi_Ortiz_Gómez">
+      <name>Sergi Ortiz Gómez</name>
+      <uri>mailto:admin&amp;ambesasql.com</uri>
+      <updated>2026-11-19</updated>
+    </person>
     <person id="SGI">
       <org>SGI</org>
       <uri>mailto:jsygulla&amp;sgi.com</uri>
@@ -122275,6 +122401,12 @@ implementations.  See RFC 3692 for details.</footnote>
       <uri>mailto:samuelesequi&amp;defcom.it</uri>
       <updated>2004-02</updated>
     </person>
+    <person id="Samuele_Sequi_2">
+      <name>Samuele Sequi</name>
+      <org>Sequi Company</org>
+      <uri>mailto:info&amp;sequi.company</uri>
+      <updated>2026-10-26</updated>
+    </person>
     <person id="Sanchaita_Datta">
       <name>Sanchaita Datta</name>
       <uri>mailto:sdatta&amp;ragula.com</uri>
@@ -122344,7 +122476,7 @@ implementations.  See RFC 3692 for details.</footnote>
     </person>
     <person id="SAP_2">
       <org>SAP</org>
-      <uri>mailto:Giriraj Harapanahalli</uri>
+      <uri>mailto:giriraj.harapanahalli&amp;sap.com</uri>
       <updated>2026-05-27</updated>
     </person>
     <person id="SAP_SE">
@@ -122675,6 +122807,11 @@ implementations.  See RFC 3692 for details.</footnote>
       <org>Sentyron B.V.</org>
       <uri>mailto:iana&amp;sentyron.com</uri>
       <updated>2025-10-30</updated>
+    </person>
+    <person id="Sequi_Company">
+      <org>Sequi Company</org>
+      <uri>mailto:info&amp;sequi.company</uri>
+      <updated>2026-10-26</updated>
     </person>
     <person id="Serge_DE_LUCA">
       <name>Serge DE LUCA</name>
@@ -124936,6 +125073,11 @@ implementations.  See RFC 3692 for details.</footnote>
     <person id="Tim_McGranaghan">
       <name>Tim McGranaghan</name>
       <uri>mailto:tim_mcgranaghan&amp;mech.disa.mil</uri>
+    </person>
+    <person id="Tim_Möller">
+      <name>Tim Möller</name>
+      <uri>mailto:timalois&amp;ik.me</uri>
+      <updated>2026-09-28</updated>
     </person>
     <person id="Tim_Morgan">
       <name>Tim Morgan</name>

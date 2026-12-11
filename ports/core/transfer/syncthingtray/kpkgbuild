@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = syncthingtray
-version     = 2.1.9
+version     = 2.1.10
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/Martchus/syncthingtray/archive/refs/tags/v$version.tar.gz
-sha256      = 1ea90b8e92d19989f6e3fd900027b4e11c8e28bf2e1994834df7aeab8924cbca  syncthingtray-2.1.9.tar.gz
+sha256      = ff5cabb5edf4057dc7cf59833fd272e2099ad2b6c53ee7abd03ba60b93caa882  syncthingtray-2.1.10.tar.gz
 description = Status, folders, devices and control of a local Syncthing from the panel tray (Qt 6)
 homepage    = https://martchus.github.io/syncthingtray/
 license     = GPL-2.0-or-later

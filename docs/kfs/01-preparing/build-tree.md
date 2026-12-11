@@ -258,7 +258,7 @@ The remaining entries are these:
 Cleaning frees disk space by removing what a build made. Two targets empty `build/`, and they
 differ in what they keep:
 
-<!-- kfs:include Makefile lines=452-476 pin=88231f703ea7 -->
+<!-- kfs:include Makefile lines=447-471 pin=88231f703ea7 -->
 
 `make cleanbuild` keeps the snapshots, the compiler cache and the package store, which stay valid
 for the next build. `make clean` removes those too.

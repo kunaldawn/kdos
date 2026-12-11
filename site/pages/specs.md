@@ -78,12 +78,12 @@ Know these before you try it:
   menu gets an entry for the other system's loader. On BIOS, KDOS's boot loader takes the disk's
   boot code, so the other system cannot start from that disk.
 - **Firmware:** many devices work only after the system loads a small program, called firmware,
-  into them. The ISO carries firmware for Intel, AMD, MediaTek and Realtek hardware, for the
-  Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops, and for the Cirrus and TI
-  speaker amplifiers. NVIDIA graphics from the GeForce GTX 950 (second-generation Maxwell) on and
-  less common devices need firmware from the network. The installer adds it when it has a
-  connection, and `sudo kdos firmware sync` adds it later, over Ethernet, a USB-tethered phone or
-  a Wi-Fi card that works. (`sudo` runs a command as the administrator.)
+  into them. The ISO carries firmware for Intel, AMD, MediaTek and Realtek hardware and for the
+  Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops. NVIDIA graphics from the
+  GeForce GTX 950 (second-generation Maxwell) on, the Cirrus and TI speaker amplifiers of some
+  laptops and less common devices need firmware from the network. The installer adds it when it
+  has a connection, and `sudo kdos firmware sync` adds it later, over Ethernet, a USB-tethered
+  phone or a Wi-Fi card that works. (`sudo` runs a command as the administrator.)
 - **NVIDIA:** the open nouveau and NVK drivers only; there is no proprietary NVIDIA driver.
 - **Outside software:** there is no Flatpak or Snap, two formats that deliver applications to any
   Linux distribution. Programs shipped as glibc binaries, such as most commercial software and

@@ -39,7 +39,7 @@ The ISO carries the *base*, the set of software every KDOS machine has:
   Elisa, KDE Connect, Partition Manager, Yakuake and ISO Image Writer, with the KIO workers and
   thumbnailers they use;
 - the everyday programs beside them: Haruna (the video player), KolourPaint, Skanpage, Filelight,
-  KFind, KCharSelect, KClock and KWalletManager, and VLC, which Elisa plays through;
+  KFind, KCharSelect, KClock and KWalletManager, and VLC, which Calligra plays sound through;
 - Firefox ESR, the web browser;
 - applications to work and play with: Calligra (Words, Sheets and Stage), GIMP, Kdenlive, Kwave,
   Kamoso (the webcam), KTorrent, eight KDE games (KPatience, KMines, KSudoku, KMahjongg, KBlocks,
@@ -249,8 +249,12 @@ kernel` and a stack trace. QEMU's default of 128 MiB does this, which is why the
 passes `-m 4G`.
 
 A machine with enough memory to boot, but clearly less than the 4 GB the table asks for, shows a
-failed `MEMORY` stage on the boot splash, naming how much it has, and boots on. The desktop may
-come up with the memory guard closing applications to keep it up, or stall before it draws.
+failed `MEMORY` stage on the boot splash, naming how much it has, and boots on. The installer's
+Welcome page says the same. In a virtual machine with 2 GB, the live session and an installed
+system both reached the desktop and ran a browser with four applications beside it. With 1.5 GB
+the desktop came up, and the memory guard closed the browser to keep it answering. Less than that,
+and physical hardware under 4 GB, have not been measured; see
+[Known gaps](../06-reference/known-gaps.md#a-machine-under-the-memory-minimum-has-been-measured-only-in-a-virtual-machine).
 
 ## Write the medium
 
@@ -376,7 +380,7 @@ If a boot stops, the last stage named tells you where:
 | `SYSTEM IMAGE` | The system image on the medium would not mount |
 | `MOUNTING ROOT`, `OVERLAY ROOT` | The installed root filesystem, or the live overlay, would not mount |
 | `SWITCHING ROOT` | The handover to the real root failed |
-| `MEMORY` | Shown only on a machine with less than 2.75 GiB of memory, marked `FAIL` with the size in the stage's name, such as `MEMORY 442 MIB, NEEDS 4 GB`. A 4 GB machine reports 2.9 to 3.8 GiB, depending on what its firmware and graphics keep back, and passes. The boot carries on, and the desktop may stall before it appears |
+| `MEMORY` | Shown only on a machine with less than 2.75 GiB of memory, marked `FAIL` with the size in the stage's name, such as `MEMORY 442 MIB, NEEDS 4 GB`. A 4 GB machine reports 2.9 to 3.8 GiB, depending on what its firmware and graphics keep back, and passes. The boot carries on; see [When the machine has too little memory](#when-the-machine-has-too-little-memory) |
 | `MOUNTING FILESYSTEMS` onward | The boot is in the service scripts, and the failing service names itself: its stage is marked `FAIL`, and the last lines of its output appear under `WHY:`. Both stay on the splash for the rest of the boot, so you can photograph them |
 
 ![The boot splash during the service scripts, with the progress bar and the current stage](../../screenshots/boot-splash.png)

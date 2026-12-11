@@ -16,11 +16,8 @@ fw_vendor() {
 	nvidia/*) vendor=nvidia ;;
 	rtl_bt/* | rtl_nic/* | rtlwifi/* | rtw88/* | rtw89/* | realtek/*) vendor=realtek ;;
 	mediatek/* | rt[0-9]*) vendor=mediatek ;;
-	brcm/* | cypress/*) vendor=brcm ;;
-	bnx2/* | bnx2x/* | tigon/*) vendor=broadcom ;;
-	ath10k/* | ath11k/* | ath12k/* | qca/*) vendor=atheros ;;
-	ath[0-9]*/* | ath3k-* | ar3k/* | ar5523.* | ar7010* | ar9170-* | ar9271.* | carl9170-* | htc_* | qcom/* | wil6210.*) vendor=qualcomm ;;
-	cirrus/* | cs42l43.bin* | ti/audio/*) vendor=amplifier ;;
+	brcm/* | cypress/* | bnx2/* | bnx2x/* | tigon/*) vendor=broadcom ;;
+	ath[0-9]*/* | ath3k-* | ar3k/* | ar5523.* | ar7010* | ar9170-* | ar9271.* | carl9170-* | htc_* | qca/* | qcom/* | wil6210.*) vendor=qualcomm ;;
 	*) vendor=misc ;;
 	esac
 }

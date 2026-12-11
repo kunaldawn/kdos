@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = gn
-version     = 0.2603
+version     = 0.2616
 release     = 1
-_commit     = 938087829fcbcc8fd87835ee301dd522c7637685
+_commit     = 4df39f484f1f49f5c7f6264adc88d27811cb7b00
 source      = $name-$version.tar.zst
-sha256      = 5a854ba74621bafd8b10b13ff1ce1796b739f00f5b9553ec1d8dbabb2a94f93e  gn-0.2603.tar.zst
+sha256      = b68c010a966edc46ade15af92aa8a6c4c2bb67e83e0cf08e012cec57cebb4824  gn-0.2616.tar.zst
 description = Chromium's meta-build system, which writes ninja files from BUILD.gn
 homepage    = https://gn.googlesource.com/gn
 license     = BSD-3-Clause

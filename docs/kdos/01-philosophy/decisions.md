@@ -1017,8 +1017,8 @@ vulnerabilities, each with its own number. This entry is about where the command
 
 It answers from a copy of Alpine Linux's security database that is vendored, meaning kept inside
 this repository, and pruned. The copy is `src/system/kdos-tools/secdb/secdb.txt`, installed to
-`/usr/share/kdos/secdb.txt`. It is about 260 KiB: 4,099 fix records for 798 packages, merged from
-twelve Alpine branches (`main` and `community` for v3.19 to v3.24) by `secdb/vendor.py`. It is
+`/usr/share/kdos/secdb.txt`. It is about 335 KiB: 4,706 fix records for 879 packages, merged from
+fourteen Alpine branches (`main` and `community` for v3.19 to v3.25) by `secdb/vendor.py`. It is
 committed and diffable, so the answer needs no network.
 
 The question it answers is narrow and exact: is the version KDOS pins older than the version

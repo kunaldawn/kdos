@@ -244,11 +244,13 @@ This list, too, is written out by hand, and the closure check holds it to what t
 
 ## kdos-bootctl
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=242-266 pin=9febb02bf42e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=242-268 pin=ab88e8816677 -->
 
 [`kdos-bootctl`]{.idx} decides which
 [root slot](../../kdos/06-reference/glossary.md#root-slot) to boot when a machine has two; see
-[A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection).
+[A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection). It also
+settles an installed root's `/etc` before `init` reads it; see
+[Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc).
 
 It is one name of the multi-call `ksvc` binary from [kdos-tools](#port-kdos-tools). A multi-call
 binary is one program file that does a different job for each name it is run under. `cp` copies
@@ -256,11 +258,11 @@ the binary through the link, so the initramfs gets all of it, and with it its `l
 
 The script looks only for `/usr/bin/kdos-bootctl`, the link the port installs. Either the binary
 and libpng are both copied, or neither is and the step prints a note. With no `kdos-bootctl`,
-`init` skips the `BOOT SLOT` stage and boots the `root=` on the command line.
+`init` skips the `BOOT SLOT` stage and the settle, and boots the `root=` on the command line.
 
 ## cryptsetup
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=268-286 pin=d9663ad1fab1 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=270-288 pin=d9663ad1fab1 -->
 
 [cryptsetup](#port-cryptsetup) unlocks an encrypted root. When it is installed it is copied with
 the libraries in the list. Each library is copied when it exists and skipped quietly when it does
@@ -273,7 +275,7 @@ Nothing later in the build asks whether cryptsetup was carried. When cryptsetup 
 
 ## lvm2
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=288-327 pin=d275004527c8 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=290-329 pin=d275004527c8 -->
 
 [LVM]{.idx} (the Logical Volume Manager) pools disks and divides the pool into volumes that can be
 resized. It is built on the kernel's [device-mapper]{.idx term="device mapper"}, which presents
@@ -292,7 +294,7 @@ any image where either is present, the step either carries LVM or stops. Two thi
 The two programs are then copied with their closures to `usr/sbin/`, the path the rules name, with
 links from `bin/` so that `PATH=/bin` finds them too.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=329-364 pin=ce328c168448 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=331-366 pin=ce328c168448 -->
 
 [`thin_check`]{.idx} and [`cache_check`]{.idx} are installed by
 [thin-provisioning-tools](#port-thin-provisioning-tools) as links to one program. `readlink -f`
@@ -307,7 +309,7 @@ else. Activation itself is in
 
 ## The udev rules and kmod
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=367-392 pin=8b74918ed89a -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=369-394 pin=8b74918ed89a -->
 
 This part copies the udev rules and the helper programs they call, and then makes the paths
 written in those rules work inside the initramfs.
@@ -340,7 +342,7 @@ write that list and the module index.
 
 ### Finding the kernel
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=394-411 pin=4f1656a3e5d6 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=396-413 pin=4f1656a3e5d6 -->
 
 The modules belong to the newest kernel in `/lib/modules`, taken with `sort -V`, which sorts by
 version number. With none there, the [linux](#port-linux) port has not been installed and the step
@@ -351,7 +353,7 @@ stops.
 
 ### copy_module
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=413-464 pin=f18c3199a32b -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=415-466 pin=f18c3199a32b -->
 
 `copy_module NAME` does for one module what `copy_closure` does for a program:
 
@@ -366,7 +368,7 @@ stops.
 
 ### The module list
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=466-505 pin=89cd4623a48c -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-507 pin=89cd4623a48c -->
 
 The list grows in groups:
 
@@ -398,7 +400,7 @@ Two other parts of the tree have to agree with the list:
 
 ### The list on the image, and the module index
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=507-528 pin=28265998fce2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=509-530 pin=28265998fce2 -->
 
 The list is written to `/boot/initramfs.modules` in the root, one name per line. The `linux` port's
 `postinstall.sh` reads it when a later kernel is installed and builds that kernel's initramfs from
@@ -415,7 +417,7 @@ symbols against, and this call passes no `-e`.
 
 ## The init script
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=530-533 pin=1ad9e2d8fa1a -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=532-535 pin=1ad9e2d8fa1a -->
 
 The step holds the whole of `init` inside itself and writes it out as a file. How it does that
 explains the backslashes you will see in the next chapter.
@@ -432,11 +434,11 @@ The next chapter shows the script piece by piece as it stands in the step, backs
 `build/initramfs/init` is the same text with those escapes undone, and with every line that ends
 in a backslash joined to the next one, which an unquoted here-document also does.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1605-1606 pin=612d39e844dc -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1617-1618 pin=612d39e844dc -->
 
 ## Microcode
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1608-1644 pin=2374498df0b8 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1620-1656 pin=2374498df0b8 -->
 
 Microcode updates have to reach the processor very early in a boot. This part collects the Intel
 and AMD files and packs them so that the kernel finds them.
@@ -451,7 +453,7 @@ name the loader wants. An empty bundle stops the step, and so does an installed 
 package with no bundle. With neither, Intel processors keep the microcode their firmware loaded,
 and the step says so.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1646-1672 pin=1677e9d765a0 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1658-1684 pin=1677e9d765a0 -->
 
 The AMD containers come from [firmware-amd](#port-firmware-amd), one per processor family, and
 are concatenated into one file in the order the shell's glob sorts them (a glob is a file-name
@@ -465,7 +467,7 @@ least one vendor's file is in it. Why the archive must be uncompressed and first
 
 ## The udev check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1674-1733 pin=8d290eaeb14f -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1686-1745 pin=8d290eaeb14f -->
 
 This check removes the udev helpers and rules that cannot run in the initramfs, and stops the
 build if that would remove a rule the boot depends on.
@@ -495,7 +497,7 @@ If one of them would be removed, or is on the root and not in the initramfs, the
 
 ## The closure check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1735-1753 pin=efc9486cc771 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1747-1765 pin=efc9486cc771 -->
 
 This is the check every hand-written list above relies on. It makes sure that no program in the
 initramfs is missing a library.
@@ -512,7 +514,7 @@ Any gap stops the step with one line per program and library, in the form
 
 ## Packing
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1755-1763 pin=0b7432e9b2d1 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1767-1775 pin=0b7432e9b2d1 -->
 
 The last part turns the tree into one file.
 

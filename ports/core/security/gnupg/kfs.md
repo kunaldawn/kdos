@@ -42,12 +42,6 @@ podman's image signatures. [pass](#port-pass) runs `gpg` directly.
 - `--disable-tests` — Runs none of the regression tests in `make check`.
 
 ## Notes
-`import-ecdh-key.patch` is upstream's own fix, taken from GnuPG's repository with its commit
-header. Without it, importing an unprotected ECDH key builds its private key from the wrong public
-parameter. A Curve25519 encryption subkey is then stored under a keygrip nothing asks for, and
-every decryption with that subkey fails with "No secret key". A keygrip is the identifier
-`gpg-agent` files a secret key under.
-
 pinentry's dialog is Qt, so `gnupg` builds in `43_toolkits`, the build phase that holds the
 graphical toolkits. So does everything that reaches it through `gpgme`. See
 [Build phases are named, banded and closed](../../../../docs/kdos/01-philosophy/decisions.md#build-phases-are-named-banded-and-closed).

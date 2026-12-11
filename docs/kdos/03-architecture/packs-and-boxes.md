@@ -126,7 +126,7 @@ Every other line kind decorates a row. The table counts every line kind in the s
 | `args` | Arguments a program needs in a box, added to its launchers, `args <row> <program> <flags…>` | 1 |
 | `about` | Licence, author, homepage and description for Discover, for a row no Debian component describes, `about <row> <licence>\|<author>\|<homepage>\|<description>`; read in any position, by Discover for the page and by `kdos-appbox catalogue` for the licence alone, which marks the row proprietary when it is `LicenseRef-proprietary` | 31 |
 | `needs` | A data row an application is useless without, `needs <app> <data>` | 0 |
-| `graft`, `boxgraft` | Where a data row's contents should appear, `graft <data> <path-in-pack> <destination>` | 2 and 1 |
+| `graft`, `boxgraft` | Where a data row's contents should appear, `graft <data> <path-in-pack> <destination>` | 7 and 1 |
 | `group` | A curated bundle that Discover, the installer and `kdos app install` offer as one choice | 15 lines, 6 groups |
 | `meta` | Display name, category, size estimate and tagline | 110: one for every `base`, `runtime`, `app` and `data` row |
 
@@ -1241,18 +1241,33 @@ host's data directories are invisible inside a box:
 | `boxgraft` | A symlink under `~/.local/share/kdos/packs/<name>` | Boxed applications, which share your home |
 
 A `boxgraft` destination beginning with `~/` lands at that place in your home instead, for a program
-that reads its own fixed directory and takes no variable. The shipped catalogue declares a host
-graft for the KiCad models, where the natively built KiCad looks, and both kinds for the Tesseract
-languages:
+that reads its own fixed directory and takes no variable. A graft's source, the first path, is a
+file or a directory inside the pack. The shipped catalogue declares a host graft for the KiCad
+models, where the natively built KiCad looks, and both kinds for the Tesseract languages:
 
 ```text
 graft    data.kicad-packages3d  usr/share/kicad/3dmodels  kicad/3dmodels
-graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tesseract-ocr/5/tessdata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/deu.traineddata      tessdata/deu.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/fra.traineddata      tessdata/fra.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/spa.traineddata      tessdata/spa.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/hin.traineddata      tessdata/hin.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/chi_sim.traineddata  tessdata/chi_sim.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/jpn.traineddata      tessdata/jpn.traineddata
 boxgraft data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tessdata
 ```
 
+The pack is built from Debian's packages, which keep the language files in
+`/usr/share/tesseract-ocr/5/tessdata`. KDOS's own `tesseract` reads `/usr/share/tessdata`, a real
+directory that `tessdata-eng` installs with the English and script-detection models in it. A graft
+cannot replace that directory, so the host rows link each language file into it, one row per file,
+and leave out `eng.traineddata`, which is already there. The boxed tesseract is Debian's and gets
+the whole directory. A pack's metadata keeps eight `graft` lines and eight `boxgraft` lines
+(`KPK_GRAFT_MAX`) and drops the rest; `catcheck.py` fails a catalogue row that declares more.
+
 A graft never replaces something that is not a symlink: an existing real file or directory at the
-destination is left alone and logged.
+destination is left alone and logged. The destination's parent directories are made where the root
+lacks them, as `/usr/share/kicad` is on a root without the native KiCad, and they stay when the
+link is removed.
 
 Every graft made is recorded in `pack-manifest` inside the pack store,
 `/var/lib/kdos/packs/pack-manifest`, one `<id><TAB><path>` line each and never the same line twice.

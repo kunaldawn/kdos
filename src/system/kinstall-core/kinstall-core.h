@@ -674,6 +674,15 @@ long long ki_root_free_bytes(void);
  * small for application groups or boxed apps: the Plasma groups alone run
  * to gigabytes. */
 #define KI_ROOT_LOW_BYTES (4096ULL << 20)
+/* Below this MemTotal, in KiB, a front end warns on its Welcome page that
+ * the machine is under the 4 GB KDOS needs. It is the line rcS fails its
+ * MEMORY stage at, 2.75 GiB: a 4 GB machine reports 2.9 to 3.8 GiB once its
+ * firmware and graphics have taken theirs, a 2 GB one less. A warning and
+ * never a refusal, as rcS's stage is: a machine under it boots on, and
+ * kdos-oomd ends the largest application when its memory runs out. */
+#define KI_MEM_LOW_KB 2883584ULL
+/* 1 when the probe read a MemTotal and it is under KI_MEM_LOW_KB. */
+int ki_mem_low(void);
 /* The erase plan's root partition, in bytes, for the disk and swap chosen. */
 unsigned long long ki_wipe_root_bytes(void);
 /* 1 when these answers lay the disk out for A/B updates: the erase plan, on

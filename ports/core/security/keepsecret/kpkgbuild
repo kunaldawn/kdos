@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = keepsecret
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 49addd36539f7d283cd99c8faa31d0951d25d681ef1683b8bdf563e24cbca62f  keepsecret-26.08.3.tar.xz
+sha256      = 833a46139e94f5385671922613029e73886f50e641f4a0e31874bbd3319587d5  keepsecret-26.12.0.tar.xz
 description = Secret Service browser — the collections and passwords any provider keeps for the session
 homepage    = https://apps.kde.org/keepsecret/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules pkgconf qt6-qtbase qt6-qtdeclarative qt6-qtsvg kirigami kcoreaddons kconfig ki18n kitemmodels kcrash kdbusaddons kirigami-addons kirigami-app-components libsecret kwallet qqc2-desktop-style
+depends     = cmake ninja extra-cmake-modules pkgconf qt6-qtbase qt6-qtdeclarative qt6-qtsvg kirigami kcoreaddons kconfig ki18n kitemmodels kcrash kdbusaddons kirigami-addons kirigami-app-components libsecret kwallet qqc2-desktop-style kdoctools

@@ -99,7 +99,7 @@ convert a job for the printer, as the user `lp`. It listens on a local socket un
 [`/run/cups`]{.idx}; a socket is a file that programs on the same machine connect to. The cups
 port sets all of this when it is built:
 
-<!-- kfs:include ports/core/printing/cups/build.sh lines=27-32 pin=f36619f7c808 -->
+<!-- kfs:include ports/core/printing/cups/build.sh lines=26-31 pin=f36619f7c808 -->
 
 The `kdos` account is in `lpadmin`, in the shipped `/etc/group`:
 
@@ -109,7 +109,7 @@ CUPS has a web interface, and it sometimes asks for a password. That password is
 PAM, the part of a Linux system that checks passwords for programs, with the file the cups port
 writes:
 
-<!-- kfs:include ports/core/printing/cups/build.sh lines=50-55 pin=06a021f5fcdc -->
+<!-- kfs:include ports/core/printing/cups/build.sh lines=49-54 pin=06a021f5fcdc -->
 
 ### /etc/cups/
 
@@ -442,4 +442,4 @@ the backend may not support the model; `lsusb` shows its USB ID.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 423.* Previous: [422. Bluetooth](bluetooth.md) · [Contents](../README.md) · Next: [424. Audio](audio.md)
+*Part XVI. System administration, chapter 424.* Previous: [423. Bluetooth](bluetooth.md) · [Contents](../README.md) · Next: [425. Audio](audio.md)

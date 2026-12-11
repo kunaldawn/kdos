@@ -10,7 +10,7 @@
 
 name        = opencv
 version     = 4.14.0
-release     = 2
+release     = 3
 series      = 4
 source      = $name-$version.tar.gz::https://github.com/opencv/opencv/archive/refs/tags/$version.tar.gz
 source      = opencv_contrib-$version.tar.gz::https://github.com/opencv/opencv_contrib/archive/refs/tags/$version.tar.gz

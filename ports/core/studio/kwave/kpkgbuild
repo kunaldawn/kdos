@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = kwave
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8eca30668b13c8331721d4e9cf619b3bb1def5caf461944244abf8c25eb5fd6a  kwave-26.08.3.tar.xz
+sha256      = 44d4f366af005f87f92e5c848457a3484a075cc103b41b7b7c2517885369afc6  kwave-26.12.0.tar.xz
 description = KDE sound editor — record, cut, filter and convert WAV, FLAC, MP3, Ogg Vorbis and Opus
 homepage    = https://apps.kde.org/kwave/
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtmultimedia qt6-qtwayland karchive kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kdoctools ki18n kiconthemes kio kservice ktextwidgets kwidgetsaddons kxmlgui audiofile libsamplerate fftw flac libogg libvorbis opus alsa-lib libpulse id3lib libmad lame
+depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtmultimedia qt6-qtwayland karchive kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kdoctools ki18n kiconthemes kio kservice ktextwidgets kwidgetsaddons kxmlgui audiofile libsamplerate fftw flac libogg libvorbis opus alsa-lib libpulse libmad lame taglib

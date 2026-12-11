@@ -377,13 +377,23 @@ data data.tesseract-langs  base   tesseract-ocr-eng tesseract-ocr-deu tesseract-
 # WHAT A DATA PACK GRAFTS, AND HOW THE PROGRAM FINDS IT. A data pack is never
 # composed into a box root, so each one lands where its program looks: KiCad's
 # models under /usr/share/kicad/3dmodels, the native kicad's default model
-# directory; tesseract's languages under /usr/share for the host's tesseract
-# and under the box path for a boxed one. These rows travel as `graft =` and
+# directory; tesseract's languages one file each into /usr/share/tessdata, the
+# directory the native tesseract reads (TESSDATA_PREFIX=/usr/share), and as
+# the whole directory under the box path for a boxed one. /usr/share/tessdata
+# is tessdata-eng's real directory, which a graft never replaces, so the host
+# rows link each language file into it and leave out eng, which tessdata-eng
+# already installs there. A pack's metadata keeps KPK_GRAFT_MAX (8) rows of
+# each kind and drops the rest. These rows travel as `graft =` and
 # `boxgraft =` lines in a data row's exported pack, and kdos-packd lands them
 # when `kdos-appbox import` installs that pack; a data row built by the store
 # is an image and is grafted nowhere.
 graft    data.kicad-packages3d  usr/share/kicad/3dmodels  kicad/3dmodels
-graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tesseract-ocr/5/tessdata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/deu.traineddata      tessdata/deu.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/fra.traineddata      tessdata/fra.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/spa.traineddata      tessdata/spa.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/hin.traineddata      tessdata/hin.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/chi_sim.traineddata  tessdata/chi_sim.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/jpn.traineddata      tessdata/jpn.traineddata
 boxgraft data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tessdata
 app app.maxima       rt-sci       maxima wxmaxima
 # VSCodium is MIT, has no telemetry, and is not in Debian — it is published as
@@ -820,7 +830,7 @@ about app.anki                AGPL-3.0-or-later|Ankitects|https://apps.ankiweb.n
 meta app.apertium             Apertium|Office|48976896|Rule-based machine translation between related languages
 meta app.arduino              Arduino IDE|Development|793009152|Open-source electronics prototyping platform
 meta app.astrometry           Astrometry.net|Science|85181440|Plate-solve a sky photograph: find where in the sky it points
-meta app.audio-plugins        Calf Plugin Pack for JACK|AudioVideo|171304960|Process and produce sounds using a set of plugins with JACK interface
+meta app.audio-plugins        Calf Plugin Pack for JACK|AudioVideo|127891456|Process and produce sounds using a set of plugins with JACK interface
 meta app.baobab               Disk Usage Analyzer|System|2246656|Check folder sizes and available disk space
 meta app.claws-mail           Claws Mail|Network|11681792|A lightweight GTK email client
 meta app.colmap               COLMAP|Graphics|47547392|Structure-from-Motion and Multi-View Stereo
@@ -855,7 +865,7 @@ meta app.jmol                 Jmol|Development|237739008|Java molecular viewer f
 meta app.kstars               KStars|Education|193717248|Desktop Planetarium
 meta app.logseq               Logseq|Office|538185677|An outliner for notes and knowledge, kept as plain files
 about app.logseq              AGPL-3.0-only|Logseq|https://logseq.com/|Logseq is an outliner for notes, journals and linked knowledge, kept as Markdown files on your disk. Its publisher's Linux release is fetched from GitHub when it is installed.
-meta app.luminance-hdr        Luminance HDR|Graphics|328777728|Merge bracketed exposures into one high dynamic range image and tone-map it
+meta app.luminance-hdr        Luminance HDR|Graphics|321761280|Merge bracketed exposures into one high dynamic range image and tone-map it
 meta app.lutris               Lutris|Game|350403051|Install and run Windows and emulated games, through Wine and more
 about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris installs and runs games from many sources, Windows games through Wine among them, from scripts its community writes. It runs on the catalogue's Wine runtime. Its publisher's .deb is fetched from GitHub when it is installed.
 meta app.maxima               wxMaxima|Education|462189568|A graphical user interface for Maxima, a powerful computer algebra system
@@ -874,7 +884,7 @@ meta app.postman              Postman|Development|541972020|Build, test and docu
 about app.postman             LicenseRef-proprietary|Postman, Inc.|https://www.postman.com/|Postman builds, tests and documents HTTP APIs. It is proprietary software, fetched from Postman when it is installed and used under Postman's terms; KDOS does not host or redistribute it.
 meta app.prismlauncher        Prism Launcher|Game|146413301|Manage and play Minecraft instances, with mods
 about app.prismlauncher       GPL-3.0-only|Prism Launcher|https://prismlauncher.org/|Prism Launcher manages Minecraft instances, each with its own version and mods, and downloads the Java each one needs. Minecraft itself needs a Microsoft account that owns it. Its publisher's portable release is fetched from GitHub when it is installed.
-meta app.pymol                PyMOL|Science|141885440|Molecular graphics for proteins and other structures, scriptable in Python
+meta app.pymol                PyMOL|Science|135140352|Molecular graphics for proteins and other structures, scriptable in Python
 meta app.pspp                 GNU PSPP|Science|34804736|Statistical analysis of sampled data
 meta app.pulseview            PulseView|Development|38709248|Logic analyzer, oscilloscope and MSO GUI
 meta app.quadrapassel         Quadrapassel|Game|9833472|Fit falling blocks together
@@ -909,21 +919,21 @@ meta app.vesktop              Vesktop|Network|293144576|Discord client with Venc
 about app.vesktop             GPL-3.0-only|Vencord|https://vesktop.dev/|Vesktop is a Discord client built on Vencord, with its plugins, better screen sharing on Linux and no telemetry.
 meta app.bitwarden            Bitwarden|Utility|452610048|Password manager with end-to-end encrypted sync
 about app.bitwarden           GPL-3.0-only|Bitwarden|https://bitwarden.com/|Bitwarden stores passwords, passkeys and notes in an end-to-end encrypted vault that synchronises with Bitwarden's service or a server you host.
-meta app.brave                Brave|Network|514569216|Web browser that blocks ads and trackers by default
+meta app.brave                Brave|Network|512781312|Web browser that blocks ads and trackers by default
 about app.brave               MPL-2.0|Brave Software|https://brave.com/|Brave is a Chromium-based web browser that blocks advertisements and trackers by default.
-meta app.signal               Signal|Network|372371456|End-to-end encrypted messages, voice and video calls
+meta app.signal               Signal|Network|372886528|End-to-end encrypted messages, voice and video calls
 about app.signal              AGPL-3.0-only|Signal Messenger|https://signal.org/|Signal Desktop links to the Signal app on your phone and sends end-to-end encrypted messages, voice and video calls.
 meta app.element              Element|Network|562535424|Matrix chat client with end-to-end encryption
 about app.element             AGPL-3.0-only OR GPL-3.0-only|Element|https://element.io/|Element is a client for Matrix, the open, decentralised network for end-to-end encrypted chat and calls.
-meta app.google-chrome        Google Chrome|Network|480871424|Web browser by Google, with Google account sync
+meta app.google-chrome        Google Chrome|Network|479024128|Web browser by Google, with Google account sync
 about app.google-chrome       LicenseRef-proprietary=https://www.google.com/chrome/terms/|Google|https://www.google.com/chrome/|Google Chrome is Google's web browser. It is proprietary software, downloaded from Google under the Google Chrome Terms of Service.
-meta app.edge                 Microsoft Edge|Network|726386688|Web browser by Microsoft, built on Chromium
+meta app.edge                 Microsoft Edge|Network|726626304|Web browser by Microsoft, built on Chromium
 about app.edge                LicenseRef-proprietary=https://www.microsoft.com/servicesagreement|Microsoft|https://www.microsoft.com/edge|Microsoft Edge is Microsoft's web browser. It is proprietary software, downloaded from Microsoft under Microsoft's licence terms.
-meta app.vscode               Visual Studio Code|Development|1145225216|Code editor by Microsoft, with its extension marketplace
+meta app.vscode               Visual Studio Code|Development|999506944|Code editor by Microsoft, with its extension marketplace
 about app.vscode              LicenseRef-proprietary=https://code.visualstudio.com/license|Microsoft|https://code.visualstudio.com/|Visual Studio Code is Microsoft's build of its code editor, with Microsoft's extension marketplace and telemetry. It is proprietary software, downloaded from Microsoft under its licence; VSCodium is the same editor under the MIT licence.
 meta app.discord              Discord|Network|10232832|Voice, video and text chat for communities
 about app.discord             LicenseRef-proprietary=https://discord.com/terms|Discord|https://discord.com/|Discord is a voice, video and text chat service. Its client is proprietary software, downloaded from Discord under its Terms of Service; Vesktop is a free client for the same service.
-meta app.spotify              Spotify|AudioVideo|406101979|Music and podcast streaming
+meta app.spotify              Spotify|AudioVideo|406433792|Music and podcast streaming
 about app.spotify             LicenseRef-proprietary=https://www.spotify.com/legal/end-user-agreement/|Spotify|https://www.spotify.com/|Spotify streams music and podcasts. Its client is proprietary software, downloaded from Spotify under its Terms of Use.
 meta app.zoom                 Zoom|Network|1226272768|Video meetings, webinars and team chat
 about app.zoom                LicenseRef-proprietary=https://www.zoom.com/en/trust/terms/|Zoom Communications|https://www.zoom.com/|Zoom Workplace holds video meetings and webinars. It is proprietary software, downloaded from Zoom under its Terms of Service.
@@ -935,7 +945,7 @@ meta app.1password            1Password|Utility|618921984|Password manager and d
 about app.1password           LicenseRef-proprietary=https://1password.com/legal/terms-of-service|AgileBits|https://1password.com/|1Password keeps passwords, passkeys and documents in an encrypted vault that synchronises through a 1Password account. It is proprietary software, downloaded from AgileBits under its Terms of Service.
 meta app.sublime-text         Sublime Text|Development|70977536|Fast, extensible text and code editor
 about app.sublime-text        LicenseRef-proprietary=https://www.sublimehq.com/eula|Sublime HQ|https://www.sublimetext.com/|Sublime Text is a text and code editor. It is proprietary software, downloaded from Sublime HQ under its licence, which asks for a paid licence for continued use.
-meta app.opera                Opera|Network|411827200|Web browser with a built-in VPN and sidebar messengers
+meta app.opera                Opera|Network|408041472|Web browser with a built-in VPN and sidebar messengers
 about app.opera               LicenseRef-proprietary=https://legal.opera.com/eula/computers/|Opera|https://www.opera.com/|Opera is a Chromium-based web browser. It is proprietary software, downloaded from Opera under its end-user licence.
 meta app.xarchiver            Xarchiver|Utility|8986624|Create, extract and modify archives
 meta app.xournalpp            Xournal++|Office|25592832|Take handwritten notes

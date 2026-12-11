@@ -10,7 +10,9 @@ The bundle is generated at build time rather than downloaded ready-made:
 
 - The port pins `certdata.txt`, the list of roots, from a release tag of NSS, Mozilla's
   cryptography library. The port's version is that NSS release.
-- It converts that file with curl's `mk-ca-bundle.pl`, taken from a pinned curl release.
+- It converts that file with curl's `mk-ca-bundle.pl`, taken from a pinned curl release. The
+  converter heads each certificate with its name and a `# Fingerprint (SHA-256):` line, text
+  outside the `BEGIN`/`END` lines that every TLS library skips.
 - The two helpers `_tag` and `_curl` in `kpkgbuild` hold the tag and the curl version.
 
 The package installs:

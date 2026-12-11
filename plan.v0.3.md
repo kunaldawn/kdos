@@ -63,7 +63,11 @@ Each task's evidence lives in those files. This plan carries the decisions.
 | Pre-pass-1 batch | mostly done (stopped 2026-12-02 by the usage limit) | done: Plasma 6.8.4 + Discover adapted (not compiled), T9 (110 KDE patches marked), misc hand-offs, owner decisions (PostgreSQL 19, olm users dropped, perf → boot), chromium crubit, checker fixes, L2/L3/L5/L6 + ledger, signed `kdos-sdk-v0.2` seed (`sdk-seed/`), publish list |
 | Resume round (2026-12-06) | done | PyQt6 6.12.1 + Qt preflight rule; N6 firmware split (atheros, brcm, amplifier; +88 MiB); release text, news page, privacy FAQ, Atom feed; `make release-image` via the engine; X13 `kdos-bootctl loaders`; X14 neutral marks + `kdos-install` icon. Verify: all checks pass except preflight's orphaned packages (stale build/fs, clears in pass 1). Publish list: 20 batches, 1,037 ports, 17.25 GiB. S5: 100 of 101 packages byte-identical; python3 (PGO) differs, alpine-vs-alpine repeat running |
 | S5 | done (pass) | Same-builder repeat (run d, SDK) also changed python3 (`0fe6f07e` → `2a27ed0a`, one key): python3's PGO build is non-reproducible on its own; the other 100 packages are byte-identical across builders. Pass 1 runs in `kdos-sdk:v0.2` |
-| Pass 1 | **running** since Sun 6 Dec 20:50; stopped Mon 7 04:30 at `quickjs-ng` (40_lang), resumed `--continue-from 40_lang`; stopped 06:39 at `lsp-plugins` (needs cairo; moved to 42_graphics), resumed `--continue-from 41_system` | 32 new ports' sources were archived but never linked into their port dirs (no `make fetch` after the sweep); `make fetch` fixed it. Run `make fetch` before pass 2. From empty at d2f561204, `KDOS_BUILDER=kdos KDOS_SDK=localhost/kdos-sdk:v0.2 KDOS_MAKE_BINHOST=1 KDOS_ISO_GATE=0`, log `~/.cache/kdos-portwork/v0.3/pass1/pass1.log`. v0.2 binhost moved to `v0.2-artefacts/`; then stopped and fixed under OpenSSL 4.1 / flex 2.7: tpm2-tools (err.h patch), opensc (`--disable-strict`), valkey (`-Wno-error=deprecated-declarations`), verilator (flex 2.7 `yyread` patch), jupyterlab (bundle lost 2 backends to a failed pip batch; named in `pypackages`, re-archived), qrupdate (`-DBUILD_STATIC_LIBS=OFF`), libewf (guard on `HAVE_MULTI_THREAD_SUPPORT`), radicale (libpass pinned 1.9.4: 1.9.5 needs `uv_build`), openal-soft (`-DCMAKE_CXX_SCAN_FOR_MODULES=OFF`: CMake 4.5 builds `import std` for every scanned C++20 target, and GCC 16's std module fails `-Wundef -Werror`; no other port combines the two). 41_system done Tue 8 Dec ~02:50; 42_graphics done ~13:40; gtk4 (`gst-egl-wayland.patch`: 4.24.2 includes `gstgldisplay_egl.h` only for Win32/X11, the Wayland path calls it), brasero (3.12.4 is meson only), qtutilities (6.23.0 icontool fetches crates; `CMAKE_DISABLE_FIND_PACKAGE_Corrosion=ON`), blender 5.3 (`WITH_JOLT=OFF`, `WITH_KTX=OFF`, `WITH_OPENTIMELINEIO=OFF` (needs OTIO main), `0005-install-code-depends.patch` for CMake 4.5, `0006-fmt-format-include.patch` for fmt 12, `0007-tbb-const-compare.patch` for oneTBB 2023.2), firefox-esr/thunderbird/librewolf (bundled NSS: NSS 3.134 adds ML-DSA pure virtuals to mozpkix `TrustDomain`), gn 0.2603 (chromium 158 `DEPS` revision; narrow `--phases 40_lang --rebuild gn`; published to sources-5); netgen reverted to 6.2.2604 and held (freecad 1.1.4's bundled NETGENPlugin does not compile against 6.2.2608; narrow `--phases 42_graphics --rebuild netgen`); recoll `rclgrep-sources.patch` (rclgrep's meson list lacks three sources it links); pdf4qt `openssl4.patch` regenerated for 1.7.1.0 (const `PKCS7_get_attribute`) with a `Subject:`, plus `qfileinfo-include.patch` for Qt 6.12; qt-creator `crash-button-nullptr.patch` (musl's C++ `NULL` is `nullptr`); openmsx `page-size-name.patch` and `serial-baud-musl.patch`; orcaslicer `0003-Boost-locale-source-group.patch` (CMake 4.5 `source_group(TREE)`); bcnc patches regenerated for 1.0.0 (offsets left `.orig` files, which kpkg lint refuses); qgis `pyqt612-qmap-int.patch` (PyQt6 6.12 defines the `QMap<int, int>` mapped type qgis also defines); opencpn `lz4-compress-hc.patch` (lz4 1.11 drops `LZ4_compressHC2`); freedv-gui `-Wno-error=array-bounds` (GCC 16 false positive in wx `dcbuffer.h`); sdrangel `msghdr-musl.patch` (positional `msghdr` init vs musl padding) and `ffmpeg81-cuda-types.patch` (FFmpeg 8.1 `hwcontext_cuda.h` names `CUarray`) and `-DAPT_FOUND=ON` with the APT paths (FindAptDec sets `AptDec_FOUND`); audacity 4.0.2 takes libid3tag, twolame, soxr, sqlite, soundtouch and libsbsms from their ports (added to `depends`; `libid3tag_LIB_libid3tag` set, its lookup name finds nothing); furnace `system-rtmidi-header.patch` (it included the vendored RtMidi 5.0 header against the system 6.1 library, whose classes are in `rt::midi`); milkytracker `rtmidi6-namespace.patch` (its global `class RtMidiIn;` forward declaration hid RtMidi 6's class); transmission `qt612-qfile-include.patch` (Qt 6.12 headers no longer pull in `QFile`); nextcloud-desktop `qt612-qfileinfo-include.patch` (same, `QFileInfo`); obs-studio 33 installs its plugins under `/usr/lib/obs-modules/core` (the `build.sh` checks follow); plasma-camera `libcamera08-location.patch` (libcamera 0.8 renamed `CameraLocation*` to `Location*`; recheck at the Gear 26.12 swap); remmina `kde-output-order-generated.patch` (its configure step generated the protocol code into a directory not yet created) and `wayland`, `plasma-wayland-protocols` in `depends`; kdos-sddm-theme `kdos-sddm.patch` regenerated against Plasma 6.8.4's Breeze greeter (its offsets left a `Main.qml.orig`, which kpkg lint refuses); kdos-installer-gui `keyboardmodel.cpp` names `Layout{...}` in its `append` (a braced list is ambiguous under Qt 6.12's `QList::append` overloads); 70_image gates: undeclared links declared (libnfs krb5, luanti libzip, lvm2 liburing, tk at-spi2-core harfbuzz, xsettingsd libXfixes), libwebsockets `-DLWS_WITH_HTTP3=OFF` (HTTP/3 switched it to GnuTLS) with a new `kfs.md`, calligra drops its hidden `calligra.desktop` (Exec=khelpcenter, not on the medium); 9 ports whose 30/41 recipes changed after their phase ran were rebuilt narrowly; a Makefile edit during a run stops the chroot bind; each resumed `--continue-from 41_system` |
+| Pass 1 | **done** Thu 10 Dec (ISO 2,069,901,312 B, gates pass; committed d4dd0af3a); ran from Sun 6 Dec 20:50; stopped Mon 7 04:30 at `quickjs-ng` (40_lang), resumed `--continue-from 40_lang`; stopped 06:39 at `lsp-plugins` (needs cairo; moved to 42_graphics), resumed `--continue-from 41_system` | 32 new ports' sources were archived but never linked into their port dirs (no `make fetch` after the sweep); `make fetch` fixed it. Run `make fetch` before pass 2. From empty at d2f561204, `KDOS_BUILDER=kdos KDOS_SDK=localhost/kdos-sdk:v0.2 KDOS_MAKE_BINHOST=1 KDOS_ISO_GATE=0`, log `~/.cache/kdos-portwork/v0.3/pass1/pass1.log`. v0.2 binhost moved to `v0.2-artefacts/`; then stopped and fixed under OpenSSL 4.1 / flex 2.7: tpm2-tools (err.h patch), opensc (`--disable-strict`), valkey (`-Wno-error=deprecated-declarations`), verilator (flex 2.7 `yyread` patch), jupyterlab (bundle lost 2 backends to a failed pip batch; named in `pypackages`, re-archived), qrupdate (`-DBUILD_STATIC_LIBS=OFF`), libewf (guard on `HAVE_MULTI_THREAD_SUPPORT`), radicale (libpass pinned 1.9.4: 1.9.5 needs `uv_build`), openal-soft (`-DCMAKE_CXX_SCAN_FOR_MODULES=OFF`: CMake 4.5 builds `import std` for every scanned C++20 target, and GCC 16's std module fails `-Wundef -Werror`; no other port combines the two). 41_system done Tue 8 Dec ~02:50; 42_graphics done ~13:40; gtk4 (`gst-egl-wayland.patch`: 4.24.2 includes `gstgldisplay_egl.h` only for Win32/X11, the Wayland path calls it), brasero (3.12.4 is meson only), qtutilities (6.23.0 icontool fetches crates; `CMAKE_DISABLE_FIND_PACKAGE_Corrosion=ON`), blender 5.3 (`WITH_JOLT=OFF`, `WITH_KTX=OFF`, `WITH_OPENTIMELINEIO=OFF` (needs OTIO main), `0005-install-code-depends.patch` for CMake 4.5, `0006-fmt-format-include.patch` for fmt 12, `0007-tbb-const-compare.patch` for oneTBB 2023.2), firefox-esr/thunderbird/librewolf (bundled NSS: NSS 3.134 adds ML-DSA pure virtuals to mozpkix `TrustDomain`), gn 0.2603 (chromium 158 `DEPS` revision; narrow `--phases 40_lang --rebuild gn`; published to sources-5); netgen reverted to 6.2.2604 and held (freecad 1.1.4's bundled NETGENPlugin does not compile against 6.2.2608; narrow `--phases 42_graphics --rebuild netgen`); recoll `rclgrep-sources.patch` (rclgrep's meson list lacks three sources it links); pdf4qt `openssl4.patch` regenerated for 1.7.1.0 (const `PKCS7_get_attribute`) with a `Subject:`, plus `qfileinfo-include.patch` for Qt 6.12; qt-creator `crash-button-nullptr.patch` (musl's C++ `NULL` is `nullptr`); openmsx `page-size-name.patch` and `serial-baud-musl.patch`; orcaslicer `0003-Boost-locale-source-group.patch` (CMake 4.5 `source_group(TREE)`); bcnc patches regenerated for 1.0.0 (offsets left `.orig` files, which kpkg lint refuses); qgis `pyqt612-qmap-int.patch` (PyQt6 6.12 defines the `QMap<int, int>` mapped type qgis also defines); opencpn `lz4-compress-hc.patch` (lz4 1.11 drops `LZ4_compressHC2`); freedv-gui `-Wno-error=array-bounds` (GCC 16 false positive in wx `dcbuffer.h`); sdrangel `msghdr-musl.patch` (positional `msghdr` init vs musl padding) and `ffmpeg81-cuda-types.patch` (FFmpeg 8.1 `hwcontext_cuda.h` names `CUarray`) and `-DAPT_FOUND=ON` with the APT paths (FindAptDec sets `AptDec_FOUND`); audacity 4.0.2 takes libid3tag, twolame, soxr, sqlite, soundtouch and libsbsms from their ports (added to `depends`; `libid3tag_LIB_libid3tag` set, its lookup name finds nothing); furnace `system-rtmidi-header.patch` (it included the vendored RtMidi 5.0 header against the system 6.1 library, whose classes are in `rt::midi`); milkytracker `rtmidi6-namespace.patch` (its global `class RtMidiIn;` forward declaration hid RtMidi 6's class); transmission `qt612-qfile-include.patch` (Qt 6.12 headers no longer pull in `QFile`); nextcloud-desktop `qt612-qfileinfo-include.patch` (same, `QFileInfo`); obs-studio 33 installs its plugins under `/usr/lib/obs-modules/core` (the `build.sh` checks follow); plasma-camera `libcamera08-location.patch` (libcamera 0.8 renamed `CameraLocation*` to `Location*`; recheck at the Gear 26.12 swap); remmina `kde-output-order-generated.patch` (its configure step generated the protocol code into a directory not yet created) and `wayland`, `plasma-wayland-protocols` in `depends`; kdos-sddm-theme `kdos-sddm.patch` regenerated against Plasma 6.8.4's Breeze greeter (its offsets left a `Main.qml.orig`, which kpkg lint refuses); kdos-installer-gui `keyboardmodel.cpp` names `Layout{...}` in its `append` (a braced list is ambiguous under Qt 6.12's `QList::append` overloads); 70_image gates: undeclared links declared (libnfs krb5, luanti libzip, lvm2 liburing, tk at-spi2-core harfbuzz, xsettingsd libXfixes), libwebsockets `-DLWS_WITH_HTTP3=OFF` (HTTP/3 switched it to GnuTLS) with a new `kfs.md`, calligra drops its hidden `calligra.desktop` (Exec=khelpcenter, not on the medium); 9 ports whose 30/41 recipes changed after their phase ran were rebuilt narrowly; a Makefile edit during a run stops the chroot bind; each resumed `--continue-from 41_system` |
+| Pass 1b (Thu 10 Dec) | **done** 22:34 (BUILD COMPLETE 2h31m, gates pass; ISO 2,071,384,064 B = 1,975 MiB) — the RC0 for the rig days | `--continue-from 30_foundation` over d4dd0af3a (Tier 2, krita, linux with v4l2loopback, every `src/` port, 70_image), log `~/.cache/kdos-portwork/v0.3/pass1b/pass.log`. fish `cmake-install-code.patch` (CMake 4.5 refuses `install(SCRIPT CODE)`) and `firejail-comment-usr-etc.patch` (kpkg lint: an embedded completion comment names `/usr/etc`) |
+| Gear 26.12.0 (V8) | patch ready: `~/.cache/kdos-portwork/v0.3/gear2612.patch` (339 files) | 245 tarballs verified against KDE's `.sha256`; 31 patches re-apply, plasma-camera's libcamera 0.8 patch dropped (26.12.0 has the fix); arianna needs Qt 6.11 (have 6.12.1); highest KF minimum 6.30; conflicts with the owner's kfs.md rewrite resolved and reviewed; `make check` rc 0. **Owner:** `ports/publish` the Gear tarballs, kissfft, dragon-media-backend and the bundles, then commit |
+| Pass 2 (early) | done Fri 11 Dec 20:23 | Integrated tree (uncommitted in the main checkout, staged): Gear 26.12.0, Chromium 159 (gn 0.2616, crubit 0.20261104), the leaf/security sweep (59 ports, linux 7.3.8), V10 data, CVE triage bumps (go 1.27.5, python3 3.14.11, yaml 0.2.7), ytmusicapi 1.12.3, one-slot release bumps (44 ports), the SourceForge removal, the release title, the RC0 rig fixes (`/etc` settle in the initramfs with the v0.2 pristine list, firmware split undone, graft parent and tesseract destination, utmpd `cd`, tlp-pd `--foreground`, installer memory warning). `--continue-from 30_foundation`, ~372 ports, logs `~/.cache/kdos-portwork/v0.3/pass2/pass*.log`. Build fixes on the way: chromium `use_alloc_token = false`; librewolf `glean-stub.patch` keeps `fog`; kate `-D_DEFAULT_SOURCE`; libspectrum 1.9.0 (fuse-emulator 1.10.2); qmapshack `-include unistd.h` on `qmt_map2img`; pim-sieve-editor guards a second include; qtutilities 6.24.0 (syncthingtray 2.1.10); stale FluidR3 4.7.7 sources moved out. ISO 1,989.9 MiB (gate 2,040, headroom 50.1). RC0 rig results: `~/.cache/kdos-portwork/v0.3/rig/reports.md`, fixes `rig/fix-reports.md` |
+| Decisions 2026-12-10 | owner | Release title `KDOS v0.3 — Winter edition` (`rel_title`, patch `title.patch`); plan files deleted in the D5 cut commit; Claude runs `make release` and `release-publish`; F5 decided on the RC1 gate |
 | V14 uploads | done Mon 7 Dec 00:05 | 20 batches; `ports/publish --check --all`: 0 of 2,858 missing. Plus kbuild and VirtualBox 7.2.22 (sources-5). `ports/sources.idx` +1,144 lines → **owner commits** |
 | S4 seed | done Mon 7 Dec | tag `sdk-v0.2` at `v0.2^{commit}`, pre-release with 5 assets, anonymous 200s, sha256 `d6ff5781…ae17` matches; `ports/sdk.idx` committed; a fresh clone's `make sdk-pull` downloads, checks and loads it (Mon 7 Dec) |
 | Lanes 3 (2026-12-06) | running | worktrees under `~/.cache/kdos-portwork/v0.3/wt/`: python3 PGO determinism, `virtualbox-guest-additions`, desktop fixes (qmllint, featured swap, AudioTube JS runtime, Welcome tour ~10 pages, season notice default), system fixes (Surface ≠ VM, Indic profile only for India, selftest timing, principles offline text, loaders after update), Gear 26.12 prep |
@@ -445,12 +449,12 @@ bumps.
 
 | Family | v0.3 |
 |---|---|
-| Kernel | 7.3.y (7.3.7 today) and perf, with `group = linux` on both. Delete the 5 `kdos.config` symbols 7.3 dropped: IBM_ASM, SATA_INIC162X, PCMCIA_XIRCOM, IPWIRELESS, CACHEFILES_ONDEMAND |
-| Firmware and data | The 10 linux-firmware ports (the meta, `firmware-map` and 8 vendor splits) at 202611xx; intel-ucode 20261110; sof 2026.09.2; fwupd and fwupd-snapshot; tzdata 2026f; ca-certificates 3.134; hwdata, iana-etc, debian-dep11 and secdb (V10) |
-| Qt | 6.12.1 (29 modules). QtWebEngine **and QtWebView** 6.11.3 (no 6.12 QtWebEngine tarball). PySide6 6.12.0 until 6.12.1 ships |
+| Kernel | 7.3.y (7.3.8 today) and perf, with `group = linux` on both. Delete the 5 `kdos.config` symbols 7.3 dropped: IBM_ASM, SATA_INIC162X, PCMCIA_XIRCOM, IPWIRELESS, CACHEFILES_ONDEMAND |
+| Firmware and data | The 10 linux-firmware ports (the meta, `firmware-map` and 8 vendor splits) at 202611xx; intel-ucode 20261110; sof 2026.09.2; fwupd and fwupd-snapshot; tzdata 2026f; ca-certificates 3.135; hwdata, iana-etc, debian-dep11 and secdb (V10) |
+| Qt | 6.12.1 (29 modules). QtWebEngine **and QtWebView** 6.11.3 (no 6.12 QtWebEngine tarball). PySide6 6.12.1 |
 | Plasma / KF / Gear | 6.8.4 / **6.32** (call 7) / 26.08.3 in pass 1 → 26.12.0 in pass 2 |
-| Toolchains | LLVM 23.1.6 group, Rust 1.100.1, Go 1.27.4, Node 26.13.1, Ruby 4.0.10, Perl latest. Python 3.15.2 if V1 passes, else 3.14.10 with `series = 3.14`. GHC 9.14.1 and zig 0.17.1 attempted |
-| Session, graphics, media | Mesa 26.3.x, PipeWire 1.6.12, WirePlumber 0.5.19, GStreamer 1.28.9, FFmpeg 9.1, Xwayland 24.1.15, wayland-protocols 1.50, GLib 2.90.2, GTK4 4.24.2, dbus 1.16.4, OpenSSH 10.6p2, Vulkan 1.4.369, elogind 257.16 (attempted, against its 13-patch musl set), Limine 12.11.x and zstd 1.6.x (guarded by U2 and U4) |
+| Toolchains | LLVM 23.1.6 group, Rust 1.100.1, Go 1.27.5, Node 26.13.1, Ruby 4.0.10, Perl latest. Python 3.15.2 if V1 passes, else 3.14.11 with `series = 3.14`. GHC 9.14.1 and zig 0.17.1 attempted |
+| Session, graphics, media | Mesa 26.3.x, PipeWire 1.6.12, WirePlumber 0.5.21, GStreamer 1.28.9, FFmpeg 9.1, Xwayland 24.1.15, wayland-protocols 1.50, GLib 2.90.2, GTK4 4.24.2, dbus 1.16.6, OpenSSH 10.6p2, Vulkan 1.4.369, elogind 257.16 (attempted, against its 13-patch musl set), Limine 12.11.x and zstd 1.6.x (guarded by U2 and U4) |
 | Browsers and mail | Firefox ESR, Thunderbird, LibreWolf (with NSS ≥ 3.133 and NSPR 4.41), Chromium from the stable channel: the latest in pass 1, rebuilt in pass 2 only if a newer one shipped |
 | Applications | The latest of everything, e.g. LibreOffice 26.8.3.1, GIMP 3.2.8, Krita 6.0.5.1, Blender 5.3.0, OBS 33, digiKam 9.2.0, mpv 0.42.0 |
 
@@ -521,9 +525,16 @@ bumps.
   - Remove `kcalutils` from 11 ports' depends and add it to `ports/removed-v0.3`.
   - kirigami-addons goes to 1.16.1 (tokodon needs ≥ 1.16.0).
   - Rebase the 33 patches. Update the meta-ports and the catalogue rows.
-  - **Go/no-go Sat 12 Dec 18:00.**
-    - If pass 2 has not built every Gear port by then, revert the family to 26.08.3 (R6).
-    - That rebuilds 247 ports, about 11 port-hours, before RC1.
+  - **Go/no-go Wed 16 Dec 18:00.**
+    - If pass 2 has not built every Gear port by then, the owner runs `git revert <the Gear
+      commit>`. Rehearsed Thu 10 Dec: `gear2612.patch` reversed gives HEAD byte for byte, with
+      `kcalutils` back, its `removed-v0.3` line gone, and dragon-media-backend and kissfft gone.
+      (`ports/update --revert` cannot do it: it resolves each name in the current tree, where
+      `kcalutils` no longer exists.)
+    - The 245 recipes then hash as in pass 1, so the 26.08.3 packages are current again and
+      nothing rebuilds, provided they are still in `build/binhost`. Pass 2 moves a package whose
+      recipe changed to `build/binhost-superseded/`, so move those 26.08.3 files back first (the
+      `C:` in their stanzas names them), then run `--phases 70_image`.
   - Verify: an app smoke on RC1 of Kontact, Dolphin, Okular, Kdenlive and Tokodon.
 - [ ] **V9 · Browsers (Tier 0)**
   - Firefox ESR, Thunderbird, LibreWolf with NSS and NSPR, and Chromium (stable) are bumped in
@@ -609,7 +620,9 @@ bumps.
   - `KDOS_BUILDER ?= kdos`. `KDOS_BUILDER=alpine` keeps `docker build -t os-dev .`.
   - `make sdk-pull` downloads the pinned asset, checks its sha256 and loads it
     (`xz -dc | $ENGINE load`). `make build` pulls once when the image is missing.
-  - New targets `make sdk`, `make sdk-load` and `make sdk-shell`.
+  - New targets `make sdk-pull`, `make sdk-load` and `make sdk-shell`. The image alone is
+    `make build KDOS_SDK_IMAGE=1 BUILD_ARGS="--phases 70_image --steps 70_image:115_sdk.sh"`; no
+    `make sdk` target.
   - Verify: a dry `make build` run under docker, rootful podman and rootless podman.
 - [ ] **S4 · Seed `kdos-sdk-v0.2` (Tier 0, owner publish Thu 3 Dec)**
   - Write `kdos-sdk-v0.2.tar.xz` and its `.sha256` with S2 from S1's root. Sign them into a
@@ -1005,9 +1018,10 @@ Test-build each in the dev image first (memory `musl-port-traps`).
   - `epson-inkjet-printer-escpr` and `escpr2`.
   - `fcitx5-unikey` and `fcitx5-table-extra`.
 - [ ] **N12 · Tier 2 "could" ports**
-  - stellarsolver and KStars (dropping its box), emacs (pgtk), libvpl and vpl-gpu-rt.
-  - pam_u2f, fish, tor, fcitx5-rime and chewing, ECL and maxima.
-  - subversion and mercurial, v4l2loopback (inside `linux`), godot, qpwgraph.
+  - libvpl and vpl-gpu-rt, pam_u2f, fish, tor, fcitx5-rime and chewing, v4l2loopback (inside
+    `linux`), qpwgraph.
+  - **Owner 2026-12-07:** stellarsolver and KStars, emacs (pgtk), ECL and maxima, subversion and
+    mercurial, and godot go to v0.4.
 - **Not in v0.3:** DXVK and vkd3d-proton (they need a mingw-w64 toolchain), and gamescope.
 
 ## T — KDOS's own tools
@@ -1174,8 +1188,8 @@ Test-build each in the dev image first (memory `musl-port-traps`).
   - A new `src/art/kdos-sounds/winter.theme`, installed as that theme's `index.theme`, with
     `Inherits=kdos,ocean,freedesktop`.
   - Selectable in System Sounds and through `kdos season`.
-- [ ] **F5 · Opt-in snow boot splash (Tier 1, cut if RC1's boots are not clean by Tue 15 Dec,
-  2.5 d)**
+- [ ] **F5 · Opt-in snow boot splash (Tier 1, 2.5 d; owner 2026-12-10: decided on the RC1 gate,
+  Fri 18 → Tue 22, and disabled before the Wed 23 cut if RC1's UEFI or BIOS boot is not clean)**
   - A new splash motion word `kdos.splash=snow`, written by bootctl only after `kdos season on`.
     Its end state is Modern's settled frame.
   - The greeter background comes from the winter wallpaper, through kdos-powerd's copy.
@@ -1230,8 +1244,9 @@ Test-build each in the dev image first (memory `musl-port-traps`).
 - [ ] **D5 · The cut checklist (Tier 0, Thu 17 → Tue 22 Dec)**
   1. The last pass is green. Every gate passes: R3, U2/U3, R7, `kdos cve`. `make check` passes.
   2. `make book-data BUILDFS=build/fs`, `make site`, `make sitecheck`.
-  3. The owner commits D2–D4 and the plan file. `plan.v0.3.md` is committed or moved out, because
-     an untracked file sets `KDOS_GIT_DIRTY` and drops the release name.
+  3. The owner commits D2–D4 together with the deletion of `plan.v0.3.md`, `plan.site.md` and
+     `plan.site.impl.md` (owner 2026-12-10), copies kept in `~/.cache/kdos-portwork/v0.3/`. No
+     untracked file stays, because one sets `KDOS_GIT_DIRTY` and drops the release name.
   4. **Owner:** tag `v0.3` on the `release/v0.3` commit and push the tag. This closes the respin
      window.
   5. `git switch --detach v0.3`. `git status --porcelain` prints nothing.
@@ -1243,9 +1258,11 @@ Test-build each in the dev image first (memory `musl-port-traps`).
      41_system rebuilds `kdos-doc` and `kdos-kfs`, whose hashes moved with D2–D4 and book-data.
      The 70_image log shows `names release v0.3`.
   7. `make release-image TAG=v0.3`, then `make release-check TAG=v0.3`, then `make book`.
-  8. `make release TAG=v0.3 PUBLISH_ARGS=--dry-run`, then **owner:** `make release TAG=v0.3`
-     (~13 h; resume on a 422).
-  9. U5 (b) on the uploaded bytes. Then **owner:** `make release-publish TAG=v0.3`. Then U5 (c),
+  8. `make release TAG=v0.3 PUBLISH_ARGS=--dry-run`, then **Claude** (owner 2026-12-10, after the
+     owner's yes): `make release TAG=v0.3` (~13 h; resume on a 422). The draft is titled
+     `KDOS v0.3 — Winter edition`.
+  9. U5 (b) on the uploaded bytes. Then **Claude**, after the owner's yes: `make release-publish
+     TAG=v0.3`. Then U5 (c),
      and check Latest, the download and the signatures as for v0.2.
   10. **Owner:** merge the PR to main (kdos.dev deploys); confirm no Jekyll run. Commit the
       `ports/sdk.idx` pin for `kdos-sdk-v0.3` on main.
@@ -1260,8 +1277,7 @@ Test-build each in the dev image first (memory `musl-port-traps`).
     prints the commands. The set includes `qt6-qtwayland` and `python3-ytmusicapi`
     (held at 1.12.2, the version AudioTube 26.08.3 names).
   - Then `make book-data BUILDFS=build/fs`, and commit `docs/kfs/data`.
-  - `pdf4qt` now builds with OCR and `gst-plugins-base` with cdparanoia: read both configure
-    logs for the feature, and open `pdf4qt`'s OCR on the rig.
+  - `gst-plugins-base` owns `libgstcdparanoia.so` in pass 1's tree; `pdf4qt`'s OCR is off.
   - `kdos-splash.c`'s hold comment gives KWin's first frame as 0.6 to 0.7 s (greeter) and 1.0 to
     1.1 s (live session) after master, and then 0.6 to 1.8 s for the margin. Measure on the rig
     and make the two agree, with `src/art/kdos-splash/kfs.md` and `boot-and-init.md`.

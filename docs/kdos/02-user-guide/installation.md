@@ -77,8 +77,11 @@ installer has no plan that shrinks a partition. See [Beside another system](#bes
   account that is not an administrator the command is `su -c 'kdos firmware sync'`, with root's
   password.
 
-The installer checks each of these and names the one that failed. It does not check memory. The
-installer runs in the live system, which needs 4 GB. To install in a virtual machine, set the
+The installer checks each of these and names the one that failed. Memory it reports and never
+refuses: the installer runs in the live system, which needs 4 GB, and on a machine under that the
+Welcome page says so and the install goes on (see
+[Known gaps](../06-reference/known-gaps.md#a-machine-under-the-memory-minimum-has-been-measured-only-in-a-virtual-machine)
+for what such a machine does). To install in a virtual machine, set the
 machine up as in
 [Try it in a virtual machine first](getting-started.md#try-it-in-a-virtual-machine-first),
 VirtualBox's type, graphics controller and disk controller included.
@@ -181,6 +184,9 @@ The pages, in order, and what each one shows or asks:
   a boot manager that skips the firmware's check started it. The firmware line then ends
   `, Secure Boot on`, and the warning says the installed computer will not start until Secure Boot
   is turned off in the firmware setup.
+- A memory warning, on a machine that reports less than 2.75 GiB, the line under which the boot
+  splash fails its `MEMORY` stage: the computer has less than the 4 GB KDOS needs, and when memory
+  runs out KDOS closes the largest application. **Next** is not held back by it.
 - **Next** waits until some disk can take the install. When none can, as on a laptop whose only
   disk in sight is the stick you started from, the page says why, such as
   `No disk here can take the install: /dev/sda is the medium this runs from.`
@@ -503,6 +509,11 @@ This page shows what the installer measured about this machine: the processor an
 count, memory, the number of disks visible, the *install size* (how much the install will copy),
 and the firmware.
 
+On a machine that reports less than 2.75 GiB of memory, the line under which the boot splash fails
+its `MEMORY` stage, the memory row is drawn in the warning colour and reads, for example,
+`1.9G, under the 4 GB KDOS needs: the largest application is closed when memory runs out`. It
+refuses nothing.
+
 Below that is a preflight list, a set of checks made before anything starts. Each line reads as a
 pass, or, marked `!`, says what is wrong and what it costs:
 
@@ -784,8 +795,9 @@ after `cfdisk`. The root you choose there is then encrypted, destroying what was
 the reuse plan shows no checkbox. The Summary's `encryption` line says so. If you do not want
 that, untick encryption on the erase plan before you switch.
 
-An encrypted install has not been booted end to end; see
-[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-not-been-booted-from-an-install).
+An encrypted install of the two-slot layout has been booted in a virtual machine, on UEFI and on
+BIOS firmware; the one-root layout and physical hardware have not. See
+[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine).
 
 #### The reuse plan
 
@@ -1373,10 +1385,10 @@ or on the whole volume group of the two-slot layout. Three things follow:
 - There is no recovery key and no way into the machine without the passphrase.
 - Encryption cannot be added or removed afterwards without installing again.
 
-No encrypted install has been booted end to end. The unlock path described below is tested on the
-build host against stub tools (stand-ins for the real programs), not on a booted encrypted disk,
-so encryption is offered without that proof. See
-[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-not-been-booted-from-an-install).
+An encrypted install of the two-slot layout has been booted in a virtual machine, on UEFI and on
+BIOS firmware: the passphrase typed at the splash opened the container, and both slots booted from
+it. The one-root layout and physical hardware have not been booted encrypted. See
+[Known gaps](../06-reference/known-gaps.md#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine).
 
 An image without `cryptsetup`, the tool that sets LUKS up, refuses encryption on the Layout page,
 before anything is written.
@@ -1474,11 +1486,12 @@ since the last update are not in the other, and files under `/home` are the same
 
 An update carries this machine's state into the new slot when it is armed:
 
-- A configuration file you have not edited takes the new version's default.
+- A configuration file you have not edited takes the new version's default, including the files
+  KDOS itself puts in `/etc`.
 - A configuration file you edited keeps your copy. The new default is left beside it as
   `<file>.kdos-new`. Inside a directory whose name ends in `.d`, it is left as the hidden
   `.<file>.kdos-new` instead, because a program reading every file of the directory would
-  otherwise read the new default too.
+  otherwise read the new default too. `kdos update notes` lists these files.
 - The account databases are merged by name.
 - Machine state such as the network connections, Bluetooth pairings, the login screen's state and
   the crontabs follows.

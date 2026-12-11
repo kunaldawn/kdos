@@ -86,7 +86,7 @@ on hotplug.
 **The initramfs's `lvm.conf`** is a different file, written into the initramfs alone, from
 `script/phases/70_image/090_initramfs.sh`:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=353-361 pin=9b5a3ded256f -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=355-363 pin=9b5a3ded256f -->
 
 **[`/etc/init.d/03_lvm.sh`]{.idx}**, from `fs/etc/init.d/03_lvm.sh`. Its `start` activates the groups.
 When any group is active, it also checks and mounts the `fstab` entries the earlier `mount -a`
@@ -110,7 +110,7 @@ system log (`mdadm.conf(5)`).
 **The RAID step of the initramfs**, from `script/phases/70_image/090_initramfs.sh`, assembles every
 array whose members it finds, on the live medium and on an installed system:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=715-723 pin=1019c6f0eacb -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=717-725 pin=1019c6f0eacb -->
 
 ## Usage
 
@@ -390,4 +390,4 @@ replace it as in [Replacing a failed disk](#replacing-a-failed-disk).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 403.* Previous: [402. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [404. Disk health](disk-health.md)
+*Part XVI. System administration, chapter 404.* Previous: [403. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [405. Disk health](disk-health.md)

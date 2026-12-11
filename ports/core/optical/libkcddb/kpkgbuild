@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkcddb
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8c8b77ac7e907f8f660cd6adebe4095b38f7394018b5d026ab236d52b9ab1c9f  libkcddb-26.08.3.tar.xz
+sha256      = 64b05d782567ed3d16776f5cb04c1f1db20d0772af32a883328c91c49a88e150  libkcddb-26.12.0.tar.xz
 description = KDE CDDB client library — audio CD track names for K3b
 homepage    = https://invent.kde.org/multimedia/libkcddb
 license     = LGPL-2.0-or-later AND GPL-2.0-or-later

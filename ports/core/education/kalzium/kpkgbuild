@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kalzium
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 72c24842a840c10127fb231eb817bcaf7eac4718ab77fcd68f83049a7a33918b  kalzium-26.08.3.tar.xz
+sha256      = ab066721329276edef3c53fcb8b6e8722d0270302ccce640d7557c8f1dc58cb5  kalzium-26.12.0.tar.xz
 description = KDE periodic table of the elements — properties, isotopes, spectra and a molar mass calculator
 homepage    = https://apps.kde.org/kalzium/
 license     = GPL-2.0-or-later

@@ -36,12 +36,18 @@ articles in its own files under the user's data directory, not in
   KUserFeedback, the library through which Akregator would submit usage statistics.
   KUserFeedback is not a port, and refusing the search keeps a stray copy in the build root from
   turning telemetry on.
+- `-D USE_MOLD_LINKER=OFF` — links with the toolchain's own linker. Upstream's default switches
+  to `mold` whenever one is installed, so without the flag the linker would depend on what is
+  present in the build root.
 
 ## Notes
 
 Akregator puts an icon in the system tray through
 [kstatusnotifieritem](#port-kstatusnotifieritem). That needs a StatusNotifierItem host on the
 session bus, and the Plasma panel's system tray is one.
+
+The Miniflux plugin keeps a Miniflux account's API token in the Secret Service through
+[qtkeychain](#port-qtkeychain), which the configure requires.
 
 The Wayland app id is `org.kde.akregator`, which `main.cpp` sets as the desktop file name. It is
 also the name of the entry upstream installs. That entry carries no `StartupWMClass`, so the task

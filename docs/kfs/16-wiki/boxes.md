@@ -94,9 +94,9 @@ that the base is built on:
 
 An application row and its description, as an example:
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=536-536 pin=d92f7d53bf6d -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=546-546 pin=d92f7d53bf6d -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=848-848 pin=27d64783c680 -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=858-858 pin=27d64783c680 -->
 
 The format of every line kind is in
 [The catalogue file](../../kdos/04-programs/kdos-appbox.md#the-catalogue-file).
@@ -753,4 +753,4 @@ A profile change has no effect
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 434.* Previous: [433. Packs](packs.md) · [Contents](../README.md) · Next: [435. Containers](containers.md)
+*Part XVI. System administration, chapter 435.* Previous: [434. Packs](packs.md) · [Contents](../README.md) · Next: [436. Containers](containers.md)

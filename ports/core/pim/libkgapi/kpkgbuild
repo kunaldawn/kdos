@@ -10,10 +10,10 @@
 
 
 name        = libkgapi
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 204b05b32d50f269c0a633201d21d66bf6ae93a72ce572a24c6afd38aeffe5c4  libkgapi-26.08.3.tar.xz
+sha256      = 2b4e348017a3e4e2f5677ac2d604f5bfaa5a917d7d2aabaf99992ea6f995b817  libkgapi-26.12.0.tar.xz
 description = KDE library for Google Calendar, People, Drive, Tasks and Blogger APIs, with a SASL XOAUTH2 plugin
 homepage    = https://invent.kde.org/pim/libkgapi
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-3-Clause AND CC0-1.0

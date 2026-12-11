@@ -922,6 +922,60 @@ if "swap volume shared by both slots, 2048 MiB" not in text:
              "page's swap volume:\n" + "\n".join(lines[1 + y:1 + y + h]))
 PYEOF
 echo "  kinstall's every page whole at 80 columns, and the A/B swap named as Layout names it"
+# Under KI_MEM_LOW_KB, the line rcS's splash fails its MEMORY stage at, the
+# Welcome page's memory row says the machine is under the 4 GB KDOS needs, in
+# the warning slot and wrapped whole at 80x33; at the line, or with no
+# MemTotal read, the row is the size alone in the text slot.
+pccut 30 welcome plain .mem1943 PAGEDRAW_MEM_KB=1989632
+pccut 30 welcome plain .memline PAGEDRAW_MEM_KB=2883584
+pccut 30 welcome plain .memnone
+python3 -I - "$OUT/pagedraw" "$pc" fs/etc/init.d/rcS src/system/kinstall-core/kinstall-core.h <<'PYEOF' || exit 1
+import os, re, subprocess, sys
+pagedraw, pc, rcs, hdr = sys.argv[1:5]
+def draw(kb, row=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PAGEDRAW_")}
+    env["PAGEDRAW_DISK_GB"] = "30"
+    if kb:
+        env["PAGEDRAW_MEM_KB"] = kb
+    if row is not None:
+        env["PAGEDRAW_CELLROW"] = str(row)
+    return subprocess.run([pagedraw, "welcome", "80", "33", pc + ".plain"], env=env,
+                          capture_output=True, text=True, check=True).stdout
+def memrow(kb):
+    lines = draw(kb).split("\n")
+    x, y, w, h = map(int, lines[0].split()[2:])
+    rows = [l[x:x + w] for l in lines[1 + y:1 + y + h]]
+    for i, r in enumerate(rows):
+        if r.startswith("memory "):
+            break
+    else:
+        sys.exit("  kinstall's Welcome page draws no memory row (%s KiB)" % kb)
+    text = [r]
+    for r2 in rows[i + 1:]:
+        if r2[:12].strip() or not r2.strip():
+            break
+        text.append(r2)
+    col = x + len(r) - len(r[6:].lstrip())
+    fg = dict(re.findall(r"^# cell (\d+) (\S+) \S+$", draw(kb, y + i), re.M))
+    return " ".join(" ".join(t.split()) for t in text), fg.get(str(col))
+low, lowfg = memrow("1989632")
+line, linefg = memrow("2883584")
+none, nonefg = memrow("")
+if "under the 4 GB KDOS needs" not in low:
+    sys.exit("  kinstall's Welcome page does not warn at 1943 MiB: " + low)
+for t, v in (("2883584 KiB", line), ("no MemTotal", none)):
+    if "4 GB" in v:
+        sys.exit("  kinstall's Welcome page warns of memory at %s: %s" % (t, v))
+if lowfg is None or lowfg == linefg or linefg != nonefg:
+    sys.exit("  kinstall's low-memory row is not drawn apart from an ample one "
+             "(fg %s, %s, %s)" % (lowfg, linefg, nonefg))
+m = re.search(r'"\$_kb" -lt (\d+)', open(rcs).read())
+k = re.search(r"#define KI_MEM_LOW_KB (\d+)", open(hdr).read())
+if not m or not k or m.group(1) != k.group(1):
+    sys.exit("  KI_MEM_LOW_KB (%s) is not the line rcS's MEMORY stage fails at (%s)"
+             % (k and k.group(1), m and m.group(1)))
+PYEOF
+echo "  kinstall's Welcome page warns under rcS's memory line, and only there"
 # A finished install, 71 seconds long and finished long ago: the Install
 # page's elapsed time stopped at 01:11 and Done's figure agrees in words and
 # number, and its text says to restart before the medium comes out (the live
@@ -2799,10 +2853,12 @@ fi
 # THE GRAFT RECORD IS THE STORE'S. Two share directories over one store are
 # the two slots of an A/B machine over /home/.kdos/packs: a data pack grafted
 # in slot A after slot B was filled and armed must be in B's /usr/share once B
-# starts, from the one record inside the store, written once per link.
+# starts, from the one record inside the store, written once per link. Slot
+# B's share directory does not exist, as a destination's parent does not on a
+# root without the package that reads it: the regraft makes the link's parent.
 GR="$OUT/graftrec"
 rm -rf "$GR"
-mkdir -p "$GR/store" "$GR/slot-a" "$GR/slot-b" "$GR/home"
+mkdir -p "$GR/store" "$GR/slot-a" "$GR/home"
 cp "$PKS/data.tiles.kpack" "$GR/store/"
 grp() { KDOS_PACK_HOME="$GR/home" KDOS_PACK_SHARE="$GR/$1" "$OUT/kdos-packd" "${@:2}"; }
 grp slot-b --fixture-start "$GR/store" >/dev/null || { echo "  FAIL  a start over an empty record"; exit 1; }
@@ -2822,6 +2878,31 @@ test "$(grep -c "^data.tiles	" "$GR/store/pack-manifest")" = 3 \
     || { echo "  FAIL  a graft made twice is recorded twice:"; cat "$GR/store/pack-manifest"; exit 1; }
 ! ls "$GR/store" | grep -q '\.tmp' || { echo "  FAIL  a record write left its temporary file"; exit 1; }
 echo "  ok    the graft record is the store's: a pack grafted after the arm is in the other slot when it starts"
+# A GRAFT LANDS BESIDE WHAT THE ROOT ALREADY HOLDS. A destination two levels
+# under directories the share lacks gets its parents; a file linked into a
+# real directory another package owns leaves that directory and its files as
+# they are; a destination that is already a real file is not replaced, and
+# the pack's other links are still made. An ungraft takes the links and
+# leaves the parents and the real files.
+GD="$OUT/graftdeep"
+rm -rf "$GD"
+mkdir -p "$GD/store" "$GD/share/own" "$GD/home"
+printf 'kept\n' > "$GD/share/own/kept.dat"
+printf 'theirs\n' > "$GD/share/own/taken.dat"
+printf 'id = data.deep\nkind = data\nversion = 1\ngraft = models models/sub/set\ngraft = langs/one.dat own/one.dat\ngraft = langs/taken.dat own/taken.dat\n' \
+    > "$OUT/deep.meta"
+"$OUT/kdos-pack" assemble "$OUT/stub.img" "$OUT/deep.meta" "$GD/store/data.deep.kpack" >/dev/null
+gdp() { KDOS_PACK_HOME="$GD/home" KDOS_PACK_SHARE="$GD/share" "$OUT/kdos-packd" "$@"; }
+gdp --fixture-graft "$GD/store" data.deep 2>&1 | grep -qx 'data.deep: 2 graft(s)' \
+    && test -L "$GD/share/models/sub/set" && test -L "$GD/share/own/one.dat" \
+    && test -d "$GD/share/own" && test ! -L "$GD/share/own" && test ! -L "$GD/share/own/taken.dat" \
+    && test "$(cat "$GD/share/own/kept.dat" "$GD/share/own/taken.dat")" = "$(printf 'kept\ntheirs')" \
+    || { echo "  FAIL  a graft into a missing parent or beside a real file"; ls -lR "$GD/share"; exit 1; }
+gdp --fixture-ungraft "$GD/store" data.deep | grep -qx 'data.deep: 2 graft(s) removed' \
+    && test ! -e "$GD/share/models/sub/set" && test ! -L "$GD/share/models/sub/set" && test -d "$GD/share/models/sub" \
+    && test ! -L "$GD/share/own/one.dat" && test -f "$GD/share/own/kept.dat" && test -f "$GD/share/own/taken.dat" \
+    || { echo "  FAIL  an ungraft took more than its links"; ls -lR "$GD/share"; exit 1; }
+echo "  ok    a graft makes its missing parents and links a file into a real directory, beside its files"
 # The other way round: one share path, as both roots spell /usr/share, that
 # is slot A's directory and then slot B's. An ungraft in A removes A's link;
 # B's goes when B starts, and a link B's share holds that no graft made stays.
@@ -6068,7 +6149,10 @@ _ucbh() {  # <sed expression>: the cache's binhost index, rewritten by it
 }
 _ucbh 's/^I:[0-9]*$/I:9000000000000000/'
 rc=0; upd install --dry-run tiny > "$UC/inst" 2>&1 || rc=$?
-test "$rc" = 1 && grep -q '^kdos update: the packages take .* once installed and / has .* free$' "$UC/inst" \
+# With the download cache on the root's own filesystem the sentence also
+# counts the downloads: "... once installed and their downloads <n> more in
+# <cache>, and / has <n> free".
+test "$rc" = 1 && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free$' "$UC/inst" \
     || { echo "  an install that cannot fit on the root was not refused ($rc):"; cat "$UC/inst"; exit 1; }
 _ucbh '/^I:/d'
 upd install --dry-run tiny > "$UC/inst" 2>&1 && grep -qx 'installed 0' "$UC/inst" \
@@ -6477,6 +6561,30 @@ _bti=$(awk 'BEGIN { RS = "" } /(^|\n)P:app2(\n|$)/ { if (match($0, /I:[0-9]+/)) 
 rm -f "$BO/groups"
 rm -rf "$BO/ports/app2" "$BO/repo/app2-1.0-1.tar.xz" "$BO/sys"
 echo "  a slot apply takes the build-only ports its roots' N: lines name, a source build's and no other; so do the build tools"
+# A package that is behind goes in with every dependency its newer recipe
+# gained that the root lacks, ahead of it: old is installed at 1.0, its 2.0
+# recipe depends on newdep, and the world set names old alone. Without
+# newdep, a port whose files moved into a port it now depends on loses them.
+GD="$OUT/gaineddep"
+rm -rf "$GD"
+mkdir -p "$GD/ports/old" "$GD/ports/newdep" "$GD/db" "$GD/sys/var/lib/kdos" "$GD/cache"
+for p in old:2.0 newdep:1.0; do
+    printf 'name        = %s\nversion     = %s\nrelease     = 1\ndescription = a synthetic port\nhomepage    = https://example.invalid/\n' \
+        "${p%%:*}" "${p#*:}" > "$GD/ports/${p%%:*}/kpkgbuild"
+done
+printf 'depends     = newdep\n' >> "$GD/ports/old/kpkgbuild"
+printf '1.0 1\n' > "$GD/db/old"
+printf 'old\n' > "$GD/sys/var/lib/kdos/world"
+env PORT_REPO="$GD/ports" KPKG_CONF=/nonexistent PKGDB_DIR="$GD/db" \
+    KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$GD/state" \
+    KDOS_UPDATE_CACHE="$GD/cache" KDOS_UPDATE_SYSROOT="$GD/sys" \
+    KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+    "$OUT/kdos" update apply --dry-run --in-place --binhost > "$GD/plan" 2>&1 || :
+awk '/^  newdep +- +→ 1\.0-1:/ { d = NR } /^  old +1\.0 +→ 2\.0-1:/ { o = NR }
+     END { exit !(d && o && d < o) }' "$GD/plan" \
+    || { echo "  a behind package's new dependency is not planned before it:"; cat "$GD/plan"; exit 1; }
+rm -rf "$GD"
+echo "  a package that is behind is installed after every dependency its newer recipe gained"
 # `kpkg index --buildonly` writes that line: the build-only ports among the
 # installed packages providing a package's recorded run-time needs. app needs
 # tiny (build-only) and zlib (not); tiny's record is empty; boa has none and
@@ -6624,7 +6732,7 @@ rc=0; upd install --dry-run --prebuilt smalls > "$UC/inst" 2>&1 || rc=$?
 _ucbh ''
 rm -rf "$UC/bhx"
 test "$rc" = 1 && ! grep -q '^==> smalls' "$UC/inst" \
-    && grep -q '^kdos update: the packages take .* once installed and / has .* free; smalls does not fit$' "$UC/inst" \
+    && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free; smalls does not fit$' "$UC/inst" \
     || { echo "  a group that cannot fit on the root (exit $rc) prints:"; cat "$UC/inst"; exit 1; }
 # What the installer recorded because the binhost did not answer: --pending
 # takes it, and a dry run leaves the record where it is.
@@ -6855,11 +6963,11 @@ fi
 rc=0; upd install --dry-run -x >/dev/null 2>&1 || rc=$?
 test "$rc" = 2 || { echo "  an option as the port name exited $rc, not 2"; exit 1; }
 # `notes --json` is the What's New page's document: the running version, the
-# other slot's (none recorded here), not the live medium, and the tree's
-# RELEASE as one string.
+# other slot's (none recorded here), not the live medium, the tree's
+# RELEASE as one string, and no /etc file kept.
 KDOS_BOOTSTATE="$UC/nobootstate" upd notes --json > "$UC/notes" \
     || { echo "  notes --json failed"; exit 1; }
-grep -qxF '{"version":"0.2.13","previous":"","went_back":false,"live":false,"notes":"Plasma 6.8.2.\n"}' "$UC/notes" \
+grep -qxF '{"version":"0.2.13","previous":"","went_back":false,"live":false,"notes":"Plasma 6.8.2.\n","kept":[]}' "$UC/notes" \
     || { echo "  the notes document is:"; cat "$UC/notes"; exit 1; }
 # Two writers of the update document at once (kdos-sysupdated's refresh and a
 # fetch) each rename a temp file of their own: neither fails, and the
@@ -10387,7 +10495,17 @@ ntenv "$OUT/kdos" update notes --json | grep -qF '"previous":"0.2.14","went_back
 ntrec 0.2.12 bbbb2222 '' > "$NT/esp/EFI/kdos/b/release"
 ntenv "$OUT/kdos" update notes --json | grep -qF '"previous":"0.2.12","went_back":false' \
     || { echo "  an update between records with no tree time is not named as one:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
-echo "  a fresh install names nothing, an update its version before, a rollback the version it left"
+# The pairs kdos-bootctl settle kept are listed after the notes, and in
+# `kept`, empty when there are none.
+ntenv "$OUT/kdos" update notes --json | grep -qF '"kept":[]}' \
+    || { echo "  notes with nothing kept do not say so:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
+mkdir -p "$NT/a/var/lib/kdos"
+printf '/etc/hostname\n/etc/sddm.conf.d/kde_settings.conf\n' > "$NT/a/var/lib/kdos/etc-kept"
+ntenv "$OUT/kdos" update notes --json | grep -qF '"kept":["/etc/hostname","/etc/sddm.conf.d/kde_settings.conf"]}' \
+    || { echo "  the kept pairs are not in the notes:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
+ntenv "$OUT/kdos" update notes | grep -qx '  /etc/sddm.conf.d/kde_settings.conf' \
+    || { echo "  the plain notes do not list the kept pairs"; ntenv "$OUT/kdos" update notes; exit 1; }
+echo "  a fresh install names nothing, an update its version before, a rollback the version it left; kept /etc pairs listed"
 echo
 echo "==> kdos update apply stops on SIGINT the way it stops on SIGTERM"
 # A SIGINT sent to the apply alone ends the run through the same cancel as
@@ -10953,6 +11071,13 @@ test "$(rel_asset swcatalog/xml/kdos-binhost.xml)" = swcatalog--xml--kdos-binhos
     test "$(rel_gh_name 'libsigc++3-3.6.0-1.tar.xz')" = libsigc.3-3.6.0-1.tar.xz && \
     test "$(rel_gh_name 'libcdio-paranoia-10.2+2.0.2-1.tar.xz')" = libcdio-paranoia-10.2.2.0.2-1.tar.xz \
     || { echo "  a path is not made flat, or GitHub's renaming is not predicted"; exit 1; }
+printf 'NAME="KDOS"\nPRETTY_NAME="KDOS 0.3 — Winter edition"\n' > "$RI/os-release.ed"
+printf 'NAME="KDOS"\nPRETTY_NAME="KDOS 0.4"\n' > "$RI/os-release.plain"
+test "$(rel_title v0.3 "$RI/os-release.ed")" = "KDOS v0.3 — Winter edition" && \
+    test "$(rel_title v0.4 "$RI/os-release.plain")" = "KDOS v0.4" && \
+    rel_titled "KDOS v0.3 — Winter edition" v0.3 && rel_titled "KDOS v0.3" v0.3 && \
+    ! rel_titled "KDOS v0.3: binhost 01" v0.3 && ! rel_titled "KDOS v0.31" v0.3 \
+    || { echo "  the release title does not carry the edition, or its own release is not told from a lane's"; exit 1; }
 rel_entries "$IM/r2/kdos-update.idx" | while read -r sha size rel asset path; do
     cp "$IM/r2/$asset" "$RI/rel/image-0.3.1/$asset"
     printf '%s %s image-0.3.1 %s %s\n' "$sha" "$size" "$asset" "$path"
@@ -11073,6 +11198,123 @@ test "$(cat "$CY/slot/etc/sddm.conf.d/kde_settings.conf")" = "$(printf '[Autolog
     test ! -e "$CY/slot/etc/sddm.conf.d/kde_settings.conf.kdos-new" \
     || { echo "  a .d file's new default is not a dotfile:"; ls -a "$CY/slot/etc/sddm.conf.d"; exit 1; }
 echo "  untouched takes the new default, edited keeps its own, accounts merge, fstab keeps the slot's root, state follows; mount points made, .d defaults hidden"
+echo
+echo "==> a release's untouched /etc default takes the next release's, at the arm and on the root an update wrote"
+# fs/etc and the files the image build writes under /etc are owned by no
+# package, so only a release list (/usr/share/kdos/etc-pristine/<release>,
+# `<sha256>  etc/<path>`) says a kept copy is a default nobody edited. kdos image carry reads the lists of
+# the running root and of the slot; kdos-bootctl settle, which the initramfs
+# runs on every disk boot, puts the .kdos-new of such a file in its place on
+# a root a carry without the lists armed, and lists every other pair in
+# /var/lib/kdos/etc-kept.
+relsha() { printf '%b' "$1" | sha256sum | cut -d' ' -f1; }
+CY="$OUT/carry-rel"
+rm -rf "$CY"
+mkdir -p "$CY/run/etc/init.d" "$CY/run/var/lib/kpkg/db/.files" "$CY/slot/etc/init.d" \
+         "$CY/slot/usr/share/kdos/etc-pristine"
+printf 'VERSION="0.2"\n' > "$CY/run/etc/os-release"
+printf 'VERSION="0.3"\n' > "$CY/slot/etc/os-release"
+printf 'old rcS\n' > "$CY/run/etc/init.d/rcS"
+printf 'new rcS\n' > "$CY/slot/etc/init.d/rcS"
+printf 'mine\n' > "$CY/run/etc/shells"
+printf 'new shells\n' > "$CY/slot/etc/shells"
+{
+    echo '# a release list'
+    printf '%s  etc/os-release\n' "$(relsha 'VERSION="0.2"\n')"
+    printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')"
+    printf '%s  etc/shells\n' "$(relsha 'shipped shells\n')"
+} > "$CY/slot/usr/share/kdos/etc-pristine/v0.2"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null \
+    || { echo "  the carry with a release list failed"; exit 1; }
+grep -qx 'VERSION="0.3"' "$CY/slot/etc/os-release" && \
+    test "$(cat "$CY/slot/etc/init.d/rcS")" = "new rcS" && \
+    test ! -e "$CY/slot/etc/os-release.kdos-new" && \
+    test ! -e "$CY/slot/etc/init.d/.rcS.kdos-new" \
+    || { echo "  a release's untouched default did not take the slot's newer copy"; ls -a "$CY/slot/etc" "$CY/slot/etc/init.d"; exit 1; }
+test "$(cat "$CY/slot/etc/shells")" = mine && \
+    test "$(cat "$CY/slot/etc/shells.kdos-new")" = "new shells" \
+    || { echo "  an edited release default was not kept with the new default beside it"; exit 1; }
+# The running root's own list counts as much as the slot's.
+rm -rf "$CY/slot" && mkdir -p "$CY/slot/etc/init.d" "$CY/run/usr/share/kdos/etc-pristine"
+mv "$CY/run/etc/shells" "$CY/shells.mine"
+printf 'new rcS\n' > "$CY/slot/etc/init.d/rcS"
+printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')" > "$CY/run/usr/share/kdos/etc-pristine/image"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null && \
+    test "$(cat "$CY/slot/etc/init.d/rcS")" = "new rcS" \
+    || { echo "  the running root's own release list was not read"; exit 1; }
+
+# A root a carry without the lists armed: each kept default and its new
+# copy beside it, as the v0.2 client leaves them.
+ST="$OUT/settle"
+rm -rf "$ST"
+mkdir -p "$ST/etc/init.d" "$ST/etc/sddm.conf.d" "$ST/usr/share/kdos/etc-pristine" "$OUT/settle-out"
+printf 'VERSION="0.2"\n' > "$ST/etc/os-release"
+printf 'VERSION="0.3"\n' > "$ST/etc/os-release.kdos-new"
+printf 'old rcS\n' > "$ST/etc/init.d/rcS"
+printf 'new rcS\n' > "$ST/etc/init.d/.rcS.kdos-new"
+chmod 755 "$ST/etc/init.d/.rcS.kdos-new"
+printf '[General]\nold\n' > "$ST/etc/sddm.conf.d/00-kdos.conf"
+printf '[General]\nnew\n' > "$ST/etc/sddm.conf.d/.00-kdos.conf.kdos-new"
+printf 'mine\n' > "$ST/etc/shells"
+printf 'new shells\n' > "$ST/etc/shells.kdos-new"
+printf 'myhost\n' > "$ST/etc/hostname"
+printf 'kdos\n' > "$ST/etc/hostname.kdos-new"
+printf 'outside\n' > "$OUT/settle-out/target"
+ln -s "$OUT/settle-out/target" "$ST/etc/linked"
+printf 'new linked\n' > "$ST/etc/linked.kdos-new"
+{
+    printf '%s  etc/os-release\n' "$(relsha 'VERSION="0.2"\n')"
+    printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')"
+    printf '%s  etc/sddm.conf.d/00-kdos.conf\n' "$(relsha '[General]\nold\n')"
+    printf '%s  etc/linked\n' "$(relsha 'outside\n')"
+    printf '%s  etc/shells\n' "$(relsha 'shipped shells\n')"
+} > "$ST/usr/share/kdos/etc-pristine/v0.2"
+ln -sf "$OUT/kdos-tools" "$OUT/settle-out/kdos-bootctl"
+"$OUT/settle-out/kdos-bootctl" settle "$ST" > "$OUT/settle-out/log" \
+    || { echo "  kdos-bootctl settle failed:"; cat "$OUT/settle-out/log"; exit 1; }
+grep -qx 'VERSION="0.3"' "$ST/etc/os-release" && \
+    test "$(cat "$ST/etc/init.d/rcS")" = "new rcS" && \
+    test "$(stat -c %a "$ST/etc/init.d/rcS")" = 755 && \
+    test "$(printf '[General]\nnew')" = "$(cat "$ST/etc/sddm.conf.d/00-kdos.conf")" && \
+    test ! -e "$ST/etc/os-release.kdos-new" && test ! -e "$ST/etc/init.d/.rcS.kdos-new" && \
+    test ! -e "$ST/etc/sddm.conf.d/.00-kdos.conf.kdos-new" \
+    || { echo "  a kept release default did not take its new copy:"; ls -aR "$ST/etc"; exit 1; }
+test "$(cat "$ST/etc/shells")" = mine && test -f "$ST/etc/shells.kdos-new" && \
+    test "$(cat "$ST/etc/hostname")" = myhost && test -f "$ST/etc/hostname.kdos-new" \
+    || { echo "  an edited file or one no list names was replaced"; exit 1; }
+test -L "$ST/etc/linked" && test "$(cat "$OUT/settle-out/target")" = outside && \
+    test -f "$ST/etc/linked.kdos-new" \
+    || { echo "  settle replaced a link, or wrote through it"; exit 1; }
+printf '/etc/hostname\n/etc/linked\n/etc/shells\n' | cmp -s - "$ST/var/lib/kdos/etc-kept" \
+    || { echo "  the kept pairs are not listed:"; cat "$ST/var/lib/kdos/etc-kept"; exit 1; }
+grep -qx '3 configuration files took the new default' "$OUT/settle-out/log" \
+    || { echo "  settle did not say what it replaced:"; cat "$OUT/settle-out/log"; exit 1; }
+# Settled once is settled: nothing changes, and the list keeps its inode.
+_ino=$(stat -c %i "$ST/var/lib/kdos/etc-kept")
+"$OUT/settle-out/kdos-bootctl" settle "$ST" > "$OUT/settle-out/log2" && \
+    ! grep -q 'took the new default' "$OUT/settle-out/log2" && \
+    test "$(stat -c %i "$ST/var/lib/kdos/etc-kept")" = "$_ino" \
+    || { echo "  a second settle changed the root:"; cat "$OUT/settle-out/log2"; exit 1; }
+# A pair resolved by hand leaves the list; with none left the list goes.
+rm "$ST/etc/shells.kdos-new" "$ST/etc/hostname.kdos-new" "$ST/etc/linked.kdos-new"
+"$OUT/settle-out/kdos-bootctl" settle "$ST" >/dev/null && test ! -e "$ST/var/lib/kdos/etc-kept" \
+    || { echo "  the list outlived its pairs"; exit 1; }
+# A root that cannot be written keeps its pairs and fails without stopping
+# anything; the next boot settles it.
+if [ "$(id -u)" != 0 ]; then
+    printf 'VERSION="0.2"\n' > "$ST/etc/os-release"
+    printf 'VERSION="0.3"\n' > "$ST/etc/os-release.kdos-new"
+    chmod 555 "$ST/etc"
+    "$OUT/settle-out/kdos-bootctl" settle "$ST" >/dev/null 2>&1 \
+        && { chmod 755 "$ST/etc"; echo "  a settle that could not replace a file reported success"; exit 1; }
+    chmod 755 "$ST/etc"
+    grep -qx 'VERSION="0.2"' "$ST/etc/os-release" && test -f "$ST/etc/os-release.kdos-new" \
+        || { echo "  a failed settle lost a file"; exit 1; }
+fi
+"$OUT/kdos" image settle "$ST" >/dev/null && grep -qx 'VERSION="0.3"' "$ST/etc/os-release" \
+    || { echo "  kdos image settle did not settle the root"; exit 1; }
+rm -rf "$CY" "$ST" "$OUT/settle-out"
+echo "  a listed release default takes the new copy at the arm and at boot; edited, unlisted and linked files kept and listed; settled once is settled"
 
 echo
 echo "==> kdos update offers a newer slot image and writes it into the inactive slot"
@@ -13328,6 +13570,8 @@ assert b["install_bytes"] > a["install_bytes"], (a["install_bytes"], b["install_
 # A reused root keeps 2 GiB free past the copy, and a disk the margin too.
 assert a["root_need_bytes"] == a["install_bytes"] + (2048 << 20), a
 assert a["need_bytes"] == a["root_need_bytes"] + (768 << 20), a
+# The memory line a front end warns under is kinstall's, rcS's 2.75 GiB.
+assert a["memory_low_kb"] == 2883584, a
 PYEOF
 "$KI" --payload-kb 4963328 >/dev/null 2>&1 \
     && { echo "  --payload-kb was taken without --dump"; exit 1; }
@@ -18055,7 +18299,7 @@ echo "==> kdos firmware sync names the vendor ports the hardware asks for"
 # $PATH answers from modinfo/<module>), a /dev/kmsg, and a root with the
 # firmware map, two vendor ports installed and their files. The plan names
 # the port a missing file belongs to, once, with the first reason found:
-# the kernel log's failed load (atheros), a module alias matched (nouveau
+# the kernel log's failed load (qualcomm), a module alias matched (nouveau
 # for nvidia) and a built-in driver's alias (amdgpu, through its wildcard
 # firmware name). Satisfied files (i915, r8169 bound by its driver link,
 # iwlwifi in the log), a dependency-free btusb, a path no port ships and
@@ -18080,8 +18324,8 @@ fw() {
 rc=0; fw sync --dry-run --root "$FW/root" > "$FW/plan" 2> "$FW/err" || rc=$?
 test "$rc" = 1 || { echo "  a dry run that names ports exited $rc, not 1"; cat "$FW/err"; exit 1; }
 printf '%s\n' "firmware-amd module amdgpu, pci 0000:04:00.0" \
-    "firmware-atheros the kernel could not load ath11k/WCN6855/hw2.0/amss.bin" \
-    "firmware-nvidia module nouveau, pci 0000:01:00.0" |
+    "firmware-nvidia module nouveau, pci 0000:01:00.0" \
+    "firmware-qualcomm the kernel could not load ath11k/WCN6855/hw2.0/amss.bin" |
     diff - "$FW/plan" > /dev/null || { echo "  the plan is not the fixture's:"; cat "$FW/plan"; exit 1; }
 grep -qF 'nope/unknown.bin, which no port ships' "$FW/err" ||
     { echo "  a failed load no port ships was not reported"; cat "$FW/err"; exit 1; }
@@ -18091,11 +18335,11 @@ test "$rc" = 1 || { echo "  the JSON dry run exited $rc, not 1"; exit 1; }
 python3 -I -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert [p["port"] for p in d["ports"]] == ["firmware-amd", "firmware-atheros", "firmware-nvidia"], d
+assert [p["port"] for p in d["ports"]] == ["firmware-amd", "firmware-nvidia", "firmware-qualcomm"], d
 assert d["unshipped"] == ["nope/unknown.bin"] and d["kernel_log"] and d["modules"], d
 ' "$FW/doc" || { echo "  the JSON plan is wrong:"; cat "$FW/doc"; exit 1; }
 fw sync --dry-run --all --root "$FW/root" | cut -d' ' -f1 | tr '\n' ' ' > "$FW/all" || :
-test "$(cat "$FW/all")" = "firmware-amd firmware-atheros firmware-brcm firmware-nvidia " ||
+test "$(cat "$FW/all")" = "firmware-amd firmware-broadcom firmware-nvidia firmware-qualcomm " ||
     { echo "  --all is not every uninstalled port of the map: $(cat "$FW/all")"; exit 1; }
 printf '20260916 1\n' > "$FW/root/var/lib/kpkg/db/firmware-nvidia"
 if fw sync --dry-run --root "$FW/root" 2>/dev/null | grep -q firmware-nvidia; then
@@ -18117,8 +18361,8 @@ if [ "$(id -u)" = 0 ]; then
     test "$rc" = 1 || { echo "  a failed install exited $rc, not 1"; cat "$FW/out"; exit 1; }
     printf '%s\n' "update fetch --binhost-only" \
         "update install --prebuilt --root $FW/root firmware-amd" \
-        "update install --prebuilt --root $FW/root firmware-atheros" \
-        "update install --prebuilt --root $FW/root firmware-nvidia" |
+        "update install --prebuilt --root $FW/root firmware-nvidia" \
+        "update install --prebuilt --root $FW/root firmware-qualcomm" |
         diff - "$FW/ran" > /dev/null || { echo "  the installs run are not the plan's:"; cat "$FW/ran"; exit 1; }
     grep -q 'firmware-nvidia was not installed' "$FW/out" ||
         { echo "  the failed install was not named"; cat "$FW/out"; exit 1; }
@@ -18605,21 +18849,21 @@ D=$1
 src_part_name() { printf "%s.part%02d\n" "$1" "$((10#$2))"; }
 KDOS_REPO=o/r tag=v9 commit=c REPO_ROOT=/x nparts=1 iso_name=k.iso iso_size=1781471232
 need_ab=25088 need_noswap=20992 need_swap=4096 need_one=10000 UNSIGNED=0 keyid=0123456789abcdef
-full_name=kdos-full-v9.iso full_size=21474836480 full_nparts=11 SF_PROJECT=kdos-linux
+full_name=kdos-full-v9.iso full_size=21474836480 full_nparts=11
 git() { return 1; }
 release_notes > "$D/full.md"
 ' _ "$_rn" || { echo "  release_notes with a full ISO failed"; exit 1; }
 sed -n '/^## The full offline ISO/,/^## Updating/p' "$_rn/full.md" > "$_rn/fullsec"
 grep -qF '`kdos-full-v9.iso` (20.00 GiB)' "$_rn/fullsec" \
     && grep -qF 'stored in 11 parts, `kdos-full-v9.iso.part01` to `kdos-full-v9.iso.part11`' "$_rn/fullsec" \
-    && grep -qF '<https://sourceforge.net/projects/kdos-linux/files/v9/>' "$_rn/fullsec" \
+    && ! grep -qi 'sourceforge\|mirror' "$_rn/fullsec" \
     && grep -qxF 'sh kdos-get-full.sh v9' "$_rn/fullsec" \
     && grep -qxF 'cat kdos-full-v9.iso.part* > kdos-full-v9.iso' "$_rn/fullsec" \
     && grep -qF 'the release key `0123456789abcdef`' "$_rn/fullsec" \
     && ! grep -q '^## The full offline ISO' "$_rn/with.md" \
     || { echo "  the notes' full offline ISO section is:"; cat "$_rn/fullsec"; exit 1; }
 rm -rf "$_rn"
-echo "  with RELEASE the Download section keeps only the ISO and the medium; a full ISO gets its parts, mirror and join"
+echo "  with RELEASE the Download section keeps only the ISO and the medium; a full ISO gets its parts and join"
 
 echo "==> ports/publish splits the live ISO only at GitHub's 2 GiB asset limit"
 # A live ISO at the 2,040 MiB size gate is larger than one 1,900 MiB part and
@@ -18639,26 +18883,31 @@ done
 rm -rf "$_ip"
 echo "  2,040 MiB is one asset; 2 GiB and over is parts of 1,900 MiB"
 
-echo "==> kdos-get-full.sh checks the list's signature, resumes, falls back per part and joins"
-# A release laid out as GitHub and SourceForge serve it, behind a server that
-# answers ranges: GitHub's part02 is corrupt, part01 is half downloaded
-# already, and the join is checked against the list. Run under dash, as a
-# person's /bin/sh may be.
+echo "==> kdos-get-full.sh checks the list's signature, resumes, fetches a bad part again and joins"
+# A release laid out as GitHub serves it, behind a server that answers
+# ranges and serves <file>.once in place of <file> one time: part02 comes
+# corrupt the first time, part01 is half downloaded already, and the join is
+# checked against the list. $_gf/rel keeps the release's own bytes. Run
+# under dash, as a person's /bin/sh may be.
 if command -v openssl >/dev/null 2>&1 && command -v xxd >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
     _gf=$(mktemp -d)
-    mkdir -p "$_gf/srv/gh/v9.9" "$_gf/srv/sf/v9.9" "$_gf/k"
+    mkdir -p "$_gf/srv/gh/v9.9" "$_gf/rel" "$_gf/k"
     ( cd "$_gf/k" && "$OUT/kdos-kpkg" kpkg keygen rel >/dev/null 2>&1 && "$OUT/kdos-kpkg" kpkg keygen other >/dev/null 2>&1 ) \
         || { echo "  keygen failed"; exit 1; }
     _gk=$(cut -d' ' -f2 "$_gf/k/rel.pub" | xxd -r -p | sha256sum | cut -c1-16)
     head -c 300000 /dev/urandom > "$_gf/img"
-    ( cd "$_gf/srv/sf/v9.9" && split -b 100000 -d -a 2 --numeric-suffixes=1 "$_gf/img" kdos-full-v9.9.iso.part \
+    ( cd "$_gf/rel" && split -b 100000 -d -a 2 --numeric-suffixes=1 "$_gf/img" kdos-full-v9.9.iso.part \
       && { printf '%s  kdos-full-v9.9.iso\n' "$(sha256sum "$_gf/img" | cut -d' ' -f1)"; sha256sum kdos-full-v9.9.iso.part0*; } > SHA256SUMS ) \
         || { echo "  the release could not be laid out"; exit 1; }
-    "$OUT/kdos-kpkg" kpkg sign "$_gf/srv/sf/v9.9/SHA256SUMS" "$_gf/k/rel.key" >/dev/null 2>&1 \
+    "$OUT/kdos-kpkg" kpkg sign "$_gf/rel/SHA256SUMS" "$_gf/k/rel.key" >/dev/null 2>&1 \
         || { echo "  SHA256SUMS could not be signed"; exit 1; }
-    cp "$_gf/k/rel.pub" "$_gf/srv/sf/v9.9/kdos-release.pub"
-    cp "$_gf/srv/sf/v9.9/"* "$_gf/srv/gh/v9.9/"
-    printf 'X' | dd of="$_gf/srv/gh/v9.9/kdos-full-v9.9.iso.part02" bs=1 seek=500 conv=notrunc 2>/dev/null
+    cp "$_gf/k/rel.pub" "$_gf/rel/kdos-release.pub"
+    cp "$_gf/rel/"* "$_gf/srv/gh/v9.9/"
+    _gbad() {  # <part> <name to write it as>: the part with one byte changed
+        cp "$_gf/rel/$1" "$_gf/srv/gh/v9.9/$2"
+        printf 'X' | dd of="$_gf/srv/gh/v9.9/$2" bs=1 seek=500 conv=notrunc 2>/dev/null
+    }
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02.once
     cat > "$_gf/srv.py" <<'PYEOF'
 import os, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18671,6 +18920,10 @@ class H(BaseHTTPRequestHandler):
         with open(log, 'a') as f: f.write('%s %s\n' % (self.path, rng or '-'))
         if not path.startswith(root + '/') or not os.path.isfile(path):
             return self.send_error(404)
+        once = path + '.once'
+        if os.path.isfile(once):
+            os.replace(once, path + '.served')
+            path = path + '.served'
         size, start = os.path.getsize(path), 0
         if rng.startswith('bytes='):
             start = int(rng[6:].split('-')[0] or 0)
@@ -18694,22 +18947,21 @@ PYEOF
     _gsh=sh; command -v dash >/dev/null 2>&1 && _gsh=dash
     _get() {  # <dir> [args…]
         local d=$1; shift
-        KDOS_GET_GITHUB=http://127.0.0.1:$_gp/gh KDOS_GET_SF=http://127.0.0.1:$_gp/sf \
-            "$_gsh" script/kdos-get-full.sh -d "$d" "$@" v9.9
+        KDOS_GET_GITHUB=http://127.0.0.1:$_gp/gh "$_gsh" script/kdos-get-full.sh -d "$d" "$@" v9.9
     }
     rc=0; _get "$_gf/o0" > "$_gf/out" 2>&1 || rc=$?
     test "$rc" = 1 && grep -qF "kdos-release.pub is key $_gk, not the release key" "$_gf/out" && [ ! -e "$_gf/o0/kdos-full-v9.9.iso.part01" ] \
         || { kill $_gs; echo "  a key other than the script's was not refused ($rc):"; cat "$_gf/out"; exit 1; }
     mkdir -p "$_gf/o1"
-    head -c 40000 "$_gf/srv/sf/v9.9/kdos-full-v9.9.iso.part01" > "$_gf/o1/kdos-full-v9.9.iso.part01.dl"
+    head -c 40000 "$_gf/rel/kdos-full-v9.9.iso.part01" > "$_gf/o1/kdos-full-v9.9.iso.part01.dl"
     : > "$_gf/log"
     rc=0; _get "$_gf/o1" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
     test "$rc" = 0 && cmp -s "$_gf/img" "$_gf/o1/kdos-full-v9.9.iso" \
         && grep -qx '/gh/v9.9/kdos-full-v9.9.iso.part01 bytes=40000-' "$_gf/log" \
-        && grep -qx '/sf/v9.9/kdos-full-v9.9.iso.part02 -' "$_gf/log" \
-        && grep -qF 'kdos-full-v9.9.iso.part02 from GitHub does not match SHA256SUMS; discarded' "$_gf/out" \
+        && [ "$(grep -cx '/gh/v9.9/kdos-full-v9.9.iso.part02 -' "$_gf/log")" = 2 ] \
+        && grep -qF 'kdos-full-v9.9.iso.part02 does not match SHA256SUMS; discarded' "$_gf/out" \
         && ! ls "$_gf/o1" | grep -q '\.dl$\|\.tmp$\|^\.kdos-get-full' \
-        || { kill $_gs; echo "  the resumed, fallen-back run exited $rc:"; cat "$_gf/out" "$_gf/log"; exit 1; }
+        || { kill $_gs; echo "  the resumed run with a corrupt part exited $rc:"; cat "$_gf/out" "$_gf/log"; exit 1; }
     printf 'Y' | dd of="$_gf/o1/kdos-full-v9.9.iso.part03" bs=1 seek=7 conv=notrunc 2>/dev/null
     rm "$_gf/o1/kdos-full-v9.9.iso"
     : > "$_gf/log"
@@ -18731,30 +18983,29 @@ PYEOF
         done
         ln -s /usr/bin/busybox "$_gf/bb/wget"
         head -c 100000 /dev/zero > "$_gf/o4/kdos-full-v9.9.iso.part01.dl"
-        cp "$_gf/srv/sf/v9.9/kdos-full-v9.9.iso.part02" "$_gf/srv/gh/v9.9/"
         rc=0; PATH="$_gf/bb" _get "$_gf/o4" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
         test "$rc" = 0 && cmp -s "$_gf/img" "$_gf/o4/kdos-full-v9.9.iso" \
             || { kill $_gs; echo "  BusyBox wget kept a whole .dl of other bytes ($rc):"; cat "$_gf/out"; exit 1; }
-        printf 'X' | dd of="$_gf/srv/gh/v9.9/kdos-full-v9.9.iso.part02" bs=1 seek=500 conv=notrunc 2>/dev/null
     fi
     "$OUT/kdos-kpkg" kpkg sign "$_gf/srv/gh/v9.9/SHA256SUMS" "$_gf/k/other.key" >/dev/null 2>&1
     rc=0; _get "$_gf/o2" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
     test "$rc" = 1 && grep -qF "SHA256SUMS.sig carries no signature by key $_gk" "$_gf/out" && [ ! -e "$_gf/o2/kdos-full-v9.9.iso.part01" ] \
         || { kill $_gs; echo "  a list signed by another key was taken ($rc):"; cat "$_gf/out"; exit 1; }
-    cp "$_gf/srv/sf/v9.9/SHA256SUMS.sig" "$_gf/srv/gh/v9.9/"
+    cp "$_gf/rel/SHA256SUMS.sig" "$_gf/srv/gh/v9.9/"
     printf '# edited\n' >> "$_gf/srv/gh/v9.9/SHA256SUMS"
     rc=0; _get "$_gf/o2" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
     test "$rc" = 1 && grep -qF "SHA256SUMS does not verify against key $_gk" "$_gf/out" && [ ! -e "$_gf/o2/kdos-full-v9.9.iso.part01" ] \
         || { kill $_gs; echo "  an edited list was taken ($rc):"; cat "$_gf/out"; exit 1; }
-    cp "$_gf/srv/sf/v9.9/SHA256SUMS" "$_gf/srv/gh/v9.9/"
-    cp "$_gf/srv/gh/v9.9/kdos-full-v9.9.iso.part02" "$_gf/srv/sf/v9.9/"
+    cp "$_gf/rel/SHA256SUMS" "$_gf/srv/gh/v9.9/"
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02.once
     rc=0; _get "$_gf/o3" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
     test "$rc" = 1 && grep -qF 'cannot download kdos-full-v9.9.iso.part02 whole; run again to resume' "$_gf/out" \
         && [ ! -e "$_gf/o3/kdos-full-v9.9.iso" ] \
-        || { kill $_gs; echo "  a part neither source has whole was not refused ($rc):"; cat "$_gf/out"; exit 1; }
+        || { kill $_gs; echo "  a part that came corrupt twice was not refused ($rc):"; cat "$_gf/out"; exit 1; }
     kill $_gs; wait $_gs 2>/dev/null || :
     rm -rf "$_gf"
-    echo "  a foreign key, a foreign signature and an edited list are refused before any part; a half part resumes, a corrupt one comes from SourceForge or again"
+    echo "  a foreign key, a foreign signature and an edited list are refused before any part; a half part resumes, a corrupt one is fetched again once"
 else
     echo "  (no openssl, xxd or curl here: kdos-get-full.sh is not exercised)"
 fi

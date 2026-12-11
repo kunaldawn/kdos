@@ -1098,7 +1098,8 @@ The table shows which call each of Discover's actions makes, and what the daemon
 download, writing or installing into the inactive slot, and checking it. `Install` is the quick
 part. It does four things:
 
-- it carries this machine's configuration into the slot;
+- it carries this machine's configuration into the slot (the rules are in
+  [What the arm carries into the slot](../03-architecture/packaging.md#what-the-arm-carries-into-the-slot));
 - it records the slot's version;
 - it puts the slot's kernel on the [ESP](../06-reference/glossary.md#esp) (the EFI system
   partition);

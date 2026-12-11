@@ -341,4 +341,4 @@ system log. A job that must leave a trace therefore writes it to standard error.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 387.* Previous: [386. Writing a service](writing-a-service.md) · [Contents](../README.md) · Next: [388. Logs](logs.md)
+*Part XVI. System administration, chapter 388.* Previous: [387. Writing a service](writing-a-service.md) · [Contents](../README.md) · Next: [389. Logs](logs.md)

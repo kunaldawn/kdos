@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdeconnect
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/kdeconnect-kde-$version.tar.xz
-sha256      = f554a190cc15039f12af14b1f4ccdb3754a308327623a750bc3f4f59b59239fd  kdeconnect-26.08.3.tar.xz
+sha256      = 8f0ee42ffd11885735bc0bb58efab56d82f0aa6a466fdc6fd60fed24cd30d245  kdeconnect-26.12.0.tar.xz
 description = Files, clipboard, notifications and media control between this machine and a phone, over the LAN or Bluetooth
 homepage    = https://kdeconnect.kde.org/
 license     = GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL

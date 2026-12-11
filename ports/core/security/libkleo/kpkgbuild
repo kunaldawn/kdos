@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = libkleo
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = cd95679340af60bdbba0139c039dca4b5a334c03180dbaf7ba520e3d514cb7a7  libkleo-26.08.3.tar.xz
+sha256      = 4d850c74dfe291a994deaabcbd81d6f77dda3611e414f83d4b20631b1720fea2  libkleo-26.12.0.tar.xz
 description = KDE PIM library for key management and cryptography widgets over GnuPG
 homepage    = https://invent.kde.org/pim/libkleo
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase boost ki18n kconfig kwidgetsaddons kcolorscheme kcompletion kcoreaddons kcodecs kitemmodels gpgmepp qgpgme libgpg-error gnupg
+depends     = cmake ninja extra-cmake-modules qt6-qtbase boost ki18n kconfig kwidgetsaddons kcolorscheme kcoreaddons kcodecs kitemmodels gpgmepp qgpgme libgpg-error gnupg

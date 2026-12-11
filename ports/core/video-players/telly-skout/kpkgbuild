@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = telly-skout
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = ad3f8f61fee270e9ed7b9361af3bbdb36259c68d88e8d518d670e5ba7c0ffe08  telly-skout-26.08.3.tar.xz
+sha256      = 5375bf8b0cc63119342fe563205e3a89e77498e70ea80db4545545dbfec565fc  telly-skout-26.12.0.tar.xz
 description = TV guide — programme listings by channel from TV Spielfilm or any XMLTV source
 homepage    = https://apps.kde.org/telly-skout/
 license     = LGPL-2.1-or-later AND BSD-2-Clause AND CC-BY-SA-4.0 AND CC0-1.0

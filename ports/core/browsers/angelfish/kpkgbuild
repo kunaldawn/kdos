@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = angelfish
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 97a937d8710a2a15e63bbd7f5332fc2a3682f631c35917b4af9fed3d6919e7f4  angelfish-26.08.3.tar.xz
-sha256      = 18f87b26969b293a77bc84ac52d3bba69ba06f7455f019d6267502fbee72e0d3  angelfish-vendor-26.08.3.tar.xz
+sha256      = 721046c01ede7683ac07227e6782321de762202c69eeb91b483e65b0b3a1607d  angelfish-26.12.0.tar.xz
+sha256      = 528698930ca74dfde20aa6bdffd781991d384a7610c5fc81b7d4c4233f691237  angelfish-vendor-26.12.0.tar.xz
 description = KDE web browser for phone and desktop — QtWebEngine tabs, a built-in ad blocker and web-app launchers
 homepage    = https://apps.kde.org/angelfish/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.0-only AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-2-Clause AND BSD-3-Clause AND MIT AND CC0-1.0 AND MPL-2.0 AND (MIT OR Apache-2.0) AND Apache-2.0 AND Unicode-3.0 AND Zlib

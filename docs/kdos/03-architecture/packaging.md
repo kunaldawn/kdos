@@ -106,13 +106,13 @@ A port repository is a directory that holds ports. There are five, all in the sa
 
 | Repository (inside the build chroot) | In the tree | Recipes | What it holds |
 |---|---|---|---|
-| `/ports/core` | `ports/core/` | 2,444 | Upstream software, filed on 102 shelves |
+| `/ports/core` | `ports/core/` | 2,442 | Upstream software, filed on 102 shelves |
 | `/kdos/src/system` | `src/system/` | 8 | KDOS's own `kdos` command and tools, the packer, the box runtime, its init and its Wayland socket holder, the installer, and the two books: `kdos-doc`, the KDOS book on the image, and `kdos-kfs`, *KDOS from Scratch*, which is not on the image and installs with `sudo kdos update install kdos-kfs` |
 | `/kdos/src/art` | `src/art/` | 8 | KDOS's own theme generator, icon themes, wallpapers, sounds, login screen, boot splash, offline add-ons and demo |
 | `/kdos/src/desktop` | `src/desktop/` | 21 | KDOS's own Plasma code and data: the global themes and Plasma style, the settings pages, widgets, KWin effects and scripts, the KRunner runner, the Discover backend, the welcome pages, the kded module and the graphical installer |
 | `/kdos/src/daemons` | `src/daemons/` | 7 | KDOS's own root daemons, and `kdos-mdnsd` |
 
-That is 2,488 recipes in all (counted as directories holding a `kpkgbuild`).
+That is 2,486 recipes in all (counted as directories holding a `kpkgbuild`).
 
 A repository holds a port in one of two places: directly, as `<repo>/<name>/`, or one level down,
 as `<repo>/<shelf>/<name>/`. The `src/` areas hold theirs directly. `ports/core` holds none
@@ -256,7 +256,7 @@ byte order as one list. A phase has one or the other, never both.
 | `30_foundation` | `packages.txt` | 138 | 127 |
 | `31_compilers` | `packages.txt` | 22 | 22 |
 | `40_lang` | `packages.d/`, 13 files | 190 | 190 |
-| `41_system` | `packages.d/`, 98 files | 1,067 | 1,067 |
+| `41_system` | `packages.d/`, 98 files | 1,065 | 1,065 |
 | `42_graphics` | `packages.d/`, 53 files | 196 | 196 |
 | `43_toolkits` | `packages.d/`, 55 files | 345 | 345 |
 | `44_apps` | `packages.d/`, 61 files | 425 | 425 |
@@ -264,8 +264,8 @@ byte order as one list. A phase has one or the other, never both.
 | `60_kernel` | `packages.txt` | 2 | 2 |
 
 "Names" counts the port names a list writes. "Installs" counts the packages the phase installs
-that no earlier phase did. Between them the lists name 2,484 distinct ports and install 2,488:
-2,444 of the 2,444 in `ports/core`, and every recipe under `src/`.
+that no earlier phase did. Between them the lists name 2,482 distinct ports and install 2,486:
+2,442 of the 2,442 in `ports/core`, and every recipe under `src/`.
 
 Two things account for every recipe, so that none is left unbuilt by oversight:
 
@@ -413,8 +413,8 @@ In `ports/core`, 154 recipes carry the key, naming 23 groups between them.
   the same holds for `gcc-arm-none-eabi`, `gcc-riscv64-unknown-elf`, `limesuite`, `linux`, `mgba`,
   `nmap`, `qca`, `qscintilla`, `qwt`, `stlink`, `supertuxkart`, `texlive`, `tlp`, `util-linux` and
   `v4l-utils`.
-- **`group = linux-firmware`** joins the thirteen firmware ports cut from one `linux-firmware`
-  release: the `linux-firmware` meta, the eleven ports that split it and `firmware-map`.
+- **`group = linux-firmware`** joins the ten firmware ports cut from one `linux-firmware`
+  release: the `linux-firmware` meta, the eight vendor ports that split it and `firmware-map`.
 - **Three are families** released together mostly from a host the derivation does not read: the
   Qt modules and PySide, fetched from `download.qt.io` except `qt6-qtmqtt`, which comes from
   GitHub, carry `group = qt6` (32 recipes) or `group = qt5` (11), and 60 Plasma modules carry
@@ -449,7 +449,7 @@ own version. Every Gear application is tested against the Gear libraries of its 
 Framework from another month's release breaks the ABI the rest were built against. (The ABI, or
 application binary interface, is the compiled-code interface a library presents to programs built
 against it.) The tree therefore holds exactly one release of each family: Plasma 6.8.4, Frameworks
-6.32 and Gear 26.08.3. A bump of a family is one change that moves every member and rebuilds them.
+6.32 and Gear 26.12.0. A bump of a family is one change that moves every member and rebuilds them.
 
 `testing/preflight.sh` enforces it. A port belongs to a family in one of three ways:
 
@@ -645,10 +645,10 @@ Qt Declarative, `firmware-intel` and Mesa. `gcc` is 0.34 GB, of which the run-ti
 C++ program loads are about 10 MB and the compiler, its drivers and its static libraries the
 rest.
 
-The base takes seven of `linux-firmware`'s eleven ports: `firmware-intel`, `firmware-amd`,
-`firmware-mediatek`, `firmware-realtek` and the laptop Wi-Fi, Bluetooth and amplifier ports
-`firmware-atheros`, `firmware-brcm` and `firmware-amplifier`. They are about 0.37 GB between them.
-It leaves the rest to `kdos firmware sync` (the bytes of each are in
+The base takes six of `linux-firmware`'s eight ports: `firmware-intel`, `firmware-amd`,
+`firmware-mediatek`, `firmware-realtek`, and `firmware-qualcomm` and `firmware-broadcom` for the
+Wi-Fi and Bluetooth of most other laptops. They are about 0.38 GB between them. It leaves the
+rest to `kdos firmware sync` (the bytes of each are in
 [linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)).
 
 #### What the base leaves out
@@ -663,7 +663,7 @@ What the base leaves out is one install away, prebuilt from the binhost:
 | The KDE wallpaper collection and Oxygen | the `kde-artwork` group |
 | *KDOS from Scratch*, the build book | `sudo kdos update install kdos-kfs` |
 | OpenCL | `kdos update install mesa-opencl`, Mesa's rusticl with clang |
-| Firmware for NVIDIA GPUs, the older Qualcomm and Atheros chips, Broadcom's NetXtreme Ethernet and the less common hardware | `sudo kdos firmware sync`, which installs the vendor ports this machine's devices and kernel log ask for; `--all` installs all of them, and `kdos update install linux-firmware` is the same |
+| Firmware for NVIDIA GPUs, the Cirrus Logic and TI speaker amplifiers of some laptops and the less common hardware | `sudo kdos firmware sync`, which installs the vendor ports this machine's devices and kernel log ask for; `--all` installs all of them, and `kdos update install linux-firmware` is the same |
 
 Qt WebEngine is in the base because Skanpage, the scanning application, depends on it. The Help
 Center, which also needs it, is left to the `kde-system` group, and `kdeplasma-addons` is built
@@ -1259,6 +1259,17 @@ older package would delete a file the newer one installed.
 The declaration runs one way. If the package a path was taken from is installed again while its
 taker holds the path, it is refused like any other conflict. A taker therefore names that package
 in `depends` too and installs after it.
+
+**A path moves only to a package every root holding its owner keeps.** A root with no second slot
+is updated in place, package by package. `kdos update apply` installs there the newer version of
+each package the root holds, each world package it lacks, and each dependency of either that the
+root lacks. The v0.2 client is the one every v0.2 machine runs for its update to v0.3, and it
+installs no dependency a package gained. On a root it updates, a path moved from a package the
+root holds into one it lacks is deleted by the first package's upgrade, and nothing installs it
+again. `testing/updatecompat.sh` fails a release candidate with such a move (see
+[Testing](../05-developer/testing.md#updatecompatsh)). This is why `linux-firmware`'s Qualcomm and
+Broadcom ports stay whole (see
+[linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)).
 
 Any other claim refuses the install before a file is placed:
 
@@ -2717,6 +2728,7 @@ kdos image make ROOT OUTDIR --version V [--key FILE] [--prev DIR [--prev-root DI
 kdos image verify DIR|URL [--keys DIR]
 kdos image unpack DIR|URL TARGET [--seed ROOT] [--keys DIR]
 kdos image carry RUNNING SLOT
+kdos image settle ROOT
 ```
 
 An image is a **manifest** and the **objects** it names.
@@ -2980,7 +2992,7 @@ checks the result in two ways:
 2. It lists every release of the repository with the token, page by page. It refuses a draft
    still named `untagged-<hex>`, which is a release GitHub detached from its tag: a rerun cannot
    find it, and it would publish with no tag. It also refuses a second release titled
-   `KDOS <tag>`.
+   `KDOS <tag>`, with or without its edition.
 
 A release that must go is removed with `ports/publish --withdraw <tag>`; see
 [Withdrawing a release](../05-developer/developing.md#withdrawing-a-release).
@@ -3069,18 +3081,15 @@ The live ISO is cut only from that limit, `KDOS_ASSET_MAX` (2 GiB): under its 2,
 it is one asset, though larger than one 1,900 MiB part.
 
 `SHA256SUMS` names the whole image, each part and the script, so the release key vouches for all
-of them. The same parts, the live ISO whole, the script, the key and the signed list are mirrored
-on SourceForge by `ports/sfmirror`, at `https://sourceforge.net/projects/kdos-linux/files/<tag>/`.
-SourceForge's mirrors carry no file over 10 GB, which is why the full ISO is mirrored as its
-parts too.
+of them.
 
 There are two ways to join the parts:
 
 - `cat kdos-full-<tag>.iso.part* > kdos-full-<tag>.iso` followed by
   `sha256sum -c SHA256SUMS --ignore-missing`. The first command writes the parts one after
   another into one file, and the second checks that file against the checksums in `SHA256SUMS`.
-- `sh kdos-get-full.sh <tag>`, which also checks the signature, takes each part from SourceForge
-  when GitHub fails, and resumes a stopped download.
+- `sh kdos-get-full.sh <tag>`, which also checks the signature, fetches a part that arrives
+  corrupt once more, and resumes a stopped download.
 
 ## Updating a machine
 
@@ -3406,11 +3415,23 @@ arm carries them into the slot, by one rule per file:
 
 | File | Rule |
 |---|---|
-| A file a package installed and nobody edited (its hash is the one the running root's package database recorded) | The slot keeps its own copy, the newer default |
-| A file somebody edited, or one no package owns (the hostname, `fstab`, the machine id, the host keys, network profiles) | The running root's copy wins, and a different copy the slot held is kept beside it as `<file>.kdos-new`; inside a directory whose name ends in `.d` it is kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole (SDDM's `sddm.conf.d`, `cron.d`) skips a hidden file and would otherwise read the slot's copy too, after the machine's |
+| A file nobody edited: its hash is the one the running root's package database recorded, or the one a release list gives for its path | The slot keeps its own copy, the newer default |
+| A file somebody edited, or one neither names (the hostname as the installer wrote it, the host keys, network profiles) | The running root's copy wins, and a different copy the slot held is kept beside it as `<file>.kdos-new`; inside a directory whose name ends in `.d` it is kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole (SDDM's `sddm.conf.d`, `cron.d`) skips a hidden file and would otherwise read the slot's copy too, after the machine's |
 | `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, so an account made since and a system account the new release adds both survive |
 | `fstab` | The running root's, with the slot's own root line, from the boot state. Every absolute mount point it names that the slot lacks is created (mode 0755, owned by root), at every arm and without following a symbolic link, because a slot written from an image holds only what the image names, and an image need not name every mount point the machine's fstab adds |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
+
+**The `/etc` files no package owns are in release lists, not in the package database.** No
+package owns `os-release`, `inittab`, `rcS`, the service scripts or the polkit and SDDM files,
+which KDOS ships from `fs/`, nor the files the image build writes under `/etc`, such as the CA
+bundle `cert.pem`, the signing keys and the theme files of `/etc/skel`. Each release's list,
+`/usr/share/kdos/etc-pristine/<release>`, gives their hashes as that release shipped them, one
+`<sha256>  etc/<path>` line each. The image phase writes the image's own as `image`
+(`70_image/108_etc_pristine.sh`). A release whose image has no list of its own (0.2) has one
+committed under `fs/`, which `script/etc-pristine.sh` writes from two parts: the files of `fs/etc`
+at its tag, and the files its image build wrote, measured once from its published image into
+`script/etc-measured/<tag>`. The arm reads the lists of the running root and of the slot. A slot
+that an older client armed without them is corrected on its first boot; see [Settling a slot's `/etc`](boot-and-init.md#settling-a-slots-etc).
 
 Machine state under `/var` follows as whole trees:
 
@@ -3832,8 +3853,8 @@ The data is a vendored, pruned copy of Alpine's security database. Vendored mean
 in this repository. It is installed as `/usr/share/kdos/secdb.txt` from
 `src/system/kdos-tools/secdb/secdb.txt`, and `KDOS_SECDB` names another file.
 
-It is a committed, diffable text file generated by `vendor.py` beside it and merged from twelve
-Alpine branches (`main` and `community` for v3.19 to v3.24), so the answer needs no network.
+It is a committed, diffable text file generated by `vendor.py` beside it and merged from fourteen
+Alpine branches (`main` and `community` for v3.19 to v3.25), so the answer needs no network.
 Alpine is a close proxy for KDOS because it is also a musl distribution building the same
 upstream tarballs. See
 [Decisions](../01-philosophy/decisions.md#alpines-security-database-not-nvd-or-osv) for why Alpine

@@ -10,7 +10,7 @@
 
 name       = opencascade
 version     = 7.9.3
-release     = 1
+release     = 2
 series      = 7
 _tag        = V${version//./_}
 source      = $name-$version.tar.gz::https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/$_tag.tar.gz

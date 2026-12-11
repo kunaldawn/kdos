@@ -20,11 +20,12 @@ for p in cr138-node-version-check cr140-musl-prctl \
 	cr145-iwyu-dev_t cr145-musl-unfortify-SkDescriptor \
 	cr146-swiftshader-unfortify-memset-memcpy \
 	cr146-unfortify-blink-display_item_list cr147-is-musl-libcxx \
-	cr148-rust-1.95-bytemuck cr156-v8-no-san-trap \
+	cr148-rust-1.95-bytemuck cr159-v8-no-san-trap \
 	cr149-musl-alloc-shim-dispatch \
 	cr151-dawn-cgo_enabled cr152-unbundle-opus-devtools \
 	cr155-no-python-vendoring cr153-typescript-break-definitions \
-	cr152-unbundle-minizip-undo-unicode cr153-unbundle-opus-iamf; do
+	cr152-unbundle-minizip-undo-unicode cr153-unbundle-opus-iamf \
+	cr159-unbundle-zstd-caspian; do
 	patch -p1 -i "$SRC_ROOT/copium/$p.patch"
 done
 
@@ -107,6 +108,7 @@ gn gen out/Release --args='
     use_siso = false
     use_thin_lto = false
     is_cfi = false
+    use_alloc_token = false
     chrome_pgo_phase = 0
     treat_warnings_as_errors = false
     fatal_linker_warnings = false

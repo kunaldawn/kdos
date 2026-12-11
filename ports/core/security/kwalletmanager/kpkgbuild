@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwalletmanager
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a9210a6ceef1fe273ead233ffcdd7ca9dbb1d2f79627bf1d29a5353410b67557  kwalletmanager-26.08.3.tar.xz
+sha256      = ab0d9448c5208431171083a52d94bef1d81b926f25c81a5cdb41e782a4e4f311  kwalletmanager-26.12.0.tar.xz
 description = KWallet manager — browse, create and edit wallets and their passwords, with the wallet settings page
 homepage    = https://apps.kde.org/kwalletmanager5/
 license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND LGPL-2.0-only AND CC0-1.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = yakuake
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 16e0ef03e8484b2841b6162509b3a0002c9bd2cdb86b9c4973e46b11c1aec44d  yakuake-26.08.3.tar.xz
+sha256      = e55fc56248e1c0cc86d66a4bc19028bb3561294aca0f4bcbb0dc61924688e157  yakuake-26.12.0.tar.xz
 description = Drop-down terminal — a Konsole that slides down from the top of the screen on a global shortcut
 homepage    = https://apps.kde.org/yakuake/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND CC0-1.0

@@ -193,8 +193,7 @@
 #               be that lane's index byte for byte; the script's KEYID must
 #               be the signing key's id. SHA256SUMS names the whole image,
 #               each part and the script, and the notes give the join
-#               command, the SourceForge mirror ports/sfmirror fills and
-#               the script.
+#               command and the script.
 #               Then the release's own
 #               kdos-update.idx is written into the system release: one line
 #               per file, `<sha256> <size> <release> <asset> <path>`, with the
@@ -280,7 +279,7 @@
 # KDOS_GITHUB_API, KDOS_GITHUB_UPLOADS and KDOS_GITHUB_WEB (where Latest is
 # read) replace the three GitHub endpoints, for running this against a local
 # stand-in. KDOS_ASSET_MAX replaces 2 GiB, so a test can make a small ISO
-# need parts, and KDOS_SF_PROJECT the SourceForge project the notes name.
+# need parts.
 
 set -e
 
@@ -306,8 +305,6 @@ KDOS_REPO="${KDOS_REPO:-kunaldawn/kdos}"
 DELAY="${KDOS_PUBLISH_DELAY:-8}"
 # GitHub stores a release asset only when it is under 2 GiB.
 ISO_ASSET_MAX="${KDOS_ASSET_MAX:-2147483648}"
-# Where ports/sfmirror puts a release's ISO and parts on SourceForge.
-SF_PROJECT="${KDOS_SF_PROJECT:-kdos-linux}"
 LFS_POINTER='^version https://git-lfs.github.com/spec/v1'
 
 die() { echo "ports/publish: $*" >&2; exit 1; }
@@ -931,7 +928,7 @@ release_audit() {
         if [ "$d" = 1 ] && [[ $t == untagged-* ]]; then
             fail "release $id is a draft named $t (\"$n\"): GitHub has detached it from its tag; delete it on the releases page"
         fi
-        [ "$n" != "KDOS $tag" ] || count=$((count + 1))
+        ! rel_titled "$n" "$tag" || count=$((count + 1))
     done < "$TMP/audit"
     [ "$count" -le 1 ] || fail "$count releases are titled \"KDOS $tag\"; keep the one tagged $tag and delete the rest"
     echo "==> $(wc -l < "$TMP/audit") releases on $KDOS_REPO listed"
@@ -2281,12 +2278,11 @@ release_notes() {
         echo
     fi
     if [ -n "$full_name" ]; then
-        local sf="https://sourceforge.net/projects/$SF_PROJECT/files/$tag/"
         echo "## The full offline ISO"
         echo
-        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with every prebuilt package of this release and the source of every port on the medium, under \`/sources\`. The live session, the installer and a system installed from it install applications from the medium with no network. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`, and the same parts are mirrored on SourceForge at <$sf>."
+        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with every prebuilt package of this release and the source of every port on the medium, under \`/sources\`. The live session, the installer and a system installed from it install applications from the medium with no network. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`."
         echo
-        echo "\`kdos-get-full.sh\` downloads every part, from SourceForge when GitHub fails, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
+        echo "\`kdos-get-full.sh\` downloads every part, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
         echo
         echo '```'
         echo "sh kdos-get-full.sh $tag"
@@ -2634,8 +2630,11 @@ if [ -n "$RELEASE" ]; then
     release_notes > "$out/notes.md"
 
     [ -s "$TMP/auth" ] || load_token
-    printf '{"tag_name":"%s","target_commitish":"%s","name":"KDOS %s","draft":true,"prerelease":false,"body":%s}' \
-        "$tag" "$commit" "$tag" "$(json_text "$out/notes.md")" > "$TMP/create.json"
+    git -C "$REPO_ROOT" show "$commit:fs/etc/os-release" > "$TMP/os-release" ||
+        die "cannot read fs/etc/os-release at $tag"
+    title=$(rel_title "$tag" "$TMP/os-release"); title=${title//\\/\\\\}; title=${title//\"/\\\"}
+    printf '{"tag_name":"%s","target_commitish":"%s","name":"%s","draft":true,"prerelease":false,"body":%s}' \
+        "$tag" "$commit" "$title" "$(json_text "$out/notes.md")" > "$TMP/create.json"
     release_by_tag_any "$tag" "$TMP/create.json"
     # Listed first, so a rerun adopts every asset already stored instead of
     # sending 2 GiB again only to be told the name is taken.
@@ -2745,6 +2744,8 @@ if [ -n "$WITHDRAW" ]; then
     safe=${tag//\//-}
     [[ $tag =~ ^v[0-9][A-Za-z0-9._+~-]{0,38}$ ]] ||
         die "--withdraw takes a release tag (v<digit>…, as \`make build\` names one); $tag is not one"
+    # shellcheck source=ports/releaselib.sh
+    . "$SCRIPT_DIR/releaselib.sh"
 
     # withdraw_select — the releases of the tag from the full listing on
     # stdin: its own, its lanes, and a detached draft titled for it.
@@ -2754,7 +2755,7 @@ if [ -n "$WITHDRAW" ]; then
             case $t in
                 "$tag"|"image-$safe") ;;
                 "binhost-$safe-"[0-9][0-9]) ;;
-                untagged-*) [ "$d" = 1 ] && { [ "$n" = "KDOS $tag" ] || [[ $n == "KDOS $tag: "* ]]; } || continue ;;
+                untagged-*) [ "$d" = 1 ] && { rel_titled "$n" "$tag" || [[ $n == "KDOS $tag: "* ]]; } || continue ;;
                 *) continue ;;
             esac
             printf '%s\037%s\037%s\037%s\n' "$id" "$t" "$d" "$n"

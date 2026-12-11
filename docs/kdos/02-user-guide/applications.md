@@ -38,7 +38,7 @@ software called the *base*:
   Elisa, KDE Connect, Partition Manager, Yakuake and ISO Image Writer, with the KIO workers and
   thumbnailers they use;
 - Haruna, KolourPaint, Skanpage, Filelight, KFind, KCharSelect, KClock and KWalletManager;
-- VLC, which Elisa plays through;
+- VLC, which Calligra plays sound through;
 - Firefox ESR and Discover;
 - the Orca screen reader, and BRLTTY for braille;
 - networking, printing and the box stack.
@@ -657,7 +657,7 @@ In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` conver
 |---|---|
 | Haruna | The default video player, over mpv; on the installation medium |
 | mpv | A player with no toolkit, with the `uosc` on-screen controls |
-| VLC | VLC 3 with its Qt 5 interface; it runs on Xwayland. It is on the installation medium, which Elisa plays through, and opens video, WebM audio and AC-3 when Haruna is removed. A new account starts VLC with its first-run privacy question already answered: it fetches no album art or track details from the network |
+| VLC | VLC 3 with its Qt 5 interface; it runs on Xwayland. It is on the installation medium, as the Phonon back end Calligra plays sound through, and opens video, WebM audio and AC-3 when Haruna is removed. A new account starts VLC with its first-run privacy question already answered: it fetches no album art or track details from the network |
 | SMPlayer, Celluloid, Dragon Player | Other players |
 | PlasmaTube | YouTube through Invidious or Piped, and PeerTube |
 | Kodi | A full-screen media centre for local and network media |
@@ -1281,7 +1281,10 @@ sets are installed by name:
 
 - `data.kicad-packages3d`, the KiCad 3D model library. Its `graft` row names
   `/usr/share/kicad/3dmodels`, where the natively built KiCad looks.
-- `data.tesseract-langs`, language files for Tesseract OCR.
+- `data.tesseract-langs`, language files for Tesseract OCR: German, French, Spanish, Hindi,
+  Simplified Chinese and Japanese, with English. Its `graft` rows link each language file except
+  English into `/usr/share/tessdata`, where the natively built Tesseract looks and where its
+  English model already is.
 
 A [graft](../06-reference/glossary.md#graft) places a data set's files where the program that
 reads them will look. A data set installed this way is built but not grafted into its

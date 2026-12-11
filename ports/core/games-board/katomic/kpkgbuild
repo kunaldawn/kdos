@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = katomic
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 88383961526121fd1a53548f253ff3e9ac759d18a8ada12590cf113046e1d8b5  katomic-26.08.3.tar.xz
+sha256      = 3bc102cdc4f9825e3433af82845ef36a12f93bd3e3164f331917a0693e10f52d  katomic-26.12.0.tar.xz
 description = Slide atoms into place to build the molecule
 homepage    = https://apps.kde.org/katomic/
 license     = GPL-2.0-or-later

@@ -81,7 +81,7 @@ Two pages of the KDOS book give the reasons behind these choices:
 Two choices are made before any container starts: which container engine runs it, and which
 builder image it runs. These are the `Makefile`'s lines that choose both:
 
-<!-- kfs:include Makefile lines=170-201 pin=1c4fd9751659 -->
+<!-- kfs:include Makefile lines=165-196 pin=1c4fd9751659 -->
 
 ### The meaning of the settings
 
@@ -256,7 +256,7 @@ network: it pulls the Alpine image and its packages.
 settings and works out which release it is building. This is the whole of the `make build` target,
 with the release tag it works out first:
 
-<!-- kfs:include Makefile lines=249-338 pin=5093ffb1d383 -->
+<!-- kfs:include Makefile lines=244-333 pin=5093ffb1d383 -->
 
 ### The meaning of the switches
 

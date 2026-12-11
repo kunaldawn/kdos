@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kollision
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a75afeb7ef6f0660fa63d3287b3bb340092f4e0813dca6740656c34252c891e6  kollision-26.08.3.tar.xz
+sha256      = b7d4947289c64be91152bec8a62effda23be8d5aa893a394ee607b72ae33e4aa  kollision-26.12.0.tar.xz
 description = Steer a ball clear of the others bouncing around the field
 homepage    = https://apps.kde.org/kollision/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

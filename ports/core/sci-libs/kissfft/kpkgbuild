@@ -8,14 +8,12 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-name        = firmware-brcm
-version     = 20261124
+name        = kissfft
+version     = 131.2.0
 release     = 1
-source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
-sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
-description = Broadcom and Cypress Wi-Fi and Bluetooth firmware from linux-firmware — brcmfmac and cyfmac Wi-Fi and their Bluetooth
-homepage    = https://gitlab.com/kernel-firmware/linux-firmware
-license     = LicenseRef-linux-firmware
-group       = linux-firmware
-depends     = zstd
-replaces    = linux-firmware firmware-broadcom
+source      = $name-$version.tar.gz::https://github.com/mborgerding/kissfft/archive/refs/tags/$version.tar.gz
+sha256      = 205a8f6a448ef12b091f8ac6a514b5091bb5f6b0b543431ed75f673116cf5cbf  kissfft-131.2.0.tar.gz
+description = Small mixed-radix fast Fourier transform library in C, real and complex, in one or more dimensions
+homepage    = https://github.com/mborgerding/kissfft
+license     = BSD-3-Clause
+depends     = cmake ninja

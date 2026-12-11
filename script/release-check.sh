@@ -28,6 +28,17 @@
 #               VERSION_ID=<tag without its v>
 #   RELEASE     ports/RELEASE is there and at most 16 KiB, all that
 #               `kdos update notes` reads
+#   etc         every earlier release tag (v<digit>…, an ancestor of HEAD)
+#               whose tree has the slot carry (src/system/kdos-tools/image.c;
+#               an earlier release installs nowhere and updates nothing) but
+#               whose image carries no /etc list of its own (no
+#               script/phases/70_image/108_etc_pristine.sh) has its list
+#               fs/usr/share/kdos/etc-pristine/<tag> and the measured part
+#               script/etc-measured/<tag>, and script/etc-pristine.sh --check
+#               passes: an update armed by such a release keeps its /etc
+#               defaults wherever this image has no list of them. A release
+#               whose image has its own list needs none here, since its
+#               carry reads that list on the running root
 #   binhost     build/binhost has its kdos-update.idx, and
 #               ports/releaselib.sh's rel_binhost_gate passes over it with
 #               HEAD's recipe hashes and build/fs's package database, the
@@ -112,6 +123,23 @@ elif [ "$(stat -c %s ports/RELEASE)" -gt 16384 ]; then
     bad RELEASE "ports/RELEASE is $(stat -c %s ports/RELEASE) bytes; \`kdos update notes\` reads 16384"
 else
     ok RELEASE "$(stat -c %s ports/RELEASE) bytes"
+fi
+
+# etc
+miss=""
+for t in $(git tag --merged HEAD --list 'v[0-9]*'); do
+    [ "$t" != "$TAG" ] || continue
+    git cat-file -e "$t:src/system/kdos-tools/image.c" 2>/dev/null || continue
+    ! git cat-file -e "$t:script/phases/70_image/108_etc_pristine.sh" 2>/dev/null || continue
+    [ -f "fs/usr/share/kdos/etc-pristine/$t" ] && [ -f "script/etc-measured/$t" ] ||
+        miss="$miss $t"
+done
+if [ -n "$miss" ]; then
+    bad etc "no /etc list for$miss: script/etc-pristine.sh --measure <tag> <its image's root> > script/etc-measured/<tag>, then script/etc-pristine.sh <tag> > fs/usr/share/kdos/etc-pristine/<tag>"
+elif ! out=$(script/etc-pristine.sh --check 2>&1); then
+    bad etc "$(head -n1 <<< "$out")"
+else
+    ok etc "$out"
 fi
 
 # binhost

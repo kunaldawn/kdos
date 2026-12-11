@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = accessibility-inspector
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6275eb406b92bb3c1100ee7e00dba666c3b73a51a5353219f337a21f0a14576a  accessibility-inspector-26.08.3.tar.xz
+sha256      = 1c5c992c2ec33a818534aee668e8afa4e63103537273172e841795b1dcbc7b23  accessibility-inspector-26.12.0.tar.xz
 description = Accessibility inspector — browse the AT-SPI tree a program shows to screen readers
 homepage    = https://apps.kde.org/accessibilityinspector/
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.0-or-later AND LGPL-3.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0

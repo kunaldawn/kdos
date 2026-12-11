@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = grantlee-editor
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f673977c5401cfddee9590036b64254c49e964bbf1136ad4dd85e752b827bac3  grantlee-editor-26.08.3.tar.xz
+sha256      = 6848f54035e213151b485e45630721a95a31b77761372a0baddc08af7e8a4b1e  grantlee-editor-26.12.0.tar.xz
 description = Theme editors for KMail message headers and KAddressBook contact views and printouts
 homepage    = https://invent.kde.org/pim/grantlee-editor
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

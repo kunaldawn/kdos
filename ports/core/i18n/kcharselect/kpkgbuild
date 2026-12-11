@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcharselect
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b7295c2869507f5be79b988434533a390f110a1794380c63887612bcbd50a6e9  kcharselect-26.08.3.tar.xz
+sha256      = ea16439ceb1c42860c7e4d3283705b82c2d26601ec5ec339a0402eb00614ee7d  kcharselect-26.12.0.tar.xz
 description = Character selector — every Unicode block, searchable, with each character's details
 homepage    = https://apps.kde.org/kcharselect/
 license     = GPL-2.0-or-later

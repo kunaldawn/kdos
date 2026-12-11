@@ -19,6 +19,7 @@ cmake -S . -B build -G Ninja \
 	-D OPTION_ADD_AUTOGENERATETEXT=OFF \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6TextEditTextToSpeech=ON \
 	-D CMAKE_DISABLE_FIND_PACKAGE_KF6DocTools=ON \
+	-D USE_MOLD_LINKER=OFF \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

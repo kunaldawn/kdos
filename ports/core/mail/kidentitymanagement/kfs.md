@@ -12,8 +12,8 @@ person can have several. Each identity records:
 
 The port builds three libraries. `KPim6IdentityManagementCore` stores the identities,
 `…Widgets` is the identity editor KMail shows, and `…Quick` is the QML module Merkuro's mail and
-calendar pages use. KMail, [kcalutils](#port-kcalutils), [calendarsupport](#port-calendarsupport)
-and the message libraries link it.
+calendar pages use. KMail, [calendarsupport](#port-calendarsupport) and the message
+libraries link it.
 
 ## Flags
 

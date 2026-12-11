@@ -376,7 +376,6 @@ targets take.
 | `release-check` | Check that the tree and `build/` are release `TAG`, printing each item that is not; see [Cutting a release](#cutting-a-release) | A C compiler, a finished build |
 | `release` | Create or update `TAG`'s system release as a draft: the ISO, `SHA256SUMS`, its signature, `sources.sha256` and the binhost and slot image lanes, and with `PUBLISH_ARGS="--full-iso <path>"` the [full offline ISO](#the-full-offline-iso) in parts; it refuses a missing lane or a binhost that is not the tag's | Network, the archive token, a finished build |
 | `release-publish` | Make `TAG`'s release public and Latest, then check Latest and every release's title and tag | Network, the archive token |
-| `sfmirror` | Copy `TAG`'s live ISO, the full offline ISO's parts, `kdos-get-full.sh`, the key and the signed `SHA256SUMS` to the SourceForge mirror as `SF_USER`; `PUBLISH_ARGS=--dry-run` lists what would go and what is there | Network, `rsync`, `ssh` with the account's key loaded, OpenSSL, `xxd`, a `release` run's `build/release/TAG` |
 | `snapshots` | List the phase snapshots, compiling `build/.kdosbuild` with your machine's compiler when your compiler did not build it | A C compiler |
 | `run` | Boot the ISO in a virtual machine, with `build/kdos.qcow2` attached as a disk. A missing disk is created as a sparse qcow2 of `KDOS_DISK`, 192 GB by default. That is above the install `kinstall` checks the disk against and the least the two A/B slots need, about 24.5 GiB with the default 4 GiB swap and 20.5 GiB with none, so an install to it gets both, with room in each slot for native groups | QEMU, OVMF |
 | `rundisk` | Boot `build/kdos.qcow2` instead of the ISO | QEMU, OVMF, an existing disk image |
@@ -1674,7 +1673,7 @@ make release-publish TAG=<tag>                  # make it public and Latest, the
 ```
 
 A release that carries the [full offline ISO](#the-full-offline-iso) builds it and adds it to the
-draft before `make release-publish`, and mirrors the ISOs on SourceForge.
+draft before `make release-publish`.
 
 In this section an update lane is one set of update files an installed machine reads: the recipe
 tree, the binhost or the slot image.
@@ -1689,6 +1688,7 @@ uploads nothing and writes only scratch: the recipe reader it compiles and
 | `tag` | `<tag>` is a release tag (`v<digit>…`) on `HEAD` and `git status --porcelain` prints nothing |
 | `os-release` | `fs/etc/os-release` and `build/fs/etc/os-release` both say `VERSION_ID` is the tag without its `v` |
 | `RELEASE` | `ports/RELEASE` exists and is at most 16 KiB |
+| `etc` | Every earlier release tag (`v<digit>…`, an ancestor of `HEAD`) whose tree has the slot carry (`src/system/kdos-tools/image.c`; 0.1 installed nowhere) but whose image writes no `/etc` list of its own (no `70_image/108_etc_pristine.sh`) has its list, `fs/usr/share/kdos/etc-pristine/<tag>`, and the list's measured part, `script/etc-measured/<tag>`, and `script/etc-pristine.sh --check` passes. A slot that such a release arms keeps that release's `/etc` defaults wherever the new image has no list of them; a release whose image has its own list needs none, since its carry reads it on the running root (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
 | `binhost` | `build/binhost/kdos-update.idx` exists and the [binhost gate](../03-architecture/packaging.md#publishing-a-release) passes with `HEAD`'s recipes and `build/fs`'s package database |
 | `image` | `build/release/<tag>/image/kdos-update.idx` is version `<tag>` and names `image/` files |
 | `keys` | `build/keys/kdos-release.key`, `build/binhost-key/kdos-binhost.key` and both `.pub` halves exist; nothing of them is printed |
@@ -1807,8 +1807,8 @@ A tag that is also a branch name on `origin` is refused. GitHub creates the draf
 untagged, so a rerun cannot find it and the release would go public with no tag. Release from a
 tag no branch is named after.
 
-GitHub may still list a draft as `untagged-<hex>`. A draft of that form named `KDOS <tag>` is
-therefore taken as the tag's when no release carries the tag itself, and `--publish` then sets its
+GitHub may still list a draft as `untagged-<hex>`. A draft of that form titled for the tag, `KDOS
+<tag>` with or without its edition, is therefore taken as the tag's when no release carries the tag itself, and `--publish` then sets its
 tag.
 
 **A release ISO is one asset.** The build itself fails a base ISO larger than 2,040 MiB
@@ -1959,8 +1959,9 @@ that link each offered library (see
    public key before anything is uploaded. A missing key stops the run. `--unsigned` releases
    without the signatures and the key, and no machine then takes its tree.
 9. **Finds or creates the draft, and writes its notes.** It finds the release among all of the
-   repository's releases, drafts included, and creates it as a **draft** named `KDOS <tag>` when
-   there is none. A create GitHub answers with 422 is a release that came to exist since the
+   repository's releases, drafts included, and creates it as a **draft** when there is none. The
+   draft is titled `KDOS <tag>`, followed by ` — <edition>` when the `PRETTY_NAME` of the tagged
+   commit's `fs/etc/os-release` names one after an em dash: `KDOS v0.3 — Winter edition`. A create GitHub answers with 422 is a release that came to exist since the
    listing, so the listing is read once more and the release found there is taken. Only when it
    is still absent does the run stop.
 
@@ -1981,8 +1982,8 @@ that link each offered library (see
    - Links to the tag's Getting started and Installation guides.
    - The check: the `sha256sum -c` command for the download.
    - The signature check with OpenSSL 3, below.
-   - With `--full-iso`, a section on the full offline ISO: its size and parts, the SourceForge
-     mirror, `sh kdos-get-full.sh <tag>` and the join by hand.
+   - With `--full-iso`, a section on the full offline ISO: its size and parts,
+     `sh kdos-get-full.sh <tag>` and the join by hand.
 
    When `ports/RELEASE` has a `What it needs` section of its own, that section is the release's
    requirements and names the live account. The machine sentence, the disk sentence and the live
@@ -2008,7 +2009,7 @@ that link each offered library (see
       `/releases/tag/<tag>`. That costs no API quota, which the anonymous API spends per address.
     - Then every release of the repository is listed with the token, page by page. The run
       refuses a draft still named `untagged-<hex>`, a release GitHub has detached from its tag,
-      and a second release titled `KDOS <tag>`.
+      and a second release titled `KDOS <tag>`, with or without its edition.
 
 The draft is visible only to the repository's writers, so the assets go out together when you
 publish it. Once it is Latest, an installed machine takes its tree the next time someone asks for
@@ -2094,6 +2095,19 @@ candidate's three lanes. Each goes in the directory a machine's `update.conf` na
 
 `--no-image` writes the first two without root, and `--key` and `--binhost-key` sign with other
 keys. No key is printed.
+
+Root on a build machine is usually the builder container, run as `make release-image` runs it
+(`--privileged`, the checkout's `build/` writable). The script signs with the `kpkg` that
+`ports/srclib.sh` keeps in `ports/.kpkgbin/`, built by whichever C library first ran it. One the
+host built against glibc does not execute in the musl container, and the run stops at `signing the
+tree failed`. `KPKG_BIN` names another, such as a copy of the tree's own `build/fs/usr/bin/kpkg`
+newer than its sources:
+
+```sh
+docker run --pull=never --rm --privileged --network none -v "$PWD:/workspace" -w /workspace \
+    -e OWNER="$(id -u):$(id -g)" localhost/kdos-sdk:<tag> sh -c 'cp build/fs/usr/bin/kpkg /root/kpkg &&
+    touch /root/kpkg && KPKG_BIN=/root/kpkg bash testing/rclanes.sh build/rc; chown -R "$OWNER" build/rc'
+```
 
 `make updatecompat` then runs v0.2's own client, compiled from the `v0.2` tag, against `build/rc`
 on a sysroot (a directory holding a system's files) unpacked from the published v0.2 ISO. It fails
@@ -2192,8 +2206,6 @@ make build KDOS_MAKE_BINHOST=1 KDOS_ISO_SOURCES=1 BUILD_ARGS="--phases 70_image 
 make release TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso --dry-run"
 make release TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"   # before release-publish
 make release-publish TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"
-make sfmirror TAG=<tag> SF_USER=<name> PUBLISH_ARGS=--dry-run
-make sfmirror TAG=<tag> SF_USER=<name>
 ```
 
 **Size and disk.** `KDOS_ISO_MAX` does not gate it; `KDOS_ISO_SOURCES_MAX` does, and is unset by
@@ -2218,34 +2230,6 @@ replaced, and the run is refused. Every later run for the tag, `make release-pub
 passes the same `--full-iso`. A run without it on a release that holds the parts is refused, since
 its `SHA256SUMS` and notes would leave them out.
 
-**Mirroring it.** `ports/sfmirror <tag>` copies what a person downloads to the SourceForge project
-`kdos-linux`, into the file release `<tag>`. It runs as `SF_USER` over `rsync` and `ssh` to
-`frs.sourceforge.net`, and sends:
-
-- the live ISO whole (SourceForge has no 2 GiB limit);
-- the full ISO's parts;
-- `kdos-get-full.sh`;
-- `kdos-release.pub`;
-- `SHA256SUMS` and `SHA256SUMS.sig` last, so a mirror that lists them holds every file they name.
-
-Before anything goes, it makes sure the mirror will hold GitHub's bytes. It reads
-`build/release/<tag>/`, which the `ports/publish` run left, and checks `SHA256SUMS.sig` with
-OpenSSL against `kdos-release.pub`. It cuts each part again from `--full-iso` (default
-`build/iso-build/kdos-full.iso`) one at a time, and hashes every file against its line before it
-goes. It refuses any file over 10 GB, which SourceForge's mirrors never carry, before sending
-anything.
-
-A run can be repeated and can be interrupted:
-
-- Each file keeps its source's time, so a run again skips what is already there.
-- A transfer that stops is kept in the release's `.kdos-partial/` directory and continued by the
-  next run.
-- `ssh` runs with `BatchMode`, so a key that is not loaded fails at once.
-
-`--dry-run` checks the signature, lists what would go and lists the release directory on
-SourceForge as it is. It hashes, stages and sends nothing. `KDOS_SF_DEST` replaces the destination,
-for a test into a local directory.
-
 **Downloading it.** `kdos-get-full.sh`, published in the release, is how a person gets the image.
 `sh kdos-get-full.sh
 <tag>` does this:
@@ -2253,13 +2237,13 @@ for a test into a local directory.
 1. It downloads `SHA256SUMS`, its signature and the key.
 2. It checks the key's id against the one the script carries, and the signature with
    `openssl pkeyutl -verify`, as the download page does by hand.
-3. It fetches each part from GitHub, or from SourceForge when GitHub fails or sends other bytes,
-   into `<part>.dl`, continuing one a stopped run left, and checks it.
+3. It fetches each part from the GitHub release into `<part>.dl`, continuing one a stopped run
+   left, and checks it. A part whose bytes do not match is fetched once more from the start.
 4. It joins the parts and checks the image.
 
 It needs a POSIX shell, curl or wget, OpenSSL 3 and `xxd`. `-d DIR` names the directory,
 `-k KEYID` another key, and `--remove-parts` deletes the parts once the image is checked.
-`KDOS_GET_GITHUB` and `KDOS_GET_SF` replace the two download roots for a test.
+`KDOS_GET_GITHUB` replaces the download root for a test.
 
 ### Withdrawing a release
 
@@ -2268,7 +2252,7 @@ whole:
 
 - the system release `<tag>`;
 - its lanes `binhost-<tag>-NN` and `image-<tag>`;
-- any draft named `untagged-<hex>` titled `KDOS <tag>` or `KDOS <tag>: …`;
+- any draft named `untagged-<hex>` titled `KDOS <tag>`, `KDOS <tag> — <edition>` or `KDOS <tag>: …`;
 - the tags `<tag>`, `image-<tag>` and `binhost-<tag>-NN` on GitHub.
 
 It takes only a release tag (`v<digit>…`), so no archive volume and no other release can match. It

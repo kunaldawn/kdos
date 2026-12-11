@@ -98,12 +98,11 @@ orca brltty liblouis
 
 # Boot, firmware and the kernel. The firmware is the common hardware's and a
 # laptop's: Intel and AMD graphics, Wi-Fi and Bluetooth, MediaTek's (most AMD
-# laptops' Wi-Fi), Realtek's, Qualcomm Atheros' and Broadcom's laptop Wi-Fi and
-# Bluetooth, the Cirrus and TI speaker amplifiers and SOF audio. The other
-# vendor ports are one `kdos firmware sync` away, and firmware-map is how that
-# command knows which.
+# laptops' Wi-Fi), Realtek's, Qualcomm's and Atheros', Broadcom's and Cypress'
+# Wi-Fi and Bluetooth, and SOF audio. The other vendor ports are one
+# `kdos firmware sync` away, and firmware-map is how that command knows which.
 linux firmware-intel firmware-amd firmware-realtek firmware-mediatek
-firmware-atheros firmware-brcm firmware-amplifier firmware-map
+firmware-qualcomm firmware-broadcom firmware-map
 sof-firmware intel-ucode wireless-regdb limine
 efibootmgr efivar fwupd memtest86plus
 

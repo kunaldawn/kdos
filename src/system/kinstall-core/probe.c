@@ -1799,6 +1799,11 @@ static int default_route(const char *root, int v6)
 	return found;
 }
 
+int ki_mem_low(void)
+{
+	return ki_sys.mem_kb > 0 && ki_sys.mem_kb < KI_MEM_LOW_KB;
+}
+
 void ki_probe_network(void)
 {
 	const char *root = getenv("KDOS_NET_ROOT");

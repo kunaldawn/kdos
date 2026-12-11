@@ -67,7 +67,7 @@ each part.
 The first is the module list in the build script. It decides which disks and filesystems can hold
 a root:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=466-512 pin=e85bf30992e0 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-514 pin=e85bf30992e0 -->
 
 The last line writes the same list to the image as [`/boot/initramfs.modules`]{.idx}. That file is
 the one setting on the machine. The [`linux`]{.idx} postinstall reads it to decide which modules
@@ -86,11 +86,11 @@ line of settings the boot menu passes to the kernel. Three notes help when readi
 Every word is explained in
 [Command-line parameters KDOS reads](../../kdos/03-architecture/boot-and-init.md#command-line-parameters-kdos-reads):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=740-770 pin=2d484d0f7c3e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=742-772 pin=2d484d0f7c3e -->
 
 The rescue helper, which every failure ends in:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=589-675 pin=475060a6513e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=591-677 pin=475060a6513e -->
 
 The new kernel's initramfs and its deploy, in the `linux` postinstall:
 
@@ -291,4 +291,4 @@ These limits are recorded in the book's list of known gaps:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 396.* Previous: [395. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [397. Microcode and firmware](microcode-and-firmware.md)
+*Part XVI. System administration, chapter 397.* Previous: [396. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [398. Microcode and firmware](microcode-and-firmware.md)

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kpat
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 0681d9f0c55d2b9c1be6ee0a30954f1e73fbcf6c16511e19a602095cac09e455  kpat-26.08.3.tar.xz
+sha256      = e19a9fa2e8ddb35b3277725bfaba6c6f4b025f4f6917e3180ece8cc892ce2476  kpat-26.12.0.tar.xz
 description = KPatience — fourteen solitaire card games, with a solver for each deal
 homepage    = https://apps.kde.org/kpat/
 license     = GPL-2.0-or-later

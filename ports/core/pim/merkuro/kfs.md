@@ -27,9 +27,9 @@ Mail is read with [mimetreeparser](#port-mimetreeparser) and written with
 
 ## Notes
 
-Upstream asks for every KDE PIM package at 6.8.3 or newer. That is the PIM version of Gear
-26.08.3. So [libkleo](#port-libkleo), [kmbox](#port-kmbox) and
-[mimetreeparser](#port-mimetreeparser) must be at 26.08.3 like the rest of the PIM set, or the
+Upstream asks for every KDE PIM package at 6.9.0 or newer. That is the PIM version of Gear
+26.12.0. So [libkleo](#port-libkleo), [kmbox](#port-kmbox) and
+[mimetreeparser](#port-mimetreeparser) must be at 26.12.0 like the rest of the PIM set, or the
 configure step stops on the version check.
 
 The three applications load their QML at run time, and that QML imports modules the configure step

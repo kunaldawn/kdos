@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = mimetreeparser
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dc98b618ee66ba38a519be421793a752bae1252acfce9e0389e7d0668a9fa13d  mimetreeparser-26.08.3.tar.xz
+sha256      = 7b56c1fd94d6261ada7af3911ebe0b82ef416f0ee6376d78441c4315ed500c54  mimetreeparser-26.12.0.tar.xz
 description = KDE PIM library that parses and renders signed and encrypted MIME messages
 homepage    = https://invent.kde.org/pim/mimetreeparser
 license     = LGPL-2.0-or-later AND GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative ki18n kio kservice kirigami kirigami-addons kcalendarcore kcolorscheme kwidgetsaddons kmime kmbox libkleo gpgmepp
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative ki18n kio kservice kirigami kirigami-addons kcalendarcore kcolorscheme kwidgetsaddons kmime kmbox libkleo gpgmepp kcoreaddons

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = filelight
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = aaf6f9d1cc91e40b37498da1dee238fd2dd0b7f4304ad8ea9a354f8760fdef44  filelight-26.08.3.tar.xz
+sha256      = b420576bb7c03bf5cda17f97b0e6cf5486c8e36b4924aa872972b78f0b53c0bf  filelight-26.12.0.tar.xz
 description = Disk usage — folders drawn as concentric rings, sized by what they hold
 homepage    = https://apps.kde.org/filelight/
 license     = GPL-2.0-only OR GPL-3.0-only

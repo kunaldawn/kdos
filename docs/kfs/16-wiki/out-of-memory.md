@@ -320,4 +320,4 @@ out of its reach* under [Usage](#usage) shows.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 391.* Previous: [390. zram and swap](zram-and-swap.md) · [Contents](../README.md) · Next: [392. Time and NTP](time-and-ntp.md)
+*Part XVI. System administration, chapter 392.* Previous: [391. zram and swap](zram-and-swap.md) · [Contents](../README.md) · Next: [393. Time and NTP](time-and-ntp.md)

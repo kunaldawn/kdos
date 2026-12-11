@@ -411,7 +411,7 @@ kdos -V
 ```
 KDOS — Kool Desktop Operating System
   release  0.3
-  kernel   7.3.7
+  kernel   7.3.8
   libc     musl
   userland GNU
   session  Plasma 6.8.4 (Wayland)
@@ -2064,7 +2064,7 @@ instead.
 | `removable` | Lists what `remove` would take, and what it would keep and why |
 | `prune` | Empties the binary-host cache of the packages this root has installed |
 | `groups` | Lists the tree's groups and what installing each would add |
-| `notes` | Prints the release notes of the version running |
+| `notes` | Prints the release notes of the version running, and the `/etc` files an update kept from this machine |
 | `theme` | Applies the accent in force again |
 
 The rest of this section takes each verb in turn, then the detail of applying, of installing and
@@ -2479,8 +2479,10 @@ It is `true` otherwise, including a tree a refresh may yet give a name. The comm
 - The welcome tour's What's New page reads it.
 
 The plain output's first line is `KDOS <version>`, followed by `, updated from <previous>` or `,
-went back from <previous>` in the two cases below, and by nothing on a fresh install. `--json`
-prints `{"version", "previous", "went_back", "live", "notes"}`:
+went back from <previous>` in the two cases below, and by nothing on a fresh install. After the
+notes it lists the `/etc` files that kept this machine's copy, each with the new default beside it
+as `.kdos-new`, under `Kept from the system this one was updated from`; nothing when there are
+none. `--json` prints `{"version", "previous", "went_back", "live", "notes", "kept"}`:
 
 | Key | Holds |
 |---|---|
@@ -2489,6 +2491,7 @@ prints `{"version", "previous", "went_back", "live", "notes"}`:
 | `went_back` | `true` when this slot is the older one: the other slot's last trial ended unconfirmed (`kdos-bootctl status` reports it `failed`, which counts even when its tree is this slot's, as for a release rebuilt from the same commit), or its tree is later than this one's, a newer version left by picking this one by hand |
 | `live` | `true` on the live medium, which has no slots |
 | `notes` | The notes, as Markdown |
+| `kept` | The lines of `/var/lib/kdos/etc-kept`, each an `/etc` path whose new default sits beside it as `.kdos-new`, which `kdos-bootctl settle` writes at boot (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)); `[]` when there are none |
 
 `notes` exits 1 with no document when the slot carries no notes.
 
@@ -3131,6 +3134,7 @@ kdos image make ROOT OUTDIR --version V [--tree C] [--time T]
 kdos image verify DIR [--keys DIR]
 kdos image unpack DIR|URL TARGET [--seed ROOT] [--keys DIR]
 kdos image carry RUNNING SLOT [--root-dev UUID=…]
+kdos image settle ROOT
 ```
 
 `kdos image` makes, checks and writes slot images. A slot image is a whole root slot as one signed
@@ -3148,6 +3152,7 @@ and why a slot is not one patch are in [Slot images](../03-architecture/packagin
 | `verify` | Checks the manifest's signature against `/etc/kdos/keys` (or `--keys`) and every object the manifest names, in a local directory; a URL is a usage error |
 | `unpack` | Reads the release index at `DIR` or `URL` first and takes the manifest and every bundle where it says. It writes an image into `TARGET`, synchronising rather than formatting: a file the target already holds with the right hash stays, one the seed root (`--seed`, the running root) holds is copied, and only the rest comes from a bundle. Entries the manifest does not name are removed, except `lost+found` and anything on another filesystem. The slot keeps its filesystem and its UUID |
 | `carry` | Copies a running root's configuration and state into a slot, which is what `kdos update apply --arm` does before a slot is tried; `--root-dev` names the slot's own root device for its `fstab` |
+| `settle` | Puts the `.kdos-new` beside each `/etc` file of `ROOT` in that file's place when the file holds the bytes one of `ROOT`'s release lists gives for its path, and writes the other pairs' paths to `ROOT`'s `/var/lib/kdos/etc-kept`. The initramfs runs the same step as `kdos-bootctl settle` on every boot from a disk (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
 
 **Options of `make`.**
 
@@ -3171,10 +3176,13 @@ a number called its uid, and root is uid 0.
   it would give those files to whatever account has the builder's uid.
 - `verify` refuses such a manifest with exit 3, and a slot fill run as root refuses it too.
 
-**What `carry` leaves behind.** `carry` keeps a slot's own copy of a configuration file the
-running root has changed as `<file>.kdos-new` beside it. Inside a `*.d` directory the copy is
-`.<file>.kdos-new`, because a program reading every file of the directory would otherwise take the
-second copy as configuration.
+**What `carry` leaves behind.** A file under `/etc` whose running copy is a default nobody edited
+takes the slot's copy. It is unedited when its hash is the one the running root's package database
+recorded, or the one a release list in `/usr/share/kdos/etc-pristine/` of the running root or of
+the slot gives for its path; the lists cover the files no package owns, the ones KDOS ships from
+`fs/` and the ones the image build writes. Any other file keeps the running root's copy, and `carry` keeps the slot's own copy as
+`<file>.kdos-new` beside it. Inside a `*.d` directory the copy is `.<file>.kdos-new`, because a
+program reading every file of the directory would otherwise take the second copy as configuration.
 
 It also makes every absolute mount point the slot's `/etc/fstab` names that is missing (mode 0755,
 without following a symbolic link), so a slot written from an image mounts `/boot/efi` like the
@@ -3183,7 +3191,7 @@ one it replaces.
 | Exit | Means |
 |---|---|
 | 0 | Done |
-| 1 | A write, a copy or a carry failed |
+| 1 | A write, a copy, a carry or a settle failed |
 | 2 | Bad usage |
 | 3 | The release index or the manifest did not verify, the manifest is not the file or the version the index names, the image is for another architecture, or its owners are mixed |
 
@@ -3197,9 +3205,9 @@ kdos firmware sync [--root DIR] [--dry-run [--json]] [--all]
 and installs it prebuilt. Firmware is the code a device, such as a Wi-Fi card, needs loaded into
 it before it works.
 
-Upstream's `linux-firmware` is split into eleven packages. The installation medium carries Intel's,
-AMD's, MediaTek's and Realtek's and the laptop Wi-Fi, Bluetooth and speaker amplifier packages
-`firmware-atheros`, `firmware-brcm` and `firmware-amplifier` (see
+Upstream's `linux-firmware` is split into eight packages by vendor. The installation medium carries
+Intel's, AMD's, MediaTek's, Realtek's, Qualcomm's and Broadcom's, the last two for the Wi-Fi and
+Bluetooth of most laptops (see
 [The base image](../03-architecture/packaging.md#the-base-image)). This command is how the rest
 reach a machine that needs them.
 

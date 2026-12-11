@@ -59,6 +59,9 @@ Three sets of changes make the build possible:
   optimisation (LTO), and also the control-flow-integrity (CFI) checks and the profile-guided
   optimisation that an official Linux build turns on by default. Clang's CFI works only under
   LTO.
+- `use_alloc_token = false` — Leave out Clang's allocation-token sanitizer. Chromium passes
+  `-falloc-token-mode=typefunchashpointersplit`, a mode KDOS's Clang 23 does not have, and every
+  C++ object fails to compile.
 - `treat_warnings_as_errors = false`, `fatal_linker_warnings = false` — Keep warnings from
   stopping the build. A compiler or linker version other than Chromium's raises warnings that
   Chromium's does not.
@@ -149,7 +152,9 @@ that the tree's Rust installs.
 **System libraries.** The libraries in `_system`, a list in `build.sh`, are taken from their
 ports. `build.sh` deletes the sources of the bundled copies and keeps their GN files, and
 `build/linux/unbundle/replace_gn_files.py` points the build at the system's. ffmpeg, ICU, libxml
-and the rest stay bundled.
+and the rest stay bundled. The GN file that replaces zstd's defines no `headers` target, and
+`tools/binary_size`'s size viewer depends on it on every Linux build, so `gn gen` would stop on
+the missing label; copium's `cr159-unbundle-zstd-caspian.patch` drops that dependency.
 
 **Building and installing.** `ulimit -n`, the limit on open files, is raised to 4096 (or the hard
 limit) before ninja runs. Only the `chrome` and `chrome_crashpad_handler` targets are built. From

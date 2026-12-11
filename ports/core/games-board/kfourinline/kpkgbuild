@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kfourinline
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2219440461cdeb4b656be1d54c82b7355da8cc6f6ee3d5554b6df9a9a2d519d6  kfourinline-26.08.3.tar.xz
+sha256      = b0157606bafdb3109114b4a6cfaa29a5aa4993c02bde332951355c4bfea96e5f  kfourinline-26.12.0.tar.xz
 description = Four in a row against the computer, or against another player over the network
 homepage    = https://apps.kde.org/kfourinline/
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

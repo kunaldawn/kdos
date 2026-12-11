@@ -4414,15 +4414,17 @@ static void runtime_set(const KpConf *c, const BhIndex *ix,
  * target does not hold at all, each after what it depends on, so nothing is
  * installed before a dependency it was built against.
  *
- * kp_resolve finds the missing dependencies but CANNOT be the list: it passes
- * over every name the target has an entry for, and a package that is behind
- * has one, so a list taken from it holds nothing that is merely out of date
- * and an update installs nothing. The behind set is added to what it found,
- * and the union is ordered here.
+ * The missing dependencies come from kp_resolve_forced, never kp_resolve:
+ * kp_resolve passes over every name the target has an entry for, and a
+ * package that is behind has one, so it would never walk the dependencies
+ * the newer recipe gained, and a package that gained one would be installed
+ * without it. A port whose files moved into a new port it now depends on
+ * would lose them, since its upgrade deletes what it no longer ships. The
+ * behind set is added to what the walk found, and the union is ordered here.
  *
  * A PREBUILT APPLY CARRIES WHAT THE WORLD PACKAGES RUN WITH. With a binhost
  * index (ix, the binhost lane and the image lane's world step), the
- * dependencies kp_resolve found are cut to what order_runtime_set reaches
+ * dependencies the walk found are cut to what order_runtime_set reaches
  * from the behind set and the missing world packages, as `kdos update
  * install` cuts one port's: a ports/buildonly port goes in only where a
  * package's `N:` line names it, or as a direct dependency of a package of
@@ -4448,7 +4450,7 @@ static int worklist(Apply *ap, const BhIndex *ix, Behind **out)
 		if (!kp_installed(&ap->tconf, world[i]))
 			names[m++] = world[i];
 	KpOrder *ord = kb_calloc(1, sizeof(*ord));
-	kp_resolve(&ap->tconf, names, m, ord);
+	kp_resolve_forced(&ap->tconf, names, m, ord);
 	if (ix)
 		order_runtime_set(&ap->tconf, ix, names, m, 1, ord);
 
@@ -6830,19 +6832,36 @@ static void notes_previous(const char *run, char *prev, size_t pcap,
 		*back = kp_vercmp(prev, run) > 0;
 }
 
+/* /var/lib/kdos/etc-kept of the root this boot runs: the /etc files
+ * `kdos-bootctl settle` found kept from the system this one was updated
+ * from, each with the new default beside it as .kdos-new; NULL for none. */
+static char *notes_kept(void)
+{
+	char p[1024];
+	sys_path("/var/lib/kdos/etc-kept", p, sizeof(p));
+	char *d = kb_read_all(p, NULL);
+	if (d && !*d) {
+		free(d);
+		d = NULL;
+	}
+	return d;
+}
+
 /*
  * `kdos update notes --json`: the release notes of the slot this boot runs,
  * for the What's New page plasma-welcome shows whenever the running version
  * changes. One object, {"version", "previous", "went_back", "live",
- * "notes"}: the version running (the name `check` calls "installed"); the
- * version the other slot holds when this boot came from it or went back from
- * it, "" when it is neither (notes_previous above: a fresh install, the live
- * medium, a slot not yet booted); true in went_back when this slot is the
- * older one and the later version in the other slot did not start or was not
- * kept; true in live on the live medium, which has no slots and so no other
- * version to name; and the RELEASE file of the tree this slot carries, as
- * Markdown. 1 with no document when the slot carries no notes, which the
- * page shows as such.
+ * "notes", "kept"}: the version running (the name `check` calls
+ * "installed"); the version the other slot holds when this boot came from it
+ * or went back from it, "" when it is neither (notes_previous above: a fresh
+ * install, the live medium, a slot not yet booted); true in went_back when
+ * this slot is the older one and the later version in the other slot did not
+ * start or was not kept; true in live on the live medium, which has no slots
+ * and so no other version to name; the RELEASE file of the tree this slot
+ * carries, as Markdown; and the paths of notes_kept, an array, empty when
+ * there are none. 1 with no document when the slot carries no notes, which
+ * the page shows as such. The text form prints the kept paths after the
+ * notes.
  */
 static int cmd_notes(const KpConf *c, int argc, char **argv)
 {
@@ -6870,10 +6889,25 @@ static int cmd_notes(const KpConf *c, int argc, char **argv)
 	notes_previous(run, prev, sizeof(prev), &back, &live);
 	if (live)
 		prev[0] = 0;
+	char *kept = notes_kept();
 	if (!json) {
 		printf("%sKDOS %s%s%s%s\n\n%s", A, run, O,
 		       !prev[0] ? "" : back ? ", went back from "
 					    : ", updated from ", prev, notes);
+		if (kept) {
+			size_t nl = strlen(notes);
+			printf("%s\n%sKept from the system this one was "
+			       "updated from%s, the new default beside each as "
+			       ".kdos-new:\n", nl && notes[nl - 1] != '\n'
+			       ? "\n" : "", A, O);
+			for (char *l = kept; *l;) {
+				size_t n = strcspn(l, "\n");
+				if (n)
+					printf("  %.*s\n", (int)n, l);
+				l += n + (l[n] == '\n');
+			}
+		}
+		free(kept);
 		free(notes);
 		return 0;
 	}
@@ -6886,9 +6920,24 @@ static int cmd_notes(const KpConf *c, int argc, char **argv)
 	kb_buf_printf(&b, ",\"live\":%s", live ? "true" : "false");
 	kb_buf_str(&b, ",\"notes\":");
 	kb_json_str(&b, notes);
-	kb_buf_str(&b, "}\n");
+	kb_buf_str(&b, ",\"kept\":[");
+	int first = 1;
+	for (char *l = kept; l && *l;) {
+		size_t n = strcspn(l, "\n");
+		if (n) {
+			char path[1024];
+			snprintf(path, sizeof(path), "%.*s", (int)n, l);
+			if (!first)
+				kb_buf_str(&b, ",");
+			kb_json_str(&b, path);
+			first = 0;
+		}
+		l += n + (l[n] == '\n');
+	}
+	kb_buf_str(&b, "]}\n");
 	fwrite(b.p, 1, b.n, stdout);
 	kb_buf_free(&b);
+	free(kept);
 	free(notes);
 	return 0;
 }

@@ -127,7 +127,7 @@ update stopped writing therefore cannot be picked by hand until the update finis
 `kdos-bootctl` builds every `/KDOS` command line from the **first** `/KDOS` entry's, less the
 words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=961-1016 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=965-1020 pin=c32ce6375367 -->
 
 Every other word carries over. This has two consequences:
 
@@ -381,4 +381,4 @@ anything is mounted there.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 395.* Previous: [394. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [396. The initramfs and the rescue shell](initramfs-and-rescue.md)
+*Part XVI. System administration, chapter 396.* Previous: [395. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [397. The initramfs and the rescue shell](initramfs-and-rescue.md)

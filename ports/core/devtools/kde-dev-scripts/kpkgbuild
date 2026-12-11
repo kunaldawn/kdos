@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kde-dev-scripts
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 61255dcb590b794d6e5a73377717f5d99646d36110cfe45e0c1b2ed89331cd09  kde-dev-scripts-26.08.3.tar.xz
+sha256      = 192f0a33d9d47006d15e99315e193c99d6b453baa4d70b49377406b77f2bd9b0  kde-dev-scripts-26.12.0.tar.xz
 description = KDE developer scripts — include and moc fixers, extractrc, export-header generation and uncrustify settings
 homepage    = https://invent.kde.org/sdk/kde-dev-scripts
 license     = GPL-2.0-or-later AND BSD-2-Clause AND GFDL-1.2-or-later AND CC0-1.0

@@ -20,10 +20,6 @@ applications. It has several parts:
   requirement. Upstream looks for it as optional. Without it `akonadi_html_to_text`, which turns HTML
   mail into the text the indexer stores, falls back to `QTextDocument` instead of the
   `html2text` Rust crate upstream calls the safe parser.
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — takes KMime, KDE's library for mail messages, from
-  its Frameworks package. The configure step asks for `KF6Mime` first and falls back to the
-  PIM-era `KPim6Mime`. With the flag `KF6Mime` is required, so the fallback can never be taken.
-  [kmime](#port-kmime) installs `KF6Mime`.
 - `CARGO_HOME="$SRC_ROOT/.cargo"` — keeps the registry and cache of cargo, Rust's build tool, in
   the work directory. The build then writes nothing to the builder's home and starts from the
   same empty state on every machine.

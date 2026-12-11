@@ -14,11 +14,6 @@ KOrganizer, KMail's "create event" and "create to-do" plugins and akonadi-calend
 
 ## Flags
 
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — Tells CMake to stop unless it finds the package
-  `KF6Mime`, so that KMime, the library for parsing mail messages, is taken from its Frameworks
-  package. The configure step asks for `KF6Mime` first and falls back to `KPim6Mime`, the same
-  library under its KDE PIM package name. With the package required, the fallback can never be
-  taken. [kmime](#port-kmime) installs `KF6Mime`.
 - `-D KF_SKIP_PO_PROCESSING=ON` — Builds none of the interface translations. kpkg, the KDOS
   package tool, has an English-only rule that would remove them from the package anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).

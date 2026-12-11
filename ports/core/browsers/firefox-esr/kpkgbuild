@@ -10,12 +10,12 @@
 
 
 name        = firefox-esr
-version     = 153.8.0
+version     = 153.9.0
 release     = 1
 series      = 153
 _ver        = ${version}esr
 source      = $name-$version.tar.xz::https://archive.mozilla.org/pub/firefox/releases/$_ver/source/firefox-$_ver.source.tar.xz
-sha256      = 824d5e0bbcae30825ee4ec3267d21018b01d33ac2fda50065de8c41153d4ec85  firefox-esr-153.8.0.tar.xz
+sha256      = ddfc6ee6a3c1ee1af70630a09e1273325dfaec3de3ee42dd56e0c5397b04fd56  firefox-esr-153.9.0.tar.xz
 description = Firefox Extended Support Release web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.firefox.com/
 license     = MPL-2.0

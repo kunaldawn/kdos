@@ -10,10 +10,10 @@
 
 
 name        = mailcommon
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2f8d76f8318f32065e375c87044cdf007563846c9a24e78db84e6fbb013b3531  mailcommon-26.08.3.tar.xz
+sha256      = 4a6240f55d41bbc9c69313aa61085a4bb16c07bbf3ba9e561b62b77a600ee1a9  mailcommon-26.12.0.tar.xz
 description = KDE PIM mail library: folder tree, mail filters and filter manager, and shared Akonadi mail utilities
 homepage    = https://invent.kde.org/pim/mailcommon
 license     = GPL-2.0-or-later AND GPL-2.0-only AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-3-Clause AND MIT AND CC0-1.0

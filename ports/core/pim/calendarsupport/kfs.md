@@ -17,10 +17,6 @@ akonadi-calendar-tools and akonadiconsole link it.
 
 ## Flags
 
-- `-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON` — takes KMime, KDE's library for mail messages, from
-  its Frameworks package. The configure step asks for `KF6Mime` first and falls back to the
-  PIM-era `KPim6Mime`. With the flag `KF6Mime` is required, so the fallback can never be taken.
-  [kmime](#port-kmime) installs `KF6Mime`.
 - `-D KF_SKIP_PO_PROCESSING=ON` — builds none of the interface translations. kpkg's English-only
   rule would remove them from the package anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
@@ -31,3 +27,8 @@ Holidays printed on a calendar come from [kholidays](#port-kholidays). The notes
 `KF6TextCustomEditor` from [ktextaddons](#port-ktextaddons). The configure step requires both.
 
 Printing goes through Qt's print support, which reaches CUPS, the printing service, at run time.
+
+The incidence viewer shows an event, a to-do, a journal or a free/busy list as HTML. It fills the
+templates built into the library with [ktexttemplate](#port-ktexttemplate), through the localizer
+of [grantleetheme](#port-grantleetheme), and takes its icons from
+[kiconthemes](#port-kiconthemes). The configure step requires all three.

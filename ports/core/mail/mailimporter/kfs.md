@@ -20,10 +20,13 @@ In KDOS, [mailcommon](#port-mailcommon), the import wizard and the mbox importer
   catalogue is a file that holds the interface text in one language, and the package-wide
   English-only rule would remove them anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
+- `-D USE_MOLD_LINKER=OFF` — Links with the toolchain's own linker. Upstream's default switches to
+  `mold` whenever one is installed, so the linker would depend on what happens to be present in
+  the build root.
 
 ## Notes
 
-Every KPim library it finds must be at least PIM 6.8.3, the version of Gear 26.08.3, so the PIM
+Every KPim library it finds must be at least PIM 6.9.0, the version of Gear 26.12.0, so the PIM
 ports move together. Those libraries are [akonadi](#port-akonadi),
 [akonadi-mime](#port-akonadi-mime) and [pimcommon](#port-pimcommon).
 

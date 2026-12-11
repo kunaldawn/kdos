@@ -179,7 +179,7 @@ The `\$` in this excerpt is the generator's escaping:
 the init is written by a heredoc (a block of text inside a shell script), and the generated script
 has a plain `$`.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=893-957 pin=ea319d41ab75 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=895-959 pin=ea319d41ab75 -->
 
 The second half, confirming the boot, runs in the started system. A boot is **confirmed** (kept as
 the slot to start from now on) by two marks, both files owned by root under `/run/kdos/bless/`.
@@ -335,7 +335,7 @@ Three things about `set-slot` are useful to know:
   `The other version, for one boot; nothing changes`, once slot B has a kernel
   and the release record `deploy` writes beside it on the ESP.
 
-`deploy` reports that kernel as `slot b boots 7.3.7 from EFI/kdos/b`. Until then, `try b`
+`deploy` reports that kernel as `slot b boots 7.3.8 from EFI/kdos/b`. Until then, `try b`
 refuses with
 `` bootctl: slot b has no kernel on the ESP — run `kdos-bootctl deploy <its root> b` first ``.
 
@@ -405,8 +405,8 @@ carries the running root's configuration into it, file by file under `/etc`:
 
 | The file in the running root | What the slot gets |
 |---|---|
-| Installed by a package and never edited | The slot's own copy, which is the newer default |
-| Edited, or owned by no package (hostname, machine ID, host keys, network profiles) | The running root's copy; a different copy the slot held is kept beside it as `<file>.kdos-new`, or as the hidden `.<file>.kdos-new` inside a directory whose name ends in `.d`, since a program that reads such a directory whole, as SDDM reads `sddm.conf.d`, would read a visible copy as configuration too |
+| Never edited: installed by a package, or shipped by a KDOS release that no package installed (`os-release`, `inittab`, the service scripts, the CA bundle), with the bytes the package database or the release's list in `/usr/share/kdos/etc-pristine/` gives | The slot's own copy, which is the newer default |
+| Edited, or named by neither (the hostname as the installer wrote it, host keys, network profiles) | The running root's copy; a different copy the slot held is kept beside it as `<file>.kdos-new`, or as the hidden `.<file>.kdos-new` inside a directory whose name ends in `.d`, since a program that reads such a directory whole, as SDDM reads `sddm.conf.d`, would read a visible copy as configuration too |
 | `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has |
 | `fstab` | The running root's, with the slot's own root line; every absolute mount point it names, `/boot/efi` among them, is created in the slot where it is missing (mode 0755, owned by root), so the slot mounts the ESP and can confirm its boot |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
@@ -427,8 +427,14 @@ Machine state under `/var` follows as whole trees:
 - `/root`.
 
 A `carry = <path>` line in `/etc/kdos/update.conf` adds a path of your own. After the switch,
-`find /etc -name '*.kdos-new'` lists every file where the new version's default and this machine's
-copy differ.
+`kdos update notes` lists every file where the new version's default and this machine's copy
+differ, and so does `find /etc -name '*.kdos-new'`.
+
+A slot armed by KDOS 0.2, whose carry reads no release list, holds 0.2's copy of every file under
+`/etc` that no package installed, with the new one beside it. Its initramfs settles it on the first boot, before
+init starts: each kept file that is still 0.2's default takes the new copy, and only the rest stay
+as pairs (see
+[Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc)).
 
 The record of grafted data packs is not carried. It is `pack-manifest` in the shared pack store,
 and kdos-packd grafts what it names into the slot it starts in (see [Packs](packs.md)).
@@ -673,4 +679,4 @@ or the live medium, and record it again with both UUIDs:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 398.* Previous: [397. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [399. Live persistence](live-persistence.md)
+*Part XVI. System administration, chapter 399.* Previous: [398. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [400. Live persistence](live-persistence.md)

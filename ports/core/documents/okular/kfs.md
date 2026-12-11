@@ -28,6 +28,10 @@ the document view those programs embed.
 - `-D USE_DBUS=ON` — Builds the parts that use D-Bus, the message bus desktop programs talk
   over: opening a document in the instance already running, and holding off the screen saver
   during presentation mode. This is upstream's default on Linux; the recipe names it.
+- `-D CMAKE_REQUIRE_FIND_PACKAGE_Qt6MultimediaWidgets=ON` — Stops the configure when Qt
+  Multimedia's widgets module is not found. That module plays the sound and video embedded in a
+  document, through [qt6-qtmultimedia](#port-qt6-qtmultimedia). Upstream asks for it as an
+  optional component and leaves the media parts out without it.
 
 ## Notes
 

@@ -21,9 +21,10 @@ other uncompressed formats. It is a Qt 6 and KDE Frameworks program.
 - `-D WITH_FLAC=ON` — with `-D WITH_OGG_OPUS=ON` and `-D WITH_OGG_VORBIS=ON`: the FLAC, Opus and
   Vorbis codecs. Each switch makes its library a `REQUIRED` pkg-config check, so a missing
   library stops the configure step instead of dropping the format.
-- `-D WITH_MP3=ON` — MP3 support. Decoding goes through [libmad](#port-libmad) and tags through
-  [id3lib](#port-id3lib), both `REQUIRED` once the switch is on. Encoding runs an external `lame`
-  program, which is why [lame](#port-lame) is in `depends`.
+- `-D WITH_MP3=ON` — MP3 support. Decoding goes through [libmad](#port-libmad) and ID3 tags
+  through [taglib](#port-taglib) 2.0 or newer, both `REQUIRED` pkg-config checks once the switch
+  is on. Encoding runs an external `lame` program, which is why [lame](#port-lame) is in
+  `depends`.
 - `-D DEBUG=OFF` — leave the debug plugin out of the menu. This is upstream's default.
 
 ## Notes

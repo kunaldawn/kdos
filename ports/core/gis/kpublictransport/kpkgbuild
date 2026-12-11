@@ -10,10 +10,10 @@
 
 
 name        = kpublictransport
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 603ad9793eb63151ac08d0d32fc1a18bc9cb4a3d5c6d05e41fcf7dd073de47a7  kpublictransport-26.08.3.tar.xz
+sha256      = 6aed7d3384d588c6ea3382d8ba3652689f137a5e57d5293217e8002fd251d75b  kpublictransport-26.12.0.tar.xz
 description = Library and QML module for public-transport journeys, departures and onboard train Wi-Fi APIs
 homepage    = https://invent.kde.org/libraries/kpublictransport
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND MIT AND CC0-1.0 AND ODbL-1.0

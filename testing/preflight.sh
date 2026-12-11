@@ -3051,7 +3051,7 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
     [ -z "$pa_fix" ] || bad ".gitignore" "ignores tracked fixtures: $(printf '%s' "$pa_fix" | tr '\n' ' ')"
 
     pa_scripts=ok
-    for s in ports/srclib.sh ports/fetch ports/publish ports/sfmirror script/hooks/pre-push; do
+    for s in ports/srclib.sh ports/fetch ports/publish script/hooks/pre-push; do
         if [ ! -f "$s" ]; then
             bad "$s" "missing"; pa_scripts=; continue
         fi
@@ -3066,7 +3066,7 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
     if command -v dash >/dev/null 2>&1 && ! dash -n script/kdos-get-full.sh 2>/dev/null; then
         bad script/kdos-get-full.sh "dash -n: $(dash -n script/kdos-get-full.sh 2>&1 | head -1)"; pa_scripts=
     fi
-    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, sfmirror, pre-push, kdos-get-full.sh parse" "ok"
+    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, pre-push, kdos-get-full.sh parse" "ok"
 
     # ports/sources.idx is how fetch finds an archived file, and fetch reads
     # it only in format 2: a malformed line is a file nothing can locate, a
@@ -3196,6 +3196,21 @@ else
 fi
 
 echo
+echo "==> every release's /etc list is what its tag and its image shipped"
+# fs/usr/share/kdos/etc-pristine/<tag> is how kdos image carry and
+# kdos-bootctl settle know a kept /etc file is that release's default. A
+# line with other bytes than the release shipped never matches, and the
+# machines updating from it keep its defaults with nothing to say so.
+# script/etc-pristine.sh writes each list from its tag and its measured
+# part (script/etc-measured/<tag>) and --check compares them; a checkout
+# without the tags cannot.
+if _ep=$(script/etc-pristine.sh --check 2>&1); then
+    note "release /etc lists" "${_ep#etc-pristine: }"
+else
+    bad "release /etc lists" "$(printf '%s' "$_ep" | head -n 3 | tr '\n' ' ')"
+fi
+
+echo
 echo "==> every program fs/etc/inittab names is on the image"
 #
 # THE WHOLE LOGIN PATH IS IN THIS ONE FILE, and nothing reads it until an ISO
@@ -3269,6 +3284,70 @@ elif [ -d build/fs/usr/bin ]; then
     note "inittab" "$_it_n programs, every one on the image"
 else
     note "inittab" "$_it_n programs; only the ones fs/ ships checked — no build tree"
+fi
+
+echo
+echo "==> every program an init.d script supervises is on the image"
+#
+# A SUPERVISED PROGRAM THAT IS NOT THERE IS A RESTART LOOP, NOT A SKIP. The
+# script's own `[ -x "$DAEMON" ]` guards only the daemon; a program that runs
+# it (a `cd`, an `s6-setuidgid`, an `s6-ipcserver`) is exec'd by ksvc, exits
+# 127, and is started again every five seconds while the service it carries
+# never runs. A port's upstream renaming a program is enough for this.
+#
+# EVERY ABSOLUTE PROGRAM WORD OF A `supervise` LINE, its backslash
+# continuations joined and a `$VAR` resolved from the script's own
+# `VAR=/path`. Words outside the program trees (/run, /etc and the like) are
+# arguments no package installs. Without a build tree only what fs/ ships
+# can be resolved, and the check says so.
+cat > "$SP/svprog.py" <<'PYEOF'
+import os, re, sys
+initdir, built = sys.argv[1:3]
+PROG = re.compile(r"^/(?:usr/)?(?:s?bin|libexec|lib/[^/]+)/[^/]")
+n = 0
+for name in sorted(os.listdir(initdir)):
+    path = os.path.join(initdir, name)
+    if not os.path.isfile(path):
+        continue
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    var = dict(re.findall(r'^[ \t]*([A-Za-z_][A-Za-z0-9_]*)="?(/[^\s";:$]+)"?[ \t]*(?:#.*)?$',
+                          text, re.M))
+    for line in re.sub(r"\\\n", " ", text).split("\n"):
+        w = line.split("#", 1)[0].replace('"', " ").replace("'", " ").split()
+        if not w or w[0] != "supervise":
+            continue
+        for word in w[1:]:
+            m = re.fullmatch(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", word)
+            if m:
+                word = var.get(m.group(1), "")
+            if not PROG.match(word):
+                continue
+            n += 1
+            if os.path.lexists("fs" + word) or not built:
+                continue
+            if not os.path.lexists(built + word):
+                print("MISSING %s %s" % (name, word))
+print("N %d" % n)
+PYEOF
+_sv_built=""
+[ -d build/fs/usr/bin ] && _sv_built=build/fs
+python3 -I "$SP/svprog.py" fs/etc/init.d "$_sv_built" > "$SP/svprog" 2>&1
+_sv_n=$(sed -n 's/^N //p' "$SP/svprog")
+while read -r _sv_tag _sv_by _sv_p; do
+    [ "$_sv_tag" = MISSING ] || continue
+    bad "supervise" "$_sv_p is supervised by $_sv_by and is installed by nothing"
+done < "$SP/svprog"
+if grep -q '^MISSING ' "$SP/svprog"; then
+    :
+elif [ -z "$_sv_n" ]; then
+    bad "supervise" "the reader failed: $(tr '\n' ' ' < "$SP/svprog")"
+elif [ "$_sv_n" = 0 ]; then
+    bad "supervise" "fs/etc/init.d supervises no program at all"
+elif [ -n "$_sv_built" ]; then
+    note "supervise" "$_sv_n programs, every one on the image"
+else
+    note "supervise" "$_sv_n programs; only the ones fs/ ships checked — no build tree"
 fi
 
 echo

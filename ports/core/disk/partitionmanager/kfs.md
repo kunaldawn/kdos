@@ -26,7 +26,7 @@ after polkit, the service that decides who may do an administrative task, has as
 ## Notes
 
 - **This port and kpmcore move together.** The configure asks for kpmcore at the version of its own
-  release branch (26.07 for a 26.08 release).
+  release branch (26.11 for a 26.12 release).
 - **Nothing can be changed until polkit agrees.** polkit has to grant kpmcore's
   `org.kde.kpmcore.externalcommand.init` action. That needs a polkit agent in the session, and a
   rule or an `allow_active` default that lets the person through.

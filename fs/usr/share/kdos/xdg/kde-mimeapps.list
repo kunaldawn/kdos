@@ -314,9 +314,9 @@ application/vnd.oasis.opendocument.graphics-flat-xml=libreoffice-draw.desktop
 application/vnd.oasis.opendocument.formula=libreoffice-math.desktop
 application/vnd.oasis.opendocument.formula-template=libreoffice-math.desktop
 
-# Remote desktops: Remmina, for every scheme it serves; KRDC is installed and
-# has no SPICE. An ssh: link opens a shell in Konsole through KIO's telnet
-# service, not a Remmina window.
+# Remote desktops: Remmina, for every scheme it serves, ahead of KRDC, which
+# claims rdp, vnc and spice too. An ssh: link opens a shell in Konsole through
+# KIO's telnet service, not a Remmina window.
 x-scheme-handler/rdp=org.remmina.Remmina.desktop
 x-scheme-handler/vnc=org.remmina.Remmina.desktop
 x-scheme-handler/spice=org.remmina.Remmina.desktop

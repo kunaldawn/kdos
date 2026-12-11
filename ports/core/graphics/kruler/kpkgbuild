@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kruler
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = fb3f017ab7c10113cbcc29f09948c1040468c6701f765fa46fb24591e0d4ce6b  kruler-26.08.3.tar.xz
+sha256      = 33abfc2cdd6f2ad9db28876b781b32fcc2f8e24492b9ad967ade6a7c1a25e8be  kruler-26.12.0.tar.xz
 description = Screen ruler — measure distances on screen in pixels, from the tray
 homepage    = https://apps.kde.org/kruler/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later

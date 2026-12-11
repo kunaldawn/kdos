@@ -1147,9 +1147,10 @@ things:
 1. It adopts whatever packs and boxes are already mounted, so a restart while boxes are running
    does not lose track of them.
 2. It then makes every host graft the store's `pack-manifest` names for a data pack in the store
-   and this root lacks. A data pack grafted from the other A/B slot is therefore in place in this
-   one. (An A/B machine holds two copies of the system, its
-   [root slots](../06-reference/glossary.md#root-slot), and both share the one store.) See
+   and this root lacks, with any parent directory the link needs. A data pack grafted from the
+   other A/B slot is therefore in place in this one. (An A/B machine holds two copies of the
+   system, its [root slots](../06-reference/glossary.md#root-slot), and both share the one
+   store.) See
    [Grafts and data packs](../03-architecture/packs-and-boxes.md#grafts-and-data-packs).
 
 **An install replaces the old version safely.** What happens to the old version depends on whether

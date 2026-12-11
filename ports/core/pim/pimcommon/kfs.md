@@ -35,8 +35,8 @@ On Linux the configure step requires `KPim6AkonadiSearch` from
 leaves it off, because the search-backed address completion is what the composer's recipient field
 uses.
 
-Every KPim library the configure step finds must be at least PIM 6.8.3, the version of Gear
-26.08.3. Those libraries are [akonadi](#port-akonadi), [akonadi-contacts](#port-akonadi-contacts),
+Every KPim library the configure step finds must be at least PIM 6.9.0, the version of Gear
+26.12.0. Those libraries are [akonadi](#port-akonadi), [akonadi-contacts](#port-akonadi-contacts),
 [kimap](#port-kimap), [kldap](#port-kldap) and [libkdepim](#port-libkdepim). The PIM ports
 therefore move together.
 

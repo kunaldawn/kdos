@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kimagemapeditor
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = bbfd9ccfc8745925cb431427f8f9244a049280ee44ff38eb1d71513ebc235a2f  kimagemapeditor-26.08.3.tar.xz
+sha256      = 3836f9e483b4b5a2c833a93799ee6f1c630a47911025ddb8c6e62b12f6a23acc  kimagemapeditor-26.12.0.tar.xz
 description = HTML image-map editor — draw clickable regions over an image and write the map markup
 homepage    = https://apps.kde.org/kimagemapeditor/
 license     = GPL-2.0-or-later

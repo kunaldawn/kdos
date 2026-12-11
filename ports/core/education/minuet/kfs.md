@@ -12,16 +12,6 @@ exercises listen through the microphone and detect the pitch with [aubio](#port-
   only, and the rule applied to every package would remove them anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
 
-## Patches
-
-`skip-po-processing.patch` is upstream's commit `b7a4b6a1` in `education/minuet`, which follows
-this release. It is needed because of the flag above. With `KF_SKIP_PO_PROCESSING` on,
-`ki18n_install()` returns before it creates the `pofiles` target. The release's unconditional
-`add_dependencies(minuet pofiles)` then stops the configure at generation with `The dependency
-target "pofiles" of target "minuet" does not exist`. The patch adds the dependency only when the
-target exists. A release that contains the commit makes the patch fail to apply, and it is then
-dropped.
-
 ## Notes
 
 The configure asks pkg-config, the tool that tells a build where a library is installed, for

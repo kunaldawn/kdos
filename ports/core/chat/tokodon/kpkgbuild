@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = tokodon
-version     = 26.08.3
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 7acb526269d92aec26526aa182c18d2080188ddc8444addb0fff2606ff43c52c  tokodon-26.08.3.tar.xz
+sha256      = 434e2076596c6e1c11219119929a62ec1c50609d706d044367f19f67e034189b  tokodon-26.12.0.tar.xz
 description = Mastodon and fediverse client — timelines, posting with media and polls, notifications and push
 homepage    = https://apps.kde.org/tokodon/
 license     = GPL-3.0-or-later AND GPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND AGPL-3.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-2-Clause AND BSD-3-Clause AND MIT AND CC-BY-SA-4.0 AND CC0-1.0
