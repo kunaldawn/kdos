@@ -1,0 +1,7 @@
+The Qt set check's fixture: set/ is a tree of recipes, filed the way
+ports/core files them, that holds the Qt 6 modules at one version, Qt
+WebEngine and Qt WebView at one version of their own, and python3-pyside6 at
+the modules' minor version with a patch release of its own.
+testing/preflight.sh checks that set/ passes, then copies it four times,
+moves one port (a Qt module, Qt WebEngine, Qt WebView, PySide6) to another
+version, and checks that each copy fails.

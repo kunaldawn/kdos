@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = vulkan-tools
-version     = 1.4.363
+version     = 1.4.369
 release     = 1
 source      = https://github.com/KhronosGroup/Vulkan-Tools/archive/v$version/$name-$version.tar.gz
-sha256      = a41172b681c2b9d40e154b0e3acd56b10e12eb910c4dbe60a1d90db0b73e01b2  vulkan-tools-1.4.363.tar.gz
+sha256      = d935b07da670ca0668d273ac512e6dfd3ba75dee5ed7ae8cb7dc1dc88537fa11  vulkan-tools-1.4.369.tar.gz
 description = Khronos Vulkan tools — vkcube, vkcubepp and vulkaninfo, Wayland and KMS display WSI
 homepage    = https://github.com/KhronosGroup/Vulkan-Tools
 license     = Apache-2.0

@@ -9,6 +9,8 @@ compiled out, and showed no example; its change signal named row 9,
 which does not exist. Each row now carries its own SettingType, which
 the switches read, and Data and Storage Sizes is always the last row.
 
+To offer upstream: plasma/plasma-workspace.
+
 diff --git a/kcms/region_language/optionsmodel.cpp b/kcms/region_language/optionsmodel.cpp
 index 50dd03c..433eee7 100644
 --- a/kcms/region_language/optionsmodel.cpp

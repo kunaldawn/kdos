@@ -8,6 +8,8 @@ colorreload-gtk-module, and a running GTK 3 program does not repaint when
 the colour scheme changes. Create the settings manager on every Wayland
 session.
 
+To offer upstream: plasma/kde-gtk-config.
+
 diff --git a/kded/gtkconfig.cpp b/kded/gtkconfig.cpp
 index b1f7ad5..38a1f39 100644
 --- a/kded/gtkconfig.cpp

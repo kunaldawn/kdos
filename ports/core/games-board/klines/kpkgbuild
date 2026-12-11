@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = klines
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = c4171b323690b61f6daee9d4b934f370b28d899505c9a55ffdd785e53ef4e3dd  klines-26.08.2.tar.xz
+sha256      = e0813c0c2b88fbb68d57a99ff557df653d5967e35e5fcc700615640b4a4eb96f  klines-26.12.0.tar.xz
 description = Color Lines: line up five balls of one colour before the board fills
 homepage    = https://apps.kde.org/klines/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

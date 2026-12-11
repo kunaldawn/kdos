@@ -19,6 +19,7 @@ cmake -S . -B build -G Ninja \
 	-D KF_SKIP_PO_PROCESSING=ON \
 	-D OKULAR_UI=desktop \
 	-D USE_DBUS=ON \
+	-D CMAKE_REQUIRE_FIND_PACKAGE_Qt6MultimediaWidgets=ON \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

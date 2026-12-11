@@ -1,0 +1,28 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/removed-v0.3 — the ports 0.3 drops from 0.2's tree, on purpose
+# ---------------------------------
+#
+#   <name> <reason>
+#
+# One port per line: its name, then why it left the tree, in words, to the
+# end of the line. A port a v0.2 machine holds and this tree has no recipe
+# for is one `kdos update` cannot carry forward, so the release's update gate
+# fails on a v0.2 package name that is neither a port of this tree nor
+# listed here, and on a name listed here that is still a port. A port leaves
+# the tree only with a line here, in the same change that removes its
+# recipe. A line starting with '#' and a blank line are skipped.
+
+olm libolm is unsupported upstream and has three advisories that will never be fixed; Element runs as a box instead
+mtxclient built on olm, which leaves the tree
+nheko built on olm and mtxclient, which leave the tree; Element runs as a box instead
+libquotient its 0.9 series cannot be built without olm, which leaves the tree, and its vodozemac release is a beta
+neochat built on libquotient, which leaves the tree; Element runs as a box instead
+coeurl served only mtxclient and nheko, which leave the tree
+lmdbxx served only nheko, which leaves the tree
+kcalutils KDE Gear 26.12 no longer releases it: calendarsupport carries its incidence formatter, and no other Gear module links it

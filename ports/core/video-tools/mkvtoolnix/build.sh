@@ -21,13 +21,6 @@
 ./drake V=1 -j"$KDOS_JOBS"
 ./drake DESTDIR=$PKG install
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/mkvtoolnix-gui.png" \
-		"$PKG/usr/share/icons/hicolor/scalable/apps/mkvtoolnix-gui.svg"
-done
-
 cat > "$PKG/usr/share/applications/org.bunkus.mkvtoolnix-gui.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

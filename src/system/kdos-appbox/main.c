@@ -256,14 +256,15 @@ static void export_env(KbArgv *a, char env[][256], int n)
  * application would come up grey under an inert QT_QPA_PLATFORMTHEME.
  *
  * The box NAME is the catalogue id — that is what `store_install` creates it
- * as — or `deb.<package>`, the Debian lane's box over the `base` row, which
- * takes that row's chain. A box whose name is neither is not a store box and
+ * as — or `deb.<package>`, the Debian lane's box, which takes the chain of
+ * the row its image is built on (store_deb_parent(), one podman question per
+ * launch of such a box). A box whose name is neither is not a store box and
  * answers 0, leaving the label branches below to decide.
  */
 static int store_env(const Profile *prof, KbArgv *a)
 {
 	char env[PACK_ENV_MAX][256];
-	char err[256];
+	char err[256], on[CAT_ID_MAX];
 	const char *row = prof->name;
 	int n;
 
@@ -271,8 +272,10 @@ static int store_env(const Profile *prof, KbArgv *a)
 		return 0;
 	if (cat_load(NULL, err, sizeof(err)) != 0)
 		return 0;
-	if (!strncmp(row, STORE_DEB_PREFIX, sizeof(STORE_DEB_PREFIX) - 1))
-		row = "base";
+	if (!strncmp(row, STORE_DEB_PREFIX, sizeof(STORE_DEB_PREFIX) - 1)) {
+		store_deb_parent(row, on, sizeof(on));
+		row = on;
+	}
 	if (!cat_find(row)) {
 		cat_free();
 		return 0;
@@ -1280,7 +1283,14 @@ int cmd_status(void)
 	return 0;
 }
 
-static void usage(void)
+/*
+ * THE COMMAND-LINE CONVENTION every KDOS program keeps (testing/clicheck.py
+ * holds it): `help`, `--help` and `-h` print this on stdout and exit 0; a
+ * usage error (no command, an unknown command or option, a missing operand)
+ * prints on stderr and exits 2. An unknown command is one line naming it,
+ * not the whole list, which would bury the line that matters.
+ */
+static void usage(FILE *o)
 {
 	fputs(
 "Usage: kdos-appbox run <app> [args...]     run an app from its pack's box\n"
@@ -1293,14 +1303,19 @@ static void usage(void)
 "       kdos-appbox session save | restore  the boxes a logout left running\n"
 "       kdos-appbox list                    boxes and their profiles\n"
 "       kdos-appbox apps                    known alien apps\n"
-"       kdos-appbox catalogue [--groups | --chain]  what this system can build\n"
-"       kdos-appbox install <id|group>... [--dry-run]\n"
-"       kdos-appbox uninstall <id|group>...\n"
+"       kdos-appbox catalogue [--groups | --chain | --updates]\n"
+"                                           what this system can build\n"
+"       kdos-appbox install <id|group|deb:package>... [--dry-run]\n"
+"       kdos-appbox update <id|group|deb:package>... | --all [--dry-run]\n"
+"                                           build an application again from\n"
+"                                           today's catalogue, keeping its box\n"
+"       kdos-appbox uninstall <id|group|deb:package>...\n"
 "       kdos-appbox export <file.ktar> <id|group>...\n"
 "       kdos-appbox import <file.ktar> [<id>...]\n"
 "       kdos-appbox genlaunchers --packs <fs-root> | --packs --user\n"
 "                               --packs-dir <dir> <fs-root>\n"
 "                               <desktop-dir> <fs-root>\n"
+"       kdos-appbox help\n"
 "\n"
 "  -b, --box <name>       run in <name> instead of the app's own pack box\n"
 "  -l, --launcher <id>    the launcher id its windows take (<box>[.<stem>])\n"
@@ -1308,7 +1323,7 @@ static void usage(void)
 "                         to the terminal instead of its log\n"
 "\n"
 "Boxes are kdos-box's: kdos-box list|create|enter|profile|remove ...\n",
-	      stderr);
+	      o);
 }
 
 /*
@@ -1418,38 +1433,39 @@ int main(int argc, char **argv)
 	while (i < argc && argv[i][0] == '-') {
 		if (!strcmp(argv[i], "-b") || !strcmp(argv[i], "--box")) {
 			if (i + 1 >= argc)
-				kb_die("--box needs a name");
+				usage_die("kdos-appbox: --box needs a name");
 			g_box = argv[++i];
 			box_given = 1;
 		} else if (!strcmp(argv[i], "-l") ||
 			   !strcmp(argv[i], "--launcher")) {
 			if (i + 1 >= argc)
-				kb_die("--launcher needs an id");
+				usage_die("kdos-appbox: --launcher needs an id");
 			g_launcher = argv[++i];
 		} else if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--verbose")) {
 			kb_proc_verbose = 1;
 		} else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
-			usage();
+			usage(stdout);
 			return 0;
 		} else {
-			kb_die("unknown option '%s'", argv[i]);
+			usage_die("kdos-appbox: unknown option '%s' — try: "
+				  "kdos-appbox help", argv[i]);
 		}
 		i++;
 	}
 	if (i >= argc) {
-		usage();
-		return 1;
+		usage(stderr);
+		return 2;
 	}
 
 #define CMD(s) (!strcmp(argv[i], s))
 	if (CMD("run")) {
 		if (i + 1 >= argc)
-			kb_die("usage: kdos-appbox run <app> [args...]");
+			usage_die("usage: kdos-appbox run <app> [args...]");
 		return cmd_run(argc - i - 1, argv + i + 1);
 	}
 	if (CMD("open")) {
 		if (i + 1 >= argc)
-			kb_die("usage: kdos-appbox open [--print] [--choose] "
+			usage_die("usage: kdos-appbox open [--print] [--choose] "
 			       "<path> [path...]");
 		return cmd_open(argc - i - 1, argv + i + 1);
 	}
@@ -1459,7 +1475,7 @@ int main(int argc, char **argv)
 	 * person types; it still checks its box name like every other verb. */
 	if (CMD("keeper")) {
 		if (i + 2 != argc)
-			kb_die("usage: kdos-appbox keeper <box>");
+			usage_die("usage: kdos-appbox keeper <box>");
 		return cmd_keeper(argv[i + 1]);
 	}
 	if (CMD("session"))
@@ -1470,6 +1486,16 @@ int main(int argc, char **argv)
 	if (CMD("catalogue")) {
 		if (i + 1 < argc && !strcmp(argv[i + 1], "--selftest"))
 			return cat_selftest();
+		/* `--updates` is the store's, which reads image labels: the
+		 * catalogue reader is compiled into kinstall as well, and
+		 * carries nothing of the store. */
+		if (i + 1 < argc && !strcmp(argv[i + 1], "--updates")) {
+			char err[256];
+
+			if (cat_load(NULL, err, sizeof(err)) != 0)
+				kb_die("%s", err);
+			return store_list_updates();
+		}
 		return cmd_catalogue(argc - i - 1, argv + i + 1);
 	}
 	if (CMD("boxes") && i + 1 < argc && !strcmp(argv[i + 1], "--selftest"))
@@ -1487,7 +1513,7 @@ int main(int argc, char **argv)
 				ids[argn++] = argv[k];
 		}
 		if (!argn)
-			kb_die("usage: kdos-appbox %s <id|group|deb:package>... "
+			usage_die("usage: kdos-appbox %s <id|group|deb:package>... "
 			       "[--dry-run]", argv[i]);
 		{
 			char err[256];
@@ -1516,6 +1542,26 @@ int main(int argc, char **argv)
 			return failed;
 		}
 	}
+	if (CMD("update")) {
+		int dry = 0, all = 0, argn = 0;
+		const char *ids[CAT_MAX_PACKS];
+		char err[256];
+
+		for (int k = i + 1; k < argc; k++) {
+			if (!strcmp(argv[k], "--dry-run"))
+				dry = 1;
+			else if (!strcmp(argv[k], "--all"))
+				all = 1;
+			else if (argn < CAT_MAX_PACKS)
+				ids[argn++] = argv[k];
+		}
+		if (all == !!argn)
+			usage_die("usage: kdos-appbox update <id|group|deb:package>... "
+				  "| --all [--dry-run]");
+		if (cat_load(NULL, err, sizeof(err)) != 0)
+			kb_die("%s", err);
+		return store_update_many(ids, argn, all, dry);
+	}
 	if (CMD("store") && i + 1 < argc && !strcmp(argv[i + 1], "--selftest"))
 		return store_selftest();
 	if (CMD("export") || CMD("import")) {
@@ -1525,8 +1571,11 @@ int main(int argc, char **argv)
 		int argn = 0;
 
 		if (!file)
-			kb_die("usage: kdos-appbox %s <file.ktar> [<id|group>...]",
-			       argv[i]);
+			usage_die(CMD("export")
+				  ? "usage: kdos-appbox export <file.ktar> "
+				    "<id|group>..."
+				  : "usage: kdos-appbox import <file.ktar> "
+				    "[<id>...]");
 		for (int k = i + 2; k < argc && argn < CAT_MAX_PACKS; k++)
 			ids[argn++] = argv[k];
 		if (cat_load(NULL, err, sizeof(err)) != 0)
@@ -1535,7 +1584,7 @@ int main(int argc, char **argv)
 		 * carries its own SELECTION, so `import <file>` is the whole
 		 * set and narrowing is the exception. */
 		if (CMD("export") && !argn)
-			kb_die("usage: kdos-appbox export <file.ktar> "
+			usage_die("usage: kdos-appbox export <file.ktar> "
 			       "<id|group>...");
 		return CMD("export") ? store_export(file, ids, argn)
 				     : store_import(file, ids, argn);
@@ -1562,7 +1611,7 @@ int main(int argc, char **argv)
 		if (i + 2 < argc && !strcmp(argv[i + 1], "--packs") &&
 		    !strcmp(argv[i + 2], "--user")) {
 			if (i + 3 < argc)
-				kb_die("usage: kdos-appbox genlaunchers --packs --user");
+				usage_die("usage: kdos-appbox genlaunchers --packs --user");
 			store_launchers(1);
 			return 0;
 		}
@@ -1580,19 +1629,23 @@ int main(int argc, char **argv)
 			 * nothing reads, no shims swept, and the real table
 			 * left as whoever wrote it last. It exits 0. */
 			if (i + 2 >= argc || i + 3 < argc)
-				kb_die("usage: kdos-appbox genlaunchers --packs "
+				usage_die("usage: kdos-appbox genlaunchers --packs "
 				       "<fs-root>   (no desktop-dir: the packs "
 				       "are the source)");
 			return cmd_genlaunchers(NULL, argv[i + 2], 0, 0, 1);
 		}
 		if (i + 2 >= argc)
-			kb_die("usage: kdos-appbox genlaunchers "
+			usage_die("usage: kdos-appbox genlaunchers "
 			       "<desktop-dir> <fs-root>\n"
 			       "       kdos-appbox genlaunchers --packs <fs-root>");
 		return cmd_genlaunchers(argv[i + 1], argv[i + 2], 0, 0, 1);
 	}
+	if (CMD("help")) {
+		usage(stdout);
+		return 0;
+	}
 #undef CMD
 
-	usage();
-	return 1;
+	usage_die("kdos-appbox: unknown command '%s' — try: kdos-appbox help",
+		  argv[i]);
 }

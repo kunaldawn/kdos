@@ -73,7 +73,7 @@ DESKTOP
 chmod 644 "$PKG/usr/share/applications/com.obsproject.Studio.desktop"
 
 for _p in vlc-video linux-jack obs-ffmpeg; do
-	test -f "$PKG/usr/lib/obs-plugins/$_p.so"
+	test -f "$PKG/usr/lib/obs-modules/core/$_p.so"
 done
-readelf -d "$PKG/usr/lib/obs-plugins/obs-filters.so" | grep -q 'librnnoise'
-readelf -d "$PKG/usr/lib/obs-plugins/obs-ffmpeg.so" | grep -q 'libsrt'
+readelf -d "$PKG/usr/lib/obs-modules/core/obs-filters.so" | grep -q 'librnnoise'
+readelf -d "$PKG/usr/lib/obs-modules/core/obs-ffmpeg.so" | grep -q 'libsrt'

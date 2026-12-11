@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = v4l2loopback-utils
+version     = 0.15.4
+release     = 1
+source      = v4l2loopback-$version.tar.gz::https://github.com/v4l2loopback/v4l2loopback/archive/refs/tags/v$version.tar.gz
+sha256      = 21a17702648aa6a937b88a93bd71ef9f547815ead28719cafcfcc247396643dc  v4l2loopback-0.15.4.tar.gz
+description = v4l2loopback-ctl — add, list and remove the virtual video devices of the v4l2loopback module
+homepage    = https://github.com/v4l2loopback/v4l2loopback
+license     = GPL-2.0-or-later
+depends     = help2man

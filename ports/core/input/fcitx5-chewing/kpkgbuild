@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = fcitx5-chewing
+version     = 5.1.13
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = 83c48a8625d281a906f4b449582e354ce189205f0eee41a4bbca872c0af8e8da  fcitx5-chewing-5.1.13.tar.zst
+description = Chewing input for fcitx5: Zhuyin (Bopomofo) phonetic input for Traditional Chinese, through libchewing
+homepage    = https://github.com/fcitx/fcitx5-chewing
+license     = LGPL-2.1-or-later
+depends     = cmake extra-cmake-modules pkgconf fcitx5 libchewing gettext

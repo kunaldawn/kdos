@@ -87,11 +87,13 @@ int pu_is_version_line(const char *line)
  * atomic, so the recipe is always either the old bytes or the new bytes and
  * never a prefix of either.
  *
+ * The holds file a --revert appends to is written the same way.
+ *
  * This is deliberately local to kdos-portup rather than a change to
  * kb_write_all: libkbase is shared with kinstall, which ships on the
  * install media, and this is not the moment to change its semantics for
  * every consumer. */
-static int write_file_atomic(const char *path, const char *data, size_t len)
+int pu_write_atomic(const char *path, const char *data, size_t len)
 {
 	char tmp[650];
 	int n = snprintf(tmp, sizeof(tmp), "%s.XXXXXX", path);
@@ -290,7 +292,7 @@ int pu_rewrite_version(const char *portdir, const char *newv)
 	}
 	free(text);
 
-	int rc = done ? write_file_atomic(path, out.p, out.n) : -1;
+	int rc = done ? pu_write_atomic(path, out.p, out.n) : -1;
 	kb_buf_free(&out);
 	return rc;
 }
@@ -312,6 +314,11 @@ int pu_rewrite_version(const char *portdir, const char *newv)
  * A line whose file is not on disk is LEFT ALONE rather than guessed at — the
  * caller reverts on a failed fetch, and a half-rewritten hash list would
  * survive that revert.
+ *
+ * AN EMPTY FILE IS NO DOWNLOAD. A server can answer 200 with no body for a
+ * file it does not have, and its digest (e3b0c442…) verifies as well as any
+ * other, so a recipe would name nothing and pass every check. One empty file
+ * returns -2 with the recipe unwritten, and the caller reverts the bump.
  */
 int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 {
@@ -360,6 +367,12 @@ int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 		snprintf(nf, sizeof(nf), "%.*s%s%s", (int)(sub - file), file,
 			 newv, sub + strlen(oldv));
 		snprintf(full, sizeof(full), "%s/%s", portdir, nf);
+		struct stat st;
+		if (stat(full, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 0) {
+			free(text);
+			kb_buf_free(&out);
+			return -2;
+		}
 		if (kb_sha256_file(full, hash) != 0) {
 			kb_buf_printf(&out, "%s\n", line);
 			continue;
@@ -373,7 +386,7 @@ int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv)
 	}
 	free(text);
 
-	int rc = changed ? write_file_atomic(path, out.p, out.n) : 0;
+	int rc = changed ? pu_write_atomic(path, out.p, out.n) : 0;
 	kb_buf_free(&out);
 	return rc;
 }

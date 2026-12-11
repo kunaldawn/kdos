@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kscreenlocker
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 24538edbdb72840bbfaf5e4e4fce40f25029a46dd0e35277317be95211f7f968  kscreenlocker-6.8.2.tar.xz
+sha256      = e8fac565c4d97a2805ebb89991f8fc67329bad74f4999cb3c722fe5848875393  kscreenlocker-6.8.4.tar.xz
 description = Plasma's screen locker: the locking library KWin links, the PAM unlock greeter and the Screen Locking settings page
 homepage    = https://invent.kde.org/plasma/kscreenlocker
 license     = GPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND CC0-1.0 AND LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause

@@ -40,3 +40,6 @@ gutenprint
 ipp-usb
 
 brlaser
+
+# Epson inkjets older than IPP Everywhere, which speak ESC/P-R.
+epson-inkjet-printer-escpr

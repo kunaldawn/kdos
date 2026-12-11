@@ -1,0 +1,20 @@
+Subject: Drop a TODO comment naming /usr/etc from the firejail completions
+
+fish embeds its completion scripts in the fish, fish_indent and
+fish_key_reader binaries. A TODO comment in firejail.fish gives
+"/usr/etc/foo" as an example path, and kpkg refuses any ELF file that
+names /usr/etc. The comment is the only such string; no completion
+changes.
+
+KDOS-only: the comment is correct upstream; only the KDOS package lint reads it
+
+--- a/share/completions/firejail.fish
++++ b/share/completions/firejail.fish
+@@ -43,7 +43,6 @@
+ complete -c firejail -l nowhitelist -d 'Disable whitelist for dir or file' -F
+ complete -c firejail -l read-only -d 'Set dir or file read-only' -F
+ complete -c firejail -l read-write -d 'Set dir or file read-write' -F
+-# TODO: Comma-separated ("/etc/foo,/usr/etc/foo" bind-mounts /etc/foo on /usr/etc/foo)
+ complete -c firejail -l bind -d 'Bind-mount file on top of another' -F
+ complete -c firejail -l private -d 'Mount temporary home directories and delete on exit' -F
+ complete -c firejail -l netfilter -d 'Enable firewall given by this file' -F

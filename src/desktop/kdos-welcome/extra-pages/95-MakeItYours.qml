@@ -25,10 +25,17 @@
  *
  * A GROUP WITH NO SIZE IS NOT OFFERED. The size is null when the signed
  * binhost index is not in /var/lib/kdos/binhost, or when some package of the
- * group is not prebuilt, and a prebuilt install refuses both. Fetching the
- * index needs root and this page has no root path but the helper's, so with
- * no index at all the page says to connect and press Refresh on Discover's
- * Updates page, which fetches it, and offers to look again. When the command
+ * group is not prebuilt, and a prebuilt install refuses both. With no index
+ * at all the page fetches it once as it opens, the way Discover's Refresh
+ * does: kdos-sysupdated's CheckNew on the system bus (org.freedesktop.
+ * sysupdate1, its host target), which polkit allows the active session with
+ * no password and which fetches the release's binhost index, with the tree
+ * on a machine with two slots, before it answers; the groups are read again
+ * when it answers, whatever it says. A fetch that still leaves no index (no
+ * network, or one asked for within the daemon's hour since the last) says
+ * so, with a button for the network settings and Look Again, which asks
+ * again. The daemon fetches at most once an hour unless its last fetch found
+ * no network, so Look Again after connecting fetches. When the command
  * also says nothing names a binhost for this tree and no refresh can name one
  * (`binhost` false: the last refresh found none, the published tree is older,
  * or there is no second slot to take a tree into), the page says instead that
@@ -40,6 +47,10 @@
  *
  * On the live medium an install goes into the session's memory and is gone
  * at the next start, and the page says so.
+ *
+ * Under the groups the page says where everything else comes from: Discover
+ * and its ports, packs and boxes, what a box may touch, and the Boxes
+ * settings page, whose start shows a failure at the top of the page.
  * ---------------------------------
  */
 
@@ -80,13 +91,35 @@ Welcome.ScrollablePage {
     readonly property bool noIndex: Groups.noIndex(page.groups)
     readonly property bool noBinhost: Groups.noBinhost(page.groups)
     readonly property bool installing: page.job !== null
+    // CheckNew is running; fetched is set once one has answered.
+    property bool fetching: false
+    property bool fetched: false
     readonly property real downloadBytes: Groups.bytes(page.groups, page.chosen)
+    property string failure: ""
 
     function refresh(): void {
         run.readJson(["kdos", "update", "groups", "--json"], (code, value) => {
             page.groups = Groups.rows(value);
             page.loaded = true;
             page.chosen = page.chosen.filter(id => page.groups.some(g => g.id === id && Groups.installable(g)));
+            if (page.noIndex && !page.noBinhost && !page.fetched) {
+                page.fetchIndex();
+            }
+        });
+    }
+
+    // The binhost index, through kdos-sysupdated; the groups are read
+    // again once it answers.
+    function fetchIndex(): void {
+        if (page.fetching) {
+            return;
+        }
+        page.fetching = true;
+        run.systemCall("org.freedesktop.sysupdate1", "/org/freedesktop/sysupdate1/target/host",
+                       "org.freedesktop.sysupdate1.Target.CheckNew", [], (code, text) => {
+            page.fetching = false;
+            page.fetched = true;
+            page.refresh();
         });
     }
 
@@ -152,6 +185,15 @@ Welcome.ScrollablePage {
     view: Kdos.Flick {
         Kirigami.InlineMessage {
             Layout.fillWidth: true
+            type: Kirigami.MessageType.Error
+            visible: page.failure.length > 0
+            text: page.failure
+            showCloseButton: true
+            onVisibleChanged: if (!visible) page.failure = ""
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
             type: Kirigami.MessageType.Information
             visible: page.live
             text: i18ndc("kdos-welcome", "@info", "This is the live session: what you install here runs from memory and is gone when the machine restarts. The installer offers the same groups for the installed system.")
@@ -159,20 +201,27 @@ Welcome.ScrollablePage {
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
+            type: Kirigami.MessageType.Information
+            visible: page.fetching
+            text: i18ndc("kdos-welcome", "@info:status", "Fetching the list of ready-made packages…")
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
-            visible: page.loaded && page.noIndex && !page.noBinhost
-            text: i18ndc("kdos-welcome", "@info", "This computer does not have the list of ready-made packages yet. Connect to the internet, open Discover, press Refresh on its Updates page, then look again here.")
+            visible: page.loaded && page.fetched && !page.fetching && page.noIndex && !page.noBinhost
+            text: i18ndc("kdos-welcome", "@info", "The list of ready-made packages could not be fetched. Connect to the internet, then look again.")
             actions: [
                 Kirigami.Action {
-                    text: i18ndc("kdos-welcome", "@action:button", "Open Discover")
-                    icon.name: "plasmadiscover"
-                    onTriggered: Welcome.Utils.launchApp("org.kde.discover")
+                    text: i18ndc("kdos-welcome", "@action:button", "Connect to a Network…")
+                    icon.name: "network-wireless"
+                    onTriggered: run.launch(["kcmshell6", "kcm_networkmanagement"], null)
                 },
                 Kirigami.Action {
                     text: i18ndc("kdos-welcome", "@action:button", "Look Again")
                     icon.name: "view-refresh"
-                    enabled: !page.installing
-                    onTriggered: page.refresh()
+                    enabled: !page.installing && !page.fetching
+                    onTriggered: page.fetchIndex()
                 }
             ]
         }
@@ -181,7 +230,7 @@ Welcome.ScrollablePage {
             Layout.fillWidth: true
             type: Kirigami.MessageType.Information
             visible: page.loaded && page.noBinhost
-            text: i18ndc("kdos-welcome", "@info", "This release names no binary host, so no group can be installed ready-made. Discover can build programs on this computer.")
+            text: i18ndc("kdos-welcome", "@info", "This release names no package server, so no group can be installed ready-made. Discover can build programs on this computer.")
             actions: [
                 Kirigami.Action {
                     text: i18ndc("kdos-welcome", "@action:button", "Open Discover")
@@ -289,10 +338,25 @@ Welcome.ScrollablePage {
         Kdos.Point {
             icon: "plasmadiscover"
             title: i18ndc("kdos-welcome", "@title", "Everything else")
-            text: i18ndc("kdos-welcome", "@info", "Discover has every program on its own, ready-made or built on this computer, and the boxed applications from other distributions.")
+            text: i18ndc("kdos-welcome", "@info", "Discover has every program on its own, and all of it comes from KDOS: there is no store on the internet to sign in to. <b>Ports</b> are built into the system, ready-made or on this computer. <b>Packs</b> are larger sets, such as a whole desktop of tools, that mount beside it and can be removed in one step. <b>Boxes</b> run applications made for other distributions, each in its own container.")
             action: i18ndc("kdos-welcome", "@action:button", "Open Discover")
             actionIcon: "plasmadiscover"
             onTriggered: Welcome.Utils.launchApp("org.kde.discover")
+        }
+
+        Kdos.Point {
+            icon: "security-high"
+            title: i18ndc("kdos-welcome", "@title", "What a box may touch")
+            text: i18ndc("kdos-welcome", "@info", "A boxed window carries a badge in its title bar and in the task manager, and its tooltip says which boundary held. <b>Confined</b>: the box has its own runtime folder and only a filtered view of the session bus. <b>Tagged</b>: the desktop keeps it away from other windows, but it could still reach the session directly. <b>Not confined</b>: the box fell back to the desktop's own socket; the badge becomes a warning and the title bar loses its box colour.")
+        }
+
+        Kdos.Point {
+            icon: "preferences-system"
+            title: i18ndc("kdos-welcome", "@title", "Boxes in System Settings")
+            text: i18ndc("kdos-welcome", "@info", "Each box can be given or refused your files, the microphone and camera, and the network, and started, stopped or thrown away.")
+            action: i18ndc("kdos-welcome", "@action:button", "Boxes…")
+            actionIcon: "preferences-system"
+            onTriggered: run.launch(["kcmshell6", "kcm_kdos_boxes"], (code, text) => page.failure = text)
         }
     }
 }

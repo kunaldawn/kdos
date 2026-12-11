@@ -15,7 +15,6 @@ cmake .. -G Ninja -Wno-dev \
 	-DCMAKE_INSTALL_PREFIX=/usr \
 	-DQT_BUILD_EXAMPLES=OFF \
 	-DQT_BUILD_TESTS=OFF \
-	-DFEATURE_wayland_server=ON \
 	-DFEATURE_wayland_compositor_quick=ON \
 	-DTEST_dmabuf_client_buffer=ON \
 	-DFEATURE_wayland_dmabuf_client_buffer=ON \

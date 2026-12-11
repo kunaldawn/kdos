@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libmspack
-version     = 0.11alpha
+version     = 0.12alpha
 release     = 1
 source      = https://www.cabextract.org.uk/libmspack/$name-$version.tar.gz
-sha256      = 70dd1fb2f0aecc36791b71a1e1840e62173079eadaa081192d1c323a0eeea21b  libmspack-0.11alpha.tar.gz
+sha256      = 1834d1079a6e8db9546fa95d3a1fc2cf676124a8a60bbdd7f30b2db4eb4ad683  libmspack-0.12alpha.tar.gz
 description = Library for Microsoft compression formats — CAB, CHM, HLP, LIT, KWAJ, SZDD
 homepage    = https://www.cabextract.org.uk/libmspack/
 license     = LGPL-2.1-only

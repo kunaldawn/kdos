@@ -7,8 +7,8 @@
  * ---------------------------------
  *   kdos-sfx — the machine's noises, synthesized
  *
- *   kdos-sfx login | notify | error | degauss
- *   kdos-sfx render <dir> [--format oga|wav]
+ *   kdos-sfx [--voice kdos|winter] login | notify | error | degauss
+ *   kdos-sfx render <dir> [--format oga|wav] [--voice kdos|winter]
  *
  * NO SAMPLE FILES IN THE TREE — the same derive-everything shape genlogo.py
  * has for the mascot. Each sound is a few lines of waveform, and `render`
@@ -17,6 +17,14 @@
  * desktop-login, desktop-logout, message-new-instant, dialog-error,
  * dialog-warning, complete, device-added, device-removed — so the session
  * and this command make the same noise from the same numbers.
+ *
+ * TWO VOICES. `kdos` is the machine's own and has every sound. `winter` is
+ * the festive set and has three: a bell for the notification, the opening
+ * phrase of "Jingle Bells" (James Lord Pierpont, 1857, public domain) for the
+ * login and a falling bell for the logout. Rendered, it writes only those
+ * three, into a theme that inherits `kdos` for the rest; played, a sound the
+ * winter voice lacks is the kdos voice's, so the two never disagree on what
+ * a name means.
  *
  * Square and triangle only, integer phase accumulators, integer envelopes: no
  * libm. That is not an aesthetic — kdos-tools is compiled by the host selftest
@@ -93,10 +101,55 @@ static void tone(int16_t *buf, int nbuf, int off, int freq, int ms, int amp,
 	}
 }
 
-/* The voices, and what each one is FOR is why it sounds the way it does. */
-static int synth(const char *what, int16_t *buf, int nbuf)
+/*
+ * A bell: a triangle that rings on past the note's slot, with its octave and
+ * twelfth decaying faster over it. Integer partials only, so the phase
+ * accumulator stays exact and nothing needs libm; a real bell's inharmonic
+ * partials would buy nothing at this size and cost a sin().
+ */
+static void bell(int16_t *buf, int nbuf, int off, int freq, int ms, int amp)
 {
-	memset(buf, 0, (size_t)nbuf * sizeof(*buf));
+	tone(buf, nbuf, off, freq, ms, amp, 0);
+	tone(buf, nbuf, off, freq * 2, ms * 2 / 3, amp / 3, 0);
+	tone(buf, nbuf, off, freq * 3, ms / 2, amp / 6, 0);
+}
+
+/* The winter voice; -1 for a sound it does not have. */
+static int synth_winter(const char *what, int16_t *buf, int nbuf)
+{
+	if (!strcmp(what, "login")) {
+		/* E E E, E E E, E G C D E: "Jingle bells, jingle bells,
+		 * jingle all the way", a beat a slot of 120 ms. Each bell
+		 * rings for most of its slot and the last one for four. */
+		static const struct { int beat8, freq, len8; } N[] = {
+			{ 0, 659, 2 },  { 2, 659, 2 },  { 4, 659, 4 },
+			{ 8, 659, 2 },  { 10, 659, 2 }, { 12, 659, 4 },
+			{ 16, 659, 2 }, { 18, 784, 2 }, { 20, 523, 3 },
+			{ 23, 587, 1 }, { 24, 659, 7 },
+		};
+		for (size_t i = 0; i < sizeof(N) / sizeof(N[0]); i++)
+			bell(buf, nbuf, RATE * N[i].beat8 * 60 / 1000, N[i].freq,
+			     N[i].len8 * 60, 3600);
+		return RATE * (24 * 60 + 7 * 60) / 1000;
+	}
+	if (!strcmp(what, "notify")) {
+		/* One small bell, high: the blip's job in a sleigh's voice. */
+		bell(buf, nbuf, 0, 1319, 160, 3400);
+		return RATE * 170 / 1000;
+	}
+	if (!strcmp(what, "logout")) {
+		/* Three bells falling, G E C: the login's notes, going home. */
+		bell(buf, nbuf, 0, 784, 200, 3600);
+		bell(buf, nbuf, RATE * 150 / 1000, 659, 200, 3600);
+		bell(buf, nbuf, RATE * 300 / 1000, 523, 320, 3800);
+		return RATE * 630 / 1000;
+	}
+	return -1;
+}
+
+/* The voices, and what each one is FOR is why it sounds the way it does. */
+static int synth_kdos(const char *what, int16_t *buf, int nbuf)
+{
 
 	if (!strcmp(what, "login")) {
 		/* Three ascending fifths — the interval a power-on chime has
@@ -159,6 +212,27 @@ static int synth(const char *what, int16_t *buf, int nbuf)
 		return RATE * 420 / 1000;
 	}
 	return -1;
+}
+
+static int voice_ok(const char *voice)
+{
+	return !strcmp(voice, "kdos") || !strcmp(voice, "winter");
+}
+
+/* `what` in `voice`; with `strict` a sound the voice lacks is -1, otherwise
+ * it is the kdos voice's. */
+static int synth(const char *voice, const char *what, int16_t *buf, int nbuf,
+		 int strict)
+{
+	int n = -1;
+
+	memset(buf, 0, (size_t)nbuf * sizeof(*buf));
+	if (!strcmp(voice, "winter"))
+		n = synth_winter(what, buf, nbuf);
+	if (n >= 0 || (strict && strcmp(voice, "kdos")))
+		return n;
+	memset(buf, 0, (size_t)nbuf * sizeof(*buf));
+	return synth_kdos(what, buf, nbuf);
 }
 
 /* ── the route ────────────────────────────────────────────────────────── */
@@ -316,20 +390,23 @@ static int write_wav(const char *path, const int16_t *buf, int n)
  */
 static int render(int argc, char **argv)
 {
-	const char *dir = NULL, *fmt = "oga";
+	const char *dir = NULL, *fmt = "oga", *voice = "kdos";
 	static int16_t buf[MAXSAMP];
 
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "--format") && i + 1 < argc)
 			fmt = argv[++i];
+		else if (!strcmp(argv[i], "--voice") && i + 1 < argc)
+			voice = argv[++i];
 		else if (argv[i][0] != '-' && !dir)
 			dir = argv[i];
 		else
 			dir = NULL, i = argc;
 	}
-	if (!dir || (strcmp(fmt, "oga") && strcmp(fmt, "wav"))) {
+	if (!dir || (strcmp(fmt, "oga") && strcmp(fmt, "wav")) ||
+	    !voice_ok(voice)) {
 		fprintf(stderr, "usage: kdos-sfx render <dir> "
-				"[--format oga|wav]\n");
+				"[--format oga|wav] [--voice kdos|winter]\n");
 		return 2;
 	}
 	if (kb_mkdir_p(dir) != 0) {
@@ -337,9 +414,11 @@ static int render(int argc, char **argv)
 		return 1;
 	}
 	for (size_t i = 0; i < sizeof(THEME) / sizeof(THEME[0]); i++) {
-		int n = synth(THEME[i].voice, buf, MAXSAMP);
+		int n = synth(voice, THEME[i].voice, buf, MAXSAMP, 1);
 		char path[4096];
 
+		if (n < 0)
+			continue;
 		snprintf(path, sizeof(path), "%s/%s.%s", dir, THEME[i].file,
 			 fmt);
 		if (!strcmp(fmt, "wav")) {
@@ -389,14 +468,23 @@ static int render(int argc, char **argv)
 
 int sfx_main(int argc, char **argv)
 {
+	const char *voice = "kdos";
+
+	if (argc > 2 && !strcmp(argv[1], "--voice")) {
+		voice = argv[2];
+		argc -= 2;
+		argv += 2;
+	}
 	const char *what = argc > 1 ? argv[1] : NULL;
-	if (!what || !strcmp(what, "-h") || !strcmp(what, "--help")) {
-		fprintf(stderr, "usage: kdos-sfx {login|notify|error|degauss|"
+	if (!what || !strcmp(what, "-h") || !strcmp(what, "--help") ||
+	    !voice_ok(voice)) {
+		fprintf(stderr, "usage: kdos-sfx [--voice kdos|winter] "
+				"{login|notify|error|degauss|"
 				"logout|warning|complete|added|removed}\n"
 				"       kdos-sfx --route   what it would play "
 				"through\n"
 				"       kdos-sfx render <dir> "
-				"[--format oga|wav]\n");
+				"[--format oga|wav] [--voice kdos|winter]\n");
 		return 2;
 	}
 	/* The mute does not apply: rendering is a build writing files, not
@@ -415,7 +503,7 @@ int sfx_main(int argc, char **argv)
 		return 0;
 
 	static int16_t buf[MAXSAMP];
-	int n = synth(what, buf, MAXSAMP);
+	int n = synth(voice, what, buf, MAXSAMP, 0);
 	if (n < 0) {
 		fprintf(stderr, "kdos-sfx: no sound named '%s'\n", what);
 		return 2;

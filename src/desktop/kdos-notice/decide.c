@@ -25,6 +25,7 @@
  *              not installed yet"
  *   firmware   "This computer's hardware needs        persistent: install
  *              firmware-nvidia"
+ *   season     "Put the holiday look away?"           persistent: put away
  *
  * The restarts notice names only programs whose code was REPLACED: a
  * process still running a program that was removed (`kdos update remove`
@@ -51,6 +52,7 @@
 
 static const char *const kind_names[KN_COUNT] = {
 	"restarts", "cve", "trial", "rollback", "oom", "pending", "firmware",
+	"season",
 };
 
 const char *kn_kind_name(int kind)
@@ -969,13 +971,73 @@ int kn_decide_firmware(const KnFirmware *f, const KnState *s, KnPost *out)
 	return 1;
 }
 
+/* ── the holiday look, past its season ───────────────────────────────── */
+
+/*
+ * ONCE A YEAR, AND ONLY AFTER TWELFTH NIGHT. `kdos season on` is a person's
+ * choice and nothing turns it off by date; a machine still wearing it on 7
+ * January or any later day before December is asked once whether to put it
+ * away. The key is the year, so a notice dismissed stays dismissed until
+ * the next year's look outlasts its season. December and the first six days
+ * of January say nothing, and the look turned off withdraws a notice still
+ * on the screen.
+ */
+int kn_decide_season(const KnSeason *se, int year, int month, int day,
+		     const KnState *s, KnPost *out)
+{
+	char key[32];
+
+	if (!se->ok)
+		return 0;
+	if (!se->on) {
+		if (!s->key[KN_SEASON][0] || !s->id[KN_SEASON])
+			return 0;
+		post_close(KN_SEASON, out);
+		return 1;
+	}
+	if (month == 12 || (month == 1 && day <= 6))
+		return 0;
+	snprintf(key, sizeof(key), "away-%d", year);
+	if (!strcmp(key, s->key[KN_SEASON]))
+		return 0;
+	memset(out, 0, sizeof(*out));
+	out->kind = KN_SEASON;
+	kb_strlcpy(out->key, key, sizeof(out->key));
+	out->icon = "weather-snow";
+	out->urgency = 1;
+	out->persistent = 1;
+	snprintf(out->summary, sizeof(out->summary),
+		 "Put the holiday look away?");
+	snprintf(out->body, sizeof(out->body),
+		 "The winter wallpaper and sounds are still on. Put Away "
+		 "gives back the wallpaper, sounds and boot screen you had "
+		 "before.");
+	out->actions[0] = KN_ACT_DETAILS;
+	out->actions[1] = "Put Away";
+	return 1;
+}
+
 /* ── what the actions run ──────────────────────────────────────────────── */
+
+/* A click on the notice itself, "default", runs its details action, except
+ * on the holiday look's question, whose details action is Put Away: that
+ * changes the wallpaper, the sounds and the boot screen, and a click meant
+ * to read the notice or to move it out of the way would answer it. That
+ * notice offers no default, and a "default" that reaches it anyway runs
+ * nothing. */
+int kn_click_acts(int kind)
+{
+	return kind != KN_SEASON;
+}
 
 int kn_action_argv(int kind, const char *action, KbArgv *a)
 {
 	memset(a, 0, sizeof(*a));
-	if (!strcmp(action, "default"))
+	if (!strcmp(action, "default")) {
+		if (!kn_click_acts(kind))
+			return 0;
 		action = KN_ACT_DETAILS;
+	}
 	if (strcmp(action, KN_ACT_DETAILS))
 		return 0;
 	switch (kind) {
@@ -1006,6 +1068,11 @@ int kn_action_argv(int kind, const char *action, KbArgv *a)
 			kb_argv_add(a, "-c");
 			kb_argv_add(a, "kdos firmware sync");
 		}
+		break;
+	case KN_SEASON:
+		kb_argv_add(a, "kdos");
+		kb_argv_add(a, "season");
+		kb_argv_add(a, "off");
 		break;
 	case KN_PENDING:
 		kb_argv_add(a, "plasma-discover");

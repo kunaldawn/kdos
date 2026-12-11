@@ -1,0 +1,81 @@
+name: Bug report
+description: Something on a KDOS machine does not work the way the KDOS book says it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [Known gaps](https://kdos.dev/book/06-reference/known-gaps.html) first: what it lists is already known, with the reason and, where there is one, the way around it.
+
+        A security problem is never reported here. Report it [privately](https://github.com/kunaldawn/kdos/security/advisories/new) instead; [SECURITY.md](https://github.com/kunaldawn/kdos/blob/main/SECURITY.md) says how.
+
+  - type: input
+    id: release
+    attributes:
+      label: Release
+      description: The release line `kdos version` prints, or the name of the ISO you started from.
+      placeholder: KDOS 0.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it runs
+      options:
+        - The live ISO, on a real machine
+        - Installed on a disk, on a real machine
+        - The live ISO, in a virtual machine
+        - Installed on a disk, in a virtual machine
+    validations:
+      required: true
+
+  - type: input
+    id: hypervisor
+    attributes:
+      label: Virtual machine
+      description: For a virtual machine, which one and its version, and how much memory and how many processors it was given.
+      placeholder: VirtualBox 7.1, 4 GB, 2 processors
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and the exact words of any message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps from a freshly started machine, one per line.
+      placeholder: |
+        1. Open System Settings.
+        2. …
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened instead, and the page of the KDOS book that says so if you know it.
+
+  - type: textarea
+    id: report
+    attributes:
+      label: The report file
+      description: |
+        Open Konsole and run `sudo kdos report` (plain `kdos report` works too, and leaves out the parts only root can read). It prints the path of the file it wrote; attach that file by dragging it into this box. User names, the host name, MAC and IP addresses and Wi-Fi names are taken out of it; read it before you attach it all the same.
+        If the machine never reaches a desktop or a prompt, say how far it gets instead, and attach a photograph of the screen.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before filing
+      options:
+        - label: I read Known gaps and searched the open issues, and this is not there.
+          required: true

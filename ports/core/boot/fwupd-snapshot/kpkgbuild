@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fwupd-snapshot
-version     = 20261028
+version     = 20261210
 release     = 1
 source      = fwupd-snapshot-$version.tar.xz
-sha256      = f696234d4104961ce56937076215f0d89d5c55075bd4ae93af2f4b5652eb7e5e  fwupd-snapshot-20261028.tar.xz
+sha256      = 886359839458bcc16b0f4e63331aa139d6ef7a395f284a33e68f89e8b2cd0f1c  fwupd-snapshot-20261210.tar.xz
 description = The LVFS firmware metadata as of a KDOS release, for fwupd's offline kdos-snapshot remote
 homepage    = https://fwupd.org
 license     = CC0-1.0

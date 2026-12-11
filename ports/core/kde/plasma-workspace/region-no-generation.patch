@@ -13,6 +13,8 @@ For LocaleGeneratorBase the signal reaches only saveToConfigFile and
 takeEffectNextTime, and save() raises no generation warning. Every other
 generator is unchanged.
 
+To offer upstream: plasma/plasma-workspace.
+
 --- a/kcms/region_language/kcmregionandlang.cpp
 +++ b/kcms/region_language/kcmregionandlang.cpp
 @@ -38,6 +38,13 @@

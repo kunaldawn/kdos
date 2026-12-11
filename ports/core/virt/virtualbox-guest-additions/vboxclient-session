@@ -1,0 +1,15 @@
+#!/bin/sh
+# The session half of the VirtualBox Guest Additions, which
+# /etc/xdg/autostart/vboxclient.desktop runs at every login: VBoxClient
+# shares the clipboard with the host through the compositor's data-control
+# protocol. A machine that is not a VirtualBox guest has no /dev/vboxuser,
+# and nothing is started there.
+#
+# --session-type=wayland takes the Wayland clipboard without probing the X
+# display first; left to detect, VBoxClient picks Wayland in a session with
+# both only when DESKTOP_SESSION names Plasma. --foreground keeps one
+# process that ends with the session: the default forks a supervisor that
+# restarts the agent five seconds after every failed exit, and once the
+# session's compositor is gone it would do that for ever.
+[ -c /dev/vboxuser ] || exit 0
+exec /usr/bin/VBoxClient --clipboard --session-type=wayland --foreground

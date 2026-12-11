@@ -1,13 +1,15 @@
 ## About
 
-flamp sends files to many stations at once over the Amateur Multicast Protocol, cutting each file
-into numbered blocks that a receiving station can fill in from later repeats. It transmits and
-receives through [fldigi](#port-fldigi), over XML-RPC. It is an FLTK program.
+flamp sends files by amateur radio to many stations at once, using the Amateur Multicast
+Protocol. It cuts each file into numbered blocks, so a receiving station that missed some can
+fill them in from later repeats. flamp transmits and receives through [fldigi](#port-fldigi),
+which it reaches over XML-RPC, a protocol that lets one program call functions in another. It
+is built on FLTK, a graphical toolkit.
 
 ## Flags
 
 - `--with-flxmlrpc` — Link the [flxmlrpc](#port-flxmlrpc) port instead of the XML-RPC copy in
-  `src/xmlrpcpp`, and fail the configure if it is missing.
+  `src/xmlrpcpp`, and fail the configure if the port is missing.
 
 ## Patches
 
@@ -15,6 +17,7 @@ receives through [fldigi](#port-fldigi), over XML-RPC. It is an FLTK program.
 
 ## Notes
 
-Upstream's icon is an XPM and its desktop entry carries no window class, so `build.sh` converts
-the icon to a hicolor PNG and replaces the entry. FLTK takes the Wayland app id from the main
-window's X class, `flamp`.
+Upstream's icon is an XPM and its desktop entry carries no window class, the name the desktop
+uses to match a window to its entry. `build.sh` therefore converts the icon to a PNG in the
+hicolor icon theme and replaces the entry with its own. FLTK takes the Wayland app id from the
+main window's X class, `flamp`, so that is the class the new entry names.

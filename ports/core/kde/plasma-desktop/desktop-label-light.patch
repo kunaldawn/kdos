@@ -11,10 +11,13 @@ backing follows a colour scheme change at run time: the Plasma platform
 theme skips its colour sync while its item is invisible, and a backing
 hidden by the test would keep a dark scheme's colours through a switch
 to a light one until plasmashell restarts.
+
+To offer upstream: plasma/plasma-desktop.
+
 ---
 --- a/containments/desktop/package/contents/ui/FolderItemDelegate.qml
 +++ b/containments/desktop/package/contents/ui/FolderItemDelegate.qml
-@@ -305,6 +305,34 @@
+@@ -308,6 +308,34 @@
                      source: main.decoration
                  }
  

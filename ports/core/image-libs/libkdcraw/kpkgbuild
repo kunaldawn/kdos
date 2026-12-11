@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkdcraw
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 1e4efcc416d8c2a3f5c1e3c1d458938ca243975fcda094b9101999175f505959  libkdcraw-26.08.2.tar.xz
+sha256      = eb9fe92552532059e9a571d942ac85179d6a48e61ed6b230cfa566d5db253812  libkdcraw-26.12.0.tar.xz
 description = Qt 6 wrapper around LibRaw for decoding camera raw files
 homepage    = https://invent.kde.org/graphics/libkdcraw
 license     = GPL-2.0-or-later

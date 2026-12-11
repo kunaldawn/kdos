@@ -253,6 +253,31 @@ step action firmware details
 	|| fail "firmware details"
 ok "firmware: said once per set of ports, withdrawn when they are installed"
 
+# ── the holiday look, past its season ─────────────────────────────────
+step season "$F/season-on.json" 2026-12-24
+has "none season" "December says nothing"
+step season "$F/season-on.json" 2027-01-06
+has "none season" "nor does Twelfth Night"
+step season "$F/season-on.json" 2027-01-07
+has "post season replaces=0 persistent=1" "the day after posts, persistently"
+has "summary Put the holiday look away?" "the question"
+has "click none" "a click on the question offers no default"
+step season "$F/season-on.json" 2027-03-01
+has "none season" "once a year"
+step action season details
+[ "$(tr '\n' ' ' < "$D/out")" = "[kdos] [season] [off] " ] || fail "season details"
+step action season default
+has "no action" "a default that reaches the question runs nothing"
+step season "$F/season-off.json" 2027-03-02
+has "close season" "the look put away withdraws it"
+step season "$F/season-off.json" 2027-03-03
+has "none season" "and withdraws it once"
+step season "$D/missing" 2027-03-04
+has "none season" "a command that did not answer changes nothing"
+step season "$F/season-on.json" 2028-01-07
+has "post season" "the next year's look outlasting its season asks again"
+ok "season: asked once a year after Twelfth Night, Put Away alone runs kdos season off"
+
 # ── an account outside wheel, which sudo refuses ──────────────────────
 export KDOS_NOTICE_ADMIN_GROUP=$NOADMIN
 step firmware "$F/firmware-nvidia.json"

@@ -39,10 +39,12 @@ src desktop
 src daemons
 
 # The Plasma session: kde-plasma's list without the KDE wallpaper and
-# Oxygen collections, the Chinese, Japanese and Korean input engines and
-# fcitx5-gtk (GTK on Wayland types through KWin's text-input), which are
+# Oxygen collections, the Chinese, Japanese, Korean and table input engines
+# and fcitx5-gtk (GTK on Wayland types through KWin's text-input), which are
 # groups (ports/groups). xdg-desktop-portal-gtk is added: it answers the
-# org.gnome.* Settings keys GTK 4 on Wayland reads.
+# org.gnome.* Settings keys GTK 4 on Wayland reads. fcitx5-m17n is added,
+# with m17n-lib and m17n-db: the Indic and other m17n keyboards the base's
+# noto-fonts-extra draws, typed from the live session.
 breeze-gtk breeze-icons ocean-sound-theme oxygen-sounds sddm kwallet-pam
 ksystemstats plasma-systemmonitor kinfocenter plasma-thunderbolt fcitx5
 fcitx5-qt fcitx5-configtool plasma-keyboard plasma-disks plasma-vault
@@ -52,7 +54,7 @@ plasma-desktop systemsettings kde-cli-tools kmenuedit kactivitymanagerd
 kwrited polkit-kde-agent-1 powerdevil plasma-nm plasma-pa bluedevil
 kde-gtk-config kdeplasma-addons plasma-browser-integration discover
 sddm-kcm plasma-setup plasma-welcome krohnkite print-manager krdp
-iio-sensor-proxy fwupd-snapshot
+iio-sensor-proxy fwupd-snapshot fcitx5-m17n m17n-lib m17n-db
 
 # The applications every desk pins, the KIO workers, Dolphin's plugins and
 # the thumbnailers they use, ISO Image Writer, which an `.iso` file and the
@@ -70,16 +72,37 @@ firefox-esr
 # the clock and the wallet manager.
 haruna kolourpaint skanpage filelight kfind kcharselect kclock kwalletmanager
 
+# The applications the live session works with and plays with: an audio
+# editor, eight KDE games, an image editor, an office suite (Words, Sheets,
+# Stage and Karbon), a video editor, the retro set (RetroArch with five
+# cores, Stella and DOSBox Staging), the webcam and torrent programs, and
+# Luanti. The lines are in admission order: when the image outgrows
+# 110_iso.sh's KDOS_ISO_MAX, the last line leaves first. LibreOffice and
+# Thunderbird are the `everyday` group and the larger games the `games`
+# group (ports/groups).
+kwave
+kpat kmines ksudoku kmahjongg kblocks kbreakout knetwalk kapman
+gimp
+calligra
+kdenlive
+retroarch libretro-core-info libretro-nestopia libretro-snes9x
+libretro-genesis-plus-gx libretro-gambatte libretro-mgba
+retroarch-joypad-autoconfig stella dosbox-staging
+kamoso ktorrent
+luanti
+
 # Accessibility: the screen reader Meta+Alt+S and the Welcome tour start,
 # and BRLTTY with the braille tables it and Orca read. BRLTTY's service
 # starts only once /etc/brltty.conf names a display.
 orca brltty liblouis
 
-# Boot, firmware and the kernel. The firmware is the common hardware's: Intel
-# and AMD graphics, Wi-Fi and Bluetooth, MediaTek's (most AMD laptops' Wi-Fi),
-# Realtek's and SOF audio. The other vendor ports are one `kdos firmware sync`
-# away, and firmware-map is how that command knows which.
-linux firmware-intel firmware-amd firmware-realtek firmware-mediatek firmware-map
+# Boot, firmware and the kernel. The firmware is the common hardware's and a
+# laptop's: Intel and AMD graphics, Wi-Fi and Bluetooth, MediaTek's (most AMD
+# laptops' Wi-Fi), Realtek's, Qualcomm's and Atheros', Broadcom's and Cypress'
+# Wi-Fi and Bluetooth, and SOF audio. The other vendor ports are one
+# `kdos firmware sync` away, and firmware-map is how that command knows which.
+linux firmware-intel firmware-amd firmware-realtek firmware-mediatek
+firmware-qualcomm firmware-broadcom firmware-map
 sof-firmware intel-ucode wireless-regdb limine
 efibootmgr efivar fwupd memtest86plus
 
@@ -96,7 +119,8 @@ accountsservice elogind pam polkit sddm shadow sudo turnstile utmps fprintd
 
 # Networking.
 chrony dhcpcd dnsmasq ethtool iproute2 iptables iw nftables networkmanager
-networkmanager-openvpn openvpn openconnect openresolv ppp wireguard-tools
+networkmanager-openvpn openvpn openconnect networkmanager-openconnect vpnc
+networkmanager-vpnc openresolv ppp wireguard-tools
 wpa_supplicant modemmanager mobile-broadband-provider-info iputils openssh
 curl rsync
 
@@ -116,6 +140,15 @@ slirp4netns fuse-overlayfs containers-common bubblewrap xdg-dbus-proxy
 bluez bolt hwdata iio-sensor-proxy lm-sensors pciutils usbutils upower
 switcheroo-control dmidecode pipewire wireplumber xdg-utils xdg-user-dirs
 shared-mime-info desktop-file-utils hicolor-icon-theme adwaita-icon-theme
+
+# Guest tools, so the medium booted in a virtual machine shares the clipboard
+# and follows the window's size: the SPICE agent for QEMU, the VirtualBox
+# Guest Additions' programs and open-vm-tools for VMware. Each init script
+# starts its service only in its own hypervisor (`kdos in-vm --name`); the
+# SPICE session agent, which every login starts, exits at once where the
+# machine has no SPICE channel, and VirtualBox's starts nothing where there
+# is no /dev/vboxuser.
+spice-vdagent virtualbox-guest-additions open-vm-tools
 
 # Printing and scanning.
 cups cups-filters cups-browsed ipp-usb ghostscript sane-backends sane-airscan

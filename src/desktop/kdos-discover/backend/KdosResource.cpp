@@ -145,8 +145,19 @@ AbstractResource::State KdosResource::state()
     return Broken;
 }
 
+// The kdos-method markers are the entry's method, for an application only:
+// a "By how it installs" page lists what a person installs to use, never
+// the runtimes, libraries and add-ons the same lanes carry. A Debian
+// application carries one only while its box exists: the lane's thousands
+// are found by search, and the resources earlier searches left behind
+// would make the page a different list each time.
 bool KdosResource::hasCategory(const QString &category) const
 {
+    if (isMethodMarker(category)) {
+        if (m_entry.lane == Lane::Debian && m_entry.state == EntryState::None)
+            return false;
+        return type() == Application && methodMarkers(methodOf(m_entry)).contains(category);
+    }
     return m_entry.categories.contains(category);
 }
 
@@ -227,20 +238,15 @@ QString KdosResource::origin() const
     return originOf(m_entry.lane, m_entry.packOrigin);
 }
 
-// A `deb` row is built in a box like any store-lane row, so it keeps that
-// origin for the filter and the sidebar; only its name says whose package it
-// is, since no Debian package is behind it. The name opens with the
-// publisher, its `about` row's author or else the application's name: a
-// proper noun reads right both alone in the source list and inside
-// Discover's "Install from %1".
+// What Discover shows as where a resource comes from is how it installs:
+// the label in every list row, beside the Install button and in the source
+// picker of an application offered more than one way. The origin itself
+// stays the lane's, which the filters and the twins are keyed by; a `deb` or
+// `repo` row is built in a box like any store-lane row and keeps that origin,
+// and its publisher is its author, on the page's byline.
 QString KdosResource::displayOrigin() const
 {
-    const QString o = origin();
-    if (m_entry.lane == Lane::Catalogue && m_entry.vendorDeb && o == "kdos-store"_L1) {
-        const QString publisher = m_entry.author.isEmpty() ? name() : m_entry.author;
-        return i18nc("@info:source %1 is the application's publisher", "%1's own package, built in a box", publisher);
-    }
-    return KdosBackend::originName(o);
+    return methodLabel(methodOf(m_entry));
 }
 
 QString KdosResource::section()
@@ -295,19 +301,19 @@ QUrl KdosResource::url() const
 
 QString KdosResource::sourceIcon() const
 {
-    const QString o = origin();
-    if (o == "kdos-store"_L1)
-        return u"application-vnd.debian.binary-package"_s;
-    if (o == "kdos-boxes"_L1)
-        return u"utilities-terminal"_s;
-    if (o == "kdos-ports"_L1)
+    switch (methodOf(m_entry)) {
+    case Method::Prebuilt:
         return u"start-here-kdos"_s;
-    if (o == "kdos-ports-source"_L1)
+    case Method::Source:
         return u"run-build"_s;
-    if (o == "medium"_L1)
-        return u"media-optical"_s;
-    if (o == "local"_L1)
-        return u"document-open"_s;
+    case Method::Box:
+    case Method::BoxProprietary:
+        return m_entry.lane == Lane::Box ? u"utilities-terminal"_s : u"application-vnd.debian.binary-package"_s;
+    case Method::Pack:
+        if (m_entry.packOrigin == "medium"_L1)
+            return u"media-optical"_s;
+        return m_entry.lane == Lane::Archive || m_entry.lane == Lane::PackFile ? u"document-open"_s : u"package-x-generic"_s;
+    }
     return u"package-x-generic"_s;
 }
 
@@ -462,8 +468,15 @@ QString KdosResource::kdosNotice() const
     if (!m_failure.isEmpty())
         return m_failure;
     const Entry &e = m_entry;
+    // Before an install the notice opens with the method's one line, the
+    // label's meaning; what follows is this resource's own case.
+    const QString lead = methodExplanation(methodOf(e)) + u' ';
     switch (e.lane) {
     case Lane::Catalogue:
+        // An update is said before how the application is reached: it is
+        // what the Update button on the page does.
+        if (e.state == EntryState::Upgradeable && e.packOrigin.isEmpty())
+            return i18n("The catalogue builds %1 differently now. Updating builds it again on this computer, which needs a network connection, then makes its box again over the new build; the box's settings and the files it wrote are kept. A running %1 is closed first.", e.name);
         if (e.state != EntryState::None && e.launcher.isEmpty() && !e.commands.isEmpty() && !e.box.isEmpty())
             return e.commands.size() == 1
                 ? i18n("%1 is a command, not a window: type %2 in a terminal and it runs in the box “%3”.", e.name, e.commands.first(), e.box)
@@ -474,27 +487,38 @@ QString KdosResource::kdosNotice() const
         if (e.state != EntryState::None)
             return {};
         if (e.packOrigin == "store"_L1)
-            return i18n("Installs from the pack already in the pack store; no network connection is needed.");
+            return lead + i18n("It installs from the pack already in the pack store; no network connection is needed.");
         if (e.packOrigin == "medium"_L1)
-            return i18n("Installs from the pack on the KDOS medium; no network connection is needed.");
+            return lead + i18n("It installs from the pack on the KDOS medium; no network connection is needed.");
+        // A proprietary row says, before Install, whose licence it comes
+        // under and that KDOS does not host it; the publisher is its
+        // `about` row's author, or else the application's name.
+        if (e.proprietary) {
+            const QString vendor = e.author.isEmpty() ? e.name : e.author;
+            return lead + i18n("It is downloaded from %1 onto this computer under %1's licence, which installing accepts; KDOS does not host or redistribute it. It is built here in a box of its own, with the Debian packages it needs; this needs a network connection, and the size is an estimate.", vendor);
+        }
+        if (e.vendorRepo)
+            return lead + i18n("It is built from its publisher's apt repository, checked against the publisher's signing key, and the Debian packages it needs, which needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
         if (e.vendorDeb)
-            return i18n("Built on this computer, in a box of its own, from its publisher's .deb release and the Debian packages it needs. This needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
-        return i18n("Built on this computer from Debian packages, in a box of its own. This needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
+            return lead + i18n("It is built from its publisher's .deb release and the Debian packages it needs, which needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
+        if (e.vendorDownload)
+            return lead + i18n("It is built from its publisher's own download and the Debian packages it needs, which needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
+        return lead + i18n("It is built from Debian packages, which needs a network connection. The size is an estimate, and counts the shared base and runtime when this computer has not built them yet.");
     case Lane::Debian:
         if (e.state != EntryState::None)
             return {};
-        return i18n("Built on this computer from the Debian package %1, in a box of its own. This needs a network connection.", e.packages.value(0));
+        return lead + i18n("It is built from the Debian package %1, which needs a network connection.", e.packages.value(0));
     case Lane::Set:
-        if (e.vendorDeb)
-            return i18np("Builds one application of the KDOS catalogue on this computer, in a box of its own, from Debian packages and its publisher's own .deb release. This needs a network connection.",
-                         "Builds %1 applications of the KDOS catalogue on this computer, one after another, each in a box of its own, from Debian packages and, for some, their publisher's own .deb release. This needs a network connection.",
+        if (e.vendorDeb || e.vendorDownload)
+            return i18np("Builds one application of the KDOS catalogue on this computer, in a box of its own, from Debian packages and its publisher's own package. This needs a network connection.",
+                         "Builds %1 applications of the KDOS catalogue on this computer, one after another, each in a box of its own, from Debian packages and, for some, their publisher's own package. This needs a network connection.",
                          int(e.members.size()));
         return i18np("Builds one application of the KDOS catalogue on this computer, in a box of its own, from Debian packages. This needs a network connection.",
                      "Builds %1 applications of the KDOS catalogue on this computer, one after another, each in a box of its own, from Debian packages. This needs a network connection.",
                      int(e.members.size()));
     case Lane::Pack:
         if (e.packOrigin == "medium"_L1)
-            return i18n("On the KDOS medium. Installing copies it into the pack store, where kdos-packd checks it.");
+            return lead + i18n("It is on the KDOS medium; installing copies it into the pack store, where kdos-packd checks it.");
         if (e.state == EntryState::Upgradeable)
             return i18n("The KDOS medium carries a newer version, %1.", e.availableVersion);
         return {};
@@ -502,15 +526,15 @@ QString KdosResource::kdosNotice() const
         return i18n("Removing a box keeps its profile and the files it wrote under ~/.local/share/kdos/boxes/%1.", e.id);
     case Lane::PortSource:
         if (e.state == EntryState::None && kdosBackend()->planContext().live)
-            return i18n("Builds %1 on this computer from its recipe and installs it into this live session. It runs from memory and is gone when the machine restarts; install KDOS to keep it. Its sources are downloaded, and so is each dependency this system lacks unless the setting says to build those too. A build can take minutes or hours. Before it asks for the administrator password, which it does each time, it says how many packages it builds and how many it downloads.", e.name);
+            return lead + i18n("%1 is built from its recipe into this live session, which runs from memory and is gone when the machine restarts; install KDOS to keep it. Its sources are downloaded, and so is each dependency this system lacks unless the setting says to build those too. A build can take minutes or hours. Before it asks for the administrator password, which it does each time, it says how many packages it builds and how many it downloads.", e.name);
         if (e.state == EntryState::None)
-            return i18n("Builds %1 on this computer from its recipe and installs it into this version of the system; the next system update builds it again. Its sources are downloaded, and so is each dependency this system lacks unless the setting says to build those too. A build can take minutes or hours. Before it asks for the administrator password, which it does each time, it says how many packages it builds and how many it downloads.", e.name);
+            return lead + i18n("%1 is built from its recipe into this version of the system, and the next system update builds it again. Its sources are downloaded, and so is each dependency this system lacks unless the setting says to build those too. A build can take minutes or hours. Before it asks for the administrator password, which it does each time, it says how many packages it builds and how many it downloads.", e.name);
         [[fallthrough]];
     case Lane::Port:
         if (e.state == EntryState::None && kdosBackend()->planContext().live)
-            return i18n("Downloads the prebuilt package from the signed KDOS binary host into this live session. It runs from memory and is gone when the machine restarts; install KDOS to keep it. It downloads only what the binary host cache does not already hold; nothing is built. Before it asks for the administrator password it says how many packages it installs and how much of that it downloads.");
+            return lead + i18n("It comes from the KDOS binary host into this live session, which runs from memory and is gone when the machine restarts; install KDOS to keep it. It downloads only what the binary host cache does not already hold; nothing is built. Before it asks for the administrator password it says how many packages it installs and how much of that it downloads.");
         if (e.state == EntryState::None)
-            return i18n("Downloads the prebuilt package from the signed KDOS binary host into this version of the system, and the next system update keeps it. It downloads only what the binary host cache does not already hold; nothing is built. Before it asks for the administrator password it says how many packages it installs and how much of that it downloads.");
+            return lead + i18n("It comes from the KDOS binary host into this version of the system, and the next system update keeps it. It downloads only what the binary host cache does not already hold; nothing is built. Before it asks for the administrator password it says how many packages it installs and how much of that it downloads.");
         if (e.removable)
             return i18n("Installed on request. Removing it also takes out what it brought that nothing else installed needs.");
         if (!e.neededBy.isEmpty())

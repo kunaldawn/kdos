@@ -1,24 +1,29 @@
+Subject: [PATCH] Disable the error limit of the sloppy mesh simplification
+
+Passes the largest `float` as the error target of `meshopt_simplifySloppy()`
+in `src/core/mesh/qgstriangularmesh.cpp`, where upstream passes 0 to a system
+meshoptimizer newer than 0.15. meshoptimizer turns an error target below 0.001
+into a floor of 1000 grid cells per axis, so with 0 the simplified mesh levels
+keep almost every triangle; with no limit the index-count target alone sets
+the level, as it does with the copy in `external/meshOptimizer`, whose call
+has no error target.
+
 --- a/src/core/mesh/qgstriangularmesh.cpp
 +++ b/src/core/mesh/qgstriangularmesh.cpp
-@@ -24,7 +24,8 @@
- #include "qgsmeshspatialindex.h"
- #include "qgsmeshlayerutils.h"
- #include "qgsmeshutils.h"
--#include "meshOptimizer/meshoptimizer.h"
-+#include <meshoptimizer.h>
+@@ -18,6 +18,7 @@
+ #include "qgstriangularmesh.h"
+ 
+ #include "meshoptimizer.h"
 +#include <limits>
- 
- static void triangulateFaces( const QgsMeshFace &face,
-                               int nativeIndex,
-@@ -497,7 +498,10 @@
-                     vertices.data(),
-                     verticesCount,
-                     sizeof( float ) * 3,
--                    maxNumberOfIndexes );
-+                    nullptr,
-+                    maxNumberOfIndexes,
-+                    std::numeric_limits<float>::max(),
-+                    nullptr );
- 
- 
-     returnIndexes.resize( size );
+ #include "qgscoordinatetransform.h"
+ #include "qgsgeometry.h"
+ #include "qgslogger.h"
+@@ -494,7 +495,7 @@
+       maxNumberOfIndexes
+ #if MESHOPTIMIZER_VERSION > 150
+       ,
+-      0,
++      std::numeric_limits<float>::max(),
+       nullptr
+ #endif
+     );

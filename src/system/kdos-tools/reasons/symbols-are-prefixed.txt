@@ -2,12 +2,11 @@ title: symbols are prefixed, or two of our own programs cannot be linked togethe
 cite: libktui extraction
 port: kdos-appbox
 
-Rect, Event, Ui, xstrdup and read_file were all unprefixed, and kdos-appbox
-had already declared its own xstrdup and a read_file with different length
-semantics.
+Generic names — Rect, Event, Ui, xstrdup, read_file — collide the moment two
+programs that each define one link the same library, and a read_file with
+different length semantics in each is a bug that compiles.
 
-Two more rules the extraction exists to keep: the frame state is private
-(`ui.consumed = 1` appeared in two dozen places in the installer alone), and
-chrome ids are the library's business — ui.c used to hardcode the installer's
-sidebar id, and claiming real focus ids there pushed every control on every
-page ten places down the Tab ring and parked the caret on a decoration.
+Two more rules the library keeps: the frame state is private, never written
+by a caller, and chrome ids are the library's business — a program that
+claims real focus ids for a decoration pushes every control down the Tab ring
+and parks the caret on something that cannot take input.

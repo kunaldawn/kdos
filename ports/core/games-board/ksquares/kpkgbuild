@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksquares
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = cc9bd384f0225b8c2fbba21b3b9d19d8aa03244dbca66b91b669586570fd3e5f  ksquares-26.08.2.tar.xz
+sha256      = be4d9dc34ed9eb5f2f173d4609f8dea9dea0c4f3ea91f7bbc175a6cc3b149729  ksquares-26.12.0.tar.xz
 description = Dots and Boxes: draw lines and complete squares, against the computer or friends
 homepage    = https://apps.kde.org/ksquares/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

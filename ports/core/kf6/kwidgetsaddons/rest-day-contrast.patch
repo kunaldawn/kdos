@@ -1,5 +1,7 @@
 Subject: Draw rest days in the red that contrasts most with the calendar's ground, dimmed in a disabled table
 
+To offer upstream: frameworks/kwidgetsaddons.
+
 --- a/src/kdatetable.cpp
 +++ b/src/kdatetable.cpp
 @@ -25,6 +25,63 @@
@@ -85,12 +87,12 @@ Subject: Draw rest days in the red that contrasts most with the calendar's groun
          cellFont.setBold(true);
 @@ -327,8 +385,8 @@
  
-             // Text Colour priorities will be (high-to-low):
-             // * Customized Day Colour
--            // * Day of Pray Colour (Red letter)
-             // * Selected Day Colour
-+            // * Day of Pray Colour (Red letter)
-             // * Normal Day Colour
+             // Text Color priorities will be (high-to-low):
+             // * Customized Day Color
+-            // * Day of Pray Color (Red letter)
+             // * Selected Day Color
++            // * Day of Pray Color (Red letter)
+             // * Normal Day Color
  
              // Determine various characteristics of the cell date
 @@ -367,9 +425,10 @@

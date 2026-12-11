@@ -1,0 +1,28 @@
+Subject: k5tls: keep OpenSSL 4's const certificate getters const
+
+OpenSSL 4 returns const from X509_get_ext() and X509_get_subject_name(),
+and k5tls assigns both results to non-const pointers, which
+-Werror=discarded-qualifiers stops. The two locals are declared const;
+OpenSSL 4's X509V3_EXT_d2i() and X509_NAME_get_text_by_NID() take const
+arguments. OpenSSL 3's X509V3_EXT_d2i() does not, so this is for OpenSSL 4.
+
+--- a/src/plugins/tls/k5tls/openssl.c
++++ b/src/plugins/tls/k5tls/openssl.c
+@@ -162,7 +162,7 @@
+ get_cert_sans(const X509 *x)
+ {
+     int ext;
+-    X509_EXTENSION *san_ext;
++    const X509_EXTENSION *san_ext;
+ 
+     ext = X509_get_ext_by_NID(x, NID_subject_alt_name, -1);
+     if (ext < 0)
+@@ -178,7 +178,7 @@
+ static int
+ get_cert_cn(const X509 *x, char *buf, size_t bufsize)
+ {
+-    X509_NAME *name;
++    const X509_NAME *name;
+ 
+     name = X509_get_subject_name(x);
+     if (name == NULL)

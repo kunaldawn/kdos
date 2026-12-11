@@ -8,10 +8,10 @@
  *   kdos app — the applications on this machine, and the ones it can build
  * ---------------------------------
  *
- *     $ kdos app search image
- *     app.gimp    Graphics  installed  92.0M  Create images and edit photographs
- *     app.krita   Graphics  available  180.0M Digital painting
- *     $ kdos app install creative
+ *     $ kdos app search scribus
+ *     app.scribus  Graphics  available  364.8M  Box app  Open Source Page Layout ...
+ *     $ kdos app install graphics
+ *     $ kdos app update --all
  *
  * THE CLI HALF OF THE STORE, over the same catalogue the surface reads. Every
  * verb that builds, removes, exports or imports is `kdos-appbox` run as a
@@ -83,9 +83,12 @@ static int appbox_run(const char *verb, const char *arg1, const char *arg2,
  * already carries the install state. A second idea of installed-ness here
  * would be a second answer that drifts from the one the store surface draws.
  *
- * Tab-separated: id, name, category, bytes, parent, state, tagline.
+ * Tab-separated: id, name, category, bytes, parent, state, tagline, and how
+ * it installs (`box`, or `proprietary` for a row whose vendor's licence
+ * governs it). A row that ends in neither is a `box` row.
  */
-#define CAT_FIELDS 7
+#define CAT_FIELDS 8
+#define CAT_FIELDS_MIN 7
 
 static char *catalogue_text(void)
 {
@@ -104,21 +107,59 @@ static char *catalogue_text(void)
 
 static int split_row(char *line, char *f[CAT_FIELDS])
 {
+	/* The method is read off the end first, so a tagline that holds a tab
+	 * keeps it and is never taken for the method. */
+	char *last = strrchr(line, '\t');
+	char *method = (char *)"box";
 	int n = 0;
 
+	if (last && (!strcmp(last + 1, "box") ||
+		     !strcmp(last + 1, "proprietary"))) {
+		*last = 0;
+		method = last + 1;
+	}
 	f[n++] = line;
-	for (char *p = line; *p && n < CAT_FIELDS; p++)
+	for (char *p = line; *p && n < CAT_FIELDS_MIN; p++)
 		if (*p == '\t') {
 			*p = 0;
 			f[n++] = p + 1;
 		}
+	if (n == CAT_FIELDS_MIN)
+		f[n++] = method;
 	return n;
+}
+
+/*
+ * THE WORDS DISCOVER USES. Every application a person can install is labelled
+ * by how it installs, and a terminal says the same words as the button: a
+ * catalogue row is a "Box app", built on this computer in a container of its
+ * own, and one under its vendor's licence says so too.
+ */
+static const char *method_label(const char *method)
+{
+	return !strcmp(method, "proprietary") ? KDT_METHOD_BOX_PROPRIETARY
+					      : KDT_METHOD_BOX;
+}
+
+/* `s` padded to `width` columns, counting a UTF-8 character as one. */
+static void put_padded(const char *s, int width)
+{
+	int cols = 0;
+
+	for (const unsigned char *p = (const unsigned char *)s; *p; p++)
+		if ((*p & 0xC0) != 0x80)
+			cols++;
+	fputs(s, stdout);
+	for (; cols < width; cols++)
+		putchar(' ');
 }
 
 static void cat_row_print(char *f[CAT_FIELDS])
 {
-	printf("  %-22s %-12s %-10s %9s  %s\n", f[0], f[2], f[5],
-	       kb_human_size(strtoull(f[3], NULL, 10)), f[6]);
+	printf("  %-22s %-12s %-10s %9s  ", f[0], f[2], f[5],
+	       kb_human_size(strtoull(f[3], NULL, 10)));
+	put_padded(method_label(f[7]), KDT_METHOD_WIDTH);
+	printf("  %s\n", f[6]);
 }
 
 /*
@@ -169,6 +210,7 @@ static int debian_rows(void)
 		f[3] = bytes;
 		f[5] = "installed";
 		f[6] = what;
+		f[7] = "box";
 		cat_row_print(f);
 		n++;
 	}
@@ -177,14 +219,52 @@ static int debian_rows(void)
 }
 
 /*
+ * WHICH INSTALLED BOXES ARE OUT OF DATE, asked once of `kdos-appbox catalogue
+ * --updates`: one `<id> TAB <built> TAB <wanted>` line each. The text is
+ * returned whole and an id is looked up in it as a whole first field, so the
+ * answer is the store's own and nothing here judges a digest.
+ */
+static char *updates_text(void)
+{
+	KbArgv a = {0};
+	KbBuf out = {0};
+
+	kb_argv_add(&a, "kdos-appbox");
+	kb_argv_add(&a, "catalogue");
+	kb_argv_add(&a, "--updates");
+	kb_argv_end(&a);
+	if (kb_run_capture_buf(&a, &out) != 0 || !out.p) {
+		kb_buf_free(&out);
+		return NULL;
+	}
+	return out.p;
+}
+
+static int listed_first(const char *text, const char *id)
+{
+	size_t l = strlen(id);
+
+	for (const char *p = text; p && *p; ) {
+		if (!strncmp(p, id, l) && p[l] == '\t')
+			return 1;
+		p = strchr(p, '\n');
+		if (p)
+			p++;
+	}
+	return 0;
+}
+
+/*
  * `--all` is every row; the default is what is INSTALLED. The whole catalogue
  * printed whenever somebody types `kdos app list` buries the handful they
  * actually have. Both end with the Debian lane's boxes, which are installed
- * or absent.
+ * or absent. An installed box the catalogue would build differently today
+ * reads `update`, which `kdos app update` acts on.
  */
 static int cmd_list(int all)
 {
 	char *text = catalogue_text(), *line, *save;
+	char *stale = updates_text();
 	int n = 0;
 
 	if (!text) {
@@ -193,7 +273,7 @@ static int cmd_list(int all)
 		return 2;
 	}
 	printf("  %-22s %-12s %-10s %9s  %s\n", "ID", "CATEGORY", "STATE",
-	       "SIZE~", "");
+	       "SIZE~", "METHOD");
 	for (line = strtok_r(text, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
 		char *f[CAT_FIELDS];
@@ -202,6 +282,8 @@ static int cmd_list(int all)
 			continue;
 		if (!all && strcmp(f[5], "installed"))
 			continue;
+		if (!strcmp(f[5], "installed") && listed_first(stale, f[0]))
+			f[5] = "update";
 		cat_row_print(f);
 		n++;
 	}
@@ -210,6 +292,7 @@ static int cmd_list(int all)
 		printf("  nothing%s\n",
 		       all ? "" : " installed — `kdos app list --all`");
 	free(text);
+	free(stale);
 	return 0;
 }
 
@@ -349,6 +432,7 @@ static int cmd_info(const char *id)
 		printf("%s\n", f[0]);
 		printf("  name        %s\n", f[1]);
 		printf("  category    %s\n", f[2]);
+		printf("  method      %s\n", method_label(f[7]));
 		printf("  state       %s\n", f[5]);
 		printf("  built on    %s\n", f[4]);
 		unsigned long long own = strtoull(f[3], NULL, 10), extra = 0;
@@ -378,11 +462,18 @@ static int cmd_info(const char *id)
 
 /*
  * WHAT THE INSTALLER CHOSE, OFFERED RATHER THAN BUILT. kinstall writes the
- * ticked set here when it could neither import nor reach a network; building
- * it is minutes of apt and belongs to a person who asked for it now.
+ * ticked set here on every install that chose applications, and builds none
+ * of it: kdos-appbox has no target root, so anything it made during the
+ * install would land in the live session and end with the medium. Building
+ * is minutes of apt and belongs to a person who asked for it now.
  *
- * The file is removed only on a CLEAN run. A partial one leaves it, so a
+ * The file is cleared only on a CLEAN run. A partial one leaves it, so a
  * second attempt does the rest rather than forgetting what was wanted.
+ * Cleared is removed when the directory allows it (root) and emptied when
+ * it does not: kinstall hands the file to the account it creates, and
+ * /var/lib/kdos is root's, so the person can write the file and not unlink
+ * it. An empty file is nothing pending, to this command, the first-login
+ * notice and Discover alike.
  */
 #define PENDING_PATH "/var/lib/kdos/apps-pending"
 
@@ -412,9 +503,12 @@ static int cmd_pending(void)
 	}
 	printf("==> %d chosen during installation\n", n);
 	rc = appbox_run("install", NULL, NULL, n, argv);
-	if (rc == 0)
-		unlink(PENDING_PATH);
-	else
+	if (rc == 0) {
+		if (unlink(PENDING_PATH) != 0 && truncate(PENDING_PATH, 0) != 0)
+			fprintf(stderr, "kdos app: %s could not be cleared (%s); "
+				"remove it as root\n", PENDING_PATH,
+				strerror(errno));
+	} else
 		fprintf(stderr, "kdos app: %s kept — run `kdos app install "
 				"--pending` again for the rest\n", PENDING_PATH);
 	return rc;
@@ -804,8 +898,11 @@ static int tui_ls(void)
 	}
 	closedir(d);
 	free(dir);
+	/* The setup.tui route opens this in a window with no shell, so the
+	 * empty list says how to add one. */
 	if (!n)
-		printf("no terminal applications added here\n");
+		printf("no terminal applications added here\n"
+		       "add one in a terminal: kdos app tui add <name> <command>\n");
 	return 0;
 }
 
@@ -829,16 +926,21 @@ static int usage(void)
 		"       kdos app search <text>\n"
 		"       kdos app info <id>\n"
 		"       kdos app groups\n"
-		"       kdos app install <id|group>... [--dry-run]\n"
+		"       kdos app install <id|group|deb:package>...\n"
+		"                       [--dry-run]\n"
 		"       kdos app install --pending  what the installer chose\n"
 		"       kdos app launch <id>        install if needed, then run it\n"
-		"       kdos app remove <id|group>...\n"
+		"       kdos app update <id|group|deb:package>... | --all\n"
+		"                       [--dry-run]  build again what the\n"
+		"                       catalogue would build differently today\n"
+		"       kdos app remove <id|group|deb:package>...\n"
 		"       kdos app export <file.ktar> <id|group>...\n"
 		"       kdos app import <file.ktar> [<id>...]\n"
 		"       kdos app tui add <name> <command> [--icon NAME]\n"
 		"                       [--category X]\n"
 		"       kdos app tui rm <slug> | ls\n"
-		"\nInstalling builds the application here, which needs a network.\n"
+		"\nInstalling or updating builds the application here, which needs a\n"
+		"network. An update keeps the box's profile and its files.\n"
 		"An exported set installs offline and is verified at the mount.\n");
 	return 2;
 }
@@ -889,6 +991,13 @@ int kdt_app(int argc, char **argv)
 		if (argc < 2)
 			return usage();
 		return appbox_run(verb, NULL, NULL, argc - 1, argv + 1);
+	}
+	/* `update` keeps the box and its profile and rebuilds its image from
+	 * today's catalogue; kdos-appbox decides what is out of date. */
+	if (!strcmp(cmd, "update")) {
+		if (argc < 2)
+			return usage();
+		return appbox_run("update", NULL, NULL, argc - 1, argv + 1);
 	}
 	if ((!strcmp(cmd, "export") || !strcmp(cmd, "import")) && argc > 1)
 		return appbox_run(cmd, argv[1], NULL, argc - 2, argv + 2);

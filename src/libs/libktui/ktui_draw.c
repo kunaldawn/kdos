@@ -377,10 +377,10 @@ static const KtuiBackend *cur_backend(void)
  *
  * EVERY DRAWING PATH READS ktui_w/ktui_h/ktui_caps, AND NOT EVERY PATH HAS A
  * TERMINAL BEHIND IT. `ktui_term_init()` answers those three from an ioctl and
- * from TERM; a Wayland surface has neither and learns its size from a
- * configure event. Leave them to the terminal alone and a surface that never
- * opened one allocates its cell buffer 0x0 and runs the first fill off the end
- * of it.
+ * from TERM; a backend with no terminal has neither and learns its size
+ * from its own display. Leave them to the terminal alone and a surface that
+ * never opened one allocates its cell buffer 0x0 and runs the first fill off
+ * the end of it.
  *
  * Offscreen is exempt: its size is the caller's declaration, not a
  * measurement, and re-reading it would overwrite the very thing being asked

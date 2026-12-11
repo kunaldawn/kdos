@@ -17,4 +17,4 @@ sha256      = 245ef18c8fa8fbd9fbb5eb25cf43e17c6aace2f95c1ed99873cbd794012bb232  
 description = The libretro frontend: one window, one menu and one set of controls for every emulator core
 homepage    = https://www.retroarch.com
 license     = GPL-3.0-or-later
-depends     = pkgconf librsvg mesa libglvnd wayland wayland-protocols libxkbcommon libdecor libdrm vulkan-loader vulkan-headers alsa-lib libpulse pipewire eudev libusb sdl2-compat freetype2 zlib retroarch-assets libretro-core-info libretro-database retroarch-joypad-autoconfig v4l-utils
+depends     = pkgconf librsvg mesa libglvnd wayland wayland-protocols libxkbcommon libdecor libdrm vulkan-loader vulkan-headers alsa-lib libpulse pipewire eudev libusb sdl2-compat freetype2 zlib libretro-core-info retroarch-joypad-autoconfig v4l-utils

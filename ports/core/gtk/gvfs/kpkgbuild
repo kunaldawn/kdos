@@ -10,7 +10,7 @@
 
 name        = gvfs
 version     = 1.62.0
-release     = 1
+release     = 2
 source      = https://download.gnome.org/sources/gvfs/${version%.*}/gvfs-$version.tar.xz
 sha256      = dd8e6c255fd3bed5eeb190b59027c88b38e63c1be0932ddce9cfeb48f3c43d0f  gvfs-1.62.0.tar.xz
 description = GIO virtual filesystem — sftp, smb, dav, trash, recent, MTP, camera and device volumes for GTK applications

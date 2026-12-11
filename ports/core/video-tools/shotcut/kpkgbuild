@@ -10,10 +10,10 @@
 
 
 name        = shotcut
-version     = 26.8.1
+version     = 26.11.15
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/mltframework/shotcut/archive/refs/tags/v$version.tar.gz
-sha256      = cad0633f2d88924997940ddcc1e97e6cc9686c741303c6b7ba788eba69c7f9a1  shotcut-26.8.1.tar.gz
+sha256      = 01a2f114281faec7520ab6ee19a4c7ce1c54399381ab905ab565d27cf2b59e10  shotcut-26.11.15.tar.gz
 description = Shotcut: a Qt 6 video editor on MLT, with no KDE Frameworks
 homepage    = https://www.shotcut.org/
 license     = GPL-3.0-or-later

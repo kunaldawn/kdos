@@ -27,9 +27,17 @@ case "$1" in
         # time it looks.
         #
         # --restart-with dbus: tlp-pd's connection, and the process with it,
-        # ends with the bus. Restarted with the bus it takes its names on the
-        # new one as soon as that one answers.
-        supervise --restart-with dbus "$NAME" "$DAEMON"
+        # ends with the bus, and its supervisor starts it again five seconds
+        # later like any other exit. The option holds that start while the
+        # bus's daemon is between two runs, so tlp-pd is not started against
+        # a bus that is not there and left to exit again.
+        #
+        # --foreground: outside systemd tlp-pd forks into the background
+        # and its first process exits 0. The supervisor would take that for
+        # the daemon's end, start a second copy every five seconds, which
+        # finds the name owned and exits, and leave the real daemon running
+        # unsupervised.
+        supervise --restart-with dbus "$NAME" "$DAEMON" --foreground
         [ -S /run/dbus/system_bus_socket ] && \
             wait_bus_name org.freedesktop.UPower.PowerProfiles
         exit 0

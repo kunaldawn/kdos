@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kspaceduel
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 90dcd2aaa34bc66ff350ff958d60a4034e7ca7359bc83ede963edf472a4100de  kspaceduel-26.08.2.tar.xz
+sha256      = 43e5d85e3322035f194d6a66ba83eddcdad2adb0e6136bb8ccb5b2681922293c  kspaceduel-26.12.0.tar.xz
 description = Two satellites duel around a sun, with gravity, energy and bullets
 homepage    = https://apps.kde.org/kspaceduel/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

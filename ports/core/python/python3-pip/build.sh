@@ -18,7 +18,6 @@ find "$PKG/usr/lib" -path '*/pip/_vendor/distlib/*.exe' -delete
 install -d "$PKG/usr/share/python-wheels"
 PYTHONPATH=src python3 -m pip wheel . --no-deps --no-index --find-links=vendor \
 	-w "$PKG/usr/share/python-wheels"
-chmod 644 "$PKG"/usr/share/python-wheels/pip-*.whl
 
 _site=$(echo "$PKG"/usr/lib/python3*/site-packages)
 install -d "$PKG/usr/share/bash-completion/completions"

@@ -10,8 +10,8 @@
 # ---------------------------------
 
 LIBS="$PORT_SRC/../../libs"
-CORE="$PORT_SRC/../kinstall-core"
-APPBOX="$PORT_SRC/../kdos-appbox"
+CORE="$PORT_SRC/kinstall-core"
+APPBOX="$PORT_SRC/appbox"
 
 mkdir -p core
 for f in "$CORE"/*.c "$APPBOX"/catalogue.c; do

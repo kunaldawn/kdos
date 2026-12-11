@@ -23,7 +23,6 @@ cmake -S . -B build -G Ninja \
 	-D KF_SKIP_PO_PROCESSING=ON \
 	-D AKONADISEARCH_ENABLE_KRUNNER_RUNNER=ON \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_Corrosion=ON \
-	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

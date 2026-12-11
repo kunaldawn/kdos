@@ -1,5 +1,5 @@
 /*
- * Discover's half of org.freedesktop.sysupdate1, in the order Discover 6.8.2
+ * Discover's half of org.freedesktop.sysupdate1, in the order Discover 6.8.4
  * makes the calls (libdiscover/backends/SystemdSysupdateBackend):
  *
  *   Ping, ListTargets, then per target GetAppStream, GetVersion, CheckNew;

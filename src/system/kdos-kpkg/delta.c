@@ -43,7 +43,7 @@
 #include "kdos-kpkg.h"
 
 /* xz -dc <in> > <out>, without a shell: the redirect is a file the child is
- * given, which is what kb_run_out exists for. */
+ * given, which is what kb_run_to_file exists for. */
 static int decompress(const char *in, const char *out)
 {
 	KbArgv a = {0};
@@ -192,9 +192,9 @@ int kp_cmd_delta(int argc, char **argv)
 			newp = argv[i];
 	}
 	if (!oldp || !newp) {
-		printf("Usage: kpkg delta <old.tar.xz> <new.tar.xz> "
+		fprintf(stderr, "Usage: kpkg delta <old.tar.xz> <new.tar.xz> "
 		       "[-o <file.kdelta>]\n");
-		return 1;
+		return 2;
 	}
 
 	char def[700];
@@ -241,9 +241,9 @@ int kp_cmd_apply_delta(int argc, char **argv)
 			delta = argv[i];
 	}
 	if (!oldp || !delta || !out) {
-		printf("Usage: kpkg apply-delta <old.tar.xz> <delta> "
+		fprintf(stderr, "Usage: kpkg apply-delta <old.tar.xz> <delta> "
 		       "-o <new.tar.xz> [--expect <sha256>]\n");
-		return 1;
+		return 2;
 	}
 
 	if (kp_delta_apply(oldp, delta, out) != 0) {

@@ -48,7 +48,7 @@ lldb rust go ghc ocaml zig nodejs clang libclc spirv-llvm-translator
 binutils compiler-rt crubit esbuild typescript-go
 
 # Build systems, generators and the helpers over them.
-cmake meson muon ninja make bmake scons pkgconf autoconf automake
+cmake meson muon ninja make bmake scons pkgconf autoconf automake kbuild
 m4 bison flex gperf extra-cmake-modules gn cbindgen corrosion nasm yasm swig
 vala intltool itstool help2man texinfo go-md2man dwarves cargo-c bindgen lld
 gnu-efi libsass sassc qt5-qttools qt6-qtlanguageserver

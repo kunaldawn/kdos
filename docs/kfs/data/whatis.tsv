@@ -22,7 +22,7 @@ a52dec	1	decode ATSC A/52 audio streams	a52dec
 aafire	1	aalib example programs	aalib
 abiword	1	flexible cross-platform word processor	abiword
 aclients	1	Test program for side-by-side TNC performance comparison.	direwolf
-aclocal-1.19	1	Generate aclocal.m4 by scanning configure.ac	automake
+aclocal-1.20	1	Generate aclocal.m4 by scanning configure.ac	automake
 aconnect	1	ALSA sequencer connection manager	alsa-utils
 acyclic	1	make directed graph acyclic	graphviz
 adddebug	1	Modifies Makefile(s) to add debug info	kde-dev-scripts
@@ -208,7 +208,7 @@ autoconf	1	Generate configuration scripts	autoconf
 autoheader	1	Create a template header for configure	autoconf
 autoinst	1	wrapper around the LCDF TypeTools, for installing and using OpenType fonts in LaTeX.	texlive
 autom4te	1	Generate files and scripts thanks to M4	autoconf
-automake-1.19	1	Generate Makefile.in files for configure from Makefile.am	automake
+automake-1.20	1	Generate Makefile.in files for configure from Makefile.am	automake
 autopoint	1	copies standard gettext infrastructure	gettext
 autoreconf	1	Update generated configuration files	autoconf
 autoscan	1	Generate a preliminary configure.ac	autoconf
@@ -364,6 +364,7 @@ bluetoothctl	1	Bluetooth Control Command Line Tool	bluez
 bluetoothctl-admin	1	Admin Policy Submenu	bluez
 bluetoothctl-advertise	1	Advertise Submenu	bluez
 bluetoothctl-assistant	1	Assistant Submenu	bluez
+bluetoothctl-cs	1	Channel Sounding Submenu	bluez
 bluetoothctl-endpoint	1	Endpoint Submenu	bluez
 bluetoothctl-gatt	1	Generic Attribute Submenu	bluez
 bluetoothctl-hci	1	HCI Submenu	bluez
@@ -530,6 +531,7 @@ byobu-select-session	1	select and connect to a byobu session	byobu
 byobu-shell	1	Print the message of the day and launch a shell	byobu
 byobu-status	1	displays status suitable for printing by the BYOBU_BACKEND	byobu
 byobu-status-detail	1	Wrapper that uses a sensible pager	byobu
+byobu-status-tmux	1	gathers byobu's tmux status outside the tmux server	byobu
 byobu-tmux	1	Launch byobu with tmux as the backend	byobu
 byobu-ugraph	1	helper script for notification history graphs	byobu
 byobu-ulevel	1	helper script for notification level indicators	byobu
@@ -677,6 +679,10 @@ chdosattr	1	change DOS file attributes	exfatprogs
 cheatmake	1	fool make into not rebuilding certain files	kde-dev-scripts
 checkXML6	1	An XML lint tool for KDE DocBook XML documents	kdoctools
 chem	1	embed chemical structure diagrams in groff documents	groff
+chewing-cli	1	Tools of the Chewing (酷音) intelligent Zhuyin input method.	libchewing
+chewing-cli-dump	1	Dump the dictionary entries into tsi.src formatted stream	libchewing
+chewing-cli-info	1	Display information about the dictionary	libchewing
+chewing-cli-init-database	1	Create a new dictionary file	libchewing
 chezdav	1	simple WebDAV server	phodav
 chgrp	1	change group ownership	coreutils
 chirp	1	A tool for programming two-way radio equipment	chirp
@@ -706,6 +712,7 @@ cifs.upcall	8	Userspace upcall helper for Common Internet File System (CIFS)	cif
 cifscreds	1	manage NTLM credentials in kernel keyring	cifs-utils
 cifsdd	8	convert and copy a file over SMB	samba
 ciptool	1	Bluetooth Common ISDN Access Profile (CIP)	bluez
+cisco-decrypt	1	decrypts an obfuscated Cisco vpn client pre-shared key	vpnc
 ciscodump	1	Provide interfaces to capture from a remote Cisco device through SSH.	wireshark
 cistopbm	1	convert Compuserve RLE image to PBM	netpbm
 citeproc-lua	1	make CSL citations and bibliography for LaTeX	texlive
@@ -955,6 +962,7 @@ dcmrecv	1	Simple DICOM storage SCP (receiver)	dcmtk
 dcmscale	1	Scale DICOM images	dcmtk
 dcmsend	1	Simple DICOM storage SCU (sender)	dcmtk
 dcmsign	1	Sign and Verify DICOM Files	dcmtk
+dcmtk	1	Execute dcmtk command line tool	dcmtk
 dcod2lum	1	Convert hardcopy characteristic curve file to softcopy format	dcmtk
 dconf	1	Simple tool for manipulating a dconf database	dconf
 dconf-service	1	D-Bus service for writes to the dconf database	dconf
@@ -1212,10 +1220,10 @@ everups	8	Driver for Ever UPS models	nut
 ewfacquire	1	acquires data in the EWF format	libewf
 ewfacquirestream	1	acquires data in the EWF format from stdin	libewf
 ewfexport	1	exports media data stored in EWF files	libewf
-ewfinfo	1	show meta data stored in EWF files	libewf
-ewfmount	1	mount data stored in EWF files	libewf
+ewfinfo	1	determines information about an Expert Witness Compression Format (EWF) \	libewf
+ewfmount	1	mounts an Expert Witness Compression Format (EWF) image	libewf
 ewfrecover	1	exports media data stored in EWF files	libewf
-ewfverify	1	verifies media data stored in EWF files	libewf
+ewfverify	1	verifies media data stored in an Expert Witness Compression Format (EWF) \	libewf
 exch	1	atomically exchanges paths between two files	util-linux
 execsnoop.bt	8	Trace new processes via exec() syscalls. Uses bpftrace/eBPF.	bpftrace
 exempi	1	command line tool to manipulate XMP metadata	exempi
@@ -1321,6 +1329,9 @@ findfs	8	find a filesystem by label or UUID	util-linux
 findhyph	1	find words hyphenated by TeX in a document	texlive
 findmnt	8	find a filesystem	util-linux
 findscu	1	DICOM query (C-FIND) SCU	dcmtk
+fish	1	the friendly interactive shell	fish
+fish_indent	1	indenter and prettifier	fish
+fish_key_reader	1	explore what characters keyboard keys send	fish
 fitshdr	1	List headers from a FITS file	wcslib
 fitstopnm	1	convert a FITS file into a PNM image	netpbm
 fix-qdf	1	repair PDF files in QDF form after editing	qpdf
@@ -1377,7 +1388,7 @@ freetype-config	1	Get information about a libfreetype installation	freetype2
 freshclam	1	update virus databases	clamav
 fribidi	1	A command line interface for the GNU FriBidi library.	fribidi
 frotz	6	interpreter for Infocom and other Z-Machine games	frotz
-fsadm	8	Utility to resize or check filesystem on a device	lvm2
+fsadm	8	Utility to resize or check a filesystem on a device	lvm2
 fsck	8	check and repair a Linux filesystem	util-linux
 fsck.btrfs	8	do nothing, successfully	btrfs-progs
 fsck.cramfs	8	fsck compressed ROM file system	util-linux
@@ -1414,6 +1425,9 @@ g-ir-generate	1	Typelib generator $1 n[an-margin] level n[rst2man-indent-level] 
 g-ir-scanner	1	Extracting C metadata from sources and headers $1 n[an-margin] level n[rst2man-indent-level] level margin: n[rst2man-indentn[rst2man-indent-level]] - n[rst2man-indent0] n[rst2man-indent1]	gobject-introspection
 g3topbm	1	convert a Group 3 fax file into a PBM image	netpbm
 gamatronic	8	Driver for Gamatronic UPS equipment	nut
+gamemoded	8	daemon that optimises system performance on demand	gamemode
+gamemodelist	1	search for processes running with gamemode	gamemode
+gamemoderun	1	invoke gamemode into any program	gamemode
 gamma4scanimage	1	create a gamma table for scanimage	sane-backends
 gapplication	1	D-Bus application launcher	glib
 gawk	1	pattern scanning and processing language	gawk
@@ -1668,6 +1682,13 @@ gh-discussion-create	1	Create a new discussion (preview)	gh
 gh-discussion-edit	1	Edit a discussion (preview)	gh
 gh-discussion-list	1	List discussions in a repository (preview)	gh
 gh-discussion-view	1	View a discussion (preview)	gh
+gh-event	1	Listen to GitHub events (preview)	gh
+gh-event-listen	1	Wait for events on a specific resource	gh
+gh-event-subscription	1	Manage event subscriptions (preview)	gh
+gh-event-subscription-create	1	Create an event subscription (preview)	gh
+gh-event-subscription-delete	1	Delete an event subscription (preview)	gh
+gh-event-subscription-list	1	List event subscriptions (preview)	gh
+gh-event-subscription-view	1	View an event subscription (preview)	gh
 gh-extension	1	Manage gh extensions	gh
 gh-extension-browse	1	Enter a UI for browsing, adding, and removing extensions	gh
 gh-extension-create	1	Create a new extension	gh
@@ -1690,6 +1711,13 @@ gh-gpg-key-add	1	Add a GPG key to your GitHub account	gh
 gh-gpg-key-delete	1	Delete a GPG key from your GitHub account	gh
 gh-gpg-key-list	1	Lists GPG keys in your GitHub account	gh
 gh-issue	1	Manage issues	gh
+gh-issue-artifact	1	Work with issue artifacts (preview)	gh
+gh-issue-artifact-create	1	Create issue artifacts (preview)	gh
+gh-issue-artifact-delete	1	Delete issue artifacts (preview)	gh
+gh-issue-artifact-download	1	Download issue artifacts (preview)	gh
+gh-issue-artifact-edit	1	Edit an issue artifact (preview)	gh
+gh-issue-artifact-list	1	List artifacts on an issue (preview)	gh
+gh-issue-artifact-view	1	View an issue artifact (preview)	gh
 gh-issue-close	1	Close issue	gh
 gh-issue-comment	1	Add a comment to an issue	gh
 gh-issue-create	1	Create a new issue	gh
@@ -1874,6 +1902,7 @@ git-archimport	1	Import a GNU Arch repository into Git	git
 git-archive	1	Create an archive of files from a named tree	git
 git-backfill	1	Download missing objects in a partial clone	git
 git-bisect	1	Use binary search to find the commit that introduced a bug	git
+git-bisect-rebase	1	Rebase a branch bisecting to find conflicting commits	man-pages
 git-blame	1	Show what revision and author last modified each line of a file	git
 git-branch	1	List, create, or delete branches	git
 git-bugreport	1	Collect information for user to file a bug report	git
@@ -1942,7 +1971,7 @@ git-index-pack	1	Build pack index file for an existing packed archive	git
 git-init	1	Create an empty Git repository or reinitialize an existing one	git
 git-init-db	1	Creates an empty Git repository	git
 git-instaweb	1	Instantly browse your working repository in gitweb	git
-git-interpret-trailers	1	Add or parse structured information in commit messages	git
+git-interpret-trailers	1	Add or parse metadata in commit messages	git
 git-last-modified	1	EXPERIMENTAL: Show when files were last modified	git
 git-latexdiff	1	Call latexdiff on two Git revisions of a file	texlive
 git-lfs	1	Work with large files in Git repositories	git-lfs
@@ -2114,7 +2143,7 @@ gocryptfs	1	create or mount an encrypted filesystem	gocryptfs
 gocryptfs-xray	1	examine gocryptfs-related data	gocryptfs
 goid-tool	1	smart card utility for GoID fingerprint card	opensc
 gouldtoppm	1	convert Gould scanner file into a PPM image	netpbm
-gp-2.17	1	The PARI calculator	pari
+gp-2.19	1	The PARI calculator	pari
 gparted	8	GNOME Partition Editor for manipulating disk partitions.	gparted
 gpasm	1	GNU PIC assembler	gputils
 gpdasm	1	GNU PIC disassembler	gputils
@@ -2359,7 +2388,7 @@ hwloc-ps	1	List currently-running processes or threads that are bound	hwloc
 hwmon_ina219	8	Driver for UPS based on INA219	nut
 hy_gt_vfd	1	HAL non-realtime component for Huanyang GT-series VFDs	linuxcnc
 hy_vfd	1	HAL non-realtime component for Huanyang VFDs	linuxcnc
-hydrogen	1	a simple drum machine/step sequencer.	hydrogen
+hydrogen	1	an advanced drum machine and step sequencer.	hydrogen
 hyperfine	1	command-line benchmarking tool	hyperfine
 hyperxmp-add-bytecount	1	adds/updates byteCount specification in XMP packet in PDF file.	texlive
 hzip	1	compress and encrypt dictionary files	hunspell
@@ -2612,7 +2641,7 @@ jj-bookmark-untrack	1	Stop tracking given remote bookmarks	jujutsu
 jj-commit	1	Update the description and create a new change on top [default alias: ci]	jujutsu
 jj-config	1	Manage config options	jujutsu
 jj-config-edit	1	Start an editor on a jj config file	jujutsu
-jj-config-gc	1	Find and optionally delete repo-level config directories whose repo path no longer exists	jujutsu
+jj-config-gc	1	Find and optionally delete repo and workspace config directories whose paths no longer exist	jujutsu
 jj-config-get	1	Get the value of a given config option.	jujutsu
 jj-config-list	1	List variables set in config files, along with their values	jujutsu
 jj-config-path	1	Print the paths to the config files	jujutsu
@@ -2628,6 +2657,8 @@ jj-evolog	1	Show how a change has evolved over time	jujutsu
 jj-file	1	File operations	jujutsu
 jj-file-annotate	1	Show the source change for each line of the target file	jujutsu
 jj-file-chmod	1	Sets or removes the executable bit for paths in the repo	jujutsu
+jj-file-delete	1	Delete files from the given revision	jujutsu
+jj-file-edit	1	Edit the contents of a file in a revision	jujutsu
 jj-file-list	1	List files in a revision	jujutsu
 jj-file-search	1	Search for content in files	jujutsu
 jj-file-show	1	Print contents of files in a revision	jujutsu
@@ -2701,6 +2732,7 @@ jj-util-backend	1	Commands relating to the backend used in the current repo	juju
 jj-util-backend-name	1	Print the name of the backend used in the current repo	jujutsu
 jj-util-completion	1	Print a command-line-completion script	jujutsu
 jj-util-config-schema	1	Print the JSON schema for the jj TOML config format	jujutsu
+jj-util-diff	1	Compare two files on disk	jujutsu
 jj-util-exec	1	Execute an external command via jj	jujutsu
 jj-util-gc	1	Run backend-dependent garbage collection	jujutsu
 jj-util-install-man-pages	1	Install Jujutsus manpages to the provided path	jujutsu
@@ -2711,6 +2743,7 @@ jj-workspace	1	Commands for working with workspaces	jujutsu
 jj-workspace-add	1	Add a workspace	jujutsu
 jj-workspace-forget	1	Stop tracking a workspaces working-copy commit in the repo	jujutsu
 jj-workspace-list	1	List workspaces	jujutsu
+jj-workspace-remove	1	Remove a workspace and its working-copy files from disk	jujutsu
 jj-workspace-rename	1	Renames the current workspace	jujutsu
 jj-workspace-root	1	Show the workspace root directory	jujutsu
 jj-workspace-update-stale	1	Update a workspace that has become stale	jujutsu
@@ -2757,6 +2790,7 @@ kdenlive_render	1	Render program for Kdenlive.	kdenlive
 kdestroy	1	destroy Kerberos tickets	krb5
 kdesu	1	Runs a program with elevated privileges	kde-cli-tools
 kdiff3	1	Tool for Comparison and Merge of Files and Folders	kdiff3
+kdos	1	The front door to the machine from a prompt: what it is, what is wrong with it, its look, its applications, its updates and its session	kdos-doc
 kdos-appbox	1	Launch, install and export boxed applications; open a file in a throwaway box; generate launchers	kdos-doc
 kdos-banner	1	The login banner	kdos-doc
 kdos-bb	1	the AAlib demo	kdos-bb
@@ -2775,7 +2809,7 @@ kdos-fwask	1	Ask once, per network, whether to let in a service a session progra
 kdos-getty	1	Load the console font, palette and keymap onto a VT, then run a getty: kdos-getty TTY GETTY [ARGS...]	kdos-doc
 kdos-installer-gui	1	Install KDOS: the graphical installer, which runs kinstall through pkexec	kdos-doc
 kdos-library-place	1	Add the library:/ entry to Dolphin's Places once per account	kdos-doc
-kdos-mdnsd	8	/usr/sbin/kdos-mdnsd: answers .local host names in DNS from Avahi, behind NetworkManager's dnsmasq, as nobody	kdos-doc
+kdos-mdnsd	8	Answer DNS questions about .local host names from Avahi, behind NetworkManager's dnsmasq, as nobody	kdos-doc
 kdos-mpctl	1	Music control: toggle, stop, next, prev to mpd or an MPRIS player; mpris serves mpd on the session bus as org.mpris.MediaPlayer2.mpd	kdos-doc
 kdos-notice	1	System notices in Plasma: restarts after an update, CVEs, the trial slot, a rollback, memory kills; --scan looks once, --bless confirms the boot	kdos-doc
 kdos-oomd	8	The memory-pressure daemon, which spares the desktop	kdos-doc
@@ -2790,13 +2824,13 @@ kdos-powerd	8	The firewall's named services and the look before a login, for a d
 kdos-runner	1	The KDOS rows of KRunner and the offline library, on the session bus as io.kdos.Runner; --query TEXT and --library TEXT answer once on standard output	kdos-doc
 kdos-session-wrapper	1	SDDM's session command: start Plasma from a login shell, on the one session bus at $XDG_RUNTIME_DIR/bus, with the desktop's environment set	kdos-doc
 kdos-settingsd	8	org.freedesktop.hostname1, timedate1 and locale1 on the system bus, over the files KDOS keeps	kdos-doc
-kdos-sfx	1	Play a system sound (login, notify, error, warning and five more); --route prints the output; render DIR [--format oga|wav] writes the theme	kdos-doc
+kdos-sfx	1	Play a system sound (login, notify, error and six more) in the kdos or winter voice; render DIR writes a theme	kdos-doc
 kdos-share	1	Send files to another machine over croc; --clipboard sends the clipboard	kdos-doc
 kdos-shot	1	Screenshots through Spectacle, to the clipboard and /Pictures/Screenshots: region (the default), screen (also full), window, qr	kdos-doc
 kdos-splash	1	The boot splash, a fade or Phosphor mode's CRT power-on; skip closes a skipped stage, handoff leaves SDDM the last frame, preview draws one	kdos-doc
 kdos-syncthing	1	Syncthing, given a LAN-only configuration the first time it runs	kdos-doc
 kdos-sysupdated	8	org.freedesktop.sysupdate1 and io.kdos.Slots1 on the system bus: system updates into the inactive A/B slot, for Discover and System Settings	kdos-doc
-kdos-theme	1	Generate the identity kit for an accent at build time: kde-colors, syntax-themes, konsole, qt5ct-colors, wallpaper, greeter-globals, contrast, accents	kdos-doc
+kdos-theme	1	Generate the identity kit for an accent at build time: kde-colors, konsole, wallpaper, greeter-globals, greeter-picture, contrast and three more	kdos-doc
 kdos-updatedb	1	Rebuild this user's own plocate index, scoped to $HOME	kdos-doc
 keepassxc	1	a modern open-source password manager	keepassxc
 keepassxc-cli	1	command line interface for the KeePassXC password manager	keepassxc
@@ -2808,6 +2842,7 @@ khal	1	khal Documentation Khal is a calendar program for the terminal for viewin
 khangman	6	The classical hangman game by KDE	khangman
 khard	1	Console address book manager	khard
 khard-subcommands	1	Subcommands of khard These are all the subcommands and accepted arguments of khard(1). usage: khard [-h] [-c CONFIG] [--debug] [--skip-unparsable] [-v] SUBCOMMAND ...	khard
+kid3	1	Kid3 ID3 Tagger	kid3
 kig	1	An interactive geometry program by KDE	kig
 kill	1	terminate a process	util-linux
 killall	1	kill processes by name	psmisc
@@ -2845,6 +2880,7 @@ kpsewhere	1	Expanding kpsewhich to separately iterate over each texmf tree liste
 kpsewhich	1	standalone path lookup and and expansion for kpathsea	texlive
 kqml	1	QML Runtime with KLocalizedContext	plasma-sdk
 krb5-config	1	tool for linking against MIT Kerberos libraries	krb5
+krusader	1	advanced twin-panel file manager and FTP client by KDE	krusader
 ksshaskpass	1	prompts a user for a passphrase using KDE	ksshaskpass
 kstats	1	show statistical FMS algorithm votes for an ivs dump and a specified WEP key	aircrack-ng
 ksvc	8	The service supervisor, for the system's services and, with --user, each user's own	kdos-doc
@@ -3198,6 +3234,7 @@ makejvf	1	Make Japanese VF file from Japanese TFM file	texlive
 makewhatis	8	index UNIX manuals	mandoc
 man	1	display manual pages	mandoc
 mandoc	1	format manual pages	mandoc
+mangohud	1	enable MangoHud on any application	mangohud
 manifest	1	import or export a package list	byobu
 mapscrn	8	load screen output mapping table	kbd
 markdown	1	text to html conversion tool	discount
@@ -3621,7 +3658,6 @@ ndisasm	1	the Netwide Disassembler, an 80x86 binary file disassembler	nasm
 ndptool	8	Neighbor Discovery Protocol tool	libndp
 ndrdump	1	DCE/RPC Packet Parser and Dumper	samba
 nearblack	1	Convert nearly black/white borders to black.	gdal
-neochat	1	Client for interacting with the matrix messaging protocol .SH "SYNOPSIS" .HP 'neochat 'u neochat [URI]	neochat
 neon-config	1	script providing information about installed copy of neon library	neon
 neotoppm	1	convert an Atari Neochrome .neo into a PPM image	netpbm
 neqn	1	format equations for character-cell terminal output	groff
@@ -3644,10 +3680,12 @@ newsboat	1	an RSS/Atom feed reader for text terminals	newsboat
 nfc	1	enable/disable internal NFC device	tlp
 nfs-cat	1	Utility to read a file off NFS	libnfs
 nfs-cp	1	Utility to copy files to/from and NFS server	libnfs
+nfs-fh-verify	8	verify NFS filehandle signatures produced by knfsd	nfs-utils
 nfs-ls	1	Utility to list NFS servers, exports and directories	libnfs
 nfs_lsmplugin	1	LibstorageMgmt local network file system plugin	libstoragemgmt
 nfsconf	8	Query various NFS configuration settings	nfs-utils
 nfsd	8	NFS server process	nfs-utils
+nfsd-iomode-advisor	8	recommend NFSD IO modes for an export	nfs-utils
 nfsdcld	8	NFSv4 Client Tracking Daemon	nfs-utils
 nfsdclddb	8	Tool for manipulating the nfsdcld sqlite database	nfs-utils
 nfsdclnts	8	print various nfs client information for knfsd server.	nfs-utils
@@ -3661,7 +3699,6 @@ ngcgui	1	a framework for conversational G-code generation on the controller	linu
 ngettext	1	translate message and choose plural form	gettext
 ngircd	8	the "next generation" IRC daemon	ngircd
 ngspice	1	circuit simulator derived from SPICE3f5	ngspice
-nheko	1	Desktop client for Matrix using Qt and C++17	nheko
 nhlt-dmic-info	1	dump microphone array information from ACPI NHLT table	alsa-utils
 nhmmer	1	search DNA queries against a DNA sequence database	hmmer
 nhmmscan	1	search DNA sequence(s) against a DNA profile database	hmmer
@@ -3830,6 +3867,8 @@ nutupsdrv	8	Generic manual for unified NUT drivers	nut
 nvim	1	edit text	neovim
 nvme	1	the NVMe storage command line interface utility (nvme-cli)	nvme-cli
 nvme-admin-passthru	1	Submit an arbitrary admin command, return results	nvme-cli
+nvme-amzn-id-ctrl	1	Send NVMe Identify Controller	nvme-cli
+nvme-amzn-stats	1	Get EBS volume stats	nvme-cli
 nvme-ana-log	1	Send NVMe ANA log page request, returns result and log (deprecated)	nvme-cli
 nvme-attach-ns	1	Send NVMe attach namespace, return result. (deprecated)	nvme-cli
 nvme-ave-discovery-log	1	Retrieve AVE Discovery Log, show it (deprecated)	nvme-cli
@@ -3852,7 +3891,8 @@ nvme-copy	1	Send an NVMe Simple Copy command, provide results	nvme-cli
 nvme-create-ns	1	Send NVMe Namespace management command to create namespace, returns results. (deprecated)	nvme-cli
 nvme-dapustor-smart-log-add	1	Send NVMe DapuStor Additional SMART log page request, returns result and log	nvme-cli
 nvme-delete-ns	1	Send NVMe Namespace Management delete namespace command, return result. (deprecated)	nvme-cli
-nvme-dera-stat	1	Send NVMe Dera Device status and Additional SMART log page request, returns result and log	nvme-cli
+nvme-dell-id-ctrl	1	Send NVMe Identify Controller	nvme-cli
+nvme-dera-smart-log-add	1	Send NVMe Dera Device status and Additional SMART log page request, returns result and log	nvme-cli
 nvme-detach-ns	1	Send NVMe detach namespace, return result. (deprecated)	nvme-cli
 nvme-device-self-test	1	Perform the necessary tests to observe the performance and the parameters	nvme-cli
 nvme-dim	1	Send Discovery Information Management command to one or more Discovery Controllers.	nvme-cli
@@ -3891,7 +3931,7 @@ nvme-feat-int-vector-config	1	Get and set interrupt vector configuration feature
 nvme-feat-keep-alive-timer	1	Get and set keep alive timer feature	nvme-cli
 nvme-feat-lba-range-type	1	Get and set lba range type feature	nvme-cli
 nvme-feat-num-queues	1	Get and set number of queues feature	nvme-cli
-nvme-feat-perfc	1	Get and set performance characteristics feature	nvme-cli
+nvme-feat-perf-characteristics	1	Get and set performance characteristics feature	nvme-cli
 nvme-feat-power-limit	1	Get and set power limit feature	nvme-cli
 nvme-feat-power-meas	1	Get and set power measurement feature	nvme-cli
 nvme-feat-power-mgmt	1	Get and set power management feature	nvme-cli
@@ -3899,6 +3939,7 @@ nvme-feat-power-thresh	1	Get and set power threshold feature	nvme-cli
 nvme-feat-temp-thresh	1	Get and set temperature threshold feature	nvme-cli
 nvme-feat-timestamp	1	Get and set timestamp feature	nvme-cli
 nvme-feat-volatile-wc	1	Get and set volatile write cache feature	nvme-cli
+nvme-feat-voltage-meas	1	Get and set voltage measurement feature	nvme-cli
 nvme-feat-write-atom-normal	1	Get and set write atomicity normal feature	nvme-cli
 nvme-fid-support-effects-log	1	Send NVMe FID Support and Effects log, return result and structure (deprecated)	nvme-cli
 nvme-flush	1	Flush command.	nvme-cli
@@ -3914,10 +3955,14 @@ nvme-get-lba-status	1	Get LBA Status from NVMe device	nvme-cli
 nvme-get-log	1	Retrieves a log page from an NVMe device	nvme-cli
 nvme-get-ns-id	1	Retrieves the namespace ID for an NVMe block device (deprecated)	nvme-cli
 nvme-get-property	1	Reads and shows the defined NVMe controller property for NVMe over Fabric	nvme-cli
+nvme-get-reg	1	Read and show the defined NVMe controller register	nvme-cli
 nvme-help	1	Help information.	nvme-cli
 nvme-host-discovery-log	1	Retrieve Host Discovery Log, show it (deprecated)	nvme-cli
 nvme-huawei-id-ctrl	1	Send NVMe Identify Controller, return result and structure	nvme-cli
 nvme-huawei-list	1	List all recognized Huawei NVMe devices	nvme-cli
+nvme-ibm-crit-log	1	Display IBM Smart Log Information	nvme-cli
+nvme-ibm-persist-event-log	1	IBM specific Persistent Event Log	nvme-cli
+nvme-ibm-vpd	1	Display IBM VPD Information	nvme-cli
 nvme-id-ctrl	1	Send NVMe Identify Controller, return result and structure	nvme-cli
 nvme-id-ctrl-list	1	Send NVMe Identify List Controllers, return result and structure	nvme-cli
 nvme-id-domain	1	Send NVMe Identify Domain List, return result and structure	nvme-cli
@@ -3925,7 +3970,9 @@ nvme-id-endgrp-list	1	Send NVMe Identify Endurance Group List, return result and
 nvme-id-iocs	1	Send NVMe Identify I/O Command Set, return result and structure	nvme-cli
 nvme-id-ns	1	Send NVMe Identify Namespace, return result and structure	nvme-cli
 nvme-id-ns-descs	1	Send NVMe Identify for a list of Namespace Identification Descriptor structure, return result and structure	nvme-cli
+nvme-id-ns-granularity	1	Send a Identify Namespace Granularity List command to the specified device	nvme-cli
 nvme-id-ns-ind	1	Send NVMe I/O Command Set Independent Identify Namespace, return result and structure.	nvme-cli
+nvme-id-ns-lba-format	1	Send NVMe Identify Namespace for the specified LBA Format index, display structure	nvme-cli
 nvme-id-ns-list	1	Send NVMe Identify List Namespaces, return result and structure	nvme-cli
 nvme-id-nvm-ctrl	1	Send NVMe Identify Controller, return NVM command set structure	nvme-cli
 nvme-id-nvm-ns	1	Send NVMe Identify NVM Command Set specific Namespace data structure, display structure	nvme-cli
@@ -3933,11 +3980,16 @@ nvme-id-nvm-ns-lba-format	1	Send NVMe Identify NVM Command Set specific Namespac
 nvme-id-nvmset	1	Send NVMe Identify NVM Set List, return result and structure	nvme-cli
 nvme-id-primary-ctrl-caps	1	Send identify Primary Controller Caps, return result and structure	nvme-cli
 nvme-id-secondary-ctrl-list	1	Show secondary controller list associated with the primary controller of the given device	nvme-cli
+nvme-id-uuid	1	Send a Identify UUID List command to the specified device	nvme-cli
+nvme-innogrit-get-cdump	1	get cdump data	nvme-cli
+nvme-innogrit-get-eventlog	1	get event log	nvme-cli
 nvme-inspur-nvme-vendor-log	1	Send NVMe Inspur Device Vendor log page request, returns result	nvme-cli
 nvme-intel-id-ctrl	1	Send NVMe Identify Controller, return result and structure	nvme-cli
 nvme-intel-internal-log	1	Retrieve Intel devices internal log and save to file.	nvme-cli
 nvme-intel-lat-stats	1	Send NVMe Identify Controller, return result and structure	nvme-cli
+nvme-intel-lat-stats-tracking	1	Enable and disable Latency Statistics logging.	nvme-cli
 nvme-intel-market-name	1	Send NVMe Identify Controller, return result and structure	nvme-cli
+nvme-intel-set-bucket-thresholds	1	Set Latency Stats Bucket Values, save it	nvme-cli
 nvme-intel-smart-log-add	1	Send NVMe Intel Additional SMART log page request, returns result and log	nvme-cli
 nvme-intel-temp-stats	1	Send NVMe SMART log page request, returns result and log	nvme-cli
 nvme-io-mgmt-recv	1	I/O Management Receive command	nvme-cli
@@ -3958,6 +4010,13 @@ nvme-list-endgrp	1	Send NVMe Identify Endurance Group List, return result and st
 nvme-list-ns	1	Send NVMe Identify List Namespaces, return result and structure (deprecated)	nvme-cli
 nvme-list-secondary	1	Show secondary controller list associated with the primary controller of the given device (deprecated)	nvme-cli
 nvme-list-subsys	1	List all NVMe subsystems	nvme-cli
+nvme-lm-create-cdq	1	Create Controller Data Queue	nvme-cli
+nvme-lm-delete-cdq	1	Delete Controller Data Queue	nvme-cli
+nvme-lm-get-cdq	1	Get Feature - Controller Data Queue (FID 21h)	nvme-cli
+nvme-lm-migration-recv	1	Migration Receive	nvme-cli
+nvme-lm-migration-send	1	Migration Send	nvme-cli
+nvme-lm-set-cdq	1	Set Feature - Controller Data Queue (FID 21h)	nvme-cli
+nvme-lm-track-send	1	Track Send Command	nvme-cli
 nvme-lockdown	1	Send an NVMe Lockdown command to prohibit or allow the execution of command	nvme-cli
 nvme-log-ana	1	Send NVMe ANA log page request, returns result and log	nvme-cli
 nvme-log-ave-discovery	1	Retrieve AVE Discovery Log, show it	nvme-cli
@@ -3978,8 +4037,10 @@ nvme-log-mgmt-addr-list	1	Retrieve Management Address List Log, show it	nvme-cli
 nvme-log-mi-cmd-support-effects	1	Send NVMe MI Command Support and Effects log, returns results and structure	nvme-cli
 nvme-log-persistent-event	1	Send NVMe persistent event log page request, returns result and log	nvme-cli
 nvme-log-phy-rx-eom	1	Retrieves a Physical Interface Receiver Eye Opening Measurement log page from an NVMe device	nvme-cli
+nvme-log-power-measurement	1	Retrieve Power Measurement Log, show it	nvme-cli
 nvme-log-pred-lat-event-agg	1	Send Predictable Latency Event Aggregate Log Page request, returns result and log	nvme-cli
 nvme-log-predictable-lat	1	Send Predictable latency per NVM set log page request, returns result and log	nvme-cli
+nvme-log-pull-model-ddc-req	1	Retrieve Pull Model DDC Request Log, show it	nvme-cli
 nvme-log-reachability-associations	1	Retrieve Reachability Associations Log, show it	nvme-cli
 nvme-log-reachability-groups	1	Retrieve Reachability Groups Log, show it	nvme-cli
 nvme-log-resv-notif	1	Send NVMe Reservation Notification log page request, return result and log	nvme-cli
@@ -3988,20 +4049,55 @@ nvme-log-sanitize	1	Send NVMe sanitize-log Command, return result	nvme-cli
 nvme-log-self-test	1	Retrieve the log information initiated by device-self-test and display it	nvme-cli
 nvme-log-smart	1	Send NVMe SMART log page request, returns result and log	nvme-cli
 nvme-log-supported-cap-config	1	Send NVMe Supported Capacity Configuration List Log pages request, returns result and log.	nvme-cli
+nvme-log-supported-pages	1	Send NVMe Supported Log pages request, returns result and log	nvme-cli
 nvme-log-telemetry	1	Retrieves a Telemetry Host-Initiated log page from an NVMe device	nvme-cli
+nvme-log-voltage-measurement	1	Retrieve Voltage Measurement Log, show it	nvme-cli
 nvme-mangoboost-id-ctrl	1	Send NVMe Identify Controller, return result and structure	nvme-cli
 nvme-media-unit-stat-log	1	Send NVMe Media unit status Log pages request, returns result and log. (deprecated)	nvme-cli
+nvme-memblaze-clear-error-log	1	Clear error log	nvme-cli
+nvme-memblaze-get-pm-status	1	Get Memblaze Power Manager Status	nvme-cli
+nvme-memblaze-lat-get-feature-x	1	Get Enabled/Disabled of Latency Monitor feature	nvme-cli
+nvme-memblaze-lat-log	1	Set Memblaze High Latency Log	nvme-cli
+nvme-memblaze-lat-log-print	1	Output Memblaze High Latency Log	nvme-cli
+nvme-memblaze-lat-log-print-x	1	Get High Latency log and show it.	nvme-cli
+nvme-memblaze-lat-set-feature-x	1	Set Enable/Disable for Latency Monitor feature	nvme-cli
+nvme-memblaze-lat-stats	1	Enable and disable Latency Statistics logging	nvme-cli
+nvme-memblaze-lat-stats-print	1	Retrieve IO Latency Statistics log, show it	nvme-cli
+nvme-memblaze-lat-stats-print-x	1	Get Latency Statistics log and show it.	nvme-cli
+nvme-memblaze-perf-stats-print-x	1	Get Performance Stat log and show it.	nvme-cli
+nvme-memblaze-select-download	1	Selective Firmware Download	nvme-cli
+nvme-memblaze-set-pm-status	1	Set Memblaze Power Manager Status	nvme-cli
+nvme-memblaze-smart-log-add	1	Retrieve Memblaze SMART Log, show it	nvme-cli
+nvme-memblaze-smart-log-add-x	1	Retrieve Memblaze SMART Log, show it	nvme-cli
 nvme-mgmt-addr-list-log	1	Retrieve Management Address List Log, show it (deprecated)	nvme-cli
 nvme-mi-cmd-support-effects-log	1	Send NVMe MI Command Support and Effects log, returns results and structure (deprecated)	nvme-cli
-nvme-micron-clear-pcie-errors	1	Clears correctable PCIe correctable errors of given Micron device	nvme-cli
+nvme-micron-clear-fw-activate-history	1	Clear FW activation history	nvme-cli
+nvme-micron-clear-pcie-correctable-errors	1	Clears correctable PCIe correctable errors of given Micron device	nvme-cli
+nvme-micron-cloud-SSD-plugin-version	1	Display plugin version info	nvme-cli
+nvme-micron-cloud-boot-SSD-version	1	Prints HyperScale Boot Version	nvme-cli
 nvme-micron-id-ctrl	1	Send NVMe Identify Controller with Micron vendor-specific fields	nvme-cli
-nvme-micron-internal-log	1	Retrieve Micron devices internal logs and save to given zip file.	nvme-cli
-nvme-micron-nand-stats	1	Retrieves NAND statistics of given micron device	nvme-cli
-nvme-micron-pcie-stats	1	Retrieves pcie error statistics for given micron device	nvme-cli
-nvme-micron-selective-download	1	Performs selective firmware download that allows user select which firmware binary to update for 9200 devices. This requires power cycle the update completes.	nvme-cli
-nvme-micron-smart-add-log	1	Retrieves NAND statistics (2200 model drives) or Extended SMART information (OCP complaint models) of given micron device	nvme-cli
+nvme-micron-latency-logs	1	Latency log details tracked by drive	nvme-cli
+nvme-micron-latency-stats	1	Latency information for tracked commands	nvme-cli
+nvme-micron-latency-tracking	1	Latency monitoring feature control	nvme-cli
+nvme-micron-log-page-directory	1	Retrieve log page directory	nvme-cli
+nvme-micron-plugin-version	1	Display plugin version info	nvme-cli
+nvme-micron-select-download	1	Performs selective firmware download that allows user select which firmware binary to update for 9200 devices. This requires power cycle the update completes.	nvme-cli
 nvme-micron-smart-log	1	Retrieve SMART/Health log with Micron vendor-specific fields	nvme-cli
-nvme-micron-temperature-stats	1	Retrieves temperature information of given micron device	nvme-cli
+nvme-micron-vs-cloud-log	1	Retrieve Extended Health Information of Hyperscale NVMe Boot SSD	nvme-cli
+nvme-micron-vs-device-waf	1	Reports SLC and TLC WAF ratio	nvme-cli
+nvme-micron-vs-drive-info	1	Retrieve Drive information	nvme-cli
+nvme-micron-vs-fw-activate-history	1	Display FW activation history	nvme-cli
+nvme-micron-vs-internal-log	1	Retrieve Micron devices internal logs and save to given zip file.	nvme-cli
+nvme-micron-vs-nand-stats	1	Retrieves NAND statistics of given micron device	nvme-cli
+nvme-micron-vs-pcie-stats	1	Retrieves pcie error statistics for given micron device	nvme-cli
+nvme-micron-vs-smart-add-log	1	Retrieves NAND statistics (2200 model drives) or Extended SMART information (OCP complaint models) of given micron device	nvme-cli
+nvme-micron-vs-smart-ext-log	1	Retrieve extended SMART logs	nvme-cli
+nvme-micron-vs-smbus-option	1	Enable/Disable SMBUS on the drive	nvme-cli
+nvme-micron-vs-telemetry-controller-option	1	Enable/Disable controller telemetry log generation	nvme-cli
+nvme-micron-vs-temperature-stats	1	Retrieves temperature information of given micron device	nvme-cli
+nvme-micron-vs-vendor-telemetry-log	1	Retrieve Vendor Telemetry logs	nvme-cli
+nvme-micron-vs-work-load-log	1	Retrieve Workload logs	nvme-cli
+nvme-nbft-show	1	Show contents of ACPI NBFT tables	nvme-cli
 nvme-netapp-ontapdevices	1	Display information about ONTAP devices	nvme-cli
 nvme-netapp-smdevices	1	Display information for each NVMe path to an E-Series volume	nvme-cli
 nvme-ns-attach	1	Send NVMe attach namespace, return result.	nvme-cli
@@ -4011,19 +4107,22 @@ nvme-ns-descs	1	Send NVMe Identify for a list of Namespace Identification Descri
 nvme-ns-detach	1	Send NVMe detach namespace, return result.	nvme-cli
 nvme-ns-get-id	1	Retrieves the namespace ID for an NVMe block device	nvme-cli
 nvme-ns-rescan	1	Rescans the nvme namespaces.	nvme-cli
+nvme-nvidia-id-ctrl	1	Send NVMe Identify Controller	nvme-cli
 nvme-nvm-id-ctrl	1	Send NVMe Identify Controller, return NVM command set structure (deprecated)	nvme-cli
 nvme-nvm-id-ns	1	Send NVMe Identify NVM Command Set specific Namespace data structure, display structure (deprecated)	nvme-cli
 nvme-nvm-id-ns-lba-format	1	Send NVMe Identify NVM Command Set specific Namespace data structure for specified LBA format, display structure (deprecated)	nvme-cli
 nvme-nvme-mi-recv	1	Send a NVMe-MI Receive command to the specified device	nvme-cli
 nvme-nvme-mi-send	1	Send a NVMe-MI Send command to the specified device	nvme-cli
 nvme-ocp-clear-fw-activate-history	1	Clear the OCP Firmware Update History Log	nvme-cli
-nvme-ocp-clear-pcie-correctable-error-counters	1	Clear PCIe correctable error counters	nvme-cli
+nvme-ocp-clear-pcie-correctable-errors	1	Clear PCIe correctable error counters	nvme-cli
 nvme-ocp-device-capability-log	1	Retrieves OCP Device Capability Log Page	nvme-cli
 nvme-ocp-eol-plp-failure-mode	1	Define and print EOL or PLP circuitry failure mode	nvme-cli
 nvme-ocp-error-recovery-log	1	Retrieves OCP Error Recovery Log Page	nvme-cli
+nvme-ocp-fw-activate-history	1	Retrieve Firmware Activation History Log Page	nvme-cli
 nvme-ocp-get-clear-pcie-correctable-errors	1	Define and print get-clear-pcie-correctable-errors value	nvme-cli
 nvme-ocp-get-dssd-async-event-config	1	Get dssd-async-event-config value	nvme-cli
 nvme-ocp-get-dssd-power-state-feature	1	Get DSSD Power State	nvme-cli
+nvme-ocp-get-enable-ieee1667-silo	1	Get Enable IEEE1667 Silo Feature	nvme-cli
 nvme-ocp-get-error-injection	1	Return set of error injection	nvme-cli
 nvme-ocp-get-idle-wakeup-time	1	Define and print idle-wakeup-time value	nvme-cli
 nvme-ocp-get-latency-monitor	1	Define and print get-latency-monitor value	nvme-cli
@@ -4035,7 +4134,9 @@ nvme-ocp-latency-monitor-log	1	Display latency monitor log page data in human re
 nvme-ocp-persistent-event-log	1	Send NVMe persistent event log page request, returns result and log additional OCP-specific data	nvme-cli
 nvme-ocp-set-dssd-async-event-config	1	Set DSSD asynchronous event configuration	nvme-cli
 nvme-ocp-set-dssd-power-state-feature	1	Set DSSD Power State	nvme-cli
+nvme-ocp-set-enable-ieee1667-silo	1	Set Enable IEEE1667 Silo Feature	nvme-cli
 nvme-ocp-set-error-injection	1	Inject error conditions	nvme-cli
+nvme-ocp-set-latency-monitor-feature	1	Set Latency Monitor Feature	nvme-cli
 nvme-ocp-set-plp-health-check-interval	1	Define and set PLP health check interval	nvme-cli
 nvme-ocp-set-telemetry-profile	1	Set Telemetry Profile	nvme-cli
 nvme-ocp-smart-add-log	1	Retrieves Extended SMART information of given OCP compliant device	nvme-cli
@@ -4047,6 +4148,7 @@ nvme-phy-rx-eom-log	1	Retrieves a Physical Interface Receiver Eye Opening Measur
 nvme-pred-lat-event-agg-log	1	Send Predictable Latency Event Aggregate Log Page request, returns result and log (deprecated)	nvme-cli
 nvme-predictable-lat-log	1	Send Predictable latency per NVM set log page request, returns result and log (deprecated)	nvme-cli
 nvme-primary-ctrl-caps	1	Send identify Primary Controller Caps, return result and structure (deprecated)	nvme-cli
+nvme-pull-model-ddc-req-log	1	Retrieve Pull Model DDC Request Log, show it	nvme-cli
 nvme-reachability-associations-log	1	Retrieve Reachability Associations Log, show it (deprecated)	nvme-cli
 nvme-reachability-groups-log	1	Retrieve Reachability Groups Log, show it (deprecated)	nvme-cli
 nvme-read	1	Send an NVMe Read command, provide results	nvme-cli
@@ -4071,6 +4173,7 @@ nvme-rpmb-write-data	1	Write authenticated data to an RPMB target	nvme-cli
 nvme-samsung-vs-internal-log	1	Retrieve Samsung vendor specific internal firmware logs	nvme-cli
 nvme-sanitize	1	Send NVMe Sanitize Command, return result	nvme-cli
 nvme-sanitize-log	1	Send NVMe sanitize-log Command, return result (deprecated)	nvme-cli
+nvme-sanitize-ns	1	Submit a sanitize namespace command	nvme-cli
 nvme-seagate-clear-fw-activate-history	1	Clear the firmware activation history for a given Seagate device.	nvme-cli
 nvme-seagate-clear-pcie-correctable-errors	1	Clear Seagate PCIe error statistics	nvme-cli
 nvme-seagate-cloud-SSD-plugin-version	1	Shows OCP Seagate plugins version information	nvme-cli
@@ -4096,6 +4199,21 @@ nvme-sed-unlock	1	Unlock a SED Opal Device	nvme-cli
 nvme-self-test-log	1	Retrieve the log information initiated by device-self-test and display it (deprecated)	nvme-cli
 nvme-set-feature	1	Sets an NVMe feature, returns applicable results	nvme-cli
 nvme-set-property	1	Writes and shows the defined NVMe controller property for NVMe over Fabric	nvme-cli
+nvme-set-reg	1	Writes and shows the defined NVMe controller register	nvme-cli
+nvme-sfx-change-cap	1	Dynamic change capacity	nvme-cli
+nvme-sfx-dump-evtlog	1	dump evtlog into file and parse warning and error log	nvme-cli
+nvme-sfx-expand-cap	1	expand the last namespace capacity lossless	nvme-cli
+nvme-sfx-get-bad-block	1	Retrieve bad block table of block device, show it	nvme-cli
+nvme-sfx-get-feature	1	Get a feature	nvme-cli
+nvme-sfx-lat-stats	1	Retrieve ScaleFlux IO Latency Statistics log, show it	nvme-cli
+nvme-sfx-query-cap	1	Query current capacity info	nvme-cli
+nvme-sfx-set-feature	1	Set a feature	nvme-cli
+nvme-sfx-smart-log-add	1	Retrieve ScaleFlux SMART Log, show it	nvme-cli
+nvme-sfx-status	1	Retrieve the ScaleFlux status output, show it	nvme-cli
+nvme-shannon-get-additional-feature	1	Get additional Shannon feature	nvme-cli
+nvme-shannon-id-ctrl	1	Retrieve Shannon ctrl id, show it	nvme-cli
+nvme-shannon-set-additioal-feature	1	Set additional Shannon feature	nvme-cli
+nvme-shannon-smart-log-add	1	Retrieve Shannon SMART Log, show it	nvme-cli
 nvme-show-hostnqn	1	Show the host NQN configured for the system	nvme-cli
 nvme-show-regs	1	Reads and shows the defined NVMe controller registers for NVMe over PCIe or the controller properties for NVMe over Fabrics.	nvme-cli
 nvme-show-topology	1	Show topology of all NVMe subsystems	nvme-cli
@@ -4144,17 +4262,21 @@ nvme-solidigm-vs-fw-activate-history	1	Get firmware activation history log	nvme-
 nvme-solidigm-vs-internal-log	1	Retrieve Debug log binaries	nvme-cli
 nvme-solidigm-vs-smart-add-log	1	Get SMART / health extended log	nvme-cli
 nvme-solidigm-workload-tracker	1	Real-time capture of Workload Tracker samples	nvme-cli
+nvme-ssstc-smart-log-add	1	Retrieve ssstc SMART Log, show it	nvme-cli
 nvme-subsystem-reset	1	Reset the nvme subsystem.	nvme-cli
 nvme-supported-cap-config-log	1	Send NVMe Supported Capacity Configuration List Log pages request, returns result and log. (deprecated)	nvme-cli
-nvme-supported-log-pages	1	Send NVMe Supported Log pages request, returns result and log	nvme-cli
+nvme-supported-log-pages	1	Send NVMe Supported Log pages request, returns result and log (deprecated)	nvme-cli
 nvme-telemetry-log	1	Retrieves a Telemetry Host-Initiated log page from an NVMe device (deprecated)	nvme-cli
 nvme-tls-key	1	Manage NVMe TLS PSKs (deprecated)	nvme-cli
+nvme-top	1	Show live I/O statistics of the NVMe subsystems	nvme-cli
 nvme-toshiba-clear-pcie-correctable-errors	1	Reset the PCIe correctable errors count to zero.	nvme-cli
 nvme-toshiba-vs-internal-log	1	Retrieve a Toshiba devices vendor specific internal log and either save to file or dump the contents.	nvme-cli
 nvme-toshiba-vs-smart-add-log	1	Retrieve a Toshiba devices vendor specific extended SMART log page contents and either save to file or dump the contents.	nvme-cli
 nvme-transcend-badblock	1	Retrieve Transcend NVMe devices bad blocks.	nvme-cli
 nvme-transcend-healthvalue	1	Use NVMe SMART table to analyze the health value of Transcend device.	nvme-cli
+nvme-utils-dump-command-metadata	1	Dump all commands and their options as JSON	nvme-cli
 nvme-verify	1	Send an NVMe Verify command, return results	nvme-cli
+nvme-virt-mgmt	1	Manage flexible resources between primary and secondary controller	nvme-cli
 nvme-virtium-save-smart-to-vtview-log	1	Periodically save smart attributes into a log file (csv format).	nvme-cli
 nvme-virtium-show-identify	1	Show a complete detail of identify device information in json format.	nvme-cli
 nvme-wdc-cap-diag	1	Retrieve WDC devices diagnostic log and save to file.	nvme-cli
@@ -4181,6 +4303,7 @@ nvme-wdc-log-page-directory	1	Retrieves the list of Log IDs supported by the dri
 nvme-wdc-namespace-resize	1	Resizes the devices namespace.	nvme-cli
 nvme-wdc-purge	1	Send NVMe WDC Purge Vendor Unique Command, return result	nvme-cli
 nvme-wdc-purge-monitor	1	Send NVMe WDC Purge-Monitor Vendor Unique Command, return result	nvme-cli
+nvme-wdc-set-latency-monitor-feature	1	Set NVMe WDC latency monitor feature options	nvme-cli
 nvme-wdc-vs-cloud-log	1	Send NVMe WDC vs-cloud-log Vendor Unique Command, return result	nvme-cli
 nvme-wdc-vs-device-waf	1	Calculates the device write amplification factor and prints both TLC and SLC results	nvme-cli
 nvme-wdc-vs-drive-info	1	Send the NVMe WDC vs-drive-info command, return result	nvme-cli
@@ -4189,17 +4312,20 @@ nvme-wdc-vs-fw-activate-history	1	Execute NVMe WDC vs-fw-activate-history Vendor
 nvme-wdc-vs-hw-rev-log	1	Send NVMe WDC vs-hw-rev-log Vendor Unique Command, return result	nvme-cli
 nvme-wdc-vs-internal-log	1	Retrieve WDC devices internal firmware log and save to file.	nvme-cli
 nvme-wdc-vs-nand-stats	1	Send NVMe WDC vs-nand-stats Vendor Unique Command, return result	nvme-cli
+nvme-wdc-vs-pcie-stats	1	WDC VS PCIE Statistics	nvme-cli
 nvme-wdc-vs-smart-add-log	1	Send NVMe WDC vs-smart-add-log Vendor Unique Command, return result	nvme-cli
 nvme-wdc-vs-telemetry-controller-option	1	Disable/Enable the controller initiated option of the telemetry log page.	nvme-cli
 nvme-wdc-vs-temperature-stats	1	Display temperature-related statistics	nvme-cli
 nvme-write	1	Send an NVMe write command, provide results	nvme-cli
 nvme-write-uncor	1	Send an NVMe write uncorrectable command, return results	nvme-cli
 nvme-write-zeroes	1	Send an NVMe write zeroes command, return results	nvme-cli
+nvme-ymtc-smart-log-add	1	Retrieve YMTC SMART Log, show it	nvme-cli
 nvme-zns-changed-zone-list	1	Retrieve Changed Zone log for the given device	nvme-cli
 nvme-zns-close-zone	1	Closes one or all zones	nvme-cli
 nvme-zns-finish-zone	1	Finishes one or all zones	nvme-cli
 nvme-zns-id-ctrl	1	Send NVMe Zoned Command Set Identify Controller, return result and structure	nvme-cli
 nvme-zns-id-ns	1	Send NVMe Zoned Command Set Identify namespace, return result and structure	nvme-cli
+nvme-zns-list	1	List all NVMe devices with Zoned Namespace Command Set support	nvme-cli
 nvme-zns-offline-zone	1	Offlines one or all zones	nvme-cli
 nvme-zns-open-zone	1	Opens one or all zones	nvme-cli
 nvme-zns-report-zones	1	Retrieve and display the Report Zones data structure	nvme-cli
@@ -4208,6 +4334,7 @@ nvme-zns-set-zone-desc	1	Set extended descriptor data for a zone	nvme-cli
 nvme-zns-zone-append	1	Send an NVMe write command, provide results	nvme-cli
 nvme-zns-zone-mgmt-recv	1	Zone Management Receive command	nvme-cli
 nvme-zns-zone-mgmt-send	1	Zone Management Send command	nvme-cli
+nvme-zns-zrwa-flush-zone	1	Flush LBAs associated with a ZRWA to a zone	nvme-cli
 nvtop	1	interactive GPU process viewer	nvtop
 oLschema2ldif	1	Converts LDAP schemas to LDB-compatible LDIF	samba
 oathtool	1	Open AuTHentication (OATH) one-time password tool	oath-toolkit
@@ -4395,6 +4522,7 @@ pam_cap	8	Capabilities PAM module	libcap
 pam_elogind	8	Register user sessions in the elogind login manager	elogind
 pam_fprintd	8	PAM module to authenticate against fprintd, the fingerprint daemon	fprintd
 pam_turnstile	8	register user sessions in turnstiled(8)	turnstile
+pam_u2f	8	Module for U2F authentication	pam_u2f
 pamaddnoise	1	add noise to a Netpbm image	netpbm
 pamaltsat	1	increase or decrease the saturation of an image using one of several alternative methods.	netpbm
 pamarith	1	perform arithmetic on two Netpbm images	netpbm
@@ -4483,6 +4611,7 @@ pamtouil	1	convert a PNM or PNM/transparency image into a Motif UIL icon file	ne
 pamtowinicon	1	convert Netpbm PAM images to a Microsoft Windows icon file	netpbm
 pamtoxvmini	1	convert Netpbm image to an XV "thumbnail" picture	netpbm
 pamtris	1	triangle rasterizer featuring perspective-correct interpolation of generic vertex attributes and depth buffering	netpbm
+pamu2fcfg	1	Configuration tool for the U2F PAM module.	pam_u2f
 pamundice	1	combine grid of images (tiles) into one	netpbm
 pamunlookup	1	inverse of pamlookup	netpbm
 pamvalidate	1	validate Netpbm image format	netpbm
@@ -4574,6 +4703,7 @@ pcap-config	1	write libpcap compiler and linker flags to standard output	libpcap
 pccritic	1	a quality scorer for pkg-config files	pkgconf
 pcdindex	1	renamed to pcdovtoppm	netpbm
 pcdovtoppm	1	create index image for a photo CD	netpbm
+pcf2vpnc	1	converts VPN-config files from pcf to vpnc-format	vpnc
 pcilmr	8	margin PCIe Links	pciutils
 pcre2-config	1	program to return PCRE2 configuration	pcre2
 pcre2grep	1	a grep with Perl-compatible regular expressions.	pcre2
@@ -4986,7 +5116,7 @@ pl2pm	1	Rough tool to translate Perl4 .pl files to Perl5 .pm modules	perl
 plasmaengineexplorer	1	Provides direct access to plasma data engines	plasma-sdk
 plasmoidviewer	1	Run Plasma widgets in their own window	plasma-sdk
 pldd	1	display dynamic shared objects linked into a process	man-pages
-plistutil	1	Convert a plist FILE between binary, XML, and JSON format	libplist
+plistutil	1	Convert a plist FILE between binary, XML, JSON, and OpenStep formats	libplist
 plmpower	8	control Insteon/X10 devices via SmartLabs PLM 2412S	powerman
 plocate	1	find files by name, post-haste	plocate
 plocate-build	8	generate index for plocate	plocate
@@ -5079,7 +5209,6 @@ podman-artifact-pull	1	Pulls an artifact from a registry and stores it locally	p
 podman-artifact-push	1	Push an OCI artifact from local storage to an image registry	podman
 podman-artifact-rm	1	Remove one or more OCI artifacts from local storage	podman
 podman-attach	1	Attach to a running container	podman
-podman-auto-update	1	Auto update containers according to their auto-update policy	podman
 podman-build	1	Build a container image using a Containerfile	podman
 podman-commit	1	Create new image based on the changed container	podman
 podman-completion	1	Generate shell completion scripts	podman
@@ -5091,7 +5220,7 @@ podman-container-clone	1	Create a copy of an existing container	podman
 podman-container-diff	1	Inspect changes on a container's filesystem	podman
 podman-container-exists	1	Check if a container exists in local storage	podman
 podman-container-inspect	1	Display a container's configuration	podman
-podman-container-prune	1	Remove all stopped containers from local storage	podman
+podman-container-prune	1	Remove all stopped containers not associated with pods from local storage	podman
 podman-container-restore	1	Restore one or more containers from a checkpoint	podman
 podman-container-runlabel	1	Execute a command as described by a container-image label	podman
 podman-cp	1	Copy files/folders between a container and the local filesystem	podman
@@ -5169,7 +5298,7 @@ podman-network-create	1	Create a Podman network	podman
 podman-network-disconnect	1	Disconnect a container from a network	podman
 podman-network-exists	1	Check if the given network exists	podman
 podman-network-inspect	1	Display the network configuration for one or more networks	podman
-podman-network-ls	1	Display a summary of networks	podman
+podman-network-ls	1	Display a summary of networks (alias list)	podman
 podman-network-prune	1	Remove all unused networks	podman
 podman-network-reload	1	Reload network configuration for containers	podman
 podman-network-rm	1	Remove one or more networks	podman
@@ -5208,7 +5337,7 @@ podman-secret	1	Manage podman secrets	podman
 podman-secret-create	1	Create a new secret	podman
 podman-secret-exists	1	Check if the given secret exists	podman
 podman-secret-inspect	1	Display detailed information on one or more secrets	podman
-podman-secret-ls	1	List all available secrets	podman
+podman-secret-ls	1	List all available secrets (alias list)	podman
 podman-secret-rm	1	Remove one or more secrets	podman
 podman-start	1	Start one or more containers	podman
 podman-stats	1	Display a live stream of one or more container's resource usage statistics	podman
@@ -5242,7 +5371,7 @@ podman-volume-exists	1	Check if the given volume exists	podman
 podman-volume-export	1	Export volume to external tar	podman
 podman-volume-import	1	Import tarball contents into an existing podman volume	podman
 podman-volume-inspect	1	Get detailed information on one or more volumes	podman
-podman-volume-ls	1	List all the available volumes	podman
+podman-volume-ls	1	List all the available volumes (alias list)	podman
 podman-volume-mount	1	Mount a volume filesystem	podman
 podman-volume-prune	1	Remove unused volumes	podman
 podman-volume-reload	1	Reload all volumes from volumes plugins	podman
@@ -5250,7 +5379,6 @@ podman-volume-rename	1	Rename a volume	podman
 podman-volume-rm	1	Remove one or more volumes	podman
 podman-volume-unmount	1	Unmount a volume	podman
 podman-wait	1	Wait on one or more containers to stop and print their exit codes	podman
-podmansh	1	Execute login shell within the Podman podmansh container	podman
 polar_channel_construction	1	Gnu Radio Polar Configurator	gnuradio
 polkit	8	Authorization Manager	polkit
 polkit-agent-helper	8	polkit authentication agent helper	polkit
@@ -5469,16 +5597,21 @@ qdirstat	1	Qt-based directory statistics	qdirstat
 qdirstat-cache-writer	1	script to write QDirStat cache files from cron jobs	qdirstat
 qgis	1	QGIS Geographic Information System	qgis
 qhull	1	convex hull, Delaunay triangulation, Voronoi diagram, halfspace intersection about a point, hull volume, facet area	qhull
+qjs	1	QuickJS-NG JavaScript interpreter	quickjs-ng
+qjsc	1	QuickJS-NG bytecode compiler	quickjs-ng
 qmapshack	1	GPS mapping (GeoTiff and vector) and GPSr management	qmapshack
 qmaptool	1	Creating Raster Maps	qmapshack
 qmi-firmware-update	1	Update firmware in QMI devices	libqmi
 qmi-network	1	Simple network management of QMI devices	libqmi
 qmicli	1	Control QMI devices	libqmi
+qms_surfacedb	1	build a QMapShack surface database from an OpenStreetMap extract	qmapshack
+qmt_map2img	1	convert a raster map to a Garmin IMG file	qmapshack
 qmt_map2jnx	1	convert map to JNX	qmapshack
 qmt_rgb2pct	1	a rgb2pct replacement that does not need python	qmapshack
 qoitopam	1	Convert QOI format (Quite OK Image format) to Netpbm.	netpbm
 qpdf	1	PDF transformation software	qpdf
 qphotorec	8	Recover lost files from harddisk, digital camera and cdrom	testdisk
+qpwgraph	1	A PipeWire Graph Qt GUI Interface	qpwgraph
 qqwing	1	A tool for generating and solving Sudoku puzzles	qqwing
 qrencode	1	Encode input data in a QR Code and save as a PNG or EPS image.	qrencode
 qrttoppm	1	convert output from the QRT ray tracer to a PPM image	netpbm
@@ -5981,6 +6114,8 @@ sphinx-autogen	1	Generate autodoc stub pages	python3-sphinx
 sphinx-build	1	Sphinx documentation generator tool	python3-sphinx
 sphinx-quickstart	1	Sphinx documentation template generator	python3-sphinx
 spice-client	1	a client-side library to access remote SPICE displays	spice-gtk
+spice-vdagent	1	Spice guest agent X11 session agent	spice-vdagent
+spice-vdagentd	1	Spice guest agent daemon	spice-vdagent
 spit	1	translate some text through a Large Language Model	gettext
 spix	1	Compile a .tex file, executing commands that are set inside the file itself.	texlive
 splain	1	produce verbose warning diagnostics	perl
@@ -6022,6 +6157,7 @@ ssllatency.bt	8	Show SSL/TLS handshake latency histogram. Uses bpftrace/eBPF.	bp
 sslsnoop.bt	8	Show SSL/TLS handshake events. Uses bpftrace/eBPF.	bpftrace
 st-flash	1	Flash binary files to STM32 device	stlink
 st-info	1	Provides information about connected STLink and STM32 devices	stlink
+st-server	1	Serve a local ST-LINK over TCP for remote stlink tools	stlink
 st-util	1	Run GDB server to interact with STM32 device	stlink
 st4topgm	1	convert an SBIG ST-4 camera file to PGM	netpbm
 stat	1	display file or file system status	coreutils
@@ -6304,6 +6440,10 @@ tool_mmap_read	1	A component of the tool database system (an alternative to the 
 tool_watch	1	A component of the tool database system (an alternative to the classic tooltable)	linuxcnc
 tooledit	1	tool table editor	linuxcnc
 top	1	display Linux processes	procps-ng
+tor	1	The second-generation onion router	tor
+tor-gencert	1	Generate certs and keys for Tor directory authorities	tor
+tor-print-ed-signing-cert	1	print expiration date of ed25519 signing certificate	tor
+tor-resolve	1	resolve a hostname to an IP address via tor	tor
 touch	1	create file, or change file timestamps	coreutils
 touchpad-edge-detector	1	print the axis ranges for a touchpad device	libevdev
 touchy	1	TOUCHY LinuxCNC Graphical User Interface	linuxcnc
@@ -6565,6 +6705,7 @@ uuidparse	1	a utility to parse unique identifiers	util-linux
 v4l2-compliance	1	An application to test video4linux drivers	v4l-utils
 v4l2-ctl	1	An application to control video4linux drivers	v4l-utils
 v4l2-tracer	1	An application to trace and replay stateless video decoding.	v4l-utils
+v4l2loopback-ctl	1	control v4l2 loopback devices	v4l2loopback-utils
 vacuumdb	1	garbage-collect and analyze a PostgreSQL database	postgresql
 vacuumlo	1	remove orphaned large objects from a PostgreSQL database	postgresql
 vala-gen-introspect-0.56	1	generate a GI file for GObject and glib based packages	vala
@@ -6574,6 +6715,7 @@ valgrind-di-server	1	Experimental debuginfo server for valgrind	valgrind
 valgrind-listener	1	listens on a socket for Valgrind commentary	valgrind
 vapigen-0.56	1	generate a Vala API	vala
 vcut	1	cuts Ogg Vorbis files	vorbis-tools
+vd	1	a terminal utility for exploring and arranging tabular data	visidata
 vdir	1	list directory contents	coreutils
 vdirsyncer	1	vdirsyncer Documentation Documentation <https://vdirsyncer.pimutils.org/en/stable/> Source code <https://github.com/pimutils/vdirsyncer> Vdirsyncer is a command-line tool for synchronizing calendars and addressbooks between a variety of servers and the local filesystem. The most popular usecase is to synchronize a server with a local folder and use a set of other	vdirsyncer
 vdpa	8	vdpa management tool	iproute2
@@ -6592,7 +6734,7 @@ vfs_acl_tdb	8	Save NTFS-ACLs in a tdb file	samba
 vfs_acl_xattr	8	Save NTFS-ACLs in Extended Attributes (EAs)	samba
 vfs_aio_fork	8	implement async I/O in Samba vfs	samba
 vfs_aio_pthread	8	implement async open in Samba vfs using a pthread pool	samba
-vfs_aio_ratelimit	8	Implement async-I/O rate-limiting for Samba	samba
+vfs_aio_ratelimit	8	Implement async-I/O rate-limiting for Samba with cluster-wide coordination	samba
 vfs_audit	8	record selected Samba VFS operations in the system log	samba
 vfs_btrfs	8	Utilize features provided by the Btrfs filesystem	samba
 vfs_cap	8	CAP encode filenames	samba
@@ -6686,6 +6828,7 @@ virtproxyd	8	libvirt proxy daemon	libvirt
 virtqemud	8	libvirt QEMU management daemon	libvirt
 virtsecretd	8	libvirt secret data management daemon	libvirt
 virtstoraged	8	libvirt storage pool management daemon	libvirt
+visidata	1	a terminal utility for exploring and arranging tabular data	visidata
 visudo	8	edit the sudoers file	sudo
 vlc	1	the VLC media player	vlc
 vlc-wrapper	1	a wrapper to drop privileges with VLC	vlc
@@ -6698,6 +6841,7 @@ voacapl	1	HF propagation prediction program	voacapl
 volume_key	8	work with volume encryption secrets and escrow packets	volume_key
 vorbiscomment	1	List or edit comments in Ogg Vorbis files	vorbis-tools
 vpddecode	8	VPD structure decoder	dmidecode
+vpnc	8	client for Cisco VPN3000 Concentrator, IOS and PIX	vpnc
 vptovf	1	convert TeX virtual property list (vpl) files to virtual font metric (vf) files	texlive
 vslvminfo	1	determines information about a Linux Logical Volume Manager (LVM) volume \	libvslvm
 vslvmmount	1	mounts a Linux Logical Volume Manager (LVM) volume system	libvslvm
@@ -6732,6 +6876,8 @@ wesnoth	6	Battle for Wesnoth, a turn-based fantasy strategy game	wesnoth
 wesnothd	6	Battle for Wesnoth multiplayer network daemon	wesnoth
 wesside-ng	8	crack a WEP key of an open network without user intervention	aircrack-ng
 westcos-tool	1	utility for manipulating data structures on westcos smart cards	opensc
+weston	1	a Wayland compositor	weston
+weston-debug	1	a tool for getting debug messages from compositor.	weston
 wev	1	show wayland events	wev
 wg	8	set and retrieve configuration of WireGuard interfaces	wireguard-tools
 wg-quick	8	set up a WireGuard interface simply	wireguard-tools
@@ -6776,6 +6922,7 @@ winemaker	1	generate a build infrastructure for compiling Windows programs on Un
 winemine	1	Wine Minesweeper game	wine
 winepath	1	convert Unix paths to/from Win32 paths	wine
 wineserver	1	the Wine server	wine
+winetricks	1	manage virtual Windows environments using Wine	winetricks
 winicontopam	1	convert a Microsoft Windows icon file into a Netpbm PAM file	netpbm
 winicontoppm	1	convert a Windows .ico image into 1 or more PPM images	netpbm
 winpr-hash	1	NTLM hashing tool	freerdp
@@ -6981,6 +7128,7 @@ zipmerge	1	merge zip archives	libzip
 zipnote	1	write the comments in zipfile to stdout, edit comments and rename files in zipfile	zip
 zipsplit	1	split a zipfile into smaller zipfiles	zip
 ziptool	1	modify zip archives	libzip
+zless	1	file perusal filter for crt viewing of compressed text	gzip
 zlib-flate	1	raw zlib compression program	qpdf
 zmore	1	file perusal filter for crt viewing of compressed text	gzip
 znew	1	recompress .Z files to .gz files	gzip

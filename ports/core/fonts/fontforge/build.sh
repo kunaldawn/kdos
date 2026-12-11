@@ -10,6 +10,9 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/importlib-metadata-plugins.patch"
+for p in "$PORT_SRC"/[0-9][0-9]-*.patch; do
+	patch -p1 -i "$p"
+done
 
 mkdir build
 cd build

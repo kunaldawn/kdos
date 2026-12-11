@@ -7,16 +7,19 @@ application is named exactly what was typed, or an installed command is
 (the shell runner's match for the query's first word), not on any
 executable match another runner found, which includes the services
 runner's fuzzy hits.
+
+To offer upstream: plasma/plasma-workspace.
+
 ---
---- a/runners/appstream/appstreamrunner.cpp	2026-11-22 19:15:44.087490625 +0530
-+++ b/runners/appstream/appstreamrunner.cpp	2026-11-22 19:15:55.290787069 +0530
+--- a/runners/appstream/appstreamrunner.cpp
++++ b/runners/appstream/appstreamrunner.cpp
 @@ -14,6 +14,7 @@
  #include <QDebug>
  #include <QDesktopServices>
  #include <QDir>
 +#include <QFileInfo>
  #include <QIcon>
- #include <QTimer>
+ #include <QThread>
  
 @@ -21,6 +22,7 @@
  #include <KIO/OpenUrlJob>
@@ -50,8 +53,8 @@ runner's fuzzy hits.
 +
  void InstallerRunner::match(KRunner::RunnerContext &context)
  {
-     // Give the other runners a bit of time to produce results
-@@ -75,11 +95,30 @@
+     // Give the other runners a bit of time to produce results.
+@@ -73,11 +93,30 @@
          return;
      }
  
@@ -86,7 +89,7 @@ runner's fuzzy hits.
      });
      if (execFound) {
          return;
-@@ -87,10 +126,13 @@
+@@ -85,10 +124,13 @@
  
      std::unordered_set<QString> uniqueIds;
      const auto components = findComponentsByString(context.query());

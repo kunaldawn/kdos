@@ -77,6 +77,7 @@ private Q_SLOTS:
     void packFile();
     void installMetered();
     void installFails();
+    void storeUpdate();
     void removeRuns();
     void offlineRefuses();
     void debianNameMatch();
@@ -95,6 +96,8 @@ private Q_SLOTS:
     void featuredIcons();
     void featuredComplete();
     void vendorDebRow();
+    void methodLabels();
+    void groupPages();
 
 private:
     void withFeatured(const std::function<void(const QJsonArray &)> &check);
@@ -217,6 +220,7 @@ catalogue)
 	case "$2" in
 	--groups) cat "$KDOS_TEST_FIXTURES/groups.tsv" ;;
 	--chain) cat "$KDOS_TEST_FIXTURES/chain.tsv" ;;
+	--updates) printf '%s' "$KDOS_TEST_UPDATES" ;;
 	*) cat "${KDOS_TEST_CATALOGUE:-$KDOS_TEST_FIXTURES/catalogue.tsv}" ;;
 	esac ;;
 install)
@@ -225,6 +229,10 @@ install)
 	echo "    kdos/rt-kde is already here"
 	echo "==> building kdos/$2"
 	echo "==> $2 installed" ;;
+update)
+	echo "    kdos/base is already here"
+	echo "==> building kdos/$2"
+	echo "==> $2 updated" ;;
 uninstall)
 	echo "==> $2 removed" ;;
 import)
@@ -318,6 +326,21 @@ esac)sh");
     qputenv("KDOS_SWCATALOG", (m_fixtures + u"/swcatalog"_s).toUtf8());
     qputenv("KDOS_BINHOST_CACHE", (m_fixtures + u"/binhost"_s).toUtf8());
     qputenv("KDOS_DEBIAN_EXCLUDE", (m_fixtures + u"/debian-exclude"_s).toUtf8());
+    // The native groups: one the catalogue's office group is the native
+    // half of, and one whose member is a meta port, which the recipe beside
+    // the file expands. Written here: every kpkgbuild in the tree is a
+    // recipe to preflight.
+    {
+        QVERIFY(QDir().mkpath(m_dir.filePath(u"ports/core/kde/kde-gear-utilities"_s)));
+        QFile groups(m_dir.filePath(u"ports/groups"_s));
+        QVERIFY(groups.open(QIODevice::WriteOnly));
+        groups.write("# native groups\ngroup office Documents, spreadsheets and reading\nkate\n\n"
+                     "group kde-utilities KDE utilities\nkde-gear-utilities\n");
+        QFile meta(m_dir.filePath(u"ports/core/kde/kde-gear-utilities/kpkgbuild"_s));
+        QVERIFY(meta.open(QIODevice::WriteOnly));
+        meta.write("name        = kde-gear-utilities\nversion     = 1\nrelease     = 1\ndepends     = kate kdos-addons\n");
+    }
+    qputenv("KDOS_GROUPS", m_dir.filePath(u"ports/groups"_s).toUtf8());
     // An installed system's mount table: the test's own `/` may be the
     // container's overlay, which the backend takes for the live medium.
     {
@@ -1087,7 +1110,7 @@ void BackendTest::pendingAndCategories()
     for (const auto &c : cats) {
         if (c->name() == u"Selected during install"_s)
             pending = c;
-        else if (c->name() == u"Sets"_s)
+        else if (c->name() == u"Groups"_s)
             sets = c;
         else if (c->name() == u"Add-ons"_s)
             addons = c;
@@ -1099,10 +1122,13 @@ void BackendTest::pendingAndCategories()
     QVERIFY(!work->categoryMatches(pending));
     QVERIFY(addonsPort->categoryMatches(addons));
 
+    // One page per group of either file, by its title: the catalogue's
+    // office and /ports/groups' office are one page.
     QStringList setPages;
     for (const auto &sub : sets->subCategories())
         setPages << sub->name();
-    QCOMPARE(setPages, (QStringList{u"Games set"_s, u"Office set"_s}));
+    setPages.sort();
+    QCOMPARE(setPages, (QStringList{u"Documents, spreadsheets and reading"_s, u"Games and emulators"_s, u"KDE utilities"_s}));
 }
 
 void BackendTest::archiveFile()
@@ -1225,6 +1251,37 @@ void BackendTest::installMetered()
     QVERIFY(toolLog().filter(u"kdos-appbox install"_s).isEmpty());
 }
 
+void BackendTest::storeUpdate()
+{
+    // app.tool's box was built from an older catalogue: `catalogue
+    // --updates` lists it, Discover offers the update, and the update is
+    // `kdos-appbox update`, metered by its chain (base, app.tool) and the
+    // closing line.
+    qputenv("KDOS_TEST_UPDATES", "app.tool\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n");
+    KdosBackend *shared = std::exchange(m_backend, new KdosBackend(this));
+    const auto restore = qScopeGuard([&] {
+        delete std::exchange(m_backend, shared);
+        qunsetenv("KDOS_TEST_UPDATES");
+    });
+    m_backend->setName(u"kdos-backend"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(resource(u"catalogue"_s, u"app.tool"_s)
+                                 && resource(u"catalogue"_s, u"app.tool"_s)->state() == AbstractResource::Upgradeable,
+                             30000);
+    KdosResource *tool = resource(u"catalogue"_s, u"app.tool"_s);
+    QCOMPARE(tool->entry().installedVersion, u"-"_s);
+    QCOMPARE(tool->entry().availableVersion, u"0123456789ab"_s);
+    QVERIFY(tool->kdosNotice().contains(u"differently"_s));
+    // Only the listed box: KCalc, installed too, is current.
+    QCOMPARE(resource(u"catalogue"_s, u"app.kcalc"_s)->state(), AbstractResource::Installed);
+
+    clearLog();
+    QList<int> progress;
+    QCOMPARE(runToEnd(m_backend->installApplication(tool), &progress), Transaction::DoneStatus);
+    QVERIFY(toolLog().contains(u"kdos-appbox update app.tool"_s));
+    QVERIFY(toolLog().filter(u"kdos-appbox install"_s).isEmpty());
+    QCOMPARE(progress, (QList<int>{33, 66, 100}));
+}
+
 void BackendTest::installFails()
 {
     KdosResource *ocr = resource(u"catalogue"_s, u"app.ocr"_s);
@@ -1318,9 +1375,9 @@ void BackendTest::removeRuns()
             < log.indexOf(u"pkexec /usr/libexec/kdos-discover/kdos-ports-helper install kdos-addons"_s));
     QCOMPARE(m_asked.size(), 2);
     // The narrow dialog elides its title, so the name opens the body, which
-    // wraps.
+    // wraps, and the method the page labelled it with follows the name.
     QCOMPARE(m_asked[0], u"Install?"_s);
-    QVERIFY(m_asked[1].startsWith(u"<b>%1</b>: Installs 3 packages; downloads "_s.arg(addons->name().toHtmlEscaped())));
+    QVERIFY(m_asked[1].startsWith(u"<b>%1</b> (Prebuilt): Installs 3 packages; downloads "_s.arg(addons->name().toHtmlEscaped())));
     // The size's number and unit never part at a line break. Discover's
     // dialog reads the text as Text.StyledText, which collapses a raw U+00A0
     // with the other white space and keeps only the entity's.
@@ -1337,6 +1394,7 @@ void BackendTest::removeRuns()
     QVERIFY(log.indexOf(u"kdos update install --dry-run --source kdos-addons"_s)
             < log.indexOf(u"pkexec /usr/libexec/kdos-discover/kdos-ports-builder install kdos-addons"_s));
     QVERIFY(m_asked.value(1).contains(u"building can take hours"_s));
+    QVERIFY(m_asked.value(1).contains(u"(Built from source): "_s));
 
     // Cancel, and a dry run that refuses: nothing reaches pkexec, and the
     // refusal is the message.
@@ -1747,6 +1805,25 @@ void BackendTest::failedCheckIsSaid()
     QCOMPARE(message->message.count(u"https://10.0.2.2:18999"_s), 1);
     QVERIFY(!message->message.contains(u'('));
 
+    // Packages installed on purpose that the tree has no port for are said
+    // as information once nothing failed; a problem goes before them.
+    write(R"({"problem":null,"detail":"","channel":"file:///mnt/bh","offer":null,"dropped":["gone-app"]})");
+    said.clear();
+    m_backend->checkForUpdates();
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Information);
+    QCOMPARE(message->message,
+             u"gone-app, which you installed, is not part of this release of KDOS: it gets no updates, and a system update leaves it out."_s);
+    write(R"({"problem":"fetch-failed","detail":"","channel":"file:///mnt/bh","offer":null,"dropped":["gone-app"]})");
+    said.clear();
+    m_backend->checkForUpdates();
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Warning);
+
     write(R"({"problem":null,"detail":"","channel":"file:///mnt/bh","offer":null})");
     said.clear();
     m_backend->checkForUpdates();
@@ -1845,7 +1922,7 @@ void BackendTest::shippedExclusions()
         if (!line.isEmpty())
             names.insert(line);
     }
-    for (const QString &name : {u"galternatives"_s, u"synaptic"_s, u"gdebi"_s, u"configure-debian"_s, u"kmag"_s})
+    for (const QString &name : {u"galternatives"_s, u"synaptic"_s, u"gdebi"_s, u"configure-debian"_s, u"kmag"_s, u"bleachbit"_s})
         QVERIFY2(names.contains(name), qPrintable(name));
 }
 
@@ -2111,7 +2188,7 @@ static const QByteArray RankingCatalogue = R"(<?xml version="1.0" encoding="utf-
 </components>
 )";
 
-// levenshteinDistance() of discover-6.8.2 libdiscover/resources/
+// levenshteinDistance() of discover-6.8.4 libdiscover/resources/
 // ResourcesProxyModel.cpp:46-81.
 static int discoverDistance(QStringView source, QStringView target)
 {
@@ -2137,7 +2214,7 @@ static int discoverDistance(QStringView source, QStringView target)
     return previousColumn.at(targetCount);
 }
 
-// SearchRelevanceRole of discover-6.8.2 libdiscover/resources/
+// SearchRelevanceRole of discover-6.8.4 libdiscover/resources/
 // ResourcesProxyModel.cpp:590-608, the role Discover sorts a search by, with
 // no rating: the test's resources have none. A backend rank that does not
 // outweigh the name terms here is reordered by them on screen.
@@ -2513,11 +2590,97 @@ Icon:
   stock: meshlab
 )";
 
+// The binary host's components of the featured ports, as
+// kdos-discover-catalog writes them from each port's metainfo: the name,
+// summary, licence, developer and categories the release's catalogue
+// carries, and the embedded icon a machine that has not installed the
+// package draws (a one-pixel image here).
+static const QByteArray FeaturedPorts = R"(<?xml version="1.0" encoding="utf-8"?>
+<components version="1.0" origin="kdos-binhost">
+  <component type="desktop-application">
+    <id>org.kde.krita</id>
+    <pkgname>krita</pkgname>
+    <name>Krita</name>
+    <summary>Digital Painting, Creative Freedom</summary>
+    <project_license>GPL-3.0-only</project_license>
+    <description><p>Krita is the full-featured digital art studio.</p></description>
+    <project_group>KDE</project_group>
+    <developer id="org.krita"><name>Krita Foundation</name></developer>
+    <launchable type="desktop-id">org.kde.krita.desktop</launchable>
+    <icon type="stock">krita</icon>
+    <categories><category>Graphics</category><category>RasterGraphics</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">5.3.4-1</value></custom>
+  </component>
+  <component type="desktop-application">
+    <id>org.darktable.darktable</id>
+    <pkgname>darktable</pkgname>
+    <name>darktable</name>
+    <summary>Organize and develop images from digital cameras</summary>
+    <project_license>GPL-3.0+</project_license>
+    <description><p>darktable manages your camera raw files and images in a database.</p></description>
+    <developer id="org.darktable"><name>darktable developers</name></developer>
+    <launchable type="desktop-id">org.darktable.darktable.desktop</launchable>
+    <icon type="stock">darktable</icon>
+    <categories><category>Graphics</category><category>Photography</category><category>GTK</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">5.6.2-2</value></custom>
+  </component>
+  <component type="desktop-application">
+    <id>org.inkscape.Inkscape</id>
+    <pkgname>inkscape</pkgname>
+    <name>Inkscape</name>
+    <summary>Vector Graphics Editor</summary>
+    <project_license>GPL-2.0-or-later</project_license>
+    <description><p>A Free and open source vector graphics editor.</p></description>
+    <developer><name>The Inkscape Community</name></developer>
+    <launchable type="desktop-id">org.inkscape.Inkscape.desktop</launchable>
+    <icon type="stock">org.inkscape.Inkscape</icon>
+    <categories><category>Graphics</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">1.4.2-1</value></custom>
+  </component>
+  <component type="desktop-application">
+    <id>com.obsproject.Studio</id>
+    <pkgname>obs-studio</pkgname>
+    <name>OBS Studio</name>
+    <summary>Live stream and record videos</summary>
+    <project_license>GPL-2.0-or-later</project_license>
+    <description><p>Free and open source software for video capturing, recording, and live streaming.</p></description>
+    <developer id="com.obsproject"><name>OBS Project</name></developer>
+    <launchable type="desktop-id">com.obsproject.Studio.desktop</launchable>
+    <icon type="stock">com.obsproject.Studio</icon>
+    <categories><category>AudioVideo</category><category>Recorder</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">33.0.3-1</value></custom>
+  </component>
+  <component type="desktop-application">
+    <id>io.github.endless_sky.endless_sky</id>
+    <pkgname>endless-sky</pkgname>
+    <name>Endless Sky</name>
+    <summary>Space exploration and combat game</summary>
+    <project_license>GPL-3.0-or-later</project_license>
+    <description><p>Explore other star systems.</p></description>
+    <developer><name>Michael Zahniser</name></developer>
+    <launchable type="desktop-id">io.github.endless_sky.endless_sky.desktop</launchable>
+    <icon type="stock">endless-sky</icon>
+    <categories><category>Game</category><category>Simulation</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">0.10.16-1</value></custom>
+  </component>
+</components>
+)";
+
+// A one-pixel PNG, base64, for the ports' embedded icons.
+static const QByteArray OnePixelPng =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
+
+// Catalogue rows whose application is GTK 4, which exits at start on a
+// software renderer: none of them is featured.
+static const QStringList Gtk4Rows = {u"app.baobab"_s, u"app.foliate"_s, u"app.ghex"_s, u"app.gnome-chess"_s,
+                                     u"app.simple-scan"_s};
+
 // Discover's Home page, as the image ships it: the featured list's links,
-// and ParaView's, resolved against the shipped catalogue and the components
-// above, with an icon theme holding only the stock names breeze-icons ships
-// of those components. check runs on the featured list once every row has
-// taken its component.
+// and ParaView's, Meld's and VSCodium's, resolved against the shipped
+// catalogue, the binary host's components of the featured ports and the
+// Debian components above, with an icon theme holding only the stock names
+// breeze-icons ships of those components. check runs on the featured list
+// once every row and port has taken its component.
 void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &check)
 {
     const QString featuredPath = QFINDTESTDATA("../data/featured.json");
@@ -2527,14 +2690,16 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
     QFile featuredFile(featuredPath);
     QVERIFY(featuredFile.open(QIODevice::ReadOnly));
     const QJsonArray featured = QJsonDocument::fromJson(featuredFile.readAll()).array();
-    QCOMPARE(featured.size(), 7);
+    QCOMPARE(featured.size(), 8);
 
     // The listing `kdos-appbox catalogue` prints for those rows, from the
-    // catalogue's app and meta rows.
+    // catalogue's app, meta and about rows: the last field is `proprietary`
+    // for a row whose `about` licence is LicenseRef-proprietary.
     QFile catalogue(cataloguePath);
     QVERIFY(catalogue.open(QIODevice::ReadOnly));
     QHash<QString, QString> parent;
     QHash<QString, QStringList> meta;
+    QSet<QString> proprietary;
     for (const QByteArray &raw : catalogue.readAll().split('\n')) {
         const QString line = QString::fromUtf8(raw);
         const QStringList w = line.split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts);
@@ -2542,14 +2707,19 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
             parent.insert(w[1], w[2]);
         else if (w.size() >= 3 && w[0] == "meta"_L1)
             meta.insert(w[1], line.section(QRegularExpression(u"\\s+"_s), 2).trimmed().split(u'|'));
+        else if (w.size() >= 3 && w[0] == "about"_L1 && w[2].startsWith(u"LicenseRef-proprietary"_s))
+            proprietary.insert(w[1]);
     }
     const QString root = m_dir.filePath(u"featured"_s);
     QVERIFY(QDir().mkpath(root + u"/swcatalog/yaml"_s));
     QVERIFY(QDir().mkpath(root + u"/icons/kdos-featured/apps/48"_s));
     QStringList ids;
-    for (const QJsonValue &v : featured)
-        ids << QUrl(v.toString()).path().mid(1);
-    for (const QString &extra : {u"app.paraview"_s, u"app.vscodium"_s}) {
+    for (const QJsonValue &v : featured) {
+        const QUrl link(v.toString());
+        if (link.host() == "catalogue"_L1)
+            ids << link.path().mid(1);
+    }
+    for (const QString &extra : {u"app.paraview"_s, u"app.vscodium"_s, u"app.meld"_s, u"app.google-chrome"_s, u"app.signal"_s}) {
         if (!ids.contains(extra))
             ids << extra;
     }
@@ -2558,7 +2728,11 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
         QVERIFY2(parent.contains(id), qPrintable(id));
         const QStringList m = meta.value(id);
         QVERIFY2(m.size() == 4, qPrintable(id));
-        listing += QStringList{id, m[0], m[1], m[2], parent.value(id), u"available"_s, m[3]}.join(u'\t').toUtf8() + '\n';
+        listing += QStringList{id, m[0], m[1], m[2], parent.value(id), u"available"_s, m[3],
+                               proprietary.contains(id) ? u"proprietary"_s : u"box"_s}
+                       .join(u'\t')
+                       .toUtf8()
+            + '\n';
     }
     QFile rows(root + u"/catalogue.tsv"_s);
     QVERIFY(rows.open(QIODevice::WriteOnly));
@@ -2568,6 +2742,11 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
     QVERIFY(components.open(QIODevice::WriteOnly));
     components.write(FeaturedComponents);
     components.close();
+    QVERIFY(QDir().mkpath(root + u"/binhost/swcatalog/xml"_s));
+    QFile ports(root + u"/binhost/swcatalog/xml/kdos-binhost.xml"_s);
+    QVERIFY(ports.open(QIODevice::WriteOnly));
+    ports.write(QByteArray(FeaturedPorts).replace("PIXEL", OnePixelPng));
+    ports.close();
     QFile index(root + u"/icons/kdos-featured/index.theme"_s);
     QVERIFY(index.open(QIODevice::WriteOnly));
     index.write("[Icon Theme]\nName=kdos-featured\nDirectories=apps/48\n\n[apps/48]\nSize=48\nContext=Applications\nType=Fixed\n");
@@ -2585,6 +2764,8 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
     QVERIFY(QIcon::hasThemeIcon(u"kstars"_s));
     const QByteArray swcatalog = qgetenv("KDOS_SWCATALOG");
     const QByteArray catalogueEnv = qgetenv("KDOS_CATALOGUE");
+    const QByteArray binhost = qgetenv("KDOS_BINHOST_CACHE");
+    qputenv("KDOS_BINHOST_CACHE", (root + u"/binhost"_s).toUtf8());
     qputenv("KDOS_SWCATALOG", QByteArray(swcatalog + ':' + (root + u"/swcatalog"_s).toUtf8()));
     qputenv("KDOS_CATALOGUE", cataloguePath.toUtf8());
     qputenv("KDOS_TEST_CATALOGUE", (root + u"/catalogue.tsv"_s).toUtf8());
@@ -2593,6 +2774,7 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
         delete std::exchange(m_backend, shared);
         qputenv("KDOS_SWCATALOG", swcatalog);
         qputenv("KDOS_CATALOGUE", catalogueEnv);
+        qputenv("KDOS_BINHOST_CACHE", binhost);
         qunsetenv("KDOS_TEST_CATALOGUE");
         QIcon::setThemeSearchPaths(searchPaths);
         QIcon::setThemeName(themeName);
@@ -2604,6 +2786,7 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
     QTRY_VERIFY_WITH_TIMEOUT(m_backend->fetchingUpdatesProgress() == 100, 10000);
     QTRY_COMPARE_WITH_TIMEOUT(resource(u"catalogue"_s, u"app.kstars"_s) ? resource(u"catalogue"_s, u"app.kstars"_s)->entry().icon : QString(),
                               u"kstars"_s, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(resource(u"port"_s, u"krita"_s), 10000);
     check(featured);
 }
 
@@ -2621,7 +2804,37 @@ void BackendTest::featuredIcons()
     // A featured card shows the application's own icon or its category's,
     // never the Graphics colour wheel, which is KColorChooser's icon, nor
     // applications-other, the icon of no category.
-    withFeatured([this](const QJsonArray &featured) {
+    //
+    // The list leads with prebuilt native ports, each a link to its binary
+    // host resource, and features no boxed GTK 4 application. No featured
+    // port is one ports/base names: the medium installs those on every
+    // machine, so their cards would only offer what is already there.
+    const QString basePath = QFINDTESTDATA("../../../../ports/base");
+    QVERIFY(!basePath.isEmpty());
+    QFile baseFile(basePath);
+    QVERIFY(baseFile.open(QIODevice::ReadOnly));
+    QSet<QString> base;
+    for (const QByteArray &raw : baseFile.readAll().split('\n')) {
+        const QString line = QString::fromUtf8(raw).trimmed();
+        if (!line.startsWith(u'#')) {
+            for (const QString &w : line.split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts))
+                base.insert(w);
+        }
+    }
+    withFeatured([this, &base](const QJsonArray &featured) {
+        int ports = 0;
+        for (qsizetype i = 0; i < featured.size(); i++) {
+            const QUrl link(featured.at(i).toString());
+            QVERIFY2(link.scheme() == "kdos-backend"_L1 && (link.host() == "port"_L1 || link.host() == "catalogue"_L1),
+                     qPrintable(link.toString()));
+            if (link.host() == "port"_L1) {
+                QVERIFY2(ports == i, qPrintable(link.toString() + u" follows a boxed row"_s));
+                QVERIFY2(!base.contains(link.path().mid(1)), qPrintable(link.toString() + u" is in ports/base"_s));
+                ports++;
+            }
+            QVERIFY2(!Gtk4Rows.contains(link.path().mid(1)), qPrintable(link.toString()));
+        }
+        QVERIFY(ports >= 5);
         for (const QJsonValue &v : featured) {
             KdosResource *res = featuredResource(v);
             QVERIFY2(res, qPrintable(v.toString()));
@@ -2635,7 +2848,7 @@ void BackendTest::featuredComplete()
 {
     // Every featured page names an author, a licence and a description:
     // an empty author reads "Unknown author" and an empty licence
-    // "Licenses: Unknown". KStars and Okteta name only their project group.
+    // "Licenses: Unknown". KStars names only its project group.
     // The summary is the card's second line and the page's heading, under
     // the name: one holding the name, or opening with its first word, says
     // it twice and is cut off on the card. Whole words only, so a name that
@@ -2670,14 +2883,14 @@ void BackendTest::vendorDebRow()
 {
     // The shipped catalogue's VSCodium is a `deb` row, its publisher's own
     // .deb, which no Debian component describes: its `about` row gives the
-    // page its licence, author, homepage and description, and the Install
-    // button names the publisher, not Debian. Meld, a plain row, keeps
+    // page its licence, author, homepage and description, and its notice
+    // names the .deb. It is a Box app like Meld, a plain row, which keeps
     // Debian's name and its component's author.
     withFeatured([this](const QJsonArray &) {
         KdosResource *code = resource(u"catalogue"_s, u"app.vscodium"_s);
         QVERIFY(code);
         QCOMPARE(code->origin(), u"kdos-store"_s);
-        QCOMPARE(code->displayOrigin(), u"VSCodium's own package, built in a box"_s);
+        QCOMPARE(code->displayOrigin(), u"Box app"_s);
         QCOMPARE(code->entry().license, u"MIT"_s);
         QCOMPARE(code->entry().author, u"VSCodium"_s);
         QCOMPARE(code->homepage(), QUrl(u"https://vscodium.com/"_s));
@@ -2687,9 +2900,112 @@ void BackendTest::vendorDebRow()
 
         KdosResource *meld = resource(u"catalogue"_s, u"app.meld"_s);
         QVERIFY(meld);
-        QCOMPARE(meld->displayOrigin(), u"Debian, built in a box"_s);
+        QCOMPARE(meld->displayOrigin(), u"Box app"_s);
         QVERIFY(!meld->kdosNotice().contains(u".deb"_s));
+
+        // A proprietary row says so, and whose licence it comes under,
+        // before Install; Discover shows the licence as proprietary.
+        KdosResource *chrome = resource(u"catalogue"_s, u"app.google-chrome"_s);
+        QVERIFY(chrome);
+        QCOMPARE(chrome->displayOrigin(), u"Box app · Proprietary"_s);
+        QVERIFY(chrome->entry().license.startsWith(u"LicenseRef-proprietary="_s));
+        QVERIFY(chrome->kdosNotice().startsWith(methodExplanation(Method::BoxProprietary)));
+        QVERIFY(chrome->kdosNotice().contains(u"Google's licence"_s));
+        QVERIFY(chrome->kdosNotice().contains(u"does not host"_s));
+
+        // A free row from its publisher's apt repository says that.
+        KdosResource *signal = resource(u"catalogue"_s, u"app.signal"_s);
+        QVERIFY(signal);
+        QVERIFY(signal->kdosNotice().contains(u"apt repository"_s));
+        QVERIFY(!signal->kdosNotice().contains(u"vendor's licence"_s));
+        QCOMPARE(signal->displayOrigin(), u"Box app"_s);
     });
+}
+
+// Every lane says how it installs in the plan's words, in the list row and
+// the source picker (displayOrigin), and a "By how it installs" page lists
+// each application under its method, a port under the twin that names it.
+void BackendTest::methodLabels()
+{
+    KdosResource *kate = resource(u"port"_s, u"kate"_s);
+    KdosResource *kateBuilt = resource(u"port-source"_s, u"kate"_s);
+    KdosResource *ocr = resource(u"catalogue"_s, u"app.ocr"_s);
+    KdosResource *scribus = resource(u"catalogue"_s, u"app.scribus"_s);
+    KdosResource *office = resource(u"set"_s, u"office"_s);
+    KdosResource *gimp = resource(u"debian"_s, u"gimp"_s);
+    KdosResource *work = resource(u"pack"_s, u"box.work"_s);
+    QVERIFY(kate && kateBuilt && ocr && scribus && office && gimp && work);
+    QCOMPARE(kate->displayOrigin(), u"Prebuilt"_s);
+    QCOMPARE(kateBuilt->displayOrigin(), u"Built from source"_s);
+    QCOMPARE(ocr->displayOrigin(), u"Box app"_s);
+    QCOMPARE(gimp->displayOrigin(), u"Box app"_s);
+    // Scribus's listing says `proprietary`, but its pack is in the store:
+    // it installs as a pack. The set it is in is proprietary for it.
+    QVERIFY(scribus->entry().proprietary);
+    QCOMPARE(scribus->displayOrigin(), u"Pack"_s);
+    QCOMPARE(office->displayOrigin(), u"Box app · Proprietary"_s);
+    QCOMPARE(work->displayOrigin(), u"Pack"_s);
+
+    // The page's notice opens with the method's line before an install.
+    QVERIFY(ocr->kdosNotice().startsWith(methodExplanation(Method::Box)));
+
+    // The pages, a port under each of its twins.
+    std::shared_ptr<Category> byMethod;
+    for (const auto &c : m_backend->category()) {
+        if (c->name() == u"By how it installs"_s)
+            byMethod = c;
+    }
+    QVERIFY(byMethod);
+    QHash<QString, std::shared_ptr<Category>> page;
+    for (const auto &sub : byMethod->subCategories())
+        page.insert(sub->name(), sub);
+    QCOMPARE(page.size(), 5);
+    auto listed = [this](const std::shared_ptr<Category> &c) {
+        Filters f;
+        f.category = c;
+        return find(f);
+    };
+    const QList<KdosResource *> prebuilt = listed(page.value(u"Prebuilt"_s));
+    const QList<KdosResource *> source = listed(page.value(u"Built from source"_s));
+    const QList<KdosResource *> box = listed(page.value(u"Box apps"_s));
+    const QList<KdosResource *> packs = listed(page.value(u"Packs"_s));
+    QVERIFY(prebuilt.contains(kate) && !prebuilt.contains(kateBuilt));
+    QVERIFY(source.contains(kateBuilt) && !source.contains(kate));
+    QVERIFY(box.contains(ocr) && box.contains(office) && !box.contains(kate) && !box.contains(scribus));
+    QVERIFY(packs.contains(scribus) && !packs.contains(ocr));
+    QVERIFY(listed(page.value(u"Proprietary box apps"_s)).contains(office));
+    for (KdosResource *r : prebuilt)
+        QCOMPARE(r->type(), AbstractResource::Application);
+}
+
+// A port is on the page of every native group that installs it, a meta
+// port's members included, beside the same group's boxed applications.
+void BackendTest::groupPages()
+{
+    KdosResource *kate = resource(u"port"_s, u"kate"_s);
+    KdosResource *addons = resource(u"port"_s, u"kdos-addons"_s);
+    KdosResource *scribus = resource(u"catalogue"_s, u"app.scribus"_s);
+    QVERIFY(kate && addons && scribus);
+    QVERIFY(kate->hasCategory(u"kdos-set:office"_s));
+    QVERIFY(kate->hasCategory(u"kdos-set:kde-utilities"_s));
+    QVERIFY(addons->hasCategory(u"kdos-set:kde-utilities"_s));
+    QVERIFY(!addons->hasCategory(u"kdos-set:office"_s));
+
+    std::shared_ptr<Category> office;
+    for (const auto &c : m_backend->category()) {
+        if (c->name() != u"Groups"_s)
+            continue;
+        for (const auto &sub : c->subCategories()) {
+            if (sub->name() == u"Documents, spreadsheets and reading"_s)
+                office = sub;
+        }
+    }
+    QVERIFY(office);
+    Filters f;
+    f.category = office;
+    const QList<KdosResource *> found = find(f);
+    QVERIFY(found.contains(kate));
+    QVERIFY(found.contains(scribus));
 }
 
 int main(int argc, char **argv)

@@ -8,6 +8,8 @@ spin boxes stopped a unit short. Keep them as doubles; the spin boxes
 round them to their decimals and onSpinCapacityChanged() still bounds
 the length to the real maximum in sectors.
 
+To offer upstream: system/partitionmanager.
+
 --- a/src/gui/sizedialogbase.cpp
 +++ b/src/gui/sizedialogbase.cpp
 @@ -139,14 +139,14 @@ void SizeDialogBase::setupConstraints()

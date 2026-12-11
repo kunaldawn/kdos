@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = podman
-version     = 6.1.2
+version     = 6.2.1
 release     = 4
 source      = https://github.com/podman-container-tools/podman/archive/v$version.tar.gz
-sha256      = a4b2b10bd560cf9b4c50c282bd04bb74486ff6c78bebd51427f779fe985fc1bb  podman-6.1.2.tar.gz
+sha256      = 10a56f6a36c4f7ea19956d7298615a6ff1f46978fc36d31dfe31be14899d10fb  podman-6.2.1.tar.gz
 description = Daemonless container engine for OCI containers
 homepage    = https://podman.io/
 license     = Apache-2.0

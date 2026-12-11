@@ -218,14 +218,23 @@ static const char *share_dir(void)
 
 /* The host grafts of pack `idx`: links into /usr/share, made in the root
  * this daemon runs. With `missing_only`, a destination that is already a
- * link is left as it is. The count made, or -1 with the reason in `msg`. */
+ * link is left as it is. The count made, or -1 with the reason in `msg`.
+ *
+ * THE DESTINATION'S PARENT IS MADE WHERE THIS ROOT LACKS IT. A destination
+ * such as kicad/3dmodels sits in a directory only the package that reads it
+ * installs, and a root without that package, or a slot an update wrote from
+ * an image without it, has no such directory. Without the parent the
+ * symlink fails, the import reports the pack as not grafted, its box grafts
+ * are never reached, and every start of the other slot logs the regraft as
+ * failed. Only the link is ever removed, so a parent made here stays. */
 static int graft_host(int idx, int missing_only, char *msg, size_t n)
 {
 	KdPack *p = &kd_pack[idx];
 	int made = 0;
 
 	for (int i = 0; i < p->meta.ngraft; i++) {
-		char src[KD_PATH * 3], dst[KD_PATH * 3];
+		char src[KD_PATH * 3], dst[KD_PATH * 3], dir[KD_PATH * 3];
+		char *slash;
 
 		snprintf(src, sizeof(src), "%s/%s", p->mnt, p->meta.graft[i].from);
 		snprintf(dst, sizeof(dst), "%s/%s", share_dir(),
@@ -241,6 +250,15 @@ static int graft_host(int idx, int missing_only, char *msg, size_t n)
 			kd_log("%s: %s is already there and is not ours", p->meta.id,
 			       dst);
 			continue;
+		}
+		kb_strlcpy(dir, dst, sizeof(dir));
+		slash = strrchr(dir, '/');
+		if (slash && slash != dir) {
+			*slash = 0;
+			if (kb_mkdir_p(dir) != 0) {
+				snprintf(msg, n, "%s: %s", dir, strerror(errno));
+				return -1;
+			}
 		}
 		unlink(dst);
 		if (symlink(src, dst) != 0) {

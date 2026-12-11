@@ -16,7 +16,7 @@
 # WHY ALPINE. It is the closest distro to KDOS that publishes a machine-readable
 # security database: musl, the same upstream tarballs, comparable pins. OSV's
 # `Alpine/all.zip` carries the same facts in a heavier form, and NVD is retired
-# feeds plus an API — neither answers a question this 270 KB file cannot.
+# feeds plus an API — neither answers a question this 340 KB file cannot.
 #
 # WHAT IT IS NOT. secdb is keyed to ALPINE package names and Alpine's own
 # versioning, so a match is a strong hint and never a proof: a port whose name
@@ -26,7 +26,7 @@
 # human to assert `zlib -> cpe:2.3:a:zlib:zlib` — so this tool reports what
 # Alpine recorded and says so.
 #
-#   usage: vendor.py [branch ...]      (default: the six newest stable branches)
+#   usage: vendor.py [branch ...]      (default: DEFAULT_BRANCHES, v3.19 to v3.25)
 #          vendor.py --corrections     (re-apply corrections.txt to secdb.txt,
 #                                       offline, keeping its generation date)
 #
@@ -50,7 +50,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 BASE = "https://secdb.alpinelinux.org"
-DEFAULT_BRANCHES = ["v3.19", "v3.20", "v3.21", "v3.22", "v3.23", "v3.24"]
+DEFAULT_BRANCHES = ["v3.19", "v3.20", "v3.21", "v3.22", "v3.23", "v3.24", "v3.25"]
 REPOS = ("main", "community")
 
 

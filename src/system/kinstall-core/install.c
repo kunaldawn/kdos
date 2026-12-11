@@ -131,10 +131,10 @@ static int step_skipped(int i)
  * four. The two copies weigh their bytes at the rates measured,
  * KI_COPY_MIB_S for ki_need_bytes() and KI_SLOTB_MIB_S for the payload less
  * the box store, which slot B's -x copy never enters. Packs weighs its two
- * seconds of recording and, only when a binhost is named and there is a
- * network (ki_binhost_named, ki_sys.network), KI_PACKS_PORT_DS for each
- * port of the chosen native groups, an allowance no install has measured;
- * with no binhost or no network the groups go to groups-pending and
+ * seconds of recording and, only when a binhost is named and can be reached
+ * (ki_packs_reachable: a network, or the boot medium's own binhost),
+ * KI_PACKS_PORT_DS for each port of the chosen native groups, an allowance
+ * no install has measured; otherwise the groups go to groups-pending and
  * nothing downloads. A short step given a share of
  * the copy's time would hold back the bar through the copy and fill a third
  * of it in the last seconds.
@@ -165,8 +165,7 @@ static int step_weight(int i)
 		rate = KI_SLOTB_MIB_S;
 	} else if (i == S_APPS) {
 		w = short_ds[i];
-		for (int k = 0; ki_binhost_named && ki_sys.network &&
-				k < ki_nnative; k++)
+		for (int k = 0; ki_packs_reachable() && k < ki_nnative; k++)
 			if (ki_native[k].chosen)
 				w += ki_native[k].nports * KI_PACKS_PORT_DS;
 		return w;
@@ -201,16 +200,16 @@ static const char *partition_detail(void)
 }
 
 /* The Packs step's line says what becomes of the native groups chosen: on
- * a medium that names a binary host, with a network, they are downloaded
- * and installed, and otherwise they are recorded, as the Summary's rows
- * above the steps say (ki_binhost_named, ki_sys.network). The boxed
- * applications are recorded either way, and the first login's notice
- * (kdos-notice) names what each record holds and how it is installed, so
- * the line leaves the command to it. At most 80 characters, as
- * partition_detail's. */
+ * a medium that names a binary host it can reach, over a network or on the
+ * medium itself, they are downloaded and installed, and otherwise they are
+ * recorded, as the Summary's rows above the steps say (ki_packs_reachable).
+ * The boxed applications are recorded either way, and the first login's
+ * notice (kdos-notice) names what each record holds and how it is
+ * installed, so the line leaves the command to it. At most 80 characters,
+ * as partition_detail's. */
 static const char *packs_detail(void)
 {
-	return ki_binhost_named && ki_sys.network
+	return ki_packs_reachable()
 		? "native groups downloaded and installed, boxed apps recorded "
 		  "for the first login"
 		: "native groups and boxed apps recorded; the first login says "
@@ -2605,11 +2604,11 @@ static void index_parse(const char *line)
 static const char *index_why(void)
 {
 	if (index_unnamed)
-		return "this image names no binary host";
+		return "this image names no package server";
 	if (index_offline)
-		return "no network was found, so the release's binary host "
-		       "index could not be fetched";
-	return "the release's binary host index could not be fetched "
+		return "no network was found, so the list of the release's "
+		       "packages could not be fetched";
+	return "the list of the release's packages could not be fetched "
 	       "(/var/log/kinstall.log says why)";
 }
 
@@ -2635,20 +2634,6 @@ static int fetch_index(void)
 	return index_state;
 }
 
-/*
- * The chosen applications.
- *
- * NOTHING IS BAKED ONTO THE MEDIUM, and nothing is built here: `kdos-appbox`
- * has no target root, so an import or a build run now would land in the live
- * session's pack store and container storage and end with the medium. The
- * selection is recorded in the target's /var/lib/kdos/apps-pending, and the
- * first login offers to build it; `kdos app install --pending` does the same
- * from a terminal.
- *
- * EITHER WAY THE STORE'S DIRECTORIES ARE MADE. kdos-packd sets the staging
- * mode at startup, but a first boot that inherited 0755 would refuse an import
- * until the daemon had run once — which reads as the feature not working.
- */
 /*
  * THE PACKS STEP'S NOTE AND FRACTION, from what `kdos update install` prints
  * for a group: `==> <group>: <port> (<k> of <n>)` as each member starts,
@@ -2759,6 +2744,20 @@ static void do_native(void)
 	kb_buf_free(&b);
 }
 
+/*
+ * The chosen applications.
+ *
+ * NOTHING IS BAKED ONTO THE MEDIUM, and nothing is built here: `kdos-appbox`
+ * has no target root, so an import or a build run now would land in the live
+ * session's pack store and container storage and end with the medium. The
+ * selection is recorded in the target's /var/lib/kdos/apps-pending, and the
+ * first login offers to build it; `kdos app install --pending` does the same
+ * from a terminal. The native groups follow, in do_native().
+ *
+ * EITHER WAY THE STORE'S DIRECTORIES ARE MADE. kdos-packd sets the staging
+ * mode at startup, but a first boot that inherited 0755 would refuse an import
+ * until the daemon had run once — which reads as the feature not working.
+ */
 static void do_apps(void)
 {
 	KbBuf b = {0};
@@ -3056,22 +3055,9 @@ static void do_config(void)
 	 * file when the zone is changed through timedate1.
 	 */
 	if (cfg.tz_label[0]) {
-		char cc[3] = "";
-		char line[512];
-		FILE *zt = fopen("/usr/share/zoneinfo/zone.tab", "r");
+		char cc[3];
 
-		while (zt && !cc[0] && fgets(line, sizeof(line), zt)) {
-			char c[3], z[128];
-
-			if (line[0] != '#' &&
-			    sscanf(line, "%2[A-Z]\t%*[^\t]\t%127[^\t\n]", c,
-				   z) == 2 &&
-			    strlen(c) == 2 && !strcmp(z, cfg.tz_label))
-				memcpy(cc, c, 3);
-		}
-		if (zt)
-			fclose(zt);
-		if (cc[0]) {
+		if (ki_zone_country("/usr/share/zoneinfo", cfg.tz_label, cc)) {
 			mkpath(TARGET "/etc/modprobe.d");
 			wr("/etc/modprobe.d/kdos-regdom.conf",
 			   "# Written by the KDOS installer from the timezone (%s):\n"
@@ -3083,12 +3069,14 @@ static void do_config(void)
 	}
 
 	/* The keyboard and the login screen: the console keymap, the session's
-	 * layout, SDDM's [Autologin] and the first-boot wizard's marker. */
+	 * layout, the formats the time zone's country writes in, SDDM's
+	 * [Autologin] and the first-boot wizard's marker. */
 	{
 		char why[256];
 
 		emit('N', "keyboard and login screen");
 		if (ki_write_keyboard(TARGET, why, sizeof(why)) ||
+		    ki_write_formats(TARGET, why, sizeof(why)) ||
 		    ki_write_login(TARGET, why, sizeof(why)))
 			fail("%s", why);
 	}
@@ -3238,6 +3226,27 @@ static void fill_home(const char *user)
 	}
 }
 
+/*
+ * THE PENDING APPLICATIONS ARE THE ACCOUNT'S TO CLEAR. The Applications step
+ * wrote /var/lib/kdos/apps-pending as root, before the account existed, and
+ * `kdos app install --pending` runs as the person: it empties the file when
+ * every application has built, which a root-owned file refuses, leaving the
+ * first-login notice up for good. Handed over by number, as the home is.
+ */
+static void hand_pending(const char *user)
+{
+	char path[300];
+	uid_t uid;
+	gid_t gid;
+
+	snprintf(path, sizeof(path), "%s/var/lib/kdos/apps-pending", TARGET);
+	if (cfg.dry_run || !kb_path_exists(path))
+		return;
+	ki_account_ids(TARGET, user, &uid, &gid);
+	if (chown(path, uid, gid) < 0)
+		logf_("  cannot hand %s to %s: %s", path, user, strerror(errno));
+}
+
 static void do_accounts(void)
 {
 	const char *uhash = NULL, *rhash = NULL;
@@ -3277,6 +3286,7 @@ static void do_accounts(void)
 			 cfg.user_wheel);
 	emit('P', "0.5");
 	fill_home(cfg.username);
+	hand_pending(cfg.username);
 	emit('P', "1");
 }
 
@@ -4039,6 +4049,24 @@ static void do_boot(void)
 	   slot_opt, crypt_opt, root_uuid, name,
 	   slot_opt, crypt_opt, root_uuid, name,
 	   slot_opt, crypt_opt, root_uuid, b_entry, memtest);
+
+	/*
+	 * THE OTHER SYSTEMS' LOADERS become chainload entries after the KDOS
+	 * ones: Windows' on a reused ESP, and every loader on any other ESP
+	 * this machine sees. `kdos-bootctl loaders` writes them, named the
+	 * target's file, because the search and the entries' shape are its
+	 * and it rewrites them on the installed system. Without it, or when
+	 * it fails, the menu holds KDOS alone and the other systems start
+	 * from the firmware's boot menu.
+	 */
+	if (kb_have_prog("kdos-bootctl")) {
+		char conf[] = TARGET "/boot/efi/limine.conf";
+		char *lv[] = { "kdos-bootctl", "loaders", conf, NULL };
+		if (run(lv) != 0)
+			emit('W', "the boot menu has no entries for other "
+				  "systems; they start from the firmware's "
+				  "boot menu");
+	}
 
 	/*
 	 * The initial boot state, so the machine starts life as slot A with

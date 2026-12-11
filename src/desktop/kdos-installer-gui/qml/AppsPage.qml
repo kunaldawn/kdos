@@ -8,12 +8,18 @@
  *   AppsPage — which applications the new system gets, and how
  *
  * Two kinds, as kinstall reads them. The native groups (/ports/groups) are
- * downloaded prebuilt into the new system during the install when the
- * medium names a binary host and the network answers, and recorded for
- * `kdos update install --pending` otherwise; the header and each row's
- * accessible name say which, from the plan's `binhost` and `network`, and
- * call it a binary host in every variant, as the Summary and the terminal
- * installer do. The header puts the command on a line of its own. The page
+ * downloaded ready to run into the new system during the install when the
+ * medium names a binary host and the network answers, or installed from the
+ * medium when it carries that binary host itself (the full offline ISO), and
+ * recorded for `kdos update install --pending` otherwise; the header and each
+ * row's accessible name say which, from the plan's `binhost`, `network` and
+ * `medium`, and call the binary host KDOS's package server in every variant,
+ * as the Summary and the terminal installer do: the words a person who has
+ * never heard of a binary host reads. The header puts the command on a line
+ * of its own. With no network on a medium that names a package server and
+ * does not carry it, a Connect to a Network button under the header opens
+ * System Settings' network page (Backend.openNetworkSettings), and the plan
+ * is asked for again when that window closes. The page
  * asks for the plan as it opens (Backend.checkPlan): the Disk page asks only
  * on the erase plan, and the Summary's comes after this page. Until the plan
  * answers, the fact is unknown and the text names both routes, since a
@@ -42,9 +48,11 @@ WizardPage {
 
     /* true, false, or undefined while the plan has not said. */
     readonly property var binhost: Backend.plan.binhost
-    /* A binary host named, and no network to reach it over: the groups
-     * are recorded and installed after the first boot. */
-    readonly property bool offline: binhost === true && Backend.plan.network === false
+    /* The binary host is on this medium: no network is needed. */
+    readonly property bool fromMedium: binhost === true && Backend.plan.medium === true
+    /* A binary host named, not on this medium, and no network to reach it
+     * over: the groups are recorded and installed after the first boot. */
+    readonly property bool offline: binhost === true && !fromMedium && Backend.plan.network === false
     /* The command that installs recorded groups, in the form the new
      * system's first account can run: the Account page comes before this
      * one, so its answer stands; sudo for an administrator, which the
@@ -72,13 +80,28 @@ WizardPage {
          * during the install: the header says what the Summary page says,
          * before the choice. The command stands on a line of its own, so the label's
          * wrapping never splits it at a space. */
-        text: page.offline
+        text: page.fromMedium
+            ? i18n("Native programs, installed ready to run into the new system during the install from this medium, with no network needed.")
+            : page.offline
             ? i18n("Native programs. No network was found, so the install only records the groups chosen here, and this installs them after the first boot once there is a network:\n%1", page.pendingCommand)
             : page.binhost === true
-            ? i18n("Native programs, downloaded prebuilt into the new system during the install. This needs a network; without one the choice is kept, and this installs it later:\n%1", page.pendingCommand)
+            ? i18n("Native programs, downloaded ready to run into the new system during the install. This needs a network; without one the choice is kept, and this installs it later:\n%1", page.pendingCommand)
             : page.binhost === false
-            ? i18n("Native programs. This system names no binary host, so the install only records the groups chosen here, and this installs them once a binary host answers:\n%1", page.pendingCommand)
-            : i18n("Native programs, downloaded prebuilt into the new system during the install when this system names a binary host and the network answers; otherwise the choice is kept, and this installs it later:\n%1", page.pendingCommand)
+            ? i18n("Native programs. This system names no package server to download them from, so the install only records the groups chosen here, and this installs them once one answers:\n%1", page.pendingCommand)
+            : i18n("Native programs, downloaded ready to run into the new system during the install when KDOS's package server answers over the network; otherwise the choice is kept, and this installs it later:\n%1", page.pendingCommand)
+    }
+
+    /* Only where the plan found no network and a package server may be
+     * named and is not on this medium: joining one here lets the install
+     * download the groups rather than record them. With no package server,
+     * or with it on the medium, a network changes nothing. */
+    QQC2.Button {
+        visible: page.nativeGroups.length > 0 && page.binhost !== false && !page.fromMedium && Backend.plan.network === false
+        enabled: !Backend.networkSettingsRunning
+        icon.name: "network-wireless"
+        text: i18nc("@action:button", "Connect to a Network…")
+        Accessible.description: i18nc("@info:whatsthis", "Opens the network settings; the page checks for a network again when they close")
+        onClicked: Backend.openNetworkSettings()
     }
 
     Repeater {
@@ -111,13 +134,15 @@ WizardPage {
                 : ""
             /* With no binary host named, or no network, the install only
              * records the group. */
-            readonly property string fate: page.offline
+            readonly property string fate: page.fromMedium
+                ? i18n("installed from this medium during the install")
+                : page.offline
                 ? i18n("recorded; installed after the first boot once there is a network")
                 : page.binhost === true
                 ? i18n("downloaded during the install")
                 : page.binhost === false
-                ? i18n("recorded; %1 installs it once a binary host answers", page.pendingCommand)
-                : i18n("downloaded during the install when a binary host answers, recorded otherwise")
+                ? i18n("recorded; %1 installs it once a package server answers", page.pendingCommand)
+                : i18n("downloaded during the install when the package server answers, recorded otherwise")
             Accessible.name: why
                 ? i18ncp("@info:whatsthis %2 group %1 count %3 fate %4 reason", "%2, %1 port, %3; %4",
                          "%2, %1 ports, %3; %4", modelData.ports || 0, text, fate, why)
@@ -228,6 +253,6 @@ WizardPage {
         Layout.leftMargin: Kirigami.Units.gridUnit * 2
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
-        text: i18n("The container images the live session pulled or built, usually none: the medium ships no prebuilt images.")
+        text: i18n("The container images the live session pulled or built, usually none: the medium ships no ready-made images.")
     }
 }

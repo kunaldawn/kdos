@@ -737,7 +737,11 @@ static int im_reap(pid_t pid)
 
 /* curl's arguments for a release file: HTTPS, or a local file:// path, and
  * nothing else — a redirect to plain HTTP is refused, though everything
- * fetched is checked by hash anyway. */
+ * fetched is checked by hash anyway. A transfer moving fewer than
+ * KDT_STALL_BYTES a second for KDT_STALL_SECS seconds ends (exit 28), as
+ * every download of an update does. No --retry: curl retries a transfer by
+ * starting it again, which on a pipe passes the bytes already given a
+ * second time; feed_part continues it instead. */
 static void im_curl(KbArgv *a)
 {
 	kb_argv_add(a, "curl");
@@ -746,25 +750,151 @@ static void im_curl(KbArgv *a)
 	kb_argv_add(a, "=https,file");
 	kb_argv_add(a, "--proto-redir");
 	kb_argv_add(a, "=https");
-	kb_argv_add(a, "--retry");
-	kb_argv_add(a, "2");
 	kb_argv_add(a, "--connect-timeout");
 	kb_argv_add(a, "30");
+	kb_argv_add(a, "--speed-limit");
+	kb_argv_add(a, KDT_STALL_BYTES);
+	kb_argv_add(a, "--speed-time");
+	kb_argv_add(a, KDT_STALL_SECS);
 }
 
-/* A bundle being read: curl's output through zstd, into this process. */
+/* One file of a bundle: its URL and size, as the release index gives them. */
+typedef struct {
+	char url[4400];
+	long long size;
+} ImSrc;
+
+/* Downloads of one part in a row that bring no byte before the bundle is
+ * given up; one that brings any starts the count again. */
+#define IM_TRIES 3
+
+static int write_all(int fd, const void *p, size_t n);
+
+/* How the feeder ended: its exit status. */
+enum { IM_FEED_OK = 0, IM_FEED_CUT = 1, IM_FEED_STALLED = 2,
+       IM_FEED_LONG = 3, IM_FEED_CLOSED = 4 };
+
+/* The curl the feeder runs, which a SIGTERM to the feeder ends too. */
+static volatile pid_t im_feed_curl;
+
+static void im_feed_term(int sig)
+{
+	(void)sig;
+	if (im_feed_curl > 0)
+		kill(im_feed_curl, SIGTERM);
+	_exit(IM_FEED_CLOSED);
+}
+
+/*
+ * A PART CUT OFF IS CONTINUED, NOT STARTED AGAIN. The part's bytes go to
+ * `out` as they arrive; when a download ends short, by a cut connection or
+ * by the stall limit, the next asks for the rest with a Range request from
+ * the bytes already given (`-C <n>`), so zstd, reading `out`, sees one
+ * unbroken stream and the objects already written stay written. A server
+ * that cannot serve a range (curl exit 33) sends the part whole and the
+ * bytes already given are read past. IM_TRIES downloads in a row that bring
+ * nothing give the part up; more than the index's size is never passed on.
+ * IM_FEED_*.
+ */
+static int feed_part(const ImSrc *src, int out)
+{
+	long long have = 0;
+	int idle = 0, ranged = 1, rc = 0;
+
+	if (!src->url[0])
+		return IM_FEED_CUT;
+	while (have < src->size && idle < IM_TRIES) {
+		int p[2];
+		KbArgv a = {0};
+		if (idle)
+			sleep((unsigned)(5 * idle));
+		if (pipe2(p, O_CLOEXEC) != 0)
+			return IM_FEED_CUT;
+		im_curl(&a);
+		if (have > 0 && ranged) {
+			kb_argv_add(&a, "-C");
+			kb_argv_addf(&a, "%lld", have);
+		}
+		kb_argv_add(&a, "--");
+		kb_argv_add(&a, src->url);
+		kb_argv_end(&a);
+		long long skip = have > 0 && !ranged ? have : 0, got = 0;
+		pid_t c = im_spawn(&a, -1, p[1]);
+		im_feed_curl = c;
+		close(p[1]);
+		int bad = 0;
+		char buf[1 << 16];
+		for (;;) {
+			ssize_t n = read(p[0], buf, sizeof(buf));
+			if (n < 0 && errno == EINTR)
+				continue;
+			if (n <= 0)
+				break;
+			const char *b = buf;
+			if (skip) {
+				long long k = n < skip ? n : skip;
+				skip -= k;
+				b += k;
+				n -= (ssize_t)k;
+			}
+			if (!n)
+				continue;
+			if (have + n > src->size) {
+				bad = IM_FEED_LONG;
+				break;
+			}
+			if (write_all(out, b, (size_t)n) != 0) {
+				bad = IM_FEED_CLOSED;
+				break;
+			}
+			have += n;
+			got += n;
+		}
+		close(p[0]);
+		if (bad && c > 0)
+			kill(c, SIGTERM);
+		rc = c > 0 ? im_reap(c) : -1;
+		im_feed_curl = 0;
+		if (bad)
+			return bad;
+		if (rc == 33 && ranged && have > 0) {
+			ranged = 0;
+			continue;
+		}
+		idle = got > 0 ? 0 : idle + 1;
+	}
+	if (have == src->size)
+		return IM_FEED_OK;
+	return rc == 28 ? IM_FEED_STALLED : IM_FEED_CUT;
+}
+
+/* The feeder, a child of this process: every part in order into `out`. */
+static void feed(const ImSrc *src, int n, int out)
+{
+	signal(SIGTERM, im_feed_term);
+	for (int i = 0; i < n; i++) {
+		int rc = feed_part(&src[i], out);
+		if (rc != IM_FEED_OK)
+			_exit(rc);
+	}
+	_exit(IM_FEED_OK);
+}
+
+/* A bundle being read: its parts, given by the feeder, through zstd, into
+ * this process. `fed` is the feeder's IM_FEED_* once the reader is closed. */
 typedef struct {
 	FILE *f;
-	pid_t curl, zstd;
-	long long read;
+	pid_t feed, zstd;
+	int fed;
 } ImReader;
 
-static int reader_open(ImReader *r, char *const *urls, int n)
+static int reader_open(ImReader *r, const ImSrc *src, int n)
 {
 	int p1[2], p2[2];
-	KbArgv c = {0}, z = {0};
+	KbArgv z = {0};
 
 	memset(r, 0, sizeof(*r));
+	r->fed = -1;
 	if (pipe2(p1, O_CLOEXEC) != 0)
 		return -1;
 	if (pipe2(p2, O_CLOEXEC) != 0) {
@@ -772,38 +902,46 @@ static int reader_open(ImReader *r, char *const *urls, int n)
 		close(p1[1]);
 		return -1;
 	}
-	im_curl(&c);
-	kb_argv_add(&c, "--");
-	for (int i = 0; i < n && c.n < KB_MAX_ARGV - 2; i++)
-		kb_argv_add(&c, urls[i]);
-	kb_argv_end(&c);
+	fflush(NULL);
+	r->feed = fork();
+	if (r->feed == 0) {
+		close(p1[0]);
+		close(p2[0]);
+		close(p2[1]);
+		if (!kb_proc_verbose) {
+			int null = open("/dev/null", O_WRONLY);
+			dup2(null, 2);
+		}
+		feed(src, n, p1[1]);
+	}
 	kb_argv_add(&z, "zstd");
 	kb_argv_add(&z, "-dcq");
 	kb_argv_add(&z, "--memory=2048MB");
 	kb_argv_end(&z);
-	r->curl = im_spawn(&c, -1, p1[1]);
 	r->zstd = im_spawn(&z, p1[0], p2[1]);
 	close(p1[0]);
 	close(p1[1]);
 	close(p2[1]);
 	r->f = fdopen(p2[0], "r");
-	return r->f && r->curl > 0 && r->zstd > 0 ? 0 : -1;
+	return r->f && r->feed > 0 && r->zstd > 0 ? 0 : -1;
 }
 
-/* 0 when both programs finished cleanly. `early` stops them first: every
- * object needed has arrived, and the rest of the bundle is not wanted. */
+/* 0 when the feeder and zstd finished cleanly. `early` stops them first:
+ * every object needed has arrived, and the rest of the bundle is not
+ * wanted. */
 static int reader_close(ImReader *r, int early)
 {
 	if (early) {
-		if (r->curl > 0)
-			kill(r->curl, SIGTERM);
+		if (r->feed > 0)
+			kill(r->feed, SIGTERM);
 		if (r->zstd > 0)
 			kill(r->zstd, SIGTERM);
 	}
 	if (r->f)
 		fclose(r->f);
-	int a = r->curl > 0 ? im_reap(r->curl) : -1;
+	int a = r->feed > 0 ? im_reap(r->feed) : -1;
 	int b = r->zstd > 0 ? im_reap(r->zstd) : -1;
+	r->fed = a;
 	return early || (a == 0 && b == 0) ? 0 : -1;
 }
 
@@ -1704,6 +1842,7 @@ typedef struct {
 	volatile sig_atomic_t *stop;
 	char *why;
 	size_t wcap;
+	int fed;			/* the last bundle's IM_FEED_* */
 } Fill;
 
 static void tick(Fill *F)
@@ -1945,19 +2084,21 @@ static int remaining(const Fill *F)
 }
 
 /*
- * One bundle, read from `urls` in order, every record the target still
- * lacks written and verified, the rest read past. Stops reading once
+ * One bundle, read from its files `src` in order, every record the target
+ * still lacks written and verified, the rest read past. Stops reading once
  * nothing is missing. 0 when the stream was whole (or not needed to the
- * end), -1 when it broke off or was not a bundle; what it did deliver stays.
+ * end), -1 when it broke off or was not a bundle; what it did deliver
+ * stays, and F->fed says how the download ended.
  */
-static int apply_stream(Fill *F, char *const *urls, int n, int patches)
+static int apply_stream(Fill *F, const ImSrc *src, int n, int patches)
 {
 	ImReader r;
 	char line[300];
 	int early = 0, bad = 0;
 
-	if (reader_open(&r, urls, n) != 0) {
+	if (reader_open(&r, src, n) != 0) {
 		reader_close(&r, 1);
+		F->fed = r.fed;
 		return -1;
 	}
 	if (read_line(&r, line, sizeof(line)) != 0 || strcmp(line, IM_STREAM))
@@ -2054,17 +2195,41 @@ static int apply_stream(Fill *F, char *const *urls, int n, int patches)
 		unlink(tmp);
 	}
 	int closed = reader_close(&r, early || bad);
+	F->fed = early ? IM_FEED_OK : r.fed;
 	return bad || closed != 0 ? -1 : 0;
 }
 
-/* A bundle's URL, as the release index gives it; "" when the index does not
- * name it, which curl then fails to read like any missing file. */
-static void url_of(char *out, size_t cap, const KdtRelIdx *ix, const char *file)
+/* A bundle file's URL and size, as the release index gives them; an empty
+ * URL when the index does not name it, which curl then fails to read like
+ * any missing file. */
+static void src_of(ImSrc *out, const KdtRelIdx *ix, const char *file)
 {
 	char path[600];
 	snprintf(path, sizeof(path), "image/%s", file);
-	if (kdt_relidx_url(ix, path, out, cap, NULL, NULL) != 0)
-		out[0] = 0;
+	if (kdt_relidx_url(ix, path, out->url, sizeof(out->url), NULL,
+			   &out->size) != 0) {
+		out->url[0] = 0;
+		out->size = 0;
+	}
+}
+
+/* Why the full bundle could not be read, from how its download ended. */
+static void stream_why(const Fill *F, const KdtRelIdx *ix)
+{
+	if (F->fed == IM_FEED_STALLED)
+		snprintf(F->why, F->wcap, "the image's bundle could not be read "
+			 "from %s: it stalled, less than " KDT_STALL_BYTES
+			 " bytes a second for " KDT_STALL_SECS " seconds, and "
+			 "%d tries to continue it brought nothing",
+			 kdt_relidx_origin(ix), IM_TRIES);
+	else if (F->fed == IM_FEED_CUT)
+		snprintf(F->why, F->wcap, "the image's bundle could not be read "
+			 "from %s: the download was cut off and %d tries to "
+			 "continue it brought nothing", kdt_relidx_origin(ix),
+			 IM_TRIES);
+	else
+		snprintf(F->why, F->wcap, "the image's bundle could not be read "
+			 "from %s", kdt_relidx_origin(ix));
 }
 
 /* Links, hard links, then every owner, mode and time, deepest first so a
@@ -2205,11 +2370,12 @@ int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
 		for (int d = 0; d < m->ndelta; d++) {
 			if (strcmp(m->delta[d].from, F.base->version))
 				continue;
-			char url[4400], *u = url;
-			url_of(url, sizeof(url), ix, m->delta[d].file);
+			ImSrc *u = kb_calloc(1, sizeof(*u));
+			src_of(u, ix, m->delta[d].file);
 			printf("  the delta from %s, %s\n", m->delta[d].from,
 			       kb_human_size((unsigned long long)m->delta[d].size));
-			apply_stream(&F, &u, 1, 1);
+			apply_stream(&F, u, 1, 1);
+			free(u);
 			break;
 		}
 	}
@@ -2218,18 +2384,13 @@ int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
 		       remaining(&F) == 1 ? "" : "s",
 		       kb_human_size((unsigned long long)
 				     kdt_image_download_size(m, NULL)));
-		char **urls = kb_calloc((size_t)m->npart + 1, sizeof(char *));
-		for (int p = 0; p < m->npart; p++) {
-			urls[p] = kb_calloc(4400, 1);
-			url_of(urls[p], 4400, ix, m->part[p].file);
-		}
-		int s = m->npart ? apply_stream(&F, urls, m->npart, 0) : -1;
+		ImSrc *src = kb_calloc((size_t)m->npart + 1, sizeof(*src));
 		for (int p = 0; p < m->npart; p++)
-			free(urls[p]);
-		free(urls);
+			src_of(&src[p], ix, m->part[p].file);
+		int s = m->npart ? apply_stream(&F, src, m->npart, 0) : -1;
+		free(src);
 		if (s != 0 && remaining(&F) && !why[0])
-			snprintf(why, wcap, "the image's bundle could not be "
-				 "read from %s", kdt_relidx_origin(ix));
+			stream_why(&F, ix);
 	}
 	if (stop && *stop) {
 		snprintf(why, wcap, "cancelled");
@@ -2270,10 +2431,15 @@ out:
  * armed they are carried into it, by one rule per file:
  *
  *   untouched   a file a package installed and nobody edited (its hash is
- *               the one the running root's package database recorded):
- *               the slot keeps ITS copy, which is the newer default
- *   edited or   a file somebody changed, or one no package owns (the
- *   unowned     hostname, fstab, machine-id, host keys, network profiles):
+ *               the one the running root's package database recorded), or
+ *               one a KDOS release shipped that no package installed as
+ *               it is, from fs/ or written by its image build, and nobody
+ *               edited (its hash is that release's in a list under
+ *               /usr/share/kdos/etc-pristine/ of the running root or of the
+ *               slot): the slot keeps ITS copy, which is the newer default
+ *   edited or   a file somebody changed, or one no package owns and no
+ *   unowned     release list names with these bytes (the hostname as the
+ *               installer wrote it, host keys, network profiles):
  *               the running root's copy wins, and a different copy the
  *               slot held is kept beside it as `<file>.kdos-new`, or as
  *               `.<file>.kdos-new` inside a directory whose name ends
@@ -2316,6 +2482,32 @@ typedef struct {
 	int n, cap;
 } Pristine;
 
+/* Where a root keeps the release lists: `<sha256>  etc/<path>` lines, one
+ * file per release (script/etc-pristine.sh, 70_image's etc-pristine step). */
+#define ETC_PRISTINE "usr/share/kdos/etc-pristine"
+
+static void pristine_add(Pristine *p, const char *sha, const char *rel)
+{
+	if (p->n == p->cap) {
+		p->cap = p->cap ? p->cap * 2 : 256;
+		p->path = kb_realloc(p->path, (size_t)p->cap * sizeof(char *));
+		p->sha = kb_realloc(p->sha, (size_t)p->cap * sizeof(char *));
+	}
+	p->sha[p->n] = kb_strdup(sha);
+	p->path[p->n] = kb_strdup(rel);
+	p->n++;
+}
+
+static int is_sha(const char *s, size_t n)
+{
+	if (n != 64)
+		return 0;
+	for (size_t i = 0; i < n; i++)
+		if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f')))
+			return 0;
+	return 1;
+}
+
 /* The running root's package database: every regular file under etc/ with
  * the hash it was installed with (`<db>/.files/<name>`). */
 static void pristine_load(Pristine *p, const char *db)
@@ -2324,7 +2516,6 @@ static void pristine_load(Pristine *p, const char *db)
 	int n = 0;
 	snprintf(dir, sizeof(dir), "%s/.files", db);
 	char **names = kb_listdir(dir, &n);
-	memset(p, 0, sizeof(*p));
 	for (int i = 0; names && i < n; i++) {
 		char *fp = kb_path_join(dir, names[i]);
 		char *d = kb_read_all(fp, NULL);
@@ -2338,17 +2529,40 @@ static void pristine_load(Pristine *p, const char *db)
 			char *sp2 = sp ? strchr(sp + 1, ' ') : NULL;
 			if (sp && sp2 && sp - l == 64 &&
 			    !strncmp(sp2 + 1, "./etc/", 6)) {
-				if (p->n == p->cap) {
-					p->cap = p->cap ? p->cap * 2 : 256;
-					p->path = kb_realloc(p->path, (size_t)p->cap
-							     * sizeof(char *));
-					p->sha = kb_realloc(p->sha, (size_t)p->cap
-							    * sizeof(char *));
-				}
 				*sp = 0;
-				p->sha[p->n] = kb_strdup(l);
-				p->path[p->n] = kb_strdup(sp2 + 3);
-				p->n++;
+				pristine_add(p, l, sp2 + 3);
+			}
+			l = nl ? nl + 1 : NULL;
+		}
+		free(d);
+	}
+	kb_strv_free(names);
+}
+
+/* Every release list `root` carries: each line `<sha256>  etc/<path>`, `#`
+ * lines and anything else skipped. */
+static void pristine_lists(Pristine *p, const char *root)
+{
+	char dir[4200];
+	int n = 0;
+	join(dir, sizeof(dir), root, ETC_PRISTINE);
+	char **names = kb_listdir(dir, &n);
+	for (int i = 0; names && i < n; i++) {
+		char *fp = kb_path_join(dir, names[i]);
+		char *d = kb_read_all(fp, NULL);
+		free(fp);
+		for (char *l = d; l && *l;) {
+			char *nl = strchr(l, '\n');
+			if (nl)
+				*nl = 0;
+			size_t h = strcspn(l, " \t");
+			char *r = l + h;
+			while (*r == ' ' || *r == '\t')
+				r++;
+			if (is_sha(l, h) && r > l + h && !strncmp(r, "etc/", 4) &&
+			    path_ok(r)) {
+				l[h] = 0;
+				pristine_add(p, l, r);
 			}
 			l = nl ? nl + 1 : NULL;
 		}
@@ -2367,14 +2581,23 @@ static void pristine_free(Pristine *p)
 	free(p->sha);
 }
 
-/* 1 when `rel` holds the bytes its package installed. */
+/* 1 when `rel` holds bytes its package installed or a release shipped:
+ * any entry for the path, since a path can be in several lists. */
 static int untouched(const Pristine *p, const char *full, const char *rel)
 {
 	char got[65];
-	for (int i = 0; i < p->n; i++)
-		if (!strcmp(p->path[i], rel))
-			return hash_file(full, -1, got) == 0 &&
-			       !strcmp(got, p->sha[i]);
+	int hashed = 0;
+	for (int i = 0; i < p->n; i++) {
+		if (strcmp(p->path[i], rel))
+			continue;
+		if (!hashed) {
+			if (hash_file(full, -1, got) != 0)
+				return 0;
+			hashed = 1;
+		}
+		if (!strcmp(got, p->sha[i]))
+			return 1;
+	}
 	return 0;
 }
 
@@ -2862,7 +3085,10 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		snprintf(why, wcap, "%s has no /etc to carry into", slot);
 		return -1;
 	}
+	memset(&p, 0, sizeof(p));
 	pristine_load(&p, db);
+	pristine_lists(&p, run);
+	pristine_lists(&p, slot);
 	if (carry_etc(run, slot, "etc", &p, root_dev, &nnew) != 0) {
 		snprintf(why, wcap, "the configuration under /etc could not "
 			 "all be carried into %s", slot);
@@ -2904,6 +3130,138 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		       "new default%s beside %s as .kdos-new\n", nnew,
 		       nnew == 1 ? "" : "s", nnew == 1 ? " is" : "s are",
 		       nnew == 1 ? "it" : "them");
+	return rc;
+}
+
+/* ── settling a root an update wrote ───────────────────────────────────── */
+
+/*
+ * A ROOT AN UPDATE WROTE CAN HOLD AN EARLIER RELEASE'S DEFAULT IN PLACE OF
+ * ITS OWN. The carry that arms a slot is the running release's, and a carry
+ * that knows only the package database takes every /etc file no package
+ * installed (fs/'s os-release, rcS, inittab, init.d scripts and polkit and
+ * SDDM files; the image build's CA bundle, keys and skel theme files) for
+ * one nobody owns: the running copy stays and the slot's
+ * own is left beside it as .kdos-new. The new release cannot change the
+ * client that armed it, so its root settles itself, from its own initramfs
+ * (`kdos-bootctl settle`), before its init reads any of those files:
+ *
+ *   each `<file>.kdos-new` under /etc, `.<file>.kdos-new` inside a directory
+ *   whose name ends `.d`, whose <file> holds the bytes one of the root's
+ *   release lists (ETC_PRISTINE) names for its path, replaces <file>; every
+ *   other pair stays, and its path is a line of /var/lib/kdos/etc-kept,
+ *   which `kdos update notes` prints
+ *
+ * It runs on every disk boot and changes nothing the second time: a pair it
+ * replaced is gone, and the list is written only when it differs and
+ * removed when it would be empty, so a pair resolved by hand leaves it on the
+ * next boot. A directory is entered, and a file hashed or replaced, only
+ * when lstat says it is one, so no link is followed out of the root. A root
+ * that cannot be written keeps every pair, and the next boot settles it.
+ */
+#define ETC_KEPT "var/lib/kdos/etc-kept"
+
+static int settle_dir(const char *root, const char *rel, const Pristine *p,
+		      int *nrep, KbBuf *kept)
+{
+	char dir[4200];
+	int n = 0, rc = 0;
+	size_t rl = strlen(rel);
+	int dotd = rl > 2 && !strcmp(rel + rl - 2, ".d");
+	join(dir, sizeof(dir), root, rel);
+	char **names = kb_listdir(dir, &n);
+
+	for (int i = 0; names && i < n; i++) {
+		char crel[4200], full[4300], krel[4200], kfull[4300];
+		struct stat st, ks;
+		snprintf(crel, sizeof(crel), "%s/%s", rel, names[i]);
+		join(full, sizeof(full), root, crel);
+		if (lstat(full, &st) != 0)
+			continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (settle_dir(root, crel, p, nrep, kept) != 0)
+				rc = -1;
+			continue;
+		}
+		size_t nl = strlen(names[i]);
+		if (!S_ISREG(st.st_mode) || nl <= 9 ||
+		    strcmp(names[i] + nl - 9, ".kdos-new"))
+			continue;
+		const char *base = names[i];
+		if (dotd && base[0] == '.')
+			base++;
+		size_t bl = strlen(base) - 9;
+		if (bl == 0)
+			continue;
+		snprintf(krel, sizeof(krel), "%s/%.*s", rel, (int)bl, base);
+		join(kfull, sizeof(kfull), root, krel);
+		if (lstat(kfull, &ks) == 0 && S_ISREG(ks.st_mode) &&
+		    untouched(p, kfull, krel)) {
+			if (rename(full, kfull) == 0) {
+				(*nrep)++;
+				continue;
+			}
+			rc = -1;
+		}
+		kb_buf_printf(kept, "/%s\n", krel);
+	}
+	kb_strv_free(names);
+	return rc;
+}
+
+/*
+ * Settle `root` (above). The number of files that took the new default into
+ * *nrep and of pairs kept into *nkept; 0 done, -1 with why when a pair
+ * could not be replaced or the list not written.
+ */
+int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
+		     size_t wcap)
+{
+	Pristine p;
+	KbBuf kept = {0};
+	char etc[4200], kp[4200];
+	struct stat st;
+
+	why[0] = 0;
+	*nrep = *nkept = 0;
+	join(etc, sizeof(etc), root, "etc");
+	if (lstat(etc, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		snprintf(why, wcap, "%s has no /etc to settle", root);
+		return -1;
+	}
+	memset(&p, 0, sizeof(p));
+	pristine_lists(&p, root);
+	int rc = settle_dir(root, "etc", &p, nrep, &kept);
+	pristine_free(&p);
+	if (rc)
+		snprintf(why, wcap, "a new default under %s could not replace "
+			 "the file it is beside", etc);
+	for (size_t i = 0; i < kept.n; i++)
+		*nkept += kept.p[i] == '\n';
+
+	join(kp, sizeof(kp), root, ETC_KEPT);
+	char *old = kb_read_all(kp, NULL);
+	if (!kept.n) {
+		if (old && unlink(kp) != 0 && !rc) {
+			snprintf(why, wcap, "%s could not be removed", kp);
+			rc = -1;
+		}
+	} else if (!old || strcmp(old, kept.p)) {
+		kdt_mkparent(kp);
+		if (kb_write_file_atomic(kp, kept.p) != 0 && !rc) {
+			snprintf(why, wcap, "%s could not be written", kp);
+			rc = -1;
+		}
+	}
+	free(old);
+	kb_buf_free(&kept);
+	if (*nrep) {
+		int fd = open(etc, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		if (fd >= 0) {
+			syncfs(fd);
+			close(fd);
+		}
+	}
 	return rc;
 }
 
@@ -3165,6 +3523,36 @@ static int cmd_carry(int argc, char **argv)
 	return 0;
 }
 
+/* `kdos image settle ROOT` and `kdos-bootctl settle ROOT`: what
+ * kdt_image_settle did, in one line; 1 when it could not do all of it. */
+int kdt_image_settle_cmd(const char *root)
+{
+	char why[512];
+	int nrep = 0, nkept = 0;
+	int rc = kdt_image_settle(root, &nrep, &nkept, why, sizeof(why));
+	if (nrep)
+		printf("%d configuration file%s took the new default\n", nrep,
+		       nrep == 1 ? "" : "s");
+	if (nkept)
+		printf("%d configuration file%s kept, the new default beside "
+		       "%s; listed in /%s\n", nkept, nkept == 1 ? "" : "s",
+		       nkept == 1 ? "it" : "each", ETC_KEPT);
+	if (rc) {
+		fprintf(stderr, "kdos image settle: %s\n", why);
+		return 1;
+	}
+	return 0;
+}
+
+static int cmd_settle(int argc, char **argv)
+{
+	if (argc != 1) {
+		fprintf(stderr, "usage: kdos image settle ROOT\n");
+		return 2;
+	}
+	return kdt_image_settle_cmd(argv[0]);
+}
+
 int kdt_image_main(int argc, char **argv)
 {
 	const char *what = argc > 0 ? argv[0] : "";
@@ -3176,8 +3564,10 @@ int kdt_image_main(int argc, char **argv)
 		return cmd_unpack(argc - 1, argv + 1);
 	if (!strcmp(what, "carry"))
 		return cmd_carry(argc - 1, argv + 1);
+	if (!strcmp(what, "settle"))
+		return cmd_settle(argc - 1, argv + 1);
 	fprintf(stderr,
-		"usage: kdos image {make|verify|unpack|carry}\n"
+		"usage: kdos image {make|verify|unpack|carry|settle}\n"
 		"  make    ROOT OUTDIR --version V [--key FILE] [--prev DIR "
 		"[--prev-root DIR]]...\n"
 		"          a signed slot image of ROOT and its deltas from "
@@ -3189,6 +3579,9 @@ int kdt_image_main(int argc, char **argv)
 		"already holds\n"
 		"  carry   RUNNING SLOT [--root-dev UUID=…]   a running "
 		"root's configuration\n"
-		"          and state into a slot\n");
+		"          and state into a slot\n"
+		"  settle  ROOT   the new default in place of every /etc file "
+		"an earlier\n"
+		"          release shipped and nobody edited\n");
 	return 2;
 }

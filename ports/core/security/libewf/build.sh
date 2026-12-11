@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/fuse3.patch"
-
 ./configure \
 	--prefix=/usr \
 	--libdir=/usr/lib \
@@ -27,7 +25,7 @@ patch -p1 -i "$PORT_SRC/fuse3.patch"
 	--with-adler32=zlib \
 	--with-bzip2 \
 	--with-openssl \
-	--with-libuuid=/usr \
+	--with-libuuid \
 	--with-libfuse \
 	--with-libcerror=no \
 	--with-libcthreads=no \
@@ -51,7 +49,7 @@ patch -p1 -i "$PORT_SRC/fuse3.patch"
 	--with-libsmdev=no \
 	--with-libsmraw=no
 
-for have in HAVE_PTHREAD HAVE_ZLIB HAVE_BZLIB HAVE_LIBCRYPTO HAVE_UUID_GENERATE_RANDOM HAVE_LIBFUSE3; do
+for have in HAVE_MULTI_THREAD_SUPPORT HAVE_PTHREAD_H HAVE_ZLIB HAVE_BZLIB HAVE_LIBCRYPTO HAVE_UUID_GENERATE_RANDOM HAVE_LIBFUSE3; do
 	if ! grep -q "^#define $have 1" common/config.h; then
 		echo "libewf: configure did not find $have" >&2
 		exit 1

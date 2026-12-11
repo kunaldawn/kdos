@@ -304,9 +304,9 @@ void probe_apps(void);
 unsigned long long ki_apps_bytes(void);
 /* APPS_PENDING when any group is ticked, else APPS_NONE. */
 int  ki_apps_route(void);
-/* Read the catalogue and apply an answer file's `apps =`: `essential` where
- * it named nothing, `essential` where none of its names is a group, and no
- * group at all for the word `none`. Called by
+/* Read the catalogue and apply an answer file's `apps =`: each of its names
+ * that is a group is ticked, a name no group has is dropped, and nothing is
+ * ticked where it named nothing or the word `none`. Called by
  * the wizard's Applications page and by every path that plans an install
  * WITHOUT walking the wizard — `--dump`, `--unattended`, `--events`. */
 void ki_apps_enter(void);
@@ -325,8 +325,8 @@ void ki_apps_collect(void);
  * the new system. Offline, the ids are written to the target's
  * /var/lib/kdos/groups-pending, and `kdos update install --pending` installs
  * them later. None is chosen by default, each one being a download, but for
- * the language group a Chinese, Japanese or Korean keyboard or time zone
- * points at (ki_lang_why()), which starts ticked unless the answer file
+ * the language group a Chinese, Japanese, Korean or Indian keyboard or time
+ * zone points at (ki_lang_why()), which starts ticked unless the answer file
  * named `groups =`.
  * ──────────────────────────────────────────────────────────────────────── */
 #define MAX_NATIVE 64
@@ -350,6 +350,14 @@ extern int ki_nnative;
  * `binhost =`, $KDOS_UPDATE_BINHOST, or a release named in the TREE stamp
  * beside the groups file. Read by probe_groups(). */
 extern int ki_binhost_named;
+/* 1 when that binhost is the boot medium's, which `kdos update` takes with
+ * no network: nothing else names one, and /mnt/iso/sources/binhost's
+ * kdos-update.idx names the release the TREE stamp names (the full offline
+ * ISO). Read by probe_groups(). */
+extern int ki_binhost_medium;
+/* 1 when the Packs step can fetch the groups' packages: a binhost is named
+ * and the network answers, or the binhost is the boot medium's. */
+int ki_packs_reachable(void);
 
 void probe_groups(void);
 /* Read the groups file and apply an answer file's `groups =`: the ids it
@@ -503,9 +511,8 @@ typedef struct {
 	char desk[16];
 	int with_appbox;
 	/* Which groups the answer file named, space separated. Empty means
-	 * "whatever the page chose", which starts as `essential`; `none` is
-	 * no group. Only group ids match; a line naming no group falls back to
-	 * `essential`. */
+	 * "whatever the page chose", which starts with nothing ticked; `none`
+	 * is no group. Only group ids match; a name no group has is dropped. */
 	char apps[1024];
 	/* Native group ids from /ports/groups, space-separated, or `none`;
 	 * empty is none. See ki_groups_enter(). */
@@ -573,7 +580,7 @@ int ki_desk_ok(const char *name);
  * THE ERASE PLAN'S VOLUME GROUP, and its volumes are named for the A/B slots.
  *
  * WHERE THE DISK HOLDS THEM, THE GROUP IS LAID OUT FOR UPDATES: slot A's root
- * KI_LV_A and slot B's KI_LV_B, each ki_slot_bytes(); the swap volume when
+ * KI_LV_A and slot B's KI_LV_B, each ki_slot_mb(); the swap volume when
  * swap was asked for; and KI_LV_HOME, the rest, mounted at /home by both
  * slots. An update is written into the slot not running and the home is the
  * one thing both see, so a person's files survive every switch. One group
@@ -667,6 +674,15 @@ long long ki_root_free_bytes(void);
  * small for application groups or boxed apps: the Plasma groups alone run
  * to gigabytes. */
 #define KI_ROOT_LOW_BYTES (4096ULL << 20)
+/* Below this MemTotal, in KiB, a front end warns on its Welcome page that
+ * the machine is under the 4 GB KDOS needs. It is the line rcS fails its
+ * MEMORY stage at, 2.75 GiB: a 4 GB machine reports 2.9 to 3.8 GiB once its
+ * firmware and graphics have taken theirs, a 2 GB one less. A warning and
+ * never a refusal, as rcS's stage is: a machine under it boots on, and
+ * kdos-oomd ends the largest application when its memory runs out. */
+#define KI_MEM_LOW_KB 2883584ULL
+/* 1 when the probe read a MemTotal and it is under KI_MEM_LOW_KB. */
+int ki_mem_low(void);
 /* The erase plan's root partition, in bytes, for the disk and swap chosen. */
 unsigned long long ki_wipe_root_bytes(void);
 /* 1 when these answers lay the disk out for A/B updates: the erase plan, on
@@ -1006,6 +1022,14 @@ int ki_seed_accent(const char *root, const char *kdos,
 		   int (*run)(const KbArgv *a));
 /* /etc/keymap, and with an XKB layout /etc/kdos/xkb.conf and /etc/xdg/kxkbrc. */
 int ki_write_keyboard(const char *root, char *err, size_t n);
+/* The country tzdata gives `zone`: its row in <zoneinfo>/zone.tab, or failing
+ * that the first code of its row in zone1970.tab, as two capital letters in
+ * `cc`. 1, or 0 with `cc` empty for a zone with no country (UTC) or no row. */
+int ki_zone_country(const char *zoneinfo, const char *zone, char cc[3]);
+/* /etc/xdg/plasma-localerc's [Formats] LANG=en_<CC>.UTF-8, the country
+ * ki_zone_country() gives cfg.tz_label under <root>/usr/share/zoneinfo; the
+ * file removed for a zone with no country. */
+int ki_write_formats(const char *root, char *err, size_t n);
 
 /* ────────────────────────────────────────────────────────────────────────
  * Headless dumps — the machine as probed, the install as planned

@@ -1,15 +1,22 @@
+Subject: Require Doxygen without its dot component, and include <cstdint> in hp64k.h
+
+In `etc/configure.cmake`, `find_package(Doxygen REQUIRED doxygen dot)` loses
+its `dot` component, so graphviz is not required. graphviz would only draw
+call and collaboration graphs into the API documentation, which upstream
+installs under its `website` component and `build.sh` neither builds nor
+installs.
+
+In `srecord/input/file/hp64k.h`, the patch adds `#include <cstdint>`. The
+header uses the type `uint16_t` without including anything that declares it,
+and the tree's GCC rejects that.
+
 --- a/etc/configure.cmake
 +++ b/etc/configure.cmake
-@@ -104,7 +104,12 @@
+@@ -104,7 +104,7 @@
  option(__EXTENSIONS__ ON)
  
  # Doxygen configuration
 -find_package(Doxygen REQUIRED doxygen dot)
-+#
-+# NO `dot` COMPONENT. That is graphviz, and it is REQUIRED here purely to draw
-+# call and collaboration graphs into API documentation that is installed under
-+# the `website` component and never packaged. Asking for it makes a whole
-+# graph-drawing toolchain a hard build dependency of a file-format converter.
 +find_package(Doxygen REQUIRED doxygen)
  
  set(DOXYGEN_DOT_GRAPH_MAX_NODES 150)

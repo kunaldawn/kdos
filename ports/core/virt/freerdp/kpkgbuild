@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = freerdp
-version     = 3.32.0
-release     = 2
+version     = 3.34.0
+release     = 1
 source      = https://github.com/FreeRDP/FreeRDP/releases/download/$version/freerdp-$version.tar.gz
-sha256      = 855645e886f9749a485cb6630ffe934aa717d7b18cf716699ab1fc8864633210  freerdp-3.32.0.tar.gz
+sha256      = f76bf5dd164b8ed12b6be1763aec5355614d6424aeeefc26812b869c5734b080  freerdp-3.34.0.tar.gz
 description = Remote Desktop Protocol libraries, client and server, and the SDL3 client sdl-freerdp; the RDP engine of Remmina and krdp
 homepage    = https://www.freerdp.com
 license     = Apache-2.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = rtmidi
-version     = 6.0.0
+version     = 6.1.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/thestk/rtmidi/archive/refs/tags/$version.tar.gz
-sha256      = ef7bcda27fee6936b651c29ebe9544c74959d0b1583b716ce80a1c6fea7617f0  rtmidi-6.0.0.tar.gz
+sha256      = 809ce56bfa67b80afcfa566927ce242a60b6f4c1bacc7e89486fbcf5624c5721  rtmidi-6.1.0.tar.gz
 description = C++ real-time MIDI input and output classes over the ALSA sequencer
 homepage    = https://www.music.mcgill.ca/~gary/rtmidi/
 license     = MIT

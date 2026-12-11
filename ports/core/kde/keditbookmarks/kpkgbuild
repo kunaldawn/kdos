@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = keditbookmarks
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 54c34c25296767d7e783596e4de333c83fd2a1f3ca04af70aa1fb987bd77e319  keditbookmarks-26.08.2.tar.xz
+sha256      = 863b8ae69fc4051cf7fd74db2e6c4df576eb81cc0ea1531a3ca3c470db53f161  keditbookmarks-26.12.0.tar.xz
 description = Bookmark editor — the bookmarks every KDE application's Bookmarks menu shares
 homepage    = https://invent.kde.org/utilities/keditbookmarks
 license     = (GPL-2.0-only OR GPL-3.0-only) AND GPL-2.0-only AND LGPL-2.0-only

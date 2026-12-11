@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = knavalbattle
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 418caa4eeb3f69c8a935aa45d91fa681303f591fd1443aa645bb33786e5a0e0f  knavalbattle-26.08.2.tar.xz
+sha256      = 658fbcee1ff4102c0cef5452787d8542cc1a45f427f657cdecf63a284f2d75f2  knavalbattle-26.12.0.tar.xz
 description = Battleship: sink the hidden fleet, against the computer or over the network
 homepage    = https://apps.kde.org/knavalbattle/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kglobalaccel
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 114f1de1c4e2581f7a371939d7c01d6f836a4e30bb0ec3827c02cddb82209118  kglobalaccel-6.31.0.tar.xz
+sha256      = d5ad10eb041ef8f46074bb1df4cf3475888421d849bc667a7afc6c5bf8cc1640  kglobalaccel-6.32.0.tar.xz
 description = KDE Frameworks: global keyboard shortcuts through kglobalacceld
 homepage    = https://invent.kde.org/frameworks/kglobalaccel
 license     = LGPL-2.0-or-later

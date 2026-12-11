@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libvirt
-version     = 12.7.0
+version     = 12.9.0
 release     = 1
 source      = https://download.libvirt.org/libvirt-$version.tar.xz
-sha256      = 7ec1a04e7e4f4069353d4daac117bbe869287f5b202695de61fe1b079efb6cb6  libvirt-12.7.0.tar.xz
+sha256      = dcf579d8a949f4cbf56820529d48f200382a48ea12855ffded7c16a189353cd7  libvirt-12.9.0.tar.xz
 description = Virtualisation API and the libvirtd daemon, driving QEMU/KVM guests, networks and storage; virsh
 homepage    = https://libvirt.org
 license     = LGPL-2.1-or-later AND GPL-2.0-or-later

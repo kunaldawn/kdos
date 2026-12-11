@@ -11,9 +11,17 @@ icon: window
 
 # Tour
 
-Screenshots of KDOS in the order you meet it: the boot menu and the login, the desktop and its
-applications, the colour schemes it can wear, the installer and the text console. Every picture is
-KDOS {{VERSION}}, taken in a virtual machine.
+This page shows you what KDOS looks like before you download it. The screenshots follow the order
+in which you meet the system:
+
+- the boot menu and the login
+- the desktop and its applications
+- the colour schemes it can wear
+- the installer
+- the text console
+
+Every picture is KDOS {{VERSION}}, taken in a virtual machine. A virtual machine is a program that
+acts as a separate computer inside a window on another one.
 
 ::: js
 Select a picture to see it full size with its caption; the arrow keys step through them.
@@ -21,13 +29,20 @@ Select a picture to see it full size with its caption; the arrow keys step throu
 
 ## The pictures
 
-The desktop is KDE Plasma {{PLASMA}}, the KDE desktop, running on Wayland, with the KDE
-applications, all compiled for KDOS and dressed in its look. The *accents* are KDOS's {{ACCENTS}}
-colour schemes, and *Phosphor mode* draws the whole screen like an old CRT monitor.
+What you are looking at:
 
-To read more: [The desktop](book:02-user-guide/desktop.md) describes what each part does,
-[Theming](book:02-user-guide/theming.md) the accents and Phosphor mode, and
-[Installation](book:02-user-guide/installation.md) the installer page by page.
+- The desktop is KDE Plasma {{PLASMA}}, the KDE desktop, with the KDE applications. All of it is
+  compiled for KDOS and dressed in its look. Plasma runs on Wayland, the system that programs use
+  to put their windows on the screen.
+- The *accents* are KDOS's {{ACCENTS}} colour schemes.
+- *Phosphor mode* draws the whole screen like an old CRT monitor, the glass-tube kind of screen
+  that came before flat panels.
+
+The user guide in the KDOS book has more on each:
+
+- [The desktop](book:02-user-guide/desktop.md) describes what each part does.
+- [Theming](book:02-user-guide/theming.md) covers the accents and Phosphor mode.
+- [Installation](book:02-user-guide/installation.md) goes through the installer page by page.
 
 ::: gallery
 colour: phosphor-mode greeter
@@ -57,5 +72,6 @@ group: Terminal and console
 kdos-command console kdos-bb kdos-bb-face
 :::
 
-[Features](page:features) says what each of these is for, and [Get KDOS](page:download) how to
-boot the same ISO yourself.
+[Features](page:features) says what each of these is for. [Get KDOS](page:download) shows how to
+boot the same ISO yourself. The ISO is the disc image you download: one file that you write to a
+USB stick or start in a virtual machine.

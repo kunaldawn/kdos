@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = memtest86plus
-version     = 8.10
+version     = 9.10
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/memtest86plus/memtest86plus/archive/refs/tags/v$version.tar.gz
-sha256      = 5617bc42ae4572158988efd466954d08f25cbb78f1714164280064784c484f4d  memtest86plus-8.10.tar.gz
+sha256      = 27f1baf185112d3e8cd5c58cc7c6e9ab77aa9d55a664f19335ea809cc20c9a7c  memtest86plus-9.10.tar.gz
 description = Standalone memory tester that runs outside the operating system
 homepage    = https://www.memtest.org/
 license     = GPL-2.0-only

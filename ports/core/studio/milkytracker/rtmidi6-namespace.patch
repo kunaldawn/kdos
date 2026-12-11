@@ -1,0 +1,24 @@
+Subject: Forward-declare RtMidiIn in the rt::midi namespace
+
+RtMidi 6 declares its classes in the rt::midi namespace and brings them
+into the global one with a using-directive. MidiReceiver_pthread.h
+forward-declares a global class RtMidiIn, so a translation unit that
+includes it and RtMidi.h sees two different RtMidiIn classes, and the
+name used in MidiReceiver_pthread.cpp is the incomplete global one.
+The header cannot include RtMidi.h instead: SDL_Main.cpp includes it,
+and RtMidi's include directory is private to the midi target.
+
+To offer upstream: milkytracker/MilkyTracker
+---
+--- a/src/midi/posix/MidiReceiver_pthread.h
++++ b/src/midi/posix/MidiReceiver_pthread.h
+@@ -33,7 +33,8 @@
+ 
+ #include <vector>
+ 
+-class RtMidiIn;
++namespace rt { namespace midi { class RtMidiIn; } }
++using rt::midi::RtMidiIn;
+ 
+ class MidiReceiver
+ {

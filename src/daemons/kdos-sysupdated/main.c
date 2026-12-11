@@ -13,7 +13,7 @@
  * runs Acquire then Install, showing progress for the first. KDOS has no
  * systemd-sysupdated and no systemd; it has `kdos update` and kdos-bootctl.
  * This daemon is the bus face of those two, so a stock Discover drives a KDOS
- * update with no patch. It serves the API Discover 6.8.2 calls — the XML is
+ * update with no patch. It serves the API Discover 6.8.4 calls — the XML is
  * vendored in tests/ and the selftest diffs this daemon against it — and owns
  * no other systemd name.
  *
@@ -45,9 +45,9 @@
  * DISCOVER_TEST_SYSUPDATE=1, and `--root` puts every file it reads and writes
  * under a fixture; together they are how it is tested without root.
  *
- * It exits 1 when its bus goes away, for the supervisor to restart it with
- * the bus, and 3 when another process owns one of its names, which a restart
- * cannot change. SIGHUP rereads every file it serves from.
+ * It exits 1 when its bus goes away, for the supervisor to restart it on
+ * the new one, and 3 when another process owns one of its names, which a
+ * restart cannot change. SIGHUP rereads every file it serves from.
  * ---------------------------------
  */
 

@@ -11,7 +11,7 @@
 # A bus of its own whose service directory holds the shipped
 # io.kdos.Runner.service with Exec pointed at the binary under test, so the
 # first Match starts the runner the way KRunner's first query does. Then
-# KRunner's calls in KRunner's order (krunner 6.31 dbusrunner.cpp): Config,
+# KRunner's calls in KRunner's order (krunner 6.32 dbusrunner.cpp): Config,
 # Actions, Match, SetActivationToken, Run, Teardown, on both paths. A Run
 # sent after Teardown, as KRunner on Wayland can, still runs within the
 # grace (0.6 s here). A library Match is held open on a slow server while

@@ -32,3 +32,4 @@ libvirt
 libvirt-glib
 spice-gtk
 krdp
+spice-vdagent

@@ -168,6 +168,7 @@ n_mon=$(grep -c 'member=Notify' "$D/monitor")
 ok "dbus-monitor counts the same $n_mon Notify calls"
 grep -q 'string "KDOS Tools"' "$D/monitor" || fail "a notice is not sent as KDOS Tools"
 ! grep -q 'string "KDOS"$' "$D/monitor" || fail "a notice is sent as KDOS"
+grep -q 'string "default"' "$D/monitor" || fail "no notice offers a click on itself as its default action"
 kill $KNP 2>/dev/null; wait $KNP 2>/dev/null
 
 # ── --bless ────────────────────────────────────────────────────────────

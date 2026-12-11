@@ -45,9 +45,14 @@ struct CatalogueRow {
     QString category;
     QString tagline;
     quint64 bytes = 0;
-    // A `deb` row names this id: the application is its publisher's own .deb
-    // release, which no Debian component describes.
+    // A `deb` or `repo` row names this id: the application is its
+    // publisher's own package, which no Debian component describes; a `repo`
+    // row's comes from the publisher's apt repository.
     bool vendorDeb = false;
+    bool vendorRepo = false;
+    // A `bin` row names this id: the application is its publisher's own
+    // archive, unpacked into its box.
+    bool vendorDownload = false;
     // An `about` row's fields, for a row no Debian component describes; a
     // component fills only what these leave empty.
     QString license;
@@ -88,10 +93,31 @@ struct CatalogueListing {
     QString tagline;
     quint64 bytes = 0;
     bool installed = false;
+    // The row's last field, `proprietary` for a row under its vendor's
+    // licence; `box`, or no such field, is a plain box application.
+    bool proprietary = false;
 };
 
 QList<CatalogueListing> parseCatalogueListing(const QByteArray &out);
 QList<CatalogueGroup> parseGroupListing(const QByteArray &out);
+
+// ── /ports/groups ───────────────────────────────────────────────────────
+
+// The native groups: `group <id> <title>`, then member ports up to the next
+// group line; `#` starts a comment. A group whose id is the id of a
+// catalogue group is the same group, its native half.
+struct NativeGroup {
+    QString id;
+    QString title;
+    QStringList members;
+};
+
+QList<NativeGroup> parseNativeGroups(const QByteArray &text);
+
+// What a member installs when it is a meta port, a recipe with no `source =`
+// line, which installs nothing of its own and pulls in its `depends`
+// (kde-gear-games): those names. Empty for any other recipe.
+QStringList metaPortMembers(const QByteArray &kpkgbuild);
 
 // ── kdos-appbox catalogue --chain ───────────────────────────────────────
 
@@ -104,6 +130,19 @@ struct ChainRow {
 };
 
 QHash<QString, ChainRow> parseChainListing(const QByteArray &out);
+
+// ── kdos-appbox catalogue --updates ─────────────────────────────────────
+
+// A store box whose image is not the digest the catalogue gives its chain
+// now: `kdos-appbox update` builds it again. `built` is empty for an image
+// that carries no digest.
+struct CatalogueUpdate {
+    QString id;
+    QString built;
+    QString wanted;
+};
+
+QHash<QString, CatalogueUpdate> parseUpdateListing(const QByteArray &out);
 
 // What a store-lane build of an application on `parent` adds to its own
 // size: the bytes of every row up its chain whose image is not built yet.
@@ -241,6 +280,12 @@ struct SlotsState;
 // `installed` is not the running slot's version), and nothing when the armed
 // slot already holds exactly the offered version.
 bool updateOffer(const QByteArray &updateJson, const SlotsState &boot, QString *version = nullptr);
+
+// update.json's `dropped`: the packages installed on purpose that the ports
+// tree in place has no port for, which nothing updates and a slot image
+// leaves out. Only names a package may have are kept; empty when there are
+// none or the document is not the tool's.
+QStringList droppedPackages(const QByteArray &updateJson);
 
 // The findings of `kdos cve --json` the offered update closes: a finding
 // whose port is one of update.json's `packages`, which the update takes to a

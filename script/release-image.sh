@@ -118,8 +118,12 @@ fi
     { echo "release-image: $KEY and ${KEY%.key}.pub are both needed" >&2; exit 2; }
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+# The scratch directory is a tmpfs of this namespace's own: the layer's
+# whiteouts are 0/0 character devices, which overlayfs refuses to create,
+# and a container's /tmp is overlayfs, so made there the first mknod fails.
 TOOLS=$(mktemp -d "${TMPDIR:-/tmp}/kdos-release-image.XXXXXX")
-trap 'umount "$TOOLS/stage" 2>/dev/null; rm -rf "$TOOLS"' EXIT
+trap 'umount "$TOOLS/stage" 2>/dev/null; umount "$TOOLS" 2>/dev/null; rm -rf "$TOOLS"' EXIT
+mount -t tmpfs -o mode=0700 kdos-release-image "$TOOLS"
 LAYER=$TOOLS/layer
 mkdir -m 0755 "$LAYER" "$TOOLS/stage"
 install -d -m 0755 -o 0 -g 0 "$LAYER/mnt" "$LAYER/media" "$LAYER/boot" "$LAYER/boot/efi"

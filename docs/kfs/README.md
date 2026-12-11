@@ -1,51 +1,63 @@
 # KDOS from Scratch
 
-This book gives the commands. It shows how KDOS is built from source, phase by phase and package by
-package, and how a running KDOS machine is looked after, one task at a time. It is the second of
-KDOS's two books. [The KDOS book](../kdos/README.md) explains what each part of the system is and
-why it was chosen. Where the two books cover the same ground, this one links to the other rather
-than repeating it.
+This book gives the commands. It is for two kinds of reader: someone who wants to build KDOS from
+its source code, and someone who looks after a running KDOS machine. For the first it shows the
+build [phase](../kdos/06-reference/glossary.md#phase) by phase and package by package. A phase is
+one stage of the build. For the second it covers the upkeep of a machine, one task at a time.
+
+It is the second of KDOS's two books. [The KDOS book](../kdos/README.md) explains what each part
+of the system is and why it was chosen. Where the two books cover the same ground, this one links
+to the other rather than repeating it.
 
 Where to start depends on what you are doing:
 
 - **Running or administering a KDOS machine.** Go straight to
-  [Part XVI, System administration](16-wiki/intro.md). Its chapters are self-contained tasks:
-  services, boot, storage, security, networking, hardware, packages, the desktop and
-  troubleshooting.
+  [Part XVI, System administration](16-wiki/intro.md). Each of its chapters is one self-contained
+  task, so you can read only the one you need. They cover services, boot, storage, security,
+  networking, hardware, packages, the desktop and troubleshooting.
 - **Building KDOS yourself.** Read the [front matter](00-front/intro.md) first, then Parts I to XV
-  in order. Each part is one stage of the build, from preparing the host to writing the ISO.
+  in order. Each part is one stage of the build. The first prepares the host, which is the machine
+  you build on. The last writes the ISO, a disc image file.
 - **Looking up one package.** From Part V to Part XIV, each phase's part has a chapter for each
   [shelf](../kdos/06-reference/glossary.md#shelf), the subject directory a package is filed under.
   The bootstrap packages of Part III, such as musl libc, Bash, GCC and kpkg, each have a chapter of
-  their own. A package's page or card gives its version, sources, dependencies, patches, how it is built and
-  installed, and what it installs. [Reading a package page](00-front/reading-a-package-page.md)
-  explains the layout.
+  their own. A package's page or card gives its version, sources, dependencies, patches, how it is
+  built and installed, and what it installs.
+  [Reading a package page](00-front/reading-a-package-page.md) explains the layout.
 - **Looking something up.** [Part XVII, Appendices](17-appendices/intro.md) holds the reference
   material: the canonical build shapes, a glossary of build flags, build times, licences and a
   glossary of terms.
 
-**Edition.** The book always matches the source tree it was rendered from. The edition line on
-its title page names the KDOS version, the edition, the commit and that commit's date:
+**Edition.** The edition tells you which state of the source tree your copy of the book describes.
+The book always matches the source tree it was rendered from. Rendering means turning the book's
+source files into the HTML and PDF you read. The edition line on the book's title page names the
+KDOS version, the edition, the commit and that commit's date. A commit is one recorded state of
+the source tree in git, the version control system. The edition is named in one of three ways:
 
 - a commit carrying a `v*` release tag renders as the *release edition* of that tag;
 - any other commit renders as the *development edition*;
 - setting `KDOS_EDITION` when rendering names the edition outright.
 
 The book published on [kdos.dev](https://kdos.dev/kfs/) is rendered from `main`, so it is the
-development edition. Every KDOS release carries the PDF and HTML of its own commit, the edition
-that matches the system it ships.
+development edition. Every KDOS release carries the PDF and HTML of its own commit. That is the
+edition that matches the system the release ships.
 
-**How it is made.** The narrative chapters are written by hand under `docs/kfs/`. The package
-pages are not: `make book` generates each one from its recipe every time the book is rendered, so a
-package page cannot describe a recipe other than the one in the tree. Sizes, build times and
-installed contents come from a snapshot of a built tree kept under `docs/kfs/data/`, which
-`make book-data` refreshes after a build.
+**How it is made.** The book has two kinds of page, and they are written in different ways:
+
+- The narrative chapters are written by hand under `docs/kfs/`.
+- The package pages are generated. `make book` writes each one from its
+  [recipe](../kdos/06-reference/glossary.md#recipe), the files that describe how to build one
+  package, every time the book is rendered. A package page therefore cannot describe a recipe
+  other than the one in the tree.
+
+Sizes, build times and installed contents come from a snapshot of a built tree kept under
+`docs/kfs/data/`. `make book-data` refreshes that snapshot after a build.
 
 ## Contents
 
-Every part and hand-written chapter, in reading order, numbered as the rendered book numbers
-them. The package pages are generated when the book is rendered, so each phase's part lists its
-generated chapters, one per shelf, without links.
+This list names every part and hand-written chapter, in reading order, numbered as the rendered
+book numbers them. The package pages are generated when the book is rendered, so each phase's part
+lists its generated chapters, one per shelf, without links.
 
 <!-- testing/booknav.py --write writes the list between the book-contents markers. -->
 
@@ -59,7 +71,7 @@ generated chapters, one per shelf, without links.
 
 ### [Part I. Preparing](01-preparing/intro.md)
 
-1. [The build host and the os-dev container](01-preparing/host-container.md)
+1. [The build host and the builder image](01-preparing/host-container.md)
 2. [Sources and the archive](01-preparing/sources.md)
 3. [The fs/ overlay](01-preparing/fs-overlay.md)
 4. [The build tree](01-preparing/build-tree.md)
@@ -127,152 +139,154 @@ Chapters 174–226, the generated package chapters, one per shelf: `base`, `boot
 
 ### [Part XI. Toolkits](11-toolkits/intro.md)
 
-Chapters 227–282, the generated package chapters, one per shelf: `auth`, `devtools`, `vcs`, `editors`, `shells`, `files`, `disk`, `optical`, `crypto`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `chat`, `web-engines`, `graphics-libs`, `image-libs`, `graphics`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `spelling`, `gtk`, `qt6`, `qt5`, `qt-extra`, `kf6`, `kde`, `toolkits`, `audio-io`, `audio-dsp`, `music-players`, `media-frameworks`, `video-players`, `game-libs`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `bioscience`, `gis`, `eda`, `sdr`, `hamradio`, `ai`, `python-libs`, `python-gui`, `src-art`, `src-system`.
+Chapters 227–281, the generated package chapters, one per shelf: `auth`, `devtools`, `vcs`, `editors`, `shells`, `files`, `disk`, `optical`, `crypto`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `web-engines`, `graphics-libs`, `image-libs`, `graphics`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `spelling`, `gtk`, `qt6`, `qt5`, `qt-extra`, `kf6`, `kde`, `toolkits`, `audio-io`, `audio-dsp`, `music-players`, `media-frameworks`, `video-players`, `game-libs`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `bioscience`, `gis`, `eda`, `sdr`, `hamradio`, `ai`, `python-libs`, `python-gui`, `src-art`, `src-system`.
 
 ### [Part XII. Applications](12-apps/intro.md)
 
-Chapters 283–343, the generated package chapters, one per shelf: `devtools`, `vcs`, `editors`, `doctools`, `database`, `archiver`, `shells`, `cli`, `files`, `sysmon`, `mobile`, `disk`, `optical`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `chat`, `browsers`, `graphics-libs`, `image-libs`, `graphics`, `3d`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `accessibility`, `i18n`, `spelling`, `kde`, `audio-io`, `studio`, `music-players`, `media-frameworks`, `video-players`, `video-tools`, `games-action`, `games-shooter`, `games-strategy`, `games-rpg`, `games-board`, `emulators`, `libretro`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `gis`, `eda`, `embedded`, `sdr-hw`, `sdr`, `hamradio`, `ai`.
+Chapters 282–342, the generated package chapters, one per shelf: `devtools`, `vcs`, `editors`, `doctools`, `database`, `archiver`, `shells`, `cli`, `files`, `sysmon`, `mobile`, `disk`, `optical`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `chat`, `browsers`, `graphics-libs`, `image-libs`, `graphics`, `3d`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `accessibility`, `i18n`, `spelling`, `kde`, `audio-io`, `studio`, `music-players`, `media-frameworks`, `video-players`, `video-tools`, `games-action`, `games-shooter`, `games-strategy`, `games-rpg`, `games-board`, `emulators`, `libretro`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `gis`, `eda`, `embedded`, `sdr-hw`, `sdr`, `hamradio`, `ai`.
 
 ### [Part XIII. The desktop](13-desktop/intro.md)
 
-Chapters 344–358, the generated package chapters, one per shelf: `auth`, `sysmon`, `hardware`, `input`, `disk`, `filesystem`, `security`, `transfer`, `graphics`, `xdg`, `kde`, `printing`, `src-art`, `src-daemons`, `src-desktop`.
+Chapters 343–357, the generated package chapters, one per shelf: `auth`, `sysmon`, `hardware`, `input`, `disk`, `filesystem`, `security`, `transfer`, `graphics`, `xdg`, `kde`, `printing`, `src-art`, `src-daemons`, `src-desktop`.
 
 ### [Part XIV. The kernel](14-kernel/intro.md)
 
-359. [Configuring the kernel](14-kernel/configuring.md)
-360. [Building the kernel](14-kernel/building.md)
-361. [Installing the kernel](14-kernel/installing.md)
+358. [Configuring the kernel](14-kernel/configuring.md)
+359. [Building the kernel](14-kernel/building.md)
+360. [Installing the kernel](14-kernel/installing.md)
 
-Chapters 362–363, the generated package chapters, one per shelf: `boot`, `devtools`.
+Chapters 361–362, the generated package chapters, one per shelf: `boot`, `devtools`.
 
 ### [Part XV. The image](15-image/intro.md)
 
-364. [The binary host](15-image/010-binhost.md)
-365. [The package store](15-image/015-pkgstore.md)
-366. [The image stage](15-image/017-stage.md)
-367. [Cleaning up the root](15-image/020-cleanup.md)
-368. [The application launchers](15-image/030-launchers.md)
-369. [Sweeping orphaned packages](15-image/040-orphans.md)
-370. [Stamping the build identity](15-image/045-identity.md)
-371. [Seeding the theme](15-image/050-theme.md)
-372. [The udev hardware database](15-image/060-udev-hwdb.md)
-373. [Creating the homes](15-image/070-user.md)
-374. [The manual index](15-image/080-whatis.md)
-375. [The font cache](15-image/085-fontcache.md)
-376. [The software catalogue](15-image/086-swcatalog.md)
-377. [The image gates](15-image/087-gates.md)
-378. [The image ledger](15-image/088-ledger.md)
-379. [The initramfs](15-image/090-initramfs.md)
-380. [The initramfs init](15-image/091-initramfs-init.md)
-381. [The pack store and the base pack](15-image/100-packs.md)
-382. [The recipe tree and the source offer](15-image/105-ports.md)
+363. [The binary host](15-image/010-binhost.md)
+364. [The package store](15-image/015-pkgstore.md)
+365. [The image stage](15-image/017-stage.md)
+366. [Cleaning up the root](15-image/020-cleanup.md)
+367. [The application launchers](15-image/030-launchers.md)
+368. [Sweeping orphaned packages](15-image/040-orphans.md)
+369. [Stamping the build identity](15-image/045-identity.md)
+370. [Seeding the theme](15-image/050-theme.md)
+371. [The udev hardware database](15-image/060-udev-hwdb.md)
+372. [Creating the homes](15-image/070-user.md)
+373. [The manual index](15-image/080-whatis.md)
+374. [The font cache](15-image/085-fontcache.md)
+375. [The software catalogue](15-image/086-swcatalog.md)
+376. [The image gates](15-image/087-gates.md)
+377. [The image ledger](15-image/088-ledger.md)
+378. [The initramfs](15-image/090-initramfs.md)
+379. [The initramfs init](15-image/091-initramfs-init.md)
+380. [The pack store and the base pack](15-image/100-packs.md)
+381. [The recipe tree and the source offer](15-image/105-ports.md)
+382. [The /etc release lists](15-image/108-etc-pristine.md)
 383. [The ISO](15-image/110-iso.md)
+384. [The SDK image](15-image/115-sdk.md)
 
 ### [Part XVI. System administration](16-wiki/intro.md)
 
 #### System
 
-384. [Init and runlevels](16-wiki/init-and-runlevels.md)
-385. [Services](16-wiki/services.md)
-386. [Writing a service](16-wiki/writing-a-service.md)
-387. [Timers](16-wiki/timers.md)
-388. [Logs](16-wiki/logs.md)
-389. [Modules and sysctl](16-wiki/modules-and-sysctl.md)
-390. [zram and swap](16-wiki/zram-and-swap.md)
-391. [Out of memory](16-wiki/out-of-memory.md)
-392. [Time and NTP](16-wiki/time-and-ntp.md)
-393. [Locale and console](16-wiki/locale-and-console.md)
-394. [Users and groups](16-wiki/users-and-groups.md)
+385. [Init and runlevels](16-wiki/init-and-runlevels.md)
+386. [Services](16-wiki/services.md)
+387. [Writing a service](16-wiki/writing-a-service.md)
+388. [Timers](16-wiki/timers.md)
+389. [Logs](16-wiki/logs.md)
+390. [Modules and sysctl](16-wiki/modules-and-sysctl.md)
+391. [zram and swap](16-wiki/zram-and-swap.md)
+392. [Out of memory](16-wiki/out-of-memory.md)
+393. [Time and NTP](16-wiki/time-and-ntp.md)
+394. [Locale and console](16-wiki/locale-and-console.md)
+395. [Users and groups](16-wiki/users-and-groups.md)
 
 #### Boot
 
-395. [Boot menu and kernel parameters](16-wiki/boot-menu-and-kernel-parameters.md)
-396. [The initramfs and the rescue shell](16-wiki/initramfs-and-rescue.md)
-397. [Microcode and firmware](16-wiki/microcode-and-firmware.md)
-398. [A/B slots and rollback](16-wiki/ab-slots-and-rollback.md)
-399. [Live persistence](16-wiki/live-persistence.md)
+396. [Boot menu and kernel parameters](16-wiki/boot-menu-and-kernel-parameters.md)
+397. [The initramfs and the rescue shell](16-wiki/initramfs-and-rescue.md)
+398. [Microcode and firmware](16-wiki/microcode-and-firmware.md)
+399. [A/B slots and rollback](16-wiki/ab-slots-and-rollback.md)
+400. [Live persistence](16-wiki/live-persistence.md)
 
 #### Storage
 
-400. [Filesystems and fstab](16-wiki/filesystems-and-fstab.md)
-401. [Storage and removable media](16-wiki/storage-and-removable-media.md)
-402. [Encrypted root](16-wiki/encrypted-root.md)
-403. [LVM and RAID](16-wiki/lvm-and-raid.md)
-404. [Disk health](16-wiki/disk-health.md)
-405. [Backups](16-wiki/backups.md)
+401. [Filesystems and fstab](16-wiki/filesystems-and-fstab.md)
+402. [Storage and removable media](16-wiki/storage-and-removable-media.md)
+403. [Encrypted root](16-wiki/encrypted-root.md)
+404. [LVM and RAID](16-wiki/lvm-and-raid.md)
+405. [Disk health](16-wiki/disk-health.md)
+406. [Backups](16-wiki/backups.md)
 
 #### Security
 
-406. [sudo, PAM and polkit](16-wiki/sudo-pam-polkit.md)
-407. [Login and autologin](16-wiki/login-and-autologin.md)
-408. [Screen lock](16-wiki/screen-lock.md)
-409. [Fingerprints, FIDO keys and smart cards](16-wiki/fingerprint-fido-smartcards.md)
-410. [Firewall](16-wiki/firewall.md)
-411. [SSH server](16-wiki/ssh-server.md)
-412. [Signing keys and trust](16-wiki/signing-keys-and-trust.md)
+407. [sudo, PAM and polkit](16-wiki/sudo-pam-polkit.md)
+408. [Login and autologin](16-wiki/login-and-autologin.md)
+409. [Screen lock](16-wiki/screen-lock.md)
+410. [Fingerprints, FIDO keys and smart cards](16-wiki/fingerprint-fido-smartcards.md)
+411. [Firewall](16-wiki/firewall.md)
+412. [SSH server](16-wiki/ssh-server.md)
+413. [Signing keys and trust](16-wiki/signing-keys-and-trust.md)
 
 #### Networking
 
-413. [NetworkManager](16-wiki/networkmanager.md)
-414. [DNS](16-wiki/dns.md)
-415. [VPN](16-wiki/vpn.md)
-416. [Mobile broadband](16-wiki/mobile-broadband.md)
-417. [Access point](16-wiki/access-point.md)
-418. [Wireless regulatory domain](16-wiki/wireless-regulatory-domain.md)
-419. [File sharing](16-wiki/file-sharing.md)
-420. [Avahi and mDNS](16-wiki/avahi-and-mdns.md)
+414. [NetworkManager](16-wiki/networkmanager.md)
+415. [DNS](16-wiki/dns.md)
+416. [VPN](16-wiki/vpn.md)
+417. [Mobile broadband](16-wiki/mobile-broadband.md)
+418. [Access point](16-wiki/access-point.md)
+419. [Wireless regulatory domain](16-wiki/wireless-regulatory-domain.md)
+420. [File sharing](16-wiki/file-sharing.md)
+421. [Avahi and mDNS](16-wiki/avahi-and-mdns.md)
 
 #### Hardware
 
-421. [udev and device groups](16-wiki/udev-and-device-groups.md)
-422. [Bluetooth](16-wiki/bluetooth.md)
-423. [Printing and scanning](16-wiki/printing-and-scanning.md)
-424. [Audio](16-wiki/audio.md)
-425. [Displays and scaling](16-wiki/displays-and-scaling.md)
-426. [Graphics drivers](16-wiki/graphics-drivers.md)
-427. [Power management](16-wiki/power-management.md)
-428. [Laptops](16-wiki/laptops.md)
-429. [Firmware updates](16-wiki/firmware-updates.md)
+422. [udev and device groups](16-wiki/udev-and-device-groups.md)
+423. [Bluetooth](16-wiki/bluetooth.md)
+424. [Printing and scanning](16-wiki/printing-and-scanning.md)
+425. [Audio](16-wiki/audio.md)
+426. [Displays and scaling](16-wiki/displays-and-scaling.md)
+427. [Graphics drivers](16-wiki/graphics-drivers.md)
+428. [Power management](16-wiki/power-management.md)
+429. [Laptops](16-wiki/laptops.md)
+430. [Firmware updates](16-wiki/firmware-updates.md)
 
 #### Packages and applications
 
-430. [kpkg](16-wiki/kpkg.md)
-431. [Updating](16-wiki/updating.md)
-432. [Local rebuilds and kdos march](16-wiki/local-rebuilds-and-march.md)
-433. [Packs](16-wiki/packs.md)
-434. [Boxes](16-wiki/boxes.md)
-435. [Containers](16-wiki/containers.md)
-436. [Virtual machines](16-wiki/virtual-machines.md)
+431. [kpkg](16-wiki/kpkg.md)
+432. [Updating](16-wiki/updating.md)
+433. [Local rebuilds and kdos march](16-wiki/local-rebuilds-and-march.md)
+434. [Packs](16-wiki/packs.md)
+435. [Boxes](16-wiki/boxes.md)
+436. [Containers](16-wiki/containers.md)
+437. [Virtual machines](16-wiki/virtual-machines.md)
 
 #### Desktop
 
-437. [Session and environment](16-wiki/session-and-environment.md)
-438. [Shortcuts and window rules](16-wiki/shortcuts-and-window-rules.md)
-439. [The panel and the launcher](16-wiki/panel-and-launcher.md)
-440. [Xwayland and X11 applications](16-wiki/xwayland-and-x11-apps.md)
-441. [Input methods](16-wiki/input-methods.md)
-442. [Fonts and theming](16-wiki/fonts-and-theming.md)
-443. [Accessibility](16-wiki/accessibility.md)
-444. [Portals and screen sharing](16-wiki/portals-and-screen-sharing.md)
+438. [Session and environment](16-wiki/session-and-environment.md)
+439. [Shortcuts and window rules](16-wiki/shortcuts-and-window-rules.md)
+440. [The panel and the launcher](16-wiki/panel-and-launcher.md)
+441. [Xwayland and X11 applications](16-wiki/xwayland-and-x11-apps.md)
+442. [Input methods](16-wiki/input-methods.md)
+443. [Fonts and theming](16-wiki/fonts-and-theming.md)
+444. [Accessibility](16-wiki/accessibility.md)
+445. [Portals and screen sharing](16-wiki/portals-and-screen-sharing.md)
 
 #### Troubleshooting
 
-445. [Diagnostics](16-wiki/diagnostics.md)
-446. [Desktop troubleshooting](16-wiki/desktop-troubleshooting.md)
-447. [Recovering an unbootable system](16-wiki/recovering-an-unbootable-system.md)
+446. [Diagnostics](16-wiki/diagnostics.md)
+447. [Desktop troubleshooting](16-wiki/desktop-troubleshooting.md)
+448. [Recovering an unbootable system](16-wiki/recovering-an-unbootable-system.md)
 
 ### [Part XVII. Appendices](17-appendices/intro.md)
 
-448. [Canonical build shapes](17-appendices/build-shapes.md)
-449. [Flag glossary](17-appendices/flag-glossary.md)
-450. [Build times](17-appendices/sbu.md)
-451. [Licences](17-appendices/licences.md)
-452. [Glossary](17-appendices/glossary.md)
+449. [Canonical build shapes](17-appendices/build-shapes.md)
+450. [Flag glossary](17-appendices/flag-glossary.md)
+451. [Build times](17-appendices/sbu.md)
+452. [Licences](17-appendices/licences.md)
+453. [Glossary](17-appendices/glossary.md)
 
 <!-- /book-contents -->
 
 ## See also
 
-- [The KDOS book](../kdos/README.md): the authority on how KDOS works
-- [How KDOS is built](../kdos/05-developer/how-kdos-is-built.md): the build told once, end to end
-- [Writing ports](../kdos/05-developer/writing-ports.md): the recipe format every package page is generated from
+- [The KDOS book](../kdos/README.md): the first book, and the authority on how KDOS works
+- [How KDOS is built](../kdos/05-developer/how-kdos-is-built.md): the whole build told once, from start to finish
+- [Writing ports](../kdos/05-developer/writing-ports.md): the recipe format that every package page is generated from

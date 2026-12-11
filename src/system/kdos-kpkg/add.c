@@ -578,9 +578,9 @@ int add_main(int argc, char **argv)
 	}
 
 	if (!pkgfile) {
-		printf("Usage: kpkgadd [--force] [--root <path>] "
+		fprintf(stderr, "Usage: kpkgadd [--force] [--root <path>] "
 		       "<package.tar.xz>\n");
-		return 1;
+		return 2;
 	}
 	if (!kb_path_exists(pkgfile)) {
 		kp_err("Package file not found: %s", pkgfile);

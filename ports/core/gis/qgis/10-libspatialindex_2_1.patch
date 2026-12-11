@@ -1,12 +1,22 @@
-Author: Holger Jaekel <holger.jaekel@gmx.de>
-Summary: Remove warning for libspatialindex >=2.1 as patch has been applied
-         in Alpine Linux
-----
+Subject: [PATCH] Remove the configure error for libspatialindex 2.1 and later
+
+Removes the configure error QGIS raises for libspatialindex 2.1 or later, so
+QGIS builds against the tree's [libspatialindex](#port-libspatialindex) 2.1.0.
+The error stands for [libspatialindex issue
+276](https://github.com/libspatialindex/libspatialindex/issues/276): an
+unpatched 2.1 nearest-neighbour search measures each leaf entry through the
+bounding-box form of `getMinimumDistance()`, never the data form that
+`src/core/qgsspatialindex.cpp` overrides to measure a feature's stored
+geometry and apply the maximum distance, so
+`QgsSpatialIndex::nearestNeighbor()` would rank features by their bounding
+boxes and test the maximum distance against the box rather than the feature.
+The libspatialindex port carries the fix, and the refusal may be removed only
+while it does.
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -456,9 +456,6 @@
-     set(SPATIALINDEX_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/external/spatialindex/include)
+@@ -455,9 +455,6 @@
+     include_directories(BEFORE SYSTEM ${CMAKE_SOURCE_DIR}/external/spatialindex/include)
    else()
      find_package(Spatialindex REQUIRED)
 -    if(SPATIALINDEX_VERSION VERSION_GREATER_EQUAL "2.1")

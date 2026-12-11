@@ -9,6 +9,8 @@
 # ---------------------------------
 
 autoconf
+patch -p1 -i "$PORT_SRC/flex27-yyread.patch"
+
 export LDFLAGS="$LDFLAGS -Wl,--strip-debug"
 ./configure --prefix=/usr \
 	--with-solver='z3 --in' \

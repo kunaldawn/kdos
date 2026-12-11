@@ -1,0 +1,37 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = rime-data
+version     = 2026.12.06
+release     = 1
+_prelude    = cdda3e9a58eb8e980004c69daecd7692df48c02b
+_essay      = d95eeae056df429ecf993038c325a216f0b28c5b
+_luna       = 84685a7e7793e43278ca29368977b79d74d37a03
+_stroke     = 1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48
+_bopomofo   = 6085c9a38a4a728047862b33d67eee18aa86f3b9
+_cangjie    = fcb3d7dd94ac1304663d575727d24d8107f6b082
+_terra      = 723e51bc266cf9464530c1ddedb856aa18e3da34
+source      = $name-$version.tar.gz::https://github.com/rime/rime-prelude/archive/$_prelude.tar.gz
+source      = rime-essay-$_essay.tar.gz::https://github.com/rime/rime-essay/archive/$_essay.tar.gz
+source      = rime-luna-pinyin-$_luna.tar.gz::https://github.com/rime/rime-luna-pinyin/archive/$_luna.tar.gz
+source      = rime-stroke-$_stroke.tar.gz::https://github.com/rime/rime-stroke/archive/$_stroke.tar.gz
+source      = rime-bopomofo-$_bopomofo.tar.gz::https://github.com/rime/rime-bopomofo/archive/$_bopomofo.tar.gz
+source      = rime-cangjie-$_cangjie.tar.gz::https://github.com/rime/rime-cangjie/archive/$_cangjie.tar.gz
+source      = rime-terra-pinyin-$_terra.tar.gz::https://github.com/rime/rime-terra-pinyin/archive/$_terra.tar.gz
+sha256      = fc01cb5e085ca0c1acad6686194c74b99c29f47ba167fa1c788f4c70ddd81a62  rime-data-2026.12.06.tar.gz
+sha256      = 19a0f5ec89cf751daecf06d703a9019769382d53706b987f1fd9fed9abfe3575  rime-essay-d95eeae056df429ecf993038c325a216f0b28c5b.tar.gz
+sha256      = 10bb621d43b6d979101e790163b8648aa7f2d71e7b06b0de2777cfc9b939bac1  rime-luna-pinyin-84685a7e7793e43278ca29368977b79d74d37a03.tar.gz
+sha256      = 1347a57ab4cf269be9b1c49ce50facfe60617207f2780604fe82914070da8a80  rime-stroke-1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48.tar.gz
+sha256      = 5fc0719e8fe9b2eb8aa05c505ffb2b39d972e637951531182dd7d745a83bda51  rime-bopomofo-6085c9a38a4a728047862b33d67eee18aa86f3b9.tar.gz
+sha256      = b152761d35754963b00f6ab426902fb8f9e06b259cc4b9baad378399fb22ab9c  rime-cangjie-fcb3d7dd94ac1304663d575727d24d8107f6b082.tar.gz
+sha256      = 34dd53684366f2e6b6598fa019ab68171aaa738da064768fab0d4349530f5841  rime-terra-pinyin-723e51bc266cf9464530c1ddedb856aa18e3da34.tar.gz
+description = Rime's preset schemas and dictionaries: Luna Pinyin, Terra Pinyin, Bopomofo, Cangjie 5 and Stroke
+homepage    = https://github.com/rime/plum
+license     = LGPL-3.0-only

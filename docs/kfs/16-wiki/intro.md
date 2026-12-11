@@ -2,23 +2,33 @@
 
 <!-- kfs:order [System] init-and-runlevels services writing-a-service timers logs modules-and-sysctl zram-and-swap out-of-memory time-and-ntp locale-and-console users-and-groups [Boot] boot-menu-and-kernel-parameters initramfs-and-rescue microcode-and-firmware ab-slots-and-rollback live-persistence [Storage] filesystems-and-fstab storage-and-removable-media encrypted-root lvm-and-raid disk-health backups [Security] sudo-pam-polkit login-and-autologin screen-lock fingerprint-fido-smartcards firewall ssh-server signing-keys-and-trust [Networking] networkmanager dns vpn mobile-broadband access-point wireless-regulatory-domain file-sharing avahi-and-mdns [Hardware] udev-and-device-groups bluetooth printing-and-scanning audio displays-and-scaling graphics-drivers power-management laptops firmware-updates [Packages and applications] kpkg updating local-rebuilds-and-march packs boxes containers virtual-machines [Desktop] session-and-environment shortcuts-and-window-rules panel-and-launcher xwayland-and-x11-apps input-methods fonts-and-theming accessibility portals-and-screen-sharing [Troubleshooting] diagnostics desktop-troubleshooting recovering-an-unbootable-system -->
 
-This part is about running a KDOS machine rather than building one. Each chapter takes one
-subject, such as the firewall, a [printer]{.idx} or a system that will not boot, and gives the
-commands for it in the manner of a wiki: what is installed, which file configures it, how to use
-it, and what to do when it fails. The chapters can be read in any order.
+This part is for running a KDOS machine. The earlier parts are about building one. Turn here
+when you want to set something up, such as the firewall or a [printer]{.idx}, or when something
+has gone wrong, such as a system that will not boot.
+
+Each chapter takes one subject and works like a wiki page. It gives the commands for that subject
+and tells you what is installed, which file configures it, how to use it, and what to do when it
+fails. You can read the chapters in any order.
 
 Every chapter has the same sections, in this order: Installation, Configuration, Usage, Tips,
-Troubleshooting, Known gaps and See also; `testing/docscheck.sh` refuses a chapter in this part
-that departs from them. A configuration file shown on a page is read from the tree each time the
-book is rendered, so it is the file KDOS ships. The chapters give numbered procedures; why a
-mechanism works the way it does is in [the KDOS book](../../kdos/README.md), which every chapter
-links to. A step that has not been carried out on a running machine says so where it is given.
+Troubleshooting, Known gaps and See also. A check script, `testing/docscheck.sh`, refuses a
+chapter in this part that departs from them, so you can rely on finding the same section in the
+same place on every page.
+
+A few things hold for every chapter:
+
+- A configuration file shown on a page is read from the KDOS source tree each time the book is
+  rendered, so it is the file KDOS ships.
+- The chapters give numbered procedures. Why a mechanism works the way it does is in
+  [the KDOS book](../../kdos/README.md), which every chapter links to.
+- A step that has not been carried out on a running machine says so where it is given.
 
 The chapters fall into nine groups.
 
 ## System
 
-Starting and stopping what runs, its logs, memory, time, language and accounts.
+Starting and stopping the programs the system runs, and their logs. Also memory, time, language
+and user accounts.
 
 - [Init and runlevels](init-and-runlevels.md)
 - [Services](services.md)
@@ -34,7 +44,9 @@ Starting and stopping what runs, its logs, memory, time, language and accounts.
 
 ## Boot
 
-The boot menu, the initramfs, microcode, the two slots and the live medium's own store.
+Starting the machine: the boot menu, the initramfs (the small filesystem the kernel loads into
+memory first), microcode (the processor's own correction patches), the two slots that each hold
+a copy of the system, and the live medium's own store.
 
 - [Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md)
 - [The initramfs and the rescue shell](initramfs-and-rescue.md)
@@ -44,7 +56,8 @@ The boot menu, the initramfs, microcode, the two slots and the live medium's own
 
 ## Storage
 
-Filesystems, removable disks, encryption, volumes and arrays, disk health and backups.
+Where your data lives: filesystems, removable disks, encryption, volumes and arrays, disk health
+and backups.
 
 - [Filesystems and fstab](filesystems-and-fstab.md)
 - [Storage and removable media](storage-and-removable-media.md)
@@ -55,7 +68,8 @@ Filesystems, removable disks, encryption, volumes and arrays, disk health and ba
 
 ## Security
 
-Who may do what, logging in and locking, hardware keys, the firewall, SSH and signing keys.
+Who may do what on the machine, logging in and locking, hardware keys, the firewall, SSH and
+signing keys.
 
 - [sudo, PAM and polkit](sudo-pam-polkit.md)
 - [Login and autologin](login-and-autologin.md)
@@ -67,7 +81,8 @@ Who may do what, logging in and locking, hardware keys, the firewall, SSH and si
 
 ## Networking
 
-Connections, name resolution, tunnels, modems, a hotspot, the radio's country, sharing files and finding services.
+Getting the machine onto a network and using it: connections, name resolution, tunnels, modems,
+a hotspot, the radio's country, sharing files and finding services.
 
 - [NetworkManager](networkmanager.md)
 - [DNS](dns.md)
@@ -80,7 +95,8 @@ Connections, name resolution, tunnels, modems, a hotspot, the radio's country, s
 
 ## Hardware
 
-Devices and the groups that open them, Bluetooth, sound, printers and scanners, displays, graphics, power and firmware.
+Devices and the groups that open them, Bluetooth, sound, printers and scanners, displays,
+graphics, power and firmware.
 
 - [udev and device groups](udev-and-device-groups.md)
 - [Bluetooth](bluetooth.md)
@@ -94,7 +110,8 @@ Devices and the groups that open them, Bluetooth, sound, printers and scanners, 
 
 ## Packages and applications
 
-Installing and updating packages, rebuilding them, and running applications in packs, boxes, containers and virtual machines.
+Installing and updating packages, rebuilding them, and running applications in packs, boxes,
+containers and virtual machines.
 
 - [kpkg](kpkg.md)
 - [Updating](updating.md)
@@ -106,7 +123,8 @@ Installing and updating packages, rebuilding them, and running applications in p
 
 ## Desktop
 
-The Plasma session, shortcuts and window rules, the panel, X11 programs, input methods, fonts, accessibility and portals.
+The Plasma session, shortcuts and window rules, the panel, X11 programs, input methods, fonts,
+accessibility and portals.
 
 - [Session and environment](session-and-environment.md)
 - [Shortcuts and window rules](shortcuts-and-window-rules.md)
@@ -119,7 +137,7 @@ The Plasma session, shortcuts and window rules, the panel, X11 programs, input m
 
 ## Troubleshooting
 
-Finding out what is wrong, and getting a desktop or a whole system back.
+How to find out what is wrong, and how to get a desktop or a whole system back.
 
 - [Diagnostics](diagnostics.md)
 - [Desktop troubleshooting](desktop-troubleshooting.md)
@@ -128,10 +146,10 @@ Finding out what is wrong, and getting a desktop or a whole system back.
 ## See also
 
 - [Administration](../../kdos/02-user-guide/administration.md): the KDOS book's own chapter on running the system
-- [Configuration reference](../../kdos/06-reference/configuration.md): every configuration key
-- [Known gaps](../../kdos/06-reference/known-gaps.md): what does not exist
+- [Configuration reference](../../kdos/06-reference/configuration.md): a list of every configuration key
+- [Known gaps](../../kdos/06-reference/known-gaps.md): what KDOS does not have
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration.* Previous: [383. The ISO](../15-image/110-iso.md) · [Contents](../README.md) · Next: [384. Init and runlevels](init-and-runlevels.md)
+*Part XVI. System administration.* Previous: [384. The SDK image](../15-image/115-sdk.md) · [Contents](../README.md) · Next: [385. Init and runlevels](init-and-runlevels.md)

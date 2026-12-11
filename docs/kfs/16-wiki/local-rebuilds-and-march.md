@@ -1,82 +1,121 @@
 # Local rebuilds and kdos march
 
-A KDOS machine carries its own build recipes (*ports*, one directory per package under `/ports`)
-and can be given the compilers that build them, so any package can be built again on the machine
-itself. This page is for an administrator who wants to change how a package is built, check that
-a build is reproducible, or tune a package for their own processor. It covers three sizes of job:
+This page shows how to build a KDOS package again on your own machine. It is for an administrator
+who wants to change how a package is built, check that a build is reproducible (it produces the
+same package every time), or tune a package for their own processor.
+
+A KDOS machine carries its own build recipes. Each one is a
+[port](../17-appendices/glossary.md#port): one directory per package under `/ports`, holding the
+instructions that turn the package's source code into the package. The machine can also be given
+the compilers that build them, so any package can be built again on the machine itself.
+
+The page covers three sizes of job:
 
 - rebuilding one port as it ships, or from a recipe you changed;
 - measuring whether building a port for this processor's instruction-set level makes it faster,
-  with `kdos march`;
+  with `kdos march` (a level is a named set of instructions that newer processors have and older
+  ones lack);
 - running the whole KDOS build from a developer medium, with `kdos rebuild`.
 
-Updating to newer recipes is [Updating](updating.md), and the commands of [`kpkg`]{.idx} itself
-are on [kpkg](kpkg.md).
+Two neighbouring subjects have their own pages. Updating to newer recipes is
+[Updating](updating.md). The commands of [`kpkg`]{.idx} itself, the KDOS package manager, are on
+[kpkg](kpkg.md).
 
 ## Installation
 
-- [kdos-tools](#port-kdos-tools) installs `kdos march` and `kdos rebuild`, both subcommands of the
-  `kdos` command.
-- `kpkg`, [`kpkgbuild`]{.idx} and `kpkgdepends` are installed by the bootstrap; see
-  [kpkg](../03-bootstrap/120-kpkg.md).
-- A port builds with the compilers and tools the machine has. `kdos rebuild` refuses to start
-  without `cc`, `make`, `bash`, `tar` and `xz`. When `mksquashfs`
-  ([squashfs-tools](#port-squashfs-tools)), `xorriso` ([libisoburn](#port-libisoburn)) or
-  `mkfs.fat` ([dosfstools](#port-dosfstools)) is missing it names the first one in a `note` line
-  and goes on: the packages still build, but no ISO comes out. The base the ISO carries has those
-  three and no toolchain: `sudo kdos update install
-  build-tools` adds the assembler, the linker, `make`, the build systems and
-  [fortify-headers](#port-fortify-headers) (the `/usr/include/fortify` the build's flags include),
-  and restores the
-  development files of `gcc`, `musl` and `linux`, so `cc` is there with the C library's and the
-  kernel's headers.
-  A port whose recipe needs a compiler the base leaves out, such as `rust`, `go` or `nodejs`,
-  brings it in as a dependency: `kpkg install` builds it first, and `kdos update install --source`
-  takes it prebuilt under `build-deps = prebuilt` (see
-  [Installing software](updating.md#installing-software)).
-- `kdos rebuild` needs a medium built with `make build KDOS_ISO_SOURCES=1`, which carries the
-  source tree under `/mnt/iso/sources`, or a checkout of the repository on the machine. The
-  ordinary image carries neither: its medium has no `sources` directory, and `/ports` is
-  recipes, not a tree `kdos rebuild` accepts.
+The commands come from these places:
 
-None of these is a service.
+- [kdos-tools](#port-kdos-tools) installs `kdos march` and `kdos rebuild`. Both are subcommands of
+  the `kdos` command.
+- `kpkg`, [`kpkgbuild`]{.idx} and `kpkgdepends` are installed by the bootstrap; see
+  [kpkg](../03-bootstrap/120-kpkg.md). `kpkgbuild` is two things on this page: the command that
+  builds a port into a package without installing it, and the file of the same name in each port
+  that holds the recipe's settings.
+
+None of these is a service: nothing runs in the background, and each command runs only when you
+type it.
+
+A port builds with the compilers and tools the machine has, so what you can build depends on what
+is installed:
+
+- **The base has no toolchain.** A toolchain is the set of programs that turn source code into
+  programs: a compiler, an assembler and a linker. The ISO is the disc image you install KDOS
+  from, and the [base](../17-appendices/glossary.md#base), the set of packages it carries, leaves
+  the toolchain out.
+  `sudo kdos update install build-tools` adds the assembler, the linker, `make`, the build systems
+  and [fortify-headers](#port-fortify-headers) (the `/usr/include/fortify` the build's flags
+  include). It also restores the development files of `gcc`, `musl` and `linux`, so `cc` is there
+  with the C library's and the kernel's headers.
+- **Other compilers arrive as dependencies.** A port whose recipe needs a compiler the base leaves
+  out, such as `rust`, `go` or `nodejs`, brings it in as a dependency, a package that another
+  package needs. `kpkg install` builds that compiler first. `kdos update install --source` takes
+  it prebuilt under `build-deps = prebuilt`
+  (see [Installing software](updating.md#installing-software)).
+- **`kdos rebuild` checks its tools before it starts.** It refuses to start without `cc`, `make`,
+  `bash`, `tar` and `xz`. Three more tools are needed only to write the ISO: `mksquashfs`
+  ([squashfs-tools](#port-squashfs-tools)), `xorriso` ([libisoburn](#port-libisoburn)) and
+  `mkfs.fat` ([dosfstools](#port-dosfstools)). When one of them is missing, `kdos rebuild` names
+  the first one in a `note` line and goes on: the packages still build, but no ISO comes out. The
+  base the ISO carries has those three.
+- **`kdos rebuild` needs the whole source tree.** The source tree, which this page also calls the
+  tree, is the KDOS repository: the recipes, the build scripts and KDOS's own source code.
+  `kdos rebuild` needs either a
+  [medium](../../kdos/06-reference/glossary.md#medium) built with
+  `make build KDOS_ISO_SOURCES=1`, which carries the source tree under `/mnt/iso/sources`, or a
+  checkout of the repository on the machine. The ordinary image carries neither: its medium has no
+  `sources` directory, and `/ports` is recipes, not a tree `kdos rebuild` accepts.
 
 ## Configuration
 
+The settings below matter when you build from a recipe of your own, want the same compiler flags
+as the tree's build, or measure a port with `kdos march`.
+
 ### Where a port is found
 
-`kpkg` looks for a port in the directories `PORT_REPO` names, in order, and the first that holds
-the name wins. The default, from `/etc/kpkg.conf` (`src/system/kdos-kpkg/kpkg.conf` in the tree),
-which a `PORT_REPO` in the environment replaces:
+`PORT_REPO` is the setting that tells `kpkg` where the ports are. It names a list of directories.
+`kpkg` looks for a port in those directories in order, and the first that holds the name wins.
+
+The default comes from `/etc/kpkg.conf` (`src/system/kdos-kpkg/kpkg.conf` in the tree). A
+`PORT_REPO` in the environment replaces it; the environment is the set of named values a shell
+hands to each command it starts. This is the default:
 
 <!-- kfs:include src/system/kdos-kpkg/kpkg.conf lines=11-13 pin=9c67adf101ce -->
 
-A directory of your own named first in `PORT_REPO` therefore shadows a port of `/ports`, without
-touching `/ports`, which every `kdos update fetch` replaces whole.
+A directory of your own named first in `PORT_REPO` therefore shadows a port of `/ports`: `kpkg`
+finds your copy first and uses it. You do not have to touch `/ports` itself, which matters because
+every `kdos update fetch` replaces `/ports` whole.
 
 ### The build's flags
 
-The tree's own build exports its compiler and linker flags from `script/env/chroot.env`, which
-`/ports` does not carry. These are the C, C++, Fortran and link lines:
+Compiler and linker flags are the options a build passes to the compiler and the linker, such as
+the optimisation level. The tree's own build exports its flags from `script/env/chroot.env`, a
+file `/ports` does not carry. These are the C, C++, Fortran and link lines:
 
 <!-- kfs:include script/env/chroot.env lines=69-73 pin=74e867687239 -->
 
 On a running machine nothing sets them. A port rebuilt there gets the environment of the shell
-that ran `kpkg`, and with no `CFLAGS` each build system uses its own defaults. The rest of
-[`chroot.env`]{.idx} (the compiler names, `CMAKE_BUILD_TYPE`, the Go and Cargo settings, the locale) is
-missing too, and so is `script/env/common.env`, which holds the settings that make a package the
-same from one build to the next; see
-[Reproducible packages](../../kdos/03-architecture/packaging.md#reproducible-packages).
+that ran `kpkg`, and with no `CFLAGS` each build system uses its own defaults.
+
+Two more sets of settings are missing on a running machine:
+
+- the rest of [`chroot.env`]{.idx}: the compiler names, `CMAKE_BUILD_TYPE`, the Go and Cargo
+  settings, and the locale;
+- `script/env/common.env`, which holds the settings that make a package the same from one build
+  to the next; see
+  [Reproducible packages](../../kdos/03-architecture/packaging.md#reproducible-packages).
 
 ### A benchmark line
 
-`kdos march` measures only a port whose recipe has a `bench =` line, and runs its `bench_setup =`
-line once per build, untimed, to make the fixtures. `lz4`'s, from
-`ports/core/archiver/lz4/kpkgbuild`:
+A benchmark is a command whose running time is measured. `kdos march` measures only a port whose
+recipe has a `bench =` line, which names that command. A `bench_setup =` line names a command that
+makes the fixtures, the files the benchmark works on. `kdos march` runs it once per build and does
+not time it.
+
+These are `lz4`'s two lines, from `ports/core/archiver/lz4/kpkgbuild`:
 
 <!-- kfs:include ports/core/archiver/lz4/kpkgbuild lines=19-20 pin=e77f5c669a61 -->
 
-The ports that carry one can be listed from `/ports`:
+This command searches the recipes under `/ports/core` and lists the ones that carry a `bench` line:
 
 ```bash
 grep -l '^bench ' /ports/core/*/*/kpkgbuild
@@ -84,29 +123,42 @@ grep -l '^bench ' /ports/core/*/*/kpkgbuild
 
 ### The ledger and its variables
 
-`kdos march run` appends its verdicts to [`/var/lib/kdos/march.ledger`]{.idx}. `KDOS_MARCH_RUNS` (timed runs
-per build, default 5), `KDOS_MARCH_LEVEL` (the level to measure against) and `KDOS_MARCH_LEDGER`
-(another ledger) change it; see [kdos march](../../kdos/04-programs/kdos-command.md#kdos-march).
+The ledger is the file where `kdos march` keeps its results. `kdos march run` appends its verdicts
+to [`/var/lib/kdos/march.ledger`]{.idx}. Three environment variables change how it works:
+
+- `KDOS_MARCH_RUNS` sets the number of timed runs per build. The default is 5.
+- `KDOS_MARCH_LEVEL` sets the level to measure against.
+- `KDOS_MARCH_LEDGER` names another ledger.
+
+See [kdos march](../../kdos/04-programs/kdos-command.md#kdos-march) for the details.
 
 ### The developer medium
 
-`KDOS_ISO_SOURCES=1` makes the image's last step copy the tree onto the medium beside the system
-image, and write a stamp `kdos rebuild` prints before it starts:
+A developer medium is an ISO that carries the KDOS source tree as well as the system, so that
+`kdos rebuild` can build from it. You make one by building with `KDOS_ISO_SOURCES=1`. That setting
+makes the image's last step copy the tree onto the medium beside the system image. It also writes
+a stamp, a small file named `SOURCES` that records the number of ports, the size of the copy and
+the time it was made. `kdos rebuild` prints the stamp before it starts:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=214-237 pin=0b3f5e742938 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=227-250 pin=0b3f5e742938 -->
 
 ## Usage
 
 ### Rebuilding a port as it ships
 
-1. Fetch its sources and rebuild it. `-f` forces the named port, not its dependencies: one
-   is built only when it is not installed, and nothing beneath an installed one is reached.
-   `KPKG_FETCH=1` fetches the sources of any dependency that has to be built on the way:
+Use this when you want the same package again, built on your own machine. The example is `pv`.
+
+1. Fetch its sources and rebuild it. The first command downloads the source code of `pv`. The
+   second builds the package and installs it.
 
    ```bash
    sudo kpkg fetch pv
    sudo env KPKG_FETCH=1 kpkg install -f pv
    ```
+
+   `-f` forces a rebuild of the port you name, and of that port only. A dependency is built only
+   when it is not installed, and `kpkg` reaches nothing beneath a dependency that is installed.
+   `KPKG_FETCH=1` fetches the sources of any dependency that has to be built on the way.
 
 2. Check the installed files against the new package:
 
@@ -116,12 +168,15 @@ image, and write a stamp `kdos rebuild` prints before it starts:
 
 ### Rebuilding from a recipe you changed
 
-This works for a port under `/ports/core`. KDOS's own programs under `/ports/src` reach the
-libraries beside them by a relative path (`$PORT_SRC/../../libs`), so a copy of one taken out of
-that tree does not find them; change those in a checkout of the repository instead.
+Use this when you want a package built differently: another version, another option, another
+build script. You work on a copy of the port, so `/ports` stays as it is.
 
-1. Copy the port into a directory of your own. A repository is searched at `<name>/` and one shelf
-   down, so a flat directory will do:
+This works for a port under `/ports/core`. KDOS's own programs under `/ports/src` are different.
+They reach the libraries beside them by a relative path (`$PORT_SRC/../../libs`), so a copy of one
+taken out of that tree does not find them. Change those in a checkout of the repository instead.
+
+1. Copy the port into a directory of your own. A repository is searched at `<name>/` and one
+   [shelf](../17-appendices/glossary.md#shelf) down, so a flat directory will do:
 
    ```bash
    mkdir -p ~/ports
@@ -129,11 +184,12 @@ that tree does not find them; change those in a checkout of the repository inste
    ```
 
 2. Edit `~/ports/pv/kpkgbuild` or `~/ports/pv/build.sh`. A new version needs a new `sha256 =`
-   line, and `kpkg` refuses a source whose hash it does not have. The rules a recipe keeps are in
-   [Writing ports](../../kdos/05-developer/writing-ports.md).
+   line. That line holds the hash of the source file, a checksum that identifies its exact
+   contents, and `kpkg` refuses a source whose hash it does not have. The rules a recipe keeps are
+   in [Writing ports](../../kdos/05-developer/writing-ports.md).
 
-3. Build and install it with your directory first in `PORT_REPO`, and the shipped repositories
-   after it so that its dependencies are still found:
+3. Build and install it. Put your directory first in `PORT_REPO`, so that your copy is the one
+   found, and the shipped repositories after it, so that its dependencies are still found:
 
    ```bash
    sudo env KPKG_FETCH=1 \
@@ -142,13 +198,13 @@ that tree does not find them; change those in a checkout of the repository inste
    ```
 
    With `release = 3` in the copy (the shipped recipe has `release = 2`), `kpkg info pv` then
-   reports `Version: 1.12.0-3`, and the
-   package file is deleted from `/var/cache/kpkg/packages` once it is installed.
+   reports `Version: 1.12.7-3`. The package file is deleted from `/var/cache/kpkg/packages` once
+   it is installed.
 
-4. To see whether a change alters the package, before or instead of installing it, keep the
-   shipped recipe as the copy's `kpkgbuild`, put the changed one beside it as `kpkgbuild.new`
-   (and `build.sh.new` when the script changes too), and run `kpkg verify`, which builds both and
-   compares the two packages:
+4. You can also see whether a change alters the package, before installing it or instead of
+   installing it. Keep the shipped recipe as the copy's `kpkgbuild`, and put the changed one
+   beside it as `kpkgbuild.new` (and `build.sh.new` when the script changes too). Then run
+   `kpkg verify`, which builds both and compares the two packages:
 
    ```bash
    cp ~/ports/pv/kpkgbuild ~/ports/pv/kpkgbuild.new       # the changed recipe
@@ -160,17 +216,19 @@ that tree does not find them; change those in a checkout of the repository inste
    ends with one verdict line. A change of `release` alone changes no file in the package, so
    that one ends `==> pv: the two packages are BYTE-IDENTICAL (<hash>...)`.
 
-5. `kpkg verify --repro pv` builds the same recipe twice instead, and requires the two packages to
-   be byte-identical; `pv` passes with the same line.
+5. To check that a recipe is reproducible, run `kpkg verify --repro pv`. It builds the same recipe
+   twice instead, and requires the two packages to be byte-identical. `pv` passes with the same
+   line.
 
-A package installed from your own recipe is replaced by the next `kdos update apply` whose tree
-pins a newer version or release than the one installed. Until then `kdos update check` does not
-count it as behind: with `pv` at `1.12.0-3` against a tree's `1.12.0-2`, it reports `0 behind`.
+A package installed from your own recipe does not stay for ever. The next `kdos update apply`
+whose tree pins a newer version or release than the one installed replaces it. Until then
+`kdos update check` does not count it as behind: with `pv` at `1.12.7-3` against a tree's
+`1.12.7-2`, it reports `0 behind`.
 
 ### Building with the tree's flags
 
-To build a port with the same compiler flags the tree's build uses, pass the values from
-[the excerpt above](#the-builds-flags) in the build's environment:
+Use this when you want a port built with the same compiler flags the tree's build uses. Pass the
+values from [the excerpt above](#the-builds-flags) in the build's environment:
 
 ```bash
 sudo env KPKG_FETCH=1 CFLAGS='<the CFLAGS value>' CXXFLAGS='<the CXXFLAGS value>' \
@@ -182,11 +240,19 @@ from the one the image carries.
 
 ### Measuring a port with kdos march
 
-`kdos march` asks whether building a port for this processor's instruction-set level
-(`-march=x86-64-v2`, `-v3` or `-v4`) makes it faster here. It builds the port twice with
-`kpkgbuild`, once with the default `CFLAGS` and once with the flag added, runs the recipe's
-benchmark against both, and records the verdict `kept` only when the win is more than 3 per cent
-plus the noise it measured on this machine.
+`kdos march` answers one question: does building a port for this processor's instruction-set
+level make it faster here. The levels are `-march=x86-64-v2`, `-v3` or `-v4`. Each is a compiler
+flag that lets the compiler use a named set of processor instructions.
+
+It works like this:
+
+- It builds the port twice with `kpkgbuild`, once with the default `CFLAGS` and once with the
+  flag added.
+- It runs the recipe's benchmark against both builds.
+- It records the verdict `kept` only when the win is more than 3 per cent plus the noise it
+  measured on this machine. Noise is how much the timings vary from one run to the next.
+
+The steps:
 
 1. See which levels this processor has:
 
@@ -218,13 +284,21 @@ plus the noise it measured on this machine.
    sudo kdos march run lz4
    ```
 
-   Each build is timed `KDOS_MARCH_RUNS` times and the medians are compared; `sudo` clears the
-   environment, so a different count is passed through it, as
-   `sudo env KDOS_MARCH_RUNS=9 kdos march run lz4`. A verdict is one of `kept`, `reverted` (the
-   win is inside the noise), `unmeasurable` (no `bench =` line, or no result) or `unbuildable`
-   (the build with the flag failed). A baseline build that fails records nothing, and the run
-   exits 1. Nothing is installed: both packages are written under a temporary directory,
-   `/tmp/kdos-march.*` (under `$TMPDIR` when that is set), which the run removes, and the builds
+   Each build is timed `KDOS_MARCH_RUNS` times and the medians, the middle values, are compared.
+   `sudo` clears the environment, so a different count is passed through it, as
+   `sudo env KDOS_MARCH_RUNS=9 kdos march run lz4`.
+
+   A verdict is one of these:
+
+   - `kept`: the win is larger than the threshold;
+   - `reverted`: the win is inside the noise;
+   - `unmeasurable`: no `bench =` line, or no result;
+   - `unbuildable`: the build with the flag failed.
+
+   A baseline build that fails records nothing, and the run exits 1.
+
+   Nothing is installed. Both packages are written under a temporary directory,
+   `/tmp/kdos-march.*` (under `$TMPDIR` when that is set), which the run removes. The builds
    themselves use `/var/cache/kpkg/work/<name>`. The run ends with one line per port:
 
    ```text
@@ -245,8 +319,9 @@ plus the noise it measured on this machine.
    kdos march report
    ```
 
-   It prints one line per verdict and a count of kept, reverted and unmeasurable ones, and exits 1
-   with ``nothing measured yet — `kdos march run <port>` `` when nothing has been measured:
+   It prints one line per verdict and a count of kept, reverted and unmeasurable ones. When
+   nothing has been measured it exits 1 with ``nothing measured yet — `kdos march run <port>` ``.
+   After the run above it prints:
 
    ```text
    port                     level          baseline  optimised   change
@@ -257,19 +332,22 @@ plus the noise it measured on this machine.
 
    The ledger itself holds one line per verdict: `lz4 x86-64-v3 0.3801 0.4026 -5.9 reverted`.
 
-The ledger is a record, and only `kdos march report` reads it: a `kept` verdict changes nothing
-about how `kpkg` or `kdos update apply` builds that port. To install the faster build, rebuild the
-port with the level added to the flags it was measured with. `kdos march` takes `CFLAGS` from its
-own environment, or `-O2 -pipe` when it is unset, as it is under `sudo`, and uses the same value
-for `CXXFLAGS`:
+The ledger is a record, and only `kdos march report` reads it. A `kept` verdict changes nothing
+about how `kpkg` or `kdos update apply` builds that port.
+
+To install the faster build, rebuild the port yourself, with the level added to the flags it was
+measured with. `kdos march` takes `CFLAGS` from its own environment, or `-O2 -pipe` when it is
+unset, as it is under `sudo`. It uses the same value for `CXXFLAGS`. For `lz4` measured under
+`sudo` against `x86-64-v3`, the rebuild is:
 
 ```bash
 sudo env KPKG_FETCH=1 CFLAGS='-O2 -pipe -march=x86-64-v3' CXXFLAGS='-O2 -pipe -march=x86-64-v3' \
     kpkg install -f lz4
 ```
 
-A package built for a level runs only on a processor that has it, and dies with `SIGILL` on one
-that does not, so a disk moved to an older machine takes those packages with it.
+A package built for a level runs only on a processor that has it. On one that does not, the
+program dies with `SIGILL`, the signal for an instruction the processor cannot run. A disk moved
+to an older machine takes those packages with it.
 
 ### Rebuilding KDOS from a developer medium
 
@@ -277,7 +355,8 @@ that does not, so a disk moved to an older machine takes those packages with it.
 carries every source. No rebuild from a medium has been run through every phase; see
 [Known gaps](#known-gaps).
 
-1. On a build machine, in a checkout of the repository, make a developer medium:
+1. On a build machine, in a checkout of the repository, make a developer medium. The first
+   command downloads every source, and the second builds KDOS and an ISO that carries the tree:
 
    ```bash
    make fetch
@@ -286,37 +365,54 @@ carries every source. No rebuild from a medium has been run through every phase;
 
 2. Write `build/iso-build/kdos.iso` to a USB stick and boot it.
 
-3. Mount a real disk with at least 25 GB free, not a tmpfs and not an overlay, for example at
-   `/mnt/disk`.
+3. Mount a real disk with at least 25 GB free, for example at `/mnt/disk`. It must not be a tmpfs
+   (a filesystem held in memory) and not an
+   [overlay](../../kdos/06-reference/glossary.md#overlay).
 
-4. Check first, then run. The build enters a chroot for most of its phases, which needs root, so
-   `kdos rebuild` without root stops before it copies anything; only `--dry-run`, which changes
-   nothing, runs as any user:
+4. Check first, then run. `--dry-run` creates nothing, copies nothing and builds nothing, and it
+   is the only form that runs as any user. The real run
+   needs root, because the build enters a
+   [chroot](../17-appendices/glossary.md#chroot) for most of its phases. `kdos rebuild` without
+   root stops before it copies anything.
 
    ```bash
    sudo kdos rebuild --dry-run /mnt/disk/work
    sudo kdos rebuild /mnt/disk/work
    ```
 
-`kdos rebuild` looks for the tree in `$KDOS_SOURCES` (passed through `sudo` as
-`sudo env KDOS_SOURCES=<dir> kdos rebuild ...`), then `/mnt/iso/sources`, `/kdos` and the
-current directory, and takes the first that has `script/kdosbuild.sh`, `ports/core`, `fs/etc` and
-`src/devtools/kdosbuild`. It copies the tree to `<work-dir>/kdos` (a second run with the same work
-directory reuses the copy), compiles the build orchestrator into `<work-dir>/kdosbuild`, and runs
-it with `--fresh`. `--iso-only` runs only the image phase, `70_image`. The job count is
-`KDOS_JOBS` when you set it, passed through `sudo env` in the same way; otherwise one job per
-thread, but no more than one per 2 GiB of memory. See
-[kdos rebuild](../../kdos/04-programs/kdos-command.md#kdos-rebuild).
+What `kdos rebuild` does, in order:
+
+- **It finds the tree.** It looks in `$KDOS_SOURCES` (passed through `sudo` as
+  `sudo env KDOS_SOURCES=<dir> kdos rebuild ...`), then `/mnt/iso/sources`, `/kdos` and the
+  current directory. It takes the first that has `script/kdosbuild.sh`, `ports/core`, `fs/etc` and
+  `src/devtools/kdosbuild`.
+- **It copies the tree** to `<work-dir>/kdos`. A second run with the same work directory reuses
+  the copy.
+- **It compiles the build orchestrator**, the program that runs the build's
+  [phases](../17-appendices/glossary.md#phase), into
+  `<work-dir>/kdosbuild`, and runs it with `--fresh`.
+
+Two settings change the run:
+
+- `--iso-only` runs only the image phase, `70_image`.
+- The job count is `KDOS_JOBS` when you set it, passed through `sudo env` in the same way.
+  Otherwise it is one job per thread, but no more than one per 2 GiB of memory.
+
+See [kdos rebuild](../../kdos/04-programs/kdos-command.md#kdos-rebuild) for every option.
 
 ### On the live medium and on an installed system
 
-On the live medium `/var/cache/kpkg` is on the overlay in RAM, so a large build there compiles in
+Where a build's files end up depends on how the machine was started.
+
+On the live medium `/var/cache/kpkg` is on the overlay in RAM. A large build there compiles in
 memory, and what it installs is gone at power-off without a
 [persistence store](live-persistence.md). On a 4 GB machine `df -h /` shows that overlay as
-2.0 GB, which every source, work tree and package of a build shares. `kdos rebuild` refuses a work
-directory on the live root for that reason, and still refuses it with a persistence store, because
-`/` is then an overlay on the store. On an installed system the same commands write to the disk and
-stay.
+2.0 GB, and every source, work tree and package of a build shares it.
+
+`kdos rebuild` refuses a work directory on the live root for that reason. It still refuses it with
+a persistence store, because `/` is then an overlay on the store.
+
+On an installed system the same commands write to the disk and stay.
 
 ## Tips
 
@@ -324,7 +420,7 @@ stay.
   The next build of the port empties it.
 - `kdos march run` takes several ports at once: `sudo kdos march run lz4 zip bzip2`.
 - `kdos march decide <baseline> <optimised> <noise%>` applies the decision rule to three numbers
-  and exits 0 for `kept`; it is there for testing the rule. `kdos march decide 100 90 1` prints
+  and exits 0 for `kept`. It is there for testing the rule. `kdos march decide 100 90 1` prints
   `+10.0% kept`, and `kdos march decide 100 99 1` prints `+1.0% reverted`.
 - `kdos rebuild` on the same work directory a second time reuses the copy, so an edit made in
   `<work-dir>/kdos` is what the next run builds.
@@ -337,8 +433,9 @@ A port that builds in the tree fails on the machine
   [Building with the tree's flags](#building-with-the-trees-flags), and compare.
 
 `No sha256 for <file> in the recipe`, or `sha256 MISMATCH`
-: A changed recipe names a source it gives the wrong hash for, or none. Put the file's
-  `sha256sum` on the recipe's `sha256 =` line. See [kpkg](kpkg.md#troubleshooting).
+: A changed recipe names a source file and gives the wrong hash for it, or none. Run `sha256sum`
+  on the file and put the result on the recipe's `sha256 =` line. See
+  [kpkg](kpkg.md#troubleshooting).
 
 `kdos: kpkgbuild is not on PATH`
 : `kdos march` runs `kpkgbuild`, a link to `/usr/bin/kpkg`. Check that `/usr/bin/kpkgbuild`
@@ -346,22 +443,22 @@ A port that builds in the tree fails on the machine
 
 `kdos march run` reports ``unmeasurable — no `bench =` line in the recipe``
 : Only a port with a `bench =` line can be measured. Add one to a copy of the recipe, as in
-  [Rebuilding from a recipe you changed](#rebuilding-from-a-recipe-you-changed), and run
+  [Rebuilding from a recipe you changed](#rebuilding-from-a-recipe-you-changed). Then run
   `kdos march` with that copy first in `PORT_REPO`, passed through `sudo` as
   `sudo env PORT_REPO="$HOME/ports /ports/core" kdos march run <port>`.
 
 Every verdict is `reverted`, and the output warns about the noise floor
 : The machine's own variation is wider than the win. A floor above 5 per cent is reported with
-  that advice; close what is running, or raise `KDOS_MARCH_RUNS` (3 to 31; an even count is
-  raised to the next odd one, so the median is one of the runs).
+  that advice. Close what is running, or raise `KDOS_MARCH_RUNS`. It takes 3 to 31, and an even
+  count is raised to the next odd one, so the median is one of the runs.
 
 `kdos rebuild` refuses the work directory
 : It is on tmpfs, ramfs or an overlay, or has less than 25 GB free. A live medium's root is an
-  overlay in RAM: mount a real disk and name a directory on it.
+  overlay in RAM. Mount a real disk and name a directory on it.
 
 `kdos rebuild` finds no source tree
 : It prints `kdos: no KDOS tree found.` and exits 1. The medium was not built with
-  `KDOS_ISO_SOURCES=1`; point `KDOS_SOURCES` at a checkout of the repository. A `KDOS_SOURCES`
+  `KDOS_ISO_SOURCES=1`. Point `KDOS_SOURCES` at a checkout of the repository. A `KDOS_SOURCES`
   that lacks any of the four marks is named first, as `kdos: KDOS_SOURCES=/ports is not a KDOS
   tree`, which is what `/ports` gives.
 
@@ -369,6 +466,8 @@ Every verdict is `reverted`, and the output warns about the noise floor
 
 - [An offline kdos rebuild from the medium has not been run to the end](../../kdos/06-reference/known-gaps.md#an-offline-kdos-rebuild-from-the-medium-has-not-been-run-to-the-end)
 - [The kernel package differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#the-kernel-package-differs-between-two-builds-of-the-same-tree)
+- [`python3` differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#python3-differs-between-two-builds-of-the-same-tree)
+- [`libcamera` differs between two builds of the same tree](../../kdos/06-reference/known-gaps.md#libcamera-differs-between-two-builds-of-the-same-tree)
 - [Build times and snapshot sizes are measured for part of the build only](../../kdos/06-reference/known-gaps.md#build-times-and-snapshot-sizes-are-measured-for-part-of-the-build-only)
 
 ## See also
@@ -383,4 +482,4 @@ Every verdict is `reverted`, and the output warns about the noise floor
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 432.* Previous: [431. Updating](updating.md) · [Contents](../README.md) · Next: [433. Packs](packs.md)
+*Part XVI. System administration, chapter 433.* Previous: [432. Updating](updating.md) · [Contents](../README.md) · Next: [434. Packs](packs.md)

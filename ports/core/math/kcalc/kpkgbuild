@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcalc
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = de987e8c7bbd261e858ab400089d333e65c5558fcad384214b3097446ff925fa  kcalc-26.08.2.tar.xz
+sha256      = 309c3fed89a7a787d2092756a1053e51c7b5db72d173707cd463493b1b38010b  kcalc-26.12.0.tar.xz
 description = Scientific calculator — arbitrary precision, bases, bit editing, constants and statistics
 homepage    = https://apps.kde.org/kcalc/
 license     = GPL-2.0-or-later

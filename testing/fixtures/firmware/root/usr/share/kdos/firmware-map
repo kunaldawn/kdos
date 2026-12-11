@@ -9,4 +9,4 @@ firmware-nvidia nvidia/tu102/gsp/gsp-535.113.01.bin
 firmware-qualcomm ath11k/WCN6855/hw2.0/amss.bin
 firmware-realtek rtl_nic/rtl8168g-2.fw
 firmware-realtek rtl_nic/rtl8168h-2.fw
-firmware-misc brcm/brcmfmac43430-sdio.Raspberry Pi Foundation-Raspberry Pi 3 Model B.txt
+firmware-broadcom brcm/brcmfmac43430-sdio.Raspberry Pi Foundation-Raspberry Pi 3 Model B.txt

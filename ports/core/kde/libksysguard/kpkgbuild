@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libksysguard
-version     = 6.8.2
+version     = 6.8.4
 release     = 2
 source      = https://download.kde.org/stable/plasma/$version/libksysguard-$version.tar.xz
-sha256      = b9dbdcf73f32b88bf6ada9ff9fdb90d7bea4edb66ce708abb107eb64fad26a3f  libksysguard-6.8.2.tar.xz
+sha256      = 3e74b305d1b6a649ccd1184d6c9222cc7f4365c1d01b0369114573b9b761fbea  libksysguard-6.8.4.tar.xz
 description = Process list, sensors and system statistics libraries behind System Monitor, ksystemstats and KDevelop's attach to process
 homepage    = https://invent.kde.org/plasma/libksysguard
 license     = LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

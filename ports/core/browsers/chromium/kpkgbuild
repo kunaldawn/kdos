@@ -9,17 +9,18 @@
 # ---------------------------------
 
 name        = chromium
-version     = 155.0.8059.84
-release     = 2
-_copium     = 155.2
+version     = 159.0.8154.58
+release     = 1
+_copium     = 159.2
 source      = https://github.com/chromium-linux-tarballs/chromium-tarballs/releases/download/$version/$name-$version-linux.tar.xz
 source      = copium-$_copium.tar.gz::https://codeberg.org/selfisekai/copium/archive/$_copium.tar.gz
-sha256      = 927e7813bbe4c35e28e31b376a1eb17057068d329dc780722ec21b37186a0507  chromium-155.0.8059.84.tar.xz
-sha256      = 75f74472812e6a79efd165b76565b4177701535921ca74e2f1ef3be4722b1531  copium-155.2.tar.gz
-sha256      = 5c8a5ebf33605e59f7fdf16dcf8c3c9f9f324e07f2351f64c9fe66a27ed471ca  chromium-vendor-155.0.8059.84.tar.xz
+sha256      = 14785ef091598166f20dcd3b787f0e945929db56150010febecc5c7fdf5349c6  chromium-159.0.8154.58.tar.xz
+sha256      = 7569c74e642c742675f49c0e9903bceb9b7643ddea8b829468019966abd79723  copium-159.2.tar.gz
+sha256      = 84cc77897cdcee21a1eba8631900bdcfc9053702d7462efffd4876eae64342cc  chromium-vendor-159.0.8154.58.tar.xz
 description = Chromium web browser, on GTK 3 with Wayland and X11
 homepage    = https://www.chromium.org/Home
+watch       = https://api.github.com/repos/chromium-linux-tarballs/chromium-tarballs/releases/latest
 license     = BSD-3-Clause
-depends     = clang lld compiler-rt rust crubit bindgen nodejs python3 gn ninja gperf bison flex perl go esbuild typescript-go pkgconf gtk3 glib at-spi2-core dbus nss nspr cups krb5 alsa-lib libpulse pipewire libva libdrm mesa wayland libxkbcommon libX11 libxcb xcb-proto libXcomposite libXdamage libXext libXfixes libXrandr libXtst libXi libXrender libxshmfence libffi fontconfig freetype2 harfbuzz brotli dav1d double-conversion flac libjpeg-turbo libsecret libusb libwebp openh264 opus zlib zstd pciutils eudev libcap curl minizip
+depends     = clang lld compiler-rt rust crubit bindgen nodejs python3 gn ninja gperf bison flex perl go esbuild typescript-go pkgconf gtk3 glib at-spi2-core dbus nss nspr cups krb5 alsa-lib libpulse pipewire libva libdrm mesa wayland libxkbcommon libX11 libxcb xcb-proto libXcomposite libXdamage libXext libXfixes libXrandr libXtst libXi libXrender libxshmfence libffi fontconfig freetype2 harfbuzz brotli dav1d double-conversion flac libjpeg-turbo libusb libwebp openh264 opus zlib zstd pciutils eudev libcap curl minizip
 vendoring   = rust
 vendordir   = tools/crates/gnrt

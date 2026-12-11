@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = elisa
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 432331a84ade68fd519974c91ebd789bf5670b9be24e9acc8b5def3140b30b1c  elisa-26.08.2.tar.xz
-description = KDE music player — a local music collection, played through libVLC
+sha256      = f10752d40158034b548bf774b38f168fb3c7919153c2062470e3fd4201490167  elisa-26.12.0.tar.xz
+description = KDE music player — a local music collection, played through Dragon Media Backend
 homepage    = https://apps.kde.org/elisa/
 license     = LGPL-3.0-or-later AND GPL-3.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtmultimedia qt6-qtsvg qt6-qtwayland ki18n kcoreaddons kiconthemes kfilemetadata kxmlgui kconfig kcolorscheme kcodecs kcrash kdbusaddons kio kirigami kirigami-addons qqc2-desktop-style vlc
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtmultimedia qt6-qtsvg qt6-qtwayland ki18n kcoreaddons kiconthemes kfilemetadata kxmlgui kconfig kcolorscheme kcodecs kcrash kdbusaddons kio kirigami kirigami-addons qqc2-desktop-style dragon-media-backend kimageformats

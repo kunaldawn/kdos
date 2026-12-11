@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-twisted
-version     = 26.4.0
+version     = 26.10.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/t/twisted/twisted-$version.tar.gz
-sha256      = dbfd0fe1ee409d0243fdd7a6a6ff14f4948cec1fd78e0376291f805e1501fae9  python3-twisted-26.4.0.tar.gz
-sha256      = 91aed379e05beb237e828af194f3a50f6fc6ee67bc85bfcb2d91a27d7f7452da  python3-twisted-vendor-26.4.0.tar.xz
+sha256      = 5f0355403e507fc23ceea85e9dbb4bc59335aabde41dd324e8b8cea180dd38de  python3-twisted-26.10.0.tar.gz
+sha256      = 6e09587a4ce02984d42e88f299f005cc8ca28919ef9a5ff17769f3514d6a2f8d  python3-twisted-vendor-26.10.0.tar.xz
 description = Event-driven networking engine for Python: TCP, UDP, TLS, HTTP, SSH, DNS and mail protocols
 homepage    = https://twisted.org/
 license     = MIT

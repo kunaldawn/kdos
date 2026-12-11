@@ -115,8 +115,10 @@ stale-pessimistic one makes them re-verify something that already works.
    Applications may be ported natively with GTK 3/4, libadwaita, Qt 5/6, KDE
    Frameworks, wxWidgets, FLTK or Tk, built with their Wayland backend as the
    run-time default. A `.patch` against a KDE module is allowed under rule 9
-   when no flag exists; it is offered upstream at the same time, and its
-   `kfs.md` names the merge request. Why, and what is ported, is in
+   when no flag exists; it is offered upstream at the same time, and one
+   line of its description says where it stands (`Offered upstream: <MR>`,
+   `To offer upstream: <group>/<repo>` or `KDOS-only: <reason>`), which
+   `kfscheck` enforces. Why, and what is ported, is in
    [`principles.md`](docs/kdos/01-philosophy/principles.md#the-desktop-is-kde-plasma)
    and [`applications.md`](docs/kdos/02-user-guide/applications.md).
 
@@ -232,6 +234,13 @@ with `python3 testing/kfscheck.py --repin`.
 | KDOS desktop code (`src/desktop`) | `make build BUILD_ARGS="--phases 50_desktop --rebuild <port>"` |
 | A KDE module | `make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"`; a Plasma, KDE Frameworks or Gear version bump moves the whole release set, so it rebuilds every port of that family |
 | Only packaging | `make build BUILD_ARGS="--phases 70_image"` |
+| Many commits since `build/fs` was built | `testing/passplan.sh <that commit>` prints the commands, `10_bootstrap`'s `kpkg`/`kinstall` steps and forced ports included, each with `KDOS_MAKE_BINHOST=1` |
+
+A build from empty deletes `build/{fs,mark,cross}` and the image leftovers
+from a container, never with `make cleanbuild` or `make clean`, which also
+take `build/release`, `build/binhost` and `build/image-ledger`; the list and
+the flags are in
+[`developing.md`](docs/kdos/05-developer/developing.md#building-from-scratch).
 
 **Rules while building:**
 
@@ -264,8 +273,9 @@ with `python3 testing/kfscheck.py --repin`.
   chroot one.
 - **A Plasma, KDE Frameworks or Gear port at a version other than its release
   set's fails preflight.** Bump the whole family in one change; Plasma's
-  modules require each other at one version, and Gear's PIM modules pin each
-  other exactly.
+  modules require each other at one version, and Gear's PIM modules each
+  require the others at their own release's version or newer, so a module
+  bumped alone does not configure against the rest.
 
 **Before believing a change:**
 
@@ -351,7 +361,11 @@ tree. The ISO is the pristine shipped system.
   `.service` file names on its first call, so a port that installs either
   changes what every login runs; a recipe deletes the ones KDOS does not want.
 - **AT-SPI goldens and `plasmatest.sh` run only in the development image**
-  (`testing/devdeps-image.sh`), not on a bare host.
+  (`testing/devdeps-image.sh`), not on a bare host. It is the SDK with the
+  tree's own packages over it, so it needs a binhost holding every port of
+  `testing/devdeps`'s closure at its recipe's hash: `build/binhost` from a
+  build with `KDOS_MAKE_BINHOST=1`, or `KDOS_DEVDEPS_BINHOST`. A port changed
+  since that build stops it, named, until a narrow build rebuilds it.
 
 Everything else about the harnesses is in
 [`testing.md`](docs/kdos/05-developer/testing.md).

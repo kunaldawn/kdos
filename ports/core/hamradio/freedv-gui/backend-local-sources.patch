@@ -1,7 +1,16 @@
+Subject: [PATCH] Build RADE, its Opus and RNNoise from given source locations
+
+In freedv-backend, turn the RADE and RNNoise ExternalProjects from
+`GIT_REPOSITORY … GIT_TAG` (RADE's `main`, RNNoise's pinned commit of the
+freedv fork) into `URL ${RADE_C_URL}` and `URL ${RNNOISE_URL}`, make RADE's
+Opus location the variable `OPUS_URL`, each keeping upstream's address as the
+default when it is unset, and configure RNNoise with `autoreconf -isf` instead
+of `autogen.sh`, which downloads its model weights.
+
 diff -ru a/cmake/BuildRADE.cmake b/cmake/BuildRADE.cmake
---- a/cmake/BuildRADE.cmake	2026-09-28 04:06:44.642712757 +0530
-+++ b/cmake/BuildRADE.cmake	2026-09-28 04:06:44.690406271 +0530
-@@ -2,16 +2,20 @@
+--- a/cmake/BuildRADE.cmake
++++ b/cmake/BuildRADE.cmake
+@@ -2,7 +2,14 @@
      set(RADE_CMAKE_ARGS ${RADE_CMAKE_ARGS} -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
  endif()
  
@@ -15,7 +24,9 @@ diff -ru a/cmake/BuildRADE.cmake b/cmake/BuildRADE.cmake
 +
 +set(RADE_CMAKE_ARGS ${RADE_CMAKE_ARGS} -DBUILD_OSX_UNIVERSAL=${BUILD_OSX_UNIVERSAL} -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DOPUS_URL=${OPUS_URL})
  
- include(ExternalProject)
+ # rade_c is itself a CMake project, built here as a nested ExternalProject
+ # configure/build rather than via add_subdirectory(). That nested cmake
+@@ -23,10 +30,7 @@
  ExternalProject_Add(build_rade
     SOURCE_DIR rade_src
     BINARY_DIR rade_build
@@ -28,31 +39,33 @@ diff -ru a/cmake/BuildRADE.cmake b/cmake/BuildRADE.cmake
     CMAKE_CACHE_ARGS -DCMAKE_BUILD_TYPE:STRING=Release -DCMAKE_OSX_DEPLOYMENT_TARGET:STRING=${CMAKE_OSX_DEPLOYMENT_TARGET} -DCMAKE_OSX_ARCHITECTURES:STRING=${CMAKE_OSX_ARCHITECTURES}
     INSTALL_COMMAND ""
 diff -ru a/cmake/BuildRNNoise.cmake b/cmake/BuildRNNoise.cmake
---- a/cmake/BuildRNNoise.cmake	2026-09-28 04:06:44.642778232 +0530
-+++ b/cmake/BuildRNNoise.cmake	2026-09-28 04:06:44.690665224 +0530
-@@ -1,12 +1,15 @@
- message(STATUS "Will build RNNoise")
- 
--set(CONFIGURE_COMMAND ./autogen.sh && ./configure --with-pic --disable-examples --disable-doc --disable-shared)
-+set(CONFIGURE_COMMAND autoreconf -isf && ./configure --with-pic --disable-examples --disable-doc --disable-shared)
+--- a/cmake/BuildRNNoise.cmake
++++ b/cmake/BuildRNNoise.cmake
+@@ -21,7 +21,7 @@
+ # --enable-rtcd builds RNNoise's DNN kernels for more than one instruction set and
+ # picks the fastest one the CPU supports at runtime: SSE4.1/AVX2 on x86 and the dot
+ # product instructions on AArch64 (it's a no-op anywhere else).
+-set(CONFIGURE_COMMAND ./autogen.sh && ./configure --with-pic --disable-examples --disable-doc --disable-shared --enable-rtcd CC=${RNNOISE_CC} CXX=${RNNOISE_CXX})
++set(CONFIGURE_COMMAND autoreconf -isf && ./configure --with-pic --disable-examples --disable-doc --disable-shared --enable-rtcd CC=${RNNOISE_CC} CXX=${RNNOISE_CXX})
  
  if (CMAKE_CROSSCOMPILING)
  set(CONFIGURE_COMMAND ${CONFIGURE_COMMAND} --host=${CMAKE_C_COMPILER_TARGET} --target=${CMAKE_C_COMPILER_TARGET})
- endif (CMAKE_CROSSCOMPILING)
- 
- set(RNNOISE_REPO https://github.com/xiph/rnnoise.git)
+@@ -39,6 +39,9 @@
+ # Pinned to a commit so builds don't change underneath us.
+ set(RNNOISE_REPO https://github.com/freedv/rnnoise.git)
+ set(RNNOISE_GIT_TAG 8b12912d0e4a4503ca7d83fd1111f00f7e8298e8)
 +if(NOT DEFINED RNNOISE_URL)
-+    set(RNNOISE_URL https://github.com/xiph/rnnoise/archive/refs/heads/main.zip)
++    set(RNNOISE_URL https://github.com/freedv/rnnoise/archive/${RNNOISE_GIT_TAG}.zip)
 +endif()
  
  include(ExternalProject)
  
-@@ -80,9 +83,7 @@
+@@ -127,9 +130,7 @@
      CONFIGURE_COMMAND ${CONFIGURE_COMMAND}
      BUILD_COMMAND $(MAKE)
      INSTALL_COMMAND ""
 -    GIT_REPOSITORY ${RNNOISE_REPO}
--    GIT_TAG main
+-    GIT_TAG ${RNNOISE_GIT_TAG}
 -    UPDATE_DISCONNECTED 1
 +    URL ${RNNOISE_URL}
  )

@@ -28,6 +28,7 @@
  *   PAGEDRAW_DISK_GB stands in one disk of that size, PAGEDRAW_MOUNT a
  *   partition of it mounted at that path and PAGEDRAW_PARTS that many
  *   labelled ext4 partitions on it, PAGEDRAW_CPU a processor's name,
+ *   PAGEDRAW_MEM_KB the memory's MemTotal in KiB (unset, none read),
  *   PAGEDRAW_COPY, PAGEDRAW_FAIL and PAGEDRAW_LOG an install running
  *   its copy or failed in it, and PAGEDRAW_DRYRUN=1 the pages of
  *   `kinstall --dry-run`, PAGEDRAW_UNATTENDED=1 those of
@@ -229,6 +230,10 @@ int main(int argc, char **argv)
 		ki_sys.fw_bits = 32;
 		ki_sys.secure_boot = 1;
 	}
+	const char *mem = getenv("PAGEDRAW_MEM_KB");
+
+	if (mem && *mem)
+		ki_sys.mem_kb = strtoull(mem, NULL, 10);
 	if (argc > 4 && conf_load(argv[4]) < 0)
 		return 1;
 	/* PAGEDRAW_COPY is the Copy step's note, the step running and every

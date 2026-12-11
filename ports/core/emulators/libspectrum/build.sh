@@ -13,8 +13,7 @@
 	--with-zlib \
 	--with-bzip2 \
 	--with-libgcrypt \
-	--with-libaudiofile \
-	--with-wav-backend=audiofile \
+	--with-wav-backend=pcm \
 	--without-fake-glib
 make
 make DESTDIR=$PKG install

@@ -38,8 +38,24 @@ cron.*                                  -/var/log/cron
 rotate_size  1M
 rotate_count 5
 
+# Run with a file's path after each rotation: syslogd recreates the file with
+# the old one's mode and root's group, and this gives it back its group.
+notify /usr/libexec/sysklogd/rotated
+
 # No network socket at all. With no `listen` line syslogd otherwise opens UDP
 # *:514 and accepts any host's messages into these files. 1 would keep
 # forwarding to a remote `@host` action without listening; 2 is neither.
 secure_mode 2
 EOF
+
+install -d "$PKG/usr/libexec/sysklogd"
+cat > "$PKG/usr/libexec/sysklogd/rotated" <<'EOF'
+#!/bin/sh
+case $1 in
+/var/log/auth.log | /var/log/kern.log | /var/log/messages)
+	chown root:wheel "$1"
+	chmod 640 "$1"
+	;;
+esac
+EOF
+chmod 755 "$PKG/usr/libexec/sysklogd/rotated"

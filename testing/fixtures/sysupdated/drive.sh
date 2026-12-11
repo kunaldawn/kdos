@@ -260,7 +260,7 @@ dbus-send --session --print-reply=literal --dest=org.freedesktop.sysupdate1 \
     org.freedesktop.DBus.Introspectable.Introspect > "$F/job.xml"
 python3 -I "$HERE/apidiff.py" "$VENDORED" "$F/manager.xml" "$F/target.xml" \
     "$F/job.xml" > "$F/apidiff.txt" 2>&1 ||
-    { echo "  FAIL  the served API differs from Discover 6.8.2's:"; sed 's/^/          /' "$F/apidiff.txt"; fail=1; }
+    { echo "  FAIL  the served API differs from Discover 6.8.4's:"; sed 's/^/          /' "$F/apidiff.txt"; fail=1; }
 # io.kdos.Slots1 against the System Versions page's contract, where that
 # page is in the tree.
 if [ -f "$SLOTS_XML" ]; then

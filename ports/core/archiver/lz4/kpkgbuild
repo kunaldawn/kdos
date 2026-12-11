@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = lz4
-version     = 1.10.0
+version     = 1.11.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/lz4/lz4/archive/v$version.tar.gz
-sha256      = 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b  lz4-1.10.0.tar.gz
+sha256      = 683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7  lz4-1.11.1.tar.gz
 description = LZ4 compression library and command-line tool
 homepage    = https://lz4.org/
 license     = BSD-2-Clause AND GPL-2.0-or-later

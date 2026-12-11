@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-cloudpickle
-version     = 3.1.2
+version     = 3.1.3
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/c/cloudpickle/cloudpickle-$version.tar.gz
-sha256      = 7fda9eb655c9c230dab534f1983763de5835249750e85fbcef43aaa30a9a2414  python3-cloudpickle-3.1.2.tar.gz
+sha256      = cbe9fde14429a5db009ea05ce94e5182cf998c97b96918d50c10f73f9c2f4f33  python3-cloudpickle-3.1.3.tar.gz
 description = Pickling of functions and classes, which Spyder's kernel sends variables with
 homepage    = https://github.com/cloudpipe/cloudpickle
 license     = BSD-3-Clause

@@ -124,7 +124,7 @@
 	--enable-sdl \
 	--disable-sdl-image \
 	--enable-opengl \
-	--disable-virglrenderer \
+	--enable-virglrenderer \
 	--enable-spice \
 	--disable-xen \
 	--disable-docs \

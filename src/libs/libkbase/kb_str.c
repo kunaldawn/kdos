@@ -39,6 +39,20 @@ const char *kb_basename(const char *p)
 	return s ? s + 1 : p;
 }
 
+int kb_name_ok(const char *s)
+{
+	size_t n = 0;
+
+	if (!s || !isalnum((unsigned char)*s))
+		return 0;
+	for (const char *c = s; *c; c++, n++)
+		if (n >= KB_NAME_MAX ||
+		    (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' &&
+		     *c != '-'))
+			return 0;
+	return 1;
+}
+
 const char *kb_human_size(unsigned long long bytes)
 {
 	static char buf[8][32];

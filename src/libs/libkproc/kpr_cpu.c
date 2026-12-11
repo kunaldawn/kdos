@@ -235,6 +235,9 @@ static void read_model(KprCpu *c)
 	}
 	free(ci);
 
+	/* Microsoft makes the Surface as well as Hyper-V, and both write the
+	 * same sys_vendor: only the product name Hyper-V gives its guests
+	 * (`Virtual Machine`) tells them apart, as `kdos in-vm` tells them. */
 	char *vendor = kpr_slurp_sys("class/dmi/id/sys_vendor");
 	if (vendor) {
 		if (strstr(vendor, "QEMU"))
@@ -245,9 +248,13 @@ static void read_model(KprCpu *c)
 			c->virt = KPR_VIRT_VMWARE;
 		else if (strstr(vendor, "innotek") || strstr(vendor, "VirtualBox"))
 			c->virt = KPR_VIRT_VBOX;
-		else if (strstr(vendor, "Microsoft"))
-			c->virt = KPR_VIRT_HYPERV;
-		else if (strstr(vendor, "Xen"))
+		else if (strstr(vendor, "Microsoft")) {
+			char *prod = kpr_slurp_sys("class/dmi/id/product_name");
+			if (prod && !strncmp(prod, "Virtual Machine", 15) &&
+			    (!prod[15] || prod[15] == '\n'))
+				c->virt = KPR_VIRT_HYPERV;
+			free(prod);
+		} else if (strstr(vendor, "Xen"))
 			c->virt = KPR_VIRT_XEN;
 		free(vendor);
 	}

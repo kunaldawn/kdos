@@ -94,9 +94,15 @@ QString installPreviewText(const InstallPreview &p)
         said = p.bytes == 0 ? i18nc("@info %1 says what is installed", "%1, already downloaded.", lead)
                             : i18nc("@info %1 says what is installed, %2 is a size", "%1; downloads %2.", lead, size);
     } else {
-        QString lead = i18np("Builds %1 package here", "Builds %1 packages here", p.builds);
-        if (prebuilt > 0)
-            lead = i18ncp("@info %2 says how many packages are built", "%2 and installs %1 prebuilt", "%2 and installs %1 prebuilt", prebuilt, lead);
+        // In the words of the method labels: what comes prebuilt first, then
+        // what is built from source, as `kdos update install --dry-run`'s
+        // `method` line counts them.
+        QString lead = prebuilt > 0 ? i18ncp("@info %1 packages installed prebuilt, %2 says how many are built",
+                                             "Installs %1 prebuilt and %2",
+                                             "Installs %1 prebuilt and %2",
+                                             prebuilt,
+                                             i18np("builds %1 from source", "builds %1 from source", p.builds))
+                                    : i18np("Builds %1 package from source", "Builds %1 packages from source", p.builds);
         if (restores > 0)
             lead = i18ncp("@info %2 says what is built and installed",
                           "%2 and restores the development files of %1 installed package",
@@ -143,6 +149,21 @@ static Step askRemoveBox(const QString &box, const QString &base)
             "The box %1 is deleted with every package installed in it, its profile and every launcher exported from it. The files in your home folder "
             "stay.",
             name);
+    return s;
+}
+
+Step askProprietary(const Entry &e)
+{
+    Step s;
+    s.kind = Step::Kind::Ask;
+    s.question = i18nc("@title:window", "Install under the vendor's licence?");
+    const QString licence = e.license.isEmpty() ? i18nc("@info a licence nobody named", "not named") : e.license.toHtmlEscaped();
+    s.questionText = i18nc("@info %1 is a program's name, %2 how it installs, %3 what that means, %4 a licence",
+                           "<b>%1</b> (%2): %3<br/>Its licence: %4. KDOS does not host it and cannot change it.",
+                           e.name.toHtmlEscaped(),
+                           methodLabel(Method::BoxProprietary),
+                           methodExplanation(Method::BoxProprietary),
+                           licence);
     return s;
 }
 
@@ -214,6 +235,15 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
         if (!isSafeId(e.id))
             return refuse(i18n("“%1” is not a catalogue id.", e.id));
         const auto pack = ctx.packs.constFind(e.id);
+        // An out-of-date box the store built is built again from today's
+        // catalogue and made again over its new image, its profile kept.
+        if (e.state == EntryState::Upgradeable && e.packOrigin.isEmpty()) {
+            const int chain = ctx.catalogue ? ctx.catalogue->chainLength(e.id) : 0;
+            if (chain == 0)
+                return refuse(i18n("The catalogue cannot build %1: a row it is built on is missing.", e.name));
+            plan.steps << run(u"kdos-appbox"_s, {u"update"_s, e.id}, Meter::AppboxInstall, chain + 1, true);
+            return plan;
+        }
         if (pack != ctx.packs.constEnd() && pack->origin == "store"_L1) {
             useStoredPack(plan, e.id, pack->kind);
             if (plan.steps.isEmpty())
@@ -227,6 +257,8 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
         const int chain = ctx.catalogue ? ctx.catalogue->chainLength(e.id) : 0;
         if (chain == 0)
             return refuse(i18n("The catalogue cannot build %1: a row it is built on is missing.", e.name));
+        if (e.proprietary)
+            plan.steps << askProprietary(e);
         plan.steps << run(u"kdos-appbox"_s, {u"install"_s, e.id}, Meter::AppboxInstall, chain + 1, true);
         return plan;
     }
@@ -236,6 +268,8 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
             return refuse(i18n("“%1” is not a catalogue group.", e.id));
         if (e.members.isEmpty())
             return refuse(i18n("The set %1 has no members.", e.name));
+        if (e.proprietary)
+            plan.steps << askProprietary(e);
         plan.steps << run(u"kdos-appbox"_s, {u"install"_s, e.id}, Meter::AppboxSet, int(e.members.size()), true);
         return plan;
     }
@@ -244,8 +278,11 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
         const QString pkg = e.packages.value(0);
         if (!isDebianPackage(pkg))
             return refuse(i18n("“%1” is not a Debian package name.", pkg));
-        // base, the application's own image, and the box over it.
-        plan.steps << run(u"kdos-appbox"_s, {u"install"_s, u"deb:"_s + pkg}, Meter::AppboxInstall, 3, true);
+        // The base, up to two runtimes kdos-appbox chooses from what the
+        // package pulls in (rt-kde stands on rt-qt), the application's own
+        // image, and the box over it. A shallower chain reaches the end at
+        // the closing line.
+        plan.steps << run(u"kdos-appbox"_s, {u"install"_s, u"deb:"_s + pkg}, Meter::AppboxInstall, 5, true);
         return plan;
     }
 

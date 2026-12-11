@@ -9,6 +9,9 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 -i "$PORT_SRC/page-size-name.patch"
+patch -p1 -i "$PORT_SRC/serial-baud-musl.patch"
+
 install -d "$SRC_ROOT/sdl-shim"
 cat > "$SRC_ROOT/sdl-shim/sdl2-config" <<'SHIM'
 #!/bin/sh

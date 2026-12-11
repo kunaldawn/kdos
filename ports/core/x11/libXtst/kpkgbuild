@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libXtst
-version     = 1.2.5
+version     = 1.2.6
 release     = 1
 source      = https://www.x.org/releases/individual/lib/$name-$version.tar.xz
-sha256      = b50d4c25b97009a744706c1039c598f4d8e64910c9fde381994e1cae235d9242  libXtst-1.2.5.tar.xz
+sha256      = f94f0b37c07d80d877f3eda2c2405cc7e62aa9842f6310354aa349e3d66a4fe5  libXtst-1.2.6.tar.xz
 description = X11 XTEST and RECORD extension client library
 homepage    = https://gitlab.freedesktop.org/xorg/lib/libXtst
 license     = X11 AND MIT-open-group

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kbreakout
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 434b78a64b064783d586f803af62352519681cc0b70f1eb7d84806a8e689c1f3  kbreakout-26.08.2.tar.xz
+sha256      = 54bafe3ea95d7b0dd895c798c4fbf4dddd31f5073f1b65f498de33b7683baf31  kbreakout-26.12.0.tar.xz
 description = Breakout: keep the ball in play with the paddle and break every brick
 homepage    = https://apps.kde.org/kbreakout/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

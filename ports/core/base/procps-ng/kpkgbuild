@@ -10,7 +10,7 @@
 
 name        = procps-ng
 version     = 4.0.7
-release     = 1
+release     = 2
 source      = https://sourceforge.net/projects/procps-ng/files/Production/$name-$version.tar.xz
 sha256      = 9d2021f47a4501c667862c9942a92d1953694b21d11bcd1702e83eb594e3d67d  procps-ng-4.0.7.tar.xz
 description = Programs for monitoring processes

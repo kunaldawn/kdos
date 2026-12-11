@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libp11
+version     = 0.4.21
+release     = 1
+source      = https://github.com/OpenSC/libp11/releases/download/$name-$version/$name-$version.tar.gz
+sha256      = efdb523aef8613d447e6a2d38227d4b389866f4bcf4b503130acd7f759490847  libp11-0.4.21.tar.gz
+description = PKCS#11 wrapper library, with the OpenSSL pkcs11 engine and provider for hardware tokens
+homepage    = https://github.com/OpenSC/libp11
+license     = LGPL-2.1-or-later
+depends     = pkgconf openssl p11-kit

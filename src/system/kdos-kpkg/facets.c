@@ -564,7 +564,7 @@ int kp_cmd_facets(KpConf *c, int argc, char **argv)
 			names[n++] = argv[i];
 	}
 	if (strip == list || (list && n != 1)) {
-		printf("Usage: kpkg facets --strip [--root <path>] "
+		fprintf(stderr, "Usage: kpkg facets --strip [--root <path>] "
 		       "[<package>...]\n"
 		       "       kpkg facets --list [--root <path>] <package>\n");
 		free(names);

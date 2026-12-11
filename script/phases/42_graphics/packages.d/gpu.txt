@@ -38,6 +38,7 @@ libglvnd
 mesa
 mesa-opencl
 libepoxy
+virglrenderer
 glu
 
 # The GLUT window mupdf-gl draws in.
@@ -60,6 +61,10 @@ vulkan-tools
 # igdgmm 12.10.x, and against an older one it fails 25 minutes into the compile
 # rather than at configure.
 intel-media-driver
+
+# Intel's oneVPL GPU runtime, Quick Sync from Tiger Lake on, through libva and
+# iHD. GStreamer's qsv elements and libvpl load it; no program links it.
+vpl-gpu-rt
 
 # The i965 driver, for the iGPUs iHD refuses: Sandy Bridge, Ivy Bridge and
 # Haswell. libva tries iHD first, so it loads only where iHD declines.

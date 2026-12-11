@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = spirv-tools
-version     = 2026.4.rc2
+version     = 2026.4
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/KhronosGroup/SPIRV-Tools/archive/v$version/SPIRV-Tools-$version.tar.gz
-sha256      = d0e4b27d5694ecf5c737be88fea4afb09049686626f112d536f5d9504d5cd7d1  spirv-tools-2026.4.rc2.tar.gz
+sha256      = 92df4c377603f086c3d2a1eb2bd9b8f883a73ca890fb939d78a0cecdcc01686c  spirv-tools-2026.4.tar.gz
 description = API and commands for processing SPIR-V modules
 homepage    = https://www.khronos.org/vulkan
 license     = Apache-2.0

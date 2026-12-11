@@ -12,6 +12,9 @@ out loud every time, because a flag that prints nothing gets left in a script;
 and the index is verified before it is believed, because verifying after
 install is verifying nothing.
 
-KDOS ships no key in /etc/kdos/keys. Shipping one would be asking you to trust
-whoever built the image, which is the question signing exists to let you
-answer yourself.
+The keys in /etc/kdos/keys are the image's own build's: kdos-binhost.pub and
+kdos-release.pub, made by the build that made the image, so trusting them is
+trusting whoever built the image, which booting it already is. Deleting them
+leaves a machine that takes no prebuilt package and no slot image and still
+builds every port from source; another builder's .pub is trusted by copying it
+in. /etc/kdos/keys/README has the rest.

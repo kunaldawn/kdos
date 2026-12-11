@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = shadow
-version     = 4.20.3
+version     = 4.20.4
 release     = 2
 source      = https://github.com/shadow-maint/$name/releases/download/$version/$name-$version.tar.xz
-sha256      = 623be9429f64fa2165bfc5957c6a642ec309c5cf23c0d53855c99f7591922297  shadow-4.20.3.tar.xz
+sha256      = 639d03cd7821b4086deba50485a1b8041acbb0d1d3c33c20ebd4708e0eeb9bc7  shadow-4.20.4.tar.xz
 description = Password and user-account management programs
 homepage    = https://github.com/shadow-maint/shadow
 license     = BSD-3-Clause

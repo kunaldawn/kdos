@@ -18,8 +18,9 @@
  *   - the repo builds offline — `make fetch` places every tarball and every
  *     vendor bundle in ports/ before the build, and the stick carries that
  *     fetched ports/, which is why there is nothing to download
- *   - KDOS can build KDOS — the shipped system carries gcc, binutils, make,
- *     meson, ninja, python3 and kpkg
+ *   - KDOS can build KDOS — the shipped system carries kpkg, python3 and
+ *     gcc's run-time libraries, and `kdos update install build-tools` adds
+ *     gcc, binutils, make, meson and ninja prebuilt from the binhost
  *   - packages are reproducible (P12), so a rebuild can be COMPARED to what it
  *     was built from rather than merely produced
  *   - `make build KDOS_ISO_SOURCES=1` puts ports/ with every fetched
@@ -175,6 +176,33 @@ static int is_volatile(const char *path)
 	return bad;
 }
 
+/* The deepest directory on the way to `path` that exists: the path itself once
+ * it has been made, and before that the one it would be made in, which is on
+ * the same filesystem and so answers both checks for it. NULL when something
+ * on the way exists and is not a directory, so the path cannot be made. */
+static char *nearest_dir(const char *path)
+{
+	char *p = kb_strdup(path);
+
+	while (!kb_is_dir(p)) {
+		if (kb_path_exists(p)) {
+			free(p);
+			return NULL;
+		}
+		char *slash = strrchr(p, '/');
+		if (!slash) {
+			free(p);
+			return kb_strdup(".");
+		}
+		if (slash == p) {
+			p[1] = 0;
+			break;
+		}
+		*slash = 0;
+	}
+	return p;
+}
+
 static int have_all(const char *const *tools, const char **missing)
 {
 	for (int i = 0; tools[i]; i++)
@@ -257,20 +285,29 @@ int rebuild_main(int argc, char **argv)
 	static const char *const ISO_TOOLS[] = { "mksquashfs", "xorriso",
 						 "mkfs.fat", NULL };
 	if (!have_all(BUILD_TOOLS, &missing)) {
-		fprintf(stderr, "kdos: %s is missing — this image cannot "
-				"build\n", missing);
+		fprintf(stderr, "kdos: %s is missing — install the "
+				"toolchain first: `sudo kdos update install "
+				"build-tools`\n", missing);
 		return 1;
 	}
 	if (!have_all(ISO_TOOLS, &missing))
 		printf("note       %s is missing; packages will build but no "
 		       "ISO will come out\n", missing);
 
-	kb_mkdir_p(work);
-	if (!kb_is_dir(work)) {
+	/* A dry run makes nothing, the work directory included, so it measures
+	 * the directory that one would be made in. */
+	if (!dry)
+		kb_mkdir_p(work);
+	char *at = nearest_dir(work);
+	if (!at || (!dry && !kb_is_dir(work))) {
 		fprintf(stderr, "kdos: cannot create %s\n", work);
+		free(at);
 		return 1;
 	}
-	if (is_volatile(work)) {
+	int in_ram = is_volatile(at);
+	long long gb = free_gb(at);
+	free(at);
+	if (in_ram) {
 		fprintf(stderr,
 			"kdos: %s is in RAM (tmpfs/overlay).\n"
 			"      A live stick's root is an overlay, so a rebuild "
@@ -279,7 +316,6 @@ int rebuild_main(int argc, char **argv)
 			"it.\n", work);
 		return 1;
 	}
-	long long gb = free_gb(work);
 	printf("work       %s (%lld GB free)\n", work, gb);
 	if (gb >= 0 && gb < NEED_GB) {
 		fprintf(stderr, "kdos: %lld GB free, %d needed\n", gb, NEED_GB);

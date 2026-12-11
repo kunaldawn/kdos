@@ -19,8 +19,9 @@
  * THE /etc/xdg FILES ARE THE INSTALLER'S AND NOBODY ELSE'S. KDOS's defaults
  * live in /usr/share/kdos/xdg, last in XDG_CONFIG_DIRS; /etc/xdg is the
  * machine owner's, and the installer is the one writer that puts the owner's
- * answers there — the accent, the desk and the keyboard — where they outrank
- * the distribution's and are themselves outranked by each person's own.
+ * answers there — the accent, the desk, the keyboard and the formats — where
+ * they outrank the distribution's and are themselves outranked by each
+ * person's own.
  * ---------------------------------
  */
 
@@ -806,5 +807,86 @@ int ki_write_keyboard(const char *root, char *err, size_t n)
 		rc = put(root, "/etc/xdg/kxkbrc", k.p, 0644, err, n);
 		kb_buf_free(&k);
 	}
+	return rc;
+}
+
+/* One table's row for `zone`: its first country code, two capital letters,
+ * whether the column holds one code (zone.tab) or a comma-separated list
+ * whose first is the zone's main country (zone1970.tab). 1 when found. */
+static int zone_row(const char *path, const char *zone, char cc[3])
+{
+	FILE *f = fopen(path, "r");
+	char line[1024];
+	size_t zl = strlen(zone);
+	int found = 0;
+
+	if (!f)
+		return 0;
+	while (!found && fgets(line, sizeof(line), f)) {
+		char *coord, *name;
+		size_t len;
+
+		if (line[0] == '#' || !(coord = strchr(line, '\t')) ||
+		    !(name = strchr(coord + 1, '\t')))
+			continue;
+		name++;
+		len = strcspn(name, "\t\n");
+		if (len != zl || strncmp(name, zone, zl))
+			continue;
+		if (line[0] >= 'A' && line[0] <= 'Z' && line[1] >= 'A' &&
+		    line[1] <= 'Z' && (line[2] == '\t' || line[2] == ',')) {
+			cc[0] = line[0];
+			cc[1] = line[1];
+			cc[2] = 0;
+			found = 1;
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+int ki_zone_country(const char *zoneinfo, const char *zone, char cc[3])
+{
+	char p[1024];
+	int w;
+
+	cc[0] = 0;
+	if (!zone || !zone[0])
+		return 0;
+	w = snprintf(p, sizeof(p), "%s/zone.tab", zoneinfo);
+	if (w > 0 && (size_t)w < sizeof(p) && zone_row(p, zone, cc))
+		return 1;
+	w = snprintf(p, sizeof(p), "%s/zone1970.tab", zoneinfo);
+	return w > 0 && (size_t)w < sizeof(p) && zone_row(p, zone, cc);
+}
+
+/*
+ * THE FORMATS, FROM THE TIME ZONE'S COUNTRY. startplasma exports every key of
+ * plasma-localerc's [Formats] as the variable of that name, so LANG there sets
+ * the session's dates, times, numbers, currency, units and paper size, while
+ * the text stays English: the image carries no translation for any other
+ * language to load. `en_<CC>` is English as written in that country. Qt
+ * formats by its own locale data, and for a country it has no English data
+ * for it uses the United States' formats, as with no file at all. A zone with
+ * no country (UTC) removes the file, which leaves the image's en_US.
+ */
+int ki_write_formats(const char *root, char *err, size_t n)
+{
+	char zi[1024], cc[3];
+	KbBuf k = {0};
+	int rc;
+
+	if (under(zi, sizeof(zi), root, "/usr/share/zoneinfo") < 0)
+		return oops(err, n, "%s: path too long", root);
+	if (!ki_zone_country(zi, cfg.tz_label, cc)) {
+		drop(root, "/etc/xdg/plasma-localerc");
+		return 0;
+	}
+	kb_buf_printf(&k, "[Formats]\nLANG=en_%s.UTF-8\n", cc);
+	rc = put(root, "/etc/xdg/plasma-localerc", k.p, 0644, err, n);
+	kb_buf_free(&k);
+	if (!rc)
+		say("formats en_%s.UTF-8, from the time zone %s", cc,
+		    cfg.tz_label);
 	return rc;
 }

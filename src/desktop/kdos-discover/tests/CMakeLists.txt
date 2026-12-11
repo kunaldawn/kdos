@@ -12,6 +12,13 @@ ecm_add_test(backendtest.cpp ../backend/resources.qrc
     LINK_LIBRARIES kdos-backend-core Qt6::Test
 )
 
+# A system update another Discover started, taken up again, against a fake
+# org.freedesktop.sysupdate1 on the session bus.
+ecm_add_test(systemjobtest.cpp
+    TEST_NAME kdos-discover-systemjobtest
+    LINK_LIBRARIES kdos-backend-core Qt6::Test Qt6::DBus
+)
+
 # The tray plugin, compiled into its test: the plugin library itself is
 # loaded only through Discover's notifier factory.
 set(notifiertest_SRCS notifiertest.cpp ../notifier/KdosNotifier.cpp)

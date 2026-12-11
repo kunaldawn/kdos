@@ -9,7 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/fix-swig-iterator-next.patch"
 patch -p1 -i "$PORT_SRC/app-id.patch"
 patch -p1 -i "$PORT_SRC/startwizard-no-update-check.patch"
 

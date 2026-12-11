@@ -24,4 +24,4 @@ make DESTDIR=$PKG install
 
 make DESTDIR=$PKG install-private-headers
 
-ln -sf tclsh9.0 $PKG/usr/bin/tclsh
+ln -sf tclsh${version%.*} $PKG/usr/bin/tclsh

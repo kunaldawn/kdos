@@ -40,14 +40,15 @@
  *                                  changed under a watch that missed it, for
  *                                  the installer's apps-pending file, which
  *                                  Discover empties, for a record emptied
- *                                  by hand, and for a firmware load the
- *                                  kernel logged since
+ *                                  by hand, for a firmware load the kernel
+ *                                  logged since, and for `kdos season
+ *                                  status` past Twelfth Night
  *
  * WHAT IT RUNS. The facts' commands, and the action a person clicked —
  * Konsole on `kdos cve` or `kdos restarts`, Konsole on `sudo kdos firmware
  * sync` (`su -c 'kdos firmware sync'` for an account outside `wheel`), System
- * Settings at System Versions, Discover at "Selected during install" — each
- * an argument vector; logging out is a D-Bus call to
+ * Settings at System Versions, Discover at "Selected during install",
+ * `kdos season off` for Put Away — each an argument vector; logging out is a D-Bus call to
  * Plasma's logout prompt. No shell, and no input from a notification ever
  * becomes an argument: an action is one of the fixed ids decide.c offered.
  *
@@ -157,8 +158,10 @@ static void post(const KnPost *p)
 		r = sd_bus_message_open_container(call, 'a', "s");
 	for (int i = 0; r >= 0 && p->actions[i]; i++)
 		r = sd_bus_message_append(call, "s", p->actions[i]);
-	/* A click on the notification itself is the first action. */
-	if (r >= 0 && p->actions[0])
+	/* A click on the notification itself is "default", which runs the
+	 * details action, on the kinds kn_click_acts() accepts; the others
+	 * offer no default, and the server runs nothing for a click on them. */
+	if (r >= 0 && p->actions[0] && kn_click_acts(p->kind))
 		r = sd_bus_message_append(call, "ss", "default", p->actions[1]);
 	if (r >= 0)
 		r = sd_bus_message_close_container(call);
@@ -269,9 +272,26 @@ static void look_firmware(void)
 		post(&p);
 }
 
+/* The local date decides; nothing else here reads the clock's calendar. */
+static void look_season(void)
+{
+	KnSeason se;
+	KnPost p;
+	time_t now = time(NULL);
+	struct tm tm;
+
+	if (!localtime_r(&now, &tm))
+		return;
+	kn_read_season(&se);
+	if (kn_decide_season(&se, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+			     &g_state, &p))
+		post(&p);
+}
+
 static void look_all(void)
 {
 	look_packages();
+	look_season();
 	look_firmware();
 	look_boot();
 	look_oom();
@@ -384,7 +404,8 @@ static int on_server_owner(sd_bus_message *m, void *ud, sd_bus_error *err)
 		return 0;
 	for (int k = 0; k < KN_COUNT; k++) {
 		if (g_state.id[k] && (k == KN_RESTARTS || k == KN_CVE ||
-				      k == KN_PENDING || k == KN_FIRMWARE))
+				      k == KN_PENDING || k == KN_FIRMWARE ||
+				      k == KN_SEASON))
 			g_state.key[k][0] = '\0';
 		g_state.id[k] = 0;
 		g_token[k][0] = '\0';

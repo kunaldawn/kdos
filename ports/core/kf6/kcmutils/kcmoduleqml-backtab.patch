@@ -1,5 +1,7 @@
 Subject: KCModuleQml: Shift+Tab into a QML module lands on its last control
 
+To offer upstream: frameworks/kcmutils.
+
 --- a/src/kcmoduleqml.cpp
 +++ b/src/kcmoduleqml.cpp
 @@ -97,16 +97,10 @@

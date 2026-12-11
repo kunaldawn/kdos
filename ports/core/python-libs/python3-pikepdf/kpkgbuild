@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pikepdf
-version     = 10.13.0.post1
+version     = 10.18.4
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pikepdf/pikepdf-$version.tar.gz
-sha256      = 4b73f926ebae81f04bf14527af330bd00bb268be767e0f189f7c4c3e4ad7ae0a  python3-pikepdf-10.13.0.post1.tar.gz
+sha256      = 897b3644dc7931f9575fb98489a5f1c225e23be4862d88db95b9f1fc252f985e  python3-pikepdf-10.18.4.tar.gz
 description = qpdf bindings — read and rewrite a PDF without rasterising it
 homepage    = https://github.com/pikepdf/pikepdf
 license     = MPL-2.0

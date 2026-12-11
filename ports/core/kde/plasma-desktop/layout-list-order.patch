@@ -8,6 +8,8 @@ and the variants keep the XKB registry's order, the layout first. A
 search sorts by score, descending, over that order, so rows of equal
 score stay in it.
 
+To offer upstream: plasma/plasma-desktop.
+
 diff -ruN a/kcms/keyboard/ui/KeyboardLayoutsModel.qml b/kcms/keyboard/ui/KeyboardLayoutsModel.qml
 --- a/kcms/keyboard/ui/KeyboardLayoutsModel.qml
 +++ b/kcms/keyboard/ui/KeyboardLayoutsModel.qml

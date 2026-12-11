@@ -1,7 +1,11 @@
-diff -ru a/bCNC/__main__.py b/bCNC/__main__.py
---- a/bCNC/__main__.py
-+++ b/bCNC/__main__.py
-@@ -150,7 +150,7 @@
+Subject: Create the Tk application with the class name bCNC
+
+Upstream pads the class name with two spaces on each side, which no desktop
+entry can name. Unpadded, the window's class matches StartupWMClass=bCNC.
+
+--- a/bCNC/__main__.py	2026-10-27 02:33:04.980173600 +0530
++++ b/bCNC/__main__.py	2026-12-09 16:41:00.393310093 +0530
+@@ -149,7 +149,7 @@
          elif opt == "--run":
              run = True
  

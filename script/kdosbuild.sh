@@ -39,7 +39,10 @@ FLAGS+=(-Isrc/devtools/kdosbuild)
 # would stay root's — snapshots the developer cannot delete, logs they cannot
 # read with their own editor, and an ISO `make run` cannot open. HOST_UID and
 # HOST_GID come in from the Makefile for this; a trap rather than a trailing
-# line, so a build that fails hands its logs back too.
+# line, so a build that fails hands its logs back too. Under a rootless engine
+# the Makefile passes them empty and nothing is handed back: the container's
+# root already is the developer, and a chown to their uid from inside would
+# give the files to one of their subordinate uids instead.
 # build/podman is left out of the hand-back as well. No step creates it; a
 # container store there would have to stay root's, since podman refuses a
 # store whose ownership does not match the user running it.

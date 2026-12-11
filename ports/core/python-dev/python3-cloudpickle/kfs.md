@@ -1,7 +1,7 @@
 ## About
-[cloudpickle]{.idx} extends Python's `pickle` to functions, lambdas and classes defined
-interactively, which plain `pickle` refuses. [spyder](#port-spyder)'s kernel sends the values of
-the variables it shows across to the editor with it.
+[cloudpickle]{.idx} is a Python library that extends `pickle`, the standard module that turns a
+Python object into bytes so it can be saved or sent to another program. Plain `pickle` refuses
+functions, lambdas and classes defined interactively. cloudpickle handles those as well.
 
-## Patches
-- `flit-project-table.patch` — Moves the package's metadata in `pyproject.toml` from flit's `[tool.flit.metadata]` table to the standard `[project]` table, with the version and description read from the module (`dynamic = ["version", "description"]`), the home page under `[project.urls]`, and the build requirement pinned to `flit_core >=3.2,<5`. It also drops the `License :: OSI Approved` classifier. The [python3-flit-core](#port-python3-flit-core) port refuses both the old table and a license classifier beside a `license` expression, so without the patch the build stops before anything is built.
+In KDOS, [spyder](#port-spyder)'s kernel, the separate process that runs your code, uses it to
+send the values of the variables it shows across to the editor.

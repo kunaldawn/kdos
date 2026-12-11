@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = spirv-llvm-translator
-version     = 23.1.1
+version     = 23.1.2
 release     = 1
 source      = https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/refs/tags/v$version.tar.gz
-sha256      = 9e0bf1beb0ab7edca6cd8c17fd9bbb7ce3dcd520f3e969e0485ff5b00931f929  spirv-llvm-translator-23.1.1.tar.gz
+sha256      = b657254b5e0a2dda7914a8cb1eace467f22847d75d877b83829026c1452f827a  spirv-llvm-translator-23.1.2.tar.gz
 description = Tool and library for translation between LLVM IR and SPIR-V
 homepage    = https://github.com/KhronosGroup/SPIRV-LLVM-Translator
 license     = NCSA

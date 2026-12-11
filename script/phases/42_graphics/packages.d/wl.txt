@@ -31,3 +31,4 @@ waypipe
 waylandpp
 wev
 wayland-utils
+weston

@@ -74,10 +74,6 @@ export PATH="$SRC_ROOT/sdl-shim:$PATH"
 make
 make DESTDIR=$PKG install
 
-install -d "$PKG/usr/share/icons/hicolor/256x256/apps"
-rsvg-convert -w 256 -h 256 icons/scummvm.svg \
-	-o "$PKG/usr/share/icons/hicolor/256x256/apps/org.scummvm.scummvm.png"
-
 cat > "$PKG/usr/share/applications/org.scummvm.scummvm.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

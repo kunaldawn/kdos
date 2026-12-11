@@ -5,6 +5,8 @@ stays visible under [KDE Action Restrictions] ghns=false and opens a dialog
 that only says it is not allowed. The button now takes the visibility
 KNewStuff's own buttons take from the same kiosk check.
 
+To offer upstream: education/kalzium.
+
 --- a/src/tools/moleculeview.cpp
 +++ b/src/tools/moleculeview.cpp
 @@ -16,6 +16,7 @@

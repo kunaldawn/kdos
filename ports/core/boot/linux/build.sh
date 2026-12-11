@@ -45,6 +45,11 @@ fi
 make HOSTCFLAGS="-D__attribute_const__= -D__always_inline=inline" bzImage modules
 make INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
 
+v4l2lb=$SRC_ROOT/v4l2loopback-$_v4l2loopback
+make M="$v4l2lb" modules
+make M="$v4l2lb" INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
+install -Dm644 "$v4l2lb/COPYING" "$PKG/usr/share/licenses/$name/v4l2loopback/COPYING"
+
 rm -f "$PKG/lib/modules/$version/build"
 rm -f "$PKG/lib/modules/$version/source"
 

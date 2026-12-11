@@ -10,6 +10,8 @@ the same layouts; from the XKB_DEFAULT_* variables alone without KWin;
 and with "us" without either. The rows are added through the model, so
 the page asks for Apply.
 
+To offer upstream: plasma/plasma-desktop.
+
 diff -ruN a/kcms/keyboard/kcm_keyboard.cpp b/kcms/keyboard/kcm_keyboard.cpp
 --- a/kcms/keyboard/kcm_keyboard.cpp
 +++ b/kcms/keyboard/kcm_keyboard.cpp

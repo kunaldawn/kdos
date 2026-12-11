@@ -11,7 +11,7 @@
  * (src/system/kdos-tools/secdb, installed to /usr/share/kdos/secdb.txt).
  * Alpine is the right proxy for KDOS — musl, the same upstream tarballs,
  * comparable pins — and it is the only distro publishing this in a form small
- * enough to carry: 270 KB for 798 packages and 4 099 fix records.
+ * enough to carry: 340 KB for 879 packages and 4 706 fix records.
  *
  * The question asked is exactly the one the data can answer: **is the version
  * we pin older than the version Alpine says fixed this CVE, on the branch we

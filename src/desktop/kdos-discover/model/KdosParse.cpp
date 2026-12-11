@@ -12,6 +12,8 @@
 #include "KdosParse.h"
 #include "KdosEntry.h"
 
+#include <KLocalizedString>
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -49,6 +51,88 @@ QString originOf(Lane lane, const QString &packOrigin)
         return u"local"_s;
     }
     return {};
+}
+
+Method methodOf(const Entry &e)
+{
+    switch (e.lane) {
+    case Lane::Port:
+        return Method::Prebuilt;
+    case Lane::PortSource:
+        return Method::Source;
+    case Lane::Catalogue:
+        if (!e.packOrigin.isEmpty())
+            return Method::Pack;
+        [[fallthrough]];
+    case Lane::Set:
+        return e.proprietary ? Method::BoxProprietary : Method::Box;
+    case Lane::Debian:
+    case Lane::Box:
+        return Method::Box;
+    case Lane::Pack:
+    case Lane::Archive:
+    case Lane::PackFile:
+        return Method::Pack;
+    }
+    return Method::Box;
+}
+
+QString methodLabel(Method m)
+{
+    switch (m) {
+    case Method::Prebuilt:
+        return i18nc("@info:source how an application installs", "Prebuilt");
+    case Method::Source:
+        return i18nc("@info:source how an application installs", "Built from source");
+    case Method::Box:
+        return i18nc("@info:source how an application installs", "Box app");
+    case Method::BoxProprietary:
+        return i18nc("@info:source how an application installs", "Box app · Proprietary");
+    case Method::Pack:
+        return i18nc("@info:source how an application installs", "Pack");
+    }
+    return {};
+}
+
+QString methodExplanation(Method m)
+{
+    switch (m) {
+    case Method::Prebuilt:
+        return i18n("Downloads a ready-made KDOS package, signed by the release.");
+    case Method::Source:
+        return i18n("Compiles on this computer; it takes longer and needs the build tools.");
+    case Method::Box:
+        return i18n("Runs in its own container with a Debian userland; built on this computer the first time.");
+    case Method::BoxProprietary:
+        return i18n(
+            "Runs in its own container with a Debian userland; built on this computer the first time, and downloaded from its vendor under the vendor's "
+            "licence.");
+    case Method::Pack:
+        return i18n("Composed from a KDOS pack into a box of its own; nothing is built.");
+    }
+    return {};
+}
+
+QStringList methodMarkers(Method m)
+{
+    switch (m) {
+    case Method::Prebuilt:
+        return {u"kdos-method:prebuilt"_s};
+    case Method::Source:
+        return {u"kdos-method:source"_s};
+    case Method::Box:
+        return {u"kdos-method:box"_s};
+    case Method::BoxProprietary:
+        return {u"kdos-method:box"_s, u"kdos-method:proprietary"_s};
+    case Method::Pack:
+        return {u"kdos-method:pack"_s};
+    }
+    return {};
+}
+
+bool isMethodMarker(const QString &category)
+{
+    return category.startsWith("kdos-method:"_L1);
 }
 
 static QList<QByteArray> lines(const QByteArray &text)
@@ -95,11 +179,12 @@ Catalogue parseCatalogue(const QByteArray &text)
 {
     static const QStringList packKinds{u"base"_s, u"runtime"_s, u"app"_s, u"data"_s};
     Catalogue cat;
-    // `deb`, `cmd` and `about` rows are applied once the whole file is read:
-    // the shipped file puts every `deb` and `cmd` row above the pack row it
-    // names, and kdos-appbox reads either wherever it stands; an `about` row,
-    // which only Discover reads, may stand anywhere.
+    // `deb`, `repo`, `cmd` and `about` rows are applied once the whole file
+    // is read: the shipped file puts every `deb` and `cmd` row above the pack
+    // row it names, and kdos-appbox reads each of them wherever it stands.
     QStringList debIds;
+    QStringList repoIds;
+    QStringList downloadIds;
     QList<QPair<QString, QString>> abouts;
     QList<QPair<QString, QString>> cmds;
 
@@ -139,6 +224,10 @@ Catalogue parseCatalogue(const QByteArray &text)
             it->tagline = f.mid(3).join(u'|').trimmed();
         } else if (w[0] == "deb"_L1) {
             debIds << w[1];
+        } else if (w[0] == "repo"_L1) {
+            repoIds << w[1];
+        } else if (w[0] == "bin"_L1 && w.size() >= 4) {
+            downloadIds << w[1];
         } else if (w[0] == "cmd"_L1 && w.size() >= 3) {
             cmds.append({w[1], w[2]});
         } else if (w[0] == "about"_L1 && w.size() >= 3) {
@@ -171,6 +260,16 @@ Catalogue parseCatalogue(const QByteArray &text)
         if (it != cat.rows.end())
             it->vendorDeb = true;
     }
+    for (const QString &id : std::as_const(repoIds)) {
+        auto it = cat.rows.find(id);
+        if (it != cat.rows.end())
+            it->vendorDeb = it->vendorRepo = true;
+    }
+    for (const QString &id : std::as_const(downloadIds)) {
+        auto it = cat.rows.find(id);
+        if (it != cat.rows.end())
+            it->vendorDownload = true;
+    }
     for (const auto &c : std::as_const(cmds)) {
         auto it = cat.rows.find(c.first);
         if (it != cat.rows.end() && !it->commands.contains(c.second))
@@ -197,10 +296,16 @@ QList<CatalogueListing> parseCatalogueListing(const QByteArray &out)
 {
     QList<CatalogueListing> list;
     for (const QByteArray &raw : lines(out)) {
-        const QStringList f = QString::fromUtf8(raw).split(u'\t');
+        QStringList f = QString::fromUtf8(raw).split(u'\t');
         if (f.size() < 6 || !isSafeId(f[0]))
             continue;
+        // The method is the last field when there is one; what is left
+        // after the sixth is the tagline, tabs and all.
+        bool proprietary = false;
+        if (f.size() >= 8 && (f.last() == "box"_L1 || f.last() == "proprietary"_L1))
+            proprietary = f.takeLast() == "proprietary"_L1;
         CatalogueListing l;
+        l.proprietary = proprietary;
         l.id = f[0];
         l.name = f[1];
         l.category = firstCategory(f[2]);
@@ -228,6 +333,23 @@ QHash<QString, ChainRow> parseChainListing(const QByteArray &out)
         chain.insert(r.id, r);
     }
     return chain;
+}
+
+QHash<QString, CatalogueUpdate> parseUpdateListing(const QByteArray &out)
+{
+    static const QRegularExpression digest(u"^[0-9a-f]{64}$"_s);
+    QHash<QString, CatalogueUpdate> updates;
+    for (const QByteArray &raw : lines(out)) {
+        const QStringList f = QString::fromUtf8(raw).split(u'\t');
+        if (f.size() < 3 || !isSafeId(f[0]) || !digest.match(f[2]).hasMatch())
+            continue;
+        CatalogueUpdate u;
+        u.id = f[0];
+        u.built = digest.match(f[1]).hasMatch() ? f[1] : QString();
+        u.wanted = f[2];
+        updates.insert(u.id, u);
+    }
+    return updates;
 }
 
 quint64 unbuiltChainBytes(const QHash<QString, ChainRow> &chain, const QString &parent)
@@ -260,6 +382,64 @@ QList<CatalogueGroup> parseGroupListing(const QByteArray &out)
         list << g;
     }
     return list;
+}
+
+// ── /ports/groups ───────────────────────────────────────────────────────
+
+QList<NativeGroup> parseNativeGroups(const QByteArray &text)
+{
+    QList<NativeGroup> list;
+    for (const QByteArray &raw : lines(text)) {
+        QString l = QString::fromUtf8(raw);
+        const qsizetype hash = l.indexOf(u'#');
+        if (hash >= 0)
+            l.truncate(hash);
+        const QStringList w = words(l);
+        if (w.isEmpty())
+            continue;
+        if (w.first() == "group"_L1) {
+            if (w.size() < 2 || !isSafeId(w[1])) {
+                list << NativeGroup{};
+                continue;
+            }
+            NativeGroup g;
+            g.id = w[1];
+            g.title = w.mid(2).join(u' ');
+            if (g.title.isEmpty())
+                g.title = g.id;
+            list << g;
+        } else if (!list.isEmpty()) {
+            for (const QString &m : w) {
+                if (isSafeId(m) && !list.last().members.contains(m))
+                    list.last().members << m;
+            }
+        }
+    }
+    // A group line with no usable id took the members up to the next one.
+    list.removeIf([](const NativeGroup &g) {
+        return g.id.isEmpty();
+    });
+    return list;
+}
+
+QStringList metaPortMembers(const QByteArray &kpkgbuild)
+{
+    bool hasSource = false;
+    QStringList depends;
+    for (const QByteArray &raw : lines(kpkgbuild)) {
+        const QString l = QString::fromUtf8(raw).trimmed();
+        if (l.startsWith(u'#'))
+            continue;
+        const qsizetype eq = l.indexOf(u'=');
+        if (eq <= 0)
+            continue;
+        const QString key = l.left(eq).trimmed();
+        if (key == "source"_L1)
+            hasSource = true;
+        else if (key == "depends"_L1)
+            depends << words(l.mid(eq + 1));
+    }
+    return hasSource ? QStringList() : depends;
 }
 
 // ── kdos-packd ──────────────────────────────────────────────────────────
@@ -578,6 +758,19 @@ bool updateOffer(const QByteArray &updateJson, const SlotsState &boot, QString *
     if (version)
         *version = offer;
     return true;
+}
+
+QStringList droppedPackages(const QByteArray &updateJson)
+{
+    static const QRegularExpression name(u"^[A-Za-z0-9_+][A-Za-z0-9._+-]{0,127}$"_s);
+    QStringList out;
+    const QJsonArray dropped = QJsonDocument::fromJson(updateJson).object().value("dropped"_L1).toArray();
+    for (const QJsonValue &v : dropped) {
+        const QString n = v.toString();
+        if (name.match(n).hasMatch() && !out.contains(n))
+            out << n;
+    }
+    return out;
 }
 
 // A version without kpkg's `-<release>` or Alpine's `-r<n>`, the form

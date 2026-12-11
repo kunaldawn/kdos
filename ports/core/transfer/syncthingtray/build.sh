@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/plasmoid-no-quick-gui.patch"
-
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \
 	-D CMAKE_INSTALL_LIBDIR=lib \
@@ -36,11 +34,6 @@ cmake -S . -B build -G Ninja \
 cmake --build build
 DESTDIR=$PKG cmake --install build
 
-for s in 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x$s/apps"
-	rsvg-convert -w $s -h $s tray/resources/icons/hicolor/scalable/apps/syncthingtray.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x$s/apps/syncthingtray.png"
-done
 install -Dm644 tray/resources/icons/hicolor/256x256/apps/syncthingtray.png \
 	"$PKG/usr/share/icons/hicolor/256x256/apps/syncthingtray.png"
 

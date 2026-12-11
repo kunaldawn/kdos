@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = librime
+version     = 1.18.0
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/rime/librime/archive/$version.tar.gz
+sha256      = 5768b3ac14b9b033891771d48d78fdb399860672cb864a937c5a1050068ab72c  librime-1.18.0.tar.gz
+description = The Rime input method engine: schema-driven Chinese input (pinyin, zhuyin, Cangjie, stroke) for fcitx5-rime
+homepage    = https://rime.im/
+license     = BSD-3-Clause
+depends     = cmake ninja boost leveldb marisa opencc yaml-cpp spdlog xorgproto

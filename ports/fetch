@@ -123,16 +123,18 @@ src_index_load
 # will compile the port with. So the default run is two passes: this host
 # resolves everything it can from the port directory, the cache, the archive
 # and upstream, and only a port whose vendor bundle is still missing after that
-# is handed to the kdos-fetch container, which generates it. A clone whose
-# archive is complete never builds the container image.
-#
+# is handed to a container, which generates it: the KDOS SDK image when its
+# toolchains are this tree's, else the kdos-fetch image built from
+# Containerfile.fetch (in_container below). A clone whose archive is complete
+# starts no container.
 #
 # The recipe reader is compiled on this host too; a default run on a host with
 # no C compiler hands the whole run, both passes, to the container instead.
 #
-#   KDOS_FETCH_HOST=1   one pass on this host, generating with its own toolchains
-#   KDOS_FETCH_INNER=1  set by the container for its own run; generates
-#   ENGINE_OUT          docker or podman; found on PATH when unset
+#   KDOS_FETCH_HOST=1          one pass on this host, generating with its own toolchains
+#   KDOS_FETCH_INNER=1         set by the container for its own run; generates
+#   KDOS_FETCH_BUILDER=debian  generate in kdos-fetch, whatever the SDK holds
+#   KDOS_ENGINE                docker or podman; script/lib/engine.sh picks one when unset
 if [ "$MODE" = check ] || [ -n "$TREE" ]; then
     GENERATE=0; OUTER=0
 elif [ -n "${KDOS_FETCH_INNER:-}" ] || [ -n "${KDOS_FETCH_HOST:-}" ]; then
@@ -209,7 +211,10 @@ is_tracked() {
 # renames. A partial .part is resumed unless `fresh` is given; a resume onto
 # bytes from some other stream fails its hash, and the caller then asks for
 # the same URL fresh. A server that refuses a range request gets one clean
-# retry from the start.
+# retry from the start. A transfer that succeeds with no bytes fails: a server
+# can answer 200 with an empty body for a file it does not have (git.kernel.org
+# does for a snapshot it has not made), and an unhashed source is taken as it
+# comes, so a version bump would record the empty file's digest as its sha256.
 download() {
     local part="$2.part" meter=-sS resume=(-C -)
     [ -t 2 ] && meter=--progress-bar
@@ -217,12 +222,14 @@ download() {
         rm -f "$part"
         resume=()
     fi
-    curl -fL --retry 3 --connect-timeout 20 "$meter" "${resume[@]}" -o "$part" "$1" && return 0
-    if [ -s "$part" ]; then
+    if ! curl -fL --retry 3 --connect-timeout 20 "$meter" "${resume[@]}" -o "$part" "$1"; then
+        [ -s "$part" ] || { rm -f "$part"; return 1; }
         rm -f "$part"
-        curl -fL --retry 3 --connect-timeout 20 "$meter" -o "$part" "$1" && return 0
+        curl -fL --retry 3 --connect-timeout 20 "$meter" -o "$part" "$1" || { rm -f "$part"; return 1; }
     fi
+    [ -s "$part" ] && return 0
     rm -f "$part"
+    echo "✗  $1 answered with an empty body — no file there" >&2
     return 1
 }
 
@@ -681,9 +688,20 @@ gen_vendor() {
             done
 
             # If we collected any requirements in this batch, download them all at once
+            # One resolution for the whole round fails outright when two
+            # packages pin the same backend apart (babel's hatchling~=1.27
+            # beside platformdirs' hatchling>=1.29), and would leave every
+            # requirement of the round out; each is then downloaded alone.
             if [ -s "batch_requirements.txt" ]; then
                 echo "   Downloading batched build dependencies..."
-                pip3 download --no-binary :all: --dest vendor -r batch_requirements.txt || echo "⚠  Batched build dependency download failed"
+                if ! pip3 download --no-binary :all: --dest vendor -r batch_requirements.txt; then
+                    echo "⚠  Batched build dependency download failed; downloading each requirement alone"
+                    sort -u batch_requirements.txt | while IFS= read -r req; do
+                        [ -n "$req" ] || continue
+                        pip3 download --no-binary :all: --dest vendor "$req" ||
+                            echo "⚠  Build dependency $req could not be downloaded"
+                    done
+                fi
                 rm batch_requirements.txt
             fi
 
@@ -968,15 +986,20 @@ fetch_port() {
 
 # ── generation runs INSIDE a container ─────────────────────────────────────
 #
-# in_container <port…> — run this script in the kdos-fetch container with
+# in_container <port…> — run this script in the fetch image (fetch_image) with
 # KDOS_FETCH_INNER set, over the named ports (every port when none is named).
 #
 # IT RUNS AS THE CALLER, not as root: every file it writes lands in the
 # caller's tree and cache, and a root-owned bundle there is somebody else's
-# problem later. That uid has no passwd entry inside, so HOME and each
-# toolchain's cache are pointed at a scratch directory under build/ — cargo and
-# go both refuse to run without a writable home. A cache outside the tree is
-# mounted beside it.
+# problem later. script/lib/engine.sh says how: --user under a rootful
+# engine, keep-id under rootless podman, where a --user uid would be one of
+# the caller's subordinate ids on the host. That uid has no passwd entry
+# inside, so HOME and each toolchain's cache are pointed at a scratch
+# directory under build/ — cargo and go both refuse to run without a writable
+# home. A cache outside the tree is mounted beside it. The recipe reader is
+# compiled per image, into build/fetch-home/<image kind>/kpkg: the SDK's is a
+# musl binary and kdos-fetch's a glibc one, and a reader from the other image
+# fails to execute.
 #
 # ver <port> — `version =` of the port found by name. It fails rather than
 # print nothing: an empty version reaches the image build as a download URL
@@ -989,18 +1012,56 @@ ver() {
     printf '%s\n' "$v"
 }
 
-in_container() {
-    local cache_in cache_mount=()
-    ENGINE_OUT="${ENGINE_OUT:-}"
-    if [ -z "$ENGINE_OUT" ]; then
-        if command -v docker >/dev/null 2>&1; then ENGINE_OUT=docker
-        elif command -v podman >/dev/null 2>&1; then ENGINE_OUT=podman
-        else
-            echo "ports/fetch: this needs docker or podman —" >&2
-            echo "             or set KDOS_FETCH_HOST=1 to use this machine's own toolchains" >&2
-            return 1
-        fi
+# fetch_image — choose the image vendoring runs in: FETCH_KIND is sdk or
+# debian, FETCH_IMAGE its name. The SDK that ports/sdk.idx pins is used when
+# each of its io.kdos.toolchain.* labels is this tree's version of that
+# toolchain, which makes its bundles the ones the build's own compilers
+# resolve. kdos-fetch, built from Containerfile.fetch on Debian at the tree's
+# versions, is used when no SDK is pinned, when KDOS_FETCH_BUILDER=debian, and
+# when the pin is one of FETCH_DEBIAN_PINS: a release tag's tree pins the SDK
+# of the release before it, whose toolchains are older than its own. Under
+# any other pin a toolchain mismatch refuses, naming each label.
+FETCH_DEBIAN_PINS="sdk-v0.2"
+
+fetch_image() {
+    local pin rel ref got want t name mismatch=
+    FETCH_KIND=debian FETCH_IMAGE=kdos-fetch
+    case ${KDOS_FETCH_BUILDER:-} in
+        debian) return 0 ;;
+        '') ;;
+        *) echo "ports/fetch: KDOS_FETCH_BUILDER is debian or unset, got '$KDOS_FETCH_BUILDER'" >&2; return 1 ;;
+    esac
+    pin=$(bash "$REPO_ROOT/script/lib/sdk.sh" pin) || return 1
+    [ -n "$pin" ] || return 0
+    read -r _ _ rel _ ref <<<"$pin"
+    KDOS_ENGINE=$ENGINE KDOS_SDK='' bash "$REPO_ROOT/script/lib/sdk.sh" ensure || return 1
+    for t in rust:"$v_rust" go:"$v_go" node:"$v_node" ghc:"$v_ghc" cabal:"$v_cabal"; do
+        name=${t%%:*} want=${t#*:}
+        got=$("$ENGINE" image inspect --format "{{index .Config.Labels \"io.kdos.toolchain.$name\"}}" "$ref" 2>/dev/null) || got=
+        [ "$got" = "$want" ] || mismatch+=" $name ${got:-(none)}, the tree's $want;"
+    done
+    if [ -z "$mismatch" ]; then
+        FETCH_KIND=sdk FETCH_IMAGE=$ref
+        return 0
     fi
+    case " $FETCH_DEBIAN_PINS " in
+        *" $rel "*)
+            echo "==> $ref's toolchains are not this tree's:${mismatch%;} — generating in kdos-fetch"
+            return 0 ;;
+    esac
+    echo "ports/fetch: $ref's toolchains are not this tree's:${mismatch%;}" >&2
+    echo "             pin an SDK made from this tree, or run with KDOS_FETCH_BUILDER=debian" >&2
+    return 1
+}
+
+in_container() {
+    local cache_in cache_mount=() user_args=() kind_env=()
+    ENGINE=$(bash "$REPO_ROOT/script/lib/engine.sh") || {
+        echo "             or set KDOS_FETCH_HOST=1 to use this machine's own toolchains" >&2
+        return 1
+    }
+    # shellcheck disable=SC2207 # engine.sh prints a list of arguments
+    user_args=($(KDOS_ENGINE=$ENGINE bash "$REPO_ROOT/script/lib/engine.sh" user)) || return 1
 
     mkdir -p "$KDOS_SRCCACHE"
     KDOS_SRCCACHE=$(cd "$KDOS_SRCCACHE" && pwd)
@@ -1024,25 +1085,33 @@ in_container() {
         *) cache_in=/srccache; cache_mount=(-v "$KDOS_SRCCACHE":/srccache) ;;
     esac
 
-    # RUSTUP_TOOLCHAIN OVERRIDES A PROJECT'S OWN rust-toolchain.toml, and it
-    # has to: atuin pins `channel = "1.93"`, which rustup reads as a toolchain
-    # it does not have and tries to download into a root-owned RUSTUP_HOME. It
-    # is also the correct answer — a bundle must be resolved by the compiler
-    # that will build it, not by the one upstream develops against.
     local v_rust v_go v_node v_ghc v_cabal
     v_rust=$(ver rust) && v_go=$(ver go) && v_node=$(ver nodejs) &&
         v_ghc=$(ver ghc) && v_cabal=$(ver cabal-install) || return 1
-    echo "==> building the fetch image (rust $v_rust, go $v_go, node $v_node, ghc $v_ghc, cabal $v_cabal)"
-    $ENGINE_OUT build -q -t kdos-fetch \
-        --build-arg RUST_VERSION="$v_rust" \
-        --build-arg GO_VERSION="$v_go" \
-        --build-arg NODE_VERSION="$v_node" \
-        --build-arg GHC_VERSION="$v_ghc" \
-        --build-arg CABAL_VERSION="$v_cabal" \
-        -f "$SCRIPT_DIR/Containerfile.fetch" "$SCRIPT_DIR" >/dev/null || return 1
-    mkdir -p "$REPO_ROOT/build/fetch-home"
-    $ENGINE_OUT run --rm --network=host \
-        --user "$(id -u):$(id -g)" \
+    fetch_image || return 1
+    if [ "$FETCH_KIND" = debian ]; then
+        echo "==> building the fetch image (rust $v_rust, go $v_go, node $v_node, ghc $v_ghc, cabal $v_cabal)"
+        "$ENGINE" build -q -t kdos-fetch \
+            --build-arg RUST_VERSION="$v_rust" \
+            --build-arg GO_VERSION="$v_go" \
+            --build-arg NODE_VERSION="$v_node" \
+            --build-arg GHC_VERSION="$v_ghc" \
+            --build-arg CABAL_VERSION="$v_cabal" \
+            -f "$SCRIPT_DIR/Containerfile.fetch" "$SCRIPT_DIR" >/dev/null || return 1
+        # RUSTUP_TOOLCHAIN OVERRIDES A PROJECT'S OWN rust-toolchain.toml, and
+        # it has to: atuin pins `channel = "1.93"`, which rustup reads as a
+        # toolchain it does not have and tries to download into a root-owned
+        # RUSTUP_HOME. It is also the correct answer — a bundle must be
+        # resolved by the compiler that will build it, not by the one upstream
+        # develops against. The SDK's cargo is the rust port's own, with no
+        # rustup to read either.
+        kind_env=(-e RUSTUP_TOOLCHAIN="$v_rust")
+    else
+        echo "==> generating in $FETCH_IMAGE (rust $v_rust, go $v_go, node $v_node, ghc $v_ghc, cabal $v_cabal)"
+    fi
+    mkdir -p "$REPO_ROOT/build/fetch-home/$FETCH_KIND"
+    "$ENGINE" run --rm --pull=never --network=host \
+        "${user_args[@]}" \
         -v "$REPO_ROOT":/kdos \
         "${cache_mount[@]}" \
         "${base_mount[@]}" \
@@ -1055,12 +1124,12 @@ in_container() {
         -e GOCACHE=/kdos/build/fetch-home/gocache \
         -e npm_config_cache=/kdos/build/fetch-home/npm \
         -e CABAL_DIR=/kdos/build/fetch-home/cabal \
-        -e KPKG_BIN=/kdos/build/fetch-home/kpkg \
-        -e RUSTUP_TOOLCHAIN="$v_rust" \
+        -e KPKG_BIN="/kdos/build/fetch-home/$FETCH_KIND/kpkg" \
+        "${kind_env[@]}" \
         -e KDOS_SOURCES_REPO="$KDOS_SOURCES_REPO" \
         -e KDOS_SOURCES_BASE="$KDOS_SOURCES_BASE" \
         -e KDOS_SRCCACHE="$cache_in" \
-        kdos-fetch bash /kdos/ports/fetch "$@"
+        "$FETCH_IMAGE" bash /kdos/ports/fetch "$@"
 }
 
 # THE RECIPE READER IS COMPILED ON THIS HOST. A default fetch on a host that

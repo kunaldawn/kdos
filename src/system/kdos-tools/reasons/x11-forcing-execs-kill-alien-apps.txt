@@ -5,11 +5,12 @@ port: kdos-appbox
 Debian ships audacity as `env GDK_BACKEND=x11 audacity`, which kills it under
 a compositor whose Xwayland the app cannot reach.
 
-The neighbouring table is EXEC_EXTRA, argv an app needs only because it is
-containerised: VSCodium gets --no-sandbox --ozone-platform-hint=auto
---disable-gpu-compositing, because Electron's chrome-sandbox wants a setuid
-helper and CLONE_NEWUSER, gets neither as a non-root user in an unprivileged
-podman container, and exits rather than falling back.
+The neighbouring rule adds argv an app needs only because it is
+containerised: a program the image's engine record names as Electron gets
+--disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing,
+and a Chromium build gets --disable-setuid-sandbox, because Chromium's
+setuid helper is not setuid in a box. The namespace sandbox stays on: a
+rootless box lets its user create user namespaces.
 
 And some alien software is a COMMAND, not an application: wine's own entries
 are NoDisplay=true, so the box would carry it and the host would have no way

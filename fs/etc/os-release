@@ -1,8 +1,8 @@
 NAME="KDOS"
-PRETTY_NAME="KDOS — Kool Desktop Operating System"
+PRETTY_NAME="KDOS 0.3 — Winter edition"
 ID=kdos
-VERSION="0.2"
-VERSION_ID="0.2"
+VERSION="0.3"
+VERSION_ID="0.3"
 VARIANT="Plasma"
 VARIANT_ID=plasma
 ANSI_COLOR="1;32"

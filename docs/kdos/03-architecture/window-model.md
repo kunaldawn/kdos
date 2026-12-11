@@ -1,20 +1,34 @@
 # The window model
 
-This chapter describes where a window goes on a KDOS desktop and what moves it: how a new window is
-placed and focused, how it snaps to an edge or a corner, the custom tiles and the automatic tiler,
-the virtual desktops, the window switcher and Overview, the keys that drive all of it, the rules
-KDOS writes for boxed applications' windows, and more than one screen. It is written for a person
-who wants to know why a window landed where it did, and for a contributor changing KDOS's window
-defaults.
+This chapter explains where a window goes on a KDOS desktop and what moves it. Read it when you want
+to know why a window opened where it did, or when you plan to change KDOS's window defaults as a
+contributor.
 
-Windows are managed by KWin, Plasma's compositor and window manager, and every mechanism on this
-page is KWin's. KDOS does not patch where KWin puts windows; it ships defaults, two KWin scripts, a
-KWin effect, a bundled tiling script, and the window rules for boxes. The user's side of the same
-behaviour (the shortcut table, the panel, the desks) is in [The desktop](../02-user-guide/desktop.md),
-and why windows float rather than tile by default is in
+It covers, in this order:
+
+- which files hold the settings KDOS ships;
+- how a new window gets the focus and its first position;
+- how a program's window returns to the place it last closed;
+- snapping a window to an edge or a corner, custom tiles and the automatic tiler;
+- the virtual desktops, the window switcher and Overview;
+- the keys that drive all of this;
+- the rules KDOS writes for the windows of boxed applications;
+- what happens with more than one screen, and with X11 programs.
+
+Windows are managed by [KWin](../06-reference/glossary.md#kwin), which is Plasma's compositor and
+window manager: the program that draws every window on the screen and decides where each one sits.
+Every mechanism on this page is KWin's. KDOS does not patch where KWin puts windows. It ships
+defaults, two KWin scripts, a KWin effect, a bundled tiling script, and the window rules for boxes.
+
+Two other pages cover the same ground from other sides. The user's view of this behaviour (the
+shortcut table, the panel, the desks) is in [The desktop](../02-user-guide/desktop.md). The reason
+windows float rather than tile by default is in
 [Decisions](../01-philosophy/decisions.md#floating-windows-with-smart-snap-tiling-on-request).
 
 ## What KDOS sets, and where
+
+Use this table to find the file behind a behaviour. Each row names what KDOS sets, the file that
+holds it and the program that reads that file.
 
 | What | File | Read by |
 |---|---|---|
@@ -26,103 +40,163 @@ and why windows float rather than tile by default is in
 | Window memory, run-or-raise, the key card | KWin scripts and a KWin effect under `/usr/share/kwin/` | KWin |
 | Automatic tiling | The Krohnkite script, `/usr/share/kwin/scripts/krohnkite/`, off | KWin, while `kwinrc [Plugins] krohnkiteEnabled` is true |
 
-Every value KDOS ships is a default in the sense of
-[the design language](design-language.md#where-the-defaults-live): the account's own setting,
-written by any System Settings page, outranks it.
+Every value KDOS ships is a default, in the sense that
+[the design language](design-language.md#where-the-defaults-live) gives the word. Your account's
+own setting, written by any System Settings page, outranks it.
 
 ## Focus and stacking
 
-KDOS ships no focus setting, so KWin's own hold: a click focuses a window and raises it, a newly
-opened window takes the focus unless KWin's focus-stealing prevention judges it an interruption of
-the window being typed into, and a dialog stays above the window it belongs to and moves to another
-desktop with it. Global shortcuts are KWin's: KWin holds the keyboard before any application sees a
-key, so a chord bound in System Settings works whichever window has the focus, and the input method
-receives keys only after KWin has passed on them.
+The window with the focus is the one that receives what you type. Stacking is the order in which
+windows lie on top of each other. KDOS ships no focus setting, so KWin's own behaviour applies:
+
+- A click focuses a window and raises it.
+- A newly opened window takes the focus. The exception is when KWin's focus-stealing prevention
+  judges it an interruption of the window you are typing into.
+- A dialog stays above the window it belongs to, and moves to another desktop with it.
+
+Global shortcuts are KWin's too. KWin holds the keyboard before any application sees a key. A key
+combination bound in System Settings therefore works whichever window has the focus. The input
+method is the program that composes the characters a keyboard has no key for, and on KDOS it is
+fcitx5. It receives keys only after KWin has passed on them.
 
 ## Placement
 
-A new window with no remembered place opens **centred** on the screen that has the focus: every
-global theme sets `kwinrc [Windows] Placement=Centered`, which is also KWin's own default. A Wayland
-client cannot choose its own position, so on KDOS where a window first appears is always KWin's
-decision, or the window memory's below.
+Placement is the choice of where a new window first appears. A new window with no remembered place
+opens **centred** on the screen that has the focus. A
+[global theme](../06-reference/glossary.md#global-theme) is a set of appearance choices that Plasma
+applies together. Every global theme sets `kwinrc [Windows] Placement=Centered`, which is also
+KWin's own default.
 
-KWin places a window once, at its first size, and a program's later resize keeps the top-left
-corner. Three kinds of first window would come out wrong under that rule, and the
-[window memory](#window-memory) script corrects each of them in the first two seconds after the
-window opens. The first two apply to any window the script does not move to a recorded place; the
-third only to a window it has no record of:
+A Wayland client (any program that draws its windows through Wayland, the display protocol KDOS
+uses) cannot choose its own position. On KDOS the place where a window first appears is therefore
+always KWin's decision, or the decision of the window memory described below.
 
-- **A placeholder size.** A window whose first size is a placeholder (a 1x1 X11 window, or a
-  Wayland surface whose first commit is tiny) would keep its top-left corner at the centre of the
-  screen and grow off the bottom right, under the panel. The script centres it again, inside the
-  usable area, when it takes its real size, as long as nobody has moved it.
-- **Too large for the screen.** A window its program sizes larger than the usable area
-  (Chromium's first window is taller than the screen) is moved and shrunk into the area.
-- **Too small to use.** For a window with no record: a KXmlGui program with no saved size opens
-  its first window at its widgets' minimum (Kate at about 640x510, Dolphin at 760x580, with labels
-  cut off). A resizable top-level window whose first real size is under half the usable area in
-  either direction is grown to at least 60% of the area's width and 70% of its height, never past
-  the area, and centred on the screen it opened on.
+KWin places a window once, at its first size. When the program resizes the window later, the
+top-left corner stays where it is. Three kinds of first window would come out wrong under that rule.
+The [window memory](#window-memory) script corrects each of them in the first two seconds after the
+window opens. The first two corrections apply to any window the script does not move to a recorded
+place. The third applies only to a window the script has no record of. In all three, the usable
+area is the part of the screen that the panels leave free.
 
-Dialogs, windows that cannot be resized, borderless windows (a splash, a frameless notice, a
-program drawing its own title bar) and the programs whose small window is their design (KCalc,
-Kalk, Qalculate, KColorChooser, KCharSelect, KTeaTime, KTimer) keep their own size. A splash that
-does carry a border is grown on any launch the script has no record for (normally the first), the
-one case where nothing yet tells it apart from the window that follows it. The grown rectangle is
-recorded when the window closes, like any other, so once the person resizes the window their size
-wins.
+- **A placeholder size.** Some windows open at a placeholder size: a 1x1 window of a program that
+  uses X11, the older display protocol, or a Wayland surface whose first commit is tiny. A surface
+  is the Wayland object that a window's picture is drawn on. A
+  [commit](../06-reference/glossary.md#commit) is the Wayland request by which a program makes its
+  changes to a window take effect. Such a window would keep its top-left corner at the centre of
+  the screen and grow off the bottom right, under the panel. The script centres it again, inside
+  the usable area, when it takes its real size, as long as nobody has moved it.
+- **Too large for the screen.** A window its program sizes larger than the usable area is moved and
+  shrunk into the area. Chromium's first window is one example: it is taller than the screen.
+- **Too small to use.** This applies to a window with no record. KXmlGui is the KDE library that
+  builds an application's main window, with its menus and toolbars. A KXmlGui program with no saved
+  size opens its first window at its widgets' minimum: Kate at about 640x510, Dolphin at 760x580,
+  with labels cut off. The script looks for a resizable top-level window whose first real size is
+  under half the usable area in either direction. It grows that window to at least 60% of the
+  area's width and 70% of its height, never past the area, and centres it on the screen it opened
+  on.
+
+Some windows keep their own size:
+
+- dialogs;
+- windows that cannot be resized;
+- borderless windows (a splash, a frameless notice, a program drawing its own title bar);
+- the programs whose small window is their design (KCalc, Kalk, Qalculate, KColorChooser,
+  KCharSelect, KTeaTime, KTimer).
+
+A splash that does carry a border is grown on any launch the script has no record for, which is
+normally the first. This is the one case where nothing yet tells the splash apart from the window
+that follows it.
+
+The grown rectangle is recorded when the window closes, like any other. Once you resize the window
+yourself, your size wins.
 
 ## Window memory
 
 `kwin-script-kdos-window-memory` makes a program's window open where its last window closed, at the
-same size, and maximised when it closed maximised. It is a KWin script, on by default and turned off
-on System Settings' KWin Scripts page. It records one place per program, keyed by the window's
-desktop-file name (its class when it has none), with the device pixel ratio of the screen it was on,
-in `$XDG_STATE_HOME/kdos/window-memory`, most recent first and at most 200 programs; the file is
-written through a temporary file and a rename, so a crash leaves the old record or the new one.
+same size, and maximised when it closed maximised. It is a KWin script, which is a small add-on
+that KWin loads and runs. It is on by default, and you turn it off on System Settings' KWin Scripts
+page.
 
-The rectangle it records is the one a window has while it floats. KWin reports a commit's new frame
-before its new maximised or full-screen state, so the script reads a window's state once the commit
-is done, and a window maximised by a double-click on its title still has its own rectangle
+The script records one place per program:
+
+- The record is keyed by the window's desktop-file name, or by its class when it has none. A
+  desktop file, also called a desktop entry, is the small file that describes a program to the
+  desktop's menus. The class is a name the program gives its windows.
+- The record includes the device pixel ratio of the screen the window was on. That ratio is the
+  screen's scale factor.
+- The records are kept in `$XDG_STATE_HOME/kdos/window-memory`, most recent first, and at most 200
+  programs. `XDG_STATE_HOME` is `~/.local/state` unless your account sets it.
+- The file is written through a temporary file and a rename, so a crash leaves the old record or
+  the new one.
+
+The rectangle the script records is the one a window has while it floats, which here means while
+it is not maximised, full screen or in a tile. KWin reports a commit's new frame before its new
+maximised or full-screen state. The script therefore reads a window's state once the commit is
+done. As a result, a window maximised by a double-click on its title still has its own rectangle
 remembered.
 
-What it leaves alone:
+### What the script leaves alone
 
-- a window that opens maximised, full screen or tiled, as its program or a rule asked; its first
-  restore goes to the remembered rectangle, which KWin has none of for a window that never floated;
-- a dialog, a panel, a window that cannot be resized, or any window that is not a program's ordinary
-  top-level window, because a dialog carries its parent's application id and remembering one would
-  put the next document window where the last dialog was. A Wayland client's window carries no
-  type, so a parentless message box or notice is told apart only by its fixed size;
-- a prelude, such as a splash screen or a first-run notice: a window its process closes within
-  three seconds before opening the next, or within three seconds after opening the next beside it.
-  Its rectangle is not recorded, and the program's record is marked as one that opens with a
-  prelude. The first window of that program's next launch is then left where KWin places it, at its
-  own size, and the window that follows it within three seconds, or opens beside it, is restored. A
-  first window that stays open longer than that and has no successor was the program's own: closing
-  it records its rectangle and clears the mark. The costs are one missed update when a program
-  closes a window and opens another within three seconds, and one launch left where KWin places it
-  after a program stops showing its splash or notice;
-- a window whose remembered top-left corner is within eight pixels of an open window of the same
-  program's, which would hide that window; KWin's own placement handles it;
-- the programs on its exclusion list, which place their own windows or are prompts: the panel,
+- **A window that opens maximised, full screen or tiled**, as its program or a rule asked. Its
+  first restore goes to the remembered rectangle. KWin has no such rectangle of its own for a
+  window that never floated.
+- **A dialog, a panel, a window that cannot be resized, or any window that is not a program's
+  ordinary top-level window.** The application id is the name by which a program identifies its
+  windows to KWin. A dialog carries its parent's application id, so remembering one would put the
+  next document window where the last dialog was. A Wayland client's window carries no type, so a
+  parentless message box or notice is told apart only by its fixed size.
+- **A prelude**, such as a splash screen or a first-run notice. The script counts a window as a
+  prelude when its process closes it within three seconds before opening the next, or within three
+  seconds after opening the next beside it. The details are under
+  [Preludes](#preludes) below.
+- **A window whose remembered top-left corner is within eight pixels of an open window of the same
+  program's.** Restoring it would hide that window, so KWin's own placement handles it.
+- **The programs on its exclusion list**, which place their own windows or are prompts: the panel,
   KRunner, Spectacle, Yakuake, the polkit and wallet prompts, the Welcome tour and the Xwayland
   video bridge.
 
-A remembered place is moved and shrunk into the usable area of the screen nearest to it, so a
-window remembered on a screen that is gone, or on a wider one, opens whole on one that is there. The
-shrink is not remembered: while the window keeps the rectangle it was given, its record keeps the
-remembered one, and only a size the person or the program then sets replaces it. A record made at
-another device pixel ratio gives the place only, and the window keeps the size its program picked
-for this ratio, because a logical size from another scale is too large or too small there, and an
-X11 client handed one is cut off. A window rule that forces a position wins over it, because KWin
-refuses the move. Two settings in `kwinrc [Script-kdos_window_memory]` change it: `Exclude`, a
-comma-separated list of application ids that replaces the built-in one, and `RememberDesktop`, off
-by default, which also moves a window back to the virtual desktop it closed on.
+### Preludes
+
+A prelude's rectangle is not recorded. The program's record is marked instead, as one that opens
+with a prelude. On that program's next launch:
+
+- the first window is left where KWin places it, at its own size;
+- the window that follows it within three seconds, or opens beside it, is restored.
+
+A first window that stays open longer than that and has no successor was the program's own.
+Closing it records its rectangle and clears the mark.
+
+This handling has two costs. One update is missed when a program closes a window and opens another
+within three seconds. One launch is left where KWin places it after a program stops showing its
+splash or notice.
+
+### Restoring onto a different screen
+
+A remembered place is moved and shrunk into the usable area of the screen nearest to it. A window
+remembered on a screen that is gone, or on a wider one, therefore opens whole on a screen that is
+there.
+
+The shrink is not remembered. While the window keeps the rectangle it was given, its record keeps
+the remembered one. Only a size that you or the program then set replaces it.
+
+A record made at another device pixel ratio gives the place only. The window keeps the size its
+program picked for this ratio. There are two reasons: a logical size from another scale is too
+large or too small there, and an X11 client handed one is cut off.
+
+A window rule that forces a position wins over the window memory, because KWin refuses the move.
+
+### Settings
+
+Two settings in `kwinrc [Script-kdos_window_memory]` change the script's behaviour:
+
+- `Exclude` is a comma-separated list of application ids. It replaces the built-in exclusion list.
+- `RememberDesktop`, off by default, also moves a window back to the virtual desktop it closed on.
 
 ## Snapping and custom tiles
 
-Windows float, and snap. These are KWin's defaults and KDOS leaves them on:
+Windows float, and snap. A floating window stays wherever you put it, at whatever size you give
+it. Snapping fits a window to a half, a quarter or the whole of the screen. These are KWin's
+defaults and KDOS leaves them on:
 
 | Gesture | Result |
 |---|---|
@@ -134,49 +208,83 @@ Windows float, and snap. These are KWin's defaults and KDOS leaves them on:
 | Meta+T | The tile editor: divide the screen into custom tiles |
 | Drag a window with Shift held | Drop it into one of the custom tiles |
 
-Custom tiles are kept per virtual desktop and per screen, so a desktop used for writing can be
-split in two and another in three columns. A tiled window that is dragged away returns to the size
-it had before it was tiled.
+Custom tiles are kept per virtual desktop and per screen. A desktop used for writing can be split
+in two, and another in three columns. A tiled window that is dragged away returns to the size it
+had before it was tiled.
 
 ## Auto-tiling
 
-The automatic tiler is **Krohnkite**, a KWin script (the maintained fork on Codeberg) that places
-every new window into a layout (tile, monocle, three columns, spiral and others) and moves,
-resizes and swaps them from the keyboard. It is bundled and **off**: KWin loads it only while
-`kwinrc [Plugins] krohnkiteEnabled` is true, and the shipped `kwinrc` says false.
+An automatic tiler places and sizes windows for you, in a layout, so you do not arrange them by
+hand. The one KDOS bundles is **Krohnkite**, a KWin script (the maintained fork on Codeberg). It
+places every new window into a layout (tile, monocle, three columns, spiral and others) and moves,
+resizes and swaps them from the keyboard.
 
-One switch turns it on and off: `kdos tiling on|off|toggle`, which writes that key and asks KWin to
-reconfigure, loading or unloading the script at once. The same switch is Meta+Shift+T (the action
-"Toggle Auto-Tiling", a KDOS desktop entry under `/usr/share/kglobalaccel` running `kdos tiling
-toggle`), a checkbox on the Welcome tour's desk page, and part of the desks: the Tiling desk turns
-it on and the KDOS and Dock desks turn it off, so a desk is the whole arrangement and not half of
-one.
+Krohnkite is bundled and **off**. KWin loads it only while `kwinrc [Plugins] krohnkiteEnabled` is
+true, and the shipped `kwinrc` says false.
+
+### Turning it on and off
+
+One switch turns it on and off: `kdos tiling on|off|toggle`. The command writes that key and asks
+KWin to reconfigure, which loads or unloads the script at once. The same switch is reachable in
+three other ways:
+
+- Meta+Shift+T. This is the action "Toggle Auto-Tiling", a KDOS desktop entry under
+  `/usr/share/kglobalaccel` that runs `kdos tiling toggle`.
+- A checkbox on the Welcome tour's desk page.
+- The desks. A [desk](../06-reference/glossary.md#desk) is one of the three panel layouts KDOS
+  offers. The Tiling desk turns the tiler on, and the KDOS and Dock desks turn it off, so a desk is
+  the whole arrangement and not half of one.
+
+### Tiling only some desktops
 
 `kdos tiling on --only <desktop>[,<desktop>…]` tiles only the named virtual desktops and leaves
-windows floating on the rest. Krohnkite itself names the desktops it ignores
-(`kwinrc [Script-krohnkite] ignoreVDesktop`), so the command writes the list of every *other*
-desktop's name, read from KWin; it therefore needs a running session. A plain `on` clears the list.
+windows floating on the rest.
 
-Krohnkite's own default shortcuts collide with keys KDE and KDOS already use, so the shipped
-`kglobalshortcutsrc` leaves eight of them unbound: Focus Next (Meta+., the emoji picker), Focus
-Right (Meta+L, the lock), Decrease (Meta+D, Show Desktop), Increase (Meta+I, System Settings),
-Rotate and Rotate Part (Meta+R and Meta+Shift+R, Spectacle's recording), Set Master (Meta+Return,
-Konsole) and Select Layout – Tile (Meta+T, the tile editor). Each can be bound on System
-Settings' Shortcuts page. The key card leaves out Krohnkite's rows while the script is off,
-because kglobalaccel, KDE's global-shortcut service, goes on listing a script's keys after the
-script is unloaded.
+Krohnkite itself names the desktops it ignores (`kwinrc [Script-krohnkite] ignoreVDesktop`). The
+command therefore writes the list of every *other* desktop's name, which it reads from KWin. For
+that reason it needs a running session. A plain `on` clears the list.
+
+### Krohnkite's shortcuts
+
+Krohnkite's own default shortcuts collide with keys KDE and KDOS already use. The shipped
+`kglobalshortcutsrc` leaves eight of them unbound. Each is listed here with its key and the
+existing owner of that key (Rotate and Rotate Part share a line):
+
+- Focus Next (Meta+., the emoji picker)
+- Focus Right (Meta+L, the lock)
+- Decrease (Meta+D, Show Desktop)
+- Increase (Meta+I, System Settings)
+- Rotate and Rotate Part (Meta+R and Meta+Shift+R, Spectacle's recording)
+- Set Master (Meta+Return, Konsole)
+- Select Layout – Tile (Meta+T, the tile editor)
+
+You can bind each of them on System Settings' Shortcuts page.
+
+The [key card](#the-key-card), KDOS's on-screen list of shortcuts, leaves out Krohnkite's rows
+while the script is off, because kglobalaccel, KDE's global-shortcut service, goes on listing a
+script's keys after the script is unloaded.
 
 ## Virtual desktops
 
-There are four virtual desktops in one row, named `main`, `www`, `hack` and `misc`, and the KDOS
-desk's panel shows them in a pager. Ctrl+F1 to Ctrl+F4 switch to each, and Meta+Ctrl+Left and Right
-step between them; Overview's grid shows all four. Each desktop has its own custom tiles, and
-Krohnkite can be confined to some of them (above).
+A virtual desktop is a separate workspace with its own set of windows. You see one at a time and
+switch between them. KDOS has four virtual desktops in one row, named `main`, `www`, `hack` and
+`misc`, and the KDOS desk's panel shows them in a pager, the small panel widget that pictures the
+desktops and switches between them.
 
-Plasma's activities service runs, because Dolphin, Gwenview and the recent-documents lists use it,
-but no activity switcher is offered: its key, Meta+Q, closes a window instead.
+- Ctrl+F1 to Ctrl+F4 switch to each.
+- Meta+Ctrl+Left and Right step between them.
+- Overview's grid shows all four.
+
+Each desktop has its own custom tiles, and Krohnkite can be confined to some of them, as
+[Tiling only some desktops](#tiling-only-some-desktops) describes.
+
+An activity is Plasma's way of keeping a separate set of windows and files for each task. Plasma's
+activities service runs, because Dolphin, Gwenview and the recent-documents lists use it. No
+activity switcher is offered, though: its key, Meta+Q, closes a window instead.
 
 ## Overview and switching windows
+
+These keys and gestures show the open windows, or move between them.
 
 | Key or gesture | Result |
 |---|---|
@@ -190,9 +298,13 @@ but no activity switcher is offered: its key, Meta+Q, closes a window instead.
 
 ## Run or raise
 
-`kwin-script-kdos-runraise` gives each of KDOS's terminal programs one key. The key raises the
-program's window when one is open and opens one in Konsole when none is; pressed again from one of
-its windows it moves to the next, so repeated presses walk all of them.
+`kwin-script-kdos-runraise` gives each of KDOS's terminal programs one key. What the key does
+depends on what is open:
+
+- When the program has a window open, the key raises it.
+- When it has none, the key opens one in Konsole, the terminal application.
+- Pressed again from one of the program's windows, the key moves to the next. Repeated presses walk
+  all of them.
 
 | Key | Program |
 |---|---|
@@ -204,19 +316,29 @@ its windows it moves to the next, so repeated presses walk all of them.
 | Meta+Shift+G | `iamb`, chat |
 | Meta+Shift+W | `micro`, the editor |
 
-Konsole gives every window one application id, so a program's window is found by its caption: a
-window the key opened runs `konsole --hold -p tabtitle=<program> -e <program>`, and a window opened
-any other way carries Konsole's own tab title `<directory> : <program>`; both are matched.
-`--hold` keeps the window, and whatever the program printed, after it exits, so a program that
-cannot start leaves its error readable; the held window keeps its caption and the key raises it
-until it is closed. A KWin script cannot start a program, so each program has a desktop entry under
-`/usr/share/kglobalaccel` that the script invokes over D-Bus to open a window. The keys are KWin
-actions and can be changed on the Shortcuts page.
+The keys are KWin actions, and you can change them on the Shortcuts page.
+
+### How the script finds and opens a window
+
+Konsole gives every window one application id, so the script finds a program's window by its
+caption, the text in its title bar. It matches two forms:
+
+- A window the key opened runs `konsole --hold -p tabtitle=<program> -e <program>`.
+- A window opened any other way carries Konsole's own tab title `<directory> : <program>`.
+
+`--hold` keeps the window, and whatever the program printed, after the program exits. A program
+that cannot start therefore leaves its error readable. The held window keeps its caption, and the
+key raises it until it is closed.
+
+A KWin script cannot start a program. Each program therefore has a desktop entry under
+`/usr/share/kglobalaccel`, and the script invokes that entry over D-Bus to open a window. D-Bus is
+the message system that desktop programs use to call each other.
 
 ## The shortcuts KDOS changes
 
 KDE's defaults own the window-management keys. KDOS adds keys only where KDE leaves the chord
-free, and moves two of KDE's:
+free, and moves two of KDE's. A chord is a
+[key combination pressed together](../06-reference/glossary.md#key-chord).
 
 | Chord | Action | KDE's own use of it |
 |---|---|---|
@@ -230,66 +352,117 @@ free, and moves two of KDE's:
 | Alt+Print, Meta+R | Spectacle: record a region (beside Meta+Shift+R) | None |
 | Meta+Ctrl+Shift+N | Turn Night Light on, warm all day, or off (`kdos toggle night-light`) | None; KWin's Suspend/Resume Night Light stays without a key |
 
-Print opens Spectacle. Phosphor mode has no key, so a stray chord cannot flash the whole screen.
-Meta+Space is also fcitx5's default key for switching input-method groups; KWin sees every key
-first, so the shipped `/etc/xdg/fcitx5/config` moves fcitx5's group switch to Meta+Alt+Space and
-Meta+Alt+Shift+Space.
+Three more points about keys:
+
+- Print opens Spectacle, KDE's screenshot and screen-recording tool.
+- [Phosphor mode](../06-reference/glossary.md#phosphor-mode) has no key, so a stray chord cannot
+  flash the whole screen.
+- Meta+Space is also the default key in fcitx5, the input method, for switching input-method
+  groups. KWin sees every key first, so the shipped `/etc/xdg/fcitx5/config` moves fcitx5's group
+  switch to Meta+Alt+Space and Meta+Alt+Shift+Space.
+
+### How the shipped shortcuts reach your account
 
 kglobalaccel reads only the account's own `~/.config/kglobalshortcutsrc`, never one in a
-configuration directory, so `plasma-workspace/env/kdos-shortcuts.sh` copies each shipped entry into
-it at login, once per entry and only where the account has no value of its own; a key a person
-changes or resets stays as they set it. `testing/chordcheck.py` fails a chord with two owners
-among everything KDOS ships, KDE's defaults and fcitx5's, and a chord a script that is off would
-take once KDOS's own switch for it turns it on.
+configuration directory. So `plasma-workspace/env/kdos-shortcuts.sh` copies each shipped entry into
+that file at login. It copies once per entry, and only where the account has no value of its own.
+A key you change or reset stays as you set it.
+
+`testing/chordcheck.py` is the check that guards against two actions claiming one chord. It fails
+in two cases:
+
+- a chord has two owners among everything KDOS ships, KDE's defaults and fcitx5's;
+- a chord would gain a second owner once KDOS's own switch turns on a script that is off.
+
+### The key card
 
 The **key card** (`kwin-effect-kdos-keys`) is a full-screen, searchable card of every global
-shortcut the session holds, grouped into Windows, Desktops, Launch, KDOS, Accessibility and System.
-It asks kglobalaccel each time it opens, so a chord changed on the Shortcuts page is on the card
-the next time, and it opens under software rendering too. Tab and the arrow keys walk its rows,
-and a screen reader speaks each as its action and keys.
+shortcut the session holds. It groups them into Windows, Desktops, Launch, KDOS, Accessibility and
+System.
+
+The card asks kglobalaccel each time it opens, so a chord changed on the Shortcuts page is on the
+card the next time. It opens under software rendering too, where the processor draws the screen
+with no help from a graphics card. Tab and the arrow keys walk its rows, and a screen reader speaks
+each as its action and keys.
 
 ## Window rules KDOS writes
 
-A boxed application's windows are told apart from the host's by the box's colour. `kdos-appbox`
+A [box](../06-reference/glossary.md#box) is a container that an application runs in. Everything
+outside the boxes is the host. KDOS marks a boxed application's windows with the box's colour, so
+that you can tell them apart from the host's.
+
+A window rule is a KWin setting that applies to every window matching a pattern. `kdos-appbox`
 writes one KWin window rule per box into `~/.config/kwinrulesrc`, in a group named
-`kdos-box-<box>`, which forces the title bar's colour scheme: `KDOS<Title>` of the accent in the
-box's profile (`accent =` in `~/.config/kdos/boxes/<box>.conf`), or `KDOSBox` for a box with none,
-whose grey title bar is lighter than any accent's.
+`kdos-box-<box>`. The rule forces the title bar's colour scheme to one of two values:
 
-The rule is per box and not per application because of how KWin names a sandboxed window: unless
-the window's own application id already starts with the security context's app id, KWin replaces
-it with that app id, which `kdos-boxsock` sets to the box's launcher id (`<box>` for a box with one
-launcher, `<box>.<stem>` for each launcher of a box with several), and takes the window's class
-and desktop-file name from it. A rule keyed on the
-application's upstream class would therefore match no boxed window; one keyed on
-`^<box>(\.[^.]+)?$` matches every window of every launcher in the box and nothing else.
+- `KDOS<Title>` of the [accent](../06-reference/glossary.md#accent) in the box's profile
+  (`accent =` in `~/.config/kdos/boxes/<box>.conf`);
+- `KDOSBox` for a box with none, whose grey title bar is lighter than any accent's.
 
-Only the `kdos-box-*` groups are `kdos-appbox`'s. It drops and rewrites them whole and keeps every
-other group and key of the file exactly as it was, with the user's own rules first in the order
-lists, so rules made on System Settings' Window Rules page are never touched. A window that draws its
-own title bar takes no decoration colour, and KWin has no rule that would outline it instead; such
-a window is still marked by its entry in the task manager. A window whose frame KWin draws also
-carries the box glyph Breeze puts before a sandboxed window's caption. What the tag and the glyph
-do and do not guarantee is in [Sandboxed clients](security-model.md#sandboxed-clients).
+### Why the rule is per box
+
+The rule is per box and not per application because of how KWin names a sandboxed window. A
+sandboxed window is one whose program carries a box's security context.
+
+The security context is the tag that every program of a box carries when it connects to KWin. It
+holds an engine name, an application id and an instance id, and the program can neither see nor
+change it. The Wayland protocol behind it is
+[security-context-v1](../06-reference/glossary.md#security-context-v1).
+
+Unless the window's own application id already starts with the security context's app id, KWin
+replaces it with that app id. `kdos-boxsock`, the KDOS program that creates the Wayland socket a
+box's programs connect through, sets that app id to the box's launcher id. A launcher is the
+desktop entry that `kdos-appbox` writes to start one application of a box. The id is `<box>` for a
+box with one launcher, `<box>.<stem>` for each launcher of a box with several. KWin also takes the
+window's class and desktop-file name from it.
+
+A rule keyed on the application's upstream class would therefore match no boxed window. One keyed
+on `^<box>(\.[^.]+)?$` matches every window of every launcher in the box and nothing else.
+
+### What kdos-appbox leaves alone
+
+Only the `kdos-box-*` groups are `kdos-appbox`'s. It drops and rewrites them whole. It keeps every
+other group and key of the file exactly as it was, with your own rules first in the order lists.
+Rules made on System Settings' Window Rules page are never touched.
+
+### Windows that draw their own title bar
+
+The decoration is the title bar and frame that KWin draws round a window. A window that draws its
+own title bar takes no decoration colour, and KWin has no rule that would outline it instead. Such
+a window is still marked by its entry in the task manager.
+
+A window whose frame KWin draws also carries the box glyph that Breeze puts before a sandboxed
+window's caption. What the tag and the glyph do and do not guarantee is in
+[Sandboxed clients](security-model.md#sandboxed-clients).
 
 ## More than one screen
 
-Screens are arranged by KScreen, on System Settings' Display Configuration page, which writes the
-layout per set of connected screens and restores it when the same set returns. A new window opens on
-the screen that has the focus. The window memory moves a remembered window onto the nearest screen
-that exists, and at its remembered size only when that screen has the pixel ratio it was remembered
-at. The `kdos-addons` package carries two more KWin scripts, both off until they are enabled on
-System Settings' KWin Scripts page: `org.kdos.activescreen`, which opens each new window on the
-screen under the pointer instead, and `org.kdos.pinpip`, which keeps a browser's
-picture-in-picture video above every window and on every desktop.
+Screens are arranged by KScreen, Plasma's screen-configuration service, on System Settings' Display
+Configuration page. KScreen writes the layout per set of connected screens and restores it when the
+same set returns.
+
+A new window opens on the screen that has the focus. The window memory moves a remembered window
+onto the nearest screen that exists. It gives the window its remembered size only when that screen
+has the pixel ratio the window was remembered at.
+
+The `kdos-addons` package carries two more KWin scripts. Both are off until you enable them on
+System Settings' KWin Scripts page:
+
+- `org.kdos.activescreen` opens each new window on the screen under the pointer instead.
+- `org.kdos.pinpip` keeps a browser's picture-in-picture video above every window and on every
+  desktop.
 
 ## X11 windows
 
-A program with no Wayland path runs through Xwayland, which KWin starts when the first X11 client
-connects. KWin manages its windows like any other: they snap, tile, follow the rules and appear in
-Overview. An X11 window carries no security-context tag (its surface is Xwayland's, one client to
-KWin), so a boxed X11 application is not marked as sandboxed and none of the box's Wayland
-restrictions apply to it.
+X11 is the older display protocol that Wayland replaces. A program with no Wayland path runs
+through [Xwayland](../06-reference/glossary.md#xwayland), an X server that runs as a Wayland
+client. KWin starts it when the first X11 client connects.
+
+KWin manages X11 windows like any other: they snap, tile, follow the rules and appear in Overview.
+
+An X11 window carries no security-context tag, because its surface is Xwayland's, and Xwayland is
+one client to KWin. A boxed X11 application is therefore not marked as sandboxed, and none of the
+box's Wayland restrictions apply to it.
 
 ## See also
 
@@ -301,7 +474,7 @@ restrictions apply to it.
 - [kdos-appbox](../04-programs/kdos-appbox.md) — box profiles and the launcher ids the rules are keyed on
 - [The kdos command](../04-programs/kdos-command.md) — `kdos tiling` and `kdos desk`
 - [Configuration](../06-reference/configuration.md) — `kwinrc`, `kglobalshortcutsrc` and the other files KDOS ships
-- [Glossary](../06-reference/glossary.md) — KWin, window rule, virtual desktop and the other terms used here
+- [Glossary](../06-reference/glossary.md) — KWin, box, desk, key chord and the other terms used here
 
 <!-- book-nav -->
 ---

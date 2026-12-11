@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kamera
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 5b0aa76ece2d89491704f769403352a3d8de2699c85a83f941069103ee5ebe02  kamera-26.08.2.tar.xz
+sha256      = bf1360610ee02d68158847ff2a2390b03ce460296e9aa287f412379899b66bf1  kamera-26.12.0.tar.xz
 description = camera:/ KIO worker and settings module for gPhoto2 digital cameras
 homepage    = https://invent.kde.org/graphics/kamera
 license     = GPL-2.0-or-later AND BSD-3-Clause AND GFDL-1.2-or-later AND CC0-1.0

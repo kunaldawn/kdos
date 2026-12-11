@@ -10,12 +10,12 @@
 
 name        = mumble
 version     = 1.5.939
-release     = 1
-_openssl    = 3.5.9
+release     = 2
+_openssl    = 3.5.10
 source      = https://github.com/mumble-voip/mumble/releases/download/v$version/mumble-$version.tar.gz
 source      = openssl3-$_openssl.tar.gz::https://openssl.org/source/openssl-$_openssl.tar.gz
 sha256      = da181098ab062a44ab7f2b65ab2b65926898ebca5d8c665ca2ce50d38cd11414  mumble-1.5.939.tar.gz
-sha256      = 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a  openssl3-3.5.9.tar.gz
+sha256      = 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  openssl3-3.5.10.tar.gz
 description = Low-latency voice chat — the Mumble client and mumble-server, for group voice on a LAN
 homepage    = https://www.mumble.info/
 license     = BSD-3-Clause

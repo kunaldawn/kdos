@@ -10,10 +10,10 @@
 
 
 name        = bpftool
-version     = 7.7.0
+version     = 7.8.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/libbpf/bpftool/releases/download/v$version/bpftool-libbpf-v$version-sources.tar.gz
-sha256      = 7d46a381f607432bdb5201a08b889924b6a4883bf09e8efca82a86a7d122cc97  bpftool-7.7.0.tar.gz
+sha256      = fed76b7acb54d810cc3982eb6394726010114977542fd146695887a7d904b60c  bpftool-7.8.1.tar.gz
 description = Inspect and manage BPF programs and maps, and generate BPF skeletons
 homepage    = https://github.com/libbpf/bpftool
 license     = GPL-2.0-only OR BSD-2-Clause

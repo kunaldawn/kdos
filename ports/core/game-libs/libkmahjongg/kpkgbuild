@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkmahjongg
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 5f5b592e54a3a2029307a3080ea98c9dad43f9ee45a356daf64965970eab91f1  libkmahjongg-26.08.2.tar.xz
+sha256      = 109a00a50937cca7cbfa486d133163e20172aa7511b2a5b82dd4ac1a44c8f9c3  libkmahjongg-26.12.0.tar.xz
 description = Tile sets, backgrounds and the rendering code shared by the KDE Mahjongg games
 homepage    = https://invent.kde.org/games/libkmahjongg
 license     = GPL-2.0-or-later

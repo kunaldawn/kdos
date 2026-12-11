@@ -6,6 +6,8 @@ combo box whatever the style really draws, so an opaque style's panel
 reads "Translucent". Without the option there is nothing to choose, so the
 group is not shown.
 
+To offer upstream: plasma/plasma-desktop.
+
 diff -ruN a/desktoppackage/contents/configuration/PanelConfiguration.qml b/desktoppackage/contents/configuration/PanelConfiguration.qml
 --- a/desktoppackage/contents/configuration/PanelConfiguration.qml
 +++ b/desktoppackage/contents/configuration/PanelConfiguration.qml

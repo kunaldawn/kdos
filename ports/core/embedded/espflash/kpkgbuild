@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = espflash
-version     = 4.6.0
+version     = 4.7.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/esp-rs/espflash/archive/refs/tags/v$version.tar.gz
-sha256      = 4d6fd3b57e7fc33480df9e4db403352632a3d8af486ed2721a8f5ab3c666195e  espflash-4.6.0.tar.gz
-sha256      = 209d8fbd41ffc804aa83013064e2fa27e7b49cc1466fe40fbcde42925c91f5cc  espflash-vendor-4.6.0.tar.xz
-description = Flash an ESP32 or ESP8266 over its own ROM bootloader, and watch its serial output
+sha256      = c8ded03faad091d502b9c4d755e4b04636a7a9ee721baa6bf1492075fc8224c4  espflash-4.7.0.tar.gz
+sha256      = 466d49e0cfb64aa6cd07211b20e6b39fe0a3dbd2be7573a349d489f8373d331c  espflash-vendor-4.7.0.tar.xz
+description = Flash an ESP32-family chip over its own ROM bootloader, and watch its serial output
 homepage    = https://github.com/esp-rs/espflash
 license     = MIT OR Apache-2.0
 depends     = rust

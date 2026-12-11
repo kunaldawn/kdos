@@ -88,6 +88,8 @@
 
 #include <wayland-client.h>
 
+#include "kbase.h"
+
 #include "security-context-v1-client-protocol.h"
 
 #define ENGINE "io.kdos.appbox"
@@ -119,27 +121,12 @@ static const struct wl_registry_listener registry_listener = {
 
 /*
  * A box name is interpolated into a socket path, so it is checked rather than
- * trusted — the rule kdos-appbox applies to a box name and ksvc to a service
- * name. It starts with a letter or a digit: one starting with `-` is an option
- * nobody here knows, and taken as a name it would bind a socket called
- * `--help`.
+ * trusted, by libkbase's one name rule (kb_name_ok) that kdos-appbox applies
+ * to a box name, kdos-packd to a pack id and ksvc to a service name. It starts
+ * with a letter or a digit: one starting with `-` is an option nobody here
+ * knows, and taken as a name it would bind a socket called `--help`.
  */
-static bool name_ok(const char *name)
-{
-	if (!name || !*name || strlen(name) >= 64)
-		return false;
-	if (!((*name >= 'a' && *name <= 'z') || (*name >= 'A' && *name <= 'Z') ||
-	      (*name >= '0' && *name <= '9')))
-		return false;
-	for (const char *p = name; *p; p++) {
-		bool ok = (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
-			  (*p >= '0' && *p <= '9') || *p == '-' || *p == '_' ||
-			  *p == '.';
-		if (!ok)
-			return false;
-	}
-	return true;
-}
+#define name_ok kb_name_ok
 
 /*
  * The launcher id is the box itself, the box plus ONE more component (a box
@@ -307,6 +294,14 @@ static void holder_write(int lock, const char *engine)
 		(void)!pwrite(lock, buf, (size_t)len, 0);
 }
 
+/*
+ * THE COMMAND-LINE CONVENTION every KDOS program keeps (testing/clicheck.py
+ * holds it): `-h` and `--help` print the usage on stdout and exit 0, and a
+ * usage error (a word that is an option this program does not have, a wrong
+ * count, a state that is neither) prints on stderr and exits 2. A name that
+ * is well placed but malformed is a refusal like any other: one `error`
+ * line for the caller, stating the rule, and 1.
+ */
 static int usage(FILE *f, int rc)
 {
 	fputs("usage: kdos-boxsock [-s confined|tagged] <box> [<launcher-id>]\n",
@@ -330,6 +325,12 @@ int main(int argc, char **argv)
 		state = argv[i + 1];
 		i += 2;
 	}
+	for (int k = i; k < argc; k++)
+		if (argv[k][0] == '-') {
+			fprintf(stderr, "kdos-boxsock: unknown option '%s'\n",
+				argv[k]);
+			return usage(stderr, 2);
+		}
 	if (argc - i < 1 || argc - i > 2)
 		return usage(stderr, 2);
 	if (strcmp(state, "confined") && strcmp(state, "tagged"))
@@ -338,7 +339,8 @@ int main(int argc, char **argv)
 	launcher = argc - i >= 2 ? argv[i + 1] : box;
 
 	if (!name_ok(box))
-		return fail("bad box name");
+		return fail("bad box name: 1 to 63 characters from "
+			    "[A-Za-z0-9._-], the first a letter or a digit");
 	if (!launcher_ok(box, launcher, &suffix))
 		return fail("a launcher id is the box, or differs from it by one "
 			    "component");

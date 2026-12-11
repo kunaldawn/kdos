@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = ifcopenshell
-version     = 0.8.5
+version     = 0.9.0post1
 release     = 2
 _tag        = ifcopenshell-python-$version
 source      = $name-$version.tar.gz::https://github.com/IfcOpenShell/IfcOpenShell/archive/refs/tags/$_tag.tar.gz
-sha256      = 185b97d79c800603685c60abd1497df242050dbb117dcaccbaebdec0cdf25dd5  ifcopenshell-0.8.5.tar.gz
+sha256      = 2776eef7ddc0137df317f0294623523dc4ccdaba468c172232cfdda13f4e912a  ifcopenshell-0.9.0post1.tar.gz
 description = IFC (BIM) toolkit: the C++ parser and OpenCASCADE geometry, IfcConvert and the ifcopenshell Python module FreeCAD's BIM workbench imports
 homepage    = https://ifcopenshell.org/
 license     = LGPL-3.0-or-later
-depends     = cmake ninja swig python3 boost eigen opencascade hdf5 libxml2 nlohmann-json zlib numpy python3-lark python3-dateutil python3-typing-extensions python3-isodate python3-shapely
+depends     = cmake ninja swig python3 boost eigen opencascade libxml2 nlohmann-json zlib numpy python3-lark python3-pyparsing python3-dateutil python3-typing-extensions python3-isodate python3-shapely

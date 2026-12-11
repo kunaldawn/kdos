@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ktexteditor
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 02e2d9dbe40b517861af7ad8dd7151d08cbf84be9f8c4e0fecf005b3fc741dac  ktexteditor-6.31.0.tar.xz
+sha256      = 13d906ecac31158eb68a6d6315a64948a3e79282d6c9316e82fc38c86640d084  ktexteditor-6.32.0.tar.xz
 description = KDE Frameworks: the KatePart text editor component
 homepage    = https://invent.kde.org/frameworks/ktexteditor
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND MIT

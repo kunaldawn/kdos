@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = skanlite
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 57789835a9bc488e7e8b204e77a636cf5316659229427e357654c85c221df5c2  skanlite-26.08.2.tar.xz
+sha256      = bb71ebbdbbf356a151160f6d3345280e01f33e829214786dafe4091b87cfdc8a  skanlite-26.12.0.tar.xz
 description = Image scanning application — preview, select and save scans through SANE
 homepage    = https://apps.kde.org/skanlite/
 license     = GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland kcoreaddons ki18n kio kxmlgui kcrash kdoctools libksane ksanecore sane-backends librsvg
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland kcoreaddons ki18n kio kxmlgui kcrash kdoctools libksane ksanecore sane-backends

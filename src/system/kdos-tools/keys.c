@@ -452,7 +452,8 @@ int kdt_keys_print(FILE *o, const char *head, const char *key,
 	for (int i = 0; i < k.n; i++)
 		k.k[i].group = nr ? place(r, nr, k.k[i].component,
 					  k.k[i].action) : -1;
-	qsort(k.k, (size_t)k.n, sizeof(*k.k), by_group);
+	if (k.n)
+		qsort(k.k, (size_t)k.n, sizeof(*k.k), by_group);
 	for (int i = 0; i < k.n; i++) {
 		const Key *x = &k.k[i];
 		int launch = !strcmp(x->action, "_launch");

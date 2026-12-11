@@ -38,11 +38,11 @@ case "$1" in
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
-        # NO SUSPEND ON virtio-gpu. Its kernel driver has no freeze or
-        # restore hook, so a resume resets the device and never recreates
-        # its queues: the display stays dark, the next console mode set
-        # (a VT switch, a session's end) blocks holding the console lock,
-        # and init's reboot and power-off then wait on that lock for ever.
+        # NO SUSPEND ON virtio-gpu until a resume is measured. A driver
+        # without freeze and restore hooks leaves the device reset with no
+        # queues: the display stays dark, the next console mode set (a VT
+        # switch, a session's end) blocks holding the console lock, and init's
+        # reboot and power-off wait on it for ever. Untested with the hooks.
         # elogind reads [Sleep] drop-ins from /run/elogind/sleep.conf.d as
         # well as /etc, so with this one CanSuspend answers `no` and
         # Plasma, SDDM and PowerDevil offer no Sleep on such a machine. It

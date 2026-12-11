@@ -382,8 +382,16 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, cgparent);
 	}
 
+	/*
+	 * THE BOX ANSWERS TO THE HOST'S OWN NAME. KWin puts an X11 window's
+	 * client machine in its title whenever it differs from the machine's
+	 * own, so a box named anything else ends every Xwayland window's title
+	 * in `<@name>`. The box is told apart by its container name and label,
+	 * never by this. It is a create-time property: a container keeps the
+	 * name it was made with until it is made again.
+	 */
 	gethostname(hostname, sizeof(hostname) - 1);
-	kb_argv_addf(&a, "--hostname=%s.%s", p->name, hostname);
+	kb_argv_addf(&a, "--hostname=%s", hostname);
 	kb_argv_add(&a, "--label");
 	kb_argv_add(&a, "manager=kdos-box");
 	/* What the container is made from, for profile_print to compare. */
@@ -570,6 +578,19 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, BOX_KDOS_XDG ":" BOX_KDOS_XDG ":ro");
 	}
+	/*
+	 * THE HOST'S FONTS, read-only at the directory fontconfig reads for
+	 * locally added fonts (BOX_HOST_FONTS). The names kdeglobals and the
+	 * GTK settings give (the monospace face, colour emoji, a CJK face a
+	 * language group installed) are then faces the box has; without them a
+	 * boxed program falls back to its own few fonts and draws tofu for any
+	 * script they lack. Bound at the host's path instead it would shadow
+	 * the box's own /usr/share/fonts.
+	 */
+	if (kb_is_dir("/usr/share/fonts")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
+	}
 
 	/*
 	 * kdos-boxinit is STATIC and is bind-mounted in from the host: the
@@ -598,7 +619,7 @@ int pack_box_create(const Profile *p, const char *merged,
 	 * container's own command. A path passed early makes every later flag
 	 * the command, and the box is created and then dies on
 	 *
-	 *   crun: executable file `--hostname=<box>.<host>` not found in $PATH
+	 *   crun: executable file `--hostname=<host>` not found in $PATH
 	 *
 	 * which names a flag as if it were a program. `--entrypoint` supplies
 	 * the command, so there is nothing to put after the path — or after

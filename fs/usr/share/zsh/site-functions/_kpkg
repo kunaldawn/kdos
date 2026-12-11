@@ -1,0 +1,106 @@
+#compdef kpkg
+# zsh completion for kpkg.
+#
+# The commands are the ones `kpkg help` lists and the bash completion beside
+# it offers (/usr/share/bash-completion/completions/kpkg); testing/clicheck.py
+# holds the three to one list.
+
+_kpkg_commands=(
+  'install:install packages with their dependencies'
+  'remove:remove packages'
+  'list:list installed packages'
+  'info:show package information'
+  'check:compare installed files with what was installed'
+  'facets:strip or list development and documentation files'
+  'needs:what a package needs at run time'
+  'meta:print the recipe metadata as shell assignments'
+  'recipe-hash:print each recipe hash'
+  'fetch:download the sources a port lacks'
+  'verify:build twice and compare the packages'
+  'keygen:make an Ed25519 signing key pair'
+  'sign:write a signature over a file'
+  'index:write PACKAGES for a directory of packages'
+  'verify-index:check PACKAGES against the trusted keys'
+  'verify-pkg:check a package signature against the trusted keys'
+  'delta:write the difference between two packages'
+  'apply-delta:rebuild a package from a delta'
+  'binhost:install a prebuilt package that matches this machine'
+  'store:evict package-store entries'
+  'help:show the help message'
+)
+
+_kpkg_installed() {
+  local -a pkgs
+  pkgs=(/var/lib/kpkg/db/*(N.:t))
+  compadd -a pkgs
+}
+
+_kpkg_ports() {
+  local -a ports
+  ports=(/ports/core/*/*/kpkgbuild(N:h:t) /ports/src/*/*/kpkgbuild(N:h:t))
+  compadd -a ports
+  _kpkg_installed
+}
+
+_kpkg() {
+  local i at=0
+  for (( i = 2; i < CURRENT; i++ )); do
+    case $words[i] in
+      --root) (( i++ )) ;;
+      -*) ;;
+      *) at=$i; break ;;
+    esac
+  done
+  case $words[CURRENT-1] in
+    --root) _files -/; return ;;
+    --log|--sign|-o) _files; return ;;
+  esac
+  if (( at == 0 )); then
+    if [[ $PREFIX == -* ]]; then
+      compadd -- --root --keep-cache --force --build-only --commit --version
+    else
+      _describe -t commands 'kpkg command' _kpkg_commands
+    fi
+    return
+  fi
+  case $words[at] in
+    install|i)
+      if [[ $PREFIX == -* ]]; then compadd -- --root --keep-cache --force --build-only --commit
+      else _kpkg_ports; fi ;;
+    remove|r)
+      if [[ $PREFIX == -* ]]; then compadd -- --root; else _kpkg_installed; fi ;;
+    list|l) compadd -- --root --json ;;
+    info)
+      if [[ $PREFIX == -* ]]; then compadd -- --root --json; else _kpkg_installed; fi ;;
+    check)
+      if [[ $PREFIX == -* ]]; then compadd -- --root --all --brief --log; else _kpkg_installed; fi ;;
+    facets)
+      if [[ $PREFIX == -* ]]; then compadd -- --strip --list --root; else _kpkg_installed; fi ;;
+    needs)
+      if [[ $PREFIX == -* ]]; then compadd -- --resolve --scan --root; else _kpkg_installed; fi ;;
+    verify)
+      if [[ $PREFIX == -* ]]; then compadd -- --repro; else _kpkg_ports; fi ;;
+    meta|recipe-hash) _kpkg_ports; _files -/ ;;
+    fetch)
+      if [[ $PREFIX == -* ]]; then compadd -- --size; else _kpkg_ports; fi ;;
+    index)
+      if [[ $PREFIX == -* ]]; then compadd -- --sign; else _files -/; fi ;;
+    verify-index) _files -/ ;;
+    binhost)
+      local npos=0
+      for (( i = at + 1; i < CURRENT; i++ )); do
+        case $words[i] in
+          --root) (( i++ )) ;;
+          -*) ;;
+          *) (( npos++ )) ;;
+        esac
+      done
+      if (( npos == 0 )); then compadd -- --root; _files -/
+      else _kpkg_ports; fi ;;
+    store)
+      if (( CURRENT == at + 1 )); then compadd gc; else _files -/; fi ;;
+    sign|verify-pkg|delta|apply-delta) _files ;;
+  esac
+}
+
+_kpkg "$@"

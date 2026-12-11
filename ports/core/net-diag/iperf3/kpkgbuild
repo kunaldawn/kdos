@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = iperf3
-version     = 3.21
+version     = 3.22.1
 release     = 1
 source      = https://downloads.es.net/pub/iperf/iperf-$version.tar.gz
-sha256      = 656e4405ebd620121de7ceca3eaf43a88f79ea1b857d041a6a0b1314801acdd8  iperf3-3.21.tar.gz
+sha256      = de018b5252e2a7068c89fac8b35a295d83334f2b7814aa9532a2a8107b04a4a9  iperf3-3.22.1.tar.gz
 description = Network bandwidth measurement tool
 homepage    = https://software.es.net/iperf/
 license     = BSD-3-Clause-LBNL

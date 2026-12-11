@@ -22,3 +22,5 @@
 # them, or when a shelf file names a port an earlier phase installs.
 
 kmix
+easyeffects
+qpwgraph

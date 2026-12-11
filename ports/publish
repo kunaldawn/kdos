@@ -18,7 +18,9 @@
 #   ports/publish --orphans [--prune=yes-delete]
 #   ports/publish --freeze <kdos-tag> [--dry-run | --check]
 #   ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned]
-#                 [--binhost <dir>] [--image <dir>] [--publish] [--dry-run]
+#                 [--binhost <dir> | --no-binhost] [--image <dir> | --no-image]
+#                 [--sdk <path>] [--full-iso <path>] [--publish] [--dry-run]
+#   ports/publish --withdraw <kdos-tag> [--dry-run]
 #
 # THE ARCHIVE is a run of numbered volumes on $KDOS_SOURCES_REPO, GitHub
 # pre-releases tagged sources-1, sources-2, …; ports/shelves gives each shelf
@@ -133,8 +135,9 @@
 #               release installs machines that never find this release's
 #               prebuilt packages, so it is refused.
 #               It uploads the ISO (--iso, default build/iso-build/kdos.iso) as
-#               kdos-<tag>.iso, or in parts kdos-<tag>.iso.partNN when it is
-#               larger than $SRC_PART_SIZE bytes; sources.sha256; the tag's
+#               kdos-<tag>.iso, or in parts kdos-<tag>.iso.partNN of
+#               $SRC_PART_SIZE bytes when it is $ISO_ASSET_MAX bytes or
+#               more, past what GitHub stores as one asset; sources.sha256; the tag's
 #               recipe-only ports tree as kdos-ports.tar.xz, which
 #               `kdos update fetch` installs, and its kdos-ports.tar.xz.sig; a
 #               SHA256SUMS over the whole ISO, each part and the rest;
@@ -153,7 +156,45 @@
 #               it, made for version <tag>) into the pre-release
 #               image-<tag>. Every name is flat, as each directory's own
 #               kdos-update.idx lists it, and each file is hashed against
-#               that list before it goes. Then the release's own
+#               that list before it goes. Each lane's release is created
+#               public, and the run prints `created prerelease <name>`. A
+#               directory without a kdos-update.idx is a missing lane, and a
+#               release missing either is refused unless --no-binhost or
+#               --no-image says it publishes none; each leaves its lane out
+#               even when the directory is there.
+#               THE BINHOST MUST BE THE TAG'S. ports/releaselib.sh's
+#               rel_binhost_gate runs over it with the recipe hash of every
+#               port at the tag (`kpkg recipe-hash` over a `git archive` of
+#               the tag's ports/core and src, ports/unbuilt's names left
+#               out) and the package database of the build that made it
+#               ($KDOS_RELEASE_PKGDB, default build/fs/var/lib/kpkg/db). It
+#               refuses a port with no stanza carrying its recipe's E:, and
+#               an installed package whose binhost file is other bytes than
+#               the build installed: either is a release whose machines
+#               build from source, or run a binary the image never booted.
+#               THE SDK (--sdk, the image 70_image/115_sdk.sh writes as
+#               build/sdk/kdos-sdk-<tag>.tar.xz) goes up beside the ISO as
+#               kdos-sdk-<tag>.tar.xz, listed in SHA256SUMS like every
+#               asset and named in the notes with the command that loads
+#               it. Its manifest.json's image config must carry the labels
+#               org.opencontainers.image.version=<tag> and
+#               org.opencontainers.image.revision=<the tag's commit> (at
+#               least seven hex digits, either the other's prefix): an SDK
+#               of another commit builds a tree other than the one the
+#               release names.
+#               THE FULL OFFLINE ISO (--full-iso, the image a
+#               KDOS_ISO_SOURCES=1 build writes as
+#               build/iso-build/kdos-full.iso) goes up as
+#               kdos-full-<tag>.iso.part01 … partNN, always in parts of
+#               $SRC_PART_SIZE bytes, with the tag's script/kdos-get-full.sh
+#               as kdos-get-full.sh, which fetches and joins them. It is
+#               checked as the ISO is, and its /sources/binhost/kdos-update.idx
+#               must name version <tag> and, when the binhost lane goes up,
+#               be that lane's index byte for byte; the script's KEYID must
+#               be the signing key's id. SHA256SUMS names the whole image,
+#               each part and the script, and the notes give the join
+#               command and the script.
+#               Then the release's own
 #               kdos-update.idx is written into the system release: one line
 #               per file, `<sha256> <size> <release> <asset> <path>`, with the
 #               asset name GitHub stored, under a `releases` line naming this
@@ -162,8 +203,7 @@
 #               key as a second line, so a machine trusting either verifies
 #               it. `kdos update` finds every package, delta, catalogue,
 #               manifest and bundle through it and through nothing else
-#               (src/system/kdos-tools/relidx.c). A directory without a
-#               kdos-update.idx publishes no lane, and the run says so.
+#               (src/system/kdos-tools/relidx.c).
 #               The recipe tree's TREE carries `version <tag>`, which is how a
 #               machine finds this release's index again, and RELEASE beside
 #               it carries the tag's ports/RELEASE.
@@ -176,11 +216,37 @@
 #               the tag's getting-started and installation guides, and how to
 #               check SHA256SUMS.sig with OpenSSL before KDOS runs.
 #               The release is a DRAFT until --publish makes it public and
-#               Latest, which is then confirmed by an anonymous query. Assets
-#               are append-only here too: a same-name asset with other bytes
-#               stops the run with exit 2. --dry-run prints the plan and
-#               writes notes.md, with no network and no token; a refusal the
-#               real run would make is printed as FAILED and exits 1.
+#               Latest. Two checks follow, and either failing exits 1:
+#               Latest is read as a visitor's browser reads it, from the
+#               Location that an anonymous HEAD of
+#               github.com/<repo>/releases/latest answers, which spends no
+#               API quota; and every release of the repository is listed,
+#               with the token and page by page, refusing a draft still
+#               named `untagged-<hex>` and a second release titled
+#               `KDOS <tag>`. Assets are append-only here too: a same-name
+#               asset with other bytes stops the run with exit 2, except
+#               SHA256SUMS and SHA256SUMS.sig while the release is a draft,
+#               which this run replaces, since a run that adds the full
+#               ISO lists more files than the run before it. A public
+#               release whose SHA256SUMS differs is refused before any
+#               upload, and so is a run without --full-iso on a release
+#               that holds the full ISO's parts. --dry-run
+#               prints the plan and writes notes.md, with no network and no
+#               token; a refusal the real run would make is printed as
+#               FAILED and exits 1.
+#   --withdraw  delete the release <tag> (a `v<digit>…` tag) from $KDOS_REPO
+#               with everything published under it: the system release, a
+#               draft still named `untagged-<hex>` whose title is `KDOS <tag>`
+#               or `KDOS <tag>: …`, its lane releases binhost-<tag>-NN and
+#               image-<tag>, and the tags of each on GitHub. It lists what it
+#               found and asks for the tag to be typed back on standard
+#               input; anything else deletes nothing. The assets go first,
+#               $KDOS_PUBLISH_JOBS at a time, because a release of a
+#               thousand assets is not deleted whole (GitHub answers 502 and
+#               keeps it); then each release, then each tag; then a fresh
+#               paged listing and a lookup of each tag must find none of
+#               them. The tag in this clone is left for `git tag -d`.
+#               With --dry-run it lists and deletes nothing.
 #
 # EXIT: 0 everything is archived, 1 something is missing or failed, 2 a name
 # or asset holds bytes other than the ones asked for and could not be
@@ -206,11 +272,14 @@
 # (corrupt: deleted and uploaded once more); by --rehome, once the new copy is
 # verified and the pushed index no longer names the old one; and by
 # --prune=yes-delete. A release is deleted only by --retire, and only when it
-# is a legacy src-<name> release holding no asset. An unknown digest is asked
+# is a legacy src-<name> release holding no asset, and by --withdraw, only
+# after the tag is typed back. An unknown digest is asked
 # for again and then hashed from a download, and is never a reason to delete.
 #
-# KDOS_GITHUB_API and KDOS_GITHUB_UPLOADS replace the two GitHub endpoints,
-# for running this against a local stand-in.
+# KDOS_GITHUB_API, KDOS_GITHUB_UPLOADS and KDOS_GITHUB_WEB (where Latest is
+# read) replace the three GitHub endpoints, for running this against a local
+# stand-in. KDOS_ASSET_MAX replaces 2 GiB, so a test can make a small ISO
+# need parts.
 
 set -e
 
@@ -231,8 +300,11 @@ REPO_ROOT="$SRCLIB_ROOT"
 
 GH_API="${KDOS_GITHUB_API:-https://api.github.com}"
 GH_UPLOADS="${KDOS_GITHUB_UPLOADS:-https://uploads.github.com}"
+GH_WEB="${KDOS_GITHUB_WEB:-https://github.com}"
 KDOS_REPO="${KDOS_REPO:-kunaldawn/kdos}"
 DELAY="${KDOS_PUBLISH_DELAY:-8}"
+# GitHub stores a release asset only when it is under 2 GiB.
+ISO_ASSET_MAX="${KDOS_ASSET_MAX:-2147483648}"
 LFS_POINTER='^version https://git-lfs.github.com/spec/v1'
 
 die() { echo "ports/publish: $*" >&2; exit 1; }
@@ -247,12 +319,15 @@ usage: ports/publish [--dry-run | --check] [--history] [--all | port…]
        ports/publish --orphans [--prune=yes-delete]
        ports/publish --freeze <kdos-tag> [--dry-run | --check]
        ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned]
-                     [--binhost <dir>] [--image <dir>] [--publish] [--dry-run]
+                     [--binhost <dir> | --no-binhost] [--image <dir> | --no-image]
+                     [--sdk <path>] [--full-iso <path>] [--publish] [--dry-run]
+       ports/publish --withdraw <kdos-tag> [--dry-run]
 EOF
 }
 
 DRY=0 CHECK=0 HISTORY=0 ALL=0 DESCRIBE=0 FREEZE="" REHOME=0 ORPHANS=0 PRUNE="" PLAN=0 RETIRE=0
 RELEASE="" ISO="" KEY="" UNSIGNED=0 PUBLISH=0 BINHOST_DIR="" IMAGE_DIR=""
+NO_BINHOST=0 NO_IMAGE=0 SDK="" FULL_ISO="" WITHDRAW=""
 PORTS=()
 while [ $# -gt 0 ]; do
     case $1 in
@@ -280,6 +355,14 @@ while [ $# -gt 0 ]; do
                     BINHOST_DIR=$2; shift ;;
         --image)    [ -n "${2:-}" ] || die "--image needs a directory"
                     IMAGE_DIR=$2; shift ;;
+        --no-binhost) NO_BINHOST=1 ;;
+        --no-image) NO_IMAGE=1 ;;
+        --sdk)      [ -n "${2:-}" ] || die "--sdk needs a path"
+                    SDK=$2; shift ;;
+        --full-iso) [ -n "${2:-}" ] || die "--full-iso needs a path"
+                    FULL_ISO=$2; shift ;;
+        --withdraw) [ -n "${2:-}" ] || die "--withdraw needs a tag"
+                    WITHDRAW=$2; shift ;;
         --publish)  PUBLISH=1 ;;
         -h|--help)  usage; exit 0 ;;
         -*)         die "unknown option $1" ;;
@@ -288,16 +371,19 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-MODES=$(( DESCRIBE + REHOME + ORPHANS + PLAN + RETIRE + (${#FREEZE} > 0) + (${#RELEASE} > 0) ))
-[ "$MODES" -le 1 ] || die "--plan, --describe, --rehome, --retire, --orphans, --freeze and --release are one per run"
+MODES=$(( DESCRIBE + REHOME + ORPHANS + PLAN + RETIRE + (${#FREEZE} > 0) + (${#RELEASE} > 0) + (${#WITHDRAW} > 0) ))
+[ "$MODES" -le 1 ] || die "--plan, --describe, --rehome, --retire, --orphans, --freeze, --release and --withdraw are one per run"
 [ "$DRY" = 0 ] || [ "$CHECK" = 0 ] || die "--dry-run and --check are one per run"
 if [ -n "$PRUNE" ]; then
     [ "$ORPHANS" = 1 ] || die "--prune works only with --orphans"
     [ "$PRUNE" = yes-delete ] || die "--prune=$PRUNE: deleting orphans takes exactly --prune=yes-delete"
 fi
-if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR" ] || [ "$UNSIGNED" = 1 ] || [ "$PUBLISH" = 1 ]; }; then
-    die "--iso, --key, --unsigned, --binhost, --image and --publish go with --release"
+if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR$SDK$FULL_ISO" ] || [ "$UNSIGNED" = 1 ] ||
+                          [ "$PUBLISH" = 1 ] || [ "$NO_BINHOST" = 1 ] || [ "$NO_IMAGE" = 1 ]; }; then
+    die "--iso, --key, --unsigned, --binhost, --no-binhost, --image, --no-image, --sdk, --full-iso and --publish go with --release"
 fi
+[ -z "$BINHOST_DIR" ] || [ "$NO_BINHOST" = 0 ] || die "--binhost and --no-binhost contradict each other"
+[ -z "$IMAGE_DIR" ] || [ "$NO_IMAGE" = 0 ] || die "--image and --no-image contradict each other"
 [ -z "$KEY" ] || [ "$UNSIGNED" = 0 ] || die "--key and --unsigned contradict each other"
 [ "$CHECK" = 0 ] || [ "$MODES" = 0 ] || [ -n "$FREEZE" ] || die "--check works alone or with --freeze"
 [ "$HISTORY" = 0 ] || [ "$MODES" = 0 ] || die "--history works only in a plain run"
@@ -787,24 +873,65 @@ pace() {
     LAST_CREATE=$(usec_now)
 }
 
-# releases_list <repo> — "<id>␟<tag>" for every release, drafts included,
-# which the by-tag lookup never returns. A release's own "url" ends in
+# releases_list <repo> [full] — "<id>␟<tag>" for every release, drafts
+# included, which the by-tag lookup never returns; with `full`,
+# "<id>␟<tag>␟<draft 1 or 0>␟<title>". A release's own "url" ends in
 # /releases/<id>, an asset's in /releases/assets/<id>, so only records that
-# open with digits are releases.
+# open with digits are releases; a release's tag, title and draft flag come
+# before its assets, so each is the release's own.
 releases_list() {
     local page=1
     while [ "$page" -le 50 ]; do
         gh GET "$GH_API/repos/$1/releases?per_page=100&page=$page"
         [ "$HTTP" = 200 ] || { echo "  listing releases on $1: HTTP $HTTP" >&2; return 1; }
         grep -q '"tag_name"' "$TMP/body" || break
-        awk 'BEGIN { RS = "\"url\": *\"[^\"]*/releases/"; OFS = "\037" }
+        awk -v full="${2:-}" 'BEGIN { RS = "\"url\": *\"[^\"]*/releases/"; OFS = "\037" }
              /^[0-9]+"/ && match($0, /"tag_name": *"[^"]*"/) {
                  t = substr($0, RSTART, RLENGTH); sub(/^"tag_name": *"/, "", t); sub(/"$/, "", t)
-                 id = $0; sub(/".*/, "", id); print id, t
+                 rest = substr($0, RSTART + RLENGTH)
+                 id = $0; sub(/".*/, "", id)
+                 if (full == "") { print id, t; next }
+                 n = ""
+                 if (match(rest, /"name": *"[^"]*"/)) {
+                     n = substr(rest, RSTART, RLENGTH); sub(/^"name": *"/, "", n); sub(/"$/, "", n)
+                 }
+                 print id, t, ($0 ~ /"draft": *true/) ? 1 : 0, n
              }' "$TMP/body"
         page=$((page + 1))
     done
     return 0
+}
+
+# latest_tag — the tag of $KDOS_REPO's Latest release, as a visitor reaches
+# it: the Location an anonymous HEAD of <web>/<repo>/releases/latest answers,
+# which costs no API quota (the anonymous API's runs out per address) and
+# never sees a draft. Empty when the answer redirects anywhere else.
+latest_tag() {
+    local loc
+    loc=$(curl -sSI --connect-timeout 20 --max-time 60 "$GH_WEB/$KDOS_REPO/releases/latest" |
+          tr -d '\r' | awk 'tolower($1) == "location:" { l = $2 } END { print l }') || return 1
+    case $loc in
+        */releases/tag/?*) loc=${loc##*/releases/tag/}; printf '%b\n' "${loc//%/\\x}" ;;
+        *) echo "" ;;
+    esac
+}
+
+# release_audit <tag> — every release of $KDOS_REPO, listed with the token
+# and page by page, each problem through fail(): a draft still named
+# `untagged-<hex>`, which is a release GitHub has detached from its tag (a
+# rerun cannot find it, and publishing it would publish no tag), and a
+# second release titled `KDOS <tag>`, which is the same release made twice.
+release_audit() {
+    local tag=$1 id t d n count=0
+    releases_list "$KDOS_REPO" full > "$TMP/audit" || { fail "cannot list the releases of $KDOS_REPO"; return; }
+    while IFS=$'\037' read -r id t d n; do
+        if [ "$d" = 1 ] && [[ $t == untagged-* ]]; then
+            fail "release $id is a draft named $t (\"$n\"): GitHub has detached it from its tag; delete it on the releases page"
+        fi
+        ! rel_titled "$n" "$tag" || count=$((count + 1))
+    done < "$TMP/audit"
+    [ "$count" -le 1 ] || fail "$count releases are titled \"KDOS $tag\"; keep the one tagged $tag and delete the rest"
+    echo "==> $(wc -l < "$TMP/audit") releases on $KDOS_REPO listed"
 }
 
 # release_intro <tag> — the paragraphs that open an archive release's notes.
@@ -1592,49 +1719,67 @@ freeze_list() {
 # as `untagged-<hex>` in place of the tag it was created with, so a draft of
 # that form carrying the payload's name is taken when no release carries the
 # tag; missing it would create a second draft and upload every asset again.
-# With a payload, a tag that has no release gets one created from it; without
-# one, it is an error.
+# With a payload, a tag that has no release gets one created from it, a draft
+# or a public pre-release as the payload says, and the run prints which; a
+# 422 to the create is a release that came to exist since the listing, so the
+# listing is read once more before the run stops. Without a payload, a tag
+# with no release is an error.
 REL_DRAFT=0
 release_by_tag_any() {
-    local tag=$1 page=1 hit="" alt="" name=""
+    local tag=$1 page name="" try hit alt
     REL_ID=""
     [ -z "${2:-}" ] || name=$(grep -o '"name":"[^"]*"' "$2" | head -1 | cut -d'"' -f4)
-    while [ -z "$hit" ] && [ "$page" -le 20 ]; do
-        gh GET "$GH_API/repos/$KDOS_REPO/releases?per_page=100&page=$page"
-        [ "$HTTP" = 200 ] || die "listing releases on $KDOS_REPO: HTTP $HTTP"
-        grep -q '"tag_name"' "$TMP/body" || break
-        hit=$(awk -v tag="$tag" -v name="$name" '
-            BEGIN { RS = "\"url\": *\"[^\"]*/releases/" }
-            /^[0-9]+"/ && match($0, /"tag_name": *"[^"]*"/) {
-                t = substr($0, RSTART, RLENGTH); sub(/^"tag_name": *"/, "", t); sub(/"$/, "", t)
-                rest = substr($0, RSTART + RLENGTH)
-                n = ""
-                if (match(rest, /"name": *"[^"]*"/)) {
-                    n = substr(rest, RSTART, RLENGTH); sub(/^"name": *"/, "", n); sub(/"$/, "", n)
+    for try in 1 2; do
+        page=1 hit="" alt=""
+        while [ -z "$hit" ] && [ "$page" -le 20 ]; do
+            gh GET "$GH_API/repos/$KDOS_REPO/releases?per_page=100&page=$page"
+            [ "$HTTP" = 200 ] || die "listing releases on $KDOS_REPO: HTTP $HTTP"
+            grep -q '"tag_name"' "$TMP/body" || break
+            hit=$(awk -v tag="$tag" -v name="$name" '
+                BEGIN { RS = "\"url\": *\"[^\"]*/releases/" }
+                /^[0-9]+"/ && match($0, /"tag_name": *"[^"]*"/) {
+                    t = substr($0, RSTART, RLENGTH); sub(/^"tag_name": *"/, "", t); sub(/"$/, "", t)
+                    rest = substr($0, RSTART + RLENGTH)
+                    n = ""
+                    if (match(rest, /"name": *"[^"]*"/)) {
+                        n = substr(rest, RSTART, RLENGTH); sub(/^"name": *"/, "", n); sub(/"$/, "", n)
+                    }
+                    id = $0; sub(/".*/, "", id)
+                    draft = ($0 ~ /"draft": *true/) ? 1 : 0
+                    if (t == tag) { print id, draft; found = 1; exit }
+                    if (draft && name != "" && n == name && t ~ /^untagged-/ && alt == "") alt = id " 1 alt"
                 }
-                id = $0; sub(/".*/, "", id)
-                draft = ($0 ~ /"draft": *true/) ? 1 : 0
-                if (t == tag) { print id, draft; found = 1; exit }
-                if (draft && name != "" && n == name && t ~ /^untagged-/ && alt == "") alt = id " 1 alt"
-            }
-            END { if (!found && alt != "") print alt }' "$TMP/body")
-        case $hit in
-            *" alt") [ -n "$alt" ] || alt=${hit% alt}; hit="" ;;
-        esac
-        page=$((page + 1))
+                END { if (!found && alt != "") print alt }' "$TMP/body")
+            case $hit in
+                *" alt") [ -n "$alt" ] || alt=${hit% alt}; hit="" ;;
+            esac
+            page=$((page + 1))
+        done
+        [ -n "$hit" ] || hit=$alt
+        if [ -n "$hit" ]; then
+            read -r REL_ID REL_DRAFT <<< "$hit"
+            return 0
+        fi
+        [ -n "${2:-}" ] || die "$KDOS_REPO has no release for $tag"
+        [ "$try" = 1 ] || die "creating the release $tag on $KDOS_REPO: HTTP 422, and no listing shows it"
+        pace
+        gh POST "$GH_API/repos/$KDOS_REPO/releases" -H 'Content-Type: application/json' \
+            --data-binary @"$2"
+        if [ "$HTTP" = 201 ]; then
+            REL_ID=$(release_from_body)
+            [ -n "$REL_ID" ] || die "creating the release $tag on $KDOS_REPO: GitHub named no release id"
+            if grep -Eq '"draft": *true' "$2"; then
+                REL_DRAFT=1
+                echo "  created  draft release $tag on $KDOS_REPO"
+            else
+                REL_DRAFT=0
+                echo "  created  prerelease $tag on $KDOS_REPO"
+            fi
+            return 0
+        fi
+        [ "$HTTP" = 422 ] || die "creating the release $tag on $KDOS_REPO: HTTP $HTTP $(json_str message)"
+        echo "  release  $tag: create answered 422 ($(json_str message)); listing again" >&2
     done
-    [ -n "$hit" ] || hit=$alt
-    if [ -n "$hit" ]; then
-        read -r REL_ID REL_DRAFT <<< "$hit"
-        return 0
-    fi
-    [ -n "${2:-}" ] || die "$KDOS_REPO has no release for $tag"
-    pace
-    gh POST "$GH_API/repos/$KDOS_REPO/releases" -H 'Content-Type: application/json' \
-        --data-binary @"$2"
-    [ "$HTTP" = 201 ] || die "creating the draft release $tag on $KDOS_REPO: HTTP $HTTP $(json_str message)"
-    REL_ID=$(release_from_body) REL_DRAFT=1
-    echo "  created  draft release $tag on $KDOS_REPO"
 }
 
 src_index_load
@@ -1755,8 +1900,10 @@ lane_print() {
 
 # lane_upload <lane> — every file of the plan into its release, created as a
 # public pre-release when missing so its assets download anonymously (the
-# system release stays a draft until --publish; these are never Latest).
-# Each line goes to $TMP/published with the name GitHub stored.
+# system release stays a draft until --publish; these are never Latest). Only
+# a draft found under the lane's tag or title is changed to one, since a
+# draft's assets download for nobody. Each line goes to $TMP/published with
+# the name GitHub stored.
 lane_upload() {
     local r sha size rel name path f rc extra
     for r in $(awk '{ print $3 }' "$TMP/plan.$1" | LC_ALL=C sort -u); do
@@ -1914,6 +2061,127 @@ gib_round() { if [ $(( $1 % 1024 )) = 0 ]; then echo "$(( $1 / 1024 )) GiB"; els
 # hex digits of the SHA-256 of the raw Ed25519 public key.
 pub_keyid() { cut -d' ' -f2 "$1" | xxd -r -p | sha256sum | cut -c1-16; }
 
+# binhost_gate <dir> — rel_binhost_gate over the binhost in <dir>, with the
+# recipe hashes of the tag's commit (never the checkout, where a recipe
+# edited since the tag would pass a binhost the tag's recipes do not match)
+# and the database of the build that made it, each problem through fail().
+binhost_gate() {
+    local db=${KDOS_RELEASE_PKGDB:-$REPO_ROOT/build/fs/var/lib/kpkg/db} out n
+    src_kpkg_ensure || die "cannot build kpkg"
+    rel_commit_hashes "$REPO_ROOT" "$commit" "$KPKG" "$TMP/hashes" ||
+        { fail "cannot hash every recipe of $tag"; return; }
+    if out=$(rel_binhost_gate "$1" "$db" "$TMP/hashes"); then
+        echo "==> the binhost holds every one of the $(wc -l < "$TMP/hashes") ports of $tag, as the build installed them"
+    else
+        n=$(grep -c . <<< "$out")
+        fail "the binhost in ${1#"$REPO_ROOT"/} is not $tag's ($n problems, against ${db#"$REPO_ROOT"/}):"
+        head -n 40 <<< "$out" | sed 's/^/           /' >&2
+        [ "$n" -le 40 ] || echo "           … and $((n - 40)) more" >&2
+    fi
+}
+
+# sdk_check <file> <tag> <commit> — every reason <file> is not the SDK of
+# <tag>, each through fail(); sets sdk_size and sdk_ref, the name the image
+# loads as (its manifest's first RepoTags entry, empty when it has none). The
+# labels come from the image config manifest.json names, which is what
+# `docker load` and `podman load` read; --occurrence stops tar at the member
+# instead of decompressing the layers after it.
+sdk_check() {
+    local f=$1 t=$2 c=$3 manifest cfg config v r
+    if [ ! -f "$f" ]; then
+        fail "no SDK at $f"
+        return
+    fi
+    sdk_size=$(stat -L -c %s "$f")
+    [ "$sdk_size" -lt "$SRC_PART_SIZE" ] ||
+        fail "$f is $(human "$sdk_size"); one release asset holds less than $(human "$SRC_PART_SIZE")"
+    if ! manifest=$(tar -xJOf "$f" --occurrence=1 manifest.json 2>/dev/null) || [ -z "$manifest" ]; then
+        fail "$f carries no manifest.json: it is not an image \`docker load\` reads"
+        return
+    fi
+    cfg=$(grep -o '"Config": *"[^"]*"' <<< "$manifest" | head -n1 | sed 's/.*: *"//; s/"$//')
+    sdk_ref=$(grep -o '"RepoTags": *\[ *"[^"]*"' <<< "$manifest" | head -n1 | sed 's/.*\[ *"//; s/"$//')
+    if [ -z "$cfg" ] || ! config=$(tar -xJOf "$f" --occurrence=1 "$cfg" 2>/dev/null); then
+        fail "$f names no image config its manifest.json can find"
+        return
+    fi
+    v=$(grep -o '"org\.opencontainers\.image\.version": *"[^"]*"' <<< "$config" | head -n1 | sed 's/.*: *"//; s/"$//')
+    r=$(grep -o '"org\.opencontainers\.image\.revision": *"[^"]*"' <<< "$config" | head -n1 | sed 's/.*: *"//; s/"$//')
+    [ "$v" = "$t" ] || fail "$f is labelled version ${v:-(none)}, not $t"
+    if ! [[ $r =~ ^[0-9a-f]{7,64}$ ]] || { [ "${c#"$r"}" = "$c" ] && [ "${r#"$c"}" = "$r" ]; }; then
+        fail "$f is labelled revision ${r:-(none)}, not $t's commit $c"
+    fi
+}
+
+# iso_nparts <bytes> — how many assets the live ISO goes up as: one below
+# $ISO_ASSET_MAX, GitHub's per-asset limit, and otherwise parts of
+# $SRC_PART_SIZE bytes. The threshold is the asset limit and not
+# $SRC_PART_SIZE: a live ISO under the 2,040 MiB size gate is larger than one
+# part and still fits one asset, which is what people download.
+iso_nparts() {
+    if [ "$1" -lt "$ISO_ASSET_MAX" ]; then
+        echo 1
+    else
+        echo $(( ($1 + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    fi
+}
+
+# The script a release publishes beside the full ISO's parts, from the tag.
+GETFULL=script/kdos-get-full.sh
+
+# full_check <iso> <tag> <commit> — every reason <iso> is not the full
+# offline ISO of <tag>, each through fail(); sets full_size and
+# full_nparts. It is the tag's image as the live ISO must be (iso_check);
+# it carries the sources a KDOS_ISO_SOURCES=1 build puts under /sources; its
+# binhost names <tag>, which is the version `kdos update` matches against
+# the medium's tree before it installs from the medium, and is the binhost
+# this run publishes, byte for byte, when that lane goes up; and the tag
+# carries the script that joins it.
+full_check() {
+    local f=$1 t=$2 c=$3 off v
+    if [ ! -f "$f" ]; then
+        fail "no full ISO at $f"
+        return
+    fi
+    full_size=$(stat -L -c %s "$f")
+    full_nparts=$(( (full_size + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    [ "$full_nparts" -le 99 ] ||
+        fail "$f is $(human "$full_size"): $full_nparts parts of $(human "$SRC_PART_SIZE"); a file has at most 99"
+    off=$(iso_sfs_offset "$f")
+    if [ -z "$off" ]; then
+        fail "$f has no /system.sfs: it is not a KDOS live image"
+    else
+        iso_check "$f" "$off" "$t" "$c"
+    fi
+    rm -rf "$TMP/full"; mkdir -p "$TMP/full"
+    xorriso -osirrox on -indev "$f" -extract /sources/SOURCES "$TMP/full/SOURCES" >/dev/null 2>&1 ||
+        fail "$f carries no /sources/SOURCES: build it with KDOS_ISO_SOURCES=1"
+    if ! xorriso -osirrox on -indev "$f" -extract /sources/binhost/kdos-update.idx "$TMP/full/idx" >/dev/null 2>&1; then
+        fail "$f carries no /sources/binhost/kdos-update.idx: build it with KDOS_MAKE_BINHOST=1 as well"
+    else
+        v=$(awk '$1 == "version" { print $2; exit }' "$TMP/full/idx")
+        [ "$v" = "$t" ] ||
+            fail "$f's /sources/binhost names version ${v:-(none)}, not $t: kdos update would not install from it"
+        if [[ " ${LANES[*]} " == *" binhost "* ]] && ! cmp -s "$TMP/full/idx" "$bhdir/$REL_INDEX_FILE"; then
+            fail "$f's /sources/binhost is not ${bhdir#"$REPO_ROOT"/}, the binhost this release publishes"
+        fi
+    fi
+    git -C "$REPO_ROOT" cat-file -e "$c:$GETFULL" 2>/dev/null ||
+        fail "$t has no $GETFULL to publish beside the full ISO's parts"
+}
+
+# getfull_keyid_check <key id> — 0 when the tag's kdos-get-full.sh trusts
+# <key id>, the key SHA256SUMS is signed with; a script trusting another
+# would refuse the release it is published in.
+getfull_keyid_check() {
+    local want
+    want=$(git -C "$REPO_ROOT" show "$commit:$GETFULL" 2>/dev/null |
+           sed -n 's/^KEYID=\([0-9a-f]\{16\}\)$/\1/p' | head -n 1)
+    [ "$want" = "$1" ] && return 0
+    fail "$GETFULL at $tag trusts key ${want:-(none)}, but SHA256SUMS is signed with $1"
+    return 1
+}
+
 # release_notes — the release page's body, from the --release run's state.
 # It leads with the tag's ports/RELEASE, the same text `kdos update notes`
 # and What's New show on a machine running the release, under "About this
@@ -2009,6 +2277,25 @@ release_notes() {
         echo "A key downloaded beside the file it vouches for proves only that the two agree; compare the key id with one you obtained another way."
         echo
     fi
+    if [ -n "$full_name" ]; then
+        echo "## The full offline ISO"
+        echo
+        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with every prebuilt package of this release and the source of every port on the medium, under \`/sources\`. The live session, the installer and a system installed from it install applications from the medium with no network. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`."
+        echo
+        echo "\`kdos-get-full.sh\` downloads every part, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
+        echo
+        echo '```'
+        echo "sh kdos-get-full.sh $tag"
+        echo '```'
+        echo
+        echo "By hand, with every part and \`SHA256SUMS\` in one folder:"
+        echo
+        echo '```'
+        echo "cat $full_name.part* > $full_name"
+        echo "sha256sum -c SHA256SUMS --ignore-missing"
+        echo '```'
+        echo
+    fi
     echo "## Updating an installed system"
     echo
     echo "\`kdos-ports.tar.xz\` is the recipe tree at $tag: every recipe, patch and program of our own, and no source. \`kdos update fetch\` downloads it from the latest release, checks \`kdos-ports.tar.xz.sig\` against the keys in \`/etc/kdos/keys/tree\` and installs it as \`/ports\`."
@@ -2019,6 +2306,18 @@ release_notes() {
         echo "This release publishes no prebuilt packages and no slot image: \`kdos update apply --source\` builds what is behind on the machine."
     fi
     echo
+    if [ -n "$sdk_name" ]; then
+        echo "## The SDK"
+        echo
+        echo "\`$sdk_name\` is the KDOS SDK: this release's toolchains and libraries as a container image, made by the build that made the ISO and labelled with $tag and its commit. It is listed in \`SHA256SUMS\` like the ISO. Load it with:"
+        echo
+        echo '```'
+        echo "xz -dc $sdk_name | docker load"
+        echo '```'
+        echo
+        echo "\`podman load\` reads it the same way.${sdk_ref:+ It loads as \`$sdk_ref\`.}"
+        echo
+    fi
     echo "## Sources"
     echo
     echo "\`sources.sha256\` lists every upstream source file the recipes at $tag name, as \`<sha256>  <port>/<file>\`. Each is kept in the numbered \`sources-N\` pre-releases of this repository, and \`ports/fetch\` finds it through \`ports/sources.idx\`."
@@ -2026,8 +2325,9 @@ release_notes() {
 
 # ── --release ─────────────────────────────────────────────────────────────
 #
-# A system release is the GitHub release of a KDOS tag: the ISO (in parts
-# when it is larger than $SRC_PART_SIZE, since GitHub refuses an asset of 2 GiB),
+# A system release is the GitHub release of a KDOS tag: the ISO (in parts of
+# $SRC_PART_SIZE bytes when it is $ISO_ASSET_MAX bytes or more, since GitHub
+# refuses an asset of 2 GiB; iso_nparts()),
 # the tag's sources.sha256, a SHA256SUMS over all of them, and that list's
 # signature with the public key that checks it. Every asset goes up
 # append-only: a same-name asset with other bytes stops the run, because
@@ -2073,8 +2373,7 @@ if [ -n "$RELEASE" ]; then
     [ -f "$iso" ] || die "no ISO at $iso (build one, or pass --iso <path>)"
     iso_name="kdos-$safe.iso"
     iso_size=$(stat -L -c %s "$iso")
-    nparts=1
-    [ "$iso_size" -lt "$SRC_PART_SIZE" ] || nparts=$(( (iso_size + SRC_PART_SIZE - 1) / SRC_PART_SIZE ))
+    nparts=$(iso_nparts "$iso_size")
 
     # The ISO and the tag are checked against each other before anything is
     # hashed or sent; --dry-run reports what the real run refuses.
@@ -2113,17 +2412,33 @@ if [ -n "$RELEASE" ]; then
     # The two lanes, planned and every file hashed before anything is sent.
     : > "$TMP/published"
     LANES=()
-    if lane_plan binhost "$bhdir" "binhost-$safe" 0; then
+    if [ "$NO_BINHOST" = 1 ]; then
+        echo "==> --no-binhost: no binhost is published"
+    elif lane_plan binhost "$bhdir" "binhost-$safe" 0; then
         LANES+=(binhost)
+        binhost_gate "$bhdir"
     else
-        echo "==> no kdos-update.idx in ${bhdir#"$REPO_ROOT"/}: no binhost is published"
+        fail "no kdos-update.idx in ${bhdir#"$REPO_ROOT"/}: build with KDOS_MAKE_BINHOST=1, or pass --no-binhost to release no prebuilt packages"
     fi
-    if lane_plan image "$imdir" "image-$safe" 1; then
+    if [ "$NO_IMAGE" = 1 ]; then
+        echo "==> --no-image: no slot image is published"
+    elif lane_plan image "$imdir" "image-$safe" 1; then
         [ "$LANE_VERSION" = "$tag" ] || die "the slot image in $imdir is version $LANE_VERSION, not $tag"
         LANES+=(image)
     else
-        echo "==> no kdos-update.idx in ${imdir#"$REPO_ROOT"/}: no slot image is published"
+        fail "no kdos-update.idx in ${imdir#"$REPO_ROOT"/}: make release-image TAG=$tag writes it, or pass --no-image to release no slot image"
     fi
+    sdk_name="" sdk_ref="" sdk_size=0
+    if [ -n "$SDK" ]; then
+        sdk_name="kdos-sdk-$safe.tar.xz"
+        sdk_check "$SDK" "$tag" "$commit"
+    fi
+    full_name="" full_size=0 full_nparts=0
+    if [ -n "$FULL_ISO" ]; then
+        full_name="kdos-full-$safe.iso"
+        full_check "$FULL_ISO" "$tag" "$commit"
+    fi
+    [ "$RC" = 0 ] || [ "$DRY" = 1 ] || die "the release of $tag is refused; nothing was uploaded"
 
     if [ "$DRY" = 1 ]; then
         echo "==> would release $tag on $KDOS_REPO as a $([ "$PUBLISH" = 1 ] && echo "PUBLISHED, Latest" || echo DRAFT) release"
@@ -2138,6 +2453,18 @@ if [ -n "$RELEASE" ]; then
                 printf '  asset    %-28s %s\n' "$(src_part_name "$iso_name" "$i")" "$(human "$sz")"
             done
         fi
+        if [ -n "$full_name" ] && [ "$full_size" -gt 0 ]; then
+            printf '  full ISO %-28s %s, in %d parts of at most %s\n' "$full_name" "$(human "$full_size")" \
+                "$full_nparts" "$(human "$SRC_PART_SIZE")"
+            for i in $(seq 1 "$full_nparts"); do
+                sz=$SRC_PART_SIZE
+                [ "$i" -lt "$full_nparts" ] || sz=$(( full_size - (full_nparts - 1) * SRC_PART_SIZE ))
+                printf '  asset    %-28s %s\n' "$(src_part_name "$full_name" "$i")" "$(human "$sz")"
+            done
+            printf '  asset    %-28s %s at %s\n' kdos-get-full.sh "$GETFULL" "$tag"
+        fi
+        [ -z "$sdk_name" ] || [ "$sdk_size" = 0 ] ||
+            printf '  asset    %-28s %s, the SDK%s\n' "$sdk_name" "$(human "$sdk_size")" "${sdk_ref:+ ($sdk_ref)}"
         printf '  asset    %-28s %s\n' sources.sha256 "$(human "$(stat -c %s "$FREEZE_FILE")")"
         printf '  asset    %-28s the recipe tree at %s, its TREE naming version %s%s\n' \
             kdos-ports.tar.xz "$tag" "$tag" \
@@ -2165,6 +2492,7 @@ if [ -n "$RELEASE" ]; then
         fi
         keyid="(key id)"
         [ "$UNSIGNED" = 1 ] || [ ! -f "$pub" ] || keyid=$(pub_keyid "$pub")
+        [ -z "$full_name" ] || [ "$UNSIGNED" = 1 ] || [ ! -f "$pub" ] || getfull_keyid_check "$keyid" || RC=1
         mkdir -p "$out"
         release_notes > "$out/notes.md"
         echo "==> the release notes would be ${out#"$REPO_ROOT"/}/notes.md"
@@ -2174,12 +2502,16 @@ if [ -n "$RELEASE" ]; then
     if [ "$UNSIGNED" = 0 ]; then
         [ -f "$key" ] || die "no release key at $key; make one: kpkg keygen build/keys/kdos-release, or pass --unsigned"
         [ -f "$pub" ] || die "no public key beside $key (expected $pub)"
+        [ -z "$full_name" ] || getfull_keyid_check "$(pub_keyid "$pub")" ||
+            die "the release of $tag is refused; nothing was uploaded"
     fi
 
     # The parts are 2 GiB copies of the ISO; they are cut again on every run
     # and never outlive it. Only the files are cleared: the slot image under
     # $out/image is an input, and the next release's --prev.
     mkdir -p "$out"
+    [ -z "$SDK" ] || [ "$(dirname "$(readlink -f "$SDK")")" != "$(readlink -f "$out")" ] ||
+        die "--sdk $SDK is in ${out#"$REPO_ROOT"/}, which this run clears; keep it in build/sdk"
     find "$out" -maxdepth 1 -type f -delete
     trap 'rm -f "$out"/*.part[0-9][0-9]; cleanup' EXIT
     echo "==> hashing $iso ($(human "$iso_size"))"
@@ -2194,6 +2526,27 @@ if [ -n "$RELEASE" ]; then
             [ -f "$out/$p" ] || die "splitting $iso did not give $p"
             ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
         done
+    fi
+    full_hash=""
+    if [ -n "$full_name" ]; then
+        avail=$(df -B1 --output=avail "$out" | tail -n 1 | tr -dc 0-9)
+        [ -z "$avail" ] || [ "$avail" -gt "$full_size" ] ||
+            die "${out#"$REPO_ROOT"/} has $(human "$avail") free; the parts of $full_name need $(human "$full_size")"
+        echo "==> hashing $FULL_ISO ($(human "$full_size")) and cutting it into $full_nparts parts"
+        full_hash=$(sha256sum "$FULL_ISO" | cut -d' ' -f1)
+        split -b "$SRC_PART_SIZE" -d -a 2 --numeric-suffixes=1 "$FULL_ISO" "$out/$full_name.part"
+        for i in $(seq 1 "$full_nparts"); do
+            p=$(src_part_name "$full_name" "$i")
+            [ -f "$out/$p" ] || die "splitting $FULL_ISO did not give $p"
+            ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
+        done
+        git -C "$REPO_ROOT" show "$commit:$GETFULL" > "$out/kdos-get-full.sh" ||
+            die "cannot read $GETFULL at $tag"
+        ASSETS+=("kdos-get-full.sh|$out/kdos-get-full.sh|$(sha256sum "$out/kdos-get-full.sh" | cut -d' ' -f1)|text/plain")
+    fi
+    if [ -n "$SDK" ]; then
+        echo "==> hashing $SDK ($(human "$sdk_size"))"
+        ASSETS+=("$sdk_name|$SDK|$(sha256sum "$SDK" | cut -d' ' -f1)|application/x-xz")
     fi
     cp "$FREEZE_FILE" "$out/sources.sha256"
     ASSETS+=("sources.sha256|$out/sources.sha256|$(sha256sum "$out/sources.sha256" | cut -d' ' -f1)|text/plain")
@@ -2249,6 +2602,7 @@ if [ -n "$RELEASE" ]; then
     # is what `sha256sum -c` checks after the parts are joined.
     ( cd "$out"
       printf '%s  %s\n' "$iso_hash" "$iso_name"
+      [ -z "$full_name" ] || printf '%s  %s\n' "$full_hash" "$full_name"
       for a in "${ASSETS[@]}"; do
           IFS='|' read -r n _ h _ <<< "$a"
           [ "$n" = "$iso_name" ] || printf '%s  %s\n' "$h" "$n"
@@ -2276,9 +2630,48 @@ if [ -n "$RELEASE" ]; then
     release_notes > "$out/notes.md"
 
     [ -s "$TMP/auth" ] || load_token
-    printf '{"tag_name":"%s","target_commitish":"%s","name":"KDOS %s","draft":true,"prerelease":false,"body":%s}' \
-        "$tag" "$commit" "$tag" "$(json_text "$out/notes.md")" > "$TMP/create.json"
+    git -C "$REPO_ROOT" show "$commit:fs/etc/os-release" > "$TMP/os-release" ||
+        die "cannot read fs/etc/os-release at $tag"
+    title=$(rel_title "$tag" "$TMP/os-release"); title=${title//\\/\\\\}; title=${title//\"/\\\"}
+    printf '{"tag_name":"%s","target_commitish":"%s","name":"%s","draft":true,"prerelease":false,"body":%s}' \
+        "$tag" "$commit" "$title" "$(json_text "$out/notes.md")" > "$TMP/create.json"
     release_by_tag_any "$tag" "$TMP/create.json"
+    # Listed first, so a rerun adopts every asset already stored instead of
+    # sending 2 GiB again only to be told the name is taken.
+    release_assets "$KDOS_REPO" "$REL_ID" || die "cannot list the assets of release $tag"
+
+    # Hashed again here: an ISO rebuilt since SHA256SUMS was written would
+    # otherwise go up under a list it does not match.
+    if [ "$nparts" -gt 1 ]; then
+        src_hash_ok "$iso" "$iso_hash" || die "$iso changed while the release was prepared"
+    fi
+    [ -z "$full_name" ] || src_hash_ok "$FULL_ISO" "$full_hash" ||
+        die "$FULL_ISO changed while the release was prepared"
+    # A public release's SHA256SUMS is what people have checked their
+    # downloads against: one listing other files than this run's is refused
+    # before a byte goes up, not after parts are stored under a list that
+    # does not name them.
+    if [ "$REL_DRAFT" = 0 ]; then
+        info=$(asset_info "$REL_ID" SHA256SUMS)
+        if [ -n "$info" ]; then
+            IFS=$'\037' read -r _ _ digest _ _ _ <<< "$info"
+            [ -z "$digest" ] || [ "$digest" = null ] ||
+                [ "$digest" = "sha256:$(sha256sum "$out/SHA256SUMS" | cut -d' ' -f1)" ] || {
+                echo "ports/publish: $tag is public and its SHA256SUMS lists other files than this run's;" >&2
+                echo "               a public release's assets are never replaced, so nothing was uploaded" >&2
+                exit 2
+            }
+        fi
+    fi
+    # A release that holds the full offline ISO's parts keeps them listed: a
+    # run without --full-iso would write a SHA256SUMS and notes that leave
+    # them out, and replace the draft's with them.
+    if [ -z "$full_name" ]; then
+        while IFS= read -r k; do
+            [[ $k == "kdos-full-${safe,,}.iso.part"[0-9][0-9] ]] &&
+                die "release $tag holds the parts of kdos-full-$safe.iso; pass --full-iso <path> again, or SHA256SUMS and the notes would leave them out"
+        done <<< "${RA_KEYS[$REL_ID]:-}"
+    fi
     # The notes follow the assets while the release is a draft; once it is
     # public they are left as whoever published it last wrote them.
     if [ "$REL_DRAFT" = 1 ]; then
@@ -2289,20 +2682,15 @@ if [ -n "$RELEASE" ]; then
         [ "$HTTP" = 200 ] || die "writing the notes of $tag: HTTP $HTTP $(json_str message)"
     fi
 
-    # Listed first, so a rerun adopts every asset already stored instead of
-    # sending 2 GiB again only to be told the name is taken.
-    release_assets "$KDOS_REPO" "$REL_ID" || die "cannot list the assets of release $tag"
-
-    # Hashed again here: an ISO rebuilt since SHA256SUMS was written would
-    # otherwise go up under a list it does not match.
-    if [ "$nparts" -gt 1 ]; then
-        src_hash_ok "$iso" "$iso_hash" || die "$iso changed while the release was prepared"
-    fi
     for a in "${ASSETS[@]}"; do
         IFS='|' read -r n f h ct <<< "$a"
         src_hash_ok "$f" "$h" || die "$n changed on disk before its upload"
-        rc=0 PUT_NAME=""
-        put_asset "$KDOS_REPO" "$REL_ID" "$n" "$f" "$h" "$ct" 0 || rc=$?
+        # SHA256SUMS and its signature list this run's files: while the
+        # release is a draft, a run that adds the full ISO replaces the
+        # pair an earlier run stored.
+        rc=0 PUT_NAME="" owned=0
+        case $n in SHA256SUMS|SHA256SUMS.sig) owned=$REL_DRAFT ;; esac
+        put_asset "$KDOS_REPO" "$REL_ID" "$n" "$f" "$h" "$ct" "$owned" || rc=$?
         case $rc in
             0) [ -z "$PUT_NAME" ] || [ "$PUT_NAME" = "$n" ] ||
                    die "GitHub stored $n as $PUT_NAME; SHA256SUMS names $n"
@@ -2326,20 +2714,183 @@ if [ -n "$RELEASE" ]; then
     gh PATCH "$GH_API/repos/$KDOS_REPO/releases/$REL_ID" -H 'Content-Type: application/json' \
         --data "{\"tag_name\":\"$tag\",\"draft\":false,\"prerelease\":false,\"make_latest\":\"true\"}"
     [ "$HTTP" = 200 ] || die "publishing $tag: HTTP $HTTP $(json_str message)"
+    echo "  published $tag on $KDOS_REPO"
     # Asked anonymously, as a visitor asks: the token sees drafts, and the
-    # question is what everyone else is sent to.
-    latest=$(curl -sS --connect-timeout 20 --max-time 60 \
-                  -H 'Accept: application/vnd.github+json' \
-                  "$GH_API/repos/$KDOS_REPO/releases/latest" |
-             grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//') || latest=""
-    if [ "$latest" != "$tag" ]; then
-        echo "ports/publish: WARNING: $tag is published, but GitHub's latest release is '${latest:-nothing}'" >&2
-        exit 1
-    fi
+    # question is what everyone else is sent to. The redirect can trail the
+    # change by a moment, so it is asked three times before it counts.
+    latest=""
+    for try in 1 2 3; do
+        latest=$(latest_tag) || latest=""
+        [ "$latest" != "$tag" ] || break
+        [ "$try" = 3 ] || sleep 5
+    done
+    [ "$latest" = "$tag" ] ||
+        fail "$tag is published, but $GH_WEB/$KDOS_REPO/releases/latest leads to '${latest:-nothing}'"
+    release_audit "$tag"
+    [ "$RC" = 0 ] || exit 1
     echo "==> $tag is published on $KDOS_REPO and is the latest release"
     exit 0
 fi
 
+# ── --withdraw ────────────────────────────────────────────────────────────
+#
+# A release is withdrawn whole: what a machine or a visitor could reach
+# under the tag (the system release and its lanes), a detached draft left by
+# a run that created one twice, and the tags. Volumes, the archive's src-*
+# and every other release never match. Nothing goes before the tag is typed
+# back.
+if [ -n "$WITHDRAW" ]; then
+    tag=$WITHDRAW
+    safe=${tag//\//-}
+    [[ $tag =~ ^v[0-9][A-Za-z0-9._+~-]{0,38}$ ]] ||
+        die "--withdraw takes a release tag (v<digit>…, as \`make build\` names one); $tag is not one"
+    # shellcheck source=ports/releaselib.sh
+    . "$SCRIPT_DIR/releaselib.sh"
+
+    # withdraw_select — the releases of the tag from the full listing on
+    # stdin: its own, its lanes, and a detached draft titled for it.
+    withdraw_select() {
+        local id t d n
+        while IFS=$'\037' read -r id t d n; do
+            case $t in
+                "$tag"|"image-$safe") ;;
+                "binhost-$safe-"[0-9][0-9]) ;;
+                untagged-*) [ "$d" = 1 ] && { rel_titled "$n" "$tag" || [[ $n == "KDOS $tag: "* ]]; } || continue ;;
+                *) continue ;;
+            esac
+            printf '%s\037%s\037%s\037%s\n' "$id" "$t" "$d" "$n"
+        done
+    }
+    # withdraw_tags — the tags of the tag on GitHub: itself, image-<tag> and
+    # binhost-<tag>-NN, whether or not a release still carries them. A
+    # prefix lookup of v0.3 also answers v0.3.1, so each is matched whole.
+    withdraw_tags() {
+        local p
+        for p in "$tag" "image-$safe" "binhost-$safe-"; do
+            gh GET "$GH_API/repos/$KDOS_REPO/git/matching-refs/tags/$p"
+            [ "$HTTP" = 200 ] || { echo "  listing tags $p*: HTTP $HTTP" >&2; return 1; }
+            grep -o '"ref": *"refs/tags/[^"]*"' "$TMP/body" | sed 's/.*refs\/tags\///; s/"$//'
+        done | awk -v a="$tag" -v b="image-$safe" -v c="binhost-$safe-" '
+            $0 == a || $0 == b || (index($0, c) == 1 && substr($0, length(c) + 1) ~ /^[0-9][0-9]$/)' |
+            LC_ALL=C sort -u
+    }
+    # delete_assets <repo> <ids file> — DELETE every asset named, $JOBS at
+    # once, each its own curl writing its status to its own file; what did
+    # not answer 204 or 404 is tried again, three more rounds, after a
+    # minute when any answer was a throttle. 1 when any is left.
+    delete_assets() {
+        local repo=$1 round id code wait running throttled
+        local -a todo next
+        mapfile -t todo < "$2"
+        for round in 1 2 3 4; do
+            [ "${#todo[@]}" -gt 0 ] || return 0
+            rm -rf "$TMP/del"; mkdir -p "$TMP/del"
+            running=0
+            for id in "${todo[@]}"; do
+                curl -sS -X DELETE -H @"$TMP/auth" -H 'Accept: application/vnd.github+json' \
+                     -H 'X-GitHub-Api-Version: 2022-11-28' --connect-timeout 20 --max-time 120 \
+                     -o /dev/null -w '%{http_code}' "$GH_API/repos/$repo/releases/assets/$id" \
+                     > "$TMP/del/$id" 2>/dev/null &
+                running=$((running + 1))
+                if [ "$running" -ge "$JOBS" ]; then wait -n || true; running=$((running - 1)); fi
+            done
+            wait
+            next=() throttled=0
+            for id in "${todo[@]}"; do
+                code=$(cat "$TMP/del/$id" 2>/dev/null) || code=000
+                case $code in
+                    204|404) ;;
+                    403|429) throttled=1; next+=("$id") ;;
+                    *) next+=("$id") ;;
+                esac
+            done
+            todo=("${next[@]}")
+            [ "${#todo[@]}" -gt 0 ] || return 0
+            [ "$round" != 4 ] || break
+            wait=5
+            [ "$throttled" = 0 ] || wait=60
+            echo "  ${#todo[@]} assets are not deleted yet; again in ${wait}s" >&2
+            sleep "$wait"
+        done
+        echo "  ${#todo[@]} assets could not be deleted (asset ${todo[0]}: HTTP $(cat "$TMP/del/${todo[0]}" 2>/dev/null))" >&2
+        return 1
+    }
+
+    load_token
+    releases_list "$KDOS_REPO" full > "$TMP/rels" || die "cannot list the releases of $KDOS_REPO"
+    withdraw_select < "$TMP/rels" > "$TMP/wd"
+    withdraw_tags > "$TMP/wdtags" || die "cannot list the tags of $tag on $KDOS_REPO"
+    if [ ! -s "$TMP/wd" ] && [ ! -s "$TMP/wdtags" ]; then
+        echo "==> $KDOS_REPO has no release and no tag of $tag; nothing to withdraw"
+        exit 0
+    fi
+    echo "==> withdrawing $tag from $KDOS_REPO deletes:"
+    nassets=0
+    while IFS=$'\037' read -r id t d n; do
+        release_assets "$KDOS_REPO" "$id" || die "cannot list the assets of release $t"
+        nassets=$(( nassets + ${RA_N[$id]:-0} ))
+        printf '  release  %-28s %s, "%s", %d assets\n' "$t" \
+            "$([ "$d" = 1 ] && echo draft || echo public)" "$n" "${RA_N[$id]:-0}"
+    done < "$TMP/wd"
+    while read -r t; do printf '  tag      %s\n' "$t"; done < "$TMP/wdtags"
+    if [ "$DRY" = 1 ]; then
+        echo "==> --dry-run: nothing deleted ($nassets assets in all)"
+        exit 0
+    fi
+    printf 'Type %s to delete all of it: ' "$tag" >&2
+    word=""
+    read -r word || word=""
+    [ -t 0 ] || echo >&2
+    [ "$word" = "$tag" ] || die "not confirmed; nothing was deleted"
+
+    # Every asset first, then every release that was emptied, then the tags
+    # once every release is gone: a tag deleted under a release that stays
+    # leaves that release detached, as `untagged-<hex>`.
+    declare -A EMPTIED=()
+    while IFS=$'\037' read -r id t d n; do
+        while IFS= read -r k; do
+            [ -z "$k" ] || echo "${RA_ID[$id/$k]}"
+        done <<< "${RA_KEYS[$id]:-}" > "$TMP/ids"
+        if delete_assets "$KDOS_REPO" "$TMP/ids"; then
+            EMPTIED[$id]=1
+            [ "${RA_N[$id]:-0}" = 0 ] || echo "  deleted  ${RA_N[$id]} assets of $t"
+        else
+            fail "release $t still holds assets"
+        fi
+    done < "$TMP/wd"
+    while IFS=$'\037' read -r id t d n; do
+        [ -n "${EMPTIED[$id]:-}" ] || continue
+        pace
+        gh DELETE "$GH_API/repos/$KDOS_REPO/releases/$id"
+        case $HTTP in
+            204|404) echo "  deleted  release $t" ;;
+            *) fail "release $t: delete HTTP $HTTP $(json_str message)" ;;
+        esac
+    done < "$TMP/wd"
+    if [ "$RC" = 0 ]; then
+        while read -r t; do
+            pace
+            gh DELETE "$GH_API/repos/$KDOS_REPO/git/refs/tags/$t"
+            case $HTTP in
+                204|404|422) echo "  deleted  tag $t" ;;
+                *) fail "tag $t: delete HTTP $HTTP $(json_str message)" ;;
+            esac
+        done < "$TMP/wdtags"
+    else
+        echo "  the tags are kept while a release of them is; run --withdraw $tag again" >&2
+    fi
+
+    # Read back, never assumed: a delete GitHub answered may still list.
+    releases_list "$KDOS_REPO" full > "$TMP/rels" || die "cannot list the releases of $KDOS_REPO again"
+    while IFS=$'\037' read -r id t d n; do
+        fail "release $t (\"$n\", id $id) is still listed"
+    done < <(withdraw_select < "$TMP/rels")
+    withdraw_tags > "$TMP/wdtags" || die "cannot list the tags of $tag again"
+    while read -r t; do fail "tag $t is still on $KDOS_REPO"; done < "$TMP/wdtags"
+    [ "$RC" = 0 ] || exit "$RC"
+    echo "==> $tag is withdrawn from $KDOS_REPO; this clone keeps the tag until \`git tag -d $tag\`"
+    exit 0
+fi
 
 # ── --describe ────────────────────────────────────────────────────────────
 if [ "$DESCRIBE" = 1 ]; then

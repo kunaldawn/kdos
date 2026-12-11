@@ -16,9 +16,8 @@ pip3 install --ignore-installed --no-deps --no-index --find-links=vendor --no-bu
 _site=$(python3 -c 'import sys, sysconfig; print(sysconfig.get_path("purelib", vars={"base": sys.argv[1]}))' "$PKG/usr")
 find "$_site/tryton/data/locale" -mindepth 1 -maxdepth 1 ! -name 'tryton.pot' -exec rm -rf {} +
 
-install -d "$PKG/usr/share/icons/hicolor/128x128/apps"
-rsvg-convert -w 128 -h 128 tryton/data/pixmaps/tryton/tryton.svg \
-	-o "$PKG/usr/share/icons/hicolor/128x128/apps/tryton.png"
+install -Dm644 tryton/data/pixmaps/tryton/tryton.svg \
+	"$PKG/usr/share/icons/hicolor/scalable/apps/tryton.svg"
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/tryton.desktop" <<'EOF2'
 [Desktop Entry]

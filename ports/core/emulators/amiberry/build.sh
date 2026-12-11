@@ -16,7 +16,6 @@ ln -s /usr/share/wayland-protocols external/nativefiledialog-extended/3ps/waylan
 
 patch -p1 -i "$PORT_SRC/no-update-check.patch"
 
-patch -p1 -i "$PORT_SRC/musl-null.patch"
 patch -p1 -i "$PORT_SRC/system-tinyxml2.patch"
 rm src/tinyxml2.cpp src/include/tinyxml2.h
 export CFLAGS="$CFLAGS -D_LARGEFILE64_SOURCE"
@@ -43,7 +42,8 @@ cmake .. -G Ninja \
 	-DUSE_UAENET_TAP=ON \
 	-DUSE_ZSTD=ON \
 	-DUSE_GPIOD=OFF \
-	-DUSE_DBUS=OFF \
+	-DUSE_FFMPEG=OFF \
+	-DUSE_WEBP=OFF \
 	-DUSE_IPC_SOCKET=ON \
 	-DWITH_LTO=OFF \
 	-DWITH_OPTIMIZE=OFF \

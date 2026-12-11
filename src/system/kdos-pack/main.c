@@ -720,7 +720,7 @@ static int cmd_keygen(int argc, char **argv)
 	return 0;
 }
 
-static int usage(void);
+static int usage(FILE *o, int rc);
 
 /*
  * The sha256 of the EROFS extent alone — the filesystem, without the metadata
@@ -743,7 +743,7 @@ static int cmd_imagehash(int argc, char **argv)
 	FILE *fp;
 
 	if (argc < 1)
-		return usage();
+		return usage(stderr, 2);
 	if (kpk_footer_read(argv[0], &f, NULL) != 0) {
 		kb_warn("%s: no pack footer here", argv[0]);
 		return 1;
@@ -772,9 +772,15 @@ static int cmd_imagehash(int argc, char **argv)
 	return 0;
 }
 
-static int usage(void)
+/*
+ * THE COMMAND-LINE CONVENTION every KDOS program keeps (testing/clicheck.py
+ * holds it): `help`, `--help` and `-h` print this on stdout and exit 0; a
+ * usage error prints on stderr and exits 2, an unknown command as one line
+ * naming it rather than the whole list.
+ */
+static int usage(FILE *o, int rc)
 {
-	fprintf(stderr,
+	fprintf(o,
 		"usage: kdos-pack build <dir> <meta> <out.kpack> [--icon FILE]\n"
 		"       kdos-pack assemble <image> <meta> <out.kpack> [--icon FILE]\n"
 		"       kdos-pack info <pack>\n"
@@ -788,8 +794,9 @@ static int usage(void)
 		"       kdos-pack index <dir> [--sign name.key]\n"
 		"       kdos-pack delta <old> <new> [out.kdelta]\n"
 		"       kdos-pack apply <old> <delta> <out.kpack>\n"
-		"       kdos-pack keygen <name>\n");
-	return 2;
+		"       kdos-pack keygen <name>\n"
+		"       kdos-pack help\n");
+	return rc;
 }
 
 /* `uuid <id>` prints what mkfs() would pass to -U for a pack of that id.
@@ -861,7 +868,7 @@ int main(int argc, char **argv)
 {
 	kb_set_progname("kdos-pack");
 	if (argc < 2)
-		return usage();
+		return usage(stderr, 2);
 
 	const char *cmd = argv[1];
 	int n = argc - 2;
@@ -881,5 +888,10 @@ int main(int argc, char **argv)
 	if (!strcmp(cmd, "delta"))		return cmd_delta(n, a);
 	if (!strcmp(cmd, "apply"))		return cmd_apply(n, a);
 	if (!strcmp(cmd, "keygen"))		return cmd_keygen(n, a);
-	return usage();
+	if (!strcmp(cmd, "help") || !strcmp(cmd, "--help") ||
+	    !strcmp(cmd, "-h"))
+		return usage(stdout, 0);
+	fprintf(stderr, "kdos-pack: unknown %s '%s' — try: kdos-pack help\n",
+		cmd[0] == '-' ? "option" : "command", cmd);
+	return 2;
 }

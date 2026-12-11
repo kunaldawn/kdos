@@ -223,15 +223,19 @@ WizardPage {
             Kirigami.FormData.label: i18nc("@label", "KDOS applications:")
             text: !page.plan.groups || page.plan.groups.length === 0 ? i18n("None")
                 : page.plan.groups.map(g => page.groupTitle(g)).join(", ") + " — "
-                  /* With no binary host named, or no network, the install
-                   * only records them; the Done page's warning says the
+                  /* From a medium that carries its binary host they
+                   * install with no network. With no binary host named,
+                   * or no network to one elsewhere, the install only
+                   * records them; the Done page's warning says the
                    * same. The command stands on a line of its own, so a
                    * long list of groups never wraps it at a space. */
-                  + (page.plan.binhost && page.plan.network === false
+                  + (page.plan.binhost && page.plan.medium === true
+                     ? i18n("installed from this medium during the install")
+                     : page.plan.binhost && page.plan.network === false
                      ? i18n("recorded; installed after the first boot once there is a network")
                      : page.plan.binhost ? i18n("downloaded during the install")
-                     : i18np("recorded; this installs it once a binary host answers:\n%2",
-                             "recorded; this installs them once a binary host answers:\n%2",
+                     : i18np("recorded; this installs it once a package server answers:\n%2",
+                             "recorded; this installs them once a package server answers:\n%2",
                              page.plan.groups.length, page.pendingCommand))
             Accessible.name: i18nc("@info:whatsthis", "KDOS applications: %1", text)
         }

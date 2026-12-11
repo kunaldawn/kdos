@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = glib
-version     = 2.90.0
+version     = 2.90.2
 release     = 1
 source      = https://download.gnome.org/sources/$name/${version%.*}/$name-$version.tar.xz
-sha256      = 17d15cac2af80a33271127408e0abc2748eb297c595c2a26409e81e14e7d1b8f  glib-2.90.0.tar.xz
+sha256      = edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd  glib-2.90.2.tar.xz
 description = Low-level libraries useful for providing data structure handling for C, portability wrappers and interfaces
 homepage    = https://gitlab.gnome.org/GNOME/glib
 license     = LGPL-2.1-or-later

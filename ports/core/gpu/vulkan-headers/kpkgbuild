@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = vulkan-headers
-version     = 1.4.363
+version     = 1.4.369
 release     = 1
 source      = https://github.com/KhronosGroup/Vulkan-Headers/archive/v$version/$name-$version.tar.gz
-sha256      = cbaf687d3c59b9666fe080e7f8396b6b4f4d344a768ee6b337c59852f4526b68  vulkan-headers-1.4.363.tar.gz
+sha256      = a63c6efc6f611e46aa83d65947398d548a718d3a32075e7b2238a930b3a42ced  vulkan-headers-1.4.369.tar.gz
 description = Vulkan API headers, with the registry XML and its generator scripts
 homepage    = https://www.khronos.org/vulkan/
 license     = Apache-2.0 OR MIT

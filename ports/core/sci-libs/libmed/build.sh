@@ -10,7 +10,7 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/cmake-config-dir.patch"
-patch -p1 -i "$PORT_SRC/hdf5-1.14.patch"
+patch -p1 -i "$PORT_SRC/hdf5-version.patch"
 
 mkdir -p build && cd build
 cmake .. -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \

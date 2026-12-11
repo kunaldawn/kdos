@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kmix
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 25e52a2f513afdec3b6c742bd5a279f227bcfe174555dcb288b6c61e088091a2  kmix-26.08.2.tar.xz
+sha256      = b93058173d8d90982a274e8b3303b4e17454fda79b9a689a7fb5ef826d438625  kmix-26.12.0.tar.xz
 description = Sound mixer — per-channel volume over PulseAudio and ALSA, with a tray icon and media keys
 homepage    = https://apps.kde.org/kmix/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-only

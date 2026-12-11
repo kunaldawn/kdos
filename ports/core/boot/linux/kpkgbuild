@@ -9,12 +9,16 @@
 # ---------------------------------
 
 name        = linux
-version     = 7.2.11
-release     = 2
+version     = 7.3.8
+release     = 1
+_v4l2loopback = 0.15.4
 source      = https://cdn.kernel.org/pub/linux/kernel/v${version:0:1}.x/$name-$version.tar.xz
-sha256      = fd0fc479f983a8c05313f13e9c36330fe6651cf725396748c40d5cd93fa1e6a4  linux-7.2.11.tar.xz
+source      = v4l2loopback-$_v4l2loopback.tar.gz::https://github.com/v4l2loopback/v4l2loopback/archive/refs/tags/v$_v4l2loopback.tar.gz
+sha256      = 92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec  linux-7.3.8.tar.xz
+sha256      = 21a17702648aa6a937b88a93bd71ef9f547815ead28719cafcfcc247396643dc  v4l2loopback-0.15.4.tar.gz
 description = Linux kernel
 homepage    = https://www.kernel.org/
-license     = GPL-2.0-only WITH Linux-syscall-note
+license     = GPL-2.0-only WITH Linux-syscall-note AND GPL-2.0-or-later
 secdb       = linux-lts
+group       = linux
 depends     = bc bison flex perl openssl elfutils zstd kmod dwarves rust bindgen clang cpio

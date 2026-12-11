@@ -14,10 +14,15 @@ AUTOMAKE="automake --foreign" autoreconf -fi
 ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib \
 	--disable-static \
 	--with-openssl \
+	--with-smime=openssl \
+	--with-rnp=no \
 	--without-gnutls \
 	--with-sasl \
 	--without-curl \
-	--without-expat \
+	--without-icu \
+	--without-json \
+	--without-jmap \
+	--without-feed \
 	--with-zlib \
 	--enable-threads \
 	--enable-ipv6 \

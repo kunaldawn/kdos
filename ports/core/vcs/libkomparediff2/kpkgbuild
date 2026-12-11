@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libkomparediff2
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/libkomparediff2-$version.tar.xz
-sha256      = ffdc293a6904a62740357168a89b7a61c955557cddbb69598015940d19d368db  libkomparediff2-26.08.2.tar.xz
+sha256      = 35d9c7df317f1452949429fd343acad6022f44377cd20b7971c72bff7f5ca714  libkomparediff2-26.12.0.tar.xz
 description = Diff parsing and models, for KDevelop's patch review
 homepage    = https://invent.kde.org/sdk/libkomparediff2
 license     = GPL-2.0-or-later

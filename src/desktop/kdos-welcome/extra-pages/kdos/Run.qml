@@ -36,6 +36,14 @@
  *   config(file, group, key, fallback, done)
  *                      kreadconfig6 of one key through read(), done(value
  *                      as text)
+ *   systemCall(dest, path, method, args, done)
+ *                      a method on the system bus through dbus-send and
+ *                      run(), waiting up to five minutes for its reply: a
+ *                      daemon's call that fetches from the network outlasts
+ *                      dbus-send's own 25 seconds
+ *   systemBool(dest, path, method, args, done)
+ *                      the same through read(), done(true) only when the
+ *                      reply is the boolean true: a property Get
  *
  * A failure's text is one sentence. Welcome Center's ends with everything
  * the command wrote to its error output, which for a graphical program is
@@ -162,5 +170,14 @@ QtObject {
 
     function dbusCall(dest: string, path: string, method: string, args: list<string>, done: var): void {
         run(["dbus-send", "--session", "--print-reply", "--dest=" + dest, path, method].concat(args), done);
+    }
+
+    function systemCall(dest: string, path: string, method: string, args: list<string>, done: var): void {
+        run(["dbus-send", "--system", "--print-reply", "--reply-timeout=300000", "--dest=" + dest, path, method].concat(args), done);
+    }
+
+    function systemBool(dest: string, path: string, method: string, args: list<string>, done: var): void {
+        const argv = ["dbus-send", "--system", "--print-reply", "--dest=" + dest, path, method].concat(args);
+        read(argv, (code, text) => done(code === 0 && /boolean\s+true/.test(text)));
     }
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdeedu-data
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3d2f1134bea020a0d237d186dc3b30ef69f6c313a2ca31d020b6797bdeae1813  kdeedu-data-26.08.2.tar.xz
+sha256      = f77b200f5fd11bcdfc56b8baa369cac38ab347a8fbdb929758731f47ef78ce79  kdeedu-data-26.12.0.tar.xz
 description = KDE Education shared data — KVTML vocabulary lists and icons for the education apps
 homepage    = https://invent.kde.org/education/kdeedu-data
 license     = GPL-2.0-only

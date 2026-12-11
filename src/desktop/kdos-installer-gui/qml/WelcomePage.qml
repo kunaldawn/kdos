@@ -15,7 +15,10 @@
  * matches nothing leaves the chosen zone shown and chosen.
  *
  * The firmware row says when Secure Boot is on, and a warning says what it
- * costs: the installed machine does not start until it is off.
+ * costs: the installed machine does not start until it is off. Under the
+ * probe's `memory_low_kb`, the line the boot splash fails its MEMORY stage
+ * at, a warning says the machine is under the 4 GB KDOS needs; neither
+ * warning stops the page.
  *
  * A line names the release this medium installs (Backend.release), in
  * the form the splash, `kdos version` and the greeter give it.
@@ -56,6 +59,9 @@ WizardPage {
         }
     }
     property string clock: Backend.localTime(Backend.answers.timezone)
+    /* A probe that read no MemTotal warns of nothing. */
+    readonly property bool memoryLow: (Backend.probe.memory_kb || 0) > 0
+                                      && Backend.probe.memory_kb < (Backend.probe.memory_low_kb || 0)
     /* kinstall's refusal of the first disk it refuses, as a sentence: its
      * clauses start in lower case to follow a front end's own words. */
     readonly property string firstRefusal: {
@@ -99,6 +105,14 @@ WizardPage {
         type: Kirigami.MessageType.Warning
         visible: Backend.probe.secure_boot === true
         text: i18n("Secure Boot is on. KDOS installs, but the installed computer will not start until Secure Boot is turned off in the firmware setup.")
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "memoryLow"
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Warning
+        visible: page.memoryLow
+        text: i18nc("@info %1 the memory, such as 1.9 GiB", "This computer has %1 of memory, less than the 4 GB KDOS needs. When memory runs out, KDOS closes the largest application.", Backend.formatSize(Backend.probe.memory_kb * 1024))
     }
 
     /* The release in the form `kdos version`, the splash and the greeter

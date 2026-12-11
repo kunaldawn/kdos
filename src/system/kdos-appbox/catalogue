@@ -31,11 +31,19 @@
 # is what the store, kinstall and `kdos app` all read. There is no second copy
 # and no generated index: a row added here is offered by every surface.
 #
-# `snapshot` pins the Debian archive the packages come from. `auto` takes the
-# date from the base image's own sources file, so what is installed on top
-# cannot disagree with the rootfs under it. A literal 20260824T000000Z pins
-# explicitly; `off` reads the live archive and gives up reproducibility.
-snapshot = auto
+# `snapshot` pins the Debian archive the packages come from, and the `image`
+# row of `base` below pins the Debian image the base is built FROM. THE TWO
+# NAME ONE DATE: Debian's dated image tag records the snapshot it was built
+# from in its own sources file, so the packages installed on top cannot
+# disagree with the rootfs under them, and every machine builds what the
+# release's sweep tested. A release moves both in one change, to the newest
+# dated `trixie-<date>-slim` tag and the snapshot its sources file names;
+# testing/selftest.sh refuses a catalogue whose two dates differ.
+#
+# `auto` instead takes the date from the base image's sources file at build
+# time, which with an undated tag is whatever Debian published last; `off`
+# reads the live archive and gives up reproducibility.
+snapshot = 20261123T000000Z
 
 #
 # `env <pack> NAME=VALUE` declares a variable for every application on that
@@ -49,34 +57,103 @@ snapshot = auto
 # with none falls back to Qt's built-in LIGHT palette, which is worse than
 # leaving it alone. rt-qt has qgtk3 and the Breeze GTK theme it reads, so it
 # is safe there, for every Qt application on it; rt-kde needs no
-# override, because Breeze reads the same kdeglobals `kdos theme` writes.
+# override for a Qt 6 application, because Breeze reads the same kdeglobals
+# `kdos theme` writes.
 env rt-qt   QT_QPA_PLATFORMTHEME=gtk3
 env rt-qt   QT_STYLE_OVERRIDE=Fusion
 env rt-kde  QT_QPA_PLATFORMTHEME=kde
-# heaptrack-gui is the one Qt5 application on rt-kde, and trixie's
-# plasma-integration is Qt6-only — under `kde` it has no platform theme and
-# comes up in Qt's light palette. It carries qgtk3 and takes rt-qt's route.
+# trixie's plasma-integration is Qt 6 only, and the three applications on
+# rt-kde (heaptrack-gui, Okteta and KStars) are Qt 5 and KDE Frameworks 5:
+# under `kde` they find no platform theme and come up in Qt's light palette.
+# Each takes rt-qt's route instead, through the Qt 5 qgtk3 that rt-kde's
+# parent rt-qt carries; an application's own env line is exported after its
+# runtime's and wins.
 env app.heaptrack QT_QPA_PLATFORMTHEME=gtk3
 env app.heaptrack QT_STYLE_OVERRIDE=Fusion
+env app.okteta    QT_QPA_PLATFORMTHEME=gtk3
+env app.okteta    QT_STYLE_OVERRIDE=Fusion
+env app.kstars    QT_QPA_PLATFORMTHEME=gtk3
+env app.kstars    QT_STYLE_OVERRIDE=Fusion
 # A JACK client in a box reaches the host's PipeWire through pipewire-jack's
 # libjack, which Debian installs beside the real one and selects with pw-jack
-# — this is what pw-jack sets, for every program on the media runtime.
+# — this is what pw-jack sets, for every program on the media runtime and
+# for Sonic Pi, whose SuperCollider server is a JACK client on rt-qt.
 env rt-media LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu/pipewire-0.3/jack
+env app.sonicpi LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu/pipewire-0.3/jack
 # surf IS AN X11 CLIENT AND CANNOT BE TALKED OUT OF IT. It calls
 # gdk_x11_window_get_xid() and gtk_plug_new() to hang its URI and find
 # properties off a window id — that is how `tabbed` embeds it and how a script
 # drives it — so GTK choosing the Wayland backend is an abort and not a
 # fallback. Xwayland is the carve-out this rides on, and it is built with
-# glamor and DRI3, so WebKit's EGL renderer is accelerated there; only the GLX
-# clients lose out. This is an env line and NOT an `env GDK_BACKEND=x11`
-# prefix in the Exec, which the launcher generator strips on sight.
+# glamor, DRI3 and GLX, so WebKit's EGL renderer is accelerated there. This is
+# an env line and NOT an `env GDK_BACKEND=x11` prefix in the Exec, which the
+# launcher generator strips on sight.
 env app.surf GDK_BACKEND=x11
 
-# `deb <pack> <releases-api> <asset-pattern>` — for an application Debian does
-# not carry. The first asset of the release whose URL ENDS in the pattern is
-# fetched and handed to apt, so its dependencies resolve normally; the
-# pattern is a plain file-name tail, letters, digits and `. _ + -`.
-deb app.vscodium https://api.github.com/repos/VSCodium/vscodium/releases/latest amd64.deb
+# WHERE AN APPLICATION DEBIAN DOES NOT CARRY COMES FROM, in one of three forms.
+# Each hands apt the vendor's package, so its dependencies resolve from the
+# snapshot as usual, and the image's apt sources are left as this file says
+# them: what a vendor's own install script adds there is removed.
+#
+# `deb <pack> github <owner>/<repo> <asset> [<tag-prefix>]` — a .deb its
+# publisher attaches to a GitHub release. The release is the one
+# `github.com/<owner>/<repo>/releases/latest` redirects to, or, when that
+# release's tag does not start with <tag-prefix>, the newest in the
+# repository's release feed whose tag does; no request goes to GitHub's
+# rate-limited API. <asset> is the file name, with `{tag}` for the release's
+# tag and `{version}` for the tag less <tag-prefix>, in letters, digits and
+# `. _ + -`, ending in `.deb`.
+#
+# `deb <pack> url <https-url> [<sha256>]` — a vendor's own .deb, by a URL that
+# may redirect to its current release. A digest pins the bytes, which only a
+# versioned URL can have.
+#
+# `repo <pack> <uri> <suite> <component|-> <key-url> <fingerprint>[,…]` — a
+# vendor's apt repository, `-` for a flat one. The key is fetched over https
+# and must hold every pinned fingerprint; apt trusts that repository through
+# those keys alone. The row's packages are then the vendor's. The repository
+# stays in the image's sources, so an apt pass over the image reaches the
+# vendor's newer release.
+deb app.vscodium github VSCodium/vscodium codium_{version}_amd64.deb
+
+# `grant <pack> <name>[,<name>…]` — what the application's box is granted when
+# it is made, as `kdos-box create <pack> grant=<names>`. `secrets` is the
+# Secret Service, where Electron and Chromium keep their logins.
+#
+# `args <pack> <program> <flags…>` — arguments the program needs in a box,
+# added to its launchers before their field code, ahead of the browser-engine
+# flags the image's own record adds.
+#
+# `about <pack> <licence>|<author>|<homepage>|<description>` — what Discover
+# shows on the application's page, and the licence `kdos app install` says
+# before it downloads anything. A licence of `LicenseRef-proprietary=<terms>`
+# marks proprietary software: fetched from its vendor on this machine, under
+# the vendor's licence, and never hosted by KDOS.
+
+# `bin <pack> <format> <url> [<tail>]` or `bin <pack> <format> github
+# <owner>/<repo> <asset> [<tag-prefix>]` — an application its publisher
+# ships as an archive Debian does not carry. <format> is `tar` (any
+# compression tar reads; zstd needs the row to name `zstd`), `zip` or
+# `appimage`, unpacked under /opt/<pack> and owned by the box's user; a .deb
+# is a `deb` row. A `github` row finds its release as a `deb github` row
+# does, with no API query. Otherwise, with no <tail> the URL is the
+# download, redirects followed, and a <tail> picks the first quoted https
+# URL in the URL's answer that ends in it.
+#
+# `sha256 <pack> <hex>` pins a download that never moves. `sig <pack>
+# <fingerprint> <key-url>` checks `<download>.asc` with the key fetched from
+# <key-url>, and the build stops unless gpg names that fingerprint.
+#
+# `entry <pack> <command>|<name>|<program> [args]|<icon>|<categories>[|<mime>]`
+# writes the launcher a download does not ship, into the image:
+# /usr/local/bin/<command> runs /opt/<pack>/<program> with the arguments, and
+# a desktop entry <command>.desktop runs the command. <icon> is a .png or .svg
+# under /opt/<pack>, an https URL to one, or an icon-theme name. The store
+# copies both out like any package's.
+#
+# `release <pack> <suite>` adds a suite of the same Debian archive, at the
+# same snapshot, to this row and every row built on it, and installs their
+# packages from it (`apt-get -t`).
 
 # `cmd <pack> <name>` — for software that is a COMMAND rather than an
 # application, whose own desktop entries are NoDisplay and correctly dropped.
@@ -134,6 +211,10 @@ cmd app.rtklib convbin
 image   alpine    alpine:3.24.1
 base    alpine    -
 
+# Debian's image of the snapshot date above. `debian:trixie-slim` is the same
+# name for different bytes on different days.
+image   base      debian:trixie-20261123-slim
+
 # THE AUDIO CLIENT LIVES IN THE BASE, not on a runtime. A box carrying neither
 # libpulse nor an /etc/asound.conf resolves ALSA's `default` to alsa-lib's
 # built-in plug -> softvol -> dmix card chain, and `run.oci.keep_original_groups=1`
@@ -166,18 +247,25 @@ base    alpine    -
 # named driver: which one a machine needs is the machine's to decide, and a
 # pack baked against one card would be wrong on the next. vainfo is what makes
 # the answer checkable from inside the box in one command.
-base    base      -        bash bc bzip2 ca-certificates curl diffutils findutils gnupg2 less libnss-myhostname lsof man-db manpages mount ncurses-base passwd pinentry-curses procps sudo tar time tree tzdata unzip util-linux wget xz-utils zip libgl1-mesa-dri libegl1 libgl1 adwaita-icon-theme hicolor-icon-theme librsvg2-common fonts-dejavu fonts-liberation fonts-noto-core dbus-x11 xdg-utils desktop-file-utils shared-mime-info libglib2.0-bin libpulse0 libasound2-plugins libva2 libva-drm2 libva-wayland2 libva-x11-2 va-driver-all vainfo
+#
+# THE GTK THEME THE SESSION NAMES IS IN THE BASE, so every box has it, whatever
+# runtime its application sits on. Plasma's GTK bridge names Breeze and writes
+# the session's colours into ~/.config/gtk-3.0 for it, and every launch
+# exports that name as GTK_THEME; qgtk3, the Qt platform theme rt-qt carries,
+# reads the same theme for its palette. A box with no Breeze GTK theme draws
+# GTK's built-in Adwaita, and a Qt application on qgtk3 Adwaita's light
+# palette, under every accent — on rt-sci and rt-media and on a Debian-lane
+# application built on the bare base as much as on rt-gtk. breeze-gtk-theme
+# is that theme, GTK 2, 3 and 4, light and dark, about 1.5 MB.
+base    base      -        bash bc bzip2 ca-certificates curl diffutils findutils gnupg2 less libnss-myhostname lsof man-db manpages mount ncurses-base passwd pinentry-curses procps sudo tar time tree tzdata unzip util-linux wget xz-utils zip libgl1-mesa-dri libegl1 libgl1 adwaita-icon-theme hicolor-icon-theme librsvg2-common fonts-dejavu fonts-liberation fonts-noto-core dbus-x11 xdg-utils desktop-file-utils shared-mime-info libglib2.0-bin libpulse0 libasound2-plugins libva2 libva-drm2 libva-wayland2 libva-x11-2 va-driver-all vainfo breeze-gtk-theme
 
 # xfonts-base and x11-xserver-utils: an X11 application under Xwayland
 # (grace) needs core fonts and `xhost`, and a
 # box has neither unless its runtime carries them. Measured on the sweep:
 # `Couldn't get font -adobe-helvetica…`, `xhost: command not found`.
 #
-# THE GTK THEME THE SESSION NAMES HAS TO BE IN THE BOX. Plasma's GTK bridge
-# names Breeze and writes the session's colours into ~/.config/gtk-3.0 for it,
-# and every launch exports that name as GTK_THEME; a box with no Breeze GTK
-# theme draws GTK's built-in Adwaita under every accent. breeze-gtk-theme is
-# that theme, GTK 2, 3 and 4, light and dark. NOT kde-config-gtk-style for its
+# The Breeze GTK theme the session names is the base's (see the base row).
+# NOT kde-config-gtk-style for its
 # colorreload-gtk-module and window-decorations-gtk-module: GDK on Wayland
 # answers `gtk-modules` itself from org.gtk.Settings, and that screen answer
 # outranks the line kde-gtk-config writes to ~/.config/gtk-3.0/settings.ini.
@@ -186,19 +274,17 @@ base    base      -        bash bc bzip2 ca-certificates curl diffutils findutil
 # is empty: a boxed GTK 3 program looks for neither module, prints nothing
 # about them and runs without them. Shipping them would be KDE Frameworks for a repaint on a
 # colour change that a program in a box gets at its next start anyway.
-runtime rt-gtk    base     libgtk-3-0t64 libgtk-4-1 libadwaita-1-0 gtk-update-icon-cache xfonts-base x11-xserver-utils breeze-gtk-theme
+runtime rt-gtk    base     libgtk-3-0t64 libgtk-4-1 libadwaita-1-0 gtk-update-icon-cache xfonts-base x11-xserver-utils
 
 # Qt, and NOTHING KDE. qt6-wayland/qtwayland5 are the platform PLUGIN and are
-# not optional: without them every Qt app falls back to xcb under an Xwayland
-# built with no GLX. The qgtk3 platform THEME is what gives them a palette,
-# the one of the GTK theme the shared home's GTK settings name — which is why
-# GTK is pulled in here, and it is 95 MB against plasma-integration's 284.
-# THE GTK THEME qgtk3 READS HAS TO BE HERE TOO, for rt-gtk's reason: the
-# launch exports the session's GTK theme name (Breeze), and qgtk3 with no
-# Breeze GTK theme in the box falls back to Adwaita's light palette, which
-# Fusion then draws under every accent. breeze-gtk-theme is that theme.
+# not optional: without them every Qt app falls back to xcb under Xwayland,
+# a second display server between the application and the compositor. The
+# qgtk3 platform THEME is what gives them a palette, the one of the Breeze
+# GTK theme the base carries and the shared home's GTK settings name — which
+# is why GTK is pulled in here, and it is 95 MB against plasma-integration's
+# 284.
 # xfonts-base: grass opens an xterm, which needs core X fonts under Xwayland.
-runtime rt-qt     base     libqt5widgets5t64 libqt6widgets6 qt6-wayland qtwayland5 qt5-gtk-platformtheme qt6-gtk-platformtheme breeze-gtk-theme xfonts-base
+runtime rt-qt     base     libqt5widgets5t64 libqt6widgets6 qt6-wayland qtwayland5 qt5-gtk-platformtheme qt6-gtk-platformtheme xfonts-base
 
 # The KDE applications' own layer. plasma-integration is what makes
 # QT_QPA_PLATFORMTHEME=kde work at all, and kio-extras with the two
@@ -225,22 +311,51 @@ runtime rt-media  base     ffmpeg gstreamer1.0-plugins-good gstreamer1.0-plugins
 
 runtime rt-sci    base     python3 python3-numpy python3-scipy python3-matplotlib
 
-# Electron's shared set. VSCodium needs --no-sandbox in the box regardless:
-# chrome-sandbox wants a setuid helper and CLONE_NEWUSER, and gets neither.
-runtime rt-electron base   libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbfile1 libsecret-1-0
+# Electron's and Chromium's shared set, which the browser-engine rows sit on
+# (Opera, which links Qt 5, sits on rt-qt). GTK 3 is in it because Electron
+# and Chrome, Edge and Brave all depend on it: carried here, it is stored
+# once rather than again in each of their layers, and it is what an Electron
+# program's own dialogs draw with, in the base's Breeze GTK theme. What such
+# a program needs on its command line in a box is not this row's: each
+# application image records which of its programs run on a browser engine as
+# it is built, and the launcher generator adds the engine's flags to their
+# launchers (kdos-appbox.md, "Browser engines").
+# ELECTRON_OZONE_PLATFORM_HINT is how an Electron older than 38 is told to
+# pick Wayland when a box has one, for a program started from a prompt or a
+# script as much as from its launcher.
+runtime rt-electron base   libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbfile1 libsecret-1-0 libgtk-3-0t64
+env rt-electron ELECTRON_OZONE_PLATFORM_HINT=auto
+
+# GAMES: VULKAN, 32-BIT AND A NEWER MESA. A game reaches the card through the
+# box's own Mesa — the host's drivers are not in it — so this row carries the
+# Vulkan drivers the base leaves out, and every GL and Vulkan library twice:
+# amd64 for the launcher and i386 for the 32-bit Steam client and the 32-bit
+# Windows games Wine and Proton run. Mesa comes from trixie-backports
+# (`release`), as does every package of every row built on this one: trixie's
+# Mesa is older than the cards it is asked to drive, and a row above that
+# installed one Mesa package from trixie beside backports' would ask for two
+# versions of mesa-libgallium at once. libpulse0:i386 and
+# libasound2-plugins:i386 are the 32-bit half of the base's audio client: a
+# 32-bit ALSA program reads the same /etc/asound.conf, whose `type pulse`
+# needs the plugin of its own architecture. MangoHud is the overlay
+# (MANGOHUD=1 in a game's launch options), and libgamemodeauto0 the client a
+# game asks GameMode through.
+runtime rt-gaming base     mesa-vulkan-drivers mesa-vulkan-drivers:i386 libgl1-mesa-dri libgl1-mesa-dri:i386 libgl1:i386 libegl1:i386 libvulkan1 libvulkan1:i386 libpulse0:i386 libasound2-plugins:i386 mangohud mangohud:i386 libgamemodeauto0 libgamemodeauto0:i386
+release rt-gaming trixie-backports
 
 # wine32 is i386-only; `bake` enables the architecture for a row that names
 # one. Without it a 32-bit Windows binary — which most old ones are — has
-# nothing to run on.
+# nothing to run on. It sits on rt-gaming because a Windows game draws
+# through Vulkan (DXVK, VKD3D) and 32-bit GL, which only rt-gaming carries.
 #
-# rt-wine IS DEBIAN'S WINE, for whoever prefers it to the native `wine` port,
-# and NO APP ROW SITS ON IT: a row's `wine` command shim in ~/.local/bin comes
-# before /usr/bin on PATH and would shadow the host's own wine. winetricks is
-# not here either — it is in `contrib`, and it fetches Windows runtimes from
-# the network at run time, which an offline distro cannot promise and which is
-# the same reason there are no corefonts for wine. `cabextract` is its support
-# package and goes with it.
-runtime rt-wine   base     wine wine64 wine32:i386
+# rt-wine IS DEBIAN'S WINE, under Lutris, which is the one app row on it. A
+# store box puts no `wine` shim on the host's PATH — only an exported pack's
+# usr/bin is probed for one, and genlaunchers refuses a shim the host already
+# answers to — so the host's own wine is never shadowed. winetricks is not
+# here — it is in `contrib`, and it fetches Windows runtimes from the network
+# at run time, which an offline distro cannot promise and which is the same
+# reason there are no corefonts for wine.
+runtime rt-wine   rt-gaming wine wine64 wine32:i386
 
 # ── the applications ──────────────────────────────────────────────────────
 # One row per application, so editing one rewrites ONE pack. A row that gathers
@@ -262,18 +377,107 @@ data data.tesseract-langs  base   tesseract-ocr-eng tesseract-ocr-deu tesseract-
 # WHAT A DATA PACK GRAFTS, AND HOW THE PROGRAM FINDS IT. A data pack is never
 # composed into a box root, so each one lands where its program looks: KiCad's
 # models under /usr/share/kicad/3dmodels, the native kicad's default model
-# directory; tesseract's languages under /usr/share for the host's tesseract
-# and under the box path for a boxed one. These rows travel as `graft =` and
+# directory; tesseract's languages one file each into /usr/share/tessdata, the
+# directory the native tesseract reads (TESSDATA_PREFIX=/usr/share), and as
+# the whole directory under the box path for a boxed one. /usr/share/tessdata
+# is tessdata-eng's real directory, which a graft never replaces, so the host
+# rows link each language file into it and leave out eng, which tessdata-eng
+# already installs there. A pack's metadata keeps KPK_GRAFT_MAX (8) rows of
+# each kind and drops the rest. These rows travel as `graft =` and
 # `boxgraft =` lines in a data row's exported pack, and kdos-packd lands them
 # when `kdos-appbox import` installs that pack; a data row built by the store
 # is an image and is grafted nowhere.
 graft    data.kicad-packages3d  usr/share/kicad/3dmodels  kicad/3dmodels
-graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tesseract-ocr/5/tessdata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/deu.traineddata      tessdata/deu.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/fra.traineddata      tessdata/fra.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/spa.traineddata      tessdata/spa.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/hin.traineddata      tessdata/hin.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/chi_sim.traineddata  tessdata/chi_sim.traineddata
+graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/jpn.traineddata      tessdata/jpn.traineddata
 boxgraft data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tessdata
 app app.maxima       rt-sci       maxima wxmaxima
 # VSCodium is MIT, has no telemetry, and is not in Debian — it is published as
 # a .deb on its own releases page. `deb` fetches it; apt resolves what it needs.
 app app.vscodium     rt-electron  ca-certificates curl
+grant app.vscodium   secrets
+
+# ── free applications from their own releases ─────────────────────────────
+# Each is published as a .deb on its project's release page and not carried
+# by Debian. LocalSend is Flutter, a GTK 3 program; the rest are Electron.
+# Bitwarden's repository releases its command-line, web and browser clients
+# beside the desktop one, so its row names the desktop tag prefix
+# `desktop-v` and takes that release's GPL edition, `oss-Bitwarden-…`.
+app app.joplin       rt-electron  -
+deb app.joplin       github laurent22/joplin Joplin-{version}.deb v
+grant app.joplin     secrets
+app app.bruno        rt-electron  -
+deb app.bruno        github usebruno/bruno bruno_{version}_amd64_linux.deb v
+grant app.bruno      secrets
+app app.localsend    rt-gtk       -
+deb app.localsend    github localsend/localsend LocalSend-{version}-linux-x86-64.deb v
+app app.vesktop      rt-electron  -
+deb app.vesktop      github Vencord/Vesktop vesktop_{version}_amd64.deb v
+grant app.vesktop    secrets
+app app.bitwarden    rt-electron  -
+deb app.bitwarden    github bitwarden/clients oss-Bitwarden-{version}-amd64.deb desktop-v
+grant app.bitwarden  secrets
+
+# ── free applications from their vendors' apt repositories ────────────────
+app app.brave        rt-electron  brave-browser
+repo app.brave       https://brave-browser-apt-release.s3.brave.com/ stable main https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg DBF1A116C220B8C7164F98230686B78420038257,47D32A74E9A9E013A4B4926C68D513D36A73CD96,B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0
+grant app.brave      secrets
+app app.signal       rt-electron  signal-desktop
+repo app.signal      https://updates.signal.org/desktop/apt xenial main https://updates.signal.org/desktop/apt/keys.asc DBA36B5181D0C816F630E889D980A17457F6FB06
+grant app.signal     secrets
+app app.element      rt-electron  element-desktop
+repo app.element     https://packages.element.io/debian/ default main https://packages.element.io/debian/element-io-archive-keyring.gpg 12D4CD600C2240A9F4A82071D7B0B66941D01538
+grant app.element    secrets
+
+# ── proprietary applications, from their vendors ──────────────────────────
+# Each is downloaded from its vendor by the machine that installs it, under
+# the vendor's licence, which its `about` row names and the install says
+# before anything is fetched. KDOS hosts none of them. A `url` row follows the
+# vendor's current release; a `repo` row is checked against the vendor's key.
+app app.google-chrome rt-electron google-chrome-stable
+repo app.google-chrome https://dl.google.com/linux/chrome/deb/ stable main https://dl.google.com/linux/linux_signing_key.pub EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+grant app.google-chrome secrets
+app app.edge         rt-electron  microsoft-edge-stable
+repo app.edge        https://packages.microsoft.com/repos/edge stable main https://packages.microsoft.com/keys/microsoft.asc BC528686B50D79E339D3721CEB3E94ADBE1229CF
+grant app.edge       secrets
+app app.vscode       rt-electron  code
+repo app.vscode      https://packages.microsoft.com/repos/code stable main https://packages.microsoft.com/keys/microsoft.asc BC528686B50D79E339D3721CEB3E94ADBE1229CF
+grant app.vscode     secrets
+# Discord's package is a launcher that fetches the Electron client into the
+# home directory when it first runs, so the image has no engine to record and
+# the client's flags are named here.
+app app.discord      rt-electron  -
+deb app.discord      url https://discord.com/api/download?platform=linux&format=deb
+grant app.discord    secrets
+args app.discord     discord --disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing
+app app.spotify      rt-electron  spotify-client
+repo app.spotify     https://repository.spotify.com stable non-free https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc E1096BCBFF6D418796DE78515384CE82BA52C83A
+app app.zoom         base         -
+deb app.zoom         url https://zoom.us/client/latest/zoom_amd64.deb
+app app.slack        rt-electron  slack-desktop
+repo app.slack       https://packagecloud.io/slacktechnologies/slack/debian/ jessie main https://packagecloud.io/slacktechnologies/slack/gpgkey DB085A08CA13B8ACB917E0F6D938EC0D038651BD
+grant app.slack      secrets
+app app.obsidian     rt-electron  -
+deb app.obsidian     github obsidianmd/obsidian-releases obsidian_{version}_amd64.deb v
+app app.1password    rt-electron  1password
+repo app.1password   https://downloads.1password.com/linux/debian/amd64 stable main https://downloads.1password.com/linux/keys/1password.asc 3FEF9748469ADBE15DA7CA80AC2D62742012EA22
+grant app.1password  secrets
+app app.sublime-text rt-gtk       sublime-text
+repo app.sublime-text https://download.sublimetext.com/ apt/stable/ - https://download.sublimetext.com/sublimehq-pub.gpg 1EDDE2CDFC025D17F6DA9EC0ADAE6AD28A8F901A,1B64279675A4299DCFC70858CA464A9A222D23D0,EBC733B78AAB352DC773BF857FE2FA12CF6E38F2
+# OPERA LINKS QT 5: opera-stable depends on libqt5widgets5, and the Qt in
+# its process is what its system theme reads. It sits on rt-qt for the gtk3
+# platform theme; on rt-electron Qt finds none and draws in its built-in
+# light palette. Its own Depends bring the rest of rt-electron's set but
+# libsecret, which Chromium opens for the Secret Service its `grant` row
+# names. It is a Chromium build, not Electron, so rt-electron's environment
+# is nothing to it.
+app app.opera        rt-qt        opera-stable libsecret-1-0
+repo app.opera       https://deb.opera.com/opera-stable/ stable non-free https://deb.opera.com/archive.key 6C86BE214648376680CA957B11EE8C00B693A745
+grant app.opera      secrets
 # THE OTHER KIND OF BROWSER: no tabs, no toolbar, no preferences — a window, a
 # page and a key for everything. `suckless-tools` is dmenu and tabbed: surf's
 # own URL prompt pipes an X property through dmenu, and tabbed is what gives it
@@ -307,7 +511,12 @@ app app.nwchem           rt-sci       nwchem
 app app.quantum-espresso rt-sci       quantum-espresso
 app app.cp2k             rt-sci       cp2k
 app app.gromacs          rt-sci       gromacs lammps
-app app.jmol             rt-sci       jmol pymol
+# Two molecular viewers, a row each, because they draw through two
+# toolkits: Jmol is Java, whose runtime pulls GTK 3, so it sits on rt-gtk,
+# and PyMOL is PyQt5, which takes rt-qt's platform theme or Qt's built-in
+# light palette.
+app app.jmol             rt-gtk       jmol
+app app.pymol            rt-qt        pymol
 app app.kstars           rt-kde       kstars indi-bin
 app app.astrometry       rt-sci       astrometry.net
 app app.siril            rt-gtk       siril
@@ -334,15 +543,19 @@ app app.meshlab          rt-qt        meshlab
 app app.colmap           rt-qt        colmap
 app app.scribus          rt-qt        scribus
 app app.gmic             rt-gtk       gmic
-app app.hugin            rt-gtk       hugin luminance-hdr entangle
+app app.hugin            rt-gtk       hugin entangle
+# Luminance HDR is Qt 5 and Hugin and Entangle are GTK 3, so it is a row of
+# its own, on rt-qt for the platform theme a Qt program needs; beside Hugin
+# on rt-gtk it would draw in Qt's built-in light palette.
+app app.luminance-hdr    rt-qt        luminance-hdr
 app app.aegisub          rt-gtk       aegisub subtitleeditor
-app app.audio-plugins   rt-media     lsp-plugins x42-plugins calf-plugins zynaddsubfx drumgizmo
-# qpwgraph is a Qt 6 program that speaks PipeWire's own protocol, so it sits
-# on rt-qt, which gives it a platform theme and a palette, and not on
-# rt-media, whose JACK route it does not take: there Qt finds no platform
-# theme and draws its built-in light palette.
-app app.qpwgraph         rt-qt        qpwgraph
-app app.sonicpi          rt-media     sonic-pi supercollider csound puredata
+app app.audio-plugins   rt-media     lsp-plugins-jack lsp-plugins-lv2 x42-plugins calf-plugins zynaddsubfx drumgizmo
+# Sonic Pi is a Qt 5 program, so it sits on rt-qt for its platform plugin
+# and theme: on rt-media Qt finds no platform theme and draws its built-in
+# light palette. Its SuperCollider server is a JACK client and carries
+# rt-media's route to the host's PipeWire itself, pipewire-jack and the env
+# line above.
+app app.sonicpi          rt-qt        sonic-pi supercollider csound puredata pipewire-jack
 app app.vorta            rt-qt        vorta
 
 # C5/C6 — home, records, education, the professions
@@ -370,9 +583,7 @@ app app.rtklib           base         rtklib
 
 # GTK applications
 app app.baobab          rt-gtk       baobab
-app app.bleachbit       rt-gtk       bleachbit
 app app.drawing         rt-gtk       drawing
-app app.easyeffects     rt-gtk       easyeffects pipewire-bin
 app app.ghex            rt-gtk       ghex
 app app.grsync          rt-gtk       grsync
 app app.hexchat         rt-gtk       hexchat
@@ -400,7 +611,8 @@ app app.quadrapassel    rt-gtk       quadrapassel
 # ── the graphics tools a box is the only way to run ───────────────────────
 #
 # THE HOST CARRIES NO GLX DEMO. mesa is built with GLX for X11 clients under
-# Xwayland, but the mesa-demos port is built for Wayland alone, so `glxgears`
+# Xwayland, and Xwayland with GLX, but the mesa-demos port is built for
+# Wayland alone, so `glxgears`
 # and `glxinfo` — the two programs everybody reaches for when a machine's 3D is
 # in question — are not on it, and neither is an X11 EGL demo. Debian's
 # mesa-utils supplies them, the base already carries libgl1, libegl1 and
@@ -435,6 +647,57 @@ cmd app.mesa-utils es2gears_x11
 # box sees none of the host's ICDs, and it would buy the same two commands the
 # host installs.
 
+# ── games, and the stores and launchers they come from ────────────────────
+#
+# STEAM, HEROIC AND LUTRIS ARE THEIR PUBLISHERS' OWN PACKAGES, each on
+# rt-gaming, Lutris through rt-wine. Each downloads its games, and the Wine
+# or Proton builds that run them, into the box's home at run time, so the
+# image holds the launcher and the libraries and never a game. Steam's games
+# run in Valve's own container runtime, pressure-vessel, which needs the
+# user namespaces a rootless box can nest.
+app app.steam            rt-gaming    steam-libs-i386:i386
+deb app.steam            url https://repo.steampowered.com/steam/archive/stable/steam_latest.deb
+app app.heroic           rt-gaming    -
+deb app.heroic           github Heroic-Games-Launcher/HeroicGamesLauncher Heroic-{version}-linux-amd64.deb v
+app app.lutris           rt-wine      -
+deb app.lutris           github lutris/lutris lutris_{version}_all.deb v
+# Prism's portable build carries its own Qt; Minecraft is Java and draws
+# through LWJGL's GLFW on X11, which dlopens the X libraries here, and Prism
+# downloads the Java each Minecraft version asks for.
+app app.prismlauncher    rt-gaming    libxrandr2 libxcursor1 libxi6 libxxf86vm1 libxtst6 libxinerama1 libopenal1 libxkbcommon-x11-0 libxcb-cursor0
+bin app.prismlauncher    tar github PrismLauncher/PrismLauncher PrismLauncher-Linux-Qt6-Portable-{version}.tar.gz
+entry app.prismlauncher  prismlauncher|Prism Launcher|PrismLauncher|share/icons/hicolor/scalable/apps/org.prismlauncher.PrismLauncher.svg|Game;|x-scheme-handler/prismlauncher;x-scheme-handler/modrinth;x-scheme-handler/curseforge;
+
+# ── applications from their publishers' downloads ────────────────────────
+#
+# Not in Debian, and shipped by their publishers as an archive rather than a
+# package: each is a `bin` row, unpacked under /opt/<id>, with an `entry` for
+# the launcher it does not ship. Each follows its publisher's newest release,
+# which `kdos app update` fetches again; one that updates itself (Telegram,
+# Tor Browser, the JetBrains Toolbox) does so inside its box.
+app app.telegram         base         libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-cursor0 libwayland-egl1 libfontconfig1 libdbus-1-3
+bin app.telegram         tar https://telegram.org/dl/desktop/linux
+entry app.telegram       telegram|Telegram|Telegram|https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/Resources/art/icon256.png|Network;InstantMessaging;|x-scheme-handler/tg;
+app app.zotero           rt-gtk       libdbus-glib-1-2 libasound2t64 libx11-xcb1
+bin app.zotero           tar https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64
+entry app.zotero         zotero|Zotero|zotero|icons/icon128.png|Office;Science;
+app app.anki             rt-qt        zstd libnss3 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libasound2t64
+bin app.anki             tar github ankitects/anki anki-{version}-linux-x86_64.tar.zst
+entry app.anki           anki|Anki|anki|anki.png|Education;
+app app.logseq           rt-electron  libgbm1 libasound2t64 libgtk-3-0t64 libaio1t64
+bin app.logseq           zip github logseq/logseq Logseq-linux-x86_64-{version}.zip
+entry app.logseq         logseq|Logseq|logseq --no-sandbox --ozone-platform-hint=auto --disable-gpu-compositing|https://raw.githubusercontent.com/logseq/logseq/master/resources/icon.png|Office;
+app app.tor-browser      rt-gtk       libdbus-glib-1-2 libasound2t64 libx11-xcb1
+bin app.tor-browser      tar https://aus1.torproject.org/torbrowser/update_3/release/download-linux-x86_64.json .tar.xz
+sig app.tor-browser      EF6E286DDA85EA2A4BA7DE684E2C6E8793298290 https://openpgpkey.torproject.org/.well-known/openpgpkey/torproject.org/hu/kounek7zrdx745qydx6p59t9mqjpuhdf
+entry app.tor-browser    tor-browser|Tor Browser|Browser/start-tor-browser|Browser/browser/chrome/icons/default/default128.png|Network;WebBrowser;
+app app.postman          rt-electron  libgbm1 libasound2t64 libgtk-3-0t64
+bin app.postman          tar https://dl.pstmn.io/download/latest/linux_64
+entry app.postman        postman|Postman|app/Postman --no-sandbox --ozone-platform-hint=auto --disable-gpu-compositing|app/resources/app/assets/icon.png|Development;
+app app.jetbrains-toolbox rt-gtk      libxtst6 libxi6 libxrender1 libfontconfig1 libfuse2t64
+bin app.jetbrains-toolbox tar https://data.services.jetbrains.com/products/download?platform=linux&code=TBA
+entry app.jetbrains-toolbox jetbrains-toolbox|JetBrains Toolbox|bin/jetbrains-toolbox|bin/toolbox.svg|Development;
+
 # ── groups ─────────────────────────────────────────────────────────────────
 #
 # A group is a name somebody picks software by, and it is the unit both the
@@ -445,7 +708,32 @@ cmd app.mesa-utils es2gears_x11
 # an install the resolver refuses by name — a group is not a place to record
 # software that is not carried.
 #
-# `essential` is what a default install suggests and what kinstall preselects.
+# NO GROUP IS PRESELECTED. kinstall lists the groups with nothing ticked, and
+# `kdos app install` installs only what it is told: each application is a
+# build on the machine and a download of hundreds of megabytes, and the base
+# image already carries a viewer for every common document.
+#
+# A GROUP HOLDS WHAT ITS DESCRIPTION SAYS, and no GTK 4 application, which
+# exits at start on a software renderer, and no proprietary one: kinstall
+# lists a group with no licence line, and a proprietary row says its
+# vendor's licence before anything is downloaded. Steam is offered alone.
+#
+# A BOX ROW IS IN A GROUP ONLY WHERE NO NATIVE PROGRAM DOES ITS JOB. Zathura
+# and Sioyek read what Okular reads, HexChat chats where Konversation does,
+# Claws Mail mails where Thunderbird does, GRASS maps where QGIS does, KStars
+# charts the sky where Stellarium does, Disk Usage Analyzer, Document
+# Scanner, PCManFM and Xarchiver duplicate the base image's Filelight,
+# Skanpage, Dolphin and Ark, and Chess and Quadrapassel duplicate KDE's
+# games: each is offered alone, in no group and never featured.
+#
+# ONE LIST OF GROUPS FOR NATIVE AND BOXED SOFTWARE. A group id here that
+# ports/groups also has is the same group: its native ports come from there,
+# its boxed rows from here, and both files give it the same title, which
+# `imageset.py --check` holds them to. So the installer's two lists, `kdos
+# update groups`, `kdos app groups` and Discover's group pages all mean one
+# thing by `graphics`. A group id is no port's name, in either file, and a
+# group with no boxed member is ports/groups' alone.
+#
 # The bases and the runtimes are in NO group: they arrive through the parent
 # chain of whatever is chosen, and an application whose runtime was left out is
 # an application that cannot start.
@@ -453,29 +741,26 @@ cmd app.mesa-utils es2gears_x11
 # A GROUP IS NOT A CATEGORY. The category comes from the application's own
 # desktop entry and every application has exactly one; a group is curated, and
 # most applications are in none. The store lists both.
-group essential   What a new machine starts with
-group essential   app.zathura
+group office      Office and documents
+group office      app.xournalpp app.pdfarranger
 
-group office      Documents, spreadsheets and reading
-group office      app.zathura app.xournalpp app.pdfarranger
-group office      app.foliate
+group graphics    Graphics, photos and 3D
+group graphics    app.scribus app.hugin app.luminance-hdr app.gmic
+group graphics    app.meshlab app.f3d app.colmap
 
-group creative    Images, audio and video
-group creative    app.scribus
+group multimedia  Audio and video: players, recording and editing
+group multimedia  app.aegisub app.audio-plugins app.sonicpi
 
-group dev         Programming and electronics
-group dev         app.vscodium app.meld app.ghex
-group dev         app.arduino
+group development Programming, debugging and electronics
+group development app.vscodium app.meld app.okteta app.heaptrack
+group development app.arduino app.pulseview app.nanovna-saver
 
-group science     Computation, modelling and data
-group science     app.maxima app.scilab app.pspp
-group science     app.scipy-stack app.paraview app.siril
+group science     Science, maps and engineering
+group science     app.maxima app.scilab app.pspp app.scipy-stack
+group science     app.paraview app.siril app.jmol app.pymol
 
-group make        Three dimensions: model it, slice it, cut it
-group make        app.meshlab
-
-group games       Games and emulators
-group games       app.gnome-chess
+group gaming      Game tools, stores and launchers
+group gaming      app.heroic app.lutris app.prismlauncher
 
 # ── what the store shows ───────────────────────────────────────────────
 #
@@ -509,6 +794,9 @@ group games       app.gnome-chess
 # package included: `testing/catsizes.py --write` rewrites them, and is run
 # again whenever the snapshot or a row's packages change. The package's own
 # size alone, without what it pulls in, undershoots by two to four times.
+# A row with a `bin` row is the exception: most of it is its publisher's
+# unpacked archive, which no Installed-Size describes, so its figure is its
+# built image's size over its parent's, and catsizes.py leaves it alone.
 # They are what makes a first install's estimate honest: Discover adds every
 # row up the chain whose image is not built yet (`kdos-appbox catalogue
 # --chain`), and the install's room check counts them — a figure that
@@ -516,33 +804,39 @@ group games       app.gnome-chess
 # at its commit.
 #
 # `about <id> <licence>|<author>|<homepage>|<description>` — for a row that no
-# Debian component describes, such as a `deb` row's publisher release. Only
+# Debian component describes, such as a `deb` row's publisher release.
 # Discover reads it, wherever it stands, and shows it on the application's
-# page; kdos-appbox, kinstall and `kdos app` skip it. A Debian component
-# fills only the fields an `about` row leaves empty. The description is the
-# rest of the line, plain text.
+# page; a Debian component fills only the fields an `about` row leaves empty.
+# The description is the rest of the line, plain text.
+#
+# THE LICENCE DECIDES THE LABEL. A licence that is `LicenseRef-proprietary`,
+# alone or as `LicenseRef-proprietary=<url of the vendor's terms>`, makes the
+# row a proprietary one: `kdos-appbox catalogue` reports it so, and Discover
+# and `kdos app` label it "Box app · Proprietary" where every other row is
+# "Box app". Nothing else of an `about` row is read outside Discover.
 meta alpine                   Alpine base|System|8411047|A minimal musl and busybox userland
-meta base                     Debian base|System|548939987|The Debian userland every catalogue box is built on
-meta rt-gtk                   GTK runtime|System|98357767|GTK 3, GTK 4 and libadwaita, with the Breeze GTK theme
-meta rt-qt                    Qt runtime|System|180171292|Qt 5 and Qt 6 widgets on Wayland, with the GTK platform theme
+meta base                     Debian base|System|550602963|The Debian userland every catalogue box is built on, with the Breeze GTK theme
+meta rt-gtk                   GTK runtime|System|96694791|GTK 3, GTK 4 and libadwaita
+meta rt-qt                    Qt runtime|System|178508316|Qt 5 and Qt 6 widgets on Wayland, with the GTK platform theme
 meta rt-kde                   KDE runtime|System|457474005|KDE Frameworks, KIO and Breeze, on the Qt runtime
 meta rt-media                 Media runtime|System|323452835|FFmpeg, GStreamer and PipeWire's JACK and Pulse clients
 meta rt-sci                   Scientific Python runtime|System|411788044|Python 3 with NumPy, SciPy and Matplotlib
-meta rt-electron              Electron runtime|System|7204171|The libraries an Electron application loads
-meta rt-wine                  Wine runtime|System|1612276954|Wine, 64-bit and 32-bit
+meta rt-electron              Electron runtime|System|59385163|The libraries an Electron application loads, GTK 3 among them
+meta rt-gaming                Gaming runtime|System|720701093|Vulkan, 32-bit GL and Vulkan, and Mesa from trixie-backports, with MangoHud
+meta rt-wine                  Wine runtime|System|1483546615|Wine, 64-bit and 32-bit, on the gaming runtime
 meta app.aegisub             Aegisub|AudioVideo|187214848|A free, cross-platform open source tool for creating and modifying subtitles
+meta app.anki                 Anki|Education|689977325|Flashcards that schedule themselves by spaced repetition
+about app.anki                AGPL-3.0-or-later|Ankitects|https://apps.ankiweb.net/|Anki is a flashcard program that shows each card again just before you would forget it. Its publisher's Linux release, which carries its own Python and Qt, is fetched from GitHub when it is installed.
 meta app.apertium             Apertium|Office|48976896|Rule-based machine translation between related languages
 meta app.arduino              Arduino IDE|Development|793009152|Open-source electronics prototyping platform
 meta app.astrometry           Astrometry.net|Science|85181440|Plate-solve a sky photograph: find where in the sky it points
-meta app.audio-plugins        Calf Plugin Pack for JACK|AudioVideo|171304960|Process and produce sounds using a set of plugins with JACK interface
+meta app.audio-plugins        Calf Plugin Pack for JACK|AudioVideo|127891456|Process and produce sounds using a set of plugins with JACK interface
 meta app.baobab               Disk Usage Analyzer|System|2246656|Check folder sizes and available disk space
-meta app.bleachbit            BleachBit|System|52411392|Free space and maintain privacy
 meta app.claws-mail           Claws Mail|Network|11681792|A lightweight GTK email client
 meta app.colmap               COLMAP|Graphics|47547392|Structure-from-Motion and Multi-View Stereo
 meta app.cp2k                 CP2K|Science|682205184|Quantum chemistry and solid-state molecular simulation
 meta app.drawing              Drawing|Graphics|32686080|Edit screenshots or memes
 meta app.ds9                  SAOImage DS9|Education|285658112|Astronomical Data Visualization Application
-meta app.easyeffects          Easy Effects|AudioVideo|44315648|Audio Effects for PipeWire Applications
 meta app.eccodes              ecCodes and CDO|Science|670423040|Read, write and process GRIB and NetCDF weather and climate data
 meta app.f3d                  F3D|Graphics|616217600|A fast and minimalist 3D viewer
 meta app.fityk                Fityk|Science|51250176|Curve fitting and peak analysis, with Engauge Digitizer for reading data off a plot
@@ -559,12 +853,21 @@ meta app.gromacs              GROMACS and LAMMPS|Science|1034507264|Molecular dy
 meta app.grsync               Grsync|System|1945600|Synchronize files and folders (a GTK GUI for rsync)
 meta app.gwyddion             Gwyddion|Science|40542208|Program for SPM (scanning probe microscopy) data visualization and analysis
 meta app.heaptrack            Heaptrack|Development|8252416|A heap memory profiler for Linux
-meta app.hugin                Hugin|Graphics|949478400|Panorama stitching, with Luminance HDR and Entangle for tethered capture
+meta app.heroic               Heroic Games Launcher|Game|417373268|Play games from the Epic, GOG and Amazon stores
+about app.heroic              GPL-3.0-only|Heroic Games Launcher|https://heroicgameslauncher.com/|Heroic is a launcher for the games you own on the Epic Games Store, GOG and Amazon Prime Gaming. It downloads the games and the Wine or Proton builds that run them into its box. Its publisher's .deb is fetched from GitHub when it is installed.
+meta app.hugin                Hugin|Graphics|713285632|Panorama stitching, with Entangle for tethered capture
 meta app.hexchat              HexChat|Network|33311744|IRC Client
 meta app.igv                  Integrative Genomics Viewer|Science|312945664|desktop genome vizualisation tool
 meta app.imagej               ImageJ|Graphics|212652032|Image processing and analysis
-meta app.jmol                 Jmol|Development|441469952|Java molecular viewer for three-dimensional chemical structures
+meta app.jetbrains-toolbox    JetBrains Toolbox|Development|206554254|Install, update and open the JetBrains IDEs
+about app.jetbrains-toolbox   LicenseRef-proprietary|JetBrains|https://www.jetbrains.com/toolbox-app/|The JetBrains Toolbox installs, updates and opens JetBrains' IDEs, into its box. It is proprietary software, fetched from JetBrains when it is installed and used under JetBrains' terms; KDOS does not host or redistribute it.
+meta app.jmol                 Jmol|Development|237739008|Java molecular viewer for three-dimensional chemical structures
 meta app.kstars               KStars|Education|193717248|Desktop Planetarium
+meta app.logseq               Logseq|Office|538185677|An outliner for notes and knowledge, kept as plain files
+about app.logseq              AGPL-3.0-only|Logseq|https://logseq.com/|Logseq is an outliner for notes, journals and linked knowledge, kept as Markdown files on your disk. Its publisher's Linux release is fetched from GitHub when it is installed.
+meta app.luminance-hdr        Luminance HDR|Graphics|321761280|Merge bracketed exposures into one high dynamic range image and tone-map it
+meta app.lutris               Lutris|Game|350403051|Install and run Windows and emulated games, through Wine and more
+about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris installs and runs games from many sources, Windows games through Wine among them, from scripts its community writes. It runs on the catalogue's Wine runtime. Its publisher's .deb is fetched from GitHub when it is installed.
 meta app.maxima               wxMaxima|Education|462189568|A graphical user interface for Maxima, a powerful computer algebra system
 meta app.mesa-utils          mesa-utils|Development|11134976|glxgears, glxinfo and es2gears — what a GL problem is diagnosed with
 meta app.meld                 Meld|Development|36488192|Compare and merge your files
@@ -577,9 +880,13 @@ meta app.openfoam             OpenFOAM|Science|701276160|Computational fluid dyn
 meta app.paraview             ParaView|Science|1468859392|Data analysis and visualization
 meta app.pcmanfm              PCMan File Manager|System|7753728|Browse the file system and manage the files
 meta app.pdfarranger          PDF Arranger|Office|54761472|Merge, shuffle, and crop PDFs
+meta app.postman              Postman|Development|541972020|Build, test and document HTTP APIs
+about app.postman             LicenseRef-proprietary|Postman, Inc.|https://www.postman.com/|Postman builds, tests and documents HTTP APIs. It is proprietary software, fetched from Postman when it is installed and used under Postman's terms; KDOS does not host or redistribute it.
+meta app.prismlauncher        Prism Launcher|Game|146413301|Manage and play Minecraft instances, with mods
+about app.prismlauncher       GPL-3.0-only|Prism Launcher|https://prismlauncher.org/|Prism Launcher manages Minecraft instances, each with its own version and mods, and downloads the Java each one needs. Minecraft itself needs a Microsoft account that owns it. Its publisher's portable release is fetched from GitHub when it is installed.
+meta app.pymol                PyMOL|Science|135140352|Molecular graphics for proteins and other structures, scriptable in Python
 meta app.pspp                 GNU PSPP|Science|34804736|Statistical analysis of sampled data
 meta app.pulseview            PulseView|Development|38709248|Logic analyzer, oscilloscope and MSO GUI
-meta app.qpwgraph             qpwgraph|AudioVideo|14527488|A PipeWire Graph Qt GUI Interface
 meta app.quadrapassel         Quadrapassel|Game|9833472|Fit falling blocks together
 meta app.quantum-espresso     Quantum ESPRESSO|Science|546312192|Electronic-structure calculations and materials modelling with plane waves
 meta app.rr                   rr|Development|46336000|Record a program's execution and replay it deterministically under gdb
@@ -591,14 +898,60 @@ meta app.seaview              SeaView|Science|2868224|Edits multiple sequence al
 meta app.simple-scan          Document Scanner|Graphics|144034816|Make a digital copy of your photos and documents
 meta app.sioyek               Sioyek|Office|94712832|A PDF viewer for research papers and technical books
 meta app.siril                Siril|Science|84750336|Astronomical image processor
-meta app.sonicpi              Sonic Pi|AudioVideo|447133696|Live-coding music synthesiser, with SuperCollider and Pure Data
+meta app.sonicpi              Sonic Pi|AudioVideo|446790656|Live-coding music synthesiser, with SuperCollider and Pure Data
+meta app.steam                Steam|Game|147783882|Valve's game store and client, with 32-bit support
+about app.steam               LicenseRef-proprietary|Valve Corporation|https://store.steampowered.com/about/|Steam is Valve's store and client for games. Its games run in Valve's own container runtime. It is proprietary software: Valve's installer package is fetched from repo.steampowered.com when it is installed and used under the Steam Subscriber Agreement; KDOS does not host or redistribute it.
 meta app.surf                 Surf|Network|248466432|Simple web browser by the suckless community
+meta app.telegram             Telegram|Network|290898146|Cloud-based messaging, calls and channels
+about app.telegram            GPL-3.0-only|Telegram|https://desktop.telegram.org/|Telegram Desktop is the official client for the Telegram messaging service. Its publisher's Linux release is fetched from telegram.org when it is installed, and it updates itself inside its box.
+meta app.tor-browser          Tor Browser|Network|377243179|Browse privately through the Tor network
+about app.tor-browser         MPL-2.0|The Tor Project|https://www.torproject.org/|Tor Browser routes everything it loads through the Tor network and resists fingerprinting. The newest release is fetched from the Tor Project when it is installed and accepted only when it is signed by the Tor Browser developers' key; it updates itself inside its box.
 meta app.vorta                Vorta|Utility|52883456|Backup client
-meta app.vscodium             VSCodium|Development|686511104|Code editor: VS Code built from its open-source repository, without telemetry
+meta app.vscodium             VSCodium|Development|634330112|Code editor: VS Code built from its open-source repository, without telemetry
 about app.vscodium            MIT|VSCodium|https://vscodium.com/|VSCodium is a community-driven, freely licensed binary distribution of Microsoft's editor VS Code, built from its open source repository without Microsoft's telemetry and branding.
+meta app.joplin               Joplin|Office|652459008|Notes and to-do lists in Markdown, synchronised through a cloud of your choice
+about app.joplin              AGPL-3.0-or-later|Joplin|https://joplinapp.org/|Joplin keeps notes, notebooks and to-do lists in Markdown, encrypts them end to end and synchronises them through Nextcloud, Dropbox, OneDrive, WebDAV or a file system.
+meta app.bruno                Bruno|Development|578852864|API client that keeps its collections as plain files beside your code
+about app.bruno               MIT|Bruno|https://www.usebruno.com/|Bruno sends and tests HTTP, GraphQL and gRPC requests, and stores its collections as plain-text files that live in a Git repository with the code they test.
+meta app.localsend            LocalSend|Network|32349184|Sends files to nearby devices on the local network, with no account
+about app.localsend           Apache-2.0|LocalSend|https://localsend.org/|LocalSend shares files and messages between devices on the same network over an encrypted connection, with no server and no account.
+meta app.vesktop              Vesktop|Network|293144576|Discord client with Vencord's privacy and plugin features
+about app.vesktop             GPL-3.0-only|Vencord|https://vesktop.dev/|Vesktop is a Discord client built on Vencord, with its plugins, better screen sharing on Linux and no telemetry.
+meta app.bitwarden            Bitwarden|Utility|452610048|Password manager with end-to-end encrypted sync
+about app.bitwarden           GPL-3.0-only|Bitwarden|https://bitwarden.com/|Bitwarden stores passwords, passkeys and notes in an end-to-end encrypted vault that synchronises with Bitwarden's service or a server you host.
+meta app.brave                Brave|Network|512781312|Web browser that blocks ads and trackers by default
+about app.brave               MPL-2.0|Brave Software|https://brave.com/|Brave is a Chromium-based web browser that blocks advertisements and trackers by default.
+meta app.signal               Signal|Network|372886528|End-to-end encrypted messages, voice and video calls
+about app.signal              AGPL-3.0-only|Signal Messenger|https://signal.org/|Signal Desktop links to the Signal app on your phone and sends end-to-end encrypted messages, voice and video calls.
+meta app.element              Element|Network|562535424|Matrix chat client with end-to-end encryption
+about app.element             AGPL-3.0-only OR GPL-3.0-only|Element|https://element.io/|Element is a client for Matrix, the open, decentralised network for end-to-end encrypted chat and calls.
+meta app.google-chrome        Google Chrome|Network|479024128|Web browser by Google, with Google account sync
+about app.google-chrome       LicenseRef-proprietary=https://www.google.com/chrome/terms/|Google|https://www.google.com/chrome/|Google Chrome is Google's web browser. It is proprietary software, downloaded from Google under the Google Chrome Terms of Service.
+meta app.edge                 Microsoft Edge|Network|726626304|Web browser by Microsoft, built on Chromium
+about app.edge                LicenseRef-proprietary=https://www.microsoft.com/servicesagreement|Microsoft|https://www.microsoft.com/edge|Microsoft Edge is Microsoft's web browser. It is proprietary software, downloaded from Microsoft under Microsoft's licence terms.
+meta app.vscode               Visual Studio Code|Development|999506944|Code editor by Microsoft, with its extension marketplace
+about app.vscode              LicenseRef-proprietary=https://code.visualstudio.com/license|Microsoft|https://code.visualstudio.com/|Visual Studio Code is Microsoft's build of its code editor, with Microsoft's extension marketplace and telemetry. It is proprietary software, downloaded from Microsoft under its licence; VSCodium is the same editor under the MIT licence.
+meta app.discord              Discord|Network|10232832|Voice, video and text chat for communities
+about app.discord             LicenseRef-proprietary=https://discord.com/terms|Discord|https://discord.com/|Discord is a voice, video and text chat service. Its client is proprietary software, downloaded from Discord under its Terms of Service; Vesktop is a free client for the same service.
+meta app.spotify              Spotify|AudioVideo|406433792|Music and podcast streaming
+about app.spotify             LicenseRef-proprietary=https://www.spotify.com/legal/end-user-agreement/|Spotify|https://www.spotify.com/|Spotify streams music and podcasts. Its client is proprietary software, downloaded from Spotify under its Terms of Use.
+meta app.zoom                 Zoom|Network|1226272768|Video meetings, webinars and team chat
+about app.zoom                LicenseRef-proprietary=https://www.zoom.com/en/trust/terms/|Zoom Communications|https://www.zoom.com/|Zoom Workplace holds video meetings and webinars. It is proprietary software, downloaded from Zoom under its Terms of Service.
+meta app.slack                Slack|Network|149537792|Team messaging in channels and threads
+about app.slack               LicenseRef-proprietary=https://slack.com/terms-of-service|Slack Technologies|https://slack.com/|Slack is a team messaging service. Its client is proprietary software, downloaded from Slack under its Terms of Service.
+meta app.obsidian             Obsidian|Office|356610048|Knowledge base on local Markdown files, with linked notes
+about app.obsidian            LicenseRef-proprietary=https://obsidian.md/license|Dynalist|https://obsidian.md/|Obsidian writes linked notes as Markdown files in a folder on this computer. It is proprietary software, free for personal use, downloaded from its publisher under the Obsidian licence.
+meta app.1password            1Password|Utility|618921984|Password manager and digital vault
+about app.1password           LicenseRef-proprietary=https://1password.com/legal/terms-of-service|AgileBits|https://1password.com/|1Password keeps passwords, passkeys and documents in an encrypted vault that synchronises through a 1Password account. It is proprietary software, downloaded from AgileBits under its Terms of Service.
+meta app.sublime-text         Sublime Text|Development|70977536|Fast, extensible text and code editor
+about app.sublime-text        LicenseRef-proprietary=https://www.sublimehq.com/eula|Sublime HQ|https://www.sublimetext.com/|Sublime Text is a text and code editor. It is proprietary software, downloaded from Sublime HQ under its licence, which asks for a paid licence for continued use.
+meta app.opera                Opera|Network|408041472|Web browser with a built-in VPN and sidebar messengers
+about app.opera               LicenseRef-proprietary=https://legal.opera.com/eula/computers/|Opera|https://www.opera.com/|Opera is a Chromium-based web browser. It is proprietary software, downloaded from Opera under its end-user licence.
 meta app.xarchiver            Xarchiver|Utility|8986624|Create, extract and modify archives
 meta app.xournalpp            Xournal++|Office|25592832|Take handwritten notes
 meta app.xtb                  xtb|Science|6637568|Semi-empirical extended tight-binding quantum chemistry
 meta app.zathura              Zathura|Office|27887616|A minimalistic document viewer
+meta app.zotero               Zotero|Office|258781172|Collect, organise and cite research sources
+about app.zotero              AGPL-3.0-only|Corporation for Digital Scholarship|https://www.zotero.org/|Zotero collects, organises, annotates and cites research sources, and syncs them across machines. Its publisher's Linux release is fetched from zotero.org when it is installed.
 meta data.kicad-packages3d    KiCad 3D models|Development|5022056448|3D models of footprints for the KiCad 3D viewer
 meta data.tesseract-langs     Tesseract languages|Office|15237120|OCR language data: German, French, Spanish, Hindi, Simplified Chinese and Japanese, with English

@@ -1,23 +1,29 @@
 ## About
 
-Kiriki is a Yahtzee-style dice game for up to six players, each one a person or a computer player:
-roll five dice up to three times a turn and fill the score sheet. The score sheet can be printed,
-through Qt Print Support.
+Kiriki is a Yahtzee-style dice game for up to six players, each one a person or a computer player.
+On your turn you roll five dice up to three times and fill the score sheet. The score sheet can be
+printed, through Qt Print Support.
 
 ## Flags
 
-- `-D KF_SKIP_PO_PROCESSING=ON` — Skips building the interface translations, which the
-  package-wide English-only rule would remove anyway (see
+- `-D KF_SKIP_PO_PROCESSING=ON` — Skips building the interface translations, the files that hold
+  the program's text in other languages. KDOS packages are English-only, and that package-wide
+  rule would remove them anyway (see
   [Size and language policy](../../../../docs/kdos/05-developer/writing-ports.md#size-and-language-policy)).
   `kdoctools_install()` still builds the handbook in every translated language, and kpkg's
   language rule removes `/usr/share/doc/HTML/<lang>/` from the package.
 
 ## Notes
 
-Printing goes through Qt's CUPS backend, which [qt6-qtbase](#port-qt6-qtbase) is built with. Kiriki
-ships no SVG themes, so it has no SVGZ step and no gzip requirement.
+Printing goes through Qt's CUPS backend, which [qt6-qtbase](#port-qt6-qtbase) is built with. CUPS
+is a print service: it queues print jobs and sends them to printers.
 
-The window's Wayland app_id is `org.kde.kiriki`: `KAboutData` builds that desktop file name from
-the component name and its organisation domain, `kde.org`. It is the desktop entry's file name too,
-and upstream's entry sets no `StartupWMClass`, so the task manager pairs the window with its entry
+Kiriki ships no SVG themes, so it has no SVGZ step and no gzip requirement. SVGZ is an SVG image
+compressed with gzip.
+
+The window's Wayland app_id is `org.kde.kiriki`. An app_id is the name a window reports for its
+application, and the task manager uses it to find the window's desktop entry, the file that gives
+a program its menu name and icon. `KAboutData` builds that desktop file name from the component
+name and its organisation domain, `kde.org`. The desktop entry's file has the same name, and
+upstream's entry sets no `StartupWMClass`, so the task manager pairs the window with its entry
 without a patch.

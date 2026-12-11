@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gtk4
-version     = 4.24.0
+version     = 4.24.2
 release     = 1
 source      = $name-$version.tar.xz::https://download.gnome.org/sources/gtk/${version%.*}/gtk-$version.tar.xz
-sha256      = 28ba4ac1c04f86eac09b79a163cb163a4c2b54442d9f7eccc04679062a581044  gtk4-4.24.0.tar.xz
+sha256      = 05561abc25d1b1400136bf79ab68830cb4b053d1922ae97e551b3f19755bf3cb  gtk4-4.24.2.tar.xz
 description = GTK 4 widget toolkit, with the Wayland and X11 backends, Vulkan and GStreamer media
 homepage    = https://www.gtk.org/
 license     = LGPL-2.1-or-later

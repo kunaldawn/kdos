@@ -15,7 +15,12 @@
 #
 # RUNS INSIDE THE GUEST, as root, with a desktop session already up.
 #
-#   appsweep.sh <outdev> <runtime|all> [max]
+#   appsweep.sh <outdev> <runtime|all|id:ID…> [max]       the pack lane
+#   appsweep.sh <outdev> store[:<runtime>|:id:ID…] [max]  the store lane
+#   appsweep.sh --dry-run - store[:…] [max]              what it would do
+#
+# The store lane is described where it starts, below the helpers; what
+# follows here is the pack lane's.
 #
 # WHAT IT ASSERTS IS THE FIVE THINGS THAT BREAK IN THIS LANE, and nothing
 # past them: the pack mounts, the box starts, a launcher exists, a WINDOW MAPS
@@ -36,7 +41,9 @@
 
 set -u
 
-DEV="${1:?usage: appsweep.sh <outdev> <runtime|all> [max]}"
+DRY=0
+[ "${1:-}" = --dry-run ] && { DRY=1; shift; }
+DEV="${1:?usage: appsweep.sh [--dry-run] <outdev> <runtime|all|store[:…]> [max]}"
 WANT="${2:-all}"
 MAX="${3:-0}"
 
@@ -75,6 +82,290 @@ purge() {
     rm -rf "/home/$U/.local/share/kdos/boxes/$1" \
            "/home/$U/.config/kdos/boxes/$1.conf" "/tmp/$1.log"
 }
+
+# ── the store lane ─────────────────────────────────────────────────────────
+#
+# `store` sweeps the catalogue as a person meets it: every app id `kdos-appbox
+# catalogue` lists, built on this machine by `kdos app install` (the network,
+# no medium), started by `kdos app launch`, waited for in KWin's window list,
+# photographed and probed. `store:<runtime>` takes the rows whose parent is
+# that runtime, `store:id:<id> …` exactly those. Beside the window and the
+# shot it records, in store.tsv:
+#
+#   luma, theme  the active window's mean luminance and the colour scheme's
+#                window background's. A window on the other side of the
+#                middle from the scheme is `fail` with `look:`: a Qt program
+#                in Qt's built-in light palette under a dark scheme is that,
+#                and so is an application that paints a fixed scheme of its
+#                own, which the person reading the shot tells apart;
+#   gpu          what the box's processes map of Mesa (DRI and gallium
+#                drivers, libLLVM, a Vulkan ICD, a VA-API driver), after
+#                `render:` when one holds a render node open, `none:` when
+#                none does;
+#   pw           for a row in AudioVideo or on rt-media, whether PipeWire has
+#                a node whose process is one of the box's. `none` is read
+#                against what the application does at start: many open no
+#                stream until asked;
+#   portal, tray, notify   asked from inside the box, over its filtered bus:
+#                the file chooser's OpenFile, `dialog` when a window of the
+#                KDE portal maps (it is closed again) and `call` when the
+#                request was taken but no window came; the
+#                StatusNotifierWatcher's IsStatusNotifierHostRegistered; a
+#                Notify that answers an id.
+#
+# Those columns are results, not states: install, launcher, window, shot and
+# look alone decide `ok`, `skip` or `fail`. The shots are store/<id>.png, and
+# the tar written at the end is the pack lane's, with both tables.
+#
+# --dry-run reads the catalogue with $KDOS_APPBOX (default `kdos-appbox`; on
+# a host, with KDOS_CATALOGUE naming the tree's file), prints each id the
+# batch takes and the checks it would get, and touches nothing: no root, no
+# session and no network.
+STORE_TSV="$OUT/store.tsv"
+# A build pulls a runtime chain the first time: an hour before giving up.
+INSTALL_TIMEOUT=${INSTALL_TIMEOUT:-3600}
+PROBE_TIMEOUT=20
+
+store_batch() {  # prints <id> TAB <audio 0|1> for each row the batch takes
+    local want=${WANT#store}
+    want=${want#:}
+    if [ "$DRY" = 1 ]; then
+        "${KDOS_APPBOX:-kdos-appbox}" catalogue
+    else
+        asuser "kdos-appbox catalogue"
+    fi | awk -F'\t' -v want="$want" '
+        $1 !~ /^app\./ { next }
+        want ~ /^id:/ {
+            n = split(substr(want, 4), ids, " "); hit = 0
+            for (i = 1; i <= n; i++) if (ids[i] == $1) hit = 1
+            if (!hit) next
+        }
+        want != "" && want !~ /^id:/ && $5 != want { next }
+        { print $1 "\t" (($3 == "AudioVideo" || $5 == "rt-media") ? 1 : 0) }'
+}
+
+box_pids() {
+    for p in /proc/[0-9]*; do
+        { tr '\0' '\n' < "$p/environ" | grep -qx "KDOS_BOX=$1"; } 2>/dev/null \
+            && printf '%s\n' "${p#/proc/}"
+    done
+}
+
+gpu_of() {  # the box's pids
+    local node=none libs=""
+    for p in "$@"; do
+        libs="$libs $(grep -oE '[^/ ]*(_dri|_drv_video|libgallium[^/ ]*|libLLVM[^/ ]*|libvulkan_[a-z0-9]+)\.so[^/ ]*' \
+                      "/proc/$p/maps" 2>/dev/null)"
+        ls -l "/proc/$p/fd" 2>/dev/null | grep -q '/dev/dri/renderD' && node=render
+    done
+    libs=$(printf '%s\n' $libs | sort -u | paste -sd, -)
+    printf '%s:%s\n' "$node" "${libs:--}"
+}
+
+pw_node() {  # the box's pids
+    asuser "pw-dump 2>/dev/null" | python3 -c '
+import json, sys
+pids = set(sys.argv[1:])
+try:
+    objs = json.load(sys.stdin)
+except ValueError:
+    print("-")
+    sys.exit()
+print("node" if any(
+    o.get("type") == "PipeWire:Interface:Node" and
+    str(((o.get("info") or {}).get("props") or {}).get("application.process.id")) in pids
+    for o in objs) else "none")' "$@"
+}
+
+theme_luma() {
+    asuser "kreadconfig6 --file kdeglobals --group Colors:Window --key BackgroundNormal" \
+        | awk -F, 'NF >= 3 { printf "%.3f\n", (0.2126*$1 + 0.7152*$2 + 0.0722*$3) / 255; exit }'
+}
+
+shot_luma() {
+    { magick "$1" -colorspace Gray -format '%[fx:mean]' info: \
+        || convert "$1" -colorspace Gray -format '%[fx:mean]' info:; } 2>/dev/null \
+        | awk '{ printf "%.3f\n", $1; exit }'
+}
+
+inbox() {  # <box> <command line>, run inside the running box
+    asuser "KDOS_BOX_NOTERM=1 timeout $PROBE_TIMEOUT kdos-box enter $1 $2"
+}
+
+portal_windows() {
+    asuser "kdos hey list" | awk 'tolower($4) ~ /portal/ { print $1 }'
+}
+
+probe_portal() {
+    local before out new waited=0
+    before=$(portal_windows | paste -sd' ' -)
+    out=$(inbox "$1" "gdbus call --session --dest org.freedesktop.portal.Desktop \
+--object-path /org/freedesktop/portal/desktop \
+--method org.freedesktop.portal.FileChooser.OpenFile '' appsweep '{}'")
+    case "$out" in *objectpath*) ;; *) echo no; return ;; esac
+    while [ "$waited" -lt 15 ]; do
+        sleep 3; waited=$((waited + 3))
+        new=$(portal_windows | while read -r w; do
+                  case " $before " in *" $w "*) ;; *) echo "$w" ;; esac
+              done | head -1)
+        if [ -n "$new" ]; then
+            asuser "kdos hey run close $new" >/dev/null 2>&1
+            echo dialog; return
+        fi
+    done
+    echo call
+}
+
+probe_tray() {
+    case "$(inbox "$1" "gdbus call --session --dest org.kde.StatusNotifierWatcher \
+--object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get \
+org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered")" in
+        *true*) echo yes ;; *) echo no ;;
+    esac
+}
+
+probe_notify() {
+    case "$(inbox "$1" "gdbus call --session --dest org.freedesktop.Notifications \
+--object-path /org/freedesktop/Notifications \
+--method org.freedesktop.Notifications.Notify appsweep 0 '' appsweep $1 '[]' '{}' 3000")" in
+        *"(uint32 "*) echo yes ;; *) echo no ;;
+    esac
+}
+
+store_record() {  # id state reason app_id ms luma theme gpu pw portal tray notify
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@" >> "$STORE_TSV"
+    note "  $1: $2 ${3:+($3)}"
+}
+
+store_lane() {
+    local rows total n=0 id audio out rc entries term line appid waited t0 ms
+    local shot bytes luma theme look gpu pw portal tray notify pids
+    rows=$(store_batch)
+    [ -n "$rows" ] || { note "no catalogue rows match '$WANT'"; exit 1; }
+    total=$(printf '%s\n' "$rows" | wc -l)
+    if [ "$DRY" = 1 ]; then
+        printf '%s\n' "$rows" | while IFS="$(printf '\t')" read -r id audio; do
+            n=$((n + 1))
+            [ "$MAX" != 0 ] && [ "$n" -gt "$MAX" ] && break
+            printf '%s\tinstall launch window shot look gpu%s portal tray notify\n' \
+                "$id" "$([ "$audio" = 1 ] && echo ' pw')"
+        done
+        exit 0
+    fi
+    [ "$(id -u)" = 0 ] || { note "== the store lane runs as root"; exit 2; }
+    for stale in $(asuser "podman ps -aq --format '{{.Names}}'" 2>/dev/null | grep '^app\.'); do
+        purge "$stale"
+    done
+    # spectacle runs as $U and writes each shot into store/.
+    mkdir -p "$OUT/store" "$OUT/logs"
+    chown -R "$U:$U" "$OUT" 2>/dev/null || true
+    [ -f "$STORE_TSV" ] || printf 'id\tstate\treason\tapp_id\tms\tluma\ttheme\tgpu\tpw\tportal\ttray\tnotify\n' > "$STORE_TSV"
+    theme=$(theme_luma)
+    note "== store lane: $total row(s) for '$WANT', theme window luminance ${theme:--}"
+
+    # The rows come in on fd 3: su and the programs it runs read standard
+    # input, and on fd 0 they would swallow the rest of the batch.
+    while IFS="$(printf '\t')" read -r id audio <&3; do
+        cut -f1 "$STORE_TSV" | grep -qx "$id" && continue
+        n=$((n + 1))
+        [ "$MAX" != 0 ] && [ "$n" -gt "$MAX" ] && break
+        note "-- [$n/$total] $id"
+
+        out=$(asuser "timeout $INSTALL_TIMEOUT kdos app install $id"); rc=$?
+        printf '%s\n' "$out" > "$OUT/logs/$id.install.log"
+        if [ "$rc" != 0 ]; then
+            store_record "$id" fail "install: $(printf '%s' "$out" | tail -1 | cut -c1-70)" \
+                - 0 - "${theme:--}" - - - - -
+            purge "$id"; continue
+        fi
+
+        # The box's own launchers name it between the binary and the verb.
+        entries=$(grep -ls "^Exec=kdos-appbox \(-b\|--box\) $id " \
+                  /home/$U/.local/share/applications/*.desktop 2>/dev/null)
+        if [ -z "$entries" ]; then
+            if awk -F'\t' -v p="$id" '$3 == p { f = 1 } END { exit !f }' \
+                   "/home/$U/.local/share/kdos/alien-apps" 2>/dev/null; then
+                store_record "$id" skip "command-only row (no desktop entry)" \
+                    - 0 - "${theme:--}" - - - - -
+            else
+                store_record "$id" fail "no launcher" - 0 - "${theme:--}" - - - - -
+            fi
+            purge "$id"; continue
+        fi
+        term=""
+        printf '%s\n' "$entries" | xargs -r grep -lq '^Terminal=true' 2>/dev/null \
+            && term=org.kde.konsole
+        t0=$(date +%s%3N)
+        if [ -n "$term" ]; then
+            asuser "nohup konsole -e kdos app launch $id >/tmp/$id.log 2>&1 &" >/dev/null 2>&1
+        else
+            asuser "nohup kdos app launch $id >/tmp/$id.log 2>&1 &" >/dev/null 2>&1
+        fi
+        appid=""; line=""; waited=0
+        while [ "$waited" -lt "$LAUNCH_TIMEOUT" ]; do
+            sleep 3; waited=$((waited + 3))
+            # the pack lane's rule: the box column exactly, else an X11
+            # window (box `-`) by its class against the id less `app.`
+            line=$(asuser "kdos hey list" | awk -v b="$id" -v sh="${id#app.}" -v t="$term" '
+                $5 == b { print; exit }
+                $5 == "-" && tolower($4) == tolower(sh) { print; exit }
+                t != "" && $4 == t { print; exit }')
+            [ -n "$line" ] && { appid=$(printf '%s' "$line" | awk '{print $4}'); break; }
+        done
+        ms=$(( $(date +%s%3N) - t0 ))
+        cp "/tmp/$id.log" "$OUT/logs/$id.log" 2>/dev/null
+        if [ -z "$appid" ]; then
+            store_record "$id" fail "no window: $(tail -1 "/tmp/$id.log" 2>/dev/null | cut -c1-70)" \
+                - "$ms" - "${theme:--}" - - - - -
+            purge "$id"; continue
+        fi
+
+        asuser "kdos hey run activate $(printf '%s' "$line" | awk '{print $1}')" >/dev/null 2>&1
+        sleep "$SETTLE"
+        shot="$OUT/store/$id.png"
+        asuser "spectacle -b -n -a -o $shot" >/dev/null 2>&1
+        bytes=$(stat -c %s "$shot" 2>/dev/null || echo 0)
+        luma=-; look=match
+        if [ "$bytes" != 0 ]; then
+            luma=$(shot_luma "$shot"); luma=${luma:--}
+            [ -n "$theme" ] && [ "$luma" != - ] && look=$(awk -v w="$luma" -v t="$theme" \
+                'BEGIN { print ((t < 0.5 && w > 0.6) || (t >= 0.5 && w < 0.4)) ? "mismatch" : "match" }')
+        fi
+
+        pids=$(box_pids "$id" | paste -sd' ' -)
+        gpu=$(gpu_of $pids)
+        pw=-
+        [ "$audio" = 1 ] && pw=$(pw_node $pids)
+        portal=$(probe_portal "$id")
+        tray=$(probe_tray "$id")
+        notify=$(probe_notify "$id")
+
+        if [ "$bytes" = 0 ]; then
+            store_record "$id" fail "no shot" "$appid" "$ms" - "${theme:--}" \
+                "$gpu" "$pw" "$portal" "$tray" "$notify"
+        elif [ "$look" = mismatch ]; then
+            store_record "$id" fail "look: window $luma under a scheme of $theme" \
+                "$appid" "$ms" "$luma" "$theme" "$gpu" "$pw" "$portal" "$tray" "$notify"
+        else
+            store_record "$id" ok "" "$appid" "$ms" "$luma" "${theme:--}" \
+                "$gpu" "$pw" "$portal" "$tray" "$notify"
+        fi
+        purge "$id"
+    done 3<<EOF
+$rows
+EOF
+
+    chown -R "$U:$U" "$OUT" 2>/dev/null || true
+    note "== $(($(grep -c . "$STORE_TSV") - 1)) row(s); writing the tar to $DEV"
+    tar cf "$DEV" -C /var/tmp sweep 2>/dev/null && note "== written" || note "== TAR FAILED"
+    sync
+    exit 0
+}
+
+case "$WANT" in
+    store|store:*) store_lane ;;
+esac
+[ "$DRY" = 1 ] && { note "only the store lane has a dry run"; exit 2; }
 
 # ── the medium, which nothing mounts on an installed system ────────────────
 #
@@ -244,9 +535,9 @@ for id in $ids; do
         # failures would move the number in the direction that flatters us
         # while making it mean nothing — and recording them as passes would be
         # worse. `kdos doctor`'s three-state rule, on a different subject.
+        # Xwayland is built with GLX, so a GLX error is the box's or the
+        # driver's and falls through to `fail` with its own line.
         case "$log" in
-            *GLX*|*"GetGLXVersion"*|*"Could not find a decent"*)
-                record "$id" skip "no GLX: Xwayland is built -Dglx=false" - - "$ms" 0 ;;
             *"libGL error"*|*"failed to load driver"*|*"Failed to initialize EGL"*|\
             *"OpenGL 3"*|*"GL context"*|*"does not seem to support OpenGL"*|*"requires OpenGL"*|\
             *"Could not initialize display"*)

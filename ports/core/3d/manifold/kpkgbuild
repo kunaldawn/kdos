@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = manifold
-version     = 3.5.4
+version     = 3.5.5
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/elalish/manifold/archive/refs/tags/v$version.tar.gz
-sha256      = ce2f8b7798409b9f07e092c0ec0524ed0806431e01aea4020b65d0e934ea9438  manifold-3.5.4.tar.gz
+sha256      = e4542acaa8852e7151928a78f908711bf30f4da5132c0f735f1ba739997e19d1  manifold-3.5.5.tar.gz
 description = Guaranteed-manifold mesh boolean library, the geometry kernel OpenSCAD renders with
 homepage    = https://github.com/elalish/manifold
 license     = Apache-2.0

@@ -48,6 +48,8 @@ static void names(void)
 	cat_chk(box_name_ok("a-b_c.9"), "letters, digits, dot, dash, underscore");
 	cat_chk(!box_name_ok("-x"), "a leading dash is an option, not a name");
 	cat_chk(!box_name_ok(".x"), "a leading dot is not a name");
+	cat_chk(!box_name_ok("_x"), "a leading underscore is not a container name");
+	cat_chk(box_name_ok("9x"), "a leading digit is a name");
 	cat_chk(!box_name_ok("a/b"), "a slash is never in a name");
 	cat_chk(!box_name_ok(""), "an empty name is no name");
 	cat_chk(!box_name_ok("a b"), "a space is never in a name");

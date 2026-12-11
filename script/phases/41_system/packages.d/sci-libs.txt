@@ -72,3 +72,4 @@ spooles
 suitesparse
 qrupdate
 sundials
+kissfft

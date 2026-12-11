@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kpipewire
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 80d5bb3a95018f67f7476570ac8aad91872188cf2e6536cf81e9347b4adfefec  kpipewire-6.8.2.tar.xz
+sha256      = 46ac2f7ddb4e2b4ea7580174cc52341b0702904a4e40edfc6e3aad5d859f52ce  kpipewire-6.8.4.tar.xz
 description = Qt and QML components for PipeWire screen-cast streams: display, DMA-BUF import and recording
 homepage    = https://invent.kde.org/plasma/kpipewire
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND GPL-2.0-or-later AND Apache-2.0

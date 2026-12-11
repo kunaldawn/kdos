@@ -1,0 +1,9 @@
+[Sound Theme]
+Name=KDOS Winter
+Comment=Sleigh bells for the login, the logout and the notification; the KDOS voices for the rest
+Inherits=kdos,ocean,freedesktop
+Example=desktop-login
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

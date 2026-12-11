@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kontactinterface
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = c318a9eaef9df8f3e3bce515f4379c5284255f7b2cb424950ae7cc5fff99eca3  kontactinterface-26.08.2.tar.xz
+sha256      = 2d716db0bf8156f303506f6e73147e0aeaba459835bbc754a556a1094fd36876  kontactinterface-26.12.0.tar.xz
 description = KDE PIM library that embeds PIM applications in Kontact as plugins
 homepage    = https://invent.kde.org/pim/kontactinterface
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-3-Clause AND CC0-1.0 AND MIT

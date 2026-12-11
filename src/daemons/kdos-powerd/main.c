@@ -750,6 +750,14 @@ static bool run_bootctl(const char *verb, const char *word)
  * partner because the greeter never follows day and night, so this copies
  * files and generates nothing as root.
  *
+ * THE PICTURE IS THE WINTER ONE WHILE THE SNOW SPLASH IS CHOSEN. The two are
+ * one machine choice, the holiday look before a login: kp_splash_set keeps
+ * $ETC/kdos/season while the motion is `snow`, and with it present the
+ * copy takes the set's winter.png (kdos-addons' winter picture, dimmed the
+ * way background.png is) in place of background.png. A set without one
+ * keeps background.png, so a machine without kdos-addons still gets a
+ * picture.
+ *
  * WRITTEN AS THE GREETER'S OWN ACCOUNT. sddm's home is that account's to
  * change, so a root writer there would follow whatever link the account had
  * left in place of a file. A child with sddm's uid and gid and no other group
@@ -773,6 +781,8 @@ static bool run_bootctl(const char *verb, const char *word)
 #define KP_GREETER_USER "sddm"
 #define KP_GREETER_BG   "background.png"
 #define KP_GREETER_PIC  "kdos-background.png"
+#define KP_GREETER_WINTER "winter.png"
+#define KP_SEASON_FILE  "season"
 
 static const char *const KP_GREETER_FILES[] = {
 	"kdeglobals", "plasmarc", "kcminputrc", NULL
@@ -831,8 +841,9 @@ static int copy_atomic(const char *src, const char *dst)
 	return ok;
 }
 
-/* The copy itself, run in the child: `set` is one accent's directory. */
-static int greeter_copy(const char *set, const char *home)
+/* The copy itself, run in the child: `set` is one accent's directory and
+ * `bg` the picture in it to show. */
+static int greeter_copy(const char *set, const char *home, const char *bg)
 {
 	/* Sized for greeter_set's `set` and `home` plus a name each. */
 	char src[416], cfg[280], dst[320];
@@ -842,7 +853,7 @@ static int greeter_copy(const char *set, const char *home)
 		if (access(src, R_OK) != 0)
 			return -1;
 	}
-	snprintf(src, sizeof(src), "%s/%s", set, KP_GREETER_BG);
+	snprintf(src, sizeof(src), "%s/%s", set, bg);
 	if (access(src, R_OK) != 0)
 		return -1;
 
@@ -855,7 +866,7 @@ static int greeter_copy(const char *set, const char *home)
 		if (copy_atomic(src, dst) != 0)
 			return -1;
 	}
-	snprintf(src, sizeof(src), "%s/%s", set, KP_GREETER_BG);
+	snprintf(src, sizeof(src), "%s/%s", set, bg);
 	snprintf(dst, sizeof(dst), "%s/%s", home, KP_GREETER_PIC);
 	return copy_atomic(src, dst);
 }
@@ -893,10 +904,18 @@ static void greeter_home(const char *home, uid_t uid, gid_t gid)
 		(void)chmod(home, 0750);
 }
 
+static bool season_on(void)
+{
+	char path[352];
+
+	snprintf(path, sizeof(path), "%s/kdos/%s", kp_etc(), KP_SEASON_FILE);
+	return access(path, F_OK) == 0;
+}
+
 static bool greeter_set(const char *accent)
 {
-	const char *sets;
-	char home[256], set[384];
+	const char *sets, *bg = KP_GREETER_BG;
+	char home[256], set[384], pic[416];
 	uid_t uid = 0;
 	gid_t gid = 0;
 	bool drop = !kp_testing();
@@ -924,6 +943,9 @@ static bool greeter_set(const char *accent)
 		kb_strlcpy(home, h, sizeof(home));
 	}
 	snprintf(set, sizeof(set), "%s/%s", sets, accent);
+	snprintf(pic, sizeof(pic), "%s/%s", set, KP_GREETER_WINTER);
+	if (season_on() && access(pic, R_OK) == 0)
+		bg = KP_GREETER_WINTER;
 
 	pid = fork();
 	if (pid < 0)
@@ -934,7 +956,7 @@ static bool greeter_set(const char *accent)
 			     geteuid() != uid))
 			_exit(1);
 		umask(022);
-		_exit(greeter_copy(set, home) == 0 ? 0 : 1);
+		_exit(greeter_copy(set, home, bg) == 0 ? 0 : 1);
 	}
 	while (waitpid(pid, &st, 0) < 0)
 		if (errno != EINTR)
@@ -1015,13 +1037,19 @@ const char *kp_accent_get(void)
 
 /* ── the splash's motion ───────────────────────────────────────────────────
  *
- * kdos-splash draws a flat mark in Modern and a CRT power-on in Phosphor
- * mode. It runs in the initramfs before any root filesystem is mounted, so
- * the kernel command line is the one thing it can read, and the word is
- * `kdos.splash=` on every KDOS entry in limine.conf: kdos-bootctl's `splash`
- * verb writes it. The argument is one of two words, compared whole.
+ * kdos-splash draws a flat mark in Modern, a CRT power-on in Phosphor mode
+ * and Modern with falling snow for the holiday look. It runs in the
+ * initramfs before any root filesystem is mounted, so the kernel command
+ * line is the one thing it can read, and the word is `kdos.splash=` on every
+ * KDOS entry in limine.conf: kdos-bootctl's `splash` verb writes it. The
+ * argument is one of three words, compared whole.
+ *
+ * `snow` is also the login screen's winter picture (greeter_set): the season
+ * file is written before the copy and removed by any other motion, and the
+ * greeter is copied again only when the file is made or removed, so a
+ * machine that never chose snow is never touched here.
  */
-static const char *const KP_MOTIONS[] = { "phosphor", "modern", NULL };
+static const char *const KP_MOTIONS[] = { "phosphor", "snow", "modern", NULL };
 
 bool kp_splash_ok(const char *motion)
 {
@@ -1033,17 +1061,35 @@ bool kp_splash_ok(const char *motion)
 
 int kp_splash_set(const char *motion, char *out, size_t nout)
 {
+	char dir[320], path[352];
+	bool was, want = !strcmp(motion, "snow");
+
 	if (!kp_splash_ok(motion)) {
-		snprintf(out, nout,
-			 "err not a splash motion (phosphor or modern)\n");
+		snprintf(out, nout, "err not a splash motion (phosphor, snow or "
+				    "modern)\n");
 		return -1;
+	}
+	snprintf(dir, sizeof(dir), "%s/kdos", kp_etc());
+	snprintf(path, sizeof(path), "%s/%s", dir, KP_SEASON_FILE);
+	was = access(path, F_OK) == 0;
+	if (want && !was) {
+		kb_mkdir_p(dir);
+		if (kb_write_file_atomic(path, "winter\n") != 0)
+			want = false;
+	} else if (!want && was) {
+		unlink(path);
 	}
 	/* Unchanged is not an error, for the accent's reason: on the ISO the
 	 * boot menu cannot be written, and Phosphor mode still turns on. */
-	if (run_bootctl("splash", motion))
+	bool menu = run_bootctl("splash", motion);
+	bool greeter = want == was || greeter_set(kp_accent_get());
+
+	if (menu && greeter)
 		snprintf(out, nout, "ok %s\n", motion);
 	else
-		snprintf(out, nout, "ok %s (boot menu unchanged)\n", motion);
+		snprintf(out, nout, "ok %s (%s unchanged)\n", motion,
+			 !menu && !greeter ? "boot menu and login screen"
+			 : !menu ? "boot menu" : "login screen");
 	return 0;
 }
 
@@ -1233,7 +1279,7 @@ static int usage(void)
 		"       kdos-power ping\n"
 		"       kdos-power firewall list|knocks|<service> on|off\n"
 		"       kdos-power accent <scheme>\n"
-		"       kdos-power splash phosphor|modern\n");
+		"       kdos-power splash phosphor|snow|modern\n");
 	return 2;
 }
 
@@ -1458,7 +1504,7 @@ int main(int argc, char **argv)
 					"<service> on|off\n"
 					"       kdos-powerd --accent <scheme>\n"
 					"       kdos-powerd --splash "
-					"phosphor|modern\n"
+					"phosphor|snow|modern\n"
 					"       kdos-powerd --file-sharing\n");
 			return 2;
 		}

@@ -2,8 +2,11 @@
 
 <!-- kfs:order preface conventions reading-a-package-page -->
 
-Before the build starts, three short chapters set out who this book is for, how its commands and
-figures are written, and how to read the package pages that make up most of it.
+Three short chapters come before the build starts:
+
+- The first says who this book is for.
+- The second explains how the book writes its commands and figures.
+- The third shows you how to read a package page. Package pages make up most of the book.
 
 ## See also
 

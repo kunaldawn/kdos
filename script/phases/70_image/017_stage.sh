@@ -21,9 +21,9 @@
 # `kpkg remove` over build/fs would delete most of the build.
 #
 # THE SET IS script/lib/imageset.py's (ports/base, ports/buildonly), read from
-# the repository at /kdos. kpkg remove takes the dropped names in one run, so
-# no removal is refused for a reverse dependency that is also going, and its
-# index triggers rebuild the caches (fonts, icons, MIME, desktop entries,
+# the repository at /kdos. kpkg remove checks no reverse dependency, so it
+# refuses no dropped name, and it takes them all in one run, so its index
+# triggers rebuild the caches (fonts, icons, MIME, desktop entries,
 # ld.so.cache) once for the trimmed tree. Every later step — the cleanup, the
 # orphan sweep, the launchers, the indexes and 087_gates.sh's linkcheck and
 # entrycheck — reads this tree, so a package the base needs at run time and

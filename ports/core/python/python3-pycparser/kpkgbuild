@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pycparser
-version     = 3.0
+version     = 3.12
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pycparser/pycparser-$version.tar.gz
-sha256      = 600f49d217304a5902ac3c37e1281c9fe94e4d0489de643a9504c5cdfdfc6b29  python3-pycparser-3.0.tar.gz
+sha256      = f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6  python3-pycparser-3.12.tar.gz
 description = A C parser in pure python — what cffi reads a header with
 homepage    = https://github.com/eliben/pycparser
 license     = BSD-3-Clause

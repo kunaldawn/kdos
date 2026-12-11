@@ -7,5 +7,6 @@ see: tmp-mode-1777
 which is why rcS runs an explicit `chmod 1777 /tmp` after `mount -a` even
 though fstab already says mode=1777.
 
-This is the second half of the /tmp bug and the half that is easy to leave out
-after fixing the first.
+Both are needed: the fstab line gives every fresh mount of /tmp the right
+mode, and the chmod corrects a /tmp that was already mounted 0755 before
+`mount -a` ran, which no remount can.

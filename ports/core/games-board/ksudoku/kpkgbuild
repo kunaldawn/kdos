@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ksudoku
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2c273747dec718c3a7a09e59f3619c3c3330438a9b828de8d2610820613bda66  ksudoku-26.08.2.tar.xz
+sha256      = 80e2cd73c5425a0f857eb54b5ce621f41863afb22c0d2da388bd7b3b2149e0d6  ksudoku-26.12.0.tar.xz
 description = Sudoku, jigsaw, killer and 3-D Roxdoku puzzles, generated and solved
 homepage    = https://apps.kde.org/ksudoku/
 license     = GPL-2.0-or-later

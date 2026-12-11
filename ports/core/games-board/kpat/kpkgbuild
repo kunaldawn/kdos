@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = kpat
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6f4b69ebde5602d808fe857e989568255be2c3a9b8f36c8adaa959fe529b1a17  kpat-26.08.2.tar.xz
+sha256      = e19a9fa2e8ddb35b3277725bfaba6c6f4b025f4f6917e3180ece8cc892ce2476  kpat-26.12.0.tar.xz
 description = KPatience — fourteen solitaire card games, with a solver for each deal
 homepage    = https://apps.kde.org/kpat/
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland qt6-qtsvg kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kguiaddons ki18n kio knewstuff kwidgetsaddons kxmlgui kdoctools libkdegames freecell-solver black-hole-solver
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtwayland qt6-qtsvg kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kguiaddons ki18n kio knewstuff kwidgetsaddons kxmlgui kdoctools libkdegames freecell-solver black-hole-solver gzip

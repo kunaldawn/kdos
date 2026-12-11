@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = okular
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = f9b39abcb7c6c3ace5d7acf669fa7ed47cf3aa7b932a8b6abe2abbd8075fc9f5  okular-26.08.2.tar.xz
+sha256      = f082e32237f241631ff57e0bda49892450dea4d12f0ab305f5bee19f58243e0c  okular-26.12.0.tar.xz
 description = Universal document viewer — PDF, PostScript, DjVu, EPUB, XPS, comics, Markdown
 homepage    = https://okular.kde.org/
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtspeech karchive kbookmarks kcolorscheme kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdoctools ki18n kiconthemes kio kparts kservice ktextwidgets kwallet kwidgetsaddons kwindowsystem kxmlgui purpose threadweaver phonon zlib freetype2 libtiff poppler libspectre libkexiv2 djvulibre ebook-tools discount kdegraphics-mobipocket
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtspeech karchive kbookmarks kcolorscheme kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdoctools ki18n kiconthemes kio kparts kservice ktextwidgets kwallet kwidgetsaddons kwindowsystem kxmlgui purpose threadweaver zlib freetype2 libtiff poppler libspectre libkexiv2 djvulibre ebook-tools discount kdegraphics-mobipocket qt6-qtmultimedia

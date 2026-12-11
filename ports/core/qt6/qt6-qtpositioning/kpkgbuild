@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtpositioning
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtpositioning
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = b060d410fac7413b05a0e7938bbf3325f7ad08d7df14af3956270f0696e76763  qt6-qtpositioning-6.12.0.tar.xz
+sha256      = 8d8a27660c52c45ad71ab552968c1b073912cd09a4eb864ef67b7d6133e74fef  qt6-qtpositioning-6.12.1.tar.xz
 description = Qt 6 Positioning — position sources from GeoClue and NMEA
 homepage    = https://www.qt.io
 license     = LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only

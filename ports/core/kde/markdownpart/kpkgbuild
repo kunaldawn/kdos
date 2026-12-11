@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = markdownpart
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 7786fa67079b23ddedb39660e06d124f2bccf8fe8486c386d80ead1bcd4118c2  markdownpart-26.08.2.tar.xz
+sha256      = 947ff69f990c8e5a8673b857efbb859a9ec5de29824c7b7f40892a849a2744c0  markdownpart-26.12.0.tar.xz
 description = KParts viewer for Markdown documents, behind Kate's Markdown preview and Konqueror
 homepage    = https://invent.kde.org/utilities/markdownpart
 license     = LGPL-2.1-or-later AND CC0-1.0

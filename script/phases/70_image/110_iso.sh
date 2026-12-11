@@ -55,6 +55,16 @@ else
     exit 1
 fi
 
+# 1a. The image record: on a release build, the signed manifest of the
+# release's slot image as the root's /var/lib/kdos/image/MANIFEST, which a
+# machine installed from this ISO takes the next release's delta by.
+# script/lib/imagerecord.sh says what it checks and why a first release
+# build has none yet; the manifest itself never lists the record, since
+# every image leaves var/lib/kdos/image out.
+bash /kdos/script/lib/imagerecord.sh --root / --release "${KDOS_GIT_RELEASE:-}" \
+    --image "/kdos/build/release/${KDOS_GIT_RELEASE:-none}/image" \
+    --tree "$(awk '$1 == "commit" { print $2; exit }' /kdos/build/image-ports/ports/TREE 2>/dev/null)"
+
 # 2. Create System SquashFS
 #
 # zstd AT LEVEL 19 BY DEFAULT: the smallest image whose reads stay cheap,
@@ -196,7 +206,10 @@ fi
 # sources, script/ and fs/. Opt-in because of its size: ports/ is tens of
 # gigabytes of upstream tarballs that are already compressed, and squashing them again
 # buys nothing.
-# `make build KDOS_ISO_SOURCES=1` is a developer stick, not the default one.
+# `make build KDOS_ISO_SOURCES=1` is a developer stick and, built from a
+# release tag, the full offline ISO a release publishes in parts beside the
+# live one. It is written as kdos-full.iso, never over kdos.iso, so the live
+# ISO of the same tree survives the second build of the image.
 #
 # The copy reads the tree where the chroot mounts it: ports/ at /ports, and
 # src/, script/, fs/, the Makefile and the Dockerfile bound back over /kdos,
@@ -320,9 +333,10 @@ fi
 #
 # TEN SECONDS IS A COUNTDOWN SOMEBODY CAN ACT ON. Every second of it is boot
 # time spent before the kernel exists, with nothing else running, so it is
-# bought rather than free — but the menu is the only way to reach the verbose
-# entry, the clean session and memtest86+, and a machine that will not boot
-# needs one of those. A countdown short enough to miss makes them unreachable
+# bought rather than free — but the menu is the only way to reach the screen
+# reader, the verbose entry, the clean session and memtest86+, and a person
+# who cannot see the screen or a machine that will not boot needs one of
+# those. A countdown short enough to miss makes them unreachable
 # on exactly the machine that needs them, which costs far more than the wait.
 # Up or Down stops it and leaves the menu up indefinitely; Enter, Space and
 # Right boot the highlighted entry at once, as Limine reads them as "boot" even
@@ -381,6 +395,12 @@ esac
 printf '%s\n' "$MEDIUM_ID" > $ISO_ROOT/kdos-medium.id
 echo "Medium id: $MEDIUM_ID"
 
+# THE SCREEN-READER ENTRY IS SECOND, so the way to it is one key that needs no
+# sight of the menu: Down, then Enter, within the countdown. It is the first
+# entry plus `kdos.screenreader`, which 64_live-screenreader.sh reads to turn
+# Orca on for the live account before the session starts. The word is this
+# medium's own: no installed system's entry carries it, and an installed
+# system's init ignores it.
 cat > $ISO_ROOT/boot/limine/limine.conf <<EOF
 timeout: 10
 default_entry: 1
@@ -395,6 +415,13 @@ $FONT_LINES
     path: boot():/boot/vmlinuz
     module_path: boot():/boot/initrd.img
     cmdline: root=/dev/ram0 rw console=tty0 console=ttyS0,115200n8 quiet loglevel=3 kdos.medium=$MEDIUM_ID
+
+/KDOS Live (screen reader)
+    comment: Start KDOS with the Orca screen reader speaking
+    protocol: linux
+    path: boot():/boot/vmlinuz
+    module_path: boot():/boot/initrd.img
+    cmdline: root=/dev/ram0 rw console=tty0 console=ttyS0,115200n8 quiet loglevel=3 kdos.screenreader kdos.medium=$MEDIUM_ID
 
 /KDOS Live (clean session)
     comment: Ignore the persistence store and start fresh
@@ -454,7 +481,7 @@ fi
 #   --protective-msdos-label            an MBR for the firmware that wants one
 #   limine bios-install                 the BIOS boot code in that MBR
 #
-# THE VOLUME ID NAMES THE RELEASE, KDOS_0_2_1 for 0.2.1, so a file manager,
+# THE VOLUME ID NAMES THE RELEASE, KDOS_0_3 for 0.3, so a file manager,
 # blkid and a stick tool say which KDOS a medium holds. ISO 9660 allows only
 # A-Z, 0-9 and `_` there, at most 32 of them, so the release is upper-cased,
 # every other character becomes `_` and the id is cut at 32. Nothing finds
@@ -475,6 +502,9 @@ LIVE_VOLID="${LIVE_VOLID:0:32}"
 
 echo "Generating ISO..."
 ISO_BUILD=/kdos/build/iso-build
+ISO_NAME=kdos.iso
+[ "${KDOS_ISO_SOURCES:-0}" != "1" ] || ISO_NAME=kdos-full.iso
+ISO_OUT=$ISO_BUILD/$ISO_NAME
 mkdir -p $ISO_BUILD
 rm -f $ISO_BUILD/efiboot.img
 
@@ -489,7 +519,7 @@ xorriso -as mkisofs \
     --efi-boot boot/limine/limine-uefi-cd.bin \
     -efi-boot-part --efi-boot-image \
     --protective-msdos-label \
-    -o $ISO_BUILD/kdos.iso \
+    -o $ISO_OUT \
     $ISO_ROOT
 
 # THE BIOS BOOT CODE GOES IN AFTERWARDS, because it is written into the MBR of
@@ -497,7 +527,7 @@ xorriso -as mkisofs \
 # sector to chain into limine-bios.sys. Without it the UEFI paths still work
 # and a BIOS machine reads a disk with no boot code and moves on to the next
 # device, which looks exactly like a machine that was never offered the stick.
-limine bios-install $ISO_BUILD/kdos.iso
+limine bios-install $ISO_OUT
 
 # EVERY BOOT PATH IS VERIFIED, NOT ASSUMED, because all four fail silently.
 # xorriso accepts a boot flag it has nothing to act on without a word, and the
@@ -511,12 +541,12 @@ limine bios-install $ISO_BUILD/kdos.iso
 # only the GPT name fails a perfectly bootable image, and matching only the MBR
 # one would fail if that conversion ever stopped happening.
 iso_fail=0
-if ! fdisk -l $ISO_BUILD/kdos.iso 2>/dev/null \
+if ! fdisk -l $ISO_OUT 2>/dev/null \
      | grep -Eq "EFI System|EFI \(FAT"; then
     echo "FATAL: no EFI System partition — UEFI would not boot from a stick" >&2
     iso_fail=1
 fi
-if [ "$(dd if=$ISO_BUILD/kdos.iso bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" != "55aa" ]; then
+if [ "$(dd if=$ISO_OUT bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" != "55aa" ]; then
     echo "FATAL: no MBR boot signature — BIOS would not boot from a stick" >&2
     iso_fail=1
 fi
@@ -531,7 +561,7 @@ fi
 # single `*`, so the dump of an empty boot area is not all zeros but zeros and
 # an asterisk — and every test for "all zero" answers no. That reads as boot
 # code being present on an image that has none.
-if [ -z "$(dd if=$ISO_BUILD/kdos.iso bs=440 count=1 2>/dev/null \
+if [ -z "$(dd if=$ISO_OUT bs=440 count=1 2>/dev/null \
            | od -An -tx1 -v | tr -d ' \n0')" ]; then
     echo "FATAL: the MBR boot code area is empty — limine bios-install did" >&2
     echo "       not run, so BIOS would not boot from a stick" >&2
@@ -540,17 +570,17 @@ fi
 # And the medium id reaches every live entry: an entry without it, or with
 # another build's, boots a kernel that refuses this medium's system.sfs.
 if [ "$(grep -c "^    cmdline: root=/dev/ram0 rw .* kdos.medium=$(cat $ISO_ROOT/kdos-medium.id)\$" \
-          $ISO_ROOT/boot/limine/limine.conf)" != 3 ]; then
-    echo "FATAL: the three live entries do not all name kdos.medium=$(cat $ISO_ROOT/kdos-medium.id)" >&2
+          $ISO_ROOT/boot/limine/limine.conf)" != 4 ]; then
+    echo "FATAL: the four live entries do not all name kdos.medium=$(cat $ISO_ROOT/kdos-medium.id)" >&2
     iso_fail=1
 fi
 # And the installer's copies of it: the Volume Set and Publisher Identifiers,
 # without which every copy of this medium is offered as an erase target.
-if [ "$(dd if=$ISO_BUILD/kdos.iso bs=1 skip=$((0x8000 + 190)) count=16 2>/dev/null)" != "$MEDIUM_ID" ]; then
+if [ "$(dd if=$ISO_OUT bs=1 skip=$((0x8000 + 190)) count=16 2>/dev/null)" != "$MEDIUM_ID" ]; then
     echo "FATAL: the image's Volume Set Identifier is not the medium id $MEDIUM_ID" >&2
     iso_fail=1
 fi
-if [ "$(dd if=$ISO_BUILD/kdos.iso bs=1 skip=$((0x8000 + 318)) count=16 2>/dev/null)" != "${MEDIUM_ID^^}" ]; then
+if [ "$(dd if=$ISO_OUT bs=1 skip=$((0x8000 + 318)) count=16 2>/dev/null)" != "${MEDIUM_ID^^}" ]; then
     echo "FATAL: the image's Publisher Identifier is not the medium id $MEDIUM_ID" >&2
     iso_fail=1
 fi
@@ -558,29 +588,48 @@ fi
 
 # 5. The release size gate
 #
-# A RELEASE ISO IS ONE RELEASE ASSET, and GitHub refuses an asset past 2 GiB;
-# 1,900 MiB is the limit ports/srclib.sh's SRC_PART_SIZE names for every
-# other asset, so nobody downloading a release joins parts. A base image
-# (KDOS_IMAGE=base) larger than KDOS_ISO_MAX bytes fails here, and the failure
-# prints the image ledger's top twenty (088_ledger.sh), so the build that
-# stops names what the image spends its bytes on. KDOS_ISO_GATE=0 is a
-# developer image and passes; a KDOS_IMAGE=full image carries every package
-# and is never a release, so it is never gated. The ISO stays on disk either
-# way, for the rig.
-ISO_MAX="${KDOS_ISO_MAX:-1992294400}"
+# A RELEASE ISO IS ONE RELEASE ASSET, and GitHub refuses an asset of 2 GiB or
+# more; ports/publish uploads one under that whole, so nobody downloading a
+# release joins parts. A base image (KDOS_IMAGE=base) larger than
+# KDOS_ISO_MAX bytes fails here, and the failure prints the image ledger's
+# top twenty (088_ledger.sh), so the build that stops names what the image
+# spends its bytes on. The default, 2,040 MiB, is 8 MiB under GitHub's
+# limit, so an image that passes goes up as one asset. KDOS_ISO_GATE=0 is a developer image
+# and passes; a KDOS_IMAGE=full image carries every package and is never a
+# release, so KDOS_ISO_MAX never stops it. A KDOS_ISO_SOURCES=1 image is
+# published in parts, so KDOS_ISO_MAX means nothing to it:
+# KDOS_ISO_SOURCES_MAX is its limit, for a base and a full image alike, and
+# 0 sets none. The ISO stays on disk either way, for the rig.
 ISO_GATE="${KDOS_ISO_GATE:-1}"
-case "$ISO_MAX" in
-    ''|*[!0-9]*|0*) echo "FATAL: KDOS_ISO_MAX=$ISO_MAX is not a positive number of bytes" >&2; exit 1 ;;
-esac
 case "$ISO_GATE" in
     0|1) ;;
     *) echo "FATAL: KDOS_ISO_GATE=$ISO_GATE is not 0 or 1" >&2; exit 1 ;;
 esac
-iso_size=$(stat -c %s $ISO_BUILD/kdos.iso)
-echo "ISO size: $iso_size bytes ($((iso_size / 1048576)) MiB); limit $ISO_MAX bytes ($((ISO_MAX / 1048576)) MiB)"
-if [ "${KDOS_IMAGE:-base}" = base ] && [ "$ISO_GATE" = 1 ] && [ "$iso_size" -gt "$ISO_MAX" ]; then
-    echo "FATAL: $ISO_BUILD/kdos.iso is $iso_size bytes, over the release limit of $ISO_MAX" >&2
-    echo "       (KDOS_ISO_MAX); KDOS_ISO_GATE=0 builds it as a developer image" >&2
+if [ "${KDOS_ISO_SOURCES:-0}" = "1" ]; then
+    ISO_MAX="${KDOS_ISO_SOURCES_MAX:-0}"
+    ISO_MAX_NAME=KDOS_ISO_SOURCES_MAX
+    case "$ISO_MAX" in
+        0) ;;
+        ''|*[!0-9]*|0*) echo "FATAL: KDOS_ISO_SOURCES_MAX=$ISO_MAX is not 0 or a positive number of bytes" >&2; exit 1 ;;
+    esac
+    [ "$ISO_MAX" != 0 ] || ISO_GATE=0
+else
+    ISO_MAX="${KDOS_ISO_MAX:-2139095040}"
+    ISO_MAX_NAME=KDOS_ISO_MAX
+    case "$ISO_MAX" in
+        ''|*[!0-9]*|0*) echo "FATAL: KDOS_ISO_MAX=$ISO_MAX is not a positive number of bytes" >&2; exit 1 ;;
+    esac
+    [ "${KDOS_IMAGE:-base}" = base ] || ISO_GATE=0
+fi
+iso_size=$(stat -c %s $ISO_OUT)
+if [ "$ISO_MAX" = 0 ]; then
+    echo "ISO size: $iso_size bytes ($((iso_size / 1048576)) MiB); no limit ($ISO_MAX_NAME=0)"
+else
+    echo "ISO size: $iso_size bytes ($((iso_size / 1048576)) MiB); limit $ISO_MAX bytes ($((ISO_MAX / 1048576)) MiB)"
+fi
+if [ "$ISO_GATE" = 1 ] && [ "$iso_size" -gt "$ISO_MAX" ]; then
+    echo "FATAL: $ISO_OUT is $iso_size bytes, over the limit of $ISO_MAX" >&2
+    echo "       ($ISO_MAX_NAME); KDOS_ISO_GATE=0 builds it as a developer image" >&2
     LEDGER=/kdos/build/image-ledger
     if [ -f $LEDGER ]; then
         echo "The twenty largest packages on the image ($LEDGER):" >&2
@@ -592,4 +641,4 @@ if [ "${KDOS_IMAGE:-base}" = base ] && [ "$ISO_GATE" = 1 ] && [ "$iso_size" -gt 
     exit 1
 fi
 
-echo "ISO Construction Complete: $ISO_BUILD/kdos.iso"
+echo "ISO Construction Complete: $ISO_OUT"

@@ -1,5 +1,7 @@
 Subject: Open a help: page installed as HTML in the browser when KHelpCenter is absent
 
+To offer upstream: frameworks/kguiaddons.
+
 --- a/src/util/kurlhandler_p.cpp	2026-10-02 18:49:35.000000000 +0530
 +++ b/src/util/kurlhandler_p.cpp	2026-11-17 23:25:01.506205721 +0530
 @@ -11,6 +11,7 @@

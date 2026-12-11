@@ -11,6 +11,8 @@
  * show, the report; Check Again, Copy to Clipboard and a filter — with one
  * row per check instead of a block of text, so a check that needs attention
  * is marked in the negative colour and named as such to a screen reader.
+ * Save Bug Report writes `kdos report`'s redacted file and names it in a
+ * message whose action opens its folder.
  * Check Again's shortcut is a key string, not a StandardKey: Kirigami's
  * tooltip prints the shortcut as text, and an enum prints as its number.
  */
@@ -46,16 +48,44 @@ KCM.ScrollViewKCM {
             text: i18ndc("kdos-kcm-health", "@action:button copies the report", "Copy to Clipboard")
             enabled: root.hasReport
             onTriggered: root.controller.copyToClipboard()
+        },
+        Kirigami.Action {
+            icon.name: "tools-report-bug"
+            text: i18ndc("kdos-kcm-health", "@action:button writes a file to attach to a bug report", "Save Bug Report")
+            tooltip: i18ndc("kdos-kcm-health", "@info:tooltip", "Write one file for a bug report, with user names, the host name, network addresses and Wi-Fi names taken out")
+            enabled: !root.controller.reporting
+            onTriggered: root.controller.saveReport()
         }
     ]
 
     header: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
-        visible: root.hasReport
+        visible: root.hasReport || bugReport.visible
+
+        Kirigami.InlineMessage {
+            id: bugReport
+
+            Layout.fillWidth: true
+            visible: root.controller.reporting || root.controller.reportPath.length > 0 || root.controller.reportError.length > 0
+            type: root.controller.reportError.length > 0 ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
+            text: root.controller.reporting
+                ? i18ndc("kdos-kcm-health", "@info", "Writing the bug report…")
+                : root.controller.reportError.length > 0
+                    ? i18ndc("kdos-kcm-health", "@info %1 is why", "The bug report could not be written: %1", root.controller.reportError)
+                    : i18ndc("kdos-kcm-health", "@info %1 is a file path", "Bug report saved as %1. Read it before you attach it.", root.controller.reportPath)
+            actions: [
+                Kirigami.Action {
+                    icon.name: "document-open-folder"
+                    text: i18ndc("kdos-kcm-health", "@action:button", "Show in Folder")
+                    visible: root.controller.reportPath.length > 0 && !root.controller.reporting
+                    onTriggered: root.controller.showReport()
+                }
+            ]
+        }
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
-            visible: true
+            visible: root.hasReport
             type: root.controller.warnings > 0 ? Kirigami.MessageType.Warning : Kirigami.MessageType.Positive
             text: root.controller.warnings > 0
                 ? i18ndcp("kdos-kcm-health", "@info", "%1 check needs attention.", "%1 checks need attention.", root.controller.warnings)
@@ -67,6 +97,7 @@ KCM.ScrollViewKCM {
         Kirigami.SearchField {
             id: filterField
             Layout.fillWidth: true
+            visible: root.hasReport
             placeholderText: i18ndc("kdos-kcm-health", "@label placeholder", "Filter…")
             Accessible.name: i18ndc("kdos-kcm-health", "accessible name for the filter", "Filter the checks")
             Accessible.searchEdit: true

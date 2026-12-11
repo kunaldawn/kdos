@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = tk
-version     = 9.0.4
+version     = 9.1.0
 release     = 1
 source      = $name-$version.tar.gz::https://downloads.sourceforge.net/tcl/tk$version-src.tar.gz
-sha256      = d7a146d2917eb8b5cc95276dbf0e3d03c7464d2b19c1675357857c989301dbb4  tk-9.0.4.tar.gz
+sha256      = 772ce7a97c07c2db4c957c93af7ab4dff4bd3037772836b6afbcd0974023b3d6  tk-9.1.0.tar.gz
 description = Tk, the GUI toolkit for Tcl — wish and libtcl9tk, drawn through X11 under Xwayland
 homepage    = https://www.tcl-lang.org/
 license     = TCL
-depends     = tcl libX11 libXft libXrender libXext libXScrnSaver fontconfig freetype2 cups zlib
+depends     = tcl libX11 libXft libXrender libXext libXScrnSaver fontconfig freetype2 cups zlib at-spi2-core harfbuzz

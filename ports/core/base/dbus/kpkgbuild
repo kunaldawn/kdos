@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = dbus
-version     = 1.16.2
+version     = 1.16.6
 release     = 1
 source      = https://gitlab.freedesktop.org/$name/$name/-/archive/$name-$version/$name-$version.tar.gz
-sha256      = 39d7ad68d6124a2c19262cd488c14d1d09bc0a90d634d2b7fd73c0c0943e8dea  dbus-1.16.2.tar.gz
+sha256      = f0ef0d85ed4a9825f76102a17f1d96ac625917240d77f58034931ec92169f96a  dbus-1.16.6.tar.gz
 description = Message bus system for communication between processes
 homepage    = https://www.freedesktop.org/wiki/Software/dbus/
 license     = AFL-2.1 OR GPL-2.0-or-later

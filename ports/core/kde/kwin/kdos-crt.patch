@@ -14,6 +14,8 @@ an active fullscreen window's output back to direct scanout. A built-in
 effect is a static plugin and so is not refused at a point release the way
 an out-of-tree effect is.
 
+KDOS-only: the Phosphor mode effect; upstream is to be offered a generic screen-shader effect instead, after which the shader ships as data.
+
 diff -ruN a/src/plugins/CMakeLists.txt b/src/plugins/CMakeLists.txt
 --- a/src/plugins/CMakeLists.txt
 +++ b/src/plugins/CMakeLists.txt

@@ -35,6 +35,13 @@ import org.kde.notification
 PlasmoidItem {
     id: root
 
+    // The settings, held as var: libplasma's type information describes
+    // Plasmoid.configuration as an opaque KConfigPropertyMap with no members
+    // and no QObject base, so the linter finds no setting read through that
+    // type, and takes the map for no Connections target. As var it is the
+    // same QQmlPropertyMap, whose properties are the settings.
+    readonly property var settings: Plasmoid.configuration
+
     readonly property int focusPhase: 0
     readonly property int shortBreakPhase: 1
     readonly property int longBreakPhase: 2
@@ -50,7 +57,7 @@ PlasmoidItem {
         || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
     function periodSeconds(p) {
-        const c = Plasmoid.configuration;
+        const c = root.settings;
         if (p === root.shortBreakPhase) {
             return c.shortBreakMinutes * 60;
         }
@@ -108,7 +115,7 @@ PlasmoidItem {
         const ended = phase;
         if (ended === root.focusPhase) {
             completed += 1;
-            phase = completed % Plasmoid.configuration.longBreakEvery === 0
+            phase = completed % root.settings.longBreakEvery === 0
                 ? root.longBreakPhase : root.shortBreakPhase;
         } else {
             phase = root.focusPhase;
@@ -125,7 +132,7 @@ PlasmoidItem {
             }) as Notification;
             notice.sendEvent();
         }
-        if (Plasmoid.configuration.autoStartNext) {
+        if (root.settings.autoStartNext) {
             start();
         }
     }
@@ -152,7 +159,7 @@ PlasmoidItem {
     }
 
     Connections {
-        target: Plasmoid.configuration
+        target: root.settings
         function onValueChanged() {
             if (!root.running) {
                 root.remaining = root.periodSeconds(root.phase);

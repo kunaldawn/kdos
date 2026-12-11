@@ -48,10 +48,14 @@ static QString joinedErrors(const QStringList &lines)
 }
 
 KdosTransaction::KdosTransaction(KdosResource *resource, Role role, const Plan &plan, KdosBackend *backend)
-    : Transaction(backend, resource, role, {})
+    : Transaction(resource, role, {})
     , m_backend(backend)
     , m_plan(plan)
 {
+    // The backend owns the step, not the resource libdiscover parents it to: a
+    // refresh that drops the resource would otherwise delete the transaction
+    // and end the step running for it.
+    setParent(backend);
     setCancellable(true);
     setStatus(QueuedStatus);
 }
@@ -350,11 +354,15 @@ void KdosTransaction::ask()
     }
     m_asking = true;
     // The dialog is narrow and elides its title, so the program's name opens
-    // the body, which wraps, and the title names no program.
+    // the body, which wraps, and the title names no program. The method the
+    // page labelled it with comes after the name, so the question repeats
+    // how it installs.
+    const auto *res = static_cast<KdosResource *>(resource());
     Q_EMIT proceedRequest(i18nc("@title:window", "Install?"),
-                          i18nc("@info %1 is a program's name, %2 what installing it does",
-                                "<b>%1</b>: %2",
+                          i18nc("@info %1 is a program's name, %2 how it installs, %3 what installing it does",
+                                "<b>%1</b> (%2): %3",
                                 resource()->name().toHtmlEscaped(),
+                                methodLabel(methodOf(res->entry())).toHtmlEscaped(),
                                 installPreviewText(p)));
 }
 

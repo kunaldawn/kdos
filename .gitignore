@@ -11,7 +11,6 @@
 # Anchored: an unanchored build/ would match a directory of that name anywhere
 # in the tree and hide its sources from git.
 /build/
-/build_test/
 
 # Host-built recipe reader (src_kpkg_ensure in ports/srclib.sh compiles it
 # for ports/fetch and ports/publish to read kpkgbuild files, which are not
@@ -54,6 +53,8 @@ ports/.srccache/
 /ports/core/*/*/*.7z
 /ports/core/*/*/*.part
 /ports/core/*/*/*.jar
+/ports/core/*/*/*.whl
+/ports/core/*/*/*.rpm
 /ports/core/*/*/*.rcc
 /ports/core/*/*/*.onnx
 /ports/core/*/*/*.traineddata

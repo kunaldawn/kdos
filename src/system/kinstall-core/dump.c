@@ -144,7 +144,8 @@ void ki_dump_probe_text(void)
 	printf("network       %s\n", ki_sys.network ? "default route up"
 						 : "none");
 	printf("cpu           %s (%d threads)\n", ki_sys.cpu, ki_sys.cores);
-	printf("memory        %llu MB\n", ki_sys.mem_kb / 1024);
+	printf("memory        %llu MB%s\n", ki_sys.mem_kb / 1024,
+	       ki_mem_low() ? "  (under the 4 GB KDOS needs)" : "");
 	printf("session       %s\n", ki_sys.live ? "live" : "installed");
 	printf("payload       %llu MB (appbox %llu MB)\n",
 	       ki_sys.payload_kb / 1024, ki_sys.appbox_kb / 1024);
@@ -211,9 +212,12 @@ void ki_dump_probe_json(void)
 	kb_buf_str(&b, "  \"cpu\": ");
 	kb_json_str(&b, ki_sys.cpu);
 	/* `cores` counts logical CPUs, which every face calls threads; the
-	 * key keeps the name the graphical installer reads. */
-	kb_buf_printf(&b, ", \"cores\": %d, \"memory_kb\": %llu,\n",
-		      ki_sys.cores, ki_sys.mem_kb);
+	 * key keeps the name the graphical installer reads. Under
+	 * `memory_low_kb` a front end warns that the machine is under the
+	 * 4 GB KDOS needs, and keeps no line of its own. */
+	kb_buf_printf(&b, ", \"cores\": %d, \"memory_kb\": %llu, "
+		      "\"memory_low_kb\": %llu,\n",
+		      ki_sys.cores, ki_sys.mem_kb, KI_MEM_LOW_KB);
 	kb_buf_printf(&b, "  \"live\": %s, \"payload_kb\": %llu, "
 		      "\"appbox_kb\": %llu,\n",
 		      ki_sys.live ? "true" : "false", ki_sys.payload_kb,
@@ -688,12 +692,15 @@ static void plan_dump(int json)
 			kb_json_str(&b, ki_native[i].id);
 		}
 	}
-	/* Whether `kdos update` has a binhost to fetch them from, and
-	 * whether there is a network to fetch over (probe.c): with either
-	 * missing they are recorded, and a front end says which. */
-	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s",
+	/* Whether `kdos update` has a binhost to fetch them from, whether
+	 * there is a network to fetch over, and whether that binhost is the
+	 * boot medium's, which needs none (probe.c): with no binhost, or with
+	 * neither a network nor the medium, they are recorded, and a front
+	 * end says which. */
+	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s, \"medium\": %s",
 		      ki_binhost_named ? "true" : "false",
-		      ki_sys.network ? "true" : "false");
+		      ki_sys.network ? "true" : "false",
+		      ki_binhost_medium ? "true" : "false");
 	kb_buf_str(&b, ",\n  \"services_off\": [");
 	if (svc.n)
 		kb_buf_str(&b, svc.p);

@@ -45,3 +45,4 @@ sdl3-ttf
 
 sdl12-compat
 love
+mangohud

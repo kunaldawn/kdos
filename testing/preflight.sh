@@ -348,6 +348,31 @@ if python3 script/lib/imageset.py --check > "$SP/imageset" 2>&1; then
 else
     bad "image base" "$(head -3 "$SP/imageset" | tr '\n' ' ')"
 fi
+# ports/sdk seeds the SDK container image 70_image/115_sdk.sh writes, in the
+# same syntax and through the same reader: a misspelt seed leaves a tool out
+# of the image every build inside it then fails to exec. Its switch,
+# KDOS_SDK_IMAGE, is passed by the Makefile and named by exec.sh's env -i,
+# or `make build KDOS_SDK_IMAGE=1` writes no image and says it is off.
+if python3 script/lib/imageset.py --seeds ports/sdk --check > "$SP/imageset-sdk" 2>&1; then
+    note "SDK image" "$(sed 's/^imageset: //' "$SP/imageset-sdk")"
+else
+    bad "SDK image" "$(head -3 "$SP/imageset-sdk" | tr '\n' ' ')"
+fi
+# testing/devdeps seeds the development image testing/devdeps-image.sh
+# installs over the SDK. Beside its names, every port a src/desktop or src/art
+# recipe depends on must be in its closure: plasmatest.sh builds those ports
+# in the image, and a library the closure leaves out fails their configure
+# there and nowhere else.
+if python3 script/lib/imageset.py --seeds testing/devdeps --check \
+        --covers desktop --covers art > "$SP/imageset-dev" 2>&1; then
+    note "development image" "$(sed 's/^imageset: //' "$SP/imageset-dev")"
+else
+    bad "development image" "$(head -3 "$SP/imageset-dev" | tr '\n' ' ')"
+fi
+grep -qE '^[[:space:]]*-e KDOS_SDK_IMAGE=' Makefile \
+    || bad "SDK image knob" "the Makefile does not pass KDOS_SDK_IMAGE into the container"
+grep -qE '^[[:space:]]*KDOS_SDK_IMAGE=' script/chroot/exec.sh \
+    || bad "SDK image knob" "exec.sh's env -i does not name KDOS_SDK_IMAGE"
 # ports/buildheaders names the build-only ports a build here installs
 # prebuilt because an installed package's headers include them. A word that
 # is no port is never installed and the build fails on the missing header; a
@@ -427,6 +452,27 @@ for pair in "linux perf" "python3 python3-tkinter" "gettext libintl" \
     shared=$((shared + 1))
 done
 [ "$shared" = 0 ] && note "shared-tarball ports" "none declared"
+
+# linux builds the v4l2loopback module from a second source whose version is
+# its _v4l2loopback helper; v4l2loopback-utils builds v4l2loopback-ctl from
+# the same tarball under that port's version. The program drives the module's
+# control ioctls, so the two halves must be one release, and only the utils
+# port is seen by ports/update.
+if has_port linux && has_port v4l2loopback-utils; then
+    _lv=$(sed -n 's/^_v4l2loopback[[:blank:]]*=[[:blank:]]*//p' "${PDIR[linux]}/kpkgbuild" | head -1)
+    _uv=$(sed -n 's/^version[[:blank:]]*=[[:blank:]]*//p' "${PDIR[v4l2loopback-utils]}/kpkgbuild" | head -1)
+    _lh=$(sed -n "s/^sha256[[:blank:]]*=[[:blank:]]*\([0-9a-f]*\)[[:blank:]]*v4l2loopback-$_lv\.tar\.gz\$/\1/p" "${PDIR[linux]}/kpkgbuild" | head -1)
+    _uh=$(sed -n "s/^sha256[[:blank:]]*=[[:blank:]]*\([0-9a-f]*\)[[:blank:]]*v4l2loopback-$_uv\.tar\.gz\$/\1/p" "${PDIR[v4l2loopback-utils]}/kpkgbuild" | head -1)
+    if [ -z "$_lv" ]; then
+        bad "linux/v4l2loopback-utils" "linux sets no _v4l2loopback helper"
+    elif [ "$_lv" != "$_uv" ]; then
+        bad "linux/v4l2loopback-utils" "versions differ: linux builds v4l2loopback $_lv, v4l2loopback-utils is $_uv"
+    elif [ -z "$_lh" ] || [ "$_lh" != "$_uh" ]; then
+        bad "linux/v4l2loopback-utils" "v4l2loopback-$_lv.tar.gz has no sha256 in one recipe, or a different one in each"
+    else
+        note "linux and v4l2loopback-utils" "both v4l2loopback $_lv, same tarball"
+    fi
+fi
 
 echo
 echo "==> the firmware vendor ports split one build, and the meta names them all"
@@ -551,6 +597,66 @@ while IFS='	' read -r _k _f _why; do
     esac
 done < "$SP/rsreal"
 [ -s "$SP/rsreal" ] || note "release set" "no KDE ports"
+
+echo
+echo "==> the Qt 6 set is one release"
+# Every qt6-* module but Qt WebEngine and Qt WebView builds against
+# qt6-qtbase's private headers, which change from one Qt release to the next,
+# so the set is one version: a module left at another one fails to compile or
+# breaks at run time. Qt WebEngine is released on its own schedule, and
+# qt6-qtwebview links its private libraries, so those two are one version of
+# their own. PySide6 is generated from the Qt headers of its minor release and
+# its patch releases lag Qt's, so python3-pyside6 is held to the set's first
+# two version components. A tree that breaks any of the three is refused,
+# naming the ports at each version.
+#
+# It proves itself on testing/fixtures/qtset first: the set passes, and each
+# copy with one port moved fails.
+qt_set() {
+    awk '
+        function flush() {
+            if (n == "" || v == "") return
+            if (n == "qt6-qtwebengine" || n == "qt6-qtwebview") { web[v] = web[v] " " n; return }
+            if (n == "python3-pyside6") { pyside = v; return }
+            if (n ~ /^qt6-/) { qt[v] = qt[v] " " n; cq[v]++ }
+        }
+        FNR == 1 { flush(); n = v = "" }
+        /^name[[:blank:]]*=/    && n == "" { n = $0; sub(/^name[[:blank:]]*=[[:blank:]]*/, "", n) }
+        /^version[[:blank:]]*=/ && v == "" { v = $0; sub(/^version[[:blank:]]*=[[:blank:]]*/, "", v) }
+        END {
+            flush()
+            nq = 0; for (x in qt) { nq++; if (cq[x] > most) { most = cq[x]; set = x } }
+            line = ""; for (x in qt) line = line "; " cq[x] " at " x (nq > 1 && x != set ? " (" substr(qt[x], 2) ")" : "")
+            if (nq) print (nq > 1 ? "BAD\tqt6\tthe Qt set is more than one release: " : "OK\tqt6\t") substr(line, 3)
+            nw = 0; line = ""; for (x in web) { nw++; line = line "; " substr(web[x], 2) " at " x }
+            if (nw) print (nw > 1 ? "BAD\tqtwebengine\tQt WebEngine and Qt WebView are two releases: " : "OK\tqtwebengine\t") substr(line, 3)
+            if (pyside != "" && set != "") {
+                split(pyside, a, "."); split(set, b, ".")
+                print (a[1] "." a[2] == b[1] "." b[2] ? "OK\tpyside6\t" : "BAD\tpyside6\tnot at the Qt set minor version: ") "python3-pyside6 " pyside " with Qt " set
+            }
+        }' "$@" | LC_ALL=C sort
+}
+_qsfix=0
+qt_set $(find testing/fixtures/qtset/set -name kpkgbuild | LC_ALL=C sort) > "$SP/qsset"
+grep -q '^BAD' "$SP/qsset" && { bad "Qt set" "the fixture's set fails: $(grep '^BAD' "$SP/qsset" | cut -f3- | tr '\n' ' ')"; _qsfix=1; }
+[ "$(grep -c '^OK' "$SP/qsset")" = 3 ] || { bad "Qt set" "the fixture's set is not read as Qt, Qt WebEngine and PySide6"; _qsfix=1; }
+for _m in "qt6 qt6/qt6-qtsvg 6.12.2" "qtwebengine qt6/qt6-qtwebengine 6.12.1" "qtwebengine qt6/qt6-qtwebview 6.12.1" "pyside6 qt6/python3-pyside6 6.11.3"; do
+    set -- $_m
+    rm -rf "$SP/qsbump"
+    cp -r testing/fixtures/qtset/set "$SP/qsbump"
+    sed -i "s/^version[[:blank:]]*=.*/version     = $3/" "$SP/qsbump/$2/kpkgbuild"
+    qt_set $(find "$SP/qsbump" -name kpkgbuild | LC_ALL=C sort) > "$SP/qsbumped"
+    [ "$(grep -c '^BAD' "$SP/qsbumped")" = 1 ] && grep -q "^BAD	$1	" "$SP/qsbumped" ||
+        { bad "Qt set" "moving $2 alone to $3 is not refused"; _qsfix=1; }
+done
+qt_set $(for _d in "${PORTS_ALL[@]}"; do case "$_d" in ports/core/*) printf '%s/kpkgbuild\n' "$_d" ;; esac; done) > "$SP/qsreal"
+while IFS='	' read -r _k _f _why; do
+    case "$_k" in
+        BAD) bad "Qt set" "$_why" ;;
+        OK)  [ "$_qsfix" = 0 ] && note "Qt set" "$_f: $_why" ;;
+    esac
+done < "$SP/qsreal"
+[ -s "$SP/qsreal" ] || note "Qt set" "no Qt 6 ports"
 
 echo
 echo "==> every Gear application is in exactly one kde-gear meta"
@@ -1067,6 +1173,89 @@ for d in "${PORTS_ALL[@]}"; do
     ' "$d/build.sh")
 done
 note "pip ignore-installed" "$pip_checked pip installs into a package root checked"
+
+echo
+echo "==> no build.sh edits a file in place with sed or perl"
+# An in-place edit of an upstream file is a patch nobody can read, rebase or
+# offer upstream: a recipe uses a flag, or ships a .patch beside it. Read as
+# the go check reads a command, from each `sed` or `perl` to the end of its
+# command: sed's -i, any short-option cluster ending in i (-Ei, -ni) and
+# --in-place, and perl's -i alone or in a cluster (-pi, -0pi, -i.bak).
+# Quoted words are blanked before the command is cut at | ; &, so a sed
+# expression such as 's|a|b|' does not end the command early.
+# INPLACE_OK names a port whose edit is of a file its own build generated and
+# for which no flag has been proven, in a built tree, to do the same; it
+# leaves the list in the change that proves one, no other port joins it, and
+# the check fails while it names a port whose build.sh makes no such edit.
+INPLACE_OK=" gnutls "
+inplace_checked=0
+inplace_ok_seen=" "
+for d in "${PORTS_ALL[@]}"; do
+    [ -f "$d/build.sh" ] || continue
+    grep -qE '(^|[^[:alnum:]_.-])(sed|perl)([[:space:]]|$)' "$d/build.sh" || continue
+    while IFS= read -r line; do
+        inplace_checked=$((inplace_checked + 1))
+        case $INPLACE_OK in *" ${d##*/} "*) inplace_ok_seen+="${d##*/} "; continue ;; esac
+        bad "${d##*/}" "build.sh edits in place (a flag, or a .patch beside the recipe): ${line:0:100}"
+    done < <(awk '
+        { if (acc != "") { line = acc " " $0 } else { line = $0 } }
+        /\\$/ { sub(/\\$/, "", line); acc = line; next }
+        { acc = "" }
+        line ~ /^[[:space:]]*#/ { next }
+        {
+            rest = line
+            while (match(rest, /(^|[^[:alnum:]_.-])(sed|perl)([[:space:]]|$)/)) {
+                tool = substr(rest, RSTART, RLENGTH)
+                cmd = substr(rest, RSTART + RLENGTH)
+                rest = cmd
+                gsub(/\047[^\047]*\047/, "Q", cmd)
+                gsub(/"[^"]*"/, "Q", cmd)
+                sub(/[|;&].*/, "", cmd)
+                n = split(cmd, tok, /[[:space:]]+/)
+                for (i = 1; i <= n; i++) {
+                    if (tool ~ /sed/ && (tok[i] ~ /^-[nrEsuz]*i/ || tok[i] ~ /^--in-place/)) { print line; next }
+                    if (tool ~ /perl/ && tok[i] ~ /^-[0-9alnpwsE]*i/) { print line; next }
+                }
+            }
+        }
+    ' "$d/build.sh")
+done
+for p in $INPLACE_OK; do
+    case $inplace_ok_seen in *" $p "*) continue ;; esac
+    bad "$p" "INPLACE_OK names a port whose build.sh edits nothing in place: drop it from the list"
+done
+note "in-place edits" "$inplace_checked found; INPLACE_OK allows:$INPLACE_OK"
+
+echo
+echo "==> no build.sh rasterises an SVG with rsvg-convert"
+# An icon theme takes an SVG as it is, at every size, so a PNG rendered from
+# it at build time is a copy that can only be worse, and rsvg-convert is one
+# more build dependency for it. RSVG_OK names the ports that still render one:
+# kdos-addons, whose login-screen pictures are PNGs that kdos-theme
+# greeter-picture dims, and the ports that still rasterise an icon, each of
+# which leaves the list in the change that drops its rsvg-convert. No port
+# joins it.
+RSVG_OK="translatelocally gmsh dino imhex gnome-disk-utility impression koreader lxi-tools
+         xnec2c lite-xl wine love gnome-mahjongg gnome-mines gnome-sudoku cataclysm-dda
+         ioquake3 glaxnimate grafx2 gthumb chirp js8call klog xastir retroarch rhythmbox
+         xfburn gqrx urh resources qt5ct deja-dup celluloid kdos-addons"
+RSVG_OK=" $(printf '%s ' $RSVG_OK)"
+rsvg_users=0
+for d in "${PORTS_ALL[@]}"; do
+    [ -f "$d/build.sh" ] || continue
+    grep -v '^[[:space:]]*#' "$d/build.sh" | grep -q 'rsvg-convert' || continue
+    rsvg_users=$((rsvg_users + 1))
+    case $RSVG_OK in *" ${d##*/} "*) continue ;; esac
+    bad "${d##*/}" "build.sh runs rsvg-convert: install upstream's SVG as it is"
+done
+for p in $RSVG_OK; do
+    if ! has_port "$p"; then
+        bad "$p" "RSVG_OK names a port that does not exist"
+    elif ! grep -v '^[[:space:]]*#' "${PDIR[$p]}/build.sh" 2>/dev/null | grep -q 'rsvg-convert'; then
+        bad "$p" "RSVG_OK names a port whose build.sh no longer runs rsvg-convert: drop it from the list"
+    fi
+done
+note "rsvg-convert" "$rsvg_users build scripts run it; RSVG_OK names $(wc -w <<< "$RSVG_OK")"
 
 #
 # WHAT AN ARCHIVE IS, READ OUT OF THE FILE RATHER THAN ASKED OF `file`.
@@ -2759,12 +2948,13 @@ else
     note "iso boot structure" "skipped — 110_iso.sh not found"
 fi
 
-# THE INSTALLER'S RECIPE HASH LEAVES OUT ITS BACKEND. The kdos-installer
-# package 41_system builds owns build/fs/usr/bin/kinstall, and its hash covers
-# src/system/kdos-installer and src/libs but not src/system/kinstall-core, so an
-# edit to install.c alone, a build, and 70_image produce an ISO carrying the
-# installer from the last time the port was built. Nothing fails: the build is
-# green and the image boots, and only the installed system is wrong.
+# THE BUILT INSTALLER IS THE ONE IN THIS TREE. The kdos-installer package
+# 41_system builds owns build/fs/usr/bin/kinstall, and its recipe hash reaches
+# src/system/kinstall-core only through the port's link `kinstall-core`: a
+# build.sh that named ../kinstall-core instead, or a tree whose 41_system has
+# not run since install.c changed, produces an ISO carrying an older
+# installer. Nothing fails: the build is green and the image boots, and only
+# the installed system is wrong.
 #
 # The check is against a STRING THE SOURCE OWNS. Comparing timestamps cannot
 # work — build/fs is stamped to a fixed epoch for reproducibility — and
@@ -2871,7 +3061,12 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
         esac
         bash -n "$s" 2>/dev/null || { bad "$s" "bash -n: $(bash -n "$s" 2>&1 | head -1)"; pa_scripts=; }
     done
-    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, pre-push parse" "ok"
+    # kdos-get-full.sh is published for people to run under any POSIX
+    # shell, so it is parsed by one that knows no bash.
+    if command -v dash >/dev/null 2>&1 && ! dash -n script/kdos-get-full.sh 2>/dev/null; then
+        bad script/kdos-get-full.sh "dash -n: $(dash -n script/kdos-get-full.sh 2>&1 | head -1)"; pa_scripts=
+    fi
+    [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, pre-push, kdos-get-full.sh parse" "ok"
 
     # ports/sources.idx is how fetch finds an archived file, and fetch reads
     # it only in format 2: a malformed line is a file nothing can locate, a
@@ -3001,6 +3196,21 @@ else
 fi
 
 echo
+echo "==> every release's /etc list is what its tag and its image shipped"
+# fs/usr/share/kdos/etc-pristine/<tag> is how kdos image carry and
+# kdos-bootctl settle know a kept /etc file is that release's default. A
+# line with other bytes than the release shipped never matches, and the
+# machines updating from it keep its defaults with nothing to say so.
+# script/etc-pristine.sh writes each list from its tag and its measured
+# part (script/etc-measured/<tag>) and --check compares them; a checkout
+# without the tags cannot.
+if _ep=$(script/etc-pristine.sh --check 2>&1); then
+    note "release /etc lists" "${_ep#etc-pristine: }"
+else
+    bad "release /etc lists" "$(printf '%s' "$_ep" | head -n 3 | tr '\n' ' ')"
+fi
+
+echo
 echo "==> every program fs/etc/inittab names is on the image"
 #
 # THE WHOLE LOGIN PATH IS IN THIS ONE FILE, and nothing reads it until an ISO
@@ -3074,6 +3284,70 @@ elif [ -d build/fs/usr/bin ]; then
     note "inittab" "$_it_n programs, every one on the image"
 else
     note "inittab" "$_it_n programs; only the ones fs/ ships checked — no build tree"
+fi
+
+echo
+echo "==> every program an init.d script supervises is on the image"
+#
+# A SUPERVISED PROGRAM THAT IS NOT THERE IS A RESTART LOOP, NOT A SKIP. The
+# script's own `[ -x "$DAEMON" ]` guards only the daemon; a program that runs
+# it (a `cd`, an `s6-setuidgid`, an `s6-ipcserver`) is exec'd by ksvc, exits
+# 127, and is started again every five seconds while the service it carries
+# never runs. A port's upstream renaming a program is enough for this.
+#
+# EVERY ABSOLUTE PROGRAM WORD OF A `supervise` LINE, its backslash
+# continuations joined and a `$VAR` resolved from the script's own
+# `VAR=/path`. Words outside the program trees (/run, /etc and the like) are
+# arguments no package installs. Without a build tree only what fs/ ships
+# can be resolved, and the check says so.
+cat > "$SP/svprog.py" <<'PYEOF'
+import os, re, sys
+initdir, built = sys.argv[1:3]
+PROG = re.compile(r"^/(?:usr/)?(?:s?bin|libexec|lib/[^/]+)/[^/]")
+n = 0
+for name in sorted(os.listdir(initdir)):
+    path = os.path.join(initdir, name)
+    if not os.path.isfile(path):
+        continue
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    var = dict(re.findall(r'^[ \t]*([A-Za-z_][A-Za-z0-9_]*)="?(/[^\s";:$]+)"?[ \t]*(?:#.*)?$',
+                          text, re.M))
+    for line in re.sub(r"\\\n", " ", text).split("\n"):
+        w = line.split("#", 1)[0].replace('"', " ").replace("'", " ").split()
+        if not w or w[0] != "supervise":
+            continue
+        for word in w[1:]:
+            m = re.fullmatch(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", word)
+            if m:
+                word = var.get(m.group(1), "")
+            if not PROG.match(word):
+                continue
+            n += 1
+            if os.path.lexists("fs" + word) or not built:
+                continue
+            if not os.path.lexists(built + word):
+                print("MISSING %s %s" % (name, word))
+print("N %d" % n)
+PYEOF
+_sv_built=""
+[ -d build/fs/usr/bin ] && _sv_built=build/fs
+python3 -I "$SP/svprog.py" fs/etc/init.d "$_sv_built" > "$SP/svprog" 2>&1
+_sv_n=$(sed -n 's/^N //p' "$SP/svprog")
+while read -r _sv_tag _sv_by _sv_p; do
+    [ "$_sv_tag" = MISSING ] || continue
+    bad "supervise" "$_sv_p is supervised by $_sv_by and is installed by nothing"
+done < "$SP/svprog"
+if grep -q '^MISSING ' "$SP/svprog"; then
+    :
+elif [ -z "$_sv_n" ]; then
+    bad "supervise" "the reader failed: $(tr '\n' ' ' < "$SP/svprog")"
+elif [ "$_sv_n" = 0 ]; then
+    bad "supervise" "fs/etc/init.d supervises no program at all"
+elif [ -n "$_sv_built" ]; then
+    note "supervise" "$_sv_n programs, every one on the image"
+else
+    note "supervise" "$_sv_n programs; only the ones fs/ ships checked — no build tree"
 fi
 
 echo
@@ -3306,7 +3580,8 @@ fi
 # the native one carry the same Name from the same upstream entry, so Kickoff
 # and Discover show two identical rows and nothing tells them apart. A package
 # on an app row that is a port's directory name is that program; the allowed
-# names are libraries and firmware a row pulls into its box, never a program a
+# names are libraries and firmware a row pulls into its box, and zstd, which a
+# `bin` row's build runs to unpack its publisher's .tar.zst, never a program a
 # person launches. The lint runs first on two fixtures, a clean row that must
 # pass and a kcalc row that must fail: an empty port-name walk would otherwise
 # pass every catalogue. KDOS_PREFLIGHT_CATALOGUE points the real run at
@@ -3315,7 +3590,7 @@ catalogue_dups() {
     KDOS_DUPCAT_FILE="$1" python3 - <<'PYDUP'
 import os
 
-allowed = {"ca-certificates", "curl", "sigrok-firmware-fx2lafw"}
+allowed = {"ca-certificates", "curl", "sigrok-firmware-fx2lafw", "zstd"}
 names = set()
 for top in ("ports/core", "src"):
     if not os.path.isdir(top):
@@ -4083,18 +4358,18 @@ else
 fi
 
 echo
-echo "==> every kdos-* command has a manual page"
+echo "==> kdos and every kdos-* command have a manual page"
 # `man kdos-<command>` is how a command on this image explains itself, and
-# kdos-doc generates one page per command from the book. Read off the built
-# tree: the commands are what the ports installed, under every directory on
-# the session's PATH.
+# kdos-doc generates one page per command from the book, `man kdos` among
+# them. Read off the built tree: the commands are what the ports installed,
+# under every directory on the session's PATH.
 if [ ! -d build/fs/usr/bin ]; then
     note "kdos manual pages" "skipped — no build tree"
 else
     _mp=0; _mpn=""
     _mc=0
-    for _c in build/fs/usr/bin/kdos-* build/fs/usr/sbin/kdos-* \
-              build/fs/usr/local/bin/kdos-*; do
+    for _c in build/fs/usr/local/bin/kdos build/fs/usr/bin/kdos-* \
+              build/fs/usr/sbin/kdos-* build/fs/usr/local/bin/kdos-*; do
         [ -e "$_c" ] || [ -L "$_c" ] || continue
         _mc=$((_mc + 1))
         _b=${_c##*/}

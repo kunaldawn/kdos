@@ -73,6 +73,8 @@ class Backend : public QObject
 
     Q_PROPERTY(bool partitionManagerAvailable READ partitionManagerAvailable CONSTANT)
     Q_PROPERTY(bool partitionManagerRunning READ partitionManagerRunning NOTIFY partitionManagerRunningChanged)
+    /* System Settings' network page is open, from the Applications page. */
+    Q_PROPERTY(bool networkSettingsRunning READ networkSettingsRunning NOTIFY networkSettingsRunningChanged)
 
     Q_PROPERTY(bool installing READ installing NOTIFY installingChanged)
     /* kinstall's log, which the Done page offers to open. */
@@ -97,6 +99,7 @@ public:
     QString release() const;
     bool partitionManagerAvailable() const;
     bool partitionManagerRunning() const { return m_partitionManager != nullptr; }
+    bool networkSettingsRunning() const { return m_networkSettings != nullptr; }
     bool installing() const { return m_install != nullptr; }
     QString logPath() const;
 
@@ -224,6 +227,11 @@ public:
     /* Partition Manager, for a layout the guided plans do not make; the
      * disks are probed again when it closes. */
     Q_INVOKABLE void openPartitionManager();
+    /* System Settings' Wi-Fi & Networking page (`kcmshell6
+     * kcm_networkmanagement`), for joining a network before the install
+     * downloads the native groups; the plan, which says whether there is a
+     * network, is asked for again when it closes. */
+    Q_INVOKABLE void openNetworkSettings();
 
     Q_INVOKABLE void startInstall();
     /* Restart through login1, which asks polkit like any other session's
@@ -265,6 +273,7 @@ Q_SIGNALS:
     /* Partition Manager ran and has closed; the probe that answers next is
      * the first look at the disks it left. Not sent when it failed to start. */
     void partitionManagerClosed();
+    void networkSettingsRunningChanged();
     void installingChanged();
     void installFinished(bool ok);
 
@@ -293,6 +302,7 @@ private:
     /* A probe was asked for while a root probe ran. */
     bool m_probeAgain = false;
     QProcess *m_partitionManager = nullptr;
+    QProcess *m_networkSettings = nullptr;
     QProcess *m_install = nullptr;
 };
 

@@ -51,11 +51,11 @@ simde
 sparsehash
 pystring
 rttr
+marisa
 immer
 zug
 lager
 spdlog
-coeurl
 re2
 uthash
 fast-double-parser

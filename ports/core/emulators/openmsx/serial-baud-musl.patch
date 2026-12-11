@@ -1,0 +1,35 @@
+Subject: Use the nearest standard baud rate on Linux without glibc
+
+Setting an arbitrary rate with BOTHER writes termios's c_ispeed and
+c_ospeed, which glibc names and musl does not (its fields are __c_ispeed
+and __c_ospeed). Outside glibc the port takes the nearest Bnnn rate, the
+path other Unix systems take, which reads UINT_MAX from <climits>.
+
+--- a/src/utils/SerialPort.cc
++++ b/src/utils/SerialPort.cc
+@@ -7,6 +7,7 @@
+ #include "utf8_checked.hh"
+ 
+ #include <cerrno>
++#include <climits>
+ #include <cstdlib>
+ #include <cstring>
+ #include <algorithm>
+@@ -300,7 +301,7 @@
+ 	return B0;
+ }
+ 
+-#ifndef __linux__
++#if !defined(__linux__) || !defined(__GLIBC__)
+ static speed_t baudToSpeedNearest(unsigned baud)
+ {
+ 	speed_t bestSpeed = B115200;
+@@ -324,7 +325,7 @@
+ 		cfsetispeed(&tio, speed);
+ 		cfsetospeed(&tio, speed);
+ 	} else {
+-#ifdef __linux__
++#if defined(__linux__) && defined(__GLIBC__)
+ 		cfsetispeed(&tio, BOTHER);
+ 		cfsetospeed(&tio, BOTHER);
+ 		tio.c_ispeed = static_cast<speed_t>(baud);

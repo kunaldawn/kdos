@@ -1,0 +1,90 @@
+Subject: discover: show where each application comes from in its list row and beside Install
+
+A list row showed an application's source only as a badge, and only for
+an application of a backend other than the default one, so where several
+sources of one backend differ in what installing means (a prebuilt
+package, a build on this computer, a sandboxed copy), nothing in the list
+told them apart. Each row now shows the resource's displayOrigin under its
+name, and gives it to the screen reader as the row's description.
+
+The application page named the source only inside the Install button, as
+"Install from %1", and only when one source offered the application. The
+page now shows displayOrigin beside the button whichever source is
+chosen, and the button says "Install".
+
+To offer upstream: plasma/discover.
+
+diff -ru a/discover/qml/ApplicationDelegate.qml b/discover/qml/ApplicationDelegate.qml
+--- a/discover/qml/ApplicationDelegate.qml
++++ b/discover/qml/ApplicationDelegate.qml
+@@ -36,6 +36,7 @@
+     highlighted: focus
+ 
+     Accessible.name: application.name
++    Accessible.description: application.displayOrigin
+     Accessible.role: Accessible.ListItem
+     Accessible.onPressAction: trigger()
+     onClicked: trigger()
+@@ -130,6 +131,20 @@
+                 text: root.application.name
+             }
+ 
++            // Where the app comes from: its source, or how it installs
++            QQC2.Label {
++                id: appOrigin
++                Layout.fillWidth: true
++                visible: text.length > 0
++                opacity: 0.75
++                font: Kirigami.Theme.smallFont
++                elide: Text.ElideRight
++                maximumLineCount: 1
++                textFormat: Text.PlainText
++
++                text: root.application.displayOrigin
++            }
++
+             // App rating, stars, and rating count
+             Loader {
+                 id: ratingsLoader
+@@ -171,7 +186,7 @@
+                 id: appDescription
+                 Layout.fillWidth: true
+                 Layout.alignment: Qt.AlignTop
+-                maximumLineCount: root.maximumLineCount - appName.lineCount - (root.showRating ? 1 : 0)
++                maximumLineCount: root.maximumLineCount - appName.lineCount - (root.showRating ? 1 : 0) - (appOrigin.visible ? 1 : 0)
+                 visible: maximumLineCount > 0
+                 opacity: 0.75
+                 wrapMode: Text.Wrap
+diff -ru a/discover/qml/ApplicationPageFullComponent.qml b/discover/qml/ApplicationPageFullComponent.qml
+--- a/discover/qml/ApplicationPageFullComponent.qml
++++ b/discover/qml/ApplicationPageFullComponent.qml
+@@ -166,6 +166,16 @@
+                     availableFromOnlySingleSource: fullComponent.availableFromOnlySingleSource
+                     hideInvokeButton: false
+                 }
++
++                // Where it comes from, beside the button that installs it
++                QQC2.Label {
++                    visible: text.length > 0
++                    text: fullComponent.application.displayOrigin
++                    opacity: 0.75
++                    elide: Text.ElideRight
++                    textFormat: Text.PlainText
++                    Layout.maximumWidth: Kirigami.Units.gridUnit * 14
++                }
+             }
+         }
+ 
+diff -ru a/discover/qml/InstallApplicationButton.qml b/discover/qml/InstallApplicationButton.qml
+--- a/discover/qml/InstallApplicationButton.qml
++++ b/discover/qml/InstallApplicationButton.qml
+@@ -29,9 +29,6 @@
+                 return i18nc("State being fetched", "Loading…")
+             }
+             if (!root.application.isInstalled) {
+-                if (root.availableFromOnlySingleSource) {
+-                    return i18nc("@action:button %1 is the name of a software repository", "Install from %1", root.application.displayOrigin);
+-                }
+                 return i18nc("@action:button", "Install");
+             }
+             return i18n("Remove");

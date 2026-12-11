@@ -28,6 +28,8 @@ slot of the running or an older version is a switch between versions
 and sets none. When rebootRequired goes false it clears the restart and
 reads the targets again, so the page offers the update once more.
 
+To offer upstream: plasma/discover, the notifier half; the backend half reads io.kdos.Slots1 and is KDOS-only.
+
 --- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
 +++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
 @@ -10,9 +10,16 @@

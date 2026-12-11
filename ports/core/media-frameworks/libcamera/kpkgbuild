@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libcamera
-version     = 0.7.2
+version     = 0.8.0
 release     = 1
 source      = $name-$version.tar.gz::https://gitlab.freedesktop.org/camera/$name/-/archive/v$version/$name-v$version.tar.gz
-sha256      = 64881a4bafbda02f34861153d8f0d42be9ff46f5598408f9b585b07a10c448c9  libcamera-0.7.2.tar.gz
+sha256      = 400d3ca7e3acc3ecd5227fb24e6b64395a0979c7107eed41f15fc804ba03494c  libcamera-0.8.0.tar.gz
 description = Camera stack that puts ISP pipelines and sensor control behind one API
 homepage    = https://libcamera.org/
 license     = LGPL-2.1-or-later AND GPL-2.0-or-later

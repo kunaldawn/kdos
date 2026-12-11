@@ -527,7 +527,9 @@ private Q_SLOTS:
     }
 
     /* Welcome stops when no disk can take the install, saying why in the
-     * first refused disk's words, and goes on once one can. */
+     * first refused disk's words, and goes on once one can. Under the
+     * probe's memory line it warns and still goes on; at the line, with no
+     * MemTotal read or with no line in the probe, it warns of nothing. */
     void welcomeNeedsUsableDisk()
     {
         QTemporaryDir dir;
@@ -587,6 +589,34 @@ private Q_SLOTS:
                                                        QVariantMap{{QStringLiteral("path"), QStringLiteral("/dev/vda")}, {QStringLiteral("fits"), true}}}}}))));
         QCOMPARE(page->property("complete").toBool(), true);
         QCOMPARE(page->property("problem").toString(), QString());
+        QObject *memory = page->findChild<QObject *>(QStringLiteral("memoryLow"));
+        QVERIFY(memory);
+        QCOMPARE(memory->property("visible").toBool(), false);
+
+        const QVariantList usable{QVariantMap{{QStringLiteral("path"), QStringLiteral("/dev/vda")}, {QStringLiteral("fits"), true}}};
+        const auto withMemory = [&](const QVariant &kb, const QVariant &line) {
+            QVariantMap p{{QStringLiteral("disks"), usable}};
+            if (kb.isValid()) {
+                p.insert(QStringLiteral("memory_kb"), kb);
+            }
+            if (line.isValid()) {
+                p.insert(QStringLiteral("memory_low_kb"), line);
+            }
+            QVERIFY(QMetaObject::invokeMethod(engine.rootObjects().constFirst(), "setProbe", Q_ARG(QVariant, QVariant(p))));
+        };
+        withMemory(1989632, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), true);
+        QCOMPARE(memory->property("visible").toBool(), true);
+        QVERIFY(memory->property("text").toString().contains(QStringLiteral("2037383168 B of memory, less than the 4 GB KDOS needs")));
+        QCOMPARE(page->property("complete").toBool(), true);
+        QCOMPARE(page->property("problem").toString(), QString());
+        withMemory(2883584, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        withMemory(0, 2883584);
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        withMemory(1989632, QVariant());
+        QCOMPARE(page->property("memoryLow").toBool(), false);
+        QCOMPARE(memory->property("visible").toBool(), false);
     }
 
     /* A disk and what an erase destroys, in the words the Disk page's row,
@@ -997,9 +1027,15 @@ private Q_SLOTS:
     }
 
     /* The Keyboard page's search: Alt with a letter types nothing into
-     * it, and a search that matches no layout says so where the list was. */
+     * it, a search that matches no layout says so where the list was, and
+     * emptying the search comes back to the chosen layout. The page reads
+     * a row's layout by KeyboardModel's role, which the application's QML
+     * module registers; this module is the page's QML alone, so the test
+     * registers the type under the module's name. */
     void keyboardSearch()
     {
+        qmlRegisterUncreatableType<KeyboardModel>("org.kdos.installer", 1, 0, "KeyboardModel",
+                                                  QStringLiteral("The keyboard list belongs to the Backend"));
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
@@ -1084,6 +1120,9 @@ private Q_SLOTS:
         search->setProperty("text", QString());
         QTRY_COMPARE(list->property("count").toInt(), 3);
         QTRY_VERIFY(!noMatch->property("visible").toBool());
+        // English (US), the chosen layout, is the second of the three in
+        // the order of their descriptions.
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
     }
 
     /* Tab reaches every group row of the Applications page, native and

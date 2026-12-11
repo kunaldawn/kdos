@@ -50,10 +50,23 @@
 /* ── the snapshot ──────────────────────────────────────────────────────── */
 
 /*
+ * The image the catalogue's `base` row builds FROM: its `image` row when it
+ * has one, which is how the shipped catalogue pins a dated Debian tag, and
+ * STORE_BASE_IMAGE otherwise.
+ */
+static const char *store_base_image(void)
+{
+	const CatPack *b = cat_find("base");
+
+	return b && b->image[0] ? b->image : STORE_BASE_IMAGE;
+}
+
+/*
  * `snapshot = auto` TAKES THE DATE FROM THE BASE IMAGE ITSELF. Debian's
  * official images record the snapshot they were built from as a comment in
  * their own sources file, so the packages installed on top cannot disagree
- * with the rootfs under them.
+ * with the rootfs under them. The shipped catalogue names the date outright
+ * beside a base image of the same date, and asks podman nothing.
  *
  * A RESOLUTION THAT FAILS IS `off` AND SAYS SO. An unpinned build still
  * produces a working application, so refusing to install because a comment
@@ -77,7 +90,7 @@ const char *store_snapshot(void)
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "run");
 	kb_argv_add(&a, "--rm");
-	kb_argv_add(&a, STORE_BASE_IMAGE);
+	kb_argv_add(&a, store_base_image());
 	kb_argv_add(&a, "sed");
 	kb_argv_add(&a, "-n");
 	kb_argv_add(&a, "s|^# *https\\?://snapshot.debian.org/archive/debian/"
@@ -94,7 +107,7 @@ const char *store_snapshot(void)
 	if (!snap[0]) {
 		kb_warn("could not read the snapshot date out of %s — building "
 			"against the live archive, which is not reproducible",
-			STORE_BASE_IMAGE);
+			store_base_image());
 		kb_strlcpy(snap, "off", sizeof(snap));
 	}
 	return snap;
@@ -120,11 +133,407 @@ static int addf(char *out, size_t n, const char *fmt, ...)
 	return w >= 0 && (size_t)w < n - used;
 }
 
+/*
+ * WHICH PROGRAMS RUN ON A BROWSER ENGINE, measured in the image as it is
+ * built, because a store box's launchers are written from its desktop entries
+ * alone and an Exec line does not say. A directory holding Chromium's setuid
+ * helper, under the name Chromium, Edge or Opera gives it (`chrome-sandbox`,
+ * `msedge-sandbox`, `opera_sandbox`), is a Chromium build; one also holding
+ * `resources/app.asar` or `resources/app` (or holding the archive alone) is
+ * an Electron application. Every executable in such a directory or its
+ * `bin/`, and every /usr/bin entry that resolves into it, is written to
+ * STORE_ENGINES as `chromium <name>` or
+ * `electron <name>`, which is the form the launcher generator matches an
+ * Exec's program against. An image with no engine gets an empty file.
+ */
+static const char store_engine_scan[] =
+	"mkdir -p " STORE_ENGINES_DIR " && find /opt /usr/lib /usr/share "
+	"-maxdepth 4 \\( -name chrome-sandbox -o -name msedge-sandbox -o "
+	"-name opera_sandbox -o -name app.asar \\) -type f "
+	"2>/dev/null | while IFS= read -r s; do d=${s%/*}; k=chromium; "
+	"case $s in */resources/app.asar) d=${d%/resources} ;; esac; "
+	"{ [ -e \"$d/resources/app.asar\" ] || [ -d \"$d/resources/app\" ]; } "
+	"&& k=electron; for f in \"$d\"/* \"$d\"/bin/* /usr/bin/*; do "
+	"[ -f \"$f\" ] && [ -x \"$f\" ] || continue; "
+	"case $(readlink -f \"$f\") in \"$d\"/*) echo \"$k ${f##*/}\" ;; esac; "
+	"done; done | sort -u > " STORE_ENGINES;
+
+/* ── the publisher's download (`deb`, `repo`, `bin`, `entry`) ────────── */
+
+/*
+ * EVERY CATALOGUE WORD THAT REACHES A RUN LINE IS CHECKED, character by
+ * character, before it is written. URLs, names and paths land inside single
+ * quotes, a template inside double quotes, and a launcher's program in a
+ * script a shell reads at every start; a quote, a `$` or a backslash in any
+ * of them is a Containerfile that runs something nobody wrote, so the row
+ * gets no Containerfile at all, which the install reports by name.
+ */
+static int only(const char *s, const char *allow)
+{
+	if (!s || !*s)
+		return 0;
+	for (; *s; s++)
+		if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') ||
+		      (*s >= '0' && *s <= '9') || strchr(allow, *s)))
+			return 0;
+	return 1;
+}
+
+#define URL_CHARS ":/._-?=&%+~,@"
+
+static int url_ok(const char *u)
+{
+	return !strncmp(u, "https://", 8) && only(u, URL_CHARS);
+}
+
+/* A file-name tail as a grep pattern anchored at the URL's closing quote, its
+ * dots literal. */
+static int tail_regex(const char *pat, char *re, size_t n)
+{
+	size_t o = 0;
+
+	if (!only(pat, "._+-"))
+		return -1;
+	for (const char *c = pat; *c; c++) {
+		if (o + 3 > n)
+			return -1;
+		if (*c == '.')
+			re[o++] = '\\';
+		re[o++] = *c;
+	}
+	re[o] = 0;
+	return 0;
+}
+
+/*
+ * A GitHub asset template as the shell reads it: `{tag}` is "${t}",
+ * `{version}` "${v}", and every other character a letter, a digit or one of
+ * `. _ + -`. -1 on anything else.
+ */
+static int asset_tmpl(const char *tmpl, char *out, size_t n)
+{
+	size_t o = 0;
+
+	if (!*tmpl)
+		return -1;
+	for (const char *c = tmpl; *c;) {
+		const char *put;
+		size_t pl;
+
+		if (!strncmp(c, "{tag}", 5)) {
+			put = "${t}";
+			c += 5;
+		} else if (!strncmp(c, "{version}", 9)) {
+			put = "${v}";
+			c += 9;
+		} else if (only((char[]){ *c, 0 }, "._+-")) {
+			if (o + 1 >= n)
+				return -1;
+			out[o++] = *c++;
+			continue;
+		} else {
+			return -1;
+		}
+		pl = strlen(put);
+		if (o + pl >= n)
+			return -1;
+		memcpy(out + o, put, pl);
+		o += pl;
+	}
+	out[o] = 0;
+	return 0;
+}
+
+/* A `deb github` row's template: an asset template that ends in `.deb`,
+ * because whatever is fetched is handed to apt as a package. */
+static int deb_asset(const char *tmpl, char *out, size_t n)
+{
+	size_t l = strlen(tmpl);
+
+	if (l < 5 || strcmp(tmpl + l - 4, ".deb"))
+		return -1;
+	return asset_tmpl(tmpl, out, n);
+}
+
+/*
+ * A GITHUB RELEASE, for a `deb github` and a `bin <format> github` row alike:
+ * sets `u` to the asset's download URL.
+ *
+ * NO API CALL. GitHub's REST API answers 60 unauthenticated requests an hour
+ * per address, which a campus, a household behind one NAT or a second install
+ * in the hour exhausts. The tag comes from the `releases/latest` redirect
+ * instead, and the asset's URL is built from the row's template, neither of
+ * which is counted.
+ *
+ * A TAG PREFIX picks one product of a repository that releases several:
+ * Bitwarden's `releases/latest` is its command-line client (`cli-v…`), and
+ * its desktop releases are `desktop-v…`. When the latest release's tag does
+ * not start with the prefix, the newest one in the repository's release feed
+ * that does is taken. `{version}` is the tag less the prefix.
+ *
+ * AN EMPTY TAG STOPS THE RUN WITH A SENTENCE. /bin/sh has no pipefail, so a
+ * refused request leaves the pipeline's status 0 and an empty tag, which
+ * would otherwise reach curl as a URL with a hole in it.
+ */
+static int github_url(const CatPack *p, const char *repo, const char *asset,
+		      const char *prefix, char *out, size_t n)
+{
+	char grep_pre[64];
+	const char *slash = strchr(repo, '/');
+	size_t o = 0;
+
+	if (!slash || slash == repo || strchr(slash + 1, '/') ||
+	    !only(repo, "._-/") || (prefix[0] && !only(prefix, "._-")) ||
+	    strlen(prefix) * 2 >= sizeof(grep_pre))
+		return -1;
+	for (const char *c = prefix; *c; c++) {
+		if (*c == '.')
+			grep_pre[o++] = '\\';
+		grep_pre[o++] = *c;
+	}
+	grep_pre[o] = 0;
+	return addf(out, n,
+		    "r='https://github.com/%s' && \\\n"
+		    "    t=$(curl -fsSLI -o /dev/null -w '%%{url_effective}' "
+		    "\"$r/releases/latest\" \\\n"
+		    "      | sed -n 's|^.*/releases/tag/||p') && \\\n"
+		    "    case \"$t\" in '%s'?*) ;; *) "
+		    "t=$(curl -fsSL \"$r/releases.atom\" \\\n"
+		    "      | grep -o 'releases/tag/%s[^\"<]*' | head -1 "
+		    "| cut -d/ -f3) ;; esac && \\\n"
+		    "    { [ -n \"$t\" ] || { echo '%s: no release%s%s of %s "
+		    "could be read: GitHub could not be reached, or it "
+		    "lists none' >&2; exit 1; }; } && \\\n"
+		    "    v=${t#%s} && u=\"$r/releases/download/$t/%s\" && \\\n    ",
+		    repo, prefix, grep_pre, p->id,
+		    prefix[0] ? " tagged " : "", prefix, repo, prefix, asset)
+		       ? 0 : -1;
+}
+
+/*
+ * A `bin` ROW'S DOWNLOAD, BEFORE apt: an archive or an AppImage, unpacked
+ * after apt, which is what brings the unzip or zstd its row names. Three ways
+ * to the URL: the row's URL is the download; a GitHub release
+ * (github_url()); or the first `"https://…<tail>"` in the URL's answer,
+ * which reads a vendor's JSON. A .deb is never a `bin` row: a `deb` row hands
+ * apt its publisher's package.
+ *
+ * A CHECKSUM OR A SIGNATURE IS CHECKED BEFORE ANYTHING UNPACKS. A `sig` row
+ * fetches the key from its URL into a keyring of the build's own, and takes
+ * the download only when gpg reports a good signature by the fingerprint the
+ * row pins: whoever controls the key URL can serve another key, and that
+ * key's signature names another fingerprint.
+ */
+static int bin_fetch(const CatPack *p, const CatBin *b, char *out, size_t n)
+{
+	const char *file = "/tmp/kdos-bin";
+
+	if (b->repo[0]) {
+		char asset[256];
+
+		if (asset_tmpl(b->asset, asset, sizeof(asset)) != 0 ||
+		    github_url(p, b->repo, asset, b->prefix, out, n) != 0)
+			return -1;
+	} else if (!url_ok(b->url)) {
+		return -1;
+	} else if (!b->tmpl[0]) {
+		if (!addf(out, n, "u='%s' && \\\n    ", b->url))
+			return -1;
+	} else {
+		char re[256];
+
+		if (tail_regex(b->tmpl, re, sizeof(re)) != 0)
+			return -1;
+		if (!addf(out, n,
+			  "u=$(curl -fsSL '%s' \\\n"
+			  "      | grep -o '\"https://[^\"]*%s\"' | head -1 "
+			  "| tr -d '\"') && \\\n"
+			  "    { [ -n \"$u\" ] || { echo '%s: no download ends in "
+			  "%s. The query failed, was refused or lists none: "
+			  "%s' >&2; exit 1; }; } && \\\n    ",
+			  b->url, re, p->id, b->tmpl, b->url))
+			return -1;
+	}
+	if (!addf(out, n, "curl -fsSLo %s \"$u\" && \\\n    ", file))
+		return -1;
+	if (b->sha256[0]) {
+		if (strlen(b->sha256) != 64 || !only(b->sha256, ""))
+			return -1;
+		if (!addf(out, n, "echo '%s  %s' | sha256sum -c --quiet - && "
+			  "\\\n    ", b->sha256, file))
+			return -1;
+	}
+	if (b->sigfpr[0]) {
+		char fpr[41];
+
+		if (strlen(b->sigfpr) != 40 || !url_ok(b->sigkey))
+			return -1;
+		for (int i = 0; i < 40; i++) {
+			char c = b->sigfpr[i];
+
+			if (c >= 'a' && c <= 'f')
+				c = (char)(c - 'a' + 'A');
+			else if (!((c >= 'A' && c <= 'F') ||
+				   (c >= '0' && c <= '9')))
+				return -1;
+			fpr[i] = c;
+		}
+		fpr[40] = 0;
+		if (!addf(out, n,
+			  "mkdir -m 700 /tmp/kdos-gpg && curl -fsSLo %s.asc "
+			  "\"$u.asc\" && \\\n"
+			  "    curl -fsSL '%s' | gpg --batch --quiet --homedir "
+			  "/tmp/kdos-gpg --import && \\\n"
+			  "    { gpg --batch --homedir /tmp/kdos-gpg --status-fd 1 "
+			  "--verify %s.asc %s 2>/dev/null \\\n"
+			  "      | grep -q '^\\[GNUPG:\\] VALIDSIG .* %s$' || "
+			  "{ echo '%s: the download is not signed by %s' >&2; "
+			  "exit 1; }; } && \\\n    ",
+			  file, b->sigkey, file, file, fpr, p->id, fpr))
+			return -1;
+	}
+	return 0;
+}
+
+/*
+ * AN ARCHIVE UNPACKS UNDER /opt/<id>. Most hold one top directory and some
+ * hold their files loose, so the unpack lands in a directory of its own
+ * first and a single directory there is what moves into place; an AppImage
+ * extracts itself into one (squashfs-root) and moves the same way.
+ *
+ * IT BELONGS TO THE BOX'S USER, uid 1000. A box runs `--userns keep-id`, so
+ * the first user is uid 1000 inside it, and an application that updates
+ * itself into its own directory (Telegram, Tor Browser) can then do so; the
+ * update lives in the box until `kdos app update` replaces the box with a
+ * fresh download.
+ */
+static int bin_unpack(const CatPack *p, const CatBin *b, char *out, size_t n)
+{
+	const char *x;
+
+	if (!strcmp(b->format, "tar"))
+		x = "tar -xf /tmp/kdos-bin -C /tmp/kdos-x";
+	else if (!strcmp(b->format, "zip"))
+		x = "unzip -q /tmp/kdos-bin -d /tmp/kdos-x";
+	else if (!strcmp(b->format, "appimage"))
+		x = "chmod 755 /tmp/kdos-bin && (cd /tmp/kdos-x && "
+		    "/tmp/kdos-bin --appimage-extract >/dev/null)";
+	else
+		return -1;
+	return addf(out, n,
+		    "rm -rf /tmp/kdos-x && mkdir -p /tmp/kdos-x /opt && \\\n"
+		    "    %s && \\\n"
+		    "    set -- /tmp/kdos-x/* && \\\n"
+		    "    if [ $# -eq 1 ] && [ -d \"$1\" ]; then mv \"$1\" /opt/%s; "
+		    "else mv /tmp/kdos-x /opt/%s; fi && \\\n"
+		    "    chown -R 1000:1000 /opt/%s && \\\n    ",
+		    x, p->id, p->id, p->id) ? 0 : -1;
+}
+
+/*
+ * THE LAUNCHER A DOWNLOAD DOES NOT SHIP, WRITTEN INTO THE IMAGE. A command on
+ * the box's PATH, /usr/local/bin/<command>, that runs the program with the
+ * row's arguments, and a desktop entry named for the command whose Exec is
+ * that command: the store copies an image's desktop entries and icons out
+ * like any Debian package's, so genlaunchers makes the host's launcher, shim
+ * and window rule from these with nothing of its own to know.
+ *
+ * THE ICON is copied out of the download (a path under /opt/<id>), fetched
+ * (an https URL) or named (an icon-theme name); a copied or fetched one goes
+ * into hicolor under the command's name, where the store looks for it.
+ */
+static int entry_write(const CatPack *p, const CatEntry *e, char *out,
+		       size_t n)
+{
+	char prog[256], path[384], icon[80];
+	const char *args, *ext;
+	size_t plen;
+	int url, file;
+
+	if (!only(e->cmd, "._-") || !only(e->name, " ._+-(),&") ||
+	    !only(e->program, "._+-/= ,:") || !only(e->cats, ";._+-") ||
+	    (e->mime[0] && !only(e->mime, ";/._+-")) ||
+	    !only(e->icon, URL_CHARS))
+		return -1;
+	plen = strcspn(e->program, " ");
+	if (plen >= sizeof(prog))
+		return -1;
+	memcpy(prog, e->program, plen);
+	prog[plen] = 0;
+	args = e->program + plen;
+	while (*args == ' ')
+		args++;
+	if (prog[0] == '/')
+		snprintf(path, sizeof(path), "%s", prog);
+	else
+		snprintf(path, sizeof(path), "/opt/%s/%s", p->id, prog);
+
+	if (!addf(out, n,
+		  "mkdir -p /usr/share/applications /usr/local/bin && \\\n"
+		  "    printf '%%s\\n' '#!/bin/sh' 'exec \"%s\"%s%s \"$@\"' "
+		  "> /usr/local/bin/%s && \\\n"
+		  "    chmod 755 /usr/local/bin/%s && \\\n    ",
+		  path, *args ? " " : "", args, e->cmd, e->cmd))
+		return -1;
+
+	ext = strrchr(e->icon, '.');
+	url = !strncmp(e->icon, "https://", 8);
+	file = url || strchr(e->icon, '/') ||
+	       (ext && (!strcmp(ext, ".png") || !strcmp(ext, ".svg")));
+	if (file) {
+		const char *dir;
+
+		if (!ext || (strcmp(ext, ".png") && strcmp(ext, ".svg")) ||
+		    (!url && strstr(e->icon, "://")))
+			return -1;
+		dir = !strcmp(ext, ".svg") ? "scalable" : "256x256";
+		if (!addf(out, n, "mkdir -p /usr/share/icons/hicolor/%s/apps && ",
+			  dir))
+			return -1;
+		if (url ? !addf(out, n, "curl -fsSLo /usr/share/icons/hicolor/"
+				"%s/apps/%s%s '%s' && \\\n    ", dir, e->cmd,
+				ext, e->icon)
+			: !addf(out, n, "cp \"/opt/%s/%s\" /usr/share/icons/"
+				"hicolor/%s/apps/%s%s && \\\n    ", p->id,
+				e->icon, dir, e->cmd, ext))
+			return -1;
+		kb_strlcpy(icon, e->cmd, sizeof(icon));
+	} else {
+		if (!only(e->icon, "._-"))
+			return -1;
+		kb_strlcpy(icon, e->icon, sizeof(icon));
+	}
+	if (!addf(out, n,
+		  "printf '%%s\\n' '[Desktop Entry]' 'Type=Application' "
+		  "'Name=%s' 'Exec=%s %%U' 'Icon=%s' 'Categories=%s'%s%s%s "
+		  "> /usr/share/applications/%s.desktop && \\\n    ",
+		  e->name, e->cmd, icon, e->cats,
+		  e->mime[0] ? " 'MimeType=" : "", e->mime,
+		  e->mime[0] ? "'" : "", e->cmd))
+		return -1;
+	return 0;
+}
+
+/* The suite a `release` row adds, for this row or the nearest row below it.
+ * The Debian lane's row is in no catalogue line, so its parent is asked. */
+static void row_release(const CatPack *p, const CatPack *parent, char *out,
+			size_t n)
+{
+	out[0] = 0;
+	if (cat_find(p->id))
+		cat_release(p->id, out, n);
+	else if (parent)
+		cat_release(parent->id, out, n);
+}
+
 int store_containerfile(const CatPack *p, const CatPack *parent,
 			const char *snapshot, char *out, size_t n)
 {
-	char url[256], pat[64];
-	int have_deb;
+	char rel[32];
+	CatSource src;
+	CatEntry ent[4];
+	CatBin bin;
+	int deb = 0, have_bin, nent, apt;
 
 	if (!out || n == 0)
 		return -1;
@@ -133,10 +542,11 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 		return -1;
 
 	/*
-	 * A BASE MAY NAME ITS OWN IMAGE. `debian:trixie-slim` is the one every
-	 * application row is a diff over, but it is not the only userland worth
-	 * carrying: an `image` row points a base at something else, which is
-	 * how a 3 MB alpine rootfs costs one line.
+	 * A BASE MAY NAME ITS OWN IMAGE. An `image` row points a base at the
+	 * image it is built FROM: the shipped `base` at Debian's dated slim tag
+	 * of the snapshot's date, and `alpine` at a 3 MB alpine rootfs, which
+	 * is how another userland costs one line. A base with none is built
+	 * FROM STORE_BASE_IMAGE.
 	 */
 	if (parent) {
 		if (!addf(out, n, "FROM %s%s\n", STORE_IMG_PREFIX, parent->id))
@@ -148,13 +558,36 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 		return -1;
 	}
 
+	/* A Debian-lane image names the row it is built on, which no
+	 * catalogue row records for it (store_deb_parent()). */
+	if (parent && !strncmp(p->id, STORE_DEB_PREFIX,
+			       sizeof(STORE_DEB_PREFIX) - 1) &&
+	    !addf(out, n, "LABEL " STORE_PARENT_LABEL "=%s\n", parent->id))
+		return -1;
+
+	cat_source(p->id, &src);
+	if (src.kind == CAT_SRC_BAD)
+		return -2;
+	have_bin = cat_bin(p->id, &bin) == 0;
+	nent = cat_entries(p->id, ent, 4);
+	row_release(p, parent, rel, sizeof(rel));
+	/* ONE DOWNLOAD PER ROW: a `deb` or `repo` row and a `bin` row for one
+	 * id are two answers to what the application is. */
+	if (src.kind != CAT_SRC_NONE && have_bin)
+		return -1;
+	if (rel[0] && !only(rel, "-"))
+		return -1;
+	apt = (p->packages && p->packages[0]) || src.kind != CAT_SRC_NONE;
+
 	/*
-	 * A ROW WITH NO PACKAGES GETS NO `RUN`, AND THAT IS WHAT MAKES A
+	 * A ROW WITH NOTHING TO INSTALL GETS NO `RUN`, AND THAT IS WHAT MAKES A
 	 * NON-DEBIAN BASE POSSIBLE. Everything below the FROM line is apt, so
 	 * emitting it against an alpine rootfs fails on `apt-get: not found`
-	 * rather than on anything a reader could act on.
+	 * rather than on anything a reader could act on. A row whose one
+	 * package is its vendor's, or whose application is a download, has a
+	 * RUN all the same.
 	 */
-	if (!p->packages || !p->packages[0])
+	if (!apt && !have_bin && !nent)
 		return 0;
 
 	if (!addf(out, n, "ENV DEBIAN_FRONTEND=noninteractive\nRUN "))
@@ -173,13 +606,21 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 	 *
 	 * Check-Valid-Until is off because a snapshot's Release file is stale
 	 * by definition.
+	 *
+	 * A `release` SUITE IS ONE MORE SUITE OF THE SAME ARCHIVE, at the same
+	 * snapshot, and the install takes its packages from it (`-t`). Every
+	 * row built on the one that names it does the same: a row above
+	 * rt-gaming that installed one Mesa package from trixie beside
+	 * rt-gaming's backported Mesa would ask for two versions of
+	 * mesa-libgallium at once. Unpinned, the suite is a file of its own
+	 * beside the base image's live sources.
 	 */
-	if (snapshot && strcmp(snapshot, "off")) {
+	if (apt && snapshot && strcmp(snapshot, "off")) {
 		if (!addf(out, n,
 			  "printf '%%s\\n' \\\n"
 			  "'Types: deb' \\\n"
 			  "'URIs: http://snapshot.debian.org/archive/debian/%s/' \\\n"
-			  "'Suites: trixie trixie-updates' \\\n"
+			  "'Suites: trixie trixie-updates%s%s' \\\n"
 			  "'Components: main' \\\n"
 			  "'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \\\n"
 			  "'' \\\n"
@@ -191,7 +632,15 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 			  " > /etc/apt/sources.list.d/debian.sources && \\\n"
 			  "    echo 'Acquire::Check-Valid-Until \"false\";' "
 			  "> /etc/apt/apt.conf.d/99snapshot && ",
-			  snapshot, snapshot))
+			  snapshot, rel[0] ? " " : "", rel, snapshot))
+			return -1;
+	} else if (apt && rel[0]) {
+		if (!addf(out, n,
+			  "printf '%%s\\n' 'Types: deb' "
+			  "'URIs: http://deb.debian.org/debian/' 'Suites: %s' "
+			  "'Components: main' "
+			  "'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' "
+			  "> /etc/apt/sources.list.d/kdos-release.sources && ", rel))
 			return -1;
 	}
 
@@ -199,65 +648,165 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 	 * is amd64 and apt answers "wine32 has no installation candidate",
 	 * naming the package rather than the architecture it is not looking
 	 * in. */
-	if (strstr(p->packages, ":i386") &&
+	if (apt && p->packages && strstr(p->packages, ":i386") &&
 	    !addf(out, n, "dpkg --add-architecture i386 && "))
 		return -1;
 
-	/*
-	 * NOT EVERY APPLICATION IS IN DEBIAN. A `deb` row asks its release URL
-	 * (a `releases/latest` answer names the newest release), takes the
-	 * first asset whose download URL ENDS in its pattern, and lets apt
-	 * resolve its dependencies, which is why the fetch is part of the same
-	 * RUN. Ending in it, not containing it: a release lists `…amd64.deb`
-	 * beside `…amd64.deb.sha256`, and a checksum handed to apt is
-	 * "Unsupported file", whichever the API lists first.
-	 *
-	 * THE ANSWER IS CHECKED BEFORE apt SEES IT. /bin/sh has no pipefail, so
-	 * a refused API call (GitHub answers 60 unauthenticated requests an
-	 * hour) leaves the pipeline's status 0 and an empty URL; the RUN says
-	 * so in a sentence and fails there, and a download that is not a
-	 * Debian package fails on dpkg-deb rather than inside apt.
-	 */
-	have_deb = cat_deb(p->id, url, sizeof(url), pat, sizeof(pat)) == 0;
-	if (have_deb) {
-		char re[2 * sizeof(pat)];
-		size_t o = 0;
+	/* What the sources directory holds before the vendor's package
+	 * arrives, which the sweep below keeps. */
+	if (src.kind != CAT_SRC_NONE &&
+	    !addf(out, n, "ls -A /etc/apt/sources.list.d > /tmp/apt-sources "
+		  "&& \\\n    "))
+		return -1;
 
-		/* The URL and the pattern land inside single quotes, and the
-		 * pattern inside a regex too, so a quote in either or anything
-		 * but a plain file-name tail is no Containerfile at all. */
-		if (strchr(url, '\'') || !pat[0])
-			return -1;
-		for (const char *c = pat; *c; c++) {
-			if (!strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-				    "0123456789._+-", *c) || o + 3 > sizeof(re))
-				return -1;
-			if (*c == '.')
-				re[o++] = '\\';
-			re[o++] = *c;
-		}
-		re[o] = 0;
+	/*
+	 * NOT EVERY APPLICATION IS IN DEBIAN, and a row's own package then
+	 * comes from its vendor, in one of three forms (cat_source()). The
+	 * fetch is part of the same RUN, so apt resolves the package's
+	 * dependencies from the snapshot as it installs it; a download that is
+	 * not a Debian package fails on dpkg-deb rather than inside apt.
+	 */
+	switch (src.kind) {
+	case CAT_SRC_NONE:
+		break;
+	case CAT_SRC_GITHUB: {
+		/* A .deb its publisher attaches to a GitHub release
+		 * (github_url()). */
+		char asset[256];
+
+		if (deb_asset(src.asset, asset, sizeof(asset)) != 0 ||
+		    github_url(p, src.repo, asset, src.prefix, out, n) != 0)
+			return -2;
 		if (!addf(out, n,
-			  "u=$(curl -fsSL '%s' \\\n"
-			  "      | grep -o '\"browser_download_url\": *\"[^\"]*%s\"' \\\n"
-			  "      | head -1 | cut -d'\"' -f4) && \\\n"
-			  "    { [ -n \"$u\" ] || { echo '%s: no release asset ends "
-			  "in %s. The query failed, was refused (GitHub answers "
-			  "60 unauthenticated queries an hour) or lists none: "
-			  "%s' >&2; exit 1; }; } && \\\n"
-			  "    curl -fsSLo /tmp/pack.deb \"$u\" && "
-			  "dpkg-deb --info /tmp/pack.deb >/dev/null && \\\n    ",
-			  url, re, p->id, pat, url))
+			  "curl -fsSLo /tmp/pack.deb \"$u\" && "
+			  "dpkg-deb --info /tmp/pack.deb >/dev/null && \\\n    "))
 			return -1;
+		deb = 1;
+		break;
+	}
+	case CAT_SRC_URL:
+		/*
+		 * A VENDOR'S .deb URL, which may redirect to the current
+		 * release. A row that pins a digest refuses any other bytes,
+		 * with a sentence naming the URL; one that does not is as
+		 * good as the vendor's TLS, which is what a `latest` URL has
+		 * to be, since its bytes change with every release.
+		 */
+		if (!addf(out, n, "curl -fsSLo /tmp/pack.deb '%s' && \\\n    ",
+			  src.url))
+			return -1;
+		if (src.sha256[0] &&
+		    !addf(out, n,
+			  "{ echo '%s  /tmp/pack.deb' | sha256sum -c --quiet - "
+			  "|| { echo '%s: %s is not the pinned download "
+			  "(sha256 %s)' >&2; exit 1; }; } && \\\n    ",
+			  src.sha256, p->id, src.url, src.sha256))
+			return -1;
+		if (!addf(out, n,
+			  "dpkg-deb --info /tmp/pack.deb >/dev/null && \\\n    "))
+			return -1;
+		deb = 1;
+		break;
+	case CAT_SRC_REPO: {
+		/*
+		 * A VENDOR'S APT REPOSITORY, trusted through the keys the row
+		 * pins and no other. The key file is fetched over TLS into a
+		 * throwaway keyring; each pinned fingerprint must be in it,
+		 * and the keyring apt is given holds those keys alone, so a
+		 * further key in the vendor's file signs nothing here. The
+		 * row's packages are then the vendor's, resolved against the
+		 * repository and the snapshot together, and the repository
+		 * stays in the image's sources, so an apt pass over the image
+		 * reaches the vendor's newer release.
+		 */
+		char fprs[sizeof(src.fpr)];
+
+		kb_strlcpy(fprs, src.fpr, sizeof(fprs));
+		for (char *c = fprs; *c; c++)
+			if (*c == ',')
+				*c = ' ';
+		if (!addf(out, n,
+			  "mkdir -p /etc/apt/keyrings && "
+			  "curl -fsSLo /tmp/vendor.key '%s' && \\\n"
+			  "    export GNUPGHOME=\"$(mktemp -d)\" && "
+			  "gpg --batch --quiet --import /tmp/vendor.key && \\\n"
+			  "    for f in %s; do gpg --batch --list-keys \"$f\" "
+			  ">/dev/null 2>&1 || { echo '%s: the key at %s does "
+			  "not hold the pinned key' \"$f\" >&2; exit 1; }; "
+			  "done && \\\n"
+			  "    gpg --batch --export %s > " STORE_VENDOR_KEYRING
+			  "%s.gpg && rm -rf \"$GNUPGHOME\" /tmp/vendor.key && "
+			  "unset GNUPGHOME && \\\n"
+			  "    printf '%%s\\n' 'Types: deb' 'URIs: %s' "
+			  "'Suites: %s' %s%s%s'Architectures: amd64' \\\n"
+			  "      'Signed-By: " STORE_VENDOR_KEYRING "%s.gpg' "
+			  "> " STORE_VENDOR_SOURCES "%s.sources && \\\n    ",
+			  src.key, fprs, p->id, src.key, fprs, p->id,
+			  src.url, src.suite,
+			  src.component[0] ? "'Components: " : "",
+			  src.component, src.component[0] ? "' " : "",
+			  p->id, p->id))
+			return -1;
+		break;
+	}
+	default:
+		return -2;
 	}
 
+	if (have_bin && bin_fetch(p, &bin, out, n) != 0)
+		return -1;
+
 	/* ONE RUN, so the image has exactly two layers over its parent — the
-	 * ENV is free — and the top one is this row's own diff. */
-	if (!addf(out, n,
-		  "apt-get -o APT::Update::Error-Mode=any update \\\n"
-		  "    && apt-get install -y --no-install-recommends %s%s \\\n"
-		  "    && rm -f /tmp/pack.deb && rm -rf /var/lib/apt/lists/*\n",
-		  p->packages, have_deb ? " /tmp/pack.deb" : ""))
+	 * ENV is free — and the top one is this row's own diff.
+	 *
+	 * EVERY DOWNLOAD IS TRIED THREE TIMES. snapshot.debian.org is one
+	 * archive with no mirror and throttles a busy client; a dropped
+	 * connection on the four-hundredth package of a runtime otherwise
+	 * fails the whole build at its end. */
+	if (apt && !addf(out, n,
+			 "apt-get -o Acquire::Retries=3 "
+			 "-o APT::Update::Error-Mode=any update && \\\n"
+			 "    apt-get -o Acquire::Retries=3 install -y "
+			 "--no-install-recommends%s%s %s%s && \\\n    ",
+			 rel[0] ? " -t " : "", rel,
+			 p->packages ? p->packages : "",
+			 deb ? " /tmp/pack.deb" : ""))
+		return -1;
+
+	/*
+	 * THE IMAGE'S APT SOURCES ARE THE CATALOGUE'S AND NO ONE ELSE'S. A
+	 * vendor package's maintainer script adds its own repository, often
+	 * under its own key, and a second entry for a URI apt already has,
+	 * with another Signed-By, is "Conflicting values set for option
+	 * Signed-By" on the next apt pass over the image. Every file this RUN
+	 * added is removed but a `repo` row's own, which leaves what the
+	 * parent images wrote (the snapshot, a runtime's further suite) and
+	 * that file.
+	 */
+	if (src.kind != CAT_SRC_NONE &&
+	    !addf(out, n,
+		  "for f in /etc/apt/sources.list.d/*; do "
+		  "[ -e \"$f\" ] || continue; case \"$f\" in "
+		  STORE_VENDOR_SOURCES "%s.sources) continue ;; esac; "
+		  "grep -qxF \"${f##*/}\" /tmp/apt-sources || rm -f \"$f\"; "
+		  "done && rm -f /tmp/apt-sources && \\\n    ", p->id))
+		return -1;
+
+	if (have_bin && bin_unpack(p, &bin, out, n) != 0)
+		return -1;
+	for (int i = 0; i < nent; i++)
+		if (entry_write(p, &ent[i], out, n) != 0)
+			return -1;
+
+	/* An application row records which of its programs run on a browser
+	 * engine, for its launchers (store_engine_scan), after whatever its
+	 * download unpacked under /opt. */
+	if (!strcmp(p->kind, "app") &&
+	    !addf(out, n, "%s && \\\n    ", store_engine_scan))
+		return -1;
+
+	if (!addf(out, n, "rm -rf /tmp/pack.deb /tmp/kdos-bin /tmp/kdos-bin.asc "
+		  "/tmp/kdos-gpg /var/lib/apt/lists/*\n"))
 		return -1;
 	return 0;
 }
@@ -364,15 +913,78 @@ static void build_log_tail(const char *path, int lines)
 	free(text);
 }
 
-static int build_one(const CatPack *p, const CatPack *parent, int dry)
+/*
+ * THE IMAGE CARRIES ITS ROW'S DIGEST, as the label io.kdos.row: the SHA-256
+ * of its parent's digest and its own Containerfile, written with the
+ * catalogue's `snapshot` as the file says it (`auto` included). Whatever
+ * changes what a row's build does — its packages, its download rows, its
+ * parent, the snapshot pin, the generator itself — changes the digest of it
+ * and of every row built on it; an `env`, `cmd` or `meta` row changes what a
+ * launch does and leaves the image alone. An image whose label is not its
+ * row's digest, or that has none, is out of date, and `kdos app update`
+ * builds it again.
+ *
+ * A DOWNLOAD THAT FOLLOWS ITS PUBLISHER'S NEWEST RELEASE is the same row
+ * text from one release to the next, so its digest cannot say a newer one
+ * exists; `update` builds such a row again whenever it is asked.
+ */
+#define STORE_ROW_LABEL "io.kdos.row"
+
+int store_chain_digests(const CatPack *const *chain, int n,
+			char dig[][65])
+{
+	char cf[16384];
+
+	for (int i = 0; i < n; i++) {
+		KbSha256 s;
+
+		if (store_containerfile(chain[i], i ? chain[i - 1] : NULL,
+					cat_snapshot(), cf, sizeof(cf)) != 0)
+			return -1;
+		kb_sha256_init(&s);
+		if (i)
+			kb_sha256_update(&s, dig[i - 1], 64);
+		kb_sha256_update(&s, "\n", 1);
+		kb_sha256_update(&s, cf, strlen(cf));
+		kb_sha256_final(&s, dig[i]);
+	}
+	return 0;
+}
+
+/* The digest an image was built with; "" for an image with none or none at
+ * all. */
+static void image_digest(const char *id, char *out, size_t n)
+{
+	KbArgv a = {0};
+
+	out[0] = 0;
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "image");
+	kb_argv_add(&a, "inspect");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{index .Labels \"" STORE_ROW_LABEL "\"}}");
+	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, id);
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, out, n) != 0)
+		out[0] = 0;
+	out[strcspn(out, "\r\n")] = 0;
+}
+
+static int build_one(const CatPack *p, const CatPack *parent,
+		     const char *digest, int nocache, int dry)
 {
 	char cf[16384];
 	char tag[MAX_LINE], log[MAX_LINE + CAT_ID_MAX + 16];
 	KbArgv a = {0};
 	int rc;
 
-	if (store_containerfile(p, parent, store_snapshot(), cf, sizeof(cf))
-	    != 0) {
+	rc = store_containerfile(p, parent, store_snapshot(), cf, sizeof(cf));
+	if (rc == -2) {
+		fprintf(stderr, "  %s: its `deb` or `repo` row is not in a form "
+			"the build accepts\n", p->id);
+		return -1;
+	}
+	if (rc != 0) {
 		fprintf(stderr, "  %s: the Containerfile does not fit\n", p->id);
 		return -1;
 	}
@@ -394,6 +1006,10 @@ static int build_one(const CatPack *p, const CatPack *parent, int dry)
 	kb_argv_add(&a, "build");
 	kb_argv_add(&a, "-t");
 	kb_argv_add(&a, tag);
+	kb_argv_add(&a, "--label");
+	kb_argv_addf(&a, STORE_ROW_LABEL "=%s", digest);
+	if (nocache)
+		kb_argv_add(&a, "--no-cache");
 	kb_argv_add(&a, "-f");
 	kb_argv_add(&a, "-");
 	kb_argv_add(&a, STORE_EMPTY_CTX);
@@ -426,8 +1042,9 @@ static int build_one(const CatPack *p, const CatPack *parent, int dry)
  * reach it.
  *
  * `--packs-dir` is the shape that fits: one directory per id, each holding
- * the image's `usr/share/applications`, `usr/share/icons/hicolor` and
- * `usr/share/pixmaps`, which is what `podman cp` gives from a built image.
+ * the image's `usr/share/applications`, `usr/share/icons/hicolor`,
+ * `usr/share/pixmaps` and the engine record STORE_ENGINES, which is what
+ * `podman cp` gives from a built image.
  * The icons are what genlaunchers copies out under the launcher id: without
  * them a launcher keeps upstream's icon name, which no icon theme on the host
  * carries, and the Start menu, the Task Manager and the Boxes page draw a
@@ -469,16 +1086,19 @@ static int extract_entries(const char *id, const char *root)
 		kb_argv_end(&c);
 		rc = kb_run(&c);
 	}
-	/* The icons, neither of them required: an image with no hicolor tree
-	 * or no pixmaps directory only leaves its launcher without them. */
+	/* The icons and the engine record, none of them required: an image
+	 * with no hicolor tree or no pixmaps directory only leaves its
+	 * launcher without them, and one built with no engine record gets no
+	 * engine flags. */
 	{
-		static const char *const from[2] = { "/usr/share/icons/hicolor",
-						     "/usr/share/pixmaps" };
+		static const char *const from[3] = { "/usr/share/icons/hicolor",
+						     "/usr/share/pixmaps",
+						     STORE_ENGINES_DIR };
 		char to[sizeof(dir) + 8];
 
 		snprintf(to, sizeof(to), "%s/icons", dir);
 		kb_mkdir_p(to);
-		for (int i = 0; i < 2; i++) {
+		for (int i = 0; i < 3; i++) {
 			KbArgv c = {0};
 
 			snprintf(src, sizeof(src), "%s:%s", cid, from[i]);
@@ -601,7 +1221,9 @@ int store_launchers(int verbose)
  * and on a live session the filesystem is the RAM overlay: the whole session
  * then runs out of memory to write to, with nothing having said so first.
  *
- * THE ESTIMATE IS EVERY ROW STILL TO BUILD. A row's `meta` size is what its
+ * THE ESTIMATE IS EVERY ROW STILL TO BUILD — for an update (`every`), every
+ * row it builds again, since the old image stays until the new box is made
+ * over the new one. A row's `meta` size is what its
  * image adds over its parent's — measured with du for a base and a runtime,
  * summed from apt's Installed-Size for an application (testing/catsizes.py)
  * — and the build holds the downloaded packages beside the unpacked ones and
@@ -618,13 +1240,14 @@ int store_launchers(int verbose)
 #define STORE_ROW_FLOOR (384ULL << 20)
 #define STORE_ROW_SLACK (128ULL << 20)
 
-static int store_room(const CatPack *const *chain, int n, const char *id)
+static int store_room(const CatPack *const *chain, int n, const char *id,
+		      int every)
 {
 	char dir[MAX_LINE];
 	unsigned long long need = 0, have;
 
 	for (int i = 0; i < n; i++)
-		if (!row_built(chain[i]->id))
+		if (every || !row_built(chain[i]->id))
 			need += chain[i]->bytes
 				? 2 * chain[i]->bytes + STORE_ROW_SLACK
 				: STORE_ROW_FLOOR;
@@ -647,10 +1270,67 @@ static int store_room(const CatPack *const *chain, int n, const char *id)
 	return -1;
 }
 
+/*
+ * INSTALLED IS AN ANSWER, NOT A FAILURE. A box called `box` over the store's
+ * own image of the same name is what an install makes, so asking again — a
+ * second `kdos app install`, a group naming an application already there,
+ * `--pending` run twice — says so and succeeds: 1. A box of that name over
+ * anything else is somebody's own box, and the install stops rather than
+ * build an image it cannot then create the box for: -1, said. No such box:
+ * 0. `what` is how the install names it.
+ */
+static int store_have_box(const char *box, const char *what)
+{
+	Profile have;
+	char want[sizeof(have.base)];
+
+	if (!box_exists(box))
+		return 0;
+	profile_load(&have, box);
+	snprintf(want, sizeof(want), "image:%s%s", STORE_IMG_PREFIX, box);
+	if (strcmp(have.base, want)) {
+		fprintf(stderr, "  %s: a box called %s exists over %s, not the "
+			"store's image; `kdos-box remove %s` first\n", what,
+			box, have.base[0] ? have.base : "another base", box);
+		return -1;
+	}
+	printf("==> %s is already installed\n", what);
+	fflush(stdout);
+	return 1;
+}
+
+/*
+ * THE LICENCE IS SAID BEFORE ANYTHING IS DOWNLOADED, for a row whose `about`
+ * names one. A proprietary row's line says what that means here: the
+ * software comes from its vendor, onto this computer, under the vendor's
+ * licence, and KDOS neither hosts nor passes it on. The line is indented and
+ * not a `==>` line, so a surface's meter, which counts those, is not moved
+ * by it.
+ */
+static void store_say_licence(const char *id)
+{
+	char lic[256], who[128];
+
+	if (cat_about(id, lic, sizeof(lic), who, sizeof(who)) != 0 || !lic[0])
+		return;
+	if (cat_proprietary(id)) {
+		const char *terms = strchr(lic, '=');
+
+		printf("    %s is proprietary software. It is downloaded from "
+		       "%s onto this computer under %s licence%s%s; KDOS does "
+		       "not host or redistribute it.\n", id,
+		       who[0] ? who : "its vendor", who[0] ? "its" : "the "
+		       "vendor's", terms ? ", " : "", terms ? terms + 1 : "");
+	} else
+		printf("    %s: licence %s%s%s\n", id, lic,
+		       who[0] ? ", from " : "", who);
+	fflush(stdout);
+}
+
 int store_install(const char *id, int dry)
 {
 	const CatPack *chain[CAT_CHAIN_MAX];
-	char nd[8][CAT_ID_MAX];
+	char nd[8][CAT_ID_MAX], dig[CAT_CHAIN_MAX][65];
 	KbArgv a = {0};
 	int n, nneed;
 
@@ -660,6 +1340,19 @@ int store_install(const char *id, int dry)
 				"catalogue\n", id);
 		return -1;
 	}
+	if (store_chain_digests(chain, n, dig) != 0) {
+		fprintf(stderr, "  %s: a row of its chain has no Containerfile — "
+			"a catalogue word it names is not one a build can "
+			"carry\n", id);
+		return -1;
+	}
+
+	if (!dry) {
+		int have = store_have_box(id, id);
+
+		if (have)
+			return have > 0 ? 0 : -1;
+	}
 
 	/* A data row an application is useless without arrives with it, or the
 	 * Start menu offers a launcher onto an empty database. */
@@ -668,8 +1361,9 @@ int store_install(const char *id, int dry)
 		if (!row_built(nd[i]) && store_install(nd[i], dry) != 0)
 			fprintf(stderr, "  %s: its data row %s did not build\n",
 				id, nd[i]);
-	if (!dry && store_room(chain, n, id) != 0)
+	if (!dry && store_room(chain, n, id, 0) != 0)
 		return -1;
+	store_say_licence(id);
 
 	for (int i = 0; i < n; i++) {
 		if (done_this_run(chain[i]->id))
@@ -680,7 +1374,8 @@ int store_install(const char *id, int dry)
 			fflush(stdout);
 			continue;
 		}
-		if (build_one(chain[i], i ? chain[i - 1] : NULL, dry) != 0) {
+		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i], 0,
+			      dry) != 0) {
 			fprintf(stderr, "  %s: %s did not build\n", id,
 				chain[i]->id);
 			return -1;
@@ -702,6 +1397,19 @@ int store_install(const char *id, int dry)
 	kb_argv_add(&a, "create");
 	kb_argv_add(&a, id);
 	kb_argv_addf(&a, "base=image:%s%s", STORE_IMG_PREFIX, id);
+	/*
+	 * A ROW'S GRANT IS ITS BOX'S FROM THE START. An Electron program keeps
+	 * its logins in the Secret Service and refuses to start, or loses
+	 * them, without it; the `grant` rows say so for the row, and the
+	 * profile then carries it like a grant given by hand, which
+	 * `kdos-box profile <id> grant=` takes back.
+	 */
+	{
+		char grant[128];
+
+		if (cat_grant(id, grant, sizeof(grant)) == 0)
+			kb_argv_addf(&a, "grant=%s", grant);
+	}
 	kb_argv_end(&a);
 	{
 		char why[512];
@@ -749,9 +1457,10 @@ int store_install_many(const char *const *ids, int n, int dry)
  * A RUNTIME IMAGE IS KEPT WHILE ANY REMAINING BOX'S CHAIN NAMES IT, and that
  * question is asked of the CATALOGUE rather than of podman: a dangling-image
  * sweep cannot tell a runtime nothing uses yet from one whose only application
- * is mid-install. A `deb.<P>` box has no catalogue row and is built on the
- * `base` row, so it is asked about as that row's chain: without it, a Debian
- * box would leave the base looking unused.
+ * is mid-install. A `deb.<P>` box has no catalogue row, so it is asked about
+ * as the chain of the row its image is built on (store_deb_parent()):
+ * without it, a Debian box would leave its runtime and the base looking
+ * unused.
  */
 static int still_wanted(const char *img_id, const char *dropped)
 {
@@ -771,13 +1480,17 @@ static int still_wanted(const char *img_id, const char *dropped)
 	for (line = strtok_r(boxes, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
 		const CatPack *chain[CAT_CHAIN_MAX];
+		char on[CAT_ID_MAX];
 		int n;
 
 		if (!strcmp(line, dropped))
 			continue;
-		n = cat_chain(strncmp(line, STORE_DEB_PREFIX,
-				      sizeof(STORE_DEB_PREFIX) - 1)
-				      ? line : "base", chain);
+		if (!strncmp(line, STORE_DEB_PREFIX,
+			     sizeof(STORE_DEB_PREFIX) - 1))
+			store_deb_parent(line, on, sizeof(on));
+		else
+			kb_strlcpy(on, line, sizeof(on));
+		n = cat_chain(on, chain);
 		for (int i = 0; i < n; i++)
 			if (!strcmp(chain[i]->id, img_id))
 				return 1;
@@ -826,8 +1539,8 @@ static int drop_box(const char *box, int exists)
 /*
  * THE KEPT BASE IS SAID AT REMOVE TIME. The base image and the image it is
  * built FROM stay when the last box over them goes: they are every chain's
- * floor, and the next install would otherwise build them again. The one line
- * names both and the command that gives the space back, so the space a
+ * floor, and the next install would otherwise build them again. The three
+ * lines name both and the command that gives the space back, so the space a
  * removal leaves taken is not a surprise in `podman images`. Said only when
  * the base image is there; its size is podman's for the base, which counts
  * the layers of the image below it, and is left out when podman cannot say.
@@ -862,8 +1575,9 @@ static void say_kept_base(const CatPack *base)
 					 "together)", (b + 500000) / 1000000);
 		}
 	}
-	printf("    kept %s and the %s it is built on%s, the floor of every "
-	       "store application; `podman rmi %s %s` gives the space back\n",
+	printf("    kept %s and %s%s,\n"
+	       "    the floor of every store application; to give the space back:\n"
+	       "    podman rmi %s %s\n",
 	       img, from, about, img, from);
 }
 
@@ -971,12 +1685,13 @@ int store_uninstall_many(const char *const *ids, int n)
 /*
  * `deb:<package>`: one Debian package, no catalogue row, for Discover's
  * Debian lane. The box is `deb.<P>` over the image `kdos/deb.<P>`, which is
- * the catalogue's `base` row with that package installed on top, where <P>
- * is the package with each `+` written `_`: a box name has no `+` and a
- * Debian package name has no `_`, so no two packages share a box. Discover
- * names the box by the same rule (Kdos::boxNameForDebian), and its meter
- * counts the three lines an install prints: the base, the package's image,
- * and the closing `==> deb:<package> installed`.
+ * that package installed on top of the runtime deb_runtime() chooses for it
+ * (or the `base` row), where <P> is the package with each `+` written `_`: a
+ * box name has no `+` and a Debian package name has no `_`, so no two
+ * packages share a box. Discover names the box by the same rule
+ * (Kdos::boxNameForDebian), and its meter counts the lines an install
+ * prints: one per row of the chain, the package's image, and the closing
+ * `==> deb:<package> installed`.
  *
  * THE NAME IS CHECKED BEFORE IT MEANS ANYTHING. It reaches apt-get's
  * argument list inside a Containerfile RUN line, so a name outside Debian's
@@ -1005,10 +1720,206 @@ static int deb_name(const char *spec, char *pkg, size_t pn, char *box,
 	return 0;
 }
 
+/*
+ * THE RUNTIME A DEBIAN PACKAGE IS BUILT ON, read from what installing it
+ * pulls in. A package on the bare base draws with whatever its toolkit finds
+ * there, which is no platform theme and no Breeze GTK theme: a Qt program in
+ * Qt's built-in light palette, a GTK one in Adwaita under every accent. The
+ * runtimes carry exactly those pieces, so the package goes on the one its
+ * toolkit needs, in the order a package that pulls several needs them:
+ *
+ *   KDE Frameworks 5       rt-qt   (plasma-integration is Qt 6 only, so a
+ *                                   Frameworks 5 program takes qgtk3's
+ *                                   route, as heaptrack does; one that also
+ *                                   pulls a Frameworks 6 library through a
+ *                                   helper, as KStars does, is still one)
+ *   KDE Frameworks 6       rt-kde
+ *   Qt 5 or Qt 6 widgets   rt-qt
+ *   GTK 3 or GTK 4         rt-gtk
+ *   none of these          base
+ *
+ * `sim` is `apt-get install -s` output; its `Inst <package> (…)` lines name
+ * everything the install would add over the base. A runtime the catalogue
+ * does not carry is no choice, and the package goes on the base.
+ */
+static int sim_installs(const char *sim, const char *prefix)
+{
+	size_t pl = strlen(prefix);
+
+	for (const char *l = sim; l && *l; l = strchr(l, '\n'), l = l ? l + 1 : l)
+		if (!strncmp(l, "Inst ", 5) && !strncmp(l + 5, prefix, pl))
+			return 1;
+	return 0;
+}
+
+static const char *deb_runtime_of(const char *sim)
+{
+	static const struct {
+		const char *rt;
+		const char *pulls[4];
+	} pick[] = {
+		{ "rt-qt",  { "libkf5", NULL } },
+		{ "rt-kde", { "libkf6", NULL } },
+		{ "rt-qt",  { "libqt5widgets5", "libqt6widgets6", NULL } },
+		{ "rt-gtk", { "libgtk-3-0", "libgtk-4-1", NULL } },
+	};
+
+	for (size_t i = 0; i < sizeof(pick) / sizeof(*pick); i++) {
+		if (!cat_find(pick[i].rt))
+			continue;
+		for (int k = 0; pick[i].pulls[k]; k++)
+			if (sim_installs(sim, pick[i].pulls[k]))
+				return pick[i].rt;
+	}
+	return "base";
+}
+
+/*
+ * The simulation runs in the built base image, in a container of its own
+ * that this function removes again: an `apt-get update` against the base's
+ * own pinned sources, then `apt-get install -s`. Every word is an argument
+ * of its own, never a shell line, and the package name has already passed
+ * deb_name(). A simulation that cannot run (no network, no base image yet on
+ * a dry run) chooses the base and says so: the package then works, drawn
+ * without the session's theme.
+ */
+static const char *deb_runtime(const char *pkg)
+{
+	char cid[256] = "";
+	char *sim;
+	const char *rt = "base";
+	KbArgv a = {0}, u = {0}, s = {0}, r = {0};
+
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "run");
+	kb_argv_add(&a, "-d");
+	kb_argv_add(&a, "--rm");
+	kb_argv_add(&a, STORE_IMG_PREFIX "base");
+	kb_argv_add(&a, "sleep");
+	kb_argv_add(&a, "600");
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, cid, sizeof(cid)) != 0 || !cid[0]) {
+		printf("    %s: the runtime could not be chosen, so it goes on "
+		       "the base\n", pkg);
+		return rt;
+	}
+	cid[strcspn(cid, "\r\n")] = 0;
+
+	sim = kb_calloc(1, 1 << 20);
+	kb_argv_add(&u, "podman");
+	kb_argv_add(&u, "exec");
+	kb_argv_add(&u, cid);
+	kb_argv_add(&u, "apt-get");
+	kb_argv_add(&u, "-qq");
+	kb_argv_add(&u, "update");
+	kb_argv_end(&u);
+	kb_argv_add(&s, "podman");
+	kb_argv_add(&s, "exec");
+	kb_argv_add(&s, cid);
+	kb_argv_add(&s, "apt-get");
+	kb_argv_add(&s, "install");
+	kb_argv_add(&s, "-s");
+	kb_argv_add(&s, "--no-install-recommends");
+	kb_argv_add(&s, pkg);
+	kb_argv_end(&s);
+	if (kb_run(&u) == 0 && kb_run_capture(&s, sim, 1 << 20) == 0)
+		rt = deb_runtime_of(sim);
+	else
+		printf("    %s: apt could not say what it pulls in, so it goes "
+		       "on the base\n", pkg);
+	free(sim);
+
+	kb_argv_add(&r, "podman");
+	kb_argv_add(&r, "rm");
+	kb_argv_add(&r, "-f");
+	kb_argv_add(&r, cid);
+	kb_argv_end(&r);
+	kb_run(&r);
+	return rt;
+}
+
+/* Build every row of `chain` this machine does not have yet. A row this run
+ * has already been through, the base under a runtime chain, is passed over
+ * without a second line. */
+static int build_chain(const CatPack *const *chain, int n, const char *spec,
+		       int dry)
+{
+	char dig[CAT_CHAIN_MAX][65];
+
+	if (store_chain_digests(chain, n, dig) != 0) {
+		fprintf(stderr, "  %s: a row of its chain has no Containerfile\n",
+			spec);
+		return -1;
+	}
+	for (int i = 0; i < n; i++) {
+		if (done_this_run(chain[i]->id))
+			continue;
+		if (!dry && row_built(chain[i]->id)) {
+			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
+			       chain[i]->id);
+			fflush(stdout);
+			continue;
+		}
+		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i], 0,
+			      dry) != 0) {
+			fprintf(stderr, "  %s: %s did not build\n", spec,
+				chain[i]->id);
+			return -1;
+		}
+	}
+	return 0;
+}
+
+/*
+ * The Debian lane's chain: the chain of the row `on` (the runtime deb_runtime()
+ * chose, or the base), and over it a row of the lane's own that no catalogue
+ * line names, the one package. `top` holds that row and `pkg` its package
+ * list, so both outlive the call. Returns the chain's length with the top row
+ * last, or -1 when the catalogue has no chain for `on`.
+ */
+static int deb_chain(const char *pkg, const char *box, const char *on,
+		     CatPack *top, const CatPack *chain[CAT_CHAIN_MAX])
+{
+	int n = cat_chain(on, chain);
+
+	if (n < 1 || n >= CAT_CHAIN_MAX)
+		return -1;
+	memset(top, 0, sizeof(*top));
+	kb_strlcpy(top->id, box, sizeof(top->id));
+	kb_strlcpy(top->kind, "app", sizeof(top->kind));
+	kb_strlcpy(top->parent, chain[n - 1]->id, sizeof(top->parent));
+	top->packages = (char *)pkg;
+	chain[n] = top;
+	return n + 1;
+}
+
+/* The row a Debian box's image was built on, from the image's own label,
+ * written as it is built. An image without the label is on the base. */
+void store_deb_parent(const char *box, char *out, size_t n)
+{
+	KbArgv a = {0};
+	char buf[CAT_ID_MAX + 8] = "";
+
+	kb_strlcpy(out, "base", n);
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "image");
+	kb_argv_add(&a, "inspect");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{index .Labels \"" STORE_PARENT_LABEL "\"}}");
+	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, box);
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, buf, sizeof(buf)) != 0)
+		return;
+	buf[strcspn(buf, "\r\n")] = 0;
+	if (buf[0] && strcmp(buf, "<no value>") && cat_find(buf))
+		kb_strlcpy(out, buf, n);
+}
+
 int store_deb_install(const char *spec, int dry)
 {
 	char pkg[64], box[80];
 	const CatPack *chain[CAT_CHAIN_MAX];
+	const char *rt;
 	KbArgv a = {0};
 
 	if (deb_name(spec, pkg, sizeof(pkg), box, sizeof(box)) != 0) {
@@ -1016,37 +1927,55 @@ int store_deb_install(const char *spec, int dry)
 				"name>\n", spec);
 		return 1;
 	}
+	if (!dry) {
+		int have = store_have_box(box, spec);
+
+		if (have)
+			return have > 0 ? 0 : 1;
+	}
 	int n = cat_chain("base", chain);
 	if (n < 1) {
 		fprintf(stderr, "kdos-appbox: the catalogue has no `base` row to "
 				"install %s on\n", pkg);
 		return 1;
 	}
-	if (!dry && store_room(chain, n, spec) != 0)
+	if (!dry && store_room(chain, n, spec, 0) != 0)
 		return 1;
-	for (int i = 0; i < n; i++) {
-		if (!dry && row_built(chain[i]->id)) {
-			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
-			       chain[i]->id);
-			fflush(stdout);
-			continue;
-		}
-		if (build_one(chain[i], i ? chain[i - 1] : NULL, dry) != 0) {
-			fprintf(stderr, "  %s: %s did not build\n", spec,
-				chain[i]->id);
+	if (build_chain(chain, n, spec, dry) != 0)
+		return 1;
+
+	/* The runtime is asked of the built base, so a dry run on a machine
+	 * that has none previews the base alone. */
+	rt = dry && !row_built("base") ? "base" : deb_runtime(pkg);
+	if (strcmp(rt, "base")) {
+		printf("    %s is built on %s\n", pkg, rt);
+		fflush(stdout);
+		n = cat_chain(rt, chain);
+		if (n < 1) {
+			fprintf(stderr, "  %s: %s has no chain in the "
+				"catalogue\n", spec, rt);
 			return 1;
 		}
+		if (!dry && store_room(chain, n, spec, 0) != 0)
+			return 1;
+		if (build_chain(chain, n, spec, dry) != 0)
+			return 1;
 	}
-	CatPack top;
-	memset(&top, 0, sizeof(top));
-	kb_strlcpy(top.id, box, sizeof(top.id));
-	kb_strlcpy(top.kind, "app", sizeof(top.kind));
-	kb_strlcpy(top.parent, chain[n - 1]->id, sizeof(top.parent));
-	top.packages = pkg;
-	if (build_one(&top, chain[n - 1], dry) != 0) {
-		fprintf(stderr, "  %s: %s%s did not build\n", spec,
-			STORE_IMG_PREFIX, box);
-		return 1;
+	{
+		char dig[CAT_CHAIN_MAX][65];
+		CatPack top;
+
+		n = deb_chain(pkg, box, rt, &top, chain);
+		if (n < 2 || store_chain_digests(chain, n, dig) != 0) {
+			fprintf(stderr, "  %s: %s has no chain in the "
+				"catalogue\n", spec, rt);
+			return 1;
+		}
+		if (build_one(&top, chain[n - 2], dig[n - 1], 0, dry) != 0) {
+			fprintf(stderr, "  %s: %s%s did not build\n", spec,
+				STORE_IMG_PREFIX, box);
+			return 1;
+		}
 	}
 	if (dry)
 		return 0;
@@ -1072,7 +2001,7 @@ int store_deb_install(const char *spec, int dry)
 
 int store_deb_uninstall(const char *spec)
 {
-	char pkg[64], box[80];
+	char pkg[64], box[80], on[CAT_ID_MAX];
 	KbArgv q = {0}, r = {0};
 	int rc;
 
@@ -1107,23 +2036,391 @@ int store_deb_uninstall(const char *spec)
 		fprintf(stderr, "kdos-appbox: %s was not uninstalled\n", spec);
 		return 1;
 	}
+	/* The row the image stands on is read off the image, so before it
+	 * goes. */
+	store_deb_parent(box, on, sizeof(on));
 	kb_argv_add(&r, "podman");
 	kb_argv_add(&r, "rmi");
 	kb_argv_addf(&r, "%s%s", STORE_IMG_PREFIX, box);
 	kb_argv_end(&r);
 	if (kb_run(&r) == 0)
 		printf("    removed %s%s\n", STORE_IMG_PREFIX, box);
-	/* A Debian box is built on the base row, so the last box over the
-	 * base going says it was kept, as in store_uninstall. */
+	/* Then its runtimes that nothing else needs, top-down, as in
+	 * store_uninstall; the base is kept and the last box over it going
+	 * says so. */
 	{
-		const CatPack *base = cat_find("base");
+		const CatPack *chain[CAT_CHAIN_MAX];
+		int n = cat_chain(on, chain);
 
-		if (base && !still_wanted("base", box))
-			say_kept_base(base);
+		for (int i = n - 1; i >= 1; i--) {
+			KbArgv x = {0};
+
+			if (still_wanted(chain[i]->id, box))
+				break;
+			kb_argv_add(&x, "podman");
+			kb_argv_add(&x, "rmi");
+			kb_argv_addf(&x, "%s%s", STORE_IMG_PREFIX, chain[i]->id);
+			kb_argv_end(&x);
+			if (kb_run(&x) != 0)
+				break;
+			printf("    removed %s%s\n", STORE_IMG_PREFIX,
+			       chain[i]->id);
+		}
+		if (n > 0 && !still_wanted(chain[0]->id, box))
+			say_kept_base(chain[0]);
 	}
 	store_launchers(0);
 	printf("==> %s removed\n", spec);
 	return 0;
+}
+
+/* ── update ────────────────────────────────────────────────────────────── */
+
+/*
+ * AN UPDATE BUILDS AGAIN EVERY ROW FROM THE FIRST OUT-OF-DATE ONE UP, and
+ * makes the box again over the new top image, keeping its profile.
+ *
+ * WHICH ROWS: the first row, base-first, whose image's digest is not its
+ * row's (store_chain_digests), and every row above it, since each is built
+ * FROM the one below. A row whose download follows its publisher's newest
+ * release is built again even when its digest matches, with podman's layer
+ * cache off for it, since the same RUN line would otherwise be answered from
+ * the cache with the old download.
+ *
+ * THE BOX IS TOUCHED ONLY ONCE EVERY IMAGE HAS BUILT. A build that fails
+ * leaves the box as it was, on its old image, which a rebuilt tag does not
+ * move; the box is then stopped, removed with its profile kept
+ * (`kdos-box remove`), and made again over the new image, which reads that
+ * profile. The files the application wrote are under the box's home and are
+ * not in the image, so they stay.
+ *
+ * THE OLD IMAGES GO LAST, top first, each only if podman lets it: another
+ * box still on an old runtime, or an old image a newer one was built from,
+ * keeps it, and that refusal is not a failure.
+ */
+static void image_id(const char *id, char *out, size_t n)
+{
+	KbArgv a = {0};
+
+	out[0] = 0;
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "image");
+	kb_argv_add(&a, "inspect");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{.Id}}");
+	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, id);
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, out, n) != 0)
+		out[0] = 0;
+	out[strcspn(out, "\r\n")] = 0;
+}
+
+/* A row whose download is its publisher's newest release — a GitHub release,
+ * an unpinned URL, a vendor's apt repository or an unpinned `bin` row —
+ * which no digest can show to have moved. */
+static int follows_release(const char *id)
+{
+	CatSource src;
+	CatBin b;
+	int k = cat_source(id, &src);
+
+	return k == CAT_SRC_GITHUB || k == CAT_SRC_REPO ||
+	       (k == CAT_SRC_URL && !src.sha256[0]) ||
+	       (cat_bin(id, &b) == 0 && !b.sha256[0]);
+}
+
+/* The first row, base-first, whose image is not its digest's; n when none
+ * is. */
+static int first_stale(const CatPack *const *chain, int n,
+		       char dig[][65])
+{
+	char have[96];
+
+	for (int i = 0; i < n; i++) {
+		image_digest(chain[i]->id, have, sizeof(have));
+		if (strcmp(have, dig[i]))
+			return i;
+	}
+	return n;
+}
+
+static int update_chain(const char *label, const CatPack *chain[], int n,
+			int dry)
+{
+	char dig[CAT_CHAIN_MAX][65], old[CAT_CHAIN_MAX][96], now[96];
+	const char *box = chain[n - 1]->id;
+	int first, vendor;
+	KbArgv a = {0};
+
+	if (store_chain_digests(chain, n, dig) != 0) {
+		fprintf(stderr, "  %s: a row of its chain has no Containerfile\n",
+			label);
+		return -1;
+	}
+	first = first_stale(chain, n, dig);
+	vendor = follows_release(box);
+	if (first == n && !vendor) {
+		printf("==> %s is up to date\n", label);
+		return 0;
+	}
+	if (first == n)
+		first = n - 1;
+	if (dry) {
+		for (int i = 0; i < n; i++)
+			printf("    %s%s %s\n", STORE_IMG_PREFIX, chain[i]->id,
+			       i < first ? "is current" : "is built again");
+		return 0;
+	}
+	if (store_room(chain + first, n - first, label, 1) != 0)
+		return -1;
+	for (int i = 0; i < n; i++) {
+		if (i < first) {
+			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
+			       chain[i]->id);
+			fflush(stdout);
+			continue;
+		}
+		image_id(chain[i]->id, old[i], sizeof(old[i]));
+		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i],
+			      vendor && i == n - 1, 0) != 0) {
+			fprintf(stderr, "  %s: %s did not build; the box is as it "
+				"was\n", label, chain[i]->id);
+			return -1;
+		}
+	}
+	if (box_exists(box) && drop_box(box, 0) != 0) {
+		fprintf(stderr, "  %s: the images built and the box did not stop; "
+			"it is still on the old image\n", label);
+		return -1;
+	}
+	kb_argv_add(&a, "kdos-box");
+	kb_argv_add(&a, "create");
+	kb_argv_add(&a, box);
+	kb_argv_addf(&a, "base=image:%s%s", STORE_IMG_PREFIX, box);
+	kb_argv_end(&a);
+	{
+		char why[512];
+
+		if (run_last_line(&a, why, sizeof(why)) != 0) {
+			fprintf(stderr, "  %s: the images built and the box did "
+				"not: %s — `kdos-box create %s base=image:%s%s` "
+				"makes it again\n", label, why, box,
+				STORE_IMG_PREFIX, box);
+			return -1;
+		}
+	}
+	for (int i = n - 1; i >= first; i--) {
+		char out[512];
+		KbArgv r = {0};
+
+		image_id(chain[i]->id, now, sizeof(now));
+		if (!old[i][0] || !strcmp(old[i], now))
+			continue;
+		kb_argv_add(&r, "podman");
+		kb_argv_add(&r, "rmi");
+		kb_argv_add(&r, old[i]);
+		kb_argv_end(&r);
+		kb_run_capture(&r, out, sizeof(out));
+	}
+	store_launchers(0);
+	printf("==> %s updated\n", label);
+	fflush(stdout);
+	return 0;
+}
+
+/* A box this store made over its own image: a container, and a profile that
+ * names that image or no base at all. A box moved onto an imported pack is
+ * the pack lane's to update. */
+static int store_box(const char *box)
+{
+	Profile prof;
+	char img[sizeof(prof.base)];
+
+	if (!box_exists(box))
+		return 0;
+	profile_load(&prof, box);
+	snprintf(img, sizeof(img), "image:%s%s", STORE_IMG_PREFIX, box);
+	return !prof.base[0] || !strcmp(prof.base, img);
+}
+
+/* The Debian lane's package, out of its box name: `_` back to `+`, which no
+ * Debian package name holds. */
+static void deb_pkg_of(const char *box, char *pkg, size_t n)
+{
+	kb_strlcpy(pkg, box + sizeof(STORE_DEB_PREFIX) - 1, n);
+	for (char *c = pkg; *c; c++)
+		if (*c == '_')
+			*c = '+';
+}
+
+static int update_one(const char *id, int dry, int named)
+{
+	const CatPack *chain[CAT_CHAIN_MAX];
+	char pkg[64], box[80], label[96], on[CAT_ID_MAX];
+	CatPack top;
+	int n;
+
+	if (!strncmp(id, "deb:", 4)) {
+		if (deb_name(id, pkg, sizeof(pkg), box, sizeof(box)) != 0) {
+			fprintf(stderr, "kdos-appbox: '%s' is not deb:<a Debian "
+				"package name>\n", id);
+			return -1;
+		}
+		store_deb_parent(box, on, sizeof(on));
+		n = deb_chain(pkg, box, on, &top, chain);
+	} else {
+		kb_strlcpy(box, id, sizeof(box));
+		n = cat_chain(id, chain);
+	}
+	if (n < 1) {
+		fprintf(stderr, "  %s: no chain — a parent is missing from the "
+			"catalogue\n", id);
+		return -1;
+	}
+	if (!store_box(box)) {
+		printf("==> %s is not installed\n", id);
+		return named ? -1 : 0;
+	}
+	kb_strlcpy(label, id, sizeof(label));
+	return update_chain(label, chain, n, dry);
+}
+
+/*
+ * EVERY STORE BOX, as `catalogue --updates` and `update --all` see them: the
+ * catalogue's application boxes and the Debian lane's `deb.<package>` ones.
+ * `fn` gets the id a person would name — the catalogue id or deb:<package> —
+ * and the chain.
+ */
+static int each_store_box(int (*fn)(const char *id, const CatPack *chain[],
+				   int n, void *ctx), void *ctx)
+{
+	char boxes[1 << 16] = "";
+	KbArgv a = {0};
+	char *line, *save;
+	int rc = 0;
+
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "ps");
+	kb_argv_add(&a, "--all");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{.Names}}");
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, boxes, sizeof(boxes)) != 0)
+		return -1;
+	for (line = strtok_r(boxes, "\n", &save); line;
+	     line = strtok_r(NULL, "\n", &save)) {
+		const CatPack *chain[CAT_CHAIN_MAX];
+		char id[96], pkg[64], on[CAT_ID_MAX];
+		CatPack top;
+		int n;
+
+		if (!strncmp(line, STORE_DEB_PREFIX,
+			     sizeof(STORE_DEB_PREFIX) - 1)) {
+			deb_pkg_of(line, pkg, sizeof(pkg));
+			snprintf(id, sizeof(id), "deb:%s", pkg);
+			store_deb_parent(line, on, sizeof(on));
+			n = deb_chain(pkg, line, on, &top, chain);
+		} else {
+			const CatPack *p = cat_find(line);
+
+			if (!p || strcmp(p->kind, "app"))
+				continue;
+			kb_strlcpy(id, line, sizeof(id));
+			n = cat_chain(line, chain);
+		}
+		if (n < 1 || !store_box(line))
+			continue;
+		if (fn(id, chain, n, ctx) != 0)
+			rc = -1;
+	}
+	return rc;
+}
+
+/* `catalogue --updates`: `<id> TAB <the top image's digest, or -> TAB <the
+ * catalogue's>`, one line per store box with any image of its chain out of
+ * date — the same question `update` asks (first_stale). The top label alone
+ * is not the answer: an application installed over a runtime image that was
+ * already out of date carries today's digest on an image built FROM the old
+ * runtime. */
+static int print_stale(const char *id, const CatPack *chain[], int n,
+		       void *ctx)
+{
+	char dig[CAT_CHAIN_MAX][65], have[96];
+
+	(void)ctx;
+	if (store_chain_digests(chain, n, dig) != 0)
+		return 0;
+	if (first_stale(chain, n, dig) == n)
+		return 0;
+	image_digest(chain[n - 1]->id, have, sizeof(have));
+	printf("%s\t%s\t%s\n", id, have[0] ? have : "-", dig[n - 1]);
+	return 0;
+}
+
+int store_list_updates(void)
+{
+	return each_store_box(print_stale, NULL) == 0 ? 0 : 1;
+}
+
+/* `update --all`: every store box whose digest moved, and every one whose
+ * download follows its publisher's newest release. */
+struct listed {
+	int dry, seen;
+};
+
+static int update_listed(const char *id, const CatPack *chain[], int n,
+			 void *ctx)
+{
+	struct listed *l = ctx;
+	char dig[CAT_CHAIN_MAX][65];
+
+	if (store_chain_digests(chain, n, dig) != 0)
+		return -1;
+	if (first_stale(chain, n, dig) == n &&
+	    !follows_release(chain[n - 1]->id))
+		return 0;
+	l->seen++;
+	return update_chain(id, chain, n, l->dry);
+}
+
+int store_update_many(const char *const *ids, int n, int all, int dry)
+{
+	char want[CAT_MAX_PACKS][CAT_ID_MAX];
+	char err[256];
+	int nw, failed = 0;
+
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	if (all) {
+		struct listed l = { dry, 0 };
+
+		if (each_store_box(update_listed, &l) != 0)
+			failed++;
+		if (!failed && !l.seen)
+			printf("==> every application is up to date\n");
+		return failed;
+	}
+	for (int i = 0; i < n; i++) {
+		if (!strncmp(ids[i], "deb:", 4)) {
+			if (update_one(ids[i], dry, 1) != 0)
+				failed++;
+			continue;
+		}
+		nw = cat_expand(&ids[i], 1, want, CAT_MAX_PACKS, err,
+				sizeof(err));
+		if (nw < 0) {
+			fprintf(stderr, "kdos-appbox: %s\n", err);
+			failed++;
+			continue;
+		}
+		/* A group names what it holds, installed or not: a member that
+		 * is not here is said, not failed. */
+		for (int k = 0; k < nw; k++)
+			if (update_one(want[k], dry, !cat_group_find(ids[i])) != 0)
+				failed++;
+	}
+	if (failed)
+		fprintf(stderr, "%d did not update\n", failed);
+	return failed;
 }
 
 /* ── export ────────────────────────────────────────────────────────────── */
@@ -1815,7 +3112,7 @@ int store_selftest(void)
 	store_containerfile(cat_find("base"), NULL, cat_snapshot(),
 			    buf, sizeof(buf));
 	cat_chk(strstr(buf, "FROM debian:trixie-slim") != NULL, "base FROM debian");
-	cat_chk(strstr(buf, "apt-get install -y --no-install-recommends "
+	cat_chk(strstr(buf, "install -y --no-install-recommends "
 			    "bash curl ca-certificates") != NULL,
 		"base installs its packages");
 	cat_chk(strstr(buf, "snapshot.debian.org/archive/debian/20260824T000000Z/")
@@ -1836,26 +3133,60 @@ int store_selftest(void)
 	/* The deb row's fetch runs before apt, so apt resolves its deps. */
 	store_containerfile(cat_find("app.two"), cat_find("rt-extra"),
 			    cat_snapshot(), buf, sizeof(buf));
-	cat_chk(strstr(buf, "amd64.deb") != NULL, "the deb pattern is used");
 	cat_chk(strstr(buf, "/tmp/pack.deb") != NULL, "the deb is handed to apt");
 	{
-		const char *fetch = strstr(buf, "curl -fsSL");
+		const char *fetch = strstr(buf, "curl -fsSLo /tmp/pack.deb");
 		const char *apt = strstr(buf, "apt-get -o");
 		cat_chk(fetch && apt && fetch < apt, "the deb is fetched before apt");
 	}
-	/* The asset is the one whose URL ENDS in the pattern, its dot taken
-	 * literally, so `….deb.sha256` listed first is never the one fetched;
-	 * and an empty answer stops the RUN with a sentence instead of
-	 * reaching apt as a missing file. */
-	cat_chk(strstr(buf, "[^\"]*amd64\\.deb\"'") != NULL,
-		"the deb pattern is anchored at the URL's end");
-	cat_chk(strstr(buf, "[ -n \"$u\" ] || { echo 'app.two: no release asset") != NULL &&
+	/* The tag comes from the releases/latest redirect, never the API, and
+	 * the asset's URL is the row's template; a tag without the prefix
+	 * falls back to the release feed's newest one with it; an empty tag
+	 * stops the RUN with a sentence instead of reaching apt as a missing
+	 * file. */
+	cat_chk(strstr(buf, "api.github.com") == NULL, "no API call");
+	cat_chk(strstr(buf, "r='https://github.com/example/two'") != NULL &&
+		strstr(buf, "-w '%{url_effective}' \"$r/releases/latest\"") != NULL,
+		"the tag is the latest release's redirect");
+	cat_chk(strstr(buf, "case \"$t\" in 'desktop-v'?*) ;;") != NULL &&
+		strstr(buf, "grep -o 'releases/tag/desktop-v[^\"<]*'") != NULL,
+		"a tag without the prefix falls back to the release feed");
+	cat_chk(strstr(buf, "v=${t#desktop-v}") != NULL,
+		"{version} is the tag less its prefix");
+	cat_chk(strstr(buf, "\"$r/releases/download/$t/Two-${v}-amd64.deb\"") != NULL,
+		"the asset's URL is the template filled in");
+	cat_chk(strstr(buf, "[ -n \"$t\" ] || { echo 'app.two: no release") != NULL &&
 		strstr(buf, "exit 1; }") != NULL,
-		"an empty API answer fails the RUN by name");
+		"an empty tag fails the RUN by name");
 	cat_chk(strstr(buf, "dpkg-deb --info /tmp/pack.deb") != NULL,
 		"the download is checked to be a package before apt");
 	cat_chk(strstr(buf, "xargs") == NULL,
 		"no xargs -r, whose empty input is a success");
+	cat_chk(strstr(buf, "apt-get -o Acquire::Retries=3 -o "
+			    "APT::Update::Error-Mode=any update") != NULL &&
+		strstr(buf, "apt-get -o Acquire::Retries=3 install") != NULL,
+		"every apt download is retried");
+
+	/* With no prefix, any tag is the one, and {tag} is the whole tag. */
+	store_containerfile(cat_find("app.three"), cat_find("base"),
+			    cat_snapshot(), buf, sizeof(buf));
+	cat_chk(strstr(buf, "case \"$t\" in ''?*) ;;") != NULL,
+		"no prefix takes the latest release's tag");
+	cat_chk(strstr(buf, "/releases/download/$t/three_${t}_amd64.deb\"") != NULL,
+		"{tag} is the tag");
+
+	/* What a row names that is not a plain name is no Containerfile. */
+	{
+		static const char *bad[] = {
+			"Two-{version}-amd64.rpm", "Two'x.deb", "Two-{ver}.deb",
+			"Two $(id).deb",
+		};
+		for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
+			char asset[64];
+			cat_chk(deb_asset(bad[i], asset, sizeof(asset)) == -1,
+				"a bad asset template is refused");
+		}
+	}
 
 	/* ONE RUN, so the image has exactly two layers over its parent. */
 	runs = 0;
@@ -1863,12 +3194,312 @@ int store_selftest(void)
 		runs++;
 	cat_chk(runs == 1, "exactly one RUN");
 
+	/* A GITHUB DOWNLOAD asks the redirect for its tag, never an API,
+	 * fills the template from shell variables inside double quotes, and
+	 * unpacks after apt has brought the zstd its row names. */
+	cat_chk(store_containerfile(cat_find("app.dl"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == 0,
+		"app.dl has a Containerfile");
+	cat_chk(strstr(buf, "r='https://github.com/example/dl'") != NULL &&
+		strstr(buf, "-w '%{url_effective}' \"$r/releases/latest\"") != NULL,
+		"the tag comes from the redirect");
+	cat_chk(strstr(buf, "u=\"$r/releases/download/$t/dl-${v}.tar.zst\"")
+		!= NULL, "the template is filled from $t and $v");
+	cat_chk(strstr(buf, "[ -n \"$t\" ] || { echo 'app.dl: no release") != NULL,
+		"no tag stops the RUN");
+	cat_chk(strstr(buf, "api.github.com") == NULL &&
+		strstr(buf, "browser_download_url") == NULL,
+		"a templated row asks no API");
+	{
+		const char *apt = strstr(buf, "apt-get -o Acquire::Retries=3 install");
+		const char *tar = strstr(buf, "tar -xf /tmp/kdos-bin -C /tmp/kdos-x");
+		const char *get = strstr(buf, "curl -fsSLo /tmp/kdos-bin \"$u\"");
+
+		cat_chk(get && apt && tar && get < apt && apt < tar,
+			"fetched before apt, unpacked after it");
+	}
+	cat_chk(strstr(buf, "mv \"$1\" /opt/app.dl; else mv /tmp/kdos-x "
+			    "/opt/app.dl; fi") != NULL,
+		"one top directory or loose files both land in /opt/<id>");
+	cat_chk(strstr(buf, "chown -R 1000:1000 /opt/app.dl") != NULL,
+		"the unpacked tree is the box user's");
+
+	/* A PINNED ZIP WITH NO PACKAGES runs no apt and writes no sources, and
+	 * its entry is a command on the box's PATH and a desktop entry. */
+	cat_chk(store_containerfile(cat_find("app.pinned"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == 0,
+		"app.pinned has a Containerfile");
+	cat_chk(strstr(buf, "\nRUN ") != NULL, "a download with no packages "
+		"still has its RUN");
+	cat_chk(strstr(buf, "apt-get") == NULL &&
+		strstr(buf, "snapshot.debian.org") == NULL,
+		"no packages, no apt and no sources");
+	cat_chk(strstr(buf, "echo '0123456789abcdef0123456789abcdef0123456789abcdef"
+			    "0123456789abcdef  /tmp/kdos-bin' | sha256sum -c") != NULL,
+		"the sha256 row is checked");
+	cat_chk(strstr(buf, "unzip -q /tmp/kdos-bin -d /tmp/kdos-x") != NULL,
+		"a zip is unzipped");
+	cat_chk(strstr(buf, "'exec \"/opt/app.pinned/bin/pinned\" --flag \"$@\"' "
+			    "> /usr/local/bin/pinned") != NULL,
+		"the command runs the program with its arguments");
+	cat_chk(strstr(buf, "'Exec=pinned %U' 'Icon=pinned' 'Categories=Utility;' "
+			    "'MimeType=text/plain;' > /usr/share/applications/"
+			    "pinned.desktop") != NULL,
+		"the desktop entry runs the command");
+	cat_chk(strstr(buf, "cp \"/opt/app.pinned/share/pinned.svg\" /usr/share/"
+			    "icons/hicolor/scalable/apps/pinned.svg") != NULL,
+		"an svg icon is copied into scalable under the command's name");
+	{
+		const char *sum = strstr(buf, "sha256sum");
+		const char *unz = strstr(buf, "unzip");
+
+		cat_chk(sum && unz && sum < unz, "checked before unpacked");
+	}
+
+	/* A SIGNED DOWNLOAD FOUND IN A JSON ANSWER: the fingerprint compared
+	 * as gpg prints it, before the unpack, and a fetched png icon. */
+	cat_chk(store_containerfile(cat_find("app.vend"), cat_find("rt-gtk"),
+				    cat_snapshot(), buf, sizeof(buf)) == 0,
+		"app.vend has a Containerfile");
+	cat_chk(strstr(buf, "grep -o '\"https://[^\"]*\\.tar\\.xz\"'") != NULL,
+		"the first URL ending in the tail is the download");
+	cat_chk(strstr(buf, "VALIDSIG .* EF6E286DDA85EA2A4BA7DE684E2C6E8793298290$")
+		!= NULL, "the fingerprint is compared in upper case, at the "
+		"line's end");
+	{
+		const char *sig = strstr(buf, "--verify");
+		const char *tar = strstr(buf, "tar -xf");
+
+		cat_chk(sig && tar && sig < tar, "verified before unpacked");
+	}
+	cat_chk(strstr(buf, "curl -fsSLo /usr/share/icons/hicolor/256x256/apps/"
+			    "vend.png 'https://example.org/vend.png'") != NULL,
+		"a png icon URL is fetched into 256x256");
+
+	/* A RELEASE: the suite beside trixie, and apt told to take from it,
+	 * on the row that names it and on a row built on it. */
+	store_containerfile(cat_find("rt-rel"), cat_find("base"), cat_snapshot(),
+			    buf, sizeof(buf));
+	cat_chk(strstr(buf, "'Suites: trixie trixie-updates trixie-backports'")
+		!= NULL, "the release is a suite of the pinned archive");
+	cat_chk(strstr(buf, "--no-install-recommends -t trixie-backports libfoo1")
+		!= NULL, "the release's packages are taken from it");
+	store_containerfile(cat_find("app.relchild"), cat_find("rt-rel"),
+			    cat_snapshot(), buf, sizeof(buf));
+	cat_chk(strstr(buf, "-t trixie-backports foo") != NULL,
+		"a row built on a release takes from it too");
+	store_containerfile(cat_find("rt-rel"), cat_find("base"), "off", buf,
+			    sizeof(buf));
+	cat_chk(strstr(buf, "'Suites: trixie-backports'") != NULL &&
+		strstr(buf, "kdos-release.sources") != NULL,
+		"unpinned, the release is a sources file of its own");
+
+	/* NO CONTAINERFILE for a `$` in a URL, or for a row with two
+	 * downloads. */
+	cat_chk(store_containerfile(cat_find("app.bad"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == -1,
+		"a URL with a shell character is refused");
+	cat_chk(store_containerfile(cat_find("app.both"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == -1,
+		"a row with a deb row and a bin row is refused");
+	cat_chk(store_containerfile(cat_find("app.bindeb"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == -1,
+		"a bin row is never a .deb: that is a deb row's");
+	{
+		CatEntry e;
+		int ok;
+
+		memset(&e, 0, sizeof(e));
+		kb_strlcpy(e.cmd, "x", sizeof(e.cmd));
+		kb_strlcpy(e.name, "X", sizeof(e.name));
+		kb_strlcpy(e.program, "x; rm -rf ~", sizeof(e.program));
+		kb_strlcpy(e.icon, "x", sizeof(e.icon));
+		kb_strlcpy(e.cats, "Utility;", sizeof(e.cats));
+		buf[0] = 0;
+		ok = entry_write(cat_find("app.pinned"), &e, buf, sizeof(buf));
+		cat_chk(ok == -1, "an entry whose program holds `;` is refused");
+		kb_strlcpy(e.program, "x", sizeof(e.program));
+		kb_strlcpy(e.name, "It's", sizeof(e.name));
+		buf[0] = 0;
+		cat_chk(entry_write(cat_find("app.pinned"), &e, buf,
+				    sizeof(buf)) == -1,
+			"an entry whose name holds a quote is refused");
+	}
+
+	/* THE DIGEST: one per row, chained, the same on every reading, and
+	 * moved by anything under a row. */
+	{
+		const CatPack *chain[CAT_CHAIN_MAX];
+		char d1[CAT_CHAIN_MAX][65], d2[CAT_CHAIN_MAX][65];
+		int k = cat_chain("app.relchild", chain), same = 1;
+
+		cat_chk(k == 3 && store_chain_digests(chain, k, d1) == 0 &&
+			store_chain_digests(chain, k, d2) == 0,
+			"app.relchild's chain has digests");
+		for (int i = 0; i < k; i++)
+			same &= !strcmp(d1[i], d2[i]) && strlen(d1[i]) == 64;
+		cat_chk(same, "a digest is the same on every reading");
+		cat_chk(k == 3 && strcmp(d1[1], d1[2]) && strcmp(d1[0], d1[1]),
+			"each row has its own digest");
+		{
+			CatPack moved = *chain[1];
+
+			moved.packages = (char *)"libfoo2";
+			chain[1] = &moved;
+			store_chain_digests(chain, k, d2);
+			cat_chk(!strcmp(d1[0], d2[0]) && strcmp(d1[1], d2[1]) &&
+				strcmp(d1[2], d2[2]),
+				"a runtime's change moves its digest and its "
+				"children's, not its parent's");
+		}
+		k = cat_chain("app.bad", chain);
+		cat_chk(store_chain_digests(chain, k, d1) == -1,
+			"a chain with no Containerfile has no digest");
+	}
+	{
+		const CatPack *c1[CAT_CHAIN_MAX], *c2[CAT_CHAIN_MAX];
+		char d1[CAT_CHAIN_MAX][65], d2[CAT_CHAIN_MAX][65];
+		CatPack t1, t2;
+		int k1 = deb_chain("hello", "deb.hello", "base", &t1, c1);
+		int k2 = deb_chain("cowsay", "deb.cowsay", "base", &t2, c2);
+
+		cat_chk(k1 == 2 && k2 == 2 && !strcmp(c1[1]->id, "deb.hello") &&
+			store_chain_digests(c1, k1, d1) == 0 &&
+			store_chain_digests(c2, k2, d2) == 0 &&
+			!strcmp(d1[0], d2[0]) && strcmp(d1[1], d2[1]),
+			"a Debian-lane box shares the base's digest and has "
+			"its own");
+	}
+
 	/* `snapshot = off` emits no pin at all. */
 	store_containerfile(cat_find("base"), NULL, "off", buf, sizeof(buf));
 	cat_chk(strstr(buf, "snapshot.debian.org") == NULL,
 		"snapshot = off emits no pin");
-	cat_chk(strstr(buf, "apt-get install") != NULL,
+	cat_chk(strstr(buf, "apt-get -o Acquire::Retries=3 install") != NULL,
 		"snapshot = off still installs");
+
+	/* Only an application row records its browser engines; a runtime's
+	 * files are not what a launcher runs. */
+	store_containerfile(cat_find("app.two"), cat_find("rt-extra"),
+			    cat_snapshot(), buf, sizeof(buf));
+	cat_chk(strstr(buf, "/usr/share/kdos-appbox/engines") != NULL &&
+		strstr(buf, "chrome-sandbox") != NULL &&
+		strstr(buf, "msedge-sandbox") != NULL &&
+		strstr(buf, "opera_sandbox") != NULL &&
+		strstr(buf, "app.asar") != NULL,
+		"an application row writes its engine record");
+	store_containerfile(cat_find("rt-gtk"), cat_find("base"),
+			    cat_snapshot(), buf, sizeof(buf));
+	cat_chk(strstr(buf, "kdos-appbox/engines") == NULL,
+		"a runtime row writes no engine record");
+
+	/* A vendor .deb URL: fetched as named, its pinned digest checked, and
+	 * only then handed to apt, which installs it even on a row that
+	 * names no package of its own. */
+	store_containerfile(cat_find("app.url"), cat_find("base"),
+			    cat_snapshot(), buf, sizeof(buf));
+	{
+		const char *get = strstr(buf, "curl -fsSLo /tmp/pack.deb "
+					 "'https://vendor.example/pkg_amd64.deb'");
+		const char *sum = strstr(buf, "| sha256sum -c --quiet -");
+		const char *apt = strstr(buf, "apt-get -o Acquire::Retries=3 install");
+
+		cat_chk(get && sum && apt && get < sum && sum < apt,
+			"a .deb URL is fetched, then checked, then installed");
+		cat_chk(strstr(buf, "is not the pinned download") != NULL,
+			"a digest that does not match fails the RUN by name");
+		cat_chk(strstr(buf, "--no-install-recommends  /tmp/pack.deb")
+			!= NULL, "a row with no packages still installs its "
+			"vendor's");
+		cat_chk(strstr(buf, "browser_download_url") == NULL,
+			"a .deb URL asks no release API");
+	}
+
+	/* A vendor apt repository: its key fetched over TLS, every pinned
+	 * fingerprint required, the keyring apt trusts made of those keys
+	 * alone, and the sources file naming that keyring — all before the
+	 * update that reads it. What a vendor's maintainer script adds to
+	 * the sources is swept. */
+	store_containerfile(cat_find("app.repo"), cat_find("rt-gtk"),
+			    cat_snapshot(), buf, sizeof(buf));
+	{
+		const char *key = strstr(buf, "curl -fsSLo /tmp/vendor.key "
+					 "'https://apt.example/key.asc'");
+		const char *pin = strstr(buf, "gpg --batch --list-keys \"$f\"");
+		const char *exp = strstr(buf, "gpg --batch --export "
+					 "0123456789ABCDEF0123456789ABCDEF01234567 "
+					 "89ABCDEF0123456789ABCDEF0123456789ABCDEF > "
+					 "/etc/apt/keyrings/kdos-app.repo.gpg");
+		const char *src = strstr(buf, "'URIs: https://apt.example/debian' "
+					 "'Suites: stable' 'Components: main' ");
+		const char *upd = strstr(buf, "-o APT::Update::Error-Mode=any update");
+
+		cat_chk(key && pin && exp && src && upd && key < pin &&
+			pin < exp && exp < src && src < upd,
+			"a repository's key is pinned before apt reads it");
+		cat_chk(strstr(buf, "'Signed-By: /etc/apt/keyrings/"
+				    "kdos-app.repo.gpg' > /etc/apt/sources.list.d/"
+				    "kdos-app.repo.sources") != NULL,
+			"the repository is trusted through its own keyring");
+		cat_chk(strstr(buf, "does not hold the pinned key") != NULL,
+			"a key without the pin fails the RUN by name");
+		cat_chk(strstr(buf, "ls -A /etc/apt/sources.list.d > "
+				    "/tmp/apt-sources") != NULL &&
+			strstr(buf, "/etc/apt/sources.list.d/kdos-app.repo.sources) "
+				    "continue ;;") != NULL &&
+			strstr(buf, "/tmp/apt-sources || rm -f \"$f\"") != NULL,
+			"what the RUN adds to the sources is swept, but the "
+			"row's own file");
+		cat_chk(strstr(buf, "--no-install-recommends repo-pkg && \\\n")
+			!= NULL, "a repository row hands apt its packages and "
+			"no file");
+	}
+
+	/* A source outside its alphabet is refused, not emitted. */
+	cat_chk(store_containerfile(cat_find("app.badurl"), cat_find("base"),
+				    cat_snapshot(), buf, sizeof(buf)) == -2,
+		"a source the parser refused makes no Containerfile");
+
+	/* The Debian lane's runtime, from what the package pulls in: KDE
+	 * Frameworks 5 is rt-qt's, Frameworks 6 rt-kde's, Qt wins over GTK,
+	 * and nothing of these is the base. */
+	cat_chk(!strcmp(deb_runtime_of("Inst libgtk-3-0t64 (3.24 Debian:13 "
+				       "[amd64])\nInst foo (1 Debian [amd64])\n"),
+			"rt-gtk"), "a GTK 3 package goes on rt-gtk");
+	cat_chk(!strcmp(deb_runtime_of("Inst libfoo1 (1 Debian [amd64])\n"),
+			"base"), "a package that pulls no toolkit goes on the base");
+	cat_chk(!strcmp(deb_runtime_of("Conf libgtk-3-0t64 (3.24 Debian [amd64])\n"),
+			"base"), "only an Inst line counts");
+	cat_chk(!strcmp(deb_runtime_of("Inst libqt6widgets6 (6 Debian [amd64])\n"
+				       "Inst libgtk-3-0t64 (3 Debian [amd64])\n"),
+			"rt-qt"), "Qt wins over GTK");
+	cat_chk(!strcmp(deb_runtime_of("Inst libkf6coreaddons6 (6 Debian [amd64])\n"
+				       "Inst libqt6widgets6 (6 Debian [amd64])\n"),
+			"rt-kde"), "a Frameworks 6 program goes on rt-kde");
+	cat_chk(!strcmp(deb_runtime_of("Inst libkf6coreaddons6 (6 Debian [amd64])\n"
+				       "Inst libkf5coreaddons5 (5 Debian [amd64])\n"),
+			"rt-qt"), "a Frameworks 5 program goes on rt-qt, whatever "
+		"Frameworks 6 library a helper pulls");
+
+	/* A Debian-lane image names the row it stands on; a catalogue row's
+	 * image does not need to. */
+	{
+		CatPack top;
+
+		memset(&top, 0, sizeof(top));
+		kb_strlcpy(top.id, "deb.foo", sizeof(top.id));
+		kb_strlcpy(top.kind, "app", sizeof(top.kind));
+		top.packages = (char *)"foo";
+		store_containerfile(&top, cat_find("rt-gtk"), cat_snapshot(),
+				    buf, sizeof(buf));
+		cat_chk(strstr(buf, "FROM kdos/rt-gtk\nLABEL "
+				    STORE_PARENT_LABEL "=rt-gtk\n") != NULL,
+			"a Debian-lane image is labelled with its row");
+		store_containerfile(cat_find("app.one"), cat_find("rt-gtk"),
+				    cat_snapshot(), buf, sizeof(buf));
+		cat_chk(strstr(buf, "LABEL") == NULL,
+			"a catalogue row's image carries no parent label");
+	}
 
 	/* Truncation is refused rather than emitted half-written. */
 	{

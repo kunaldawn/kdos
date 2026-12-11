@@ -1,0 +1,24 @@
+Subject: Set the netlink message header by field name
+
+musl's struct msghdr has padding members between msg_iovlen and
+msg_control and between msg_controllen and msg_flags on 64-bit targets, so a
+positional initializer puts its values in the wrong fields and nullptr into an
+int. Zero the header and assign the four fields the request uses.
+
+To offer upstream: f4exb/sdrangel
+
+--- a/sdrbase/tun/iptunnel_linux.cpp
++++ b/sdrbase/tun/iptunnel_linux.cpp
+@@ -295,7 +295,11 @@
+         sockaddr_nl kernel {};
+         kernel.nl_family = AF_NETLINK;
+         iovec iov {header, header->nlmsg_len};
+-        msghdr message {&kernel, sizeof(kernel), &iov, 1, nullptr, 0, 0};
++        msghdr message {};
++        message.msg_name = &kernel;
++        message.msg_namelen = sizeof(kernel);
++        message.msg_iov = &iov;
++        message.msg_iovlen = 1;
+ 
+         if (::sendmsg(m_netlinkFd, &message, 0) < 0) {
+             return errno;

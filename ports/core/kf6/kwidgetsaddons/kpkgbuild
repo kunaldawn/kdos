@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwidgetsaddons
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 94d1a1ba334a383c38b7f4238d93895ddd2b40f3d6511b16937bc951b542b5a5  kwidgetsaddons-6.31.0.tar.xz
+sha256      = 53b2f5a65df51be4c15ed14c936aad480ab3e3425a4ea6ed95897ee48e173de9  kwidgetsaddons-6.32.0.tar.xz
 description = KDE Frameworks: add-on widgets and classes for Qt Widgets
 homepage    = https://api.kde.org/frameworks/kwidgetsaddons/html/
 license     = LGPL-2.0-or-later AND LGPL-2.0-only AND LGPL-2.1-or-later AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

@@ -3,11 +3,12 @@ cite: kdos theme
 port: kdos-tools
 
 KDE apps write their own settings into that file — dolphin's view modes,
-kate's session state — so `kdos theme` replaces only what it owns and keeps
-every other section verbatim.
+kate's session state — so `kdos theme` sets only the keys it owns and leaves
+every other key as it is.
 
-The merge NORMALISES the file because the first version patched in place and
-moved [KDE] on every second run: `kdos theme` twice in a row produced two
-different files and --audit had a permanent complaint. Sections we own are
-replaced WHOLE — leaving a foreign key inside [Colors:Window] made the file
-grow by one stale colour per run.
+It never writes the text itself. Every key goes through kwriteconfig6, which
+is KConfig: KConfig rewrites a file whole, in its own group order and its own
+escaping, every time a KDE program saves it, so a text edit of ours would be
+reordered by the next save and `kdos theme` twice in a row could not give the
+same bytes. The colours themselves are plasma-apply-lookandfeel's to write,
+from the global theme `kdos theme` names.

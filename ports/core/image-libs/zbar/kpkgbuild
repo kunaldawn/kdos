@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = zbar
-version     = 0.23.93
+version     = 0.23.95
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/mchehab/zbar/archive/refs/tags/$version.tar.gz
-sha256      = 212dfab527894b8bcbcc7cd1d43d63f5604a07473d31a5f02889e372614ebe28  zbar-0.23.93.tar.gz
+sha256      = 3bad3fe7b8764c6e2131cba91d40e22567a1365352914b62b55247b49124ed33  zbar-0.23.95.tar.gz
 description = Read a QR or barcode from an image or a camera
 homepage    = https://github.com/mchehab/zbar
 license     = LGPL-2.1-or-later
-depends     = autoconf automake libtool pkgconf gettext libjpeg-turbo imagemagick dbus xmlto docbook-xsl libxslt v4l-utils libX11 libXext libSM libICE
+depends     = meson ninja pkgconf gettext libjpeg-turbo imagemagick dbus xmlto docbook-xsl libxslt v4l-utils libX11 libXext

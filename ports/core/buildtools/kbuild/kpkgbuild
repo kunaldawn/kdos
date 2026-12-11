@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kbuild
+version     = 0.1.9998.3660
+release     = 1
+_svnrev     = ${version##*.}
+source      = https://dev.alpinelinux.org/archive/kbuild/kbuild-r$_svnrev.tar.xz
+sha256      = 36125e21e0f920acb1746a857f8b3f3d41991d44d1530979804e26daf6425fa5  kbuild-0.1.9998.3660.tar.xz
+description = kBuild, the makefile framework and its make, kmk, that VirtualBox builds with
+homepage    = https://trac.netlabs.org/kbuild
+license     = GPL-3.0-or-later
+depends     = make autoconf automake texinfo

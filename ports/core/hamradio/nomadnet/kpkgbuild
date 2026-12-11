@@ -10,10 +10,10 @@
 
 
 name        = nomadnet
-version     = 1.4.3
+version     = 1.5.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/n/nomadnet/nomadnet-$version.tar.gz
-sha256      = c256bb5ef88dfa3de45b6fa02a2af2e0e313b7b0c34c9c510395f0418976299d  nomadnet-1.4.3.tar.gz
+sha256      = 01cdd09d6db61bd01032637647f252762cb7b35f029682e8f0aa6d987a23cbd0  nomadnet-1.5.2.tar.gz
 description = Messages, pages and files over a Reticulum mesh, in a terminal
 homepage    = https://github.com/markqvist/NomadNet
 license     = GPL-3.0-only

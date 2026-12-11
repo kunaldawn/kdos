@@ -11,15 +11,14 @@
 
 export LDFLAGS="$LDFLAGS -Wl,--copy-dt-needed-entries -Wl,--strip-debug"
 
-patch -p1 -d vendor/adb -i "$PORT_SRC/protobuf-36-absl-log-macros.patch"
-
 cmake -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DCMAKE_BUILD_TYPE=Release \
 	-DCMAKE_INSTALL_PREFIX=/usr \
 	-DCMAKE_INSTALL_LIBDIR=lib \
 	-DANDROID_TOOLS_PATCH_VENDOR=OFF \
 	-DANDROID_TOOLS_USE_BUNDLED_FMT=OFF \
-	-DANDROID_TOOLS_USE_BUNDLED_LIBUSB=OFF
+	-DANDROID_TOOLS_USE_BUNDLED_LIBUSB=OFF \
+	-DANDROID_TOOLS_ADB_ENABLE_MDNS=OFF
 cmake --build build
 DESTDIR=$PKG cmake --install build
 

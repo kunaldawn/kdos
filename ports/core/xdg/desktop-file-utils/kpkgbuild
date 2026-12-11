@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = desktop-file-utils
-version     = 0.28
+version     = 0.29
 release     = 1
 source      = https://freedesktop.org/software/$name/releases/$name-$version.tar.xz
-sha256      = 4401d4e231d842c2de8242395a74a395ca468cd96f5f610d822df33594898a70  desktop-file-utils-0.28.tar.xz
+sha256      = 661f225be4c667abc4962f075717db4252b63c84480f6d37b26050d029da8fa0  desktop-file-utils-0.29.tar.xz
 description = Command line utilities for working with Desktop entries
 homepage    = https://gitlab.freedesktop.org/xdg/desktop-file-utils
 license     = GPL-2.0-or-later

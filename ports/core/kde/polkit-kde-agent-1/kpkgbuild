@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = polkit-kde-agent-1
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 8b415960c4d2b0e7c7e8218e3186ed0b7b059f09b0a041f600b4a068f288b094  polkit-kde-agent-1-6.8.2.tar.xz
+sha256      = c0a36d7864ce08d8e34f11c910c933afb1f0374e7add85dc6bf1852c1d9277a1  polkit-kde-agent-1-6.8.4.tar.xz
 description = KDE polkit authentication agent — the password dialog for actions an administrator must approve
 homepage    = https://invent.kde.org/plasma/polkit-kde-agent-1
 license     = GPL-2.0-or-later AND CC0-1.0 AND LGPL-2.0-or-later

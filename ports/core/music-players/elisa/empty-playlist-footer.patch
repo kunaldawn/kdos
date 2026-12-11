@@ -19,6 +19,8 @@ mid-word. Add a fourth form without the remaining time, "1/2 tracks,
 form in the label's own font rather than its family alone, so a form is
 chosen only when it fits as drawn.
 
+To offer upstream: multimedia/elisa.
+
 --- a/src/progressindicator.cpp
 +++ b/src/progressindicator.cpp
 @@ -10,7 +10,24 @@

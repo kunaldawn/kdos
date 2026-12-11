@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-uharfbuzz
-version     = 0.56.2
+version     = 0.57.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/u/uharfbuzz/uharfbuzz-$version.tar.gz
-sha256      = 303cd60c329bc4d88053ca03eb752476b51ca023944051c33710534dbc4fdac6  python3-uharfbuzz-0.56.2.tar.gz
+sha256      = 55136df18a9dd09fec36d1ceb77965f3108de6d86c338b3825feedb0730d84b7  python3-uharfbuzz-0.57.0.tar.gz
 description = Cython bindings to HarfBuzz — text shaping from Python
 homepage    = https://github.com/harfbuzz/uharfbuzz
 license     = Apache-2.0

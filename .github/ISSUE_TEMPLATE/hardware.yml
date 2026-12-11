@@ -1,0 +1,82 @@
+name: Hardware report
+description: How KDOS ran on one machine, whether everything worked or something did not.
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A report of a machine KDOS ran on, good or bad, is how the "Tested on" list on [kdos.dev](https://kdos.dev/specs/) grows. One machine per report. A part that does not work is worth a [bug report](https://github.com/kunaldawn/kdos/issues/new?template=bug.yml) of its own as well.
+
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: The maker and model, as printed on the case or in its firmware setup.
+      placeholder: Lenovo ThinkPad T14 Gen 3 (AMD)
+    validations:
+      required: true
+
+  - type: input
+    id: release
+    attributes:
+      label: Release
+      description: The release line `kdos version` prints, or the name of the ISO.
+      placeholder: KDOS 0.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: How it ran
+      options:
+        - The live ISO
+        - Installed on a disk
+        - Both
+    validations:
+      required: true
+
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Firmware
+      options:
+        - UEFI
+        - BIOS (legacy boot)
+        - Both were tried
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      description: Tick each part that worked. Leave a part unticked when it did not work or the machine has none, and say which below.
+      options:
+        - label: Boots to the desktop
+        - label: The display at its native resolution
+        - label: An external display
+        - label: Wired network
+        - label: Wi-Fi
+        - label: Bluetooth
+        - label: Sound from the speakers and the headphone socket
+        - label: The microphone
+        - label: The webcam
+        - label: Touchpad, with two-finger scrolling
+        - label: Brightness and volume keys
+        - label: Suspend and resume
+        - label: The battery level
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did not work, and anything else
+      description: Each part that did not work and what it did instead, and anything you changed to make the machine work.
+
+  - type: textarea
+    id: report
+    attributes:
+      label: The report file
+      description: Run `sudo kdos report` in Konsole and attach the file whose path it prints by dragging it into this box. It names the machine's devices and the drivers that took them; user names, the host name, MAC and IP addresses and Wi-Fi names are taken out.
+    validations:
+      required: true

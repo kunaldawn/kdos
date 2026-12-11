@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtbase
-version     = 6.12.0
+version     = 6.12.1
 release     = 2
 _module     = qtbase
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307  qt6-qtbase-6.12.0.tar.xz
+sha256      = cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53  qt6-qtbase-6.12.1.tar.xz
 description = Qt 6 core, GUI, widgets, network, SQL, D-Bus and printing, with the Wayland and X11 platform plugins
 homepage    = https://www.qt.io/
 license     = (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND GPL-3.0-only WITH Qt-GPL-exception-1.0

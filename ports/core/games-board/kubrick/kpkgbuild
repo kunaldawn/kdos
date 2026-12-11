@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kubrick
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 386ccb5cc3f8b1e672482443189377ff1f8729558a22f846e638826376584e62  kubrick-26.08.2.tar.xz
+sha256      = e190fc3e6303b83ce6e7b733dec3b36013010ae22660a57561ddaa98e895155b  kubrick-26.12.0.tar.xz
 description = Rubik's Cube puzzles in 3D, in several sizes and shapes, with solving demos
 homepage    = https://apps.kde.org/kubrick/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

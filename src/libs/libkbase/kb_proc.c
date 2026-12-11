@@ -449,7 +449,7 @@ int kb_run_tty(const KbArgv *a)
  * been told a program finished, and one that stopped drawing to raise a toast
  * about it would be a terminal that stops when anything says anything. The
  * middle process exits at once and `init` reaps the grandchild, which is the
- * same shape `con_spawn()` uses for the same reason.
+ * same shape kb_run_detach() uses for the same reason.
  *
  * No bus library is linked. `gdbus` is on every image for the portal, and a
  * machine without it raises nothing rather than failing.
@@ -748,40 +748,4 @@ int kb_uid_allowed(uid_t uid, const char *group)
 	if (!pw || !pw->pw_name)
 		return 0;
 	return kb_user_in_group(pw->pw_name, pw->pw_gid, group) != 0;
-}
-
-/*
- * Is this machine virtual, by the DMI vendor string?
- *
- * The idle timers and the lid policy both default to OFF here, and both for
- * the same reason: a blanked screen over VNC is indistinguishable from a
- * crashed session, and a VM's lid event is a stray ACPI report rather than
- * somebody closing a laptop.
- *
- * The vendor string is the only test that works from an unprivileged process
- * with no hypervisor-specific code. It is a list of names and it will miss a
- * hypervisor nobody here has run — which fails in the safe direction: the
- * timers stay on, as they would on hardware.
- */
-int kb_in_vm(void)
-{
-	static const char *const V[] = {
-		"QEMU", "Bochs", "VirtualBox", "VMware", "innotek",
-		"Microsoft Corporation",	/* Hyper-V */
-		"Parallels", "Amazon EC2",
-		"Google",			/* GCE */
-	};
-	char vendor[128] = { 0 };
-	FILE *f = fopen("/sys/class/dmi/id/sys_vendor", "re");
-
-	if (!f)
-		return 0;
-	if (!fgets(vendor, sizeof(vendor), f))
-		vendor[0] = '\0';
-	fclose(f);
-
-	for (size_t i = 0; i < sizeof(V) / sizeof(V[0]); i++)
-		if (strstr(vendor, V[i]))
-			return 1;
-	return 0;
 }

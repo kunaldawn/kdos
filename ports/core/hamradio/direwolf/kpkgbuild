@@ -10,7 +10,7 @@
 
 name        = direwolf
 version     = 1.8.1
-release     = 1
+release     = 2
 source      = $name-$version.tar.gz::https://github.com/wb2osz/direwolf/archive/refs/tags/$version.tar.gz
 sha256      = 89d5f7992ae1e74d8cf26ec6479dde74d1f480bde950043756e875a689d065d7  direwolf-1.8.1.tar.gz
 description = Software TNC — AX.25, APRS and KISS over a sound card

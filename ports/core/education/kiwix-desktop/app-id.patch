@@ -4,6 +4,8 @@ The content manager can open an error dialog while it is constructed, before
 init() set the desktop file name, so that dialog took the executable's name
 as its Wayland app id. Set org.kiwix.desktop first in init().
 
+To offer upstream: kiwix/kiwix-desktop.
+
 --- a/src/kiwixapp.cpp
 +++ b/src/kiwixapp.cpp
 @@ -76,6 +76,9 @@

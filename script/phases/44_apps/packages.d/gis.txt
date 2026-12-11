@@ -23,7 +23,6 @@
 gpxsee
 qmapshack
 organicmaps
-marble
 qgis
 opencpn
 viking

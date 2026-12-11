@@ -29,3 +29,4 @@ wine-gecko
 
 libretro-mgba
 libspectrum
+winetricks

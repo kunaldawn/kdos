@@ -1,0 +1,48 @@
+{
+  "app": "kdos-installer-gui",
+  "settle": 40,
+  "mask": [
+    {
+      "name": "\\b\\d+([.,]\\d+)? ?([KMGT]i?B|%)\\b"
+    }
+  ],
+  "steps": [
+    {
+      "click": {
+        "name": "Next",
+        "role": "button"
+      }
+    },
+    {
+      "wait": 3
+    },
+    {
+      "click": {
+        "name": "Next",
+        "role": "button"
+      }
+    },
+    {
+      "wait": 8
+    },
+    {
+      "click": {
+        "name": "Next",
+        "role": "button"
+      }
+    },
+    {
+      "wait": 3
+    },
+    {
+      "click": {
+        "name": "Next",
+        "role": "button"
+      }
+    },
+    {
+      "wait": 3
+    }
+  ],
+  "allow_unnamed": []
+}

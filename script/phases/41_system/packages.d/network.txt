@@ -61,16 +61,17 @@ iw
 # or a machine bus is otherwise a device node with nothing to point at it.
 can-utils
 
-# Corporate VPN: AnyConnect, GlobalProtect, Fortinet and Pulse. The script is
-# what gives the tunnel its routes — openconnect execs it on every connect.
-#
-# NO NetworkManager PLUGIN. Upstream's checks webkit2gtk UNCONDITIONALLY, and
-# the dialog it builds with it is the thing the VPN service delegates
-# authentication to. No recipe builds it against the webkitgtk port, and a
-# build with the dialog disabled would be a connection type the surface offers
-# and cannot authenticate.
+# Corporate VPN: AnyConnect, GlobalProtect, Fortinet, Pulse, F5 and Array
+# through openconnect, Cisco IPsec through vpnc. The script is what gives a
+# tunnel started from a terminal its routes: both exec it on every connect.
+# The NetworkManager plugins, built service-only, hand each client a helper of
+# their own instead, and plasma-nm's editors and its OpenConnect login window
+# ask for what each connection needs.
 vpnc-script
 openconnect
+vpnc
+networkmanager-openconnect
+networkmanager-vpnc
 
 # hostapd completes the island network: dnsmasq is already here, so one
 # wireless card serves addresses, names, the corpus and a PXE boot with no
@@ -80,6 +81,10 @@ hostapd
 wireguard-tools
 openvpn
 networkmanager-openvpn
+
+# Tor runs only once /etc/tor/torrc exists, and carries only what a program
+# is pointed at its SOCKS port to send.
+tor
 iptables
 batctl
 babeld

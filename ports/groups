@@ -21,6 +21,11 @@
 # An id is a port-name word that is no port's name; a member must be a port.
 # script/lib/imageset.py --check, which preflight runs, refuses either. A
 # line starting with '#' and a blank line are skipped.
+#
+# These groups and the catalogue's (src/system/kdos-appbox/catalogue) are one
+# list. A group both files name is one group, its native ports here and its
+# boxed applications there, with the same title in both, which the check
+# also holds them to; Discover shows its members together on one page.
 
 group kde-games KDE games
 kde-gear-games
@@ -53,29 +58,40 @@ khelpcenter
 group kde-artwork KDE wallpapers and the Oxygen theme
 plasma-workspace-wallpapers oxygen
 
+group kde-extras KDE twin-panel file manager, tag editor and photo organiser
+krusader kid3 kphotoalbum
+
+group everyday Everyday apps: the LibreOffice suite and Thunderbird mail
+libreoffice thunderbird
+
 group office Office and documents
 libreoffice calibre texstudio
 
 group graphics Graphics, photos and 3D
-gimp krita inkscape darktable blender
+gimp gimp-help krita inkscape darktable blender
 
-group internet Mail and more browsers
-thunderbird chromium librewolf
+group internet Mail, more browsers and Nextcloud sync
+thunderbird chromium librewolf nextcloud-desktop
 
-group multimedia Players, recording and video editing
-vlc mpv obs-studio audacity shotcut handbrake kodi
+group multimedia Audio and video: players, recording and editing
+vlc mpv obs-studio audacity shotcut handbrake kodi easyeffects qpwgraph
 
 group games Games
-supertuxkart wesnoth xonotic luanti scummvm retroarch
+supertux supertuxkart neverball wesnoth xonotic openttd openttd-opensfx
+openttd-openmsx freeciv crawl-tiles brogue-ce nethack powder-toy
+chocolate-doom luanti scummvm retroarch retroarch-assets libretro-database
 
 group science Science, maps and engineering
 octave qgis stellarium freecad kicad openscad
 
-group development Programming languages and debuggers
-rust go nodejs zig gdb valgrind strace lldb
+group development Programming, debugging and electronics
+rust go nodejs zig gdb valgrind strace lldb podman-compose
 
 group windows Windows programs
 wine
+
+group gaming Game tools, stores and launchers
+gamemode mangohud winetricks wine
 
 group build-tools Compilers and build tools
 gcc binutils make cmake meson ninja pkgconf autoconf automake libtool bison
@@ -89,3 +105,6 @@ fcitx5-anthy fcitx5-gtk noto-cjk noto-cjk-prefer-ja
 
 group lang-ko Korean input and fonts
 fcitx5-hangul fcitx5-gtk noto-cjk noto-cjk-prefer-ko
+
+group lang-in Indic and Sinhala input
+fcitx5-table-other fcitx5-sayura fcitx5-gtk

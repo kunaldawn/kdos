@@ -15,7 +15,7 @@ export CARGO_NET_OFFLINE=true
 
 export LDFLAGS="$LDFLAGS -lintl"
 
-export CXXFLAGS="$CXXFLAGS -Wno-error=unused-function -g0"
+export CXXFLAGS="$CXXFLAGS -g0"
 
 make prefix=/usr newsboat podboat mo-files doc/newsboat.1 doc/podboat.1
 make prefix=/usr DESTDIR=$PKG install-newsboat install-podboat install-mo \

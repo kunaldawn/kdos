@@ -21,7 +21,7 @@ cmake -S . -B build -G Ninja \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6IconThemes=ON \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6DocTools=ON \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6TextEditTextToSpeech=ON \
-	-D WITHOUT_X11=ON \
+	-D WITH_X11=OFF \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

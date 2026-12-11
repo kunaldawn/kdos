@@ -485,10 +485,9 @@ static int set_kv(const char *k, const char *v)
 		kb_strlcpy(cfg.desk, v, sizeof(cfg.desk));
 	else if (!strcmp(k, "alien_apps"))
 		cfg.with_appbox = atoi(v);
-	/* Space-separated catalogue group ids, or `none`. A line none of whose
-	 * ids names a group falls back to `essential` — see ki_apps_enter();
-	 * refusing would leave a machine with no operating system over a
-	 * misspelling. */
+	/* Space-separated catalogue group ids, or `none`. An id no group has
+	 * is dropped — see ki_apps_enter(); refusing would leave a machine with
+	 * no operating system over a misspelling. */
 	else if (!strcmp(k, "apps"))
 		kb_strlcpy(cfg.apps, v, sizeof(cfg.apps));
 	/* Native group ids, or `none`; an id no group has is ignored, since

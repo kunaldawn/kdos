@@ -207,6 +207,57 @@ private Q_SLOTS:
         QTest::qWait(500);
         QCOMPARE(runs().size(), 2);
     }
+
+    void aSavedReportIsTheLineItPrinted()
+    {
+        qputenv("FAKE_REPORT_OUT", "/home/someone/kdos-report-20261201-101010.txt");
+        qputenv("FAKE_REPORT_ERR", "kdos report: read it before you attach it to an issue");
+        qunsetenv("FAKE_REPORT_EXIT");
+        HealthController c(QStringLiteral(KDOS_FAKE_DOCTOR));
+        QSignalSpy changed(&c, &HealthController::reportChanged);
+        c.saveReport();
+        QVERIFY(c.reporting());
+        // A second press while one runs starts nothing.
+        c.saveReport();
+        QTRY_VERIFY_WITH_TIMEOUT(!c.reporting(), 10000);
+        QCOMPARE(c.reportPath(), QStringLiteral("/home/someone/kdos-report-20261201-101010.txt"));
+        QVERIFY(c.reportError().isEmpty());
+        QCOMPARE(runs(), QStringList{QStringLiteral("report")});
+        QVERIFY(changed.size() >= 2);
+    }
+
+    void aFailedReportSaysWhy()
+    {
+        qunsetenv("FAKE_REPORT_OUT");
+        qputenv("FAKE_REPORT_ERR", "kdos report: cannot write /home/x/r.txt: Permission denied");
+        qputenv("FAKE_REPORT_EXIT", "1");
+        HealthController c(QStringLiteral(KDOS_FAKE_DOCTOR));
+        c.saveReport();
+        QTRY_VERIFY_WITH_TIMEOUT(!c.reporting(), 10000);
+        QVERIFY(c.reportPath().isEmpty());
+        QCOMPARE(c.reportError(), QStringLiteral("kdos report: cannot write /home/x/r.txt: Permission denied"));
+    }
+
+    void aReportThatNamesNoPathIsAFailure()
+    {
+        qputenv("FAKE_REPORT_OUT", "kdos-report.txt");
+        qunsetenv("FAKE_REPORT_ERR");
+        qunsetenv("FAKE_REPORT_EXIT");
+        HealthController c(QStringLiteral(KDOS_FAKE_DOCTOR));
+        c.saveReport();
+        QTRY_VERIFY_WITH_TIMEOUT(!c.reporting(), 10000);
+        QVERIFY(c.reportPath().isEmpty());
+        QVERIFY(c.reportError().contains(QStringLiteral("named no file")));
+    }
+
+    void aMissingProgramCannotReport()
+    {
+        HealthController c(dir->filePath(QStringLiteral("no-such-kdos")));
+        c.saveReport();
+        QTRY_VERIFY_WITH_TIMEOUT(!c.reporting(), 10000);
+        QVERIFY(!c.reportError().isEmpty());
+        QVERIFY(c.reportPath().isEmpty());
+    }
 };
 
 QTEST_MAIN(HealthTest)

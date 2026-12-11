@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kweather
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b666c8f4f8bc6669512ec244f119bfdb2256338595f2cd2c58095c9a2349bdf1  kweather-26.08.2.tar.xz
+sha256      = 7e7c9a42076f41d104c4e64cf21f84d68e8344c3e6317c7c74f7fac33561848f  kweather-26.12.0.tar.xz
 description = Weather forecasts — hourly and daily forecasts for saved places, with a Plasma widget and a KRunner plugin
 homepage    = https://apps.kde.org/kweather/
 license     = GPL-2.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND BSD-3-Clause AND CC-BY-4.0 AND CC0-1.0

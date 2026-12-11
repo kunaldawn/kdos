@@ -107,7 +107,13 @@ QString packdRequest(const QString &verb, const QString &id);
 // The question a Preview step's dry run becomes: what is downloaded and how
 // much, and what is built here with the warning that building takes long,
 // then the packages built here by name. Rich text (Discover's dialog shows
-// StyledText); every name in it is escaped.
+// StyledText); every name in it is escaped. A mixed plan reads "Installs 12
+// prebuilt and builds 2 from source", the method labels' words.
 QString installPreviewText(const InstallPreview &preview);
+
+// The Ask step a proprietary box application's install opens with: its
+// method, what that means and the licence its `about` row names, asked
+// before anything is downloaded. Rich text, every name escaped.
+Step askProprietary(const Entry &entry);
 
 }

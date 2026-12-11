@@ -599,9 +599,9 @@ int main(int argc, char **argv)
             });
             if (!anyOwned) {
                 // The entry the id implies, or one the metainfo names, in the
-                // case the package spells it (Stellarium's metainfo names
-                // org.stellarium.Stellarium.desktop; it installs
-                // org.stellarium.stellarium.desktop).
+                // case the package spells it: a desktop id is compared
+                // without regard to case here, and the entry launched is
+                // the file the package installs.
                 QStringList wanted = entries;
                 wanted << (c.id().endsWith(".desktop"_L1) ? c.id() : c.id() + u".desktop"_s);
                 // A package of one metainfo and one desktop entry launches

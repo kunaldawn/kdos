@@ -1,190 +1,93 @@
 Subject: udevd: re-read a closed disk's partition table only when it changed
 
---- a/src/udev/Makefile.am
-+++ b/src/udev/Makefile.am
-@@ -22,8 +22,13 @@
- udevd_SOURCES = \
- 	udevd.c
+--- a/src/udev/reread-partition-table.c
++++ b/src/udev/reread-partition-table.c
+@@ -2,6 +2,7 @@
  
-+udevd_CFLAGS = \
-+	$(AM_CFLAGS) \
-+	$(BLKID_CFLAGS)
-+
- udevd_LDADD = \
--	libudev-core.la
-+	libudev-core.la \
-+	$(BLKID_LIBS)
+ #include <errno.h>
+ #include <fcntl.h>
++#include <limits.h>
+ #include <stdbool.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+@@ -241,6 +242,62 @@
  
- udevadm_SOURCES = \
- 	udevadm.c \
---- a/src/udev/udevd.c
-+++ b/src/udev/udevd.c
-@@ -47,6 +47,10 @@
- #include <sys/utsname.h>
- #include <sys/sysmacros.h>
+ DEFINE_TRIVIAL_CLEANUP_FUNC(blkid_probe, blkid_free_probe);
  
-+#ifdef HAVE_BLKID
-+#include <blkid/blkid.h>
-+#endif
-+
- #include "udev.h"
- #include "udev-util.h"
- #include "def.h"
-@@ -784,6 +788,81 @@
-         return;
- }
- 
-+#ifdef HAVE_BLKID
-+/*
-+ * Compare the partition table on the disk with the partitions the kernel
-+ * holds, by number, start and size, all in 512-byte sectors. An extended
-+ * partition is compared by start alone: the kernel gives it a size of one
-+ * or two sectors. Any probe error counts as a difference. The probe opens
-+ * the node read-only, so its close raises no new watch event.
-+ */
-+static bool disk_table_matches_kernel(const char *devnode, struct udev *udev, struct udev_enumerate *e) {
-+        blkid_probe pr;
-+        blkid_partlist pl;
++/* Whether the partition table that the probe read matches the partitions the kernel holds, by number, start and
++ * size, all in 512-byte sectors. An extended partition is compared by start alone: the kernel gives it a size of
++ * one or two sectors. Any error counts as a difference. */
++static bool partition_table_matches_kernel(struct udev_device *dev, blkid_probe b) {
++        _cleanup_udev_enumerate_unref_ struct udev_enumerate *e = NULL;
 +        struct udev_list_entry *item;
-+        int nblkid = 0, nkernel = 0;
-+        bool match = false;
++        blkid_partlist pl;
++        int nblkid, nkernel = 0;
 +
-+        pr = blkid_new_probe_from_filename(devnode);
-+        if (!pr)
++        errno = 0;
++        pl = blkid_probe_get_partitions(b);
++        if (!pl)
 +                return false;
 +
-+        if (blkid_probe_enable_superblocks(pr, 0) < 0 ||
-+            blkid_probe_enable_partitions(pr, 1) < 0)
-+                goto out;
++        nblkid = blkid_partlist_numof_partitions(pl);
++        if (nblkid < 0)
++                return false;
 +
-+        pl = blkid_probe_get_partitions(pr);
-+        if (pl) {
-+                nblkid = blkid_partlist_numof_partitions(pl);
-+                if (nblkid < 0)
-+                        goto out;
-+        }
++        if (partition_enumerator_new(dev, &e) < 0)
++                return false;
 +
 +        udev_list_entry_foreach(item, udev_enumerate_get_list_entry(e)) {
 +                _cleanup_udev_device_unref_ struct udev_device *d = NULL;
++                unsigned long long start, size;
 +                blkid_partition par;
 +                const char *v;
-+                unsigned long long start, size;
-+                int partno;
++                unsigned nr;
 +
-+                d = udev_device_new_from_syspath(udev, udev_list_entry_get_name(item));
++                d = udev_device_new_from_syspath(udev_device_get_udev(dev), udev_list_entry_get_name(item));
 +                if (!d)
-+                        goto out;
-+
-+                if (!streq_ptr("partition", udev_device_get_devtype(d)))
-+                        continue;
++                        return false;
 +
 +                nkernel++;
-+                if (!pl)
-+                        goto out;
 +
-+                v = udev_device_get_sysattr_value(d, "partition");
-+                if (!v || safe_atoi(v, &partno) < 0)
-+                        goto out;
++                if (partition_get_number(d, &nr) < 0 || nr > INT_MAX)
++                        return false;
 +                v = udev_device_get_sysattr_value(d, "start");
 +                if (!v || safe_atollu(v, &start) < 0)
-+                        goto out;
++                        return false;
 +                v = udev_device_get_sysattr_value(d, "size");
 +                if (!v || safe_atollu(v, &size) < 0)
-+                        goto out;
++                        return false;
 +
-+                par = blkid_partlist_get_partition_by_partno(pl, partno);
++                par = blkid_partlist_get_partition_by_partno(pl, (int) nr);
 +                if (!par)
-+                        goto out;
++                        return false;
 +                if ((unsigned long long) blkid_partition_get_start(par) != start)
-+                        goto out;
++                        return false;
 +                if (!blkid_partition_is_extended(par) &&
 +                    (unsigned long long) blkid_partition_get_size(par) != size)
-+                        goto out;
++                        return false;
 +        }
 +
-+        match = nkernel == nblkid;
-+out:
-+        blkid_free_probe(pr);
-+        return match;
++        return nkernel == nblkid;
 +}
-+#endif
 +
- static int synthesize_change(struct udev_device *dev) {
-         char filename[UTIL_PATH_SIZE];
-         int r;
-@@ -793,28 +872,12 @@
-             !startswith(udev_device_get_sysname(dev), "dm-")) {
-                 bool part_table_read = false;
-                 bool has_partitions = false;
-+                bool table_unchanged = false;
-                 int fd;
-                 struct udev *udev = udev_device_get_udev(dev);
-                 _cleanup_udev_enumerate_unref_ struct udev_enumerate *e = NULL;
-                 struct udev_list_entry *item;
+ /* eudev: *changed is set when a kernel partition device was resized, removed or added, and sent->disk when a
+  * change event for the disk was triggered, while systemd uses *changed for both. With REREADPT_FORCE_UEVENT, the
+  * syspaths of the resized partitions are added to *resized, see reread_partition_table_full(), and the numbers
+@@ -573,6 +630,17 @@
  
--                /*
--                 * Try to re-read the partition table. This only succeeds if
--                 * none of the devices is busy. The kernel returns 0 if no
--                 * partition table is found, and we will not get an event for
--                 * the disk.
--                 */
--                fd = open(udev_device_get_devnode(dev), O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
--                if (fd >= 0) {
--                        r = flock(fd, LOCK_EX|LOCK_NB);
--                        if (r >= 0)
--                                r = ioctl(fd, BLKRRPART, 0);
--
--                        close(fd);
--                        if (r >= 0)
--                                part_table_read = true;
--                }
--
-                 /* search for partitions */
-                 e = udev_enumerate_new(udev);
-                 if (!e)
-@@ -832,6 +895,34 @@
-                 if (r < 0)
-                         return r;
- 
-+#ifdef HAVE_BLKID
-+                table_unchanged = disk_table_matches_kernel(udev_device_get_devnode(dev), udev, e);
-+#endif
-+
-+                /*
-+                 * Re-read the partition table only when the table on the disk
-+                 * differs from the kernel's. A re-read removes and re-adds every
-+                 * partition node, so a program that writes the whole disk and
-+                 * then opens one of its partitions would find the node gone;
-+                 * with the table unchanged, "change" for the disk and its
-+                 * partitions re-runs the rules without touching the nodes. The
-+                 * re-read only succeeds if none of the devices is busy. The
-+                 * kernel returns 0 if no partition table is found, and we will
-+                 * not get an event for the disk.
-+                 */
-+                if (!table_unchanged) {
-+                        fd = open(udev_device_get_devnode(dev), O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
-+                        if (fd >= 0) {
-+                                r = flock(fd, LOCK_EX|LOCK_NB);
-+                                if (r >= 0)
-+                                        r = ioctl(fd, BLKRRPART, 0);
-+
-+                                close(fd);
-+                                if (r >= 0)
-+                                        part_table_read = true;
-+                        }
+         (void) blkid_probe_lookup_value(b, "PTTYPE", &pttype, NULL);
+         if (!streq_ptr(pttype, "gpt")) {
++                /* BLKRRPART removes and re-adds every partition node even when the table is the same, so a
++                 * program that writes the whole disk and then opens one of its partitions would find the node
++                 * gone. With the table unchanged, 'change' for the disk and its partitions re-runs the rules
++                 * without touching the nodes. */
++                if (FLAGS_SET(flags, REREADPT_FORCE_UEVENT) && partition_table_matches_kernel(dev, b)) {
++                        log_device_debug(dev, "The partition table on '%s' matches the kernel's partitions, not re-reading it.",
++                                         utf8_escape_for_log(p, &lesc1));
++                        sent->all = true;
++                        return trigger_partitions(dev, args, /* blkrrpart_success= */ false, /* sent= */ NULL, /* error= */ 0);
 +                }
 +
-                 udev_list_entry_foreach(item, udev_enumerate_get_list_entry(e)) {
-                         _cleanup_udev_device_unref_ struct udev_device *d = NULL;
- 
-@@ -855,8 +946,8 @@
-                         return 0;
- 
-                 /*
--                 * We have partitions but re-reading the partition table did not
--                 * work, synthesize "change" for the disk and all partitions.
-+                 * The table was left alone, or re-reading it did not work:
-+                 * synthesize "change" for the disk and all partitions.
-                  */
-                 log_debug("device %s closed, synthesising 'change'", udev_device_get_devnode(dev));
-                 strscpyl(filename, sizeof(filename), udev_device_get_syspath(dev), "/uevent", NULL);
+                 log_device_debug(dev, "Didn't find a GPT partition table on '%s', falling back to BLKRRPART.",
+                                  utf8_escape_for_log(p, &lesc1));
+                 sent->all = true;

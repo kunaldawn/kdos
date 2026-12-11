@@ -53,3 +53,4 @@ kcolorchooser
 koko
 kontrast
 kruler
+kphotoalbum

@@ -9,9 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/libtorrent-2.1.patch"
-patch -p1 -i "$PORT_SRC/geoip-off-by-default.patch"
-
 for _gui in ON OFF; do
 	cmake -S . -B build-gui-$_gui -G Ninja \
 		-D CMAKE_INSTALL_PREFIX=/usr \

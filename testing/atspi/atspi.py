@@ -42,8 +42,17 @@ use, which is how a page behind a button gets its own golden. The two routes
 click differently: the WebDriver's click runs a control's "Press" action
 whenever it has one, and a Qt Quick check box answers Press without toggling,
 so a step that toggles a check box, a switch or a toggle button behaves only
-on the direct route, which runs "Toggle" for those roles. The goldens are
-written from the direct route.
+on the direct route, which runs "Toggle" for those roles. A direct click
+also waits up to ten seconds for a disabled control to be enabled and fails
+when it stays disabled, since a disabled control takes the action and does
+nothing. The goldens are written from the direct route.
+
+A SURFACE THAT LIVES IN A RUNNING PROGRAM — the key card, a KWin effect — is
+read by attaching: its file names that program (`attach`), and its `app` is
+then the command that opens the surface, which may exit as soon as it has
+and fails the dump when it exits with an error; `close` is run after the
+dump to put it away again. Attaching is the direct
+route's alone, since the WebDriver dumps only what it started itself.
 
 THE GATE. `check` compares each dump with its golden in testing/atspi/goldens
 and fails on any difference; it also fails any dump in which a visible control
@@ -118,6 +127,25 @@ def norm_role(tag):
 
 # ── surfaces ─────────────────────────────────────────────────────────────
 
+SURFACE_KEYS = {"app", "settle", "steps", "mask", "allow_unnamed", "attach",
+                "close"}
+STEP_KINDS = {"wait", "click", "type"}
+MASK_KEYS = {"name", "role"}
+
+
+def step_ok(kind, arg):
+    """A step's argument as run_steps reads it: a number of seconds, a
+    control's name or {name, role}, or {name, text, role}."""
+    def control(a, need):
+        return isinstance(a, dict) and need <= set(a) <= need | {"role"} \
+            and all(isinstance(v, str) for v in a.values())
+    if kind == "wait":
+        return isinstance(arg, (int, float)) and not isinstance(arg, bool)
+    if kind == "click":
+        return isinstance(arg, str) or control(arg, {"name"})
+    return control(arg, {"name", "text"})
+
+
 def load_surface(name):
     """A surface file: what to launch, what to do, what to mask.
 
@@ -130,8 +158,17 @@ def load_surface(name):
                 {"type": {"name": "Search", "text": "fire"}},
                 {"wait": 1}],
       "mask": [{"role": "label", "name": "^[0-9.]+ [KMG]iB$"}],
-      "allow_unnamed": ["list_item"]
+      "allow_unnamed": ["list_item"],
+      "attach": "kwin_wayland",               the running program whose tree
+                                              is read; `app` then opens the
+                                              surface in it and may exit
+      "close": "argv"                         run after the dump, to put an
+                                              attached surface away
     }
+
+    A key, a step or a mask this does not know, or a value of the wrong
+    kind, stops the load, so a typo in a surface file fails `selftest`
+    instead of being ignored on the rig.
     """
     path = os.path.join(SURFACES, name + ".json")
     if name.endswith(".json"):
@@ -140,12 +177,48 @@ def load_surface(name):
         name = os.path.basename(name)[:-5]
     with open(path, encoding="utf-8") as f:
         s = json.load(f)
+    if not isinstance(s, dict):
+        raise SystemExit("%s: not a JSON object" % path)
     if "app" not in s:
         raise SystemExit("%s: no \"app\"" % path)
+    unknown = sorted(set(s) - SURFACE_KEYS)
+    if unknown:
+        raise SystemExit("%s: unknown key %s" % (path, ", ".join(unknown)))
+    if "close" in s and "attach" not in s:
+        raise SystemExit("%s: \"close\" is for an attached surface" % path)
+    for k in ("app", "attach", "close"):
+        if k in s and not (isinstance(s[k], str) and s[k].strip()):
+            raise SystemExit("%s: \"%s\" is not a command" % (path, k))
     s.setdefault("settle", 3)
     s.setdefault("steps", [])
     s.setdefault("mask", [])
     s.setdefault("allow_unnamed", [])
+    if not step_ok("wait", s["settle"]):
+        raise SystemExit("%s: \"settle\" is not a number of seconds" % path)
+    for k in ("steps", "mask", "allow_unnamed"):
+        if not isinstance(s[k], list):
+            raise SystemExit("%s: \"%s\" is not a list" % (path, k))
+    if not all(isinstance(r, str) for r in s["allow_unnamed"]):
+        raise SystemExit("%s: \"allow_unnamed\" is not a list of roles" % path)
+    for step in s["steps"]:
+        if not isinstance(step, dict) or len(step) != 1 \
+                or next(iter(step)) not in STEP_KINDS:
+            raise SystemExit("%s: a step is not one of %s: %r"
+                             % (path, ", ".join(sorted(STEP_KINDS)), step))
+        if not step_ok(*next(iter(step.items()))):
+            raise SystemExit("%s: a step's argument is not its kind's: %r"
+                             % (path, step))
+    for m in s["mask"]:
+        try:
+            re.compile(m["name"])
+            extra = sorted(set(m) - MASK_KEYS)
+        except (KeyError, TypeError, re.error) as e:
+            raise SystemExit("%s: mask %r: %s" % (path, m, e))
+        if extra:
+            raise SystemExit("%s: mask %r: unknown key %s"
+                             % (path, m, ", ".join(extra)))
+        if not isinstance(m.get("role", ""), str):
+            raise SystemExit("%s: mask %r: the role is not a name" % (path, m))
     s["name"] = name
     return s
 
@@ -329,7 +402,10 @@ class Direct:
     The application is started here, with no shell, and with Qt's bridge
     forced on: a Qt program publishes its tree only once something has asked
     the a11y bus for it, and QT_LINUX_ACCESSIBILITY_ALWAYS_ON removes the race
-    with that question."""
+    with that question. An attached surface's tree is the running program's,
+    found by its process id as a started one is; that program publishes its
+    tree once the a11y bus says IsEnabled, which guest.sh sets before any
+    dump."""
 
     def __init__(self):
         import gi
@@ -338,31 +414,58 @@ class Direct:
         self.Atspi = Atspi
         self.proc = None
         self.app = None
+        # Whether an attached surface's opener answered without an error,
+        # so that its `close` has something to put away.
+        self.opened = False
 
-    def start(self, app, timeout=30):
+    def start(self, app, timeout=30, attach=None):
         env = dict(os.environ, QT_ACCESSIBILITY="1",
                    QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1")
+        # The program already running, as this account: the newest of that
+        # name, since a session runs one of each program a surface lives in.
+        pid = None
+        if attach:
+            r = subprocess.run(["pgrep", "-n", "-x", "-u", str(os.getuid()), attach],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                raise RuntimeError("no %s of this account to attach to" % attach)
+            pid = int(r.stdout.split()[0])
         # Its stderr is the dump's: a surface that dies says why there.
         self.proc = subprocess.Popen(shlex.split(app), env=env,
                                      stdout=subprocess.DEVNULL,
                                      start_new_session=True)
+        if pid is None:
+            pid = self.proc.pid
+        else:
+            # The attached program is on the bus before the opener has run,
+            # so the opener's answer is waited for here: one that failed
+            # would otherwise leave the program's tree without the surface,
+            # and that tree would be dumped as if it were the surface.
+            try:
+                code = self.proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                code = None
+            if code not in (None, 0):
+                raise RuntimeError("%s exited with %s, so nothing opened in %s"
+                                   % (app, code, attach))
+            self.opened = True
         end = time.time() + timeout
         while time.time() < end:
-            if self.proc.poll() is not None:
+            if not attach and self.proc.poll() is not None:
                 raise RuntimeError("%s exited with %s before it showed a window"
                                    % (app, self.proc.returncode))
             desk = self.Atspi.get_desktop(0)
             for i in range(desk.get_child_count()):
                 a = desk.get_child_at_index(i)
                 try:
-                    if a is not None and a.get_process_id() == self.proc.pid \
+                    if a is not None and a.get_process_id() == pid \
                             and a.get_child_count() > 0:
                         self.app = a
                         return
                 except Exception:
                     continue
             time.sleep(0.5)
-        raise RuntimeError("%s never appeared on the a11y bus" % app)
+        raise RuntimeError("%s never appeared on the a11y bus" % (attach or app))
 
     def _walk(self, acc, path):
         Atspi = self.Atspi
@@ -414,8 +517,20 @@ class Direct:
     TOGGLED = {"check_box", "toggle_button", "radio_button", "switch",
                "check_menu_item", "radio_menu_item"}
 
-    def click(self, name, role=None):
+    def click(self, name, role=None, timeout=10):
         acc = self.find(name, role)
+        # A disabled control answers Press and does nothing, so a click is
+        # held until the control is enabled: one sent early would leave the
+        # page where it was, and that page would be dumped as the next one's.
+        # The state is read fresh each time, past libatspi's cache.
+        end = time.time() + timeout
+        while True:
+            acc.clear_cache()
+            if acc.get_state_set().contains(self.Atspi.StateType.ENABLED):
+                break
+            if time.time() > end:
+                raise RuntimeError("%r stayed disabled for %ds" % (name, timeout))
+            time.sleep(0.5)
         action = acc.get_action_iface()
         if action is None or action.get_n_actions() < 1:
             raise RuntimeError("%r has no action to click" % name)
@@ -469,20 +584,34 @@ def run_steps(route, steps):
 
 
 def dump_live(surface, webdriver_url=None):
+    attach = surface.get("attach")
     if webdriver_url:
+        if attach:
+            raise SystemExit("%s attaches to %s, which only the direct route "
+                             "does; dump it without --webdriver"
+                             % (surface["name"], attach))
         route = WebDriver(webdriver_url)
         if not route.ready():
             raise SystemExit("no WebDriver answering at %s" % webdriver_url)
     else:
         route = Direct()
     try:
-        route.start(surface["app"])
+        if attach:
+            route.start(surface["app"], attach=attach)
+        else:
+            route.start(surface["app"])
         time.sleep(float(surface["settle"]))
         run_steps(route, surface["steps"])
         time.sleep(1)
         tree = route.source()
     finally:
         route.stop()
+        # The attached program outlives the dump, so what the surface
+        # opened in it is closed here, or the next surface is dumped with
+        # it still on the screen. With no opener that answered there is
+        # nothing to close, and a `close` that toggles would open it instead.
+        if surface.get("close") and getattr(route, "opened", False):
+            subprocess.run(shlex.split(surface["close"]), stdout=subprocess.DEVNULL)
     return xml_to_dump(tree, surface)
 
 
@@ -550,7 +679,8 @@ def check(dumps, goldens, update=False, only=()):
 # ── selftest: the format and the gate, from fixtures ─────────────────────
 
 def selftest():
-    """The dump format, the lint and the diff, on a saved page source.
+    """The dump format, the lint and the diff, on a saved page source, and
+    every surface file.
 
     fixtures/page-source.xml is a tree as selenium-webdriver-at-spi serves it;
     fixtures/expected.txt is its dump. The lint must pass it, and must fail the
@@ -617,6 +747,37 @@ def selftest():
             f.write(broken)
         expect(check(dumps, gold, update=True) == 1,
                "--update refuses a dump with an unnamed control")
+        bad = os.path.join(d, "bad.json")
+        for what, extra in (
+                ("an unknown key", {"setle": 3}),
+                ("an unknown step", {"steps": [{"press": "Apply"}]}),
+                ("a click with no name", {"steps": [{"click": {"nmae": "Next"}}]}),
+                ("typing with no text", {"steps": [{"type": {"name": "Search"}}]}),
+                ("a wait that is not seconds", {"steps": [{"wait": "3"}]}),
+                ("a mask that does not compile", {"mask": [{"name": "("}]}),
+                ("a mask with an unknown key", {"mask": [{"name": "x", "rol": "label"}]}),
+                ("a close with nothing attached", {"close": "true"}),
+                ("an attach that is not a command", {"attach": 1}),
+                ("a settle that is not seconds", {"settle": "3"}),
+                ("steps that are not a list", {"steps": {"wait": 1}}),
+                ("allow_unnamed that is not a list of roles", {"allow_unnamed": "list_item"}),
+                ("a mask whose role is not a name", {"mask": [{"name": "x", "role": 1}]})):
+            with open(bad, "w") as f:
+                json.dump(dict({"app": "kcmshell6 kcm_fixture"}, **extra), f)
+            try:
+                load_surface(bad)
+                refused = False
+            except SystemExit:
+                refused = True
+            expect(refused, "a surface file with %s is refused" % what)
+    # Every surface file loads, whether or not it has a golden yet: a
+    # golden is written on the rig, the file is checked here.
+    for n in surface_names():
+        try:
+            load_surface(n)
+            expect(True, "surfaces/%s.json loads" % n)
+        except (SystemExit, ValueError) as e:
+            expect(False, "surfaces/%s.json loads: %s" % (n, e))
     print("atspi selftest: %d failed" % fails)
     return 1 if fails else 0
 

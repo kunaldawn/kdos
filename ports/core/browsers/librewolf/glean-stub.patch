@@ -263,7 +263,7 @@ play stupid games, win `rustc-LLVM ERROR: out of memory`
 +                metric_per_type[metric.type] = metric
 +
 +        # remove types that we stubbed out
-+        whitelist = ["fog.ipc"]
++        whitelist = ["fog", "fog.ipc"]
 +        types_to_remove = ["counter", "event", "string", "boolean"]
 +        for category_name, category_value in objs.items():
 +            if category_name in whitelist: continue

@@ -1,0 +1,61 @@
+#compdef ksvc service
+# zsh completion for ksvc and service, one program under two names.
+#
+# KDOS's syntax is `service [--user] <verb> <name>`. The verbs are the ones
+# `service help` lists and the bash completion beside it offers
+# (/usr/share/bash-completion/completions/ksvc); testing/clicheck.py holds the
+# three to one list. supervise, stop-supervised and check are what the init
+# scripts call, and are offered under ksvc's own name only.
+
+_ksvc_commands=(
+  'list:list all services and their status'
+  'status:show the status of a service'
+  'start:start a service'
+  'stop:stop a service'
+  'restart:restart a service'
+  'enable:start a service at boot'
+  'disable:do not start a service at boot'
+  'help:show the help message'
+)
+
+_ksvc_internal=(
+  'supervise:run a command under the supervisor'
+  'stop-supervised:stop a supervised service'
+  'check:report a supervised service'
+)
+
+# A service's name is its script's, NN_<name>.sh, without the number and
+# the .sh.
+_ksvc_names() {
+  local -a names
+  names=($1/[0-9][0-9]_*.sh(N:t:r))
+  names=(${names#??_})
+  compadd -a names
+}
+
+_ksvc() {
+  local dir=/etc/init.d at=2
+  if [[ $words[2] == --user ]] && (( CURRENT > 2 )); then
+    at=3
+    dir=/etc/kdos/user-services
+  fi
+  if (( CURRENT == at )); then
+    _describe -t commands 'service command' _ksvc_commands
+    [[ $service == ksvc ]] && _describe -t commands 'supervisor command' _ksvc_internal
+    (( at == 2 )) && compadd -- --user
+    return
+  fi
+  case $words[at] in
+    status|start|stop|restart|enable|disable|check|stop-supervised)
+      (( CURRENT == at + 1 )) && _ksvc_names $dir ;;
+    supervise)
+      case $words[CURRENT-1] in
+        --restart-with) _ksvc_names $dir ;;
+        --final-exit|--facility|--stop-grace) ;;
+        *) compadd -- --final-exit --facility --stop-grace --restart-with
+           _ksvc_names $dir ;;
+      esac ;;
+  esac
+}
+
+_ksvc "$@"

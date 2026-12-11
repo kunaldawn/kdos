@@ -53,6 +53,19 @@ void kb_strlcpy(char *d, const char *s, size_t n);
 int kb_str_ieq(const char *a, const char *b);
 const char *kb_basename(const char *p);
 
+/*
+ * THE ONE NAME RULE: 1 to 63 characters of [A-Za-z0-9._-], the first a letter
+ * or a digit. A box, a pack id and a service name are each a container name,
+ * a file name and a socket or pid-file path component at once, so every
+ * program that takes one checks it with this. A leading `-` is an option to
+ * every program the name is handed to, a leading `.` is a hidden file or the
+ * parent directory, and a leading `_` is refused by podman's container-name
+ * rule: two private rules would let one program accept a name the next one
+ * refuses after the first has written files under it.
+ */
+#define KB_NAME_MAX 63
+int kb_name_ok(const char *s);
+
 /* 1024-based, one decimal below 10. Returns one of eight rotating static
  * buffers, so several calls can appear in the same printf. */
 const char *kb_human_size(unsigned long long bytes);
@@ -66,12 +79,9 @@ const char *kb_human_size(unsigned long long bytes);
  * the same small score, because a caller filtering as somebody types starts
  * with nothing typed.
  *
- * THERE IS ONE OF THESE ON PURPOSE. The palette, the launcher and the Start
- * menu search the same applications, and three private matchers meant three
- * answers to one query — which teaches a person that the search cannot be
- * relied on. A caller that sorts on this must sort DESCENDING; the matcher
- * this replaced in `launcher.c` was lower-is-better, and a sort left ascending
- * ranks a correct list backwards.
+ * No program outside the self-test calls it; KRunner does the desktop's
+ * searching. A caller that sorts on this must sort DESCENDING: a sort written
+ * for a lower-is-better matcher ranks a correct list backwards.
  */
 int kb_fuzzy(const char *hay, const char *needle);
 
@@ -196,11 +206,6 @@ int kb_trash_empty(void);		/* items removed, or -1             */
 const char *kb_runtime_dir(void);	/* $XDG_RUNTIME_DIR, or /tmp       */
 const char *kb_home_dir(void);		/* $HOME, or /root                 */
 
-/* A virtual machine, by the DMI vendor string. The idle timers and the lid
- * policy both default to off here: a blanked screen over VNC cannot be told
- * from a crash, and a VM's lid event is a stray ACPI report. Misses a
- * hypervisor not on its list, which fails in the safe direction. */
-int kb_in_vm(void);
 /* a + "/" + b, malloc'd, with exactly one slash at the join: none is added
  * after an `a` that ends in one, and the leading slashes of `b` are dropped,
  * so ("/", "usr/share/man") is "/usr/share/man". An empty `a` gives "/" + b.
