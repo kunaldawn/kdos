@@ -1365,8 +1365,10 @@ rebuilds at the end.
 
 An upgrade removes orphans. An orphan is a file present in the old version and absent from the new
 one. It is removed rather than left on disk owned by nothing. The exception is a file another
-package claims: it is that package's file and stays. "Absent" is judged on the canonical path, so
-`./bin/x` in the old version and `./usr/bin/x` in the new are one file.
+package claims: it is that package's file and stays. An orphan directory goes only once it is
+empty and no other package lists it, as on removal: `hicolor-icon-theme` lists every icon size, and
+an icon set that stops shipping one leaves that size empty, not gone. "Absent" is judged on the
+canonical path, so `./bin/x` in the old version and `./usr/bin/x` in the new are one file.
 
 #### Installing the same version again
 

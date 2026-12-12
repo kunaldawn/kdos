@@ -262,6 +262,19 @@ InstallPreview parseInstallPreview(const QByteArray &out);
 // Discover prefers when the file says nothing it can use.
 bool installsFromSource(const QByteArray &updateConf);
 
+// ── the binhost cache ───────────────────────────────────────────────────
+
+// Whether every package the cached binhost index names is read from this
+// computer: its ORIGIN (the place `kdos update fetch` took the release index
+// from) and its INDEX, kdos-update.idx as relidx.c reads it. A `binhost/`
+// line whose release is `-` is fetched beside the index, at ORIGIN; one
+// naming a release is fetched under the `releases` URL. True only when there
+// is at least one `binhost/` line and each of them resolves to a file://
+// URL: the full offline ISO's medium, a stick or a directory `binhost =`
+// names. A published release's index names GitHub releases, so it is false
+// wherever it was copied to.
+bool binhostIsLocal(const QByteArray &origin, const QByteArray &index);
+
 // ── the update tray's rules ─────────────────────────────────────────────
 
 // /var/lib/kdos/update.json offers an update when its `offer` is a version:

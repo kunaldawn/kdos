@@ -22,9 +22,12 @@
  * dark specks. Nothing here names a colour.
  *
  * MOTION FOLLOWS THE ONE SWITCH, AnimationDurationFactor. With reduced
- * motion (Kirigami.Units.longDuration 0) the particle system is never
- * started and the picture stands alone: it carries its own flakes, so the
- * still wallpaper is still a snow scene, and nothing flickers.
+ * motion the particle system is stopped and the picture stands alone: it
+ * carries its own flakes, so the still wallpaper is still a snow scene, and
+ * nothing flickers. Plasma's units floor every duration at 1 ms (an animator
+ * of 0 does not fire), so reduced motion reads as a longDuration of 1, never
+ * 0; a test for 0 would let the snow fall at every factor. The units follow
+ * the key as it changes, so the snow stops and starts with it.
  *
  * NOTHING FALLS BEHIND A COVERING WINDOW. A maximised or full-screen window
  * on this screen, desktop and activity hides the wallpaper, and a particle
@@ -59,7 +62,7 @@ WallpaperItem {
         return (chosen.length > 0 ? chosen : String(root.settings.Default)).replace(/^file:\/\//, "").replace(/\/+$/, "");
     }
     readonly property bool darkGround: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property bool moving: Kirigami.Units.longDuration > 0
+    readonly property bool moving: Kirigami.Units.longDuration > 1
     property bool covered: false
     readonly property rect screenRect: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height)
 
@@ -106,9 +109,12 @@ WallpaperItem {
         visible: root.moving
     }
 
+    // Hidden with the system: a system stopped while it runs keeps its
+    // last particles, which would stay on the picture as frozen flakes.
     ImageParticle {
         system: snow
         anchors.fill: parent
+        visible: root.moving
         source: "qrc:///particleresources/fuzzydot.png"
         color: root.darkGround ? Kirigami.Theme.textColor : Kirigami.Theme.highlightColor
         alpha: 0.8

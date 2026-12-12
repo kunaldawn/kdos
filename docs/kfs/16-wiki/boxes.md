@@ -90,13 +90,13 @@ that the base is built on:
 
 <!-- kfs:include src/system/kdos-appbox/catalogue lines=34-46 pin=6095bbf66842 -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=214-216 pin=cd25091603ba -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=216-218 pin=cd25091603ba -->
 
 An application row and its description, as an example:
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=546-546 pin=d92f7d53bf6d -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=558-558 pin=d92f7d53bf6d -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=858-858 pin=27d64783c680 -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=870-870 pin=27d64783c680 -->
 
 The format of every line kind is in
 [The catalogue file](../../kdos/04-programs/kdos-appbox.md#the-catalogue-file).

@@ -14,7 +14,7 @@ The pages, in the order the tour shows them:
 | Page | What it offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion, sticky, slow, bounce and mouse keys and dwell click; the Fonts page for text size; the two high-contrast accents; the zoom chords |
-| Holiday Look | In December only: the switch for `kdos season`, with falling snow and the snow at the boot and the login screen as options |
+| Holiday Look | In December only: the switch for `kdos season`, with falling snow (on GPU rendering only) and the snow at the boot and the login screen as options |
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
 | Desk | The three desks, with undo |
 | Your System | The system slots and the previous version, when there is one |
@@ -203,6 +203,8 @@ page reads the argument rather than waiting on a command.
 The holiday page, `05-Season.qml`, shows when the machine's local month is December, read the
 same way, at the moment the page is made. It only offers the switch: the look stays off until a
 person turns it on there or with `kdos season on`, and nothing in the tour turns it off by date.
+Its falling-snow option follows `snow_supported` in `kdos season status --json`: on a software
+renderer, where `kdos season on --snow` is refused, the option is off and says why.
 
 The launcher entry passes the argument too, on the live medium alone.
 `/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop` (from the `fs/` tree) is

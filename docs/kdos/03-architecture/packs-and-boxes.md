@@ -123,7 +123,7 @@ Every other line kind decorates a row. The table counts every line kind in the s
 | `entry` | The command and desktop entry written into the image for a download that ships none | 8 |
 | `release` | A Debian suite added for a row and every row built on it, `release <row> <suite>` | 1 |
 | `grant` | What the row's box is granted when the install makes it, `grant <row> <name>…` | 15 |
-| `args` | Arguments a program needs in a box, added to its launchers, `args <row> <program> <flags…>` | 1 |
+| `args` | Arguments a program needs in a box, added to its launchers in place of its browser engine's, `args <row> <program> <flags…>` | 3 |
 | `about` | Licence, author, homepage and description for Discover, for a row no Debian component describes, `about <row> <licence>\|<author>\|<homepage>\|<description>`; read in any position, by Discover for the page and by `kdos-appbox catalogue` for the licence alone, which marks the row proprietary when it is `LicenseRef-proprietary` | 31 |
 | `needs` | A data row an application is useless without, `needs <app> <data>` | 0 |
 | `graft`, `boxgraft` | Where a data row's contents should appear, `graft <data> <path-in-pack> <destination>` | 7 and 1 |

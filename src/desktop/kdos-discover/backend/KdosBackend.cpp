@@ -70,15 +70,18 @@ static QString mediumPacksDir()
 // The live medium's test, kdt_root_is_live()'s: `/` is an overlay. Its
 // notes say an install lasts until the machine restarts, where an
 // installed system's say the next update keeps it. $KDOS_MOUNTS names
-// another mount table, as for kdos-bootctl.
+// another mount table, as for kdos-bootctl. Read whole: /proc/mounts
+// reports a size of 0, so a line loop that asks atEnd() first reads nothing
+// and takes the live medium for an installed system.
 static bool rootIsLive()
 {
     const QString env = qEnvironmentVariable("KDOS_MOUNTS");
     QFile f(env.isEmpty() ? u"/proc/mounts"_s : env);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (!f.open(QIODevice::ReadOnly))
         return false;
-    while (!f.atEnd()) {
-        const QList<QByteArray> fields = f.readLine().simplified().split(' ');
+    const QList<QByteArray> lines = f.readAll().split('\n');
+    for (const QByteArray &line : lines) {
+        const QList<QByteArray> fields = line.simplified().split(' ');
         if (fields.size() >= 3 && fields.at(1) == "/" && fields.at(2) == "overlay")
             return true;
     }
@@ -222,10 +225,27 @@ static QString updateDroppedText()
 // catalogue root, swcatalog/xml/kdos-binhost.xml, origin kdos-binhost: the
 // ports an install can add to this slot. With no catalogue there, the ports
 // lane offers nothing to install.
-static QString binhostCatalogue()
+static QString binhostCache()
 {
     const QString env = qEnvironmentVariable("KDOS_BINHOST_CACHE");
-    return (env.isEmpty() ? u"/var/lib/kdos/binhost"_s : env) + u"/swcatalog/xml/kdos-binhost.xml"_s;
+    return env.isEmpty() ? u"/var/lib/kdos/binhost"_s : env;
+}
+
+static QString binhostCatalogue()
+{
+    return binhostCache() + u"/swcatalog/xml/kdos-binhost.xml"_s;
+}
+
+// Whether the cached index's packages are all on this computer, from the
+// ORIGIN and INDEX `kdos update fetch` keeps beside the catalogue. Read with
+// the catalogue, since a fetch replaces all three together.
+static bool binhostCacheIsLocal()
+{
+    QFile origin(binhostCache() + u"/ORIGIN"_s);
+    QFile index(binhostCache() + u"/INDEX"_s);
+    if (!origin.open(QIODevice::ReadOnly) || !index.open(QIODevice::ReadOnly))
+        return false;
+    return binhostIsLocal(origin.readAll(), index.readAll());
 }
 
 // The route `kdos update install` takes when nothing names one: `install =`,
@@ -998,6 +1018,7 @@ void KdosBackend::readHostCatalogues()
     for (const QString &root : swcatalogRoots())
         m_portsByPackage.insert(readCatalogueFile(root + u"/xml/kdos-ports.xml"_s, &m_hostIds, &m_hostNames));
     m_binhostByPackage = readCatalogueFile(binhostCatalogue(), &m_hostIds, &m_hostNames);
+    m_context.localBinhost = binhostCacheIsLocal();
 }
 
 // A desktop-entry category to the Breeze icon Discover's own categories use.

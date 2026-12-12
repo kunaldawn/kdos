@@ -2547,7 +2547,9 @@ fails.
 and `store:id:<id> …` exactly those rows. For each one it:
 
 1. builds it with `kdos app install`, giving up after an hour (`INSTALL_TIMEOUT`);
-2. starts it with `kdos app launch`, in Konsole for a `Terminal=true` entry;
+2. starts it with `kdos app launch`, in Konsole for a `Terminal=true` entry, with the session's
+   `DISPLAY` and `XAUTHORITY` read from the running `plasmashell`, as a launch from the menu
+   has them (without the cookie Xwayland refuses an X11 program such as surf);
 3. waits for `kdos hey list` to name its window, as the pack lane does;
 4. activates the window and photographs it with `spectacle -a`.
 
@@ -2556,9 +2558,9 @@ Then, with the window still up, it records these columns in `/var/tmp/sweep/stor
 | Column | What it holds |
 |---|---|
 | `luma`, `theme` | The window's mean luminance (ImageMagick) and that of the colour scheme's `Colors:Window` `BackgroundNormal`. A window on the other side of the middle (above 0.6 under a scheme below 0.5, below 0.4 under one above) is `fail` with `look:`. A Qt program in Qt's built-in light palette under a dark scheme is the fault this finds, and an application that paints a fixed scheme of its own reads the same; the shot tells them apart |
-| `gpu` | What the box's processes (every process carrying `KDOS_BOX=<id>`) map of Mesa: the DRI, gallium, LLVM, Vulkan and VA-API libraries in `/proc/<pid>/maps`, after `render:` when one of them holds a `/dev/dri/renderD*` open and `none:` when none does |
+| `gpu` | What the box's processes map of Mesa: the DRI, gallium, LLVM, Vulkan and VA-API libraries in `/proc/<pid>/maps`, after `render:` when one of them holds a `/dev/dri/renderD*` open and `none:` when none does. The box's processes are those in the mount namespace of the processes carrying `KDOS_BOX=<id>`: a Chromium or Electron program writes its process title over its environment, so its own processes, the GPU process among them, read without the variable |
 | `pw` | For a row in `AudioVideo` or on `rt-media`, `node` when PipeWire (`pw-dump`) has a node whose `application.process.id` is one of the box's, else `none`; `-` for other rows. Many applications open no stream until asked, so a `none` is read against what the application does at start |
-| `portal`, `tray`, `notify` | Asked from inside the box with `kdos-box enter <id> gdbus …`, over its filtered bus: `FileChooser.OpenFile`, `dialog` when a window of the KDE portal maps (closed again) and `call` when the request was taken and no window came; the `StatusNotifierWatcher`'s `IsStatusNotifierHostRegistered`; a `Notify` that answers an id. `no` otherwise |
+| `portal`, `tray`, `notify` | Asked from inside the box with `kdos-box enter <id> gdbus …`, over its filtered bus, whose address (`dbus-proxy` in the box's runtime directory) the probe passes, since `enter` sets no bus: `FileChooser.OpenFile`, `dialog` when a window of the KDE portal maps (closed again) and `call` when the request was taken and no window came; for the tray, `yes` when the `StatusNotifierWatcher` has a host registered and the box may own a name `org.kde.StatusNotifierItem-<pid>-<n>`, as Qt's and Chromium's tray icons do, and `host` when only the first holds; a `Notify` that answers an id. `no` otherwise |
 
 Those columns are results, not states. Only install, launcher, window, shot and look decide
 whether a row is `ok`, `skip` (a row with only `cmd` launchers) or `fail`.

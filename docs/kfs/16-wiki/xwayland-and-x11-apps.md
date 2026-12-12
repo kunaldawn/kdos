@@ -136,7 +136,7 @@ When `kdos-appbox` writes launchers for a boxed application, it removes from the
 line the assignments that would force X11. An application whose distribution entry asks for
 X11 therefore runs on Wayland:
 
-<!-- kfs:include src/system/kdos-appbox/launchers.c lines=397-401 pin=9b7f3a80babb -->
+<!-- kfs:include src/system/kdos-appbox/launchers.c lines=409-413 pin=9b7f3a80babb -->
 
 ## Usage
 

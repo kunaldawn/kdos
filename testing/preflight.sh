@@ -3580,9 +3580,9 @@ fi
 # the native one carry the same Name from the same upstream entry, so Kickoff
 # and Discover show two identical rows and nothing tells them apart. A package
 # on an app row that is a port's directory name is that program; the allowed
-# names are libraries and firmware a row pulls into its box, and zstd, which a
-# `bin` row's build runs to unpack its publisher's .tar.zst, never a program a
-# person launches. The lint runs first on two fixtures, a clean row that must
+# names are libraries, firmware and GSettings schemas a row pulls into its
+# box, and zstd, which a `bin` row's build runs to unpack its publisher's
+# .tar.zst, never a program a person launches. The lint runs first on two fixtures, a clean row that must
 # pass and a kcalc row that must fail: an empty port-name walk would otherwise
 # pass every catalogue. KDOS_PREFLIGHT_CATALOGUE points the real run at
 # another file.
@@ -3590,7 +3590,8 @@ catalogue_dups() {
     KDOS_DUPCAT_FILE="$1" python3 - <<'PYDUP'
 import os
 
-allowed = {"ca-certificates", "curl", "sigrok-firmware-fx2lafw", "zstd"}
+allowed = {"ca-certificates", "curl", "gsettings-desktop-schemas",
+           "sigrok-firmware-fx2lafw", "zstd"}
 names = set()
 for top in ("ports/core", "src"):
     if not os.path.isdir(top):

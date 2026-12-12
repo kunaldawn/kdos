@@ -25,7 +25,9 @@
  * which `kdos season` takes off and puts back on, so what it put back at
  * `off` is still what the person had before the first `on`. With reduced
  * motion on, the falling snow stands still (the wallpaper honours it), so
- * the option is offered all the same and says so.
+ * the option is offered all the same and says so. On a software renderer
+ * `kdos season on --snow` is refused (status says "snow_supported": false),
+ * so the option is off and says why; the look without it is offered still.
  *
  * The status is read whenever the page is shown and whenever the Welcome
  * Center window comes back to the front, so a switch made in a terminal
@@ -58,12 +60,13 @@ Welcome.ScrollablePage {
     }
 
     // `kdos season status --json`: {"on", "snow", "splash", "desktops",
-    // "accent"}. A field of another type is read as absent.
+    // "accent", "snow_supported"}. A field of another type is read as absent.
     property var season: null
     property bool reducedMotion: false
     property string failure: ""
 
     readonly property bool seasonOn: season !== null && season.on === true
+    readonly property bool snowRefused: season !== null && season.snow_supported === false
     property bool wantSnow: false
     property bool wantSplash: false
 
@@ -80,7 +83,7 @@ Welcome.ScrollablePage {
 
     function apply(on: bool): void {
         const argv = ["kdos", "season", on ? "on" : "off"];
-        if (on && page.wantSnow) {
+        if (on && page.wantSnow && !page.snowRefused) {
             argv.push("--snow");
         }
         if (on && page.wantSplash) {
@@ -120,9 +123,9 @@ Welcome.ScrollablePage {
                 Accessible.name: i18ndc("kdos-welcome", "@option:check accessible", "The holiday look")
             }
             QQC2.CheckBox {
-                enabled: page.season !== null && !run.busy
+                enabled: page.season !== null && !run.busy && !page.snowRefused
                 text: i18ndc("kdos-welcome", "@option:check", "Falling snow on the desktop")
-                checked: page.wantSnow
+                checked: page.wantSnow && !page.snowRefused
                 onToggled: {
                     page.wantSnow = checked;
                     if (page.seasonOn) {
@@ -130,7 +133,9 @@ Welcome.ScrollablePage {
                     }
                 }
                 Accessible.name: i18ndc("kdos-welcome", "@option:check accessible", "Let snow fall over the winter wallpaper")
-                Accessible.description: page.reducedMotion
+                Accessible.description: page.snowRefused
+                    ? i18ndc("kdos-welcome", "@info accessible", "Falling snow needs GPU rendering, and this session renders in software")
+                    : page.reducedMotion
                     ? i18ndc("kdos-welcome", "@info accessible", "Reduced motion is on, so the snow stands still")
                     : i18ndc("kdos-welcome", "@info accessible", "The snow stops while a maximised window covers the desktop")
             }
@@ -150,8 +155,15 @@ Welcome.ScrollablePage {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 24
                 wrapMode: Text.WordWrap
-                visible: page.reducedMotion
+                visible: page.reducedMotion && !page.snowRefused
                 text: i18ndc("kdos-welcome", "@info", "Reduced motion is on, so the snow on the desktop stands still.")
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                wrapMode: Text.WordWrap
+                visible: page.snowRefused
+                text: i18ndc("kdos-welcome", "@info", "Falling snow needs GPU rendering. This session draws the desktop in software, where the snow would keep several processor cores busy, so the winter picture stands still instead.")
             }
         }
 

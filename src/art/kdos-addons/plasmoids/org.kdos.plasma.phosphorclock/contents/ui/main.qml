@@ -12,8 +12,9 @@
  * desktop and in its popup it is a large time over the date, the ISO week
  * and UTC. The digits are drawn in the theme's text colour, which every KDOS
  * scheme holds legible on the panel, and the separator in the accent. The
- * separator blinks only while animations run: with reduced motion
- * (Kirigami.Units.longDuration 0) it stays lit.
+ * separator blinks only while animations run: with reduced motion it stays
+ * lit. Plasma's units floor every duration at 1 ms, so reduced motion reads
+ * as a longDuration of 1, never 0.
  *
  * The clock ticks on a one-second timer re-aligned to the wall clock at
  * every tick, so a suspend, a clock change or a slow frame never leaves it a
@@ -44,7 +45,7 @@ PlasmoidItem {
     readonly property bool showSeconds: settings.showSeconds
     readonly property bool use24Hour: settings.use24Hour
     readonly property bool showDate: settings.showDate
-    readonly property bool blinks: settings.blinkSeparator && Kirigami.Units.longDuration > 0
+    readonly property bool blinks: settings.blinkSeparator && Kirigami.Units.longDuration > 1
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
         || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 

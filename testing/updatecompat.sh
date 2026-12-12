@@ -813,8 +813,9 @@ def recipes(*globs):
                 deps[name] = d
     return deps
 def words(path):
+    # Several names to a line, as imageset.py reads ports/buildonly.
     try:
-        return set(l.split("#")[0].strip() for l in open(path)) - {""}
+        return set(w for l in open(path) for w in l.split("#")[0].split())
     except OSError:
         return set()
 def needs(path):

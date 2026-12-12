@@ -90,6 +90,10 @@ but no harness publishes to it or fetches from it end to end.
 - The ISO built from this tree boots under QEMU, with UEFI and software rendering, to the live
   account's Plasma session. There the shell, KWin, Dolphin, Konsole, Discover and System Settings
   with the KDOS Look and Boxes pages start and draw.
+- Under QEMU's `-cpu host` on one AMD processor, the live session ran a desktop load of opening
+  and closing applications, a browser and videos for about five hours over eleven boots
+  with no crash and no hang (see
+  [Known gaps](known-gaps.md#-cpu-host-has-been-soaked-on-one-amd-processor-only)).
 - The login flows in `testing/flows/` that run on the ISO pass. They cover automatic login,
   locking and unlocking with the password, a refused suspend, switching to a text console and
   back, and no keystroke reaching a console.

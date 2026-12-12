@@ -476,8 +476,11 @@ Display Configuration, or with `kscreen-doctor`: `kscreen-doctor -o` names the o
 
 On another machine each script prints `[SKIP]` and starts nothing.
 
-SPICE's session agent shares the clipboard through Xwayland, which KWin bridges to Wayland
-programs; drag and drop does not cross. VirtualBox's agent shares it through KWin's Wayland
+SPICE's session agent is an X11 program and shares the clipboard through Xwayland. A copy made on
+the host pastes into any program in the guest, but KWin hands the Wayland clipboard to Xwayland only
+while an X11 window has the focus, so a copy made in a Wayland program does not reach the host
+([known gaps](../../kdos/06-reference/known-gaps.md#a-copy-in-a-spice-guest-reaches-the-host-only-from-an-x11-window)).
+Drag and drop does not cross. VirtualBox's agent shares it through KWin's Wayland
 data-control protocol. VirtualBox's drag and drop and seamless mode exist only for X11, so they
 are not started. A VirtualBox shared folder that is not marked *Auto-mount* is mounted by hand with
 `sudo mount -t vboxsf <name> <directory>`.

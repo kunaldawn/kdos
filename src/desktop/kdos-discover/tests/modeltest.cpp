@@ -58,6 +58,7 @@ private Q_SLOTS:
     void smallRules();
     void installPreview();
     void installRoute();
+    void binhostLocality();
     void plansInstall();
     void plansRemove();
     void plansRefuseUnsafeNames();
@@ -608,6 +609,33 @@ void ModelTest::installRoute()
     QVERIFY(installsFromSource("install =\ninstall = source\n"));
 }
 
+void ModelTest::binhostLocality()
+{
+    const QByteArray beside = "# kdos-update-index 1\nversion v0.3\n"
+                              "aa 10 - PACKAGES binhost/PACKAGES\n"
+                              "bb 20 - kate-26.12.0-1.tar.xz binhost/kate-26.12.0-1.tar.xz\n"
+                              "cc 30 image-v0.3 kdos-image.manifest image/kdos-image.manifest\n";
+    // The medium's own index: every binhost file beside it, on the medium.
+    QVERIFY(binhostIsLocal("file:///mnt/iso/sources/binhost\n", beside));
+    QVERIFY(!binhostIsLocal("https://github.com/kunaldawn/kdos/releases/download/v0.3", beside));
+    // A published index names releases; copied to a stick it still sends
+    // every package to them.
+    const QByteArray published = "# kdos-update-index 1\nversion v0.3\n"
+                                 "releases https://github.com/kunaldawn/kdos/releases/download\n"
+                                 "aa 10 binhost-v0.3-01 PACKAGES binhost/PACKAGES\n";
+    QVERIFY(!binhostIsLocal("file:///media/stick", published));
+    QByteArray mirrored = published;
+    mirrored.replace("https://github.com/kunaldawn/kdos/releases/download", "file:///srv/kdos");
+    QVERIFY(binhostIsLocal("https://example.org", mirrored));
+    // One remote package is enough to need the network; an index with no
+    // binhost at all, or none in place, offers nothing local.
+    QByteArray mixed = beside;
+    mixed.replace("bb 20 -", "bb 20 binhost-v0.3-01");
+    QVERIFY(!binhostIsLocal("file:///mnt/iso/sources/binhost", mixed));
+    QVERIFY(!binhostIsLocal("file:///mnt/iso/sources/binhost", "version v0.3\ncc 30 - m image/kdos-image.manifest\n"));
+    QVERIFY(!binhostIsLocal("", ""));
+}
+
 void ModelTest::smallRules()
 {
     QVERIFY(isSafeId(u"app.hugin"_s));
@@ -797,6 +825,13 @@ void ModelTest::plansInstall()
     QVERIFY(!p.steps[0].downloads);
     QCOMPARE(argvOf(p.steps[1]), (QStringList{u"pkexec"_s, u"/usr/libexec/kdos-discover/kdos-ports-helper"_s, u"install"_s, u"kate"_s}));
     QVERIFY(p.steps[1].downloads); // the binhost's packages are fetched for it
+    // From a binhost on this computer, the medium's, it reaches no network,
+    // so an offline machine runs it.
+    PlanContext local = ctx;
+    local.localBinhost = true;
+    p = installPlan(port, local);
+    QCOMPARE(argvOf(p.steps[1]), (QStringList{u"pkexec"_s, u"/usr/libexec/kdos-discover/kdos-ports-helper"_s, u"install"_s, u"kate"_s}));
+    QVERIFY(!p.steps[1].downloads);
 
     // The same port built here goes through the builder, its own program
     // under its own polkit action, and downloads its sources.
@@ -808,6 +843,8 @@ void ModelTest::plansInstall()
     QCOMPARE(argvOf(p.steps[0]), (QStringList{u"kdos"_s, u"update"_s, u"install"_s, u"--dry-run"_s, u"--source"_s, u"kate"_s}));
     QCOMPARE(argvOf(p.steps[1]), (QStringList{u"pkexec"_s, u"/usr/libexec/kdos-discover/kdos-ports-builder"_s, u"install"_s, u"kate"_s}));
     QVERIFY(p.steps[1].downloads);
+    // Its sources are fetched whatever the binhost is.
+    QVERIFY(installPlan(built, local).steps[1].downloads);
 
     QTemporaryDir dir;
     const QString ktar = dir.filePath(u"set.ktar"_s);

@@ -313,7 +313,9 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
         if (!isSafeId(e.id))
             return refuse(i18n("“%1” is not a port name.", e.id));
         plan.steps << preview({u"update"_s, u"install"_s, u"--dry-run"_s, u"--prebuilt"_s, e.id});
-        plan.steps << run(u"pkexec"_s, {ctx.portsHelper, u"install"_s, e.id}, Meter::None, 1, true);
+        // The packages come from where the cached index was fetched: the
+        // network, unless that is this computer's own medium or directory.
+        plan.steps << run(u"pkexec"_s, {ctx.portsHelper, u"install"_s, e.id}, Meter::None, 1, !ctx.localBinhost);
         return plan;
 
     case Lane::PortSource:

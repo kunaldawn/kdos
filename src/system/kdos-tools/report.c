@@ -23,8 +23,9 @@
  * 59999), the caller's and sudo's user, the host name, MAC addresses, IPv4 and IPv6
  * addresses (a run of more than six MAC pairs, and an IPv6 address ending
  * in an IPv4 one, whole), and Wi-Fi network names, both the ones NetworkManager knows
- * (its connection files, readable by root, and `nmcli`, readable by the
- * user) and any value a line labels `ssid`. The shipped user and host name,
+ * (its connection files, readable by root, and `nmcli`'s connection names
+ * and each Wi-Fi connection's network, readable by the user) and any value
+ * a line labels `ssid`. The shipped user and host name,
  * `kdos`, are left alone: they say nothing about anybody, and redacting the
  * word would garble every line that names the system. A loopback or
  * unspecified address is left alone for the same reason.
@@ -240,9 +241,56 @@ static void secrets_nmcli(Secrets *s, char *const *argv)
 	kb_buf_free(&b);
 }
 
+/* The network name of every Wi-Fi connection NetworkManager knows, asked of
+ * nmcli one connection at a time. A connection's name need not be its
+ * network's (a renamed one, or the second of two for one network), the files
+ * holding both are root's, and NetworkManager logs the network bare
+ * ("Connected to wireless network '<ssid>'"), with no label to find it by:
+ * without this, a report made by the user, which is the Health page's,
+ * keeps every such name. */
+static void secrets_nm_ssids(Secrets *s)
+{
+	char *list[] = { "nmcli", "-t", "-f", "NAME,TYPE", "connection",
+			 "show", NULL };
+	KbBuf b = { 0 };
+	int to = 0;
+	char *save = NULL;
+
+	if (run_capture("nmcli", list, (uid_t)-1, &b, &to) != 0 || !b.p) {
+		kb_buf_free(&b);
+		return;
+	}
+	for (char *l = strtok_r(b.p, "\n", &save); l;
+	     l = strtok_r(NULL, "\n", &save)) {
+		/* A type holds no colon, so the last one ends the name. */
+		char *sep = strrchr(l, ':');
+		if (!sep || strcmp(sep + 1, "802-11-wireless"))
+			continue;
+		*sep = 0;
+		nm_unescape(l);
+		char *one[] = { "nmcli", "-g", "802-11-wireless.ssid",
+				"connection", "show", "id", l, NULL };
+		KbBuf v = { 0 };
+		/* Two connections sharing a name each print a line: every
+		 * line is a network to hide, and an nmcli warning taken
+		 * for one only hides more. */
+		if (run_capture("nmcli", one, (uid_t)-1, &v, &to) == 0 && v.p) {
+			char *vs = NULL;
+			for (char *w = strtok_r(v.p, "\n", &vs); w;
+			     w = strtok_r(NULL, "\n", &vs)) {
+				nm_unescape(w);
+				sec_word(s, w, "<ssid>");
+			}
+		}
+		kb_buf_free(&v);
+	}
+	kb_buf_free(&b);
+}
+
 /* NetworkManager's own records: the connection's id, its ssid, and the
  * file's name, which is the id when NetworkManager wrote it. Root reads
- * these; a user gets the same names from nmcli. */
+ * these; a user gets the same names from nmcli, and the networks of its
+ * Wi-Fi connections from secrets_nm_ssids(). */
 static void secrets_nm(Secrets *s, const char *root)
 {
 	char *pat = under(root,
@@ -278,6 +326,7 @@ static void secrets_nm(Secrets *s, const char *root)
 			  "list", "--rescan", "no", NULL };
 	secrets_nmcli(s, names);
 	secrets_nmcli(s, ssids);
+	secrets_nm_ssids(s);
 }
 
 /* ── redaction ─────────────────────────────────────────────────────────── */

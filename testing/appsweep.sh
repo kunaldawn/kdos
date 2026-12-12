@@ -56,7 +56,19 @@ RTDIR=/run/user/1000
 LAUNCH_TIMEOUT=${LAUNCH_TIMEOUT:-45}
 SETTLE=6
 
-asuser() { su - "$U" -c "XDG_RUNTIME_DIR=$RTDIR WAYLAND_DISPLAY=wayland-1 $1" 2>&1; }
+# A launch from the menu inherits the session's DISPLAY and XAUTHORITY, and a
+# login shell has neither: an X11 program such as surf is then refused by
+# Xwayland ("Authorization required") and maps no window. Both are read from
+# the running plasmashell, so a launch here is the one Kickoff makes.
+session_x11() {
+    local p
+    p=$(pgrep -u "$U" -x plasmashell 2>/dev/null | head -1)
+    [ -n "$p" ] || return 0
+    { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null \
+        | grep -E '^(DISPLAY|XAUTHORITY)=[A-Za-z0-9_.:/-]+$' | paste -sd' ' -
+}
+
+asuser() { su - "$U" -c "XDG_RUNTIME_DIR=$RTDIR WAYLAND_DISPLAY=wayland-1 $(session_x11) $1" 2>&1; }
 
 note() { printf '%s\n' "$*" >&2; }
 
@@ -66,15 +78,10 @@ purge() {
     # ends pid 1 of the box and leaves the application it exec'd running as
     # an orphan — measured on the contact sheet, where LibreOffice's start
     # centre sat under five later applications' frames, and as `Killed` on
-    # a Java app once forty of them had piled up in a 4 GB machine. Every
-    # process a box starts carries KDOS_BOX=<name> in its environment, which
-    # is the one marker that names the box and nothing else.
-    for p in /proc/[0-9]*; do
-        # the redirect is the shell's, so a process that exited between the
-        # glob and the open prints "No such process" from the SHELL and a
-        # `2>/dev/null` on tr does not catch it — the block's does
-        { tr '\0' '\n' < "$p/environ" | grep -qx "KDOS_BOX=$1"; } 2>/dev/null \
-            && kill -KILL "${p#/proc/}" 2>/dev/null
+    # a Java app once forty of them had piled up in a 4 GB machine. The
+    # box's processes are box_pids': every one in its mount namespace.
+    for p in $(box_pids "$1"); do
+        kill -KILL "$p" 2>/dev/null
     done
     asuser "kdos-box remove $1 --force" >/dev/null 2>&1
     asuser "podman rm -f $1" >/dev/null 2>&1
@@ -98,8 +105,8 @@ purge() {
 #                in Qt's built-in light palette under a dark scheme is that,
 #                and so is an application that paints a fixed scheme of its
 #                own, which the person reading the shot tells apart;
-#   gpu          what the box's processes map of Mesa (DRI and gallium
-#                drivers, libLLVM, a Vulkan ICD, a VA-API driver), after
+#   gpu          what the box's processes (box_pids) map of Mesa (DRI and
+#                gallium drivers, libLLVM, a Vulkan ICD, a VA-API driver), after
 #                `render:` when one holds a render node open, `none:` when
 #                none does;
 #   pw           for a row in AudioVideo or on rt-media, whether PipeWire has
@@ -109,9 +116,8 @@ purge() {
 #   portal, tray, notify   asked from inside the box, over its filtered bus:
 #                the file chooser's OpenFile, `dialog` when a window of the
 #                KDE portal maps (it is closed again) and `call` when the
-#                request was taken but no window came; the
-#                StatusNotifierWatcher's IsStatusNotifierHostRegistered; a
-#                Notify that answers an id.
+#                request was taken but no window came; the tray as
+#                probe_tray says; a Notify that answers an id.
 #
 # Those columns are results, not states: install, launcher, window, shot and
 # look alone decide `ok`, `skip` or `fail`. The shots are store/<id>.png, and
@@ -144,10 +150,28 @@ store_batch() {  # prints <id> TAB <audio 0|1> for each row the batch takes
         { print $1 "\t" (($3 == "AudioVideo" || $5 == "rt-media") ? 1 : 0) }'
 }
 
+# THE BOX'S PROCESSES ARE THOSE IN ITS MOUNT NAMESPACE, found through the
+# processes whose environment carries KDOS_BOX=<box>. The variable alone does
+# not find them all: a Chromium or Electron program writes its process title
+# over its environment, so its main, GPU and renderer processes read without
+# KDOS_BOX, and the GPU process is the one that maps Mesa. Every process a
+# box starts runs in the container's mount namespace, and a Chromium sandbox
+# adds user, PID and network namespaces, not a mount namespace.
 box_pids() {
+    local p m ns mine
+    ns=$(for p in /proc/[0-9]*; do
+             # the redirect is the shell's, so a process that exited between
+             # the glob and the open prints "No such process" from the SHELL
+             # and a `2>/dev/null` on tr does not catch it — the block's does
+             { tr '\0' '\n' < "$p/environ" | grep -qx "KDOS_BOX=$1"; } 2>/dev/null \
+                 && readlink "$p/ns/mnt" 2>/dev/null
+         done | sort -u | paste -sd' ' -)
+    [ -n "$ns" ] || return 0
+    mine=$(readlink /proc/self/ns/mnt)
     for p in /proc/[0-9]*; do
-        { tr '\0' '\n' < "$p/environ" | grep -qx "KDOS_BOX=$1"; } 2>/dev/null \
-            && printf '%s\n' "${p#/proc/}"
+        m=$(readlink "$p/ns/mnt" 2>/dev/null)
+        [ -n "$m" ] && [ "$m" != "$mine" ] || continue
+        case " $ns " in *" $m "*) printf '%s\n' "${p#/proc/}" ;; esac
     done
 }
 
@@ -188,8 +212,13 @@ shot_luma() {
         | awk '{ printf "%.3f\n", $1; exit }'
 }
 
+# `kdos-box enter` sets KDOS_BOX alone, and the box's bus is the one a launch
+# hands its application: the keeper's filtered proxy, at dbus-proxy in the
+# box's private runtime directory. Without the address gdbus has no session
+# bus at all, and every probe below reads `no`.
 inbox() {  # <box> <command line>, run inside the running box
-    asuser "KDOS_BOX_NOTERM=1 timeout $PROBE_TIMEOUT kdos-box enter $1 $2"
+    asuser "KDOS_BOX_NOTERM=1 timeout $PROBE_TIMEOUT kdos-box enter $1 \
+env DBUS_SESSION_BUS_ADDRESS=unix:path=$RTDIR/dbus-proxy $2"
 }
 
 portal_windows() {
@@ -201,7 +230,7 @@ probe_portal() {
     before=$(portal_windows | paste -sd' ' -)
     out=$(inbox "$1" "gdbus call --session --dest org.freedesktop.portal.Desktop \
 --object-path /org/freedesktop/portal/desktop \
---method org.freedesktop.portal.FileChooser.OpenFile '' appsweep '{}'")
+--method org.freedesktop.portal.FileChooser.OpenFile '' appsweep '@a{sv} {}'")
     case "$out" in *objectpath*) ;; *) echo no; return ;; esac
     while [ "$waited" -lt 15 ]; do
         sleep 3; waited=$((waited + 3))
@@ -216,18 +245,28 @@ probe_portal() {
     echo call
 }
 
+# A tray icon needs the host's watcher with a host registered AND, for Qt's
+# and Chromium's items, a bus name org.kde.StatusNotifierItem-<pid>-<n> of the
+# application's own. `yes` is both, `host` the watcher alone (the box may not
+# own the name), `no` neither.
 probe_tray() {
     case "$(inbox "$1" "gdbus call --session --dest org.kde.StatusNotifierWatcher \
 --object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get \
 org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered")" in
-        *true*) echo yes ;; *) echo no ;;
+        *true*) ;; *) echo no; return ;;
+    esac
+    case "$(inbox "$1" "gdbus call --session --dest org.freedesktop.DBus \
+--object-path /org/freedesktop/DBus --method org.freedesktop.DBus.RequestName \
+org.kde.StatusNotifierItem-2-1 '@u 4'")" in
+        *"(uint32 1,)"*) echo yes ;; *) echo host ;;
     esac
 }
 
 probe_notify() {
     case "$(inbox "$1" "gdbus call --session --dest org.freedesktop.Notifications \
 --object-path /org/freedesktop/Notifications \
---method org.freedesktop.Notifications.Notify appsweep 0 '' appsweep $1 '[]' '{}' 3000")" in
+--method org.freedesktop.Notifications.Notify appsweep '@u 0' '' appsweep $1 \
+'@as []' '@a{sv} {}' '@i 3000'")" in
         *"(uint32 "*) echo yes ;; *) echo no ;;
     esac
 }

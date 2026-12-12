@@ -137,14 +137,19 @@ notes`, or Release Notes in the menu, shows them at any time.
   `sudo kdos update fetch` and then `sudo kdos update apply` install it in
   place, with no previous version to go back to; copy your home folder
   somewhere safe first. That update installs no package 0.3 added to
-  another's dependencies, so afterwards install with `sudo kdos update
-  install` those of the programs you use: libayatana-appindicator for
-  wxWidgets programs such as FileZilla; virglrenderer for QEMU;
-  libid3tag, libsbsms, soundtouch and suil for Audacity; onnxruntime for
-  calibre; minizip-ng for swayimg; clipper2 for PDF4QT; python3-pyparsing
-  for IfcOpenShell; quickjs-ng and python3-yt-dlp-ejs for yt-dlp;
-  networkmanager-openconnect and networkmanager-vpnc for those VPNs; and
-  cdparanoia for playing audio CDs.
+  another's dependencies, and Elisa does not start until one is installed.
+  Afterwards run
+  `sudo kdos update install dragon-media-backend networkmanager-openconnect
+  networkmanager-vpnc python3-yt-dlp-ejs quickjs-ng cdparanoia` for Elisa,
+  those VPNs, YouTube in yt-dlp and audio CDs, and
+  `echo '--js-runtimes quickjs' | sudo tee /etc/yt-dlp/config` for yt-dlp.
+  Add those of these you use: libayatana-appindicator for wxWidgets
+  programs such as FileZilla; virglrenderer for QEMU; libid3tag, libsbsms,
+  soundtouch and suil for Audacity; onnxruntime for calibre; minizip-ng
+  for swayimg; clipper2 for PDF4QT; python3-pyparsing for IfcOpenShell;
+  spice-gtk for KRDC's SPICE connections. Such a machine keeps 0.2's
+  system files (it still calls itself 0.2) and does not get the programs
+  new to 0.3's base set; a reinstall brings the whole of 0.3.
 - On UEFI, Windows or another system on the same computer joins the boot
   menu during the first start of 0.3, once its desktop has stayed up for a
   minute; `sudo kdos-bootctl loaders` looks again after a system is

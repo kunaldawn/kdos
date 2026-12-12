@@ -817,7 +817,7 @@ Your Changes.
 | Page | Offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion, sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
-| Holiday Look | Only in December, by the machine's date: one switch for the holiday look, [`kdos season`](kdos-command.md#kdos-season), with falling snow and the snow at the boot and the login screen as options. It only offers; nothing turns the look on by date |
+| Holiday Look | Only in December, by the machine's date: one switch for the holiday look, [`kdos season`](kdos-command.md#kdos-season), with falling snow (offered only on GPU rendering) and the snow at the boot and the login screen as options. It only offers; nothing turns the look on by date |
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
 | Desk | The three [desks](#the-desks), with undo and the backup's path |
 | Your System | The two system slots and the version each holds; on a one-slot install, that `sudo kdos update fetch` downloads an update and `sudo kdos update apply` writes it over the running system, used from the next restart, and there is no previous version; on the live medium, that it has no slots |

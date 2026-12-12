@@ -537,10 +537,30 @@ static char *user_table(void)
  * written for a name the host already carries, and the launcher id is what
  * the window's app id must be for the Task Manager to match it. Of several
  * launchers, the one whose launcher id is the pack id (a pack's only one) or
- * whose name is the id less `app.` goes first. A command row, which has no
- * launcher, runs through its shim.
+ * whose name is the id less `app.` goes first, the names compared without
+ * their `-` and `_`: app.sonicpi's own launcher is `sonic-pi`, and without
+ * the match whichever of its rows the table lists first, Pure Data's or
+ * SuperCollider's IDE, opens in its place.
+ * A command row, which has no launcher, runs through its shim.
  */
 #define LAUNCH_ROW 512
+
+/* `a` and `b` equal once every `-` and `_` is left out of both. */
+static int same_name(const char *a, const char *b)
+{
+	for (;;) {
+		while (*a == '-' || *a == '_')
+			a++;
+		while (*b == '-' || *b == '_')
+			b++;
+		if (*a != *b)
+			return 0;
+		if (!*a)
+			return 1;
+		a++;
+		b++;
+	}
+}
 
 static int cmd_launch(const char *id)
 {
@@ -604,7 +624,7 @@ static int cmd_launch(const char *id)
 				continue;
 			if (!gui[0])
 				kb_strlcpy(gui, line, sizeof(gui));
-			if (!best[0] && (!strcmp(r[3], id) || !strcmp(r[0], want)))
+			if (!best[0] && (!strcmp(r[3], id) || same_name(r[0], want)))
 				kb_strlcpy(best, line, sizeof(best));
 		}
 	free(buf);

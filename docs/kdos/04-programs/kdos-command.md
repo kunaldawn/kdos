@@ -773,6 +773,15 @@ A wallpaper, lock screen or sound theme you chose yourself is left as it is.
 
 `on` with other options than the ones in force takes the look off and puts it on again.
 
+**Falling snow needs GPU rendering.** On a software renderer, where the processor draws the
+screen, Snowfall's flakes are a full repaint of the desktop every frame in both plasmashell and
+KWin, which keeps several processor cores busy for as long as the desktop shows. So `on --snow`
+asks KWin first, the way [`kdos phosphor`](#kdos-phosphor) does: KWin's answer for Phosphor
+mode's effect is the test. On a software renderer it refuses with `falling snow needs GPU rendering
+(this session renders in software)` before anything is written. The same refusal follows when KWin
+cannot be asked, or when it says the effect is unsupported on a GPU it does render on. `on`
+without `--snow` is offered everywhere.
+
 **Phosphor mode's CRT splash comes first.** With [Phosphor mode](#kdos-phosphor) on, `--splash` is
 recorded and the splash stays the CRT. Phosphor mode's `off` then sets `snow` rather than Modern.
 
@@ -787,20 +796,25 @@ button runs `kdos season off`, and a click on the notice's text runs nothing (se
 | `off` | Puts everything back and prints `the holiday look is off`, or `the holiday look is already off`. Outside a Plasma session the keys go back, the desktops keep the winter picture, the record stays for an `off` in a session, and it exits 1 |
 | `status` | `holiday look: on` or `off`, and while on whether Snowfall and the splash are, and how many desktops moved |
 
-`status --json` prints `{"on", "snow", "splash", "desktops", "accent"}`, `accent` being the one the
-winter pictures are in (`null` while off). The welcome tour's page and kdos-notice read it.
+`status --json` prints `{"on", "snow", "splash", "desktops", "accent", "snow_supported"}`. `accent`
+is the one the winter pictures are in (`null` while off), and `snow_supported` is whether `on
+--snow` would be taken (`null` with no KWin to ask). The welcome tour's page and kdos-notice read
+it, and the page offers falling snow unless it is `false`.
 
 | Exit | Means |
 |---|---|
 | 0 | Done |
 | 1 | A key or the wallpaper could not be written or put back |
 | 2 | Bad usage, or `on` with no Plasma session (`the holiday look needs a running Plasma session`) |
+| 3 | `on --snow` on a software renderer (`falling snow needs GPU rendering (this session renders in software)`); nothing was changed |
 
 Snowfall is a Plasma wallpaper of its own, `org.kdos.snowfall`, also offered on the Wallpaper page
 all year. Its flakes are drawn in the colour scheme's text colour on a dark ground and in its
 highlight on a light one, and they fall over the winter picture of the accent it names. With
 reduced motion on (`AnimationDurationFactor=0`) the picture stands still. While a maximised or
-full-screen window covers the screen the snow is paused.
+full-screen window covers the screen the snow is paused. The Wallpaper page does not ask about the
+renderer, so Snowfall picked there on a software renderer keeps the processor as busy as the
+switch refuses to.
 
 ### kdos desk
 
@@ -1445,7 +1459,7 @@ Each verb does one job:
 | `install` | Builds the application on this machine, which needs a network. `--dry-run` shows what would be built. An application whose catalogue row names its licence says it before anything is downloaded, `<id>: licence <licence>, from <author>`; a proprietary one says instead that it is proprietary software, downloaded from its vendor onto this computer under the vendor's licence (the terms' URL), and that KDOS does not host or redistribute it. Installing an application that is already installed rebuilds nothing, prints `==> <id> is already installed` and counts as installed, exit 0; a box of that name over another base, one you made yourself, stops that application with a line naming it. `deb:<package>` builds a Debian package the catalogue does not name into a box of its own, `deb.<package>` ([kdos-appbox](kdos-appbox.md#install-and-uninstall)). A newer build is `update`'s |
 | `update` | Builds an installed application again from today's catalogue and makes its box again over the new image, keeping its profile and the files it wrote; a running copy is closed first. Only the rows whose image is out of date are built, and the application's own row every time when its download follows its publisher's newest release (a `deb github` row, a `deb url` or `bin` row with no `sha256`, or a `repo` row). A group updates its installed members and skips the rest; `deb:<package>` names a Debian-lane box; `--all` updates every store box that is out of date or follows a publisher's release. `--dry-run` says which rows would be built again. Runs `kdos-appbox update`; see [kdos-appbox](kdos-appbox.md#update) |
 | `install --pending` | Builds the boxed applications chosen in the installer, which records them and builds none, listed in `/var/lib/kdos/apps-pending`. After a clean run the command clears the file: it removes it when run as root, and otherwise empties it, which it can because the installer hands the file to the account it creates; an empty file is nothing pending. After a failure the file is kept, and a second run installs the rest, reporting the applications already there as installed. On an OEM install the file stays root's and `sudo rm` clears it |
-| `launch` | Installs the application if needed, then runs it from the rows of `~/.local/share/kdos/alien-apps` whose pack column is the id. A row with a launcher column runs as its Start-menu entry does, `kdos-appbox -b <pack> -l <launcher> run <command>`, the command split as a desktop entry's `Exec` (a quoted word stays one argument, field codes such as `%F` dropped), so its window takes the launcher id; of several, the one whose launcher id is the pack id or whose name is the id less `app.` goes first. An application with only command rows runs its shim from `~/.local/bin` |
+| `launch` | Installs the application if needed, then runs it from the rows of `~/.local/share/kdos/alien-apps` whose pack column is the id. A row with a launcher column runs as its Start-menu entry does, `kdos-appbox -b <pack> -l <launcher> run <command>`, the command split as a desktop entry's `Exec` (a quoted word stays one argument, field codes such as `%F` dropped), so its window takes the launcher id; of several, the one whose launcher id is the pack id or whose name is the id less `app.` goes first, the two names compared without their `-` and `_` (`sonic-pi` is `app.sonicpi`'s own). An application with only command rows runs its shim from `~/.local/bin` |
 | `remove` | Uninstalls. An id with no box, no profile and no image prints `==> <id> is not installed` and exits 0, and a group's members that are not installed are skipped the same way. `deb:<package>` removes the Debian-lane box `deb.<package>` |
 | `export` | Writes the named applications into one `.ktar` set for another machine |
 | `import` | Installs from a `.ktar` set, offline, verified by kdos-packd as it installs each pack; name ids to take only some |
@@ -1919,7 +1933,7 @@ is written, every part, its title included, has these replaced:
 | The host name | `<host>` | `/etc/hostname`, `uname` |
 | MAC addresses | `<mac>` | any `aa:bb:cc:dd:ee:ff` or `aa-bb-…`, and any longer run of such pairs, such as a firewall log's `MAC=` field |
 | IPv4 and IPv6 addresses, except `127.x`, `0.0.0.0` and `::1` | `<ip>`, `<ip6>` | any address, an IPv6 one ending in an IPv4 address (`::ffff:192.0.2.1`) included |
-| Wi-Fi network names | `<ssid>` | NetworkManager's connection files (root only), `nmcli`'s connection names and the networks in range from its last scan, and any value a line labels `ssid` |
+| Wi-Fi network names | `<ssid>` | NetworkManager's connection files (root only); from `nmcli`, the connection names, the network each Wi-Fi connection joins, and the networks in range from its last scan; and any value a line labels `ssid` |
 
 Two kinds of name are treated differently:
 

@@ -462,6 +462,11 @@ int  app_list(void);
  * table, the /usr/local/bin shims and the boxes' window rules. */
 int cmd_genlaunchers(const char *srcdir, const char *fsroot, int user, int packsdir,
 		     int verbose);
+/* The flags a launcher adds for `program` of pack `pack`, given the image's
+ * engine record (NULL for none): the catalogue's `args` row for it when the
+ * catalogue is loaded and has one, else its browser engine's. */
+void launch_extra(const char *pack, const char *program, const char *engines,
+		  char *out, size_t n);
 /* `verbose` prints how many packs were read and the launcher, mime type and
  * shim counts: the `genlaunchers` verb's report. An install or a removal
  * regenerates quietly, and every warning prints either way. */

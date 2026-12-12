@@ -29,6 +29,9 @@
 
 #include <algorithm>
 #include <functional>
+#include <thread>
+
+#include <sys/stat.h>
 
 #include <QDir>
 #include <QFile>
@@ -47,6 +50,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -858,7 +862,28 @@ void BackendTest::liveMediumPortNotes()
     QVERIFY(kate);
     QVERIFY(!kate->kdosNotice().contains(u"live session"_s));
     delete std::exchange(m_backend, shared);
-    qputenv("KDOS_MOUNTS", had);
+
+    // /proc/mounts reports no size, so its end is known only by reading to
+    // it. A pipe is read the same way: its table is taken whole.
+    const QString pipe = m_dir.filePath(u"mounts-pipe"_s);
+    QVERIFY(::mkfifo(QFile::encodeName(pipe).constData(), 0600) == 0);
+    std::thread writer([pipe] {
+        QFile w(pipe);
+        if (w.open(QIODevice::WriteOnly)) {
+            QThread::msleep(200);
+            w.write("overlay / overlay rw,lowerdir=/mnt/system,upperdir=/mnt/overlay/upper 0 0\n");
+        }
+    });
+    qputenv("KDOS_MOUNTS", pipe.toUtf8());
+    // A later backend opening the pipe with no writer would wait for ever.
+    const auto restore = qScopeGuard([had] {
+        qputenv("KDOS_MOUNTS", had);
+    });
+    auto *piped = new KdosBackend(this);
+    writer.join();
+    QVERIFY(piped->planContext().live);
+    QTRY_VERIFY_WITH_TIMEOUT(piped->fetchingUpdatesProgress() == 100, 30000);
+    delete piped;
 }
 
 void BackendTest::hostCatalogueListing()
@@ -869,6 +894,14 @@ void BackendTest::hostCatalogueListing()
     QVERIFY(cat.open(QIODevice::WriteOnly));
     cat.write(ListingCatalogue);
     cat.close();
+    QFile origin(root + u"/ORIGIN"_s);
+    QVERIFY(origin.open(QIODevice::WriteOnly));
+    origin.write("file:///mnt/iso/sources/binhost\n");
+    origin.close();
+    QFile index(root + u"/INDEX"_s);
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    index.write("# kdos-update-index 1\nversion v0.3\naa 10 - PACKAGES binhost/PACKAGES\n");
+    index.close();
     // The image's catalogue as kdos-ports-helper left it after installing
     // LibreWolf, which `kpkg remove` has since taken off: kpkg's list, which
     // has no librewolf, is what says it is installed.
@@ -905,6 +938,11 @@ void BackendTest::hostCatalogueListing()
     m_backend->setName(u"kdos-backend"_s);
     QTRY_VERIFY_WITH_TIMEOUT(resource(u"debian"_s, u"gimp"_s), 30000);
     QTRY_VERIFY_WITH_TIMEOUT(m_backend->fetchingUpdatesProgress() == 100, 10000);
+
+    // The cache's ORIGIN and INDEX say the binhost is the medium's: its
+    // ports install with no network. The shared backend's has neither.
+    QVERIFY(!shared->planContext().localBinhost);
+    QVERIFY(m_backend->planContext().localBinhost);
 
     // One resource per package, never the add-on beside it: a suite is
     // named by its start centre, the bare desktop entry whose name begins its

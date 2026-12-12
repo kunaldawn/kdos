@@ -948,7 +948,7 @@ The first word of a line says what kind of row it is:
 | `deb … url` | `deb <id> url <https-url> [<sha256>]` | A vendor's own `.deb`, by a URL that may redirect to its current release (`app.discord`, `app.zoom`, `app.steam`). A digest pins the bytes: any other download stops the build with `<id>: <url> is not the pinned download (sha256 <digest>)`. Without one the download is as good as the vendor's TLS, which is what a `latest` URL has to be |
 | `repo` | `repo <id> <uri> <suite> <component\|-> <key-url> <fingerprint>[,<fingerprint>…]` | A vendor's apt repository, `-` for a flat one; eleven shipped rows. The row's packages are then the vendor's, resolved with the snapshot's, and the repository stays in the image's sources. See [Row details](#row-details) |
 | `grant` | `grant <id> <name>[,<name>…]` | What the application's box is granted when the install makes it, every row's names joined into one `grant=` argument. `secrets` is the Secret Service, where Electron and Chromium keep their logins |
-| `args` | `args <id> <program> <flags…>` | Arguments the program needs in a box, added to its launchers before their field code, ahead of the [browser-engine](#browser-engines) arguments, which are not repeated |
+| `args` | `args <id> <program> <flags…>` | Arguments the program needs in a box, added to its launchers before their field code in place of the [browser-engine](#browser-engines) arguments, so the row names every flag the program needs |
 | `bin` | `bin <id> <format> <url> [<tail>]`, `bin <id> <format> github <owner>/<repo> <asset> [<tag-prefix>]` | An application its publisher ships as an archive. `<format>` is `tar` (any compression GNU tar reads; zstd needs the row to name the `zstd` package), `zip` or `appimage`, unpacked under `/opt/<id>`; a `.deb` is a `deb` row. See [Row details](#row-details) |
 | `sha256` | `sha256 <id> <hex>` | The checksum a `bin` download must have, checked with `sha256sum -c` before anything unpacks. A row with one is a download that never moves, so `update` treats it like a Debian row |
 | `sig` | `sig <id> <fingerprint> <key-url>` | A detached signature check: `<download>.asc` is fetched, the key at `<key-url>` is imported into a keyring of the build's own, and the build stops with `<id>: the download is not signed by <fingerprint>` unless gpg reports a good signature whose primary key is that fingerprint (40 hex digits, either case) |
@@ -1866,14 +1866,33 @@ that record and adds, before the field code:
 
 | Engine | Arguments | Why |
 |---|---|---|
-| Chromium | `--disable-setuid-sandbox` | Chromium's setuid helper is not setuid in a box, and a build that tries it exits. The namespace sandbox stays on: a rootless box lets its user create user namespaces, which is all it needs |
-| Electron | `--disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing` | The same, plus Wayland for an Electron older than 38, and no GPU compositing: without it an Electron renderer in a box dies with `create_immed failed and produced an invalid wl_buffer` |
+| Chromium | `--password-store=gnome-libsecret` | Under Plasma Chromium picks KWallet's own D-Bus interface for its saved logins, which a box's bus does not carry, and keeps them unencrypted; the Secret Service it names instead is what the `secrets` grant hands a box. Not yet measured on a Chromium browser in a box |
+| Electron | `--ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret` | Wayland for an Electron older than 38, and no GPU compositing: without it an Electron renderer in a box dies with `create_immed failed and produced an invalid wl_buffer`. The password store as for Chromium: without it Element opens on "encryption is not available on your keyring kwallet". With it Element reaches the Secret Service's first-run dialog; no Electron program has yet been seen storing a password through it |
 
-A catalogue `args <id> <program> <flags…>` row adds its flags first, and an engine argument it
-already names is not repeated. `app.discord` has one. Discord's package is a launcher that fetches
-the Electron client into the home directory when it first runs, so its image has no engine to
-record. `rt-electron` also sets `ELECTRON_OZONE_PLATFORM_HINT=auto` for a program started from a
-prompt or a script.
+Neither gets a sandbox flag. Chromium takes its namespace sandbox whenever its user may create user
+namespaces, which a rootless box allows, and then never runs its setuid helper: its renderers run
+in user and PID namespaces of their own: measured for Brave's renderers, and for Joplin's
+sandboxed zygote and one of its four renderers. `--disable-setuid-sandbox` would change nothing but
+put Chromium's "unsupported command-line flag" bar over every browser window, and `--no-sandbox`
+would turn the sandbox off.
+
+A catalogue `args <id> <program> <flags…>` row replaces the engine's arguments for that program,
+so it names every flag the program needs; with no flags after the program it gets none. Three rows
+have one:
+
+- `app.discord`. Discord's package is a launcher that fetches the Electron client into the home
+  directory when it first runs, so its image has no engine to record, and the row names the
+  Electron arguments.
+- `app.joplin`. Joplin parses its own command line and stops at any flag its list does not
+  name, in an error window ("Unknown flag: <flag>") that maps like a working
+  one. Its row passes no flag, and Wayland comes from `ELECTRON_OZONE_PLATFORM_HINT`. Joplin
+  draws in a box with its GPU on.
+- `app.bruno`. Bruno's renderer gets no GPU context in a box (`Failed to send
+  GpuControl.CreateCommandBuffer`) and Bruno maps no window at all, so its row passes
+  `--disable-gpu` in place of `--disable-gpu-compositing`, beside the other Electron arguments.
+
+`rt-electron` also sets `ELECTRON_OZONE_PLATFORM_HINT=auto` for a program started from a prompt or
+a script.
 
 ## The open path
 

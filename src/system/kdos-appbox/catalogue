@@ -121,8 +121,10 @@ deb app.vscodium github VSCodium/vscodium codium_{version}_amd64.deb
 # Secret Service, where Electron and Chromium keep their logins.
 #
 # `args <pack> <program> <flags…>` — arguments the program needs in a box,
-# added to its launchers before their field code, ahead of the browser-engine
-# flags the image's own record adds.
+# added to its launchers before their field code IN PLACE OF the
+# browser-engine flags the image's own record adds, so a row names every flag
+# its program needs. A program that parses its own command line refuses a
+# flag it does not know; with nothing after <program> it gets none.
 #
 # `about <pack> <licence>|<author>|<homepage>|<description>` — what Discover
 # shows on the application's page, and the licence `kdos app install` says
@@ -407,12 +409,19 @@ grant app.vscodium   secrets
 # Bitwarden's repository releases its command-line, web and browser clients
 # beside the desktop one, so its row names the desktop tag prefix
 # `desktop-v` and takes that release's GPL edition, `oss-Bitwarden-…`.
+# Joplin stops at a flag its own parser does not list ("Unknown flag: …", in
+# a window that maps like a working one), so its row passes none; it reaches
+# Wayland through rt-electron's ELECTRON_OZONE_PLATFORM_HINT. Bruno's renderer gets no GPU context in a
+# box ("Failed to send GpuControl.CreateCommandBuffer") and Bruno maps no
+# window at all unless the GPU is off.
 app app.joplin       rt-electron  -
 deb app.joplin       github laurent22/joplin Joplin-{version}.deb v
 grant app.joplin     secrets
+args app.joplin      joplin
 app app.bruno        rt-electron  -
 deb app.bruno        github usebruno/bruno bruno_{version}_amd64_linux.deb v
 grant app.bruno      secrets
+args app.bruno       bruno --ozone-platform-hint=auto --disable-gpu --password-store=gnome-libsecret
 app app.localsend    rt-gtk       -
 deb app.localsend    github localsend/localsend LocalSend-{version}-linux-x86-64.deb v
 app app.vesktop      rt-electron  -
@@ -453,7 +462,7 @@ grant app.vscode     secrets
 app app.discord      rt-electron  -
 deb app.discord      url https://discord.com/api/download?platform=linux&format=deb
 grant app.discord    secrets
-args app.discord     discord --disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing
+args app.discord     discord --ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret
 app app.spotify      rt-electron  spotify-client
 repo app.spotify     https://repository.spotify.com stable non-free https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc E1096BCBFF6D418796DE78515384CE82BA52C83A
 app app.zoom         base         -
@@ -474,8 +483,11 @@ repo app.sublime-text https://download.sublimetext.com/ apt/stable/ - https://do
 # light palette. Its own Depends bring the rest of rt-electron's set but
 # libsecret, which Chromium opens for the Secret Service its `grant` row
 # names. It is a Chromium build, not Electron, so rt-electron's environment
-# is nothing to it.
-app app.opera        rt-qt        opera-stable libsecret-1-0
+# is nothing to it. At start it reads the GSettings schema
+# org.gnome.desktop.background, and GLib aborts the browser when no package
+# has installed it ("Settings schema 'org.gnome.desktop.background' is not
+# installed"): gsettings-desktop-schemas is that package.
+app app.opera        rt-qt        opera-stable libsecret-1-0 gsettings-desktop-schemas
 repo app.opera       https://deb.opera.com/opera-stable/ stable non-free https://deb.opera.com/archive.key 6C86BE214648376680CA957B11EE8C00B693A745
 grant app.opera      secrets
 # THE OTHER KIND OF BROWSER: no tabs, no toolbar, no preferences — a window, a

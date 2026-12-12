@@ -731,6 +731,33 @@ bool installsFromSource(const QByteArray &updateConf)
     return false;
 }
 
+// ── the binhost cache ───────────────────────────────────────────────────
+
+bool binhostIsLocal(const QByteArray &origin, const QByteArray &index)
+{
+    const QByteArray place = origin.split('\n').value(0).trimmed();
+    QByteArray releases;
+    int entries = 0;
+    const QList<QByteArray> lines = index.split('\n');
+    for (const QByteArray &raw : lines) {
+        const QByteArray l = raw.trimmed();
+        if (l.isEmpty() || l.startsWith('#'))
+            continue;
+        const QList<QByteArray> w = l.simplified().split(' ');
+        if (w.size() == 2 && w[0] == "releases") {
+            releases = w[1];
+            continue;
+        }
+        if (w.size() != 5 || !w[4].startsWith("binhost/"))
+            continue;
+        const QByteArray &from = w[2] == "-" ? place : releases;
+        if (!from.startsWith("file://"))
+            return false;
+        entries++;
+    }
+    return entries > 0;
+}
+
 // ── the update tray's two rules ─────────────────────────────────────────
 
 bool updateOffer(const QByteArray &updateJson, QString *version)

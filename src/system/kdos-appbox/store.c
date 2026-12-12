@@ -3559,6 +3559,23 @@ int store_selftest(void)
 		cat_chk(k == 0, "a manifest with no ids is empty, not an error");
 	}
 
+	/* An `args` row replaces the engine's flags for its program; a
+	 * program it does not name keeps them. */
+	{
+		static const char rec[] = "electron repo-bin\nelectron other\n";
+		char x[512];
+
+		launch_extra("app.repo", "repo-bin", rec, x, sizeof(x));
+		cat_chk(!strcmp(x, "--flag-one --flag-two"),
+			"an args row replaces the engine's flags");
+		launch_extra("app.repo", "other", rec, x, sizeof(x));
+		cat_chk(strstr(x, "--ozone-platform-hint=auto") != NULL &&
+			strstr(x, "--flag-one") == NULL,
+			"a program the args row does not name keeps the engine's");
+		launch_extra("app.repo", "absent", rec, x, sizeof(x));
+		cat_chk(!x[0], "a program on no engine and in no args row gets none");
+	}
+
 	cat_free();
 	printf("store: %s\n", cat_fail ? "FAILED" : "ok");
 	return cat_fail ? 1 : 0;

@@ -27,8 +27,10 @@ It has two halves:
   KDOS init script replaces all of them.
 - `--with-gtk=yes` — together with `--with-gtk4=no`, make the session agent use
   [GTK 3](#port-gtk3) for the clipboard. GTK 3's agent always opens an X11 display. In a Plasma
-  session it therefore works through Xwayland, the X server KWin runs for X11 programs, and KWin
-  carries the clipboard between X11 and Wayland programs.
+  session it therefore works through Xwayland, the X server KWin runs for X11 programs. KWin hands
+  the Wayland clipboard to Xwayland only while an X11 window has the focus, so a copy made in a
+  Wayland program does not reach the host
+  ([known gaps](../../../../docs/kdos/06-reference/known-gaps.md#a-copy-in-a-spice-guest-reaches-the-host-only-from-an-x11-window)).
 - `--enable-pciaccess` — let the daemon map a guest's display devices to the viewer's monitors
   through [libpciaccess](#port-libpciaccess).
 - `--disable-static-uinput` — create the uinput pointer device on demand. uinput is the kernel

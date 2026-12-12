@@ -185,6 +185,10 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
 
 QEMU opens a window, and the KDOS boot menu appears in it.
 
+`-cpu host` gives the guest your own processor. That has been soaked on one AMD processor and on
+no Intel one; see
+[Known gaps](../06-reference/known-gaps.md#-cpu-host-has-been-soaked-on-one-amd-processor-only).
+
 Other distributions keep OVMF elsewhere: Arch at `/usr/share/edk2/x64/OVMF.4m.fd`, Fedora under
 `/usr/share/edk2/ovmf/`. Where only the split code file is installed, replace `-bios <file>` with
 `-drive if=pflash,format=raw,readonly=on,file=<path>/OVMF_CODE.fd`.

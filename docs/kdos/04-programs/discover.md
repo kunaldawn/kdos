@@ -445,6 +445,14 @@ anything but online. That is the same test as Discover's own "Discover is Offlin
 with no route out, or NetworkManager with networking switched off, counts as offline. The reason
 given is "it needs a network connection, and this computer is offline".
 
+A prebuilt port's install downloads unless every package of the cached binary-host index is on this
+computer. The backend reads the index's `ORIGIN` and `INDEX` in `/var/lib/kdos/binhost` with its
+catalogue: when each `binhost/` file there resolves to a `file://` URL, the install reaches no
+network and runs offline. That is the [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)'s
+medium, and any directory or stick `binhost =` names. A published release's index names its GitHub
+releases, so a copy of it on a stick still downloads. A port built from source always downloads its
+sources.
+
 **Updates.** An installed catalogue application whose box the store built is listed with the
 updates when `kdos-appbox catalogue --updates` names it. That happens when its image was built from
 a catalogue row, a runtime under it or a Debian snapshot other than the ones the catalogue describes
@@ -630,7 +638,11 @@ shows VSCodium's). A pack's own icon or a component's stays. hicolor is the fall
 that freedesktop desktops read when the chosen theme lacks an icon.
 
 **Launch.** Launch on a boxed application starts, through
-[KIO](../06-reference/glossary.md#kio), the launcher `genlaunchers` wrote for its box.
+[KIO](../06-reference/glossary.md#kio), the launcher `genlaunchers` wrote for its box. Of a box's
+several launchers it starts the box's own, as `kdos app launch` does: the one whose launcher id is
+the box id, or whose name is the id less `app.`, compared without `-` and `_` (Sonic Pi's
+`sonic-pi`, not the Pure Data that app.sonicpi also carries). A box with none of those starts its
+first launcher in name order.
 
 - A catalogue row whose `cmd` rows give host commands and whose box has no launcher, as G'MIC,
   GROMACS or mesa-utils, has no Launch button: its page says it is a command and names each one to
@@ -1152,6 +1164,9 @@ bar. From there:
 - **A job that ends between the `ListJobs` reply and the subscription** leaves no object to follow
   and no `JobRemoved` to come. Its transaction ends, and the next refresh shows the slots as they
   are.
+
+The Updates page does not show a job taken up this way, and offers Update All beside it (see
+[Known gaps](../06-reference/known-gaps.md#a-discover-opened-during-an-update-shows-the-update-on-every-page-but-updates)).
 
 **Passwords.** Checking for an update needs no password in the active session. Acquiring and
 installing one asks for an administrator's password, kept for a few minutes. Every polkit action,

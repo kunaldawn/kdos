@@ -775,10 +775,11 @@ host, and not all to the same depth:
 No build of the other 27 rows is measured, and none of the 30 has yet been installed and opened
 in a box on a KDOS machine.
 
-The browser-engine arguments are measured the same way. In a rootless podman container with the
-box's security options, Chrome and an Electron application start with `--disable-setuid-sandbox`
-and their renderers run in user namespaces of their own, the namespace sandbox. A KDOS kernel or
-podman that refused a box's user a nested user namespace would stop every such program at start.
+The browser-engine arguments are measured in a box on a KDOS machine. Brave and Joplin start with
+no sandbox flag. Brave's renderers, and Joplin's sandboxed zygote and one of its four renderers,
+run in user and PID namespaces of their own: the namespace sandbox. The password-store argument is
+measured only as far as Element's first-run Secret Service dialog. A KDOS kernel or podman that refused a box's user a nested user namespace would
+leave Chromium only its setuid helper, which is not setuid in a box. That case is not measured.
 
 Bitwarden's `releases/latest` is its command-line client, so its row takes the newest
 `desktop-v` tag in the repository's release feed, `releases.atom`. The feed lists the 10 newest
@@ -1669,6 +1670,19 @@ viewer's window changes size. Set it in System Settings → Display Configuratio
 `kscreen-doctor output.<name>.mode.1920x1080@60` (`kscreen-doctor -o` names the output). QEMU's
 virtio GPU follows the window.
 
+### A copy in a SPICE guest reaches the host only from an X11 window
+
+The SPICE session agent, `spice-vdagent`, is an X11 program: it reads and sets the clipboard
+through Xwayland. KWin hands the Wayland clipboard to Xwayland only while an X11 window has the
+focus. Measured on the live medium in QEMU with a SPICE viewer (`remote-viewer`):
+
+- Text copied on the host pastes into a Wayland program in the guest.
+- Text copied in a Wayland program, Kate or `wl-copy`, never reaches the host.
+- The same copy reaches the host at once while an X11 window has the focus (Firefox ESR started
+  with `GDK_BACKEND=x11`).
+
+The guest follows the viewer's window size on QEMU's virtio GPU either way.
+
 ### A VirtualBox guest has no drag and drop or seamless mode
 
 `VBoxClient` is the session half of VirtualBox's Guest Additions. It serves drag and drop and
@@ -1678,6 +1692,55 @@ clipboard alone, and VirtualBox's *Drag and Drop* and *Seamless Mode* do nothing
 None of the guest tools has been run in a VirtualBox guest. `VBoxService`, `VBoxClient` and
 `VBoxDRMClient` are built to set the clock, mount the shared folders, share the clipboard and make
 the screen follow the window, and none of that has been measured on KDOS.
+
+### `-cpu host` has been soaked on one AMD processor only
+
+The QEMU command in [Getting started](../02-user-guide/getting-started.md#try-it-in-a-virtual-machine-first)
+and on the download page passes `-cpu host`, which gives the guest the host's own processor with
+every feature KVM can pass on. It has been soaked on one host only, an AMD Ryzen 7 5700G (Zen 3).
+There the live session ran a desktop load with no crash and no hang, with 4 GB of memory, UEFI
+firmware and `virtio-vga`:
+
+| `-cpu` | `-smp` | Boots | Load per boot | Programs started and closed | Programs that died | Shell or KWin restarts |
+|---|---|---|---|---|---|---|
+| `host` | 4 | 3 | 25 minutes | 480 | 0 | 0 |
+| `host` | 4 | 1 | 60 minutes | 384 | 0 | 0 |
+| `host,-svm` | 4 | 3 | 25 minutes | 480 | 0 | 0 |
+| `host` | 8 | 2 | 20 minutes | 256 | 0 | 0 |
+| `host`, with an HDA sound card | 16 | 2 | 20 minutes | 256 | 0 | 0 |
+
+Each round of the load opened and closed Dolphin, Kate, Konsole, System Settings, Okular,
+Gwenview, KCalc and Elisa. Then it opened Firefox ESR on kdos.dev and on a page playing an H.264
+and a VP9 video beside a canvas animation and a script loop, then Haruna, mpv and VLC playing those
+videos, then four programs at once. Each program's start and exit was checked except in the
+four-at-once step, 464 of the 1,856. The guest's kernel logged no fault, oops, lockup or stall, and
+the host's kernel logged nothing from KVM.
+
+Under `-cpu host` on this processor the guest's kernel prints one warning at boot, with or without
+`svm`:
+
+```text
+x86 CPU feature dependency check failure: CPU0 has '18*32+31' enabled but '18*32+26' disabled. Kernel might be fine, but no guarantees.
+```
+
+The processor KVM describes offers speculative store bypass control (`SPEC_CTRL_SSBD`) without
+the speculation control (`SPEC_CTRL`) the kernel expects beside it. Under `-cpu EPYC-v4` the
+warning is absent. With the warning, `spec_store_bypass` in
+`/sys/devices/system/cpu/vulnerabilities/` reads
+`Mitigation: Speculative Store Bypass disabled via prctl`, the kernel's default, and none of the
+boots above logged anything further about it.
+
+Not measured:
+
+- an Intel host, whose `-cpu host` also passes on AVX-512 and AMX where the processor has them;
+- the 3D device, `virtio-vga-gl`, which `make run-hw` and `vnc-shot.py --gl` pair with `-cpu host`;
+- an installed system;
+- a virtual machine inside the guest, because the live medium carries no QEMU;
+- a session longer than an hour.
+
+A guest that crashes under `-cpu host` and not under a named model such as `-cpu EPYC-v4` points at
+a processor feature. The medium's kernel also writes its console to the first serial port, so
+adding `-serial file:kdos-serial.log` to the command keeps a panic's message in that file.
 
 ### A machine under the memory minimum has been measured only in a virtual machine
 
@@ -1830,24 +1893,45 @@ version of each package the machine holds and each package of its world set it l
 dependency a package gained. Measured against the v0.3 release candidate by
 `testing/updatecompat.sh`, these packages gained one that a v0.2 machine holding them may lack:
 
-| Package | Gained |
-|---|---|
-| `audacity` | `libid3tag`, `libsbsms`, `rapidjson`, `soundtouch`, `suil` |
-| `calibre` | `onnxruntime` |
-| `gst-plugins-base` | `cdparanoia` |
-| `ifcopenshell` | `python3-pyparsing` |
-| `pdf4qt` | `clipper2` |
-| `plasma-nm` | `networkmanager-openconnect`, `networkmanager-vpnc` |
-| `qemu` | `virglrenderer` |
-| `swayimg` | `minizip-ng` |
-| `wxwidgets` | `libayatana-appindicator` |
-| `yt-dlp` | `python3-yt-dlp-ejs`, `quickjs-ng` |
+| Package | Gained | On a machine that holds it, after the update |
+|---|---|---|
+| `elisa` | `dragon-media-backend` | Elisa does not start. It is on the v0.2 image, so this is every one-slot v0.2 machine |
+| `plasma-nm` | `networkmanager-openconnect`, `networkmanager-vpnc` | The OpenConnect and vpnc connection types are missing |
+| `yt-dlp` | `python3-yt-dlp-ejs`, `quickjs-ng` | YouTube lists no playable format |
+| `gst-plugins-base` | `cdparanoia` | GStreamer cannot read an audio CD |
+| `audacity` | `libid3tag`, `libsbsms`, `rapidjson`, `soundtouch`, `suil` | Audacity does not start |
+| `calibre` | `onnxruntime` | One of calibre's plug-ins does not load |
+| `ifcopenshell` | `python3-pyparsing` | Its Python module does not import |
+| `krdc` | `spice-gtk` | KRDC starts without its SPICE plug-in |
+| `pdf4qt` | `clipper2` | PDF4QT does not start |
+| `qemu` | `virglrenderer` | The `qemu-system-*` programs do not start |
+| `swayimg` | `minizip-ng` | swayimg does not start |
+| `wxwidgets` | `libayatana-appindicator` | No wxWidgets program starts |
 
-On such a machine a program that links the missing library does not start after the update, and
-one that loads it as a plug-in goes without that plug-in. `sudo kdos update install <package>` with
-the name in the right-hand column installs it. A machine with two slots takes the release's slot
-image instead, and its world step installs each world package the image lacks with every
-dependency the slot lacks. v0.3's own client installs a gained dependency with the package.
+The first four rows are on every v0.2 image. Measured on a one-slot v0.2 machine updated to the
+candidate: it boots to the login screen and Plasma with its firmware in place and nothing left
+behind, and of the programs it had, only Elisa fails. On the rows below them the failures were
+measured on the machine and its programs' links.
+
+The repair, after the update, installs the missing packages and adds each to the world set:
+
+```sh
+sudo kdos update install dragon-media-backend networkmanager-openconnect networkmanager-vpnc \
+    python3-yt-dlp-ejs quickjs-ng cdparanoia
+```
+
+On the v0.2 image that is 8 packages with their dependencies, 1.2 MiB to download. A machine that
+holds a program from the lower rows adds the names beside it. yt-dlp also reads the JavaScript
+engine from `/etc/yt-dlp/config`, which such a machine does not get (see the next entry), so it
+needs that file's one line:
+
+```sh
+echo '--js-runtimes quickjs' | sudo tee /etc/yt-dlp/config
+```
+
+A machine with two slots takes the release's slot image instead, and its world step installs each
+world package the image lacks with every dependency the slot lacks. v0.3's own client installs a
+gained dependency with the package.
 
 ### An update with --root compiles against the running system
 
@@ -1869,6 +1953,19 @@ A port built on the machine, with every dependency `build-deps = source` builds 
 compile for hours. Discover's progress for it is the lines [kpkg](glossary.md#kpkg), the package
 manager, prints. There is no estimate of the time left and no count of the packages still to
 build, so a long build and a stuck one look the same until it ends.
+
+### A Discover opened during an update shows the update on every page but Updates
+
+[Discover](../04-programs/discover.md#system-updates) takes up an update
+another Discover started. It lists the running job as "System update" in the Tasks footer of its
+side panel. The Updates page is the exception. There the footer is hidden whenever there is exactly
+one transaction (Discover's `DiscoverDrawer.qml`), and the page counts only a transaction it
+started itself as progress (`ResourcesUpdatesModel`). So the Updates page offers Update All with no
+sign of the running job. Pressing it fails with "an update is already running".
+
+Measured on the live medium in QEMU: start Update All, close Discover, start
+`plasma-discover --mode update`. The job runs on to its end either way, and any other page shows
+it with its bar.
 
 <a id="the-update-path-has-not-been-run-against-a-published-tree"></a>
 
@@ -1899,28 +1996,35 @@ binhost and image lanes stop the same way.
 ([Discover](../04-programs/discover.md#system-updates)). That path is proved against a fake daemon
 in `systemjobtest`, not yet in a booted session.
 
-### The /etc settle at boot has not run in an initramfs
+### What's New does not list the /etc files an update kept
 
 A slot that KDOS 0.2 armed holds 0.2's copy of every `/etc` file no package installed, and its
 initramfs puts the new copies in place with `kdos-bootctl settle` (see
-[Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)). The step is
-proved on fixtures by the self-test, and on the published 0.2 ISO's `/etc` against a candidate's
-by `testing/updatecompat.sh`, with 0.2's own carry. It has not run in the initramfs of a booted
-slot, so an updated machine's `/etc/os-release` naming the new release is not yet measured.
+[Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)). A file
+the machine changed keeps its copy, with the new default beside it as `.kdos-new`.
+`kdos update notes` prints those files. The What's New page shows the release notes and not that
+list.
 
-**What lists the files kept.** `kdos update notes` prints the `/etc` files that kept this machine's
-copy, with the new default beside each as `.kdos-new`. The What's New page shows the release notes
-and not that list.
-
-### An update in place leaves the files KDOS ships in /etc at the installed release's
+### An update in place leaves the files KDOS ships from fs/ at the installed release's
 
 On a machine with one root, and with `kdos update apply --in-place` anywhere, an update installs
-packages into the running root. The files KDOS ships from `fs/` under `/etc` (`os-release`,
-`inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration) belong to no
-package, and the published ports tree does not carry `fs/`. They reach a machine only in a slot
-image, so on such a machine they stay as the release it was installed from shipped them.
-`/etc/kdos-release` does follow the update, and what reads it (`kdos version`, the boot menu,
-What's New) names the new release.
+packages into the running root. The files KDOS ships from `fs/` belong to no package, and the
+published ports tree does not carry `fs/`. They reach a machine only in a slot image, so on such a
+machine they stay as the release it was installed from shipped them. Measured on a one-slot v0.2
+machine updated to the v0.3 candidate:
+
+- `/etc/os-release` still names 0.2, and so do the boot menu's entries.
+  `/etc/kdos-release` follows the update.
+- `inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration and
+  `/usr/local/lib/kdos/session-common.sh` stay at 0.2's.
+- What 0.3 added under `fs/` is absent: the service scripts for the virtual-machine guest tools,
+  `/etc/yt-dlp/config`, and the list of 0.2's `/etc` files that
+  [the settle](../03-architecture/boot-and-init.md#settling-a-slots-etc) reads, so the settle has
+  nothing to act on.
+- The packages new to the 0.3 base image are not installed, since the in-place update installs
+  only what the machine holds and its world set. Each one is a `sudo kdos update install` away.
+
+A reinstall, or a second slot from an LVM erase install, brings a machine the whole release.
 
 ### Without automatic login, a desktop that breaks only after a login is not rolled back
 

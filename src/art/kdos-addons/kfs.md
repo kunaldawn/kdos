@@ -65,7 +65,7 @@ so two builds write the same SVG.
 
 Snowfall's flakes are QtQuick.Particles points tinted from `Kirigami.Theme`. Its picture is the
 package's `images_dark/` SVG on a dark scheme and `images/` on a light one. With
-`AnimationDurationFactor=0` the particle system never starts, and the task manager's model pauses
+`AnimationDurationFactor=0` the particle system stops, at once, and the task manager's model pauses
 it while a maximised or full-screen window covers its screen.
 
 **The login screen's winter pictures are rasterised here.** Rasterising turns a drawing made of

@@ -732,6 +732,11 @@ reduced motion:
 - System Settings' animation speed slider sets it;
 - every KDOS motion reads it too.
 
+A motion KDOS switches rather than times, such as Snowfall's particles or the Phosphor Clock's
+blink, is off while `Kirigami.Units.longDuration` is 1 or less. Plasma's units never go below 1
+millisecond, because an animator of 0 does not fire, so reduced motion reads as 1 and a test for 0
+would leave the motion running at every speed.
+
 KDOS Modern adds no motion of its own past that:
 
 - KWin's own effects run as KDE ships them.
@@ -847,6 +852,8 @@ It adds no accent and no colour of its own. It has four parts:
   QtQuick.Particles flakes over it, in `Kirigami.Theme`'s text colour on a dark ground and its
   highlight on a light one. With reduced motion the picture stands alone, still; its own painted
   flakes keep it a snow scene. It pauses while a maximised or full-screen window covers its screen.
+  `kdos season` and the welcome tour offer it only on GPU rendering: on a software renderer its
+  flakes keep several processor cores busy.
 - **Bells.** The `kdos-winter` sound theme ([Sounds](#sounds)).
 - **The boot and the login.** The `snow` splash motion, which is Modern with flakes behind the
   mark for the first seconds and Modern's settled frame after, and the winter picture behind the

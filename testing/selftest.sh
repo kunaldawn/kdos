@@ -4445,7 +4445,20 @@ kmu "$OUT/kpkgdel" --root "$MU/root" dirgo >/dev/null
 kmu "$OUT/kpkgdel" --root "$MU/root" dirkeep >/dev/null
 [ -d "$MU/root/usr/share/emptyshared" ] \
     && { echo "  removing the last package listing an empty directory kept it"; exit 1; }
-echo "  an empty directory stays until the last package listing it goes"
+# An upgrade that stops shipping into a directory another package lists
+# leaves the directory: hicolor-icon-theme lists every icon size.
+mkport dirtheme 1.0 'install -d "$PKG/usr/share/icons/kt/16/status"'
+mkport dirset 1.0 'install -Dm644 /dev/null "$PKG/usr/share/icons/kt/16/status/x.svg"'
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirtheme-1.0-1.tar.xz" >/dev/null
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirset-1.0-1.tar.xz" >/dev/null
+rm -rf "$MU/ports/dirset"
+mkport dirset 2.0 'install -Dm644 /dev/null "$PKG/usr/share/dirset/y"'
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirset-2.0-1.tar.xz" >/dev/null
+[ -e "$MU/root/usr/share/icons/kt/16/status/x.svg" ] \
+    && { echo "  an upgrade left a file the new version dropped"; exit 1; }
+[ -d "$MU/root/usr/share/icons/kt/16/status" ] \
+    || { echo "  an upgrade removed an emptied directory another package lists"; exit 1; }
+echo "  an empty directory stays until the last package listing it goes, on removal and on upgrade"
 
 # A link to a directory on the root is kept. Reinstalling the same link says
 # nothing; a staged entry of another shape there is reported once, by its
@@ -8809,11 +8822,11 @@ echo "==> kdos app launch runs a pack's launcher row, and a command row by its s
 _al=$(mktemp -d)
 mkdir -p "$_al/bin" "$_al/home/.local/bin" "$_al/home/.local/share/kdos"
 printf '%s\n' '#!/bin/sh' 'if [ "$1" = catalogue ]; then' \
-    "printf 'app.meld\tMeld\tDev\t1\t-\tinstalled\tm\napp.gmic\tG\tGfx\t1\t-\tinstalled\tg\napp.maxima\tMaxima\tSci\t1\t-\tinstalled\tx\napp.gsm\tG\tSys\t1\t-\tinstalled\ts\napp.wes\tW\tGame\t1\t-\tinstalled\tw\n'" \
+    "printf 'app.meld\tMeld\tDev\t1\t-\tinstalled\tm\napp.gmic\tG\tGfx\t1\t-\tinstalled\tg\napp.maxima\tMaxima\tSci\t1\t-\tinstalled\tx\napp.gsm\tG\tSys\t1\t-\tinstalled\ts\napp.wes\tW\tGame\t1\t-\tinstalled\tw\napp.sonicpi\tSonic Pi\tAV\t1\t-\tinstalled\tp\n'" \
     'exit 0; fi' 'printf "<%s>" "$@" > "$AL_LOG"' > "$_al/bin/kdos-appbox"
 printf '#!/bin/sh\nprintf "shim %%s\\n" "$0" > "$AL_LOG"\n' > "$_al/home/.local/bin/gmic"
 chmod +x "$_al/bin/kdos-appbox" "$_al/home/.local/bin/gmic"
-printf '# name\tcommand[\tpack[\tlauncher]]\nmeld\tmeld %%F\tapp.meld\tapp.meld\ngmic\tgmic\tapp.gmic\nmaxima\tmaxima\tapp.maxima\nwxmaxima\twxmaxima %%F\tapp.maxima\tapp.maxima.wxmaxima\ngsm\t"/usr/bin/gsm root" %%U\tapp.gsm\tapp.gsm\nwes\tsh -c "wes >/dev/null 2>&1"\tapp.wes\tapp.wes\n' \
+printf '# name\tcommand[\tpack[\tlauncher]]\nmeld\tmeld %%F\tapp.meld\tapp.meld\ngmic\tgmic\tapp.gmic\nmaxima\tmaxima\tapp.maxima\nwxmaxima\twxmaxima %%F\tapp.maxima\tapp.maxima.wxmaxima\ngsm\t"/usr/bin/gsm root" %%U\tapp.gsm\tapp.gsm\nwes\tsh -c "wes >/dev/null 2>&1"\tapp.wes\tapp.wes\npd-gui\tpd-gui %%F\tapp.sonicpi\tapp.sonicpi.pd-gui\nscide\tscide %%F\tapp.sonicpi\tapp.sonicpi.scide\nsonic-pi\tsonic-pi\tapp.sonicpi\tapp.sonicpi.sonic-pi\n' \
     > "$_al/home/.local/share/kdos/alien-apps"
 _alr() { : > "$_al/log"; env HOME="$_al/home" XDG_DATA_HOME= AL_LOG="$_al/log" PATH="$_al/bin:$PATH" \
     "$OUT/kdos" app launch "$1" > "$_al/out" 2>&1; cat "$_al/log"; }
@@ -8827,8 +8840,10 @@ _alr() { : > "$_al/log"; env HOME="$_al/home" XDG_DATA_HOME= AL_LOG="$_al/log" P
     || { echo "  a quoted command word did not reach the box as one argument: $(cat "$_al/log" "$_al/out")"; exit 1; }
 [ "$(_alr app.wes)" = "<-b><app.wes><-l><app.wes><run><sh><-c><wes >/dev/null 2>&1>" ] \
     || { echo "  a sh -c command was not split as an Exec: $(cat "$_al/log" "$_al/out")"; exit 1; }
+[ "$(_alr app.sonicpi)" = "<-b><app.sonicpi><-l><app.sonicpi.sonic-pi><run><sonic-pi>" ] \
+    || { echo "  the launcher named like the id less its dashes did not go first: $(cat "$_al/log" "$_al/out")"; exit 1; }
 rm -rf "$_al"
-echo "  the pack column is cut at the launcher's tab; a launcher row wins over a command row; the command splits as an Exec"
+echo "  the pack column is cut at the launcher's tab; a launcher row wins over a command row; the command splits as an Exec; sonic-pi is app.sonicpi's own"
 
 #
 # A REMINDER IS DELIVERED ONCE, and that is the whole of what can go quietly
@@ -16047,8 +16062,8 @@ echo "  ok    launcher ids, exported icons, the mime cache, the table and the ru
 # The engine flags follow the PROGRAM, not the desktop id, and the image's
 # engine record says which programs those are: VSCodium's release names its
 # entry com.visualstudio.CodeOSS, and a lookup by id drops all three flags and
-# ships a launcher that does not start. A Chromium build gets the sandbox flag
-# alone, and a program the record does not name gets none. Its NoDisplay URL
+# ships a launcher that does not start. A Chromium build gets the
+# password-store flag alone, and a program the record does not name gets none. Its NoDisplay URL
 # handler lends nothing; upstream's StartupWMClass is kept, and an X11
 # program in the WMCLASS table gets its measured class.
 PKV="$OUT/packsv"; FSV="$OUT/fsrootv"
@@ -16075,18 +16090,18 @@ printf '[Desktop Entry]\nType=Application\nName=XTerm\nExec=xterm\nCategories=Sy
 "$OUT/kdos-appbox" genlaunchers --packs-dir "$PKV" "$FSV" >/dev/null 2>&1 \
     || { echo "  genlaunchers --packs-dir failed"; exit 1; }
 PV="$FSV/etc/skel/.local/share/applications"
-grep -qx 'Exec=kdos-appbox -b app.vscodium -l app.vscodium run /usr/share/codium/codium --disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing %F' \
+grep -qx 'Exec=kdos-appbox -b app.vscodium -l app.vscodium run /usr/share/codium/codium --ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret %F' \
     "$PV/app.vscodium.desktop" \
     && grep -qx 'StartupWMClass=VSCodium' "$PV/app.vscodium.desktop" \
     && grep -q '^vscodium	' "$FSV/usr/share/kdos/alien-apps" \
     && ! grep -q 'x-scheme-handler/vscodium' "$PV/mimeinfo.cache" \
     || { echo "  FAIL  a renamed VSCodium entry keeps its flags and its shim name"; cat "$PV/app.vscodium.desktop"; exit 1; }
-grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.google-chrome-stable run /usr/bin/google-chrome-stable --disable-setuid-sandbox %U' \
+grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.google-chrome-stable run /usr/bin/google-chrome-stable --password-store=gnome-libsecret %U' \
     "$PV/app.chrome.google-chrome-stable.desktop" \
     && grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.chrome-helper run /usr/bin/chrome-helper %U' \
     "$PV/app.chrome.chrome-helper.desktop" \
     && ! grep -q 'no-sandbox' "$PV"/*.desktop \
-    || { echo "  FAIL  a Chromium build gets the sandbox flag alone, a program the record does not name none"; cat "$PV"/app.chrome*.desktop; exit 1; }
+    || { echo "  FAIL  a Chromium build gets the password-store flag alone, a program the record does not name none"; cat "$PV"/app.chrome*.desktop; exit 1; }
 grep -qx 'StartupWMClass=ij-ImageJ' "$PV/app.imagej.desktop" \
     && test -f "$PV/app.grace.desktop" && ! grep -q '^xterm	' "$FSV/usr/share/kdos/alien-apps" \
     || { echo "  FAIL  an X11 class from the table, and no launcher for a dependency's entry"; exit 1; }
@@ -17266,7 +17281,7 @@ cp "$SH/.config/kdeglobals" "$SH/kg.s"; cp "$SH/.config/kscreenlockerrc" "$SH/kl
 kdos season status --json | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-assert d == {"on": False, "snow": False, "splash": False, "desktops": 0, "accent": None}, d' \
+assert d == {"on": False, "snow": False, "splash": False, "desktops": 0, "accent": None, "snow_supported": True}, d' \
     || fail "season status --json before on"
 kdos season on --splash > "$SH/out" 2>&1 || fail "season on failed: $(cat "$SH/out")"
 tail -1 "$SH/out" | grep -qx 'the holiday look is on' || fail "season on said: $(cat "$SH/out")"
@@ -17278,7 +17293,7 @@ grep -qx 'kdos-power splash snow' "$KDOS_FAKE_LOG" || fail "the snow splash was 
 kdos season status --json | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-assert d == {"on": True, "snow": False, "splash": True, "desktops": 2, "accent": "ice"}, d' \
+assert d == {"on": True, "snow": False, "splash": True, "desktops": 2, "accent": "ice", "snow_supported": True}, d' \
     || fail "season status --json did not record the two desktops"
 kdos season on --splash | grep -qx 'the holiday look is already on' || fail "a second on was not a no-op"
 : > "$KDOS_FAKE_LOG"
@@ -17329,6 +17344,7 @@ _rc=0; kdos season on 2> "$SH/err" || _rc=$?
 [ "$_rc" = 2 ] && [ "$(tail -1 "$SH/err")" = 'the holiday look needs a running Plasma session' ] \
     || fail "season on with no session exited $_rc: $(cat "$SH/err")"
 kdos season status --json | grep -q '"on": false' || fail "a refused season on recorded itself as on"
+kdos season status --json | grep -q '"snow_supported": null' || fail "with no KWin, snow_supported was not null"
 # Software rendering: refused with the sentence, exit 3, nothing written.
 rm -f "$SH/ready"
 FAKE_SUPPORTED=0 python3 "$FIX/fakesession.py" & FP=$!
@@ -17340,6 +17356,17 @@ _rc=0; kdos phosphor on 2> "$SH/err" || _rc=$?
     || fail "the refusal said: $(cat "$SH/err")"
 [ -e "$SH/.config/kdos/phosphor" ] && fail "a refused on wrote its state file"
 cmp -s "$SH/kw.1" "$SH/.config/kwinrc" || fail "a refused on wrote kwinrc"
+# Falling snow is refused the same way, and the look without it is not.
+cp "$SH/.config/kdeglobals" "$SH/kg.g"; rm -f "$SH/.config/kdos/season"
+_rc=0; kdos season on --snow 2> "$SH/err" || _rc=$?
+[ "$_rc" = 3 ] || fail "season on --snow on software rendering exited $_rc, not 3"
+[ "$(tail -1 "$SH/err")" = 'falling snow needs GPU rendering (this session renders in software)' ] \
+    || fail "the snow refusal said: $(cat "$SH/err")"
+[ -e "$SH/.config/kdos/season" ] && fail "a refused season on --snow wrote its state file"
+cmp -s "$SH/kg.g" "$SH/.config/kdeglobals" || fail "a refused season on --snow wrote kdeglobals"
+kdos season status --json | grep -q '"snow_supported": false' || fail "snow_supported was not false on software rendering"
+kdos season on > /dev/null 2>&1 || fail "season on without snow was refused on software rendering"
+kdos season off > /dev/null 2>&1 || fail "season off after the software-rendering on failed"
 kdos phosphor status --json | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -17510,7 +17537,9 @@ echo "==> kdos report writes no string from a planted secret list"
 # people in passwd (and their full names), the host name, NetworkManager's
 # connection files, and log lines carrying MAC, IPv4 and IPv6 addresses and
 # an ssid. Stubs for lspci, lsusb, dmesg, kinstall and nmcli print more,
-# nmcli the network names a user can read. Each secret is first shown to be
+# nmcli the names a user can read: the connections', the networks in range,
+# and the network of a Wi-Fi connection whose name is not its network's,
+# which a log line names with no label. Each secret is first shown to be
 # in the inputs, so a report that copied them through would fail here; then
 # none may be in the report, and the lines around them, the shipped `kdos`
 # names and a loopback address must still be.
@@ -17528,6 +17557,7 @@ myhost-7731
 CoffeeShopWiFi
 NeighbourNet5G
 SecretAttic
+HiddenAtticNet
 a4:5e:60:c1:22:9f
 DE-AD-BE-EF-01-02
 192.168.31.47
@@ -17551,6 +17581,7 @@ printf 'NAME="KDOS"\nVERSION_ID=0.3\n' > "$RP/root/etc/os-release"
     printf 'Dec  1 10:22:34 myhost-7731 NetworkManager: dhcp4 address 192.168.31.47/24 via 10.4.0.200\n'
     printf 'Dec  1 10:22:35 myhost-7731 NetworkManager: ipv6 fe80::1c2b:3aff:fe4d:5e6f and 2001:db8:85a3:0:0:8a2e:370:7334\n'
     printf "Dec  1 10:22:36 myhost-7731 wpa_supplicant: CTRL-EVENT-CONNECTED SSID 'SecretAttic' completed\n"
+    printf "Dec  1 10:22:36 myhost-7731 NetworkManager: device (wlan0): Activation: (wifi) connected to wireless network 'HiddenAtticNet'\n"
     printf 'Dec  1 10:22:37 myhost-7731 sudo: zelda : TTY=pts/0 ; PWD=/home/zelda/src ; COMMAND=/usr/bin/kdos update\n'
     printf 'Dec  1 10:22:38 myhost-7731 sshd: listening on 127.0.0.1 port 22 and ::1, card DE-AD-BE-EF-01-02\n'
     printf 'Dec  1 10:22:39 myhost-7731 kernel: DROP IN=wlan0 OUT= MAC=52:54:00:12:34:56:00:16:3e:aa:bb:cc:08:00 SRC=::ffff:203.0.113.77 LEN=60\n'
@@ -17563,7 +17594,7 @@ printf '#!/bin/sh\necho "00:14.3 Network controller [0280]: Intel Wi-Fi [8086:a0
 printf '#!/bin/sh\necho "Bus 001 Device 002: ID 8087:0026 Intel Bluetooth"\n' > "$RP/bin/lsusb"
 printf '#!/bin/sh\necho "[    4.100000] wlan0: authenticate with a4:5e:60:c1:22:9f, ssid=NeighbourNet5G"\n' > "$RP/bin/dmesg"
 printf '#!/bin/sh\necho "probe: host myhost-7731 user zelda ip 10.4.0.200"\n' > "$RP/bin/kinstall"
-printf '#!/bin/sh\ncase "$*" in\n*connection*) echo CoffeeShopWiFi; echo SecretAttic ;;\n*wifi*) echo NeighbourNet5G ;;\nesac\n' > "$RP/bin/nmcli"
+printf '#!/bin/sh\ncase "$*" in\n*802-11-wireless.ssid*HomeRouter) echo HiddenAtticNet ;;\n*NAME,TYPE*connection*) echo HomeRouter:802-11-wireless; echo "Wired connection 1:802-3-ethernet" ;;\n*connection*) echo CoffeeShopWiFi; echo SecretAttic; echo HomeRouter ;;\n*wifi*) echo NeighbourNet5G ;;\nesac\n' > "$RP/bin/nmcli"
 chmod +x "$RP"/bin/*
 while IFS= read -r _s; do
     grep -rqF -- "$_s" "$RP/root" "$RP/home" "$RP/rt" "$RP/bin" ||
@@ -17585,7 +17616,8 @@ for _want in 'COMMAND=/usr/bin/kdos update' 'listening on 127.0.0.1 port 22 and 
     'Intel Bluetooth' '==== /run/kdos/slot.json ====' 'kdos_slot=a quiet' \
     'NetworkManager started for <user>' 'user <user> logged in from <ip>' \
     'opened <home>/Pictures/x.png' 'bluez <mac> connected' 'ssid=<ssid>' \
-    'kdos-svc.<user>-sync.log (last 50 lines) ====' 'OUT= MAC=<mac> SRC=<ip6> LEN=60'; do
+    'kdos-svc.<user>-sync.log (last 50 lines) ====' 'OUT= MAC=<mac> SRC=<ip6> LEN=60' \
+    "connected to wireless network '<ssid>'"; do
     grep -qF -- "$_want" "$RP/report.txt" ||
         { echo "  the report lost '$_want':"; cat "$RP/report.txt"; exit 1; }
 done
@@ -17594,7 +17626,7 @@ _rc=0; "$OUT/kdos" report --frob >/dev/null 2>&1 || _rc=$?
 _rc=0; "$OUT/kdos" report --root "$RP/root" --out "$RP/no/such/dir/r.txt" >/dev/null 2>&1 || _rc=$?
 [ "$_rc" = 1 ] || { echo "  an unwritable report exited $_rc"; exit 1; }
 rm -rf "$RP"
-echo "  seventeen planted secrets, none written; the lines around them kept"
+echo "  eighteen planted secrets, none written; the lines around them kept"
 
 echo
 echo "==> kdos backup run hands restic the configuration as written, and refuses a readable password"

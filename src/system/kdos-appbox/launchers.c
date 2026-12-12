@@ -226,11 +226,12 @@ static const char *RENAME[][2] = {
  * not start. Which programs those are is the image's engine record
  * (STORE_ENGINES), written as the image was built.
  *
- *   --disable-setuid-sandbox    Chromium's setuid helper is not setuid in a
- *                               box, and a build that tries it rather than its
- *                               namespace sandbox exits. The namespace sandbox
- *                               stays on: a rootless box lets its user create
- *                               user namespaces, which is all it needs
+ * NO SANDBOX FLAG. Chromium takes its namespace sandbox whenever its user
+ * may create user namespaces, which a rootless box allows, and then never
+ * runs its setuid helper; `--disable-setuid-sandbox` would change nothing
+ * but put Chromium's "unsupported command-line flag" bar over every browser
+ * window, and `--no-sandbox` would turn the sandbox off.
+ *
  *   --ozone-platform-hint=auto  an Electron older than 38 does not pick
  *                               Wayland otherwise
  *   --disable-gpu-compositing   without it an Electron renderer in a box dies
@@ -239,13 +240,23 @@ static const char *RENAME[][2] = {
  *                               1002". --disable-gpu also fixes it but turns
  *                               off GPU rasterisation too; this is the smaller
  *                               hammer
+ *   --password-store=gnome-libsecret
+ *                               under Plasma Chromium picks KWallet's own D-Bus
+ *                               API, which a box's bus does not carry, and
+ *                               keeps logins unencrypted ("encryption is not
+ *                               available on your keyring kwallet"); the Secret
+ *                               Service it names instead is what the `secrets`
+ *                               grant hands a box
  *
- * A catalogue `args <id> <program> <flags…>` row adds its flags first, and
- * an engine flag it already names is not repeated.
+ * A catalogue `args <id> <program> <flags…>` row REPLACES them for that
+ * program: an application that parses its own command line refuses a flag
+ * it does not know, and Joplin stops at its first unknown one with "Unknown
+ * flag: <flag>" in a window that maps like a working one.
+ * Such a row names every flag the program needs in a box.
  */
-static const char ENGINE_CHROMIUM[] = "--disable-setuid-sandbox";
-static const char ENGINE_ELECTRON[] = "--disable-setuid-sandbox "
-	"--ozone-platform-hint=auto --disable-gpu-compositing";
+static const char ENGINE_CHROMIUM[] = "--password-store=gnome-libsecret";
+static const char ENGINE_ELECTRON[] = "--ozone-platform-hint=auto "
+	"--disable-gpu-compositing --password-store=gnome-libsecret";
 
 /* The engine record of the image under `root`: its text, or NULL. */
 static char *engines_of(const char *root)
@@ -289,16 +300,17 @@ static int has_word(const char *list, const char *w, size_t wl)
 	return 0;
 }
 
-/* The flags `program` of pack `pack` gets: the catalogue's `args` row, then
- * the engine's flags it does not already name. "" when it gets none. */
-static void exec_extra(const char *pack, const char *program,
-		       const char *engines, char *out, size_t n)
+/* The flags `program` of pack `pack` gets: the catalogue's `args` row when
+ * there is one, else the engine's. "" when it gets none. */
+void launch_extra(const char *pack, const char *program, const char *engines,
+		  char *out, size_t n)
 {
 	const char *eng = engines ? engine_kind(engines, program) : NULL;
 
 	out[0] = 0;
-	if (cat_count() && cat_find(pack))
-		cat_args(pack, program, out, n);
+	if (cat_count() && cat_find(pack) &&
+	    cat_args(pack, program, out, n) == 0)
+		return;
 	for (const char *p = eng; p && *p; ) {
 		size_t wl = strcspn(p, " "), used = strlen(out);
 
@@ -747,7 +759,7 @@ static void parse_dir(const char *srcdir)
 		char cleaned[1024], extra[512] = "";
 		clean_exec(ex, cleaned, sizeof(cleaned));
 		if (key[0])
-			exec_extra(cur_pack, key, engines, extra, sizeof(extra));
+			launch_extra(cur_pack, key, engines, extra, sizeof(extra));
 		/* A line the extra argv would push past the field is kept
 		 * without it: a cut one loses its field code, or ends inside
 		 * a flag. */

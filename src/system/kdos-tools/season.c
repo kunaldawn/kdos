@@ -39,6 +39,10 @@
  * Phosphor mode's CRT splash outranks the snow: with Phosphor mode on,
  * --splash is recorded and the motion stays `phosphor`, and Phosphor mode's
  * own off puts `snow` back while the season holds it (kdt_season_splash).
+ *
+ * --snow is refused on a software renderer, exit 3, before anything is
+ * written (snow_supported); `status --json` says which in "snow_supported",
+ * so the Welcome page offers the option only where it can be turned on.
  * ---------------------------------
  */
 
@@ -50,11 +54,14 @@
 #include "kdos-tools.h"
 
 #define SHELL "org.kde.plasmashell"
+#define KWIN "org.kde.KWin"
 #define WINTER_DIR "/usr/share/wallpapers/org.kdos.winter."
 #define SNOWFALL "org.kdos.snowfall"
 
 static const char REFUSE_SESSION[] =
 	"the holiday look needs a running Plasma session";
+static const char REFUSE_SNOW[] =
+	"falling snow needs GPU rendering (this session renders in software)";
 
 static const char *const ORDER[] = { "Settings", "State", "Desktops",
 				     "Saved", "Unset", NULL };
@@ -332,6 +339,24 @@ static KdtBus *session(void)
 	return b;
 }
 
+/*
+ * FALLING SNOW NEEDS GPU RENDERING. On a software renderer Snowfall's
+ * particles are a full repaint of the desktop per frame, drawn by the
+ * processor in both plasmashell and KWin, for as long as the desktop shows:
+ * several cores, against next to none for the still winter picture. KWin's
+ * answer for kdos_crt is the test, Phosphor mode's: its supported() is false
+ * on llvmpipe. 1 when KWin says the session renders on a GPU, 0 when it says
+ * it does not or cannot be asked, -1 when no KWin owns its name.
+ */
+static int snow_supported(KdtBus *b)
+{
+	if (!b || kdt_bus_has_owner(b, KWIN) != 1)
+		return -1;
+	return kdt_bus_call_b(b, KWIN, "/Effects", "org.kde.kwin.Effects",
+			      "isEffectSupported", NULL, 0, "s",
+			      "kdos_crt") == 1;
+}
+
 static int cmd_off(int argc, char **argv);
 
 static int cmd_on(int argc, char **argv)
@@ -349,6 +374,18 @@ static int cmd_on(int argc, char **argv)
 			spl = 1;
 		else
 			return usage();
+	}
+	/* Refused before anything is written or taken off; with no KWin at
+	 * all, session() below gives the session's refusal. */
+	if (snow) {
+		KdtBus *g = kdt_bus_open(0);
+		int sup = snow_supported(g);
+
+		kdt_bus_close(g);
+		if (sup == 0) {
+			fprintf(stderr, "%s\n", REFUSE_SNOW);
+			return 3;
+		}
 	}
 	st_load(&s);
 	if (st_on(&s)) {
@@ -545,7 +582,10 @@ static int cmd_status(int argc, char **argv)
 		n += !strcmp(s.r[i].sec, "Desktops");
 	if (json) {
 		KbBuf o = { 0 };
+		KdtBus *g = kdt_bus_open(0);
+		int sup = snow_supported(g);
 
+		kdt_bus_close(g);
 		kb_buf_printf(&o, "{\"on\": %s, \"snow\": %s, \"splash\": %s, "
 				  "\"desktops\": %d, \"accent\": ",
 			      on ? "true" : "false", snow ? "true" : "false",
@@ -554,7 +594,8 @@ static int cmd_status(int argc, char **argv)
 			kb_json_str(&o, accent);
 		else
 			kb_buf_str(&o, "null");
-		kb_buf_str(&o, "}\n");
+		kb_buf_printf(&o, ", \"snow_supported\": %s}\n",
+			      sup < 0 ? "null" : sup ? "true" : "false");
 		fwrite(o.p, 1, o.n, stdout);
 		kb_buf_free(&o);
 	} else {

@@ -29,6 +29,7 @@
 #include <KShell>
 
 #include <QDir>
+#include <QSet>
 #include <QFileInfo>
 #include <QIcon>
 #include <QProcess>
@@ -340,9 +341,28 @@ bool KdosResource::isRemovable() const
     }
 }
 
+// A box's own launcher is `kdos app launch`'s choice: the one whose launcher
+// id is the box id (a pack's only one), or whose name is the id less `app.`,
+// compared without `-` and `_`. Without it the first in name order opens, and
+// app.sonicpi's is Pure Data's, not Sonic Pi's (`sonic-pi`).
+static bool ownLauncher(const QString &box, const QString &file)
+{
+    const QString id = file.chopped(8); // ".desktop"
+    if (id == box)
+        return true;
+    if (!id.startsWith(box + u'.'))
+        return false;
+    QString name = id.mid(box.size() + 1);
+    QString want = box.startsWith(u"app."_s) ? box.mid(4) : box;
+    name.remove(u'-').remove(u'_');
+    want.remove(u'-').remove(u'_');
+    return name == want;
+}
+
 QHash<QString, BoxLauncher> boxLaunchers()
 {
     QHash<QString, BoxLauncher> out;
+    QSet<QString> own;
     const QDir dir(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation));
     const QStringList files = dir.entryList({u"*.desktop"_s}, QDir::Files, QDir::Name);
     for (const QString &f : files) {
@@ -352,8 +372,14 @@ QHash<QString, BoxLauncher> boxLaunchers()
         if (!g.readEntry("X-KDOS-Alien", false) || df.noDisplay())
             continue;
         const QStringList args = KShell::splitArgs(g.readEntry("Exec"));
-        if (args.size() >= 3 && args[0] == "kdos-appbox"_L1 && args[1] == "-b"_L1 && !out.contains(args[2]))
+        if (args.size() < 3 || args[0] != "kdos-appbox"_L1 || args[1] != "-b"_L1 || own.contains(args[2]))
+            continue;
+        if (ownLauncher(args[2], f)) {
+            own.insert(args[2]);
             out.insert(args[2], BoxLauncher{path, df.readIcon()});
+        } else if (!out.contains(args[2])) {
+            out.insert(args[2], BoxLauncher{path, df.readIcon()});
+        }
     }
     return out;
 }

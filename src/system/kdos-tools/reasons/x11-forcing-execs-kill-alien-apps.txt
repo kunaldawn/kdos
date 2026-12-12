@@ -7,10 +7,11 @@ a compositor whose Xwayland the app cannot reach.
 
 The neighbouring rule adds argv an app needs only because it is
 containerised: a program the image's engine record names as Electron gets
---disable-setuid-sandbox --ozone-platform-hint=auto --disable-gpu-compositing,
-and a Chromium build gets --disable-setuid-sandbox, because Chromium's
-setuid helper is not setuid in a box. The namespace sandbox stays on: a
-rootless box lets its user create user namespaces.
+--ozone-platform-hint=auto --disable-gpu-compositing, and both it and a
+Chromium build get --password-store=gnome-libsecret, so saved logins reach
+the Secret Service rather than KWallet's own interface, which a box's bus
+does not carry. No sandbox flag: a rootless box lets its user create user
+namespaces, and Chromium's namespace sandbox needs nothing more.
 
 And some alien software is a COMMAND, not an application: wine's own entries
 are NoDisplay=true, so the box would carry it and the host would have no way
