@@ -563,7 +563,7 @@ command](../04-programs/kdos-command.md#ksvc-and-service).
 Plasma's compositor and window manager, `kwin_wayland`: the program that puts every window on the
 screen. It takes the display and the input devices, places, decorates and draws every window, runs
 the effects, keeps the global shortcuts and the lock screen, and starts *Xwayland* when an X11
-program connects. KDOS builds it with three patches of its own, among them the *Phosphor mode*
+program connects. KDOS builds it with four patches of its own, among them the *Phosphor mode*
 effect. See [KWin](../04-programs/kwin.md) and
 [Decisions](../01-philosophy/decisions.md#kwin-is-the-compositor).
 

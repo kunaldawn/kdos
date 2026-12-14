@@ -108,6 +108,27 @@ reads. It needs the [kdecoration](#port-kdecoration) and [breeze](#port-breeze) 
 same name: against an unpatched kdecoration KWin does not compile. It is to be proposed upstream
 with them (it serves Flatpak's `org.flatpak` engine unchanged).
 
+`sandbox-dmabuf.patch` offers a sandboxed client `zwp_linux_dmabuf_v1` at version 5 and every
+other client the version 6 upstream offers. `zwp_linux_dmabuf_v1` is the Wayland interface through
+which an application hands KWin a picture already on the graphics card. At version 6 the feedback
+object does not send `main_device`, and Debian 13's GTK 4.18, which the `rt-gtk` box runtime
+installs, binds the global at whatever version KWin advertises although it implements version 5.
+Its `tranche_done` handler then adds the tranche to a list that only `main_device` creates, so at
+version 6 every boxed GTK 4 or libadwaita program would die with SIGSEGV while it opens its
+display, on any graphics card and on the software renderer alike. GTK 4.20 binds at most the
+version it implements. A GTK 4.18 client that reaches KWin untagged still gets version 6 and still
+crashes:
+[known gaps](../../../../docs/kdos/06-reference/known-gaps.md#a-gtk-418-program-outside-a-box-crashes-as-it-opens-its-display).
+
+The patch adds a second global at version 5, served by the same code, so the two share the format
+table, the feedback and each client's main device. `FilteredDisplay` gains `allowGlobal()`, which
+sees the global's version, and the filter shows a sandboxed client the version-5 global and every
+other client the version-6 one. Either global still passes `allowInterface()`, so what a box's
+profile denies or grants applies to linux-dmabuf as to every other interface. A boxed client therefore never gets version 6's sampling-device
+tranches; the host's Mesa keeps them. The patch is applied last, after `kdos-crt.patch`, and its
+filter hunk sits beside the one `sandbox-policy.patch` changes. It is to be proposed upstream: a
+GNOME 48 Flatpak carries the same GTK.
+
 `kdos-crt.patch` adds `kdos_crt`, the effect behind Phosphor mode, as a built-in effect. It is
 compiled into KWin instead of shipped as a plugin, because the loader refuses an out-of-tree effect
 built against any other KWin release, point releases included, and a built-in one is a static
@@ -127,7 +148,7 @@ to direct scanout.
 The patch is KDOS's own and not upstream. KDOS is to propose instead a generic "custom screen
 shader" effect that loads a GLSL file and its uniforms, after which this shader ships as data and
 the patch is dropped. The effect interface moves between Plasma minor releases, so the patch is
-rebased at each one. It shares no file with the two sandbox patches.
+rebased at each one. It shares no file with the three sandbox patches.
 
 ## Notes
 

@@ -17,6 +17,7 @@
 
 #include <stdarg.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 #include "kbase.h"
 
@@ -91,7 +92,9 @@ typedef struct {
 	int  netnone;    /* 1 = no network at all         (--network none)   */
 	int  ipc;        /* 1 = private IPC namespace     (--unshare-ipc)    */
 	int  devsys;     /* 1 = private /dev and /sys     (--unshare-devsys) */
-	int  process;    /* 1 = private PID namespace     (--unshare-process)*/
+	/* 1 = private PID namespace, 0 = the host's, -1 = the lane's own
+	 * default; profile_private_pids() resolves it. */
+	int  process;
 	int  privhome;   /* 1 = private $HOME, not the user's                */
 	int  init;       /* 1 = run an init inside the container (--init)    */
 	/* What the box's private runtime directory holds. A box whose
@@ -178,6 +181,36 @@ int  profile_render_gpu(const Profile *p);
  */
 enum { BOX_LANE_PACK, BOX_LANE_STORE, BOX_LANE_DISTROBOX };
 int  box_lane(const Profile *p);
+/* The `processes` key resolved: 1 when the box has a PID namespace of its
+ * own. A profile that does not say takes its lane's default: private for a
+ * pack box and a store box, the host's for a development box. */
+int  profile_private_pids(const Profile *p);
+
+/*
+ * A BOXED TRAY ICON'S BUS NAME IS ITS PID. Chromium's tray, and so every
+ * Electron application's, registers its icon as
+ * `org.freedesktop.StatusNotifierItem-<pid>-<n>`, <n> counting the
+ * process's icons from 1, and registers none when the bus refuses that
+ * name; KDE's KStatusNotifierItem asks for the same name spelled
+ * `org.kde.`. The bus proxy owns only names it was given in full, with no
+ * pattern for a number. So a box with a PID namespace of its own starts each
+ * application at one of its BOX_TRAY_PIDS tray pids, box_tray_pid(box, 0)
+ * to box_tray_pid(box, BOX_TRAY_PIDS - 1), and its proxy may own both
+ * spellings for each of them and the first BOX_TRAY_ITEMS icons.
+ *
+ * THE PIDS ARE BOX_TRAY_STRIDE APART. An application's threads and children
+ * take the pids the namespace hands out next, which a pid chosen with set_tid
+ * does not move, so pids spaced across the range stay free for the next
+ * launch where a block of neighbours would fill. The first is 1024 plus a
+ * hash of the box's name modulo the stride, so two boxes running at once ask
+ * for different names unless their names hash alike (one chance in 7936 for
+ * two boxes), and the last stays under 32768, the smallest pid_max a kernel
+ * has, so every pid exists in every namespace.
+ */
+#define BOX_TRAY_PIDS   4
+#define BOX_TRAY_ITEMS  4
+#define BOX_TRAY_STRIDE 7936
+long box_tray_pid(const char *box, int i);
 
 /* Whether `grant` names `name`, by the separators KWin's grant check splits
  * on: spaces, commas and tabs. */
@@ -260,6 +293,15 @@ int  box_state_dir(char *out, size_t n);
 /* Make the private directory and refresh what it links. Returns 0, or -1
  * with the reason printed. */
 int  rundir_prepare(const Profile *p);
+/* The session's X11 display and cookie: those of the user's kwin_wayland
+ * whose --socket is `wayland`'s name, else of the lowest-pid one; with no
+ * KWin, the lowest-numbered X<n> socket in `x11dir` the user owns and no
+ * cookie. 0, or -1 when there is none. */
+int  x11_session_find(const char *procdir, const char *x11dir, uid_t uid,
+		      const char *wayland, char *display, size_t dn,
+		      char *xauth, size_t xn);
+/* With DISPLAY unset or empty, sets DISPLAY and XAUTHORITY to the session's. */
+void x11_session_env(void);
 /* The audio and accessibility sockets, linked into the private directory.
  * Idempotent; the keeper runs it again whenever one of them is replaced. */
 void rundir_link_sockets(const char *box, int audio, int a11y);
@@ -322,7 +364,9 @@ int  cmd_keeper(const char *box);
  * box's bus answers at BOX_PROXY_LEAF, -1 with `why` filled otherwise. */
 int  keeper_ensure(const char *box, char *why, size_t n);
 /* The xdg-dbus-proxy arguments after the two addresses, for `p`. Pure: what
- * `--selftest` asserts the policy against. Returns how many were written. */
+ * `--selftest` asserts the policy against. Returns how many were written;
+ * PROXY_POLICY_MAX holds every rule for a box of 16 launchers. */
+#define PROXY_POLICY_MAX 96
 int  proxy_policy(const Profile *p, const char *const *owns, int nowns,
 		  int a11y, char out[][192], int max);
 

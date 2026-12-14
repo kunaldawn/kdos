@@ -31,8 +31,8 @@ restart, `kdos-notice --bless` calls `io.kdos.Slots1.Bless()` on
 ## Notes
 
 **A notice is posted once per change of what it is about.** Each kind of notice reduces its facts
-to a key: the set of processes running replaced code, the set of findings, the boot and its slot,
-or the failed slot. It posts only when the key differs from the one it last posted. The file
+to a key: the set of processes running replaced code, the set of findings (each port, its version
+and its whole CVE list), the boot and its slot, or the failed slot. It posts only when the key differs from the one it last posted. The file
 `$XDG_STATE_HOME/kdos/notice` keeps the last keys across logins. The results:
 
 - The same CVE list is not announced at every login.

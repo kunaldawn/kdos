@@ -765,13 +765,22 @@ static void parse_dir(const char *srcdir)
 		 * a flag. */
 		int w = -1;
 		if (extra[0]) {
-			char *pct = strchr(cleaned, '%');
+			char *pct = NULL;
+
+			/* The extra argv has to land BEFORE the field code,
+			 * or it is read as another filename, and before a
+			 * `--` that ends the options, or it is read as an
+			 * operand: Discord's entry runs
+			 * `/usr/bin/discord --url -- %u`. */
+			for (char *p = strchr(cleaned, ' '); p && !pct;
+			     p = strchr(p + 1, ' '))
+				if (p[1] == '%' || (p[1] == '-' && p[2] == '-' &&
+						    (p[3] == ' ' || !p[3])))
+					pct = p + 1;
 			if (!pct) {
 				w = snprintf(a->exec, sizeof(a->exec), "%s %s",
 					     cleaned, extra);
 			} else {
-				/* The extra argv has to land BEFORE the field
-				 * code, or it is read as another filename. */
 				size_t head = (size_t)(pct - cleaned);
 				w = snprintf(a->exec, sizeof(a->exec),
 					     "%.*s%s %s", (int)head, cleaned,

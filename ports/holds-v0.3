@@ -36,7 +36,6 @@ uranium 5.13.0 released with cura at one version; held with cura at 5.13 (series
 bat 0.26.1 delta 0.23.0, the newest, vendors the bat crate at 0.26.1 and its build stops unless the installed bat reports the same version; lifts when delta vendors bat 0.27
 python3-pydantic-core 2.46.5 the pydantic 2.13.5 vendored in ocrmypdf 17.13.0 pins pydantic-core 2.46.5 exactly; 2.50.5 moves with ocrmypdf 17.14 and pydantic 2.14.4
 ocrmypdf 17.13.0 17.14.x needs pydantic 2.14, which pins pydantic-core 2.50.5, and python3-pydantic-core is held at 2.46.5
-python3-pyqt6-webengine 6.11.0 6.140.1 built over Qt 6.12 enables its QtWebEngine_6_12_0 bindings, which name API that Qt WebEngine 6.11.3 lacks; moves with qt6-qtwebengine (series = 6.11), for which Qt has published no 6.12
 netgen 6.2.2604 6.2.2608 removes netgen::Point3d, makes PointIndex(int) and Segment's fields private and renames EdgePointGeomInfo's u/v, all of which FreeCAD 1.1.4's bundled NETGENPlugin (salomesmesh) uses
 elogind 255.27 257.16 does not build on musl after its upstreamed patches are dropped and nss-elogind and userdb are disabled: userdb.c uses struct sgrp, which 0001 does not cover, and netlink-types-rtnl.c includes <linux/if_tunnel.h> without <netinet/ip.h>; 255.27 is the newest 255 (series = 255)
 mumble 1.5.939 1.6 moves to Qt 6 and so to OpenSSL 4 in place of the openssl3 slot, and SelfSignedCertificate.cpp does not compile against OpenSSL 4's const X509_get_subject_name; it needs a recipe rewrite, a patch and system rnnoise

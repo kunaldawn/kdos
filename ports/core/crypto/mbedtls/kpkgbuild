@@ -16,6 +16,7 @@ series      = 3.6
 source      = https://github.com/Mbed-TLS/mbedtls/releases/download/$name-$version/$name-$version.tar.bz2
 sha256      = bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  mbedtls-3.6.8.tar.bz2
 description = Mbed TLS: a small TLS and cryptography library, the 3.6 long-term line
+secdb       = mbedtls3
 homepage    = https://www.trustedfirmware.org/projects/mbed-tls/
 license     = Apache-2.0 OR GPL-2.0-or-later
 depends     = cmake ninja

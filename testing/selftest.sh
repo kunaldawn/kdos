@@ -1035,6 +1035,51 @@ $CC $STD $WARN $INC -Isrc/system/kdos-appbox -o "$OUT/kdos-appbox" \
     src/system/kdos-appbox/*.c src/libs/libkbase/*.c src/libs/libktui/*.c \
     src/libs/libkcolor/*.c src/libs/libkxdg/*.c
 echo "  kdos-appbox"
+# kdos-boxinit --launch outside a box: a user without CAP_CHECKPOINT_RESTORE
+# cannot choose a pid, which is said and the application runs anyway; its
+# status and a passed-on SIGTERM come back as podman would report them; a uid
+# it cannot become runs nothing.
+$CC $STD $WARN -Isrc/libs/libkbase -o "$OUT/kdos-boxinit" \
+    src/system/kdos-boxinit/main.c src/libs/libkbase/*.c
+BIL="$OUT/boxinit-launch"
+rc=0; "$OUT/kdos-boxinit" --launch "$(id -u)" "$(id -g)" 5000,6000 sh -c 'id -u; exit 7' \
+    >"$BIL.out" 2>"$BIL.err" || rc=$?
+[ "$rc" = 7 ] && [ "$(cat "$BIL.out")" = "$(id -u)" ] \
+    && { [ "$(id -u)" = 0 ] || grep -q 'tray icon may not show' "$BIL.err"; } \
+    || { echo "kdos-boxinit --launch: exit $rc, or not this user, or no word on the pid" >&2; cat "$BIL.out" "$BIL.err" >&2; exit 1; }
+"$OUT/kdos-boxinit" --launch "$(id -u)" "$(id -g)" 5000 sleep 30 2>/dev/null & BIP=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -P $BIP >/dev/null && break; sleep 0.1; done
+kill -TERM $BIP; rc=0; wait $BIP || rc=$?
+[ "$rc" = 143 ] || { echo "kdos-boxinit --launch: a SIGTERM to it ends the application with 143, not $rc" >&2; exit 1; }
+if [ "$(id -u)" != 0 ]; then
+    rc=0; "$OUT/kdos-boxinit" --launch 0 0 5000 true 2>/dev/null || rc=$?
+    [ "$rc" = 126 ] || { echo "kdos-boxinit --launch: a uid it cannot become exits $rc, not 126" >&2; exit 1; }
+fi
+for bad in 1 5000,1 5000, x 5000,4194304; do
+    rc=0; "$OUT/kdos-boxinit" --launch 1000 1000 "$bad" true 2>/dev/null || rc=$?
+    [ "$rc" = 125 ] || { echo "kdos-boxinit --launch: a pid list of '$bad' exits $rc, not 125" >&2; exit 1; }
+done
+echo "  kdos-boxinit --launch"
+# The pid itself, where this account can make a user and PID namespace of its
+# own and so holds CAP_CHECKPOINT_RESTORE over it, as a box's root does: the
+# application starts at the first tray pid, a second launch while it runs at
+# the second, and the namespace's next ordinary pid is not moved past them.
+if unshare -Urpf true 2>/dev/null; then
+    cat > "$OUT/boxinit-pids.sh" <<'EOF2'
+"$1" --launch 0 0 5000,6000 sh -c 'echo first=$$; sleep 2' &
+sleep 0.5
+"$1" --launch 0 0 5000,6000 sh -c 'echo second=$$'
+wait
+"$1" --launch 0 0 5000 sh -c 'sh -c "echo next=\$\$"; :'
+EOF2
+    BIN=$(unshare -Urpf sh "$OUT/boxinit-pids.sh" "$OUT/kdos-boxinit" 2>&1)
+    printf '%s\n' "$BIN" | grep -qx first=5000 && printf '%s\n' "$BIN" | grep -qx second=6000 \
+        && [ "$(printf '%s\n' "$BIN" | sed -n 's/^next=//p')" -lt 5000 ] \
+        || { echo "kdos-boxinit --launch: not started at the first free tray pid" >&2; printf '%s\n' "$BIN" >&2; exit 1; }
+    echo "  kdos-boxinit --launch: first and second tray pid, in a namespace of its own"
+else
+    echo "  skip  kdos-boxinit --launch's pid: this account cannot make a user namespace"
+fi
 # The catalogue parser, against a fixture AND against the shipped file. The
 # fixture pins the rules — base-first chains, the meta fallback, an expand that
 # dedupes; the real catalogue is what a surface will actually read, and a row
@@ -6739,14 +6784,25 @@ upd install --dry-run smalls > "$UC/inst" 2>&1 \
     || { echo "  a group dry run failed:"; cat "$UC/inst"; exit 1; }
 grep -qxF '==> smalls: tiny (1 of 1)' "$UC/inst" && grep -qE '^tiny prebuilt tiny-1\.0-1\.tar\.xz [0-9]+$' "$UC/inst" \
     || { echo "  the group dry run is:"; cat "$UC/inst"; exit 1; }
-# A group is measured whole against the root before its first member.
+# A group is measured whole against the root before its first member, each
+# package matched under the build's recorded environment (chroot.env), as
+# its member's own install matches it. The installer runs `kdos update
+# install` under pkexec's environment, which is never the build's: measured
+# under that, no stanza matches, nothing is counted and every group fits.
+for k in CC CXX CFLAGS CXXFLAGS LDFLAGS KDOS_TARGET KPKG_CC_ID; do
+    printenv "$k" >/dev/null && printf '%s="%s"\n' "$k" "$(printenv "$k")"
+done > "$UC/sys/etc/kdos/chroot.env"
 _ucbh 's/^I:[0-9]*$/I:9000000000000000/'
 rc=0; upd install --dry-run --prebuilt smalls > "$UC/inst" 2>&1 || rc=$?
+rf=0; CFLAGS='-O0 -fnot-the-build' upd install --dry-run --prebuilt smalls > "$UC/inst.env" 2>&1 || rf=$?
 _ucbh ''
 rm -rf "$UC/bhx"
-test "$rc" = 1 && ! grep -q '^==> smalls' "$UC/inst" \
-    && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free; smalls does not fit$' "$UC/inst" \
-    || { echo "  a group that cannot fit on the root (exit $rc) prints:"; cat "$UC/inst"; exit 1; }
+rm "$UC/sys/etc/kdos/chroot.env"
+for run in "$rc:$UC/inst" "$rf:$UC/inst.env"; do
+    test "${run%%:*}" = 1 && ! grep -q '^==> smalls' "${run#*:}" \
+        && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free; smalls does not fit$' "${run#*:}" \
+        || { echo "  a group that cannot fit on the root (exit ${run%%:*}) prints:"; cat "${run#*:}"; exit 1; }
+done
 # What the installer recorded because the binhost did not answer: --pending
 # takes it, and a dry run leaves the record where it is.
 upd install --dry-run --pending 2>&1 | grep -qxF 'nothing is pending' \
@@ -16087,6 +16143,10 @@ printf '[Desktop Entry]\nType=Application\nName=Grace\nExec=xmgrace %%f\nCategor
     > "$PKV/app.grace/usr/share/applications/grace.desktop"
 printf '[Desktop Entry]\nType=Application\nName=XTerm\nExec=xterm\nCategories=System;\n' \
     > "$PKV/app.grace/usr/share/applications/debian-xterm.desktop"
+mkdir -p "$PKV/app.chat/usr/share/applications" "$PKV/app.chat/usr/share/kdos-appbox"
+printf 'electron chatapp\n' > "$PKV/app.chat/usr/share/kdos-appbox/engines"
+printf '[Desktop Entry]\nType=Application\nName=Chat\nExec=/usr/bin/chatapp --url -- %%u\nCategories=Network;\n' \
+    > "$PKV/app.chat/usr/share/applications/chatapp.desktop"
 "$OUT/kdos-appbox" genlaunchers --packs-dir "$PKV" "$FSV" >/dev/null 2>&1 \
     || { echo "  genlaunchers --packs-dir failed"; exit 1; }
 PV="$FSV/etc/skel/.local/share/applications"
@@ -16096,6 +16156,9 @@ grep -qx 'Exec=kdos-appbox -b app.vscodium -l app.vscodium run /usr/share/codium
     && grep -q '^vscodium	' "$FSV/usr/share/kdos/alien-apps" \
     && ! grep -q 'x-scheme-handler/vscodium' "$PV/mimeinfo.cache" \
     || { echo "  FAIL  a renamed VSCodium entry keeps its flags and its shim name"; cat "$PV/app.vscodium.desktop"; exit 1; }
+grep -qx 'Exec=kdos-appbox -b app.chat -l app.chat run /usr/bin/chatapp --url --ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret -- %u' \
+    "$PV/app.chat.desktop" \
+    || { echo "  FAIL  the engine flags land before a -- that ends the options"; cat "$PV/app.chat.desktop"; exit 1; }
 grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.google-chrome-stable run /usr/bin/google-chrome-stable --password-store=gnome-libsecret %U' \
     "$PV/app.chrome.google-chrome-stable.desktop" \
     && grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.chrome-helper run /usr/bin/chrome-helper %U' \
@@ -16220,6 +16283,25 @@ lrun ok "$LPV" || { echo "  FAIL  a launch with a strange zone link ran"; kill $
     || { echo "  FAIL  a zone link that leaves the zone database reached TZ"; cat "$LX/log/exec.argv"; kill $FAKE_CONMON; exit 1; }
 ln -sfn ../usr/share/zoneinfo/Europe/Berlin "$LX/localtime"
 echo "  ok    confined: its own runtime directory, a filtered bus, the private engine, the host's zone"
+# A PACK BOX HAS A PID NAMESPACE OF ITS OWN, SO ITS APPLICATION STARTS AT ONE
+# OF ITS TRAY PIDS: the exec is root's, through kdos-boxinit --launch with this
+# user's ids and the box's four tray pids, and its proxy may own the tray
+# names of each. `processes = shared` is the plain exec as the user.
+LTP=$(grep -A3 -x -- '--launch' "$LX/log/exec.argv" | sed -n 4p)
+LT1=${LTP%%,*} LT4=${LTP##*,}
+grep -qx -- '--user=0:0' "$LX/log/exec.argv" \
+    && grep -A6 -x 'app.one' "$LX/log/exec.argv" | tr '\n' ' ' \
+       | grep -q "^app.one /usr/libexec/kdos-boxinit --launch $UIDN $(id -g) [0-9]*,[0-9]*,[0-9]*,[0-9]* env " \
+    && [ "$LT1" -ge 1024 ] && [ "$LT4" -lt 32768 ] && [ $((LT4 - LT1)) -eq $((3 * 7936)) ] \
+    && grep -qx -- "--own=org.freedesktop.StatusNotifierItem-$LT1-1" "$LX/log/proxy.args" \
+    && grep -qx -- "--own=org.kde.StatusNotifierItem-$LT4-4" "$LX/log/proxy.args" \
+    || { echo "  FAIL  a pack box's application starts at its tray pids and its proxy owns their names"; cat "$LX/log/exec.argv" "$LX/log/proxy.args"; kill $FAKE_CONMON; exit 1; }
+printf 'processes=shared\n' >> "$LX/home/.config/kdos/boxes/app.one.conf"
+lrun ok "$LPV" || { echo "  FAIL  a launch into a box sharing the host's processes ran"; kill $FAKE_CONMON; exit 1; }
+grep -qx -- "--user=$UIDN:$(id -g)" "$LX/log/exec.argv" \
+    && ! grep -q 'kdos-boxinit' "$LX/log/exec.argv" \
+    || { echo "  FAIL  a box sharing the host's processes runs the application as the user, directly"; cat "$LX/log/exec.argv"; kill $FAKE_CONMON; exit 1; }
+echo "  ok    a pack box starts its application at its tray pids, a shared one as the user"
 printf 'base=pack:app.one\nwayland=yes\naudio=yes\n' > "$LX/home/.config/kdos/boxes/app.one.conf"
 : > "$LX/log/boxsock.calls"
 lrun ok "$LPV" || { echo "  FAIL  a default launch ran"; kill $FAKE_CONMON; exit 1; }
@@ -16675,7 +16757,7 @@ cat > "$TW/bin/podman" <<'FAKE'
 echo "$*" >> "$FAKE_LOG/podman.calls"
 last=${!#}
 case "$1 $2" in
-    "container exists") exit 0 ;;
+    "container exists") [ -z "$FAKE_NOBOX" ]; exit $? ;;
     "logs "*) echo container_setup_done; exit 0 ;;
 esac
 case "$1" in
@@ -16734,6 +16816,10 @@ grep -qx 'type=tmpfs,destination=/tmp,tmpfs-mode=1777' "$CA" \
     && ! grep -qx '/tmp:/tmp:rslave' "$CA" && ! grep -qx '/dev:/dev:rslave' "$CA" \
     && ! grep -qx -- '--pid' "$CA" && ! grep -qx -- '--ipc' "$CA" \
     || twfail "a /tmp of its own, and no host /dev, pid, ipc or network"
+grep -qx -- '--cap-add=CAP_CHECKPOINT_RESTORE' "$CA" \
+    && ! grep -q -- 'unmask' "$CA" \
+    && grep -qx -- '--launch' "$TW/log/exec.argv" \
+    || twfail "a box with its own PID namespace may choose its applications' pids, and does"
 grep -qx "$TW/home/.local/share/kdos/boxes/$TWB/home:$TW/home:rslave" "$CA" \
     && ! grep -qx "$TW/home:$TW/home:rslave" "$CA" \
     || twfail "a private home at the home path, never the user's"
@@ -16761,7 +16847,65 @@ if twrun "$TW/docs/report.pdf"; then twfail "a throwaway beside a running single
 grep -q '^create' "$TW/log/podman.calls" && twfail "and nothing was created"
 grep -q 'close it first' "$TW/log/stderr" || twfail "and it says why"
 echo "  ok    and refused while the same application runs in its own box"
+# A SHARED HOME HAS THE BOX'S OWN ~/.local/bin OVER IT. The host's holds the
+# store's shims, links to a binary the box does not have, so a boxed program
+# writing its own command there follows one into the box's /usr/local/bin
+# (Logseq's CLI: EACCES), or puts a box-only command on the host's PATH. The
+# host directory is made by kdos-appbox as the user, never by the engine.
+rm -f "$TW/log/create.argv"; rm -rf "$TW/home/.local/bin"
+env -i PATH="$TW/bin:/usr/bin:/bin" HOME="$TW/home" XDG_RUNTIME_DIR="$TW/run" \
+    XDG_DATA_HOME="$TW/home/.local/share" XDG_CONFIG_HOME="$TW/home/.config" \
+    WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" \
+    KDOS_BOXSOCK="$TW/bin/boxsock" FAKE_LOG="$TW/log" FAKE_BOXSOCK=ok FAKE_NOBOX=1 \
+    FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+    "$OUT/kdos-appbox" -b app.viewer -l app.viewer run viewer 2>"$TW/log/stderr" \
+    || twfail "a launch that makes its box ran"
+grep -qx "$TW/home:$TW/home:rslave" "$TW/log/create.argv" \
+    && grep -qx "$TW/home/.local/share/kdos/boxes/app.viewer/bin:$TW/home/.local/bin" "$TW/log/create.argv" \
+    && [ -d "$TW/home/.local/share/kdos/boxes/app.viewer/bin" ] \
+    && [ "$(stat -c %u "$TW/home/.local/bin")" = "$(id -u)" ] \
+    || { cat "$TW/log/create.argv"; twfail "a shared home gets the box's own ~/.local/bin, the host's made by the user"; }
+echo "  ok    a shared home has the box's own ~/.local/bin over the host's shims"
 kill $TWPACKD $FAKE_CONMON; wait $TWPACKD $FAKE_CONMON 2>/dev/null || true
+# A STORE IMAGE'S ENTRY THAT IS A LINK names a file in the image: Discord's
+# discord.desktop is `../discord/discord.desktop`. Copied out as a link it
+# dangles on the host and the application gets no launcher, so the file it
+# names is copied in its place. The fake engine copies out of a fixture image
+# as `podman cp` does, links as links.
+SL="$SOCKD/storelink"
+rm -rf "$SL"; mkdir -p "$SL/bin" "$SL/home" "$SL/img/usr/share/applications" "$SL/img/usr/share/chat"
+mkdir -m 0700 "$SL/run"
+printf '[Desktop Entry]\nType=Application\nName=Chat\nExec=/usr/bin/chatapp %%u\nCategories=Network;\n' \
+    > "$SL/img/usr/share/chat/chat.desktop"
+ln -s ../chat/chat.desktop "$SL/img/usr/share/applications/chat.desktop"
+cat > "$SL/bin/podman" <<'FAKE'
+#!/bin/bash
+case "$1" in
+    ps) echo app.url; exit 0 ;;
+    create) echo c0ffee; exit 0 ;;
+    cp) src=${2#c0ffee:}; [ -e "$FAKE_IMG$src" ] || exit 1; cp -R "$FAKE_IMG$src" "$3"; exit 0 ;;
+esac
+exit 0
+FAKE
+cat > "$SL/bin/packd" <<'FAKE'
+#!/usr/bin/env python3
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(8)
+while True:
+    c, _ = s.accept(); c.makefile().readline(); c.sendall(b"ok\n"); c.close()
+FAKE
+chmod +x "$SL/bin/podman" "$SL/bin/packd"
+"$SL/bin/packd" "$SL/packd.sock" & SLPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SL/packd.sock" ] && break; sleep 0.2; done
+env -i PATH="$SL/bin:/usr/bin:/bin" HOME="$SL/home" XDG_RUNTIME_DIR="$SL/run" \
+    KDOS_PACKD_SOCKET="$SL/packd.sock" KDOS_CATALOGUE=testing/fixtures/catalogue/catalogue \
+    FAKE_IMG="$SL/img" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+    "$OUT/kdos-appbox" genlaunchers --packs --user > "$SL/out" 2>&1
+kill $SLPACKD; wait $SLPACKD 2>/dev/null || true
+grep -qx 'Exec=kdos-appbox -b app.url -l app.url run /usr/bin/chatapp %u' \
+    "$SL/home/.local/share/applications/app.url.desktop" 2>/dev/null \
+    || { echo "  FAIL  a store entry that is a link gets its launcher"; cat "$SL/out"; exit 1; }
+echo "  ok    a store image's entry that is a link gets its launcher"
 
 echo
 echo "==> kdos-appbox open resolves a path to the thing that opens it"
@@ -16842,14 +16986,17 @@ fi
 
 echo
 echo "==> kdos cve compares pins against the vendored security database"
-# Six ports and an eleven-row table, which is enough to exercise every rule
+# Seven ports and a twelve-row table, which is enough to exercise every rule
 # the real 4 099-row one exercises: a pin behind two fixes, a pin that only
 # LOOKS behind one because Alpine's `-rN` packaging revision is not upstream's
 # version, a port whose Alpine name differs (`secdb =`), a port Alpine has
 # never heard of — which must read as UNKNOWN and never as clean — and two on
 # a branch: one whose CVEs its own branch's row closed although a newer
 # branch's row names them too, which is clean, and one still behind its own
-# branch's fix, whose CVE that only the newer branch fixed stays open.
+# branch's fix, whose CVE that only the newer branch fixed stays open. The
+# seventh is behind one row of sixty CVEs, longer than any fixed buffer a
+# finding could be held in: every one of them is counted and listed, as a
+# browser engine's hundred are.
 CV="$OUT/cve.txt"
 ln -sf kdos-tools "$OUT/kdos"
 if PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
@@ -16874,10 +17021,18 @@ if grep -q "branchpkg" "$CV"; then
 fi
 grep -q "branchold .*3.6.5 .*fixed in 4.1.1 .*CVE-2026-7001,CVE-2026-7002" "$CV" \
     || { echo "  a pin behind its own branch's fix was not reported"; cat "$CV"; exit 1; }
-grep -q "6 checked, 1 not in the database, 3 behind a recorded fix" "$CV" \
+grep -q "longpkg .*1.0 .*fixed in 1.1 .*CVE-2026-100001,CVE-2026-100002,CVE-2026-100003 \.\.\.$" "$CV" \
+    && grep -q "^ *+57 more$" "$CV" \
+    || { echo "  a pin behind sixty CVEs was not shown with the other fifty-seven counted"; cat "$CV"; exit 1; }
+grep -q "7 checked, 1 not in the database, 4 behind a recorded fix" "$CV" \
     || { echo "  the summary miscounted"; cat "$CV"; exit 1; }
 grep -q "the database is .* days old" "$CV" \
     || { echo "  a stale database was not called stale"; exit 1; }
+PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
+    PKGDB_DIR=/dev/null KDOS_SECDB="$PWD/testing/fixtures/cve/secdb.txt" \
+    "$OUT/kdos" cve --json longpkg > "$CV" 2>&1 || true
+grep -q "\"cves\": \"$(seq 100001 100060 | sed 's/^/CVE-2026-/' | paste -sd,)\"}" "$CV" \
+    || { echo "  --json did not carry all sixty CVEs of one finding"; cat "$CV"; exit 1; }
 rc=0
 PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
     PKGDB_DIR=/dev/null KDOS_SECDB=/nonexistent-secdb "$OUT/kdos" cve \
@@ -17757,8 +17912,72 @@ _rc=0; pv stop pw:40 2>/dev/null || _rc=$?
 _rc=0; pv stop -x 2>/dev/null || _rc=$?
 [ "$_rc" = 2 ] || { echo "  an id starting with - exited $_rc"; exit 1; }
 kill "$_shell" 2>/dev/null; wait "$_shell" 2>/dev/null || true
+# A box with a PID namespace of its own, under a fake /proc
+# (KDOS_PRIVACY_PROC) whose every exe link is a file under $PH. A native
+# client's application.process.id is its in-box pid and its pipewire.sec.pid
+# the host pid, which alone tells two boxes running pw-cat at in-box pid 42
+# apart. A PulseAudio client's sec.pid is pipewire-pulse's (an exe that is
+# the server's file, KDOS_PRIVACY_PIPEWIRE), a portal-opened camera client's
+# (pipewire.access portal) the portal's, and one client's names no process;
+# each is translated from its in-box pid, the NSpid line's last field, while
+# a host process of the same number (493, 77) runs something else. Box
+# app.vorta is named by KDOS_BOX in another mount namespace (its parecord's
+# environment is gone, its init's is not), box web-mail by KDOS_BOX for
+# 30700's namespace and only by its cgroup scope for 30900, whose namespace
+# no process with the variable shares. Two boxes running pacat at in-box pid
+# 700, and a claimed 555 whose only process runs bash, name no pid rather
+# than a wrong one.
+FP="$PH/proc"
+mkdir -p "$FP/self/ns" "$PH/exe"; : > "$FP/self/ns/mnt"
+for _n in vorta mail tb; do : > "$PH/ns-$_n"; done
+printf '\177ELF\n' > "$PH/pipewire"
+for _e in kdos-boxinit pw-cat pacat bash thunderbird firefox xdg-desktop-portal; do
+    printf '\177ELF %s\n' "$_e" > "$PH/exe/$_e"
+done
+_fp() {  # pid "nspid fields" comm exe(name under $PH/exe, or -) mnt-file environ(or -) [cgroup]
+    mkdir -p "$FP/$1/ns"
+    printf 'Name:\t%s\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t%s\nPid:\t%s\nNSpid:\t%s\nThreads:\t1\n' \
+        "$3" "$1" "$1" "$(printf '%s' "$2" | tr ' ' '\t')" > "$FP/$1/status"
+    printf '%s\n' "$3" > "$FP/$1/comm"
+    [ "$4" = - ] || ln -s "$PH/exe/$4" "$FP/$1/exe"
+    ln "$5" "$FP/$1/ns/mnt"
+    [ "$6" = - ] || printf 'HOME=/home/k\0KDOS_BOX=%s\0' "$6" > "$FP/$1/environ"
+    printf '%s\n' "${7:-0::/c4/session}" > "$FP/$1/cgroup"
+}
+_fp 2121 '2121' pipewire-pulse - "$FP/self/ns/mnt" -
+ln -s "$PH/pipewire" "$FP/2121/exe"
+_fp 4100 '4100' xdg-desktop-por xdg-desktop-portal "$FP/self/ns/mnt" -
+_fp 3755 '3755 1' kdos-boxinit kdos-boxinit "$PH/ns-vorta" app.vorta
+_fp 10411 '10411 491' pw-record pw-cat "$PH/ns-vorta" app.vorta
+_fp 10434 '10434 493' parecord pacat "$PH/ns-vorta" -
+_fp 493 '493' kworker/3:1 - "$FP/self/ns/mnt" -
+_fp 10442 '10442' parecord pacat "$FP/self/ns/mnt" -
+_fp 10438 '10438' pw-record pw-cat "$FP/self/ns/mnt" -
+_fp 20700 '20700 700' parecord pacat "$PH/ns-vorta" app.vorta
+_fp 30700 '30700 700' parecord pacat "$PH/ns-mail" web-mail
+_fp 555 '555' bash bash "$FP/self/ns/mnt" -
+_fp 30900 '30900 9' thunderbird thunderbird "$PH/ns-tb" - \
+    '0::/user/app-kdos-web\x2dmail-1700000000.scope'
+_fp 20042 '20042 42' pw-record pw-cat "$PH/ns-vorta" -
+_fp 30042 '30042 42' pw-record pw-cat "$PH/ns-mail" -
+_fp 77 '77' kthreadd - "$FP/self/ns/mnt" -
+_fp 20077 '20077 77' firefox firefox "$PH/ns-vorta" -
+_fp 20088 '20088 88' pw-record pw-cat "$PH/ns-vorta" -
+env KDOS_FAKE_PW="$PWD/testing/fixtures/kdos-command/pw-dump-nspid.json" \
+    KDOS_PRIVACY_PROC="$FP" KDOS_PRIVACY_PIPEWIRE="$PH/pipewire" \
+    PATH="$PH/bin:$PWD/testing/fixtures/kdos-command:$PATH" "$OUT/kdos" privacy --json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+got = [(e["id"], e["box"], e["pid"]) for e in d["mic"] + d["camera"]]
+want = [("pw:81", "app.vorta", 10411), ("pw:89", "app.vorta", 10434),
+        ("pw:73", None, 10442), ("pw:97", None, 10438), ("pw:101", None, 0),
+        ("pw:105", None, 0), ("pw:113", "web-mail", 30900),
+        ("pw:121", "web-mail", 30042), ("pw:133", "app.vorta", 20088),
+        ("pw:130:131", "app.vorta", 20077)]
+assert got == want, got' \
+    || { echo "  a client in a PID namespace of its own was not named with its box"; exit 1; }
 rm -rf "$PH"
-echo "  named by client, KWin's casts as the screen but the shell's thumbnail, followed by --watch, muted and stopped through PipeWire's own tools"
+echo "  named by client, KWin's casts as the screen but the shell's thumbnail, followed by --watch, muted and stopped through PipeWire's own tools; a boxed client by its host pid"
 
 echo
 echo "==> kdos places adds to KDE's Places file, and never makes one"

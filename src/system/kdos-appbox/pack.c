@@ -28,12 +28,14 @@
  * WHAT THE BOX IS: `podman create --rootfs <merged>` over the overlay
  * kdos-packd composed, with the flag set distrobox uses for the same job —
  * keep-id so $HOME's files belong to somebody inside as well as outside,
- * host ipc/net/pid unless the profile says otherwise, /tmp shared — and ONE
- * flag distrobox does not have: the box's /run/user/<uid> is its own private
- * runtime directory (rundir.c), which holds its tagged Wayland socket, its
- * proxied bus and the audio sockets, and never the session's Wayland socket
- * ($WAYLAND_DISPLAY, KWin's `wayland-1`) or `bus`. A store box is the same
- * create over the image this machine built for it instead of a composed root.
+ * host ipc and net unless the profile says otherwise, /tmp shared — and two
+ * things distrobox does not do: the box has a PID namespace of its own unless
+ * the profile says `processes = shared`, and its /run/user/<uid> is its own
+ * private runtime directory (rundir.c), which holds its tagged Wayland
+ * socket, its proxied bus and the audio sockets, and never the session's
+ * Wayland socket ($WAYLAND_DISPLAY, KWin's `wayland-1`) or `bus`. A store box
+ * is the same create over the image this machine built for it instead of a
+ * composed root.
  *
  * KEEP-ID, AND PACKS THEREFORE PRESENT AS THE USER RATHER THAN AS ROOT. Both
  * routes were measured over a real three-pack stack:
@@ -432,9 +434,23 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, "--ipc");
 		kb_argv_add(&a, "host");
 	}
-	if (!p->process) {
+	/*
+	 * A PID NAMESPACE OF ITS OWN COMES WITH THE RIGHT TO CHOOSE A PID IN
+	 * IT. Each launch runs kdos-boxinit --launch as the box's root, which
+	 * makes the application's process with clone3() and set_tid at one of
+	 * the box's tray pids (box_tray_pid). The kernel lets only a holder of
+	 * CAP_CHECKPOINT_RESTORE in the user namespace that owns the PID
+	 * namespace name a pid, so the box's root gets it, and the launch drops
+	 * it from the application's bounding set. podman's own seccomp profile
+	 * lets clone3 through; one that answers it with ENOSYS, as Docker's
+	 * does, leaves every launch at whatever pid comes next and its tray
+	 * icon's bus name refused.
+	 */
+	if (!profile_private_pids(p)) {
 		kb_argv_add(&a, "--pid");
 		kb_argv_add(&a, "host");
+	} else {
+		kb_argv_add(&a, "--cap-add=CAP_CHECKPOINT_RESTORE");
 	}
 	if (p->pids > 0)
 		kb_argv_addf(&a, "--pids-limit=%d", p->pids);
@@ -484,6 +500,18 @@ int pack_box_create(const Profile *p, const char *merged,
 	 * not have and nothing starts. It is the `home` directory inside the
 	 * box's layer directory, never the layer directory itself, which also
 	 * holds kdos-packd's upper and work directories.
+	 *
+	 * A SHARED HOME HAS THE BOX'S OWN ~/.local/bin OVER IT, the `bin`
+	 * directory in the same layer directory. The host's ~/.local/bin holds
+	 * the store's shims, links to /usr/local/bin/kdos-appbox, which the box
+	 * does not have. A boxed program that writes its own command there
+	 * follows the link into the box's root-owned /usr/local/bin and fails
+	 * with EACCES (Logseq installs its CLI at ~/.local/bin/logseq at every
+	 * start, and opens on that error), and one that writes where no shim
+	 * stands puts a command that runs only inside the box onto the host's
+	 * PATH, ahead of /usr/bin. The host directory is made here, as the
+	 * user: a mount point the engine made would belong to the box's root,
+	 * a subordinate uid, and no shim could be written into it again.
 	 */
 	if (p->privhome) {
 		char *h = profile_home(p->name);
@@ -495,8 +523,19 @@ int pack_box_create(const Profile *p, const char *merged,
 		free(ph);
 		free(h);
 	} else {
+		char *h = profile_home(p->name);
+		char *bb = kb_path_join(h, "bin");
+		char *lb = kb_path_join(home, ".local/bin");
+
 		kb_argv_add(&a, "--volume");
 		kb_argv_addf(&a, "%s:%s:rslave", home, home);
+		if (kb_mkdir_p(bb) == 0 && kb_mkdir_p(lb) == 0) {
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s", bb, lb);
+		}
+		free(lb);
+		free(bb);
+		free(h);
 	}
 
 	/*

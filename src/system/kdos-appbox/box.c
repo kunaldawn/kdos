@@ -73,9 +73,12 @@ void profile_defaults(Profile *p, const char *box)
 {
 	memset(p, 0, sizeof(*p));
 	snprintf(p->name, sizeof(p->name), "%s", box);
-	/* Everything shared: exactly what a plain `distrobox create` does, so a
-	 * box with no profile file behaves identically to one with a default. */
+	/* Everything shared, as a plain `distrobox create` shares it, except
+	 * the PID namespace, which `process = -1` leaves to the box's lane
+	 * (profile_private_pids). A box with no profile file behaves
+	 * identically to one with a default. */
 	p->persist = PERSIST_PERSISTENT;
+	p->process = -1;
 	p->wayland = 1;
 	p->audio = 1;
 	p->gpu = 1;
@@ -135,6 +138,29 @@ int box_lane(const Profile *p)
 	    (!p->base[0] && p->image[0]))
 		return BOX_LANE_DISTROBOX;
 	return BOX_LANE_PACK;
+}
+
+/*
+ * A PACK BOX AND A STORE BOX HAVE A PID NAMESPACE OF THEIR OWN unless the
+ * profile says `processes = shared`: their applications start through
+ * kdos-boxinit at the box's tray pids (box_tray_pid), which only a
+ * namespace the box owns can give. A development box is distrobox's, whose
+ * own default shares the host's.
+ */
+int profile_private_pids(const Profile *p)
+{
+	if (p->process >= 0)
+		return p->process;
+	return box_lane(p) != BOX_LANE_DISTROBOX;
+}
+
+long box_tray_pid(const char *box, int i)
+{
+	unsigned h = 2166136261u;	/* FNV-1a */
+
+	for (const unsigned char *c = (const unsigned char *)box; *c; c++)
+		h = (h ^ *c) * 16777619u;
+	return 1024 + (long)(h % BOX_TRAY_STRIDE) + (long)i * BOX_TRAY_STRIDE;
 }
 
 /*
@@ -588,10 +614,11 @@ int profile_load(Profile *p, const char *box)
 /*
  * EVERY PROCESS OF A BOX, SIGNALLED BY THIS PROGRAM AND NOT BY `podman stop`.
  *
- * A box created with `--pid host` and no cgroup of its own — every store box,
- * and a pack box in a login with no delegated subtree — sits in the login's
- * own cgroup. podman stops a container that has no PID namespace of its own
- * through `crun kill --all`, and with no cgroup to list, that signals the
+ * A box created with `--pid host` and no cgroup of its own — a store box
+ * whose profile says `processes = shared`, and such a pack box in a login
+ * with no delegated subtree — sits in the login's own cgroup. podman stops a
+ * container that has no PID namespace of its own through `crun kill --all`,
+ * and with no cgroup to list, that signals the
  * box's init and the init's descendants (crun's kill-all-without-cgroup.patch)
  * and leaves running every application the box's launches exec'd, so
  * kdos-box stop signals those itself; `podman kill` reaches the init alone.
@@ -1310,7 +1337,7 @@ static void profile_render(const Profile *p, char *buf, size_t cap)
 		 p->netnone ? "none" : p->netns ? "private" : "host",
 		 p->ipc ? "private" : "shared",
 		 p->devsys ? "private" : "shared",
-		 p->process ? "private" : "shared",
+		 profile_private_pids(p) ? "private" : "shared",
 		 p->privhome ? "private" : "shared",
 		 p->init ? "yes" : "no",
 		 p->wayland ? "yes" : "no",
@@ -1384,7 +1411,7 @@ static void create_key_value(const Profile *p, int k, char *out, size_t n)
 				  : p->netns ? "private" : "host"); break;
 	case 4:  snprintf(out, n, "%d", p->ipc); break;
 	case 5:  snprintf(out, n, "%d", p->devsys); break;
-	case 6:  snprintf(out, n, "%d", p->process); break;
+	case 6:  snprintf(out, n, "%d", profile_private_pids(p)); break;
 	case 7:  snprintf(out, n, "%d", p->privhome); break;
 	case 8:  snprintf(out, n, "%d", p->init); break;
 	case 9:  snprintf(out, n, "%d", p->gpu); break;
@@ -1672,8 +1699,9 @@ void profile_print(const Profile *p)
 		       p->ipc ? "--unshare-ipc" : "--ipc host");
 		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
 		       p->devsys ? "--unshare-devsys" : "/dev and /sys bind-mounted");
-		printf("processes   = %-11s %s\n", p->process ? "private" : "shared",
-		       p->process ? "--unshare-process" : "--pid host");
+		printf("processes   = %-11s %s\n",
+		       profile_private_pids(p) ? "private" : "shared",
+		       profile_private_pids(p) ? "--unshare-process" : "--pid host");
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
 		       p->privhome ? "--home" : "the user's own $HOME");
 	} else {
@@ -1688,9 +1716,15 @@ void profile_print(const Profile *p)
 		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
 		       p->devsys ? "podman's own /dev and /sys"
 				 : "/dev and /sys bind-mounted");
-		printf("processes   = %-11s %s\n", p->process ? "private" : "shared",
-		       p->process ? "a PID namespace of its own (podman's default)"
-				  : "--pid host");
+		if (profile_private_pids(p)) {
+			printf("processes   = %-11s a PID namespace of its own "
+			       "(podman's default); applications start at its "
+			       "tray pids", "private");
+			for (int i = 0; i < BOX_TRAY_PIDS; i++)
+				printf(" %ld", box_tray_pid(p->name, i));
+			putchar('\n');
+		} else
+			printf("processes   = %-11s --pid host\n", "shared");
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
 		       p->privhome ? "its layer directory's home, bound at $HOME"
 				   : "the user's own $HOME, bound in");
@@ -2144,7 +2178,7 @@ int box_create(const Profile *p)
 		kb_argv_add(&a, "--unshare-ipc");
 	if (p->devsys)
 		kb_argv_add(&a, "--unshare-devsys");
-	if (p->process)
+	if (profile_private_pids(p))
 		kb_argv_add(&a, "--unshare-process");
 	if (p->init)
 		kb_argv_add(&a, "--init");

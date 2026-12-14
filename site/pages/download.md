@@ -149,11 +149,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
 
 The QEMU command above gives the guest (the system inside the virtual machine) no 3D
 acceleration, so the desktop draws in software, as in any virtual machine without it. The desktop
-works that way, with two limits:
-
-- Phosphor mode cannot be turned on.
-- Boxed GTK 4 applications (see [Adding software](#adding-software))
-  [crash at start on the software renderer](book:06-reference/known-gaps.md#gtk-4-and-libadwaita-programs-in-a-box-crash-at-start-on-a-virtual-machines-software-renderer).
+works that way, except that Phosphor mode cannot be turned on.
 
 In VirtualBox 7, set the machine up like this:
 

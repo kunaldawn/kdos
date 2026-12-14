@@ -607,32 +607,21 @@ static void box_env(KbArgv *a, const Profile *prof, const char *pack,
 
 	/*
 	 * DISPLAY, for a box that is handed X11 (profile_x11): every box
-	 * whose profile does not say `x11 = no`. The socket is the authority
-	 * — KWin exports DISPLAY only into what the session started, and a
-	 * launch from a prompt may not have it — and the cookie is the box's
-	 * copy in its own runtime directory, or the session's own where the
-	 * box shares that directory. A box that says `x11 = no` is told there
-	 * is no display, so a toolkit with an X11 fallback does not reach for
-	 * one it would be refused.
+	 * whose profile does not say `x11 = no`. KWin exports DISPLAY only into
+	 * what the session started, so a launch from a prompt outside it has
+	 * none, and launch_prepare() has already put the session's display and
+	 * cookie into this environment (x11_session_env). The cookie is the
+	 * box's copy in its own runtime directory, or the session's own where
+	 * the box shares that directory. A box that says `x11 = no` is told
+	 * there is no display, so a toolkit with an X11 fallback does not reach
+	 * for one it would be refused.
 	 */
 	if (l->x11) {
 		const char *display = getenv("DISPLAY");
 		const char *xa = getenv("XAUTHORITY");
 
-		if (display && *display) {
+		if (display && *display)
 			kb_argv_addf(a, "DISPLAY=%s", display);
-		} else {
-			DIR *d = opendir("/tmp/.X11-unix");
-			struct dirent *e;
-			while (d && (e = readdir(d))) {
-				if (e->d_name[0] == 'X' && e->d_name[1]) {
-					kb_argv_addf(a, "DISPLAY=:%s", e->d_name + 1);
-					break;
-				}
-			}
-			if (d)
-				closedir(d);
-		}
 		if (l->private_layout)
 			kb_argv_addf(a, "XAUTHORITY=%s/Xauthority",
 				     box_inbox_rundir());
@@ -733,6 +722,7 @@ static void launch_prepare(const Profile *p, const char *launcher,
 	l->private_layout = b.private_rundir = layout == 1;
 	l->a11y = box_a11y_wanted();
 
+	x11_session_env();
 	if (rundir_prepare(p) != 0)
 		kb_die("%s: its private runtime directory could not be made", p->name);
 
@@ -917,9 +907,38 @@ static int run_pack(int argc, char **argv, int wait)
 	} else {
 		kb_argv_add(&a, "--interactive");
 	}
-	kb_argv_addf(&a, "--user=%u:%u", (unsigned)getuid(), (unsigned)getgid());
+	/*
+	 * IN A BOX WITH A PID NAMESPACE OF ITS OWN THE APPLICATION STARTS AT
+	 * ONE OF THE BOX'S TRAY PIDS (box_tray_pid), so the names its tray
+	 * icon asks the bus for are the ones the keeper's proxy may own.
+	 * Choosing a pid takes the box's root, so the exec is root's and
+	 * kdos-boxinit --launch, bind-mounted into every pack and store box,
+	 * makes the application's process at the first free tray pid, becomes
+	 * this user in it and runs the application; it stays to pass on
+	 * SIGTERM, SIGHUP, SIGUSR1 and SIGUSR2 and to hand podman the
+	 * application's exit status.
+	 */
+	if (profile_private_pids(&p)) {
+		kb_argv_add(&a, "--user=0:0");
+	} else {
+		kb_argv_addf(&a, "--user=%u:%u", (unsigned)getuid(),
+			     (unsigned)getgid());
+	}
 	kb_argv_addf(&a, "--workdir=%s", kb_home_dir());
 	kb_argv_add(&a, g_box);
+	if (profile_private_pids(&p)) {
+		char pids[16 * BOX_TRAY_PIDS];
+		size_t o = 0;
+
+		for (int t = 0; t < BOX_TRAY_PIDS; t++)
+			o += snprintf(pids + o, sizeof(pids) - o, "%s%ld",
+				      t ? "," : "", box_tray_pid(g_box, t));
+		kb_argv_add(&a, "/usr/libexec/kdos-boxinit");
+		kb_argv_add(&a, "--launch");
+		kb_argv_addf(&a, "%u", (unsigned)getuid());
+		kb_argv_addf(&a, "%u", (unsigned)getgid());
+		kb_argv_addf(&a, "%s", pids);
+	}
 	/* box_env writes `env NAME=value …` in front of the command, so the
 	 * environment reaches the app the same way in both lanes and there is
 	 * one place where GTK_USE_PORTAL and the rest are decided. */

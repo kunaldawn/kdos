@@ -1637,8 +1637,8 @@ Qt 6 is split into modules, each a port named `qt6-*`, and `qt6-qtbase` is the o
 on. Read this when you bump Qt, add a Qt module, or wonder why a Qt program behaves as it does on
 KDOS.
 
-**One release, moved together.** Every `qt6-*` module but `qt6-qtwebengine` and `qt6-qtwebview` is
-one Qt release, and the set moves and is rebuilt together. The modules use `qt6-qtbase`'s private
+**One release, moved together.** Every `qt6-*` module but `qt6-qtwebengine` is one Qt release, and
+the set moves and is rebuilt together. The modules use `qt6-qtbase`'s private
 headers, which carry no compatibility promise from one release to the next, so a module left
 behind fails to compile or breaks at run time.
 
@@ -1686,22 +1686,34 @@ path set in one module alone would scatter it away from the rest.
 
   The port's `kfs.md` and each patch's own header say more about why.
 
-**The modules on their own versions.** Three ports do not follow the set exactly:
+**The modules on their own versions.** Two ports do not follow the set exactly:
 
-- **`qt6-qtwebengine`.** Qt WebEngine is released on its own schedule, after the rest of a Qt
-  release or under a version of its own. The port holds the newest stable Qt WebEngine release and
-  is built against whichever `qt6-qtbase` the set is at.
-- **`qt6-qtwebview`** links Qt WebEngine's private libraries and stays at Qt WebEngine's version.
+- **`qt6-qtwebengine`.** Qt numbers Qt WebEngine by the Chromium it builds, so the release made for
+  a Qt minor release carries a version of its own: Qt WebEngine 6.140 is the one for Qt 6.12, built
+  on Chromium 140. The port holds the Qt WebEngine line made for the set's minor release and is
+  built against the set's `qt6-qtbase`. Its recipe carries `series =` that line (`6.140`), so the
+  checker offers its patch releases and never the next line, which belongs to the next Qt.
+  `qt6-qtwebview`, which links Qt WebEngine's private libraries, is a module of the set and stays
+  at the set's version; Qt WebView of a Qt release is built against that release's Qt WebEngine.
 - **`python3-pyside6`** is generated from the Qt headers of one minor release and its patch
   releases come after Qt's, so it stays at the set's minor version and may lag its patch release.
 
-While Qt has published no Qt WebEngine for the set's release, the `qt6-qtwebengine` and
-`qt6-qtwebview` recipes both carry `series =` the newest Qt WebEngine line (`6.11`), so the
-checker does not offer either of them the set's version.
+**Chromium from Qt's branch.** Qt WebEngine builds Chromium from Qt's fork, `qtwebengine-chromium`,
+in the branch named for its Chromium (`140-based`). Qt backports Chromium's security fixes to that
+branch as they are published, and a Qt WebEngine release carries only those made before its tag.
+The recipe therefore takes two sources: Qt WebEngine's release tag from GitHub, whose
+`src/3rdparty` is an empty submodule directory, and the branch at one commit, the `_chromium`
+helper, which `build.sh` moves into that directory. The commit is the one `qtwebengine`'s branch
+for the next patch release (`6.140.1`) pins as its `src/3rdparty` submodule, the commit Alpine
+builds too; a GitHub archive of a commit is named by its `sha256 =` like any other source. The
+port's `kfs.md` says what the commit carries.
 
-`testing/preflight.sh` refuses a tree that breaks any of the three rules: a `qt6-*` module at a
-version other than the set's, Qt WebEngine and Qt WebView at two versions, or PySide6 at another
-minor version. It proves itself first on `testing/fixtures/qtset`.
+`testing/preflight.sh` refuses a tree that breaks any of the three rules: a `qt6-*` module other
+than Qt WebEngine at a version other than the set's, Qt WebEngine on a line made for another Qt
+minor release, or PySide6 at another minor version. Which Qt minor release a Qt WebEngine line is
+made for is a table in the check, one row per line (`6.140` for `6.12`); a line the table does not
+name is refused until a row is added, and a version numbered the old way (`6.11.3`) is its own Qt
+minor release. It proves itself first on `testing/fixtures/qtset`.
 
 ### KDE Frameworks, Plasma and Gear
 
@@ -4120,7 +4132,8 @@ apply:
   - the slots (`llvm21`, `clang21`, `lld21`, `lua54`, `openssl3`);
   - ports held to an upstream major line (`docbook-xml` and `opencv` on 4, `opencascade` on 7,
     `openldap` on 2.6, `pngquant` and `zxing-cpp` on 2);
-  - `qt6-qtwebengine` and `qt6-qtwebview` on 6.11, the newest line Qt WebEngine has released;
+  - `qt6-qtwebengine` on 6.140, the Qt WebEngine line made for the Qt set's minor release, and
+    `python3-pyqt6-webengine` with it;
   - a hold a consumer forces: `python3-pydantic-core`, at the one version the pydantic vendored in
     `ocrmypdf` names; `openvdb` on 13.0, the line Blender pins; `uranium` on 5.13, the line `cura`
     stays on; `wine-mono` at the one version Wine's `MONO_VERSION` names, so it moves only with

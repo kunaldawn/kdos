@@ -8,6 +8,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+rmdir src/3rdparty
+mv "$SRC_ROOT/qtwebengine-chromium-$_chromium" src/3rdparty
 for p in 0001-Enable-building-on-musl 0002-temp-failure-retry \
 	0003-qt-musl-mallinfo 0004-qt-musl-resolve \
 	0005-qtwebengine-missing-include 0006-no-execinfo 0007-musl-sandbox \
@@ -19,6 +21,7 @@ patch -p1 -i "$PORT_SRC/gn-cstdint.patch"
 patch -p1 -i "$PORT_SRC/gn-ldflags.patch"
 patch -p1 -i "$PORT_SRC/sandbox-path-max.patch"
 patch -p1 -i "$PORT_SRC/userns-probe-no-malloc.patch"
+patch -p1 -i "$PORT_SRC/add-missing-header-for-dev_t.patch"
 export CFLAGS="$CFLAGS -D_LARGEFILE64_SOURCE -Wno-builtin-macro-redefined -Wno-deprecated-declarations"
 export CXXFLAGS="$CXXFLAGS -D_LARGEFILE64_SOURCE -Wno-builtin-macro-redefined -Wno-deprecated-declarations"
 export NINJAFLAGS="$MAKEFLAGS"

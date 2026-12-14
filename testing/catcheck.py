@@ -59,7 +59,7 @@
 #              Frameworks 5 or Qt widgets rt-qt (and, on rt-kde, the row's own
 #              `env QT_QPA_PLATFORMTHEME=gtk3`, since trixie's
 #              plasma-integration is Qt 6 only), each a FAIL because the
-#              program otherwise draws in Qt's built-in light palette, and a
+#              program otherwise takes no platform theme, and a
 #              WARN for a row reached only through `cmd`, which draws only
 #              what a command opens. The finding names the row's packages
 #              that pull the toolkit. GTK 3 or 4 in a row's own layer off

@@ -91,6 +91,36 @@ int kn_parse_restarts(const char *json, KnRestarts *out)
 	return 1;
 }
 
+/* A finding's "cves" string, read in the document and never through a fixed
+ * copy: a browser engine's list of a hundred ids runs far past any buffer,
+ * and a copy cut short would count too few ids and, keyed on, take an id
+ * added past the cut for no change. Ids are separated by commas or spaces;
+ * an escape is one character of an id. The key hashes the string as the
+ * document spells it, and the count is returned. */
+static int read_ids(const char *v, char *key, size_t keycap)
+{
+	const char *s;
+	int ids = 0, in = 0;
+
+	kn_hash_hex("", 0, key, keycap);
+	v = json_ws(v);
+	if (!v || *v != '"')
+		return 0;
+	for (s = ++v; *v && *v != '"'; v++) {
+		if (*v == ',' || *v == ' ') {
+			in = 0;
+			continue;
+		}
+		if (*v == '\\' && v[1])
+			v++;
+		if (!in)
+			ids++;
+		in = 1;
+	}
+	kn_hash_hex(s, (size_t)(v - s), key, keycap);
+	return ids;
+}
+
 int kn_parse_cve(const char *json, KnCve *out)
 {
 	const char *f;
@@ -106,23 +136,14 @@ int kn_parse_cve(const char *json, KnCve *out)
 		json_str(json_get(e, "port"), k->port, sizeof(k->port));
 		json_str(json_get(e, "version"), k->version, sizeof(k->version));
 		json_str(json_get(e, "fixed_in"), k->fixed, sizeof(k->fixed));
-		json_str(json_get(e, "cves"), k->cves, sizeof(k->cves));
 		if (!k->port[0])
 			continue;
 		/* Each comma-separated id is one vulnerability; an entry with
 		 * none recorded still counts as one known problem. */
 		{
-			int ids = 0;
+			int ids = read_ids(json_get(e, "cves"), k->cvekey,
+					   sizeof(k->cvekey));
 
-			for (char *c = k->cves; *c;) {
-				while (*c == ',' || *c == ' ')
-					c++;
-				if (!*c)
-					break;
-				ids++;
-				while (*c && *c != ',')
-					c++;
-			}
 			out->ncve += ids ? ids : 1;
 		}
 		out->n++;

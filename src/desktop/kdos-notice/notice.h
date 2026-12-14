@@ -46,6 +46,10 @@ enum {
 const char *kn_kind_name(int kind);
 int kn_kind_of(const char *name);
 
+/* FNV-1a of len bytes of s, as 16 hex digits: a key that fits one line of
+ * the state file whatever the size of what it stands for. */
+void kn_hash_hex(const char *s, size_t len, char *out, size_t n);
+
 /* ── facts ─────────────────────────────────────────────────────────────── */
 
 #define KN_PROCS 64
@@ -69,7 +73,7 @@ typedef struct {
 	char port[64];
 	char version[64];
 	char fixed[64];
-	char cves[512];		/* "CVE-a,CVE-b"                      */
+	char cvekey[17];	/* kn_hash_hex of the whole "cves"    */
 } KnFinding;
 
 typedef struct {

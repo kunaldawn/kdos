@@ -15,6 +15,13 @@ In order, `kdos-boxinit`
 
 What each step is for is in [The box](../../../docs/kdos/03-architecture/packs-and-boxes.md#the-box).
 
+The same program, run as `kdos-boxinit --launch <uid> <gid> <pid>[,<pid>…] <program> …`, starts
+one application in a box with a process namespace of its own. kdos-appbox runs it as the box's root
+for every launch into such a box, with the box's four tray pids. It makes the application's process
+with `clone3()` at the first of those pids no process holds, takes your gid and uid in it, runs the
+application and exits with its status. The pids, and why a tray icon needs them, are in
+[The tray pids](../../../docs/kdos/04-programs/kdos-appbox.md#the-tray-pids).
+
 The package installs one file, `/usr/libexec/kdos/kdos-boxinit`. It is not run on the host.
 [kdos-appbox](#port-kdos-appbox) bind-mounts it read-only into the box at
 `/usr/libexec/kdos-boxinit`, which makes the host's file visible inside the box, and names it as
@@ -46,6 +53,20 @@ It is a process 1, with process 1's obligations. If it exits, the container goes
 It must also keep reaping: a process that has exited stays in the kernel's process table as a
 zombie until its parent collects it, and orphaned processes fall to process 1. If it stops
 reaping, every application that exits leaves a zombie until the process table fills.
+
+As `--launch` it is not process 1: it is the exec podman waits for, and stays as the
+application's parent, passing on `SIGTERM`, `SIGHUP`, `SIGUSR1` and `SIGUSR2`. Its child drops
+`CAP_CHECKPOINT_RESTORE` from its bounding set before it takes your ids, and exits 126 rather than
+run the program as root when it cannot take them.
+
+The pid is named through `clone3()`'s `set_tid`, which needs `CAP_CHECKPOINT_RESTORE` in the user
+namespace that owns the box's process namespace and nothing else: no writable `/proc/sys`. The
+kernel takes the pid in the same call that makes the process, so no other process of the box can
+take it in between, and answers `EEXIST` while a process holds it, which moves the launch to the
+next pid. A refusal of another kind (`EPERM` without the capability, `ENOSYS` under a seccomp
+filter that blocks `clone3()`, as Docker's default one does) falls back to a plain `fork()` with a
+warning. The child of a raw `clone3()` is not `fork()`'s: the C library's record of the thread is
+still the parent's, so the child makes system calls and the exec and calls nothing that reads it.
 
 It runs as the box's root. It takes the box's name and the account it writes from its
 environment: kdos-appbox passes `KDOS_BOX`, `KDOS_BOX_USER`, `KDOS_BOX_UID`, `KDOS_BOX_GID` and

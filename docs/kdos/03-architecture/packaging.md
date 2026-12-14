@@ -3883,11 +3883,19 @@ Five details each change the answer:
   is 1.4.3.
 - **A `secdb =` key in a recipe maps a port whose name differs from Alpine's.**
 
-Three things to keep in mind when reading a report:
+Four things to keep in mind when reading a report:
 
 - A package the database does not carry is reported as UNKNOWN, never as clean. A large part of
   the tree is in that state and the summary says so.
 - A fix Alpine never shipped is invisible to the check.
+- A fix Alpine ships as its own patch, in any packaging revision of one upstream version, `-r0`
+  included, is credited to that upstream version, because the revision is stripped. Alpine builds
+  Qt WebEngine 6.140.0 with Chromium fixes taken from Qt's branch after the release and records
+  them under `6.140.0-r0` to `6.140.0-r7`; the `6.140.0-r0` row already names fixes the release
+  does not carry. A pin of the 6.140.0 release alone therefore reads as clear of CVEs its source
+  still has. `qt6-qtwebengine` builds a Chromium commit named in its recipe rather than the
+  release's, and its `kfs.md` says which of Alpine's revisions that commit matches. Whether a
+  release carries a fix is read in upstream's release, never in the report.
 - The database's age is printed with every run, with a warning once it is more than 180 days old.
 
 ### Bundled copies

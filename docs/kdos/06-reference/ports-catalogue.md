@@ -3255,9 +3255,9 @@ The Qt 6 modules, and everything in `group = qt6`. 32 ports, under `ports/core/q
 | `qt6-qtvirtualkeyboard` | 6.12.1 | Qt 6 Virtual Keyboard — an on-screen keyboard input method with word prediction for Qt applications | `43_toolkits` |
 | `qt6-qtwayland` | 6.12.1 | Qt 6 Wayland compositor library and the client decoration and shell plugins | `43_toolkits` |
 | `qt6-qtwebchannel` | 6.12.1 | Qt 6 WebChannel — QObjects shared with HTML and JavaScript clients | `43_toolkits` |
-| `qt6-qtwebengine` | 6.11.3 | Qt 6 WebEngine and Qt PDF — the Chromium web engine as Qt widgets and Qt Quick types | `43_toolkits` |
+| `qt6-qtwebengine` | 6.140.0 | Qt 6 WebEngine and Qt PDF — the Chromium web engine as Qt widgets and Qt Quick types | `43_toolkits` |
 | `qt6-qtwebsockets` | 6.12.1 | Qt 6 WebSockets — RFC 6455 client and server | `43_toolkits` |
-| `qt6-qtwebview` | 6.11.3 | Qt 6 WebView — web content in a Qt Quick item, rendered through Qt WebEngine | `43_toolkits` |
+| `qt6-qtwebview` | 6.12.1 | Qt 6 WebView — web content in a Qt Quick item, rendered through Qt WebEngine | `43_toolkits` |
 
 Notes:
 
@@ -3274,8 +3274,10 @@ Notes:
   carries the audio to PipeWire.
 - `qt6-qtwayland`: `TEST_dmabuf_client_buffer=ON` is required: configure runs that test before it
   has looked EGL up, so it fails however the headers stand, and the dmabuf client buffer is dropped.
-- `qt6-qtwebengine`: `NINJAFLAGS` is the only job limit of the Chromium build inside Qt's; unset, it
-  starts a job per core at 2–3 GB each. FFmpeg, libvpx and libxml2 stay Chromium's bundled copies:
+- `qt6-qtwebengine`: the version is Qt WebEngine's own line (6.140 for Qt 6.12), and Chromium is
+  a second source, Qt's `qtwebengine-chromium` branch at a commit newer than the release's.
+  `NINJAFLAGS` is the only job limit of the Chromium build inside Qt's; unset, it starts a job per
+  core at 2–3 GB each. FFmpeg, libvpx and libxml2 stay Chromium's bundled copies:
   the ffmpeg port is a newer major than Chromium's media code accepts, VA-API does not build
   against a system libvpx, and Blink's XSLT code is written to an older libxml2 API.
 
@@ -3574,11 +3576,12 @@ Notes:
   processes of a scope's descendant cgroups as the scope's own, and `login-cgroup-root.patch` roots
   the application model at an elogind login's cgroup, so System Monitor lists each box as an
   application.
-- `kwin`: carries three patches. `kdos-crt.patch` builds the `kdos_crt` effect behind Phosphor mode
+- `kwin`: carries four patches. `kdos-crt.patch` builds the `kdos_crt` effect behind Phosphor mode
   into KWin, because KWin's loader refuses an out-of-tree effect built against any other 6.8.x
   point release. `sandbox-policy.patch` refuses a sandboxed client the desktop-shell globals unless
-  its box grants them, and `sandbox-badge.patch` exposes a window's sandbox engine, app id and
-  instance id to the title bar and to scripts.
+  its box grants them, `sandbox-badge.patch` exposes a window's sandbox engine, app id and
+  instance id to the title bar and to scripts, and `sandbox-dmabuf.patch` offers a sandboxed
+  client linux-dmabuf at version 5, the version Debian 13's GTK 4 implements.
 - `plasma-wayland-protocols`: qt6-qtbase stays in `depends` though nothing is compiled: ECM's
   KDEInstallDirs asks Qt's `qtpaths` for its prefix and stops without it.
 
@@ -4780,7 +4783,7 @@ under `ports/core/sci-libs/`.
 | `fftw` | 3.3.11 | Fast Fourier transform library | `41_system` |
 | `gsl` | 2.8 | GNU Scientific Library — numerical routines outside linear algebra | `41_system` |
 | `hdf5` | 2.3.0 | Hierarchical Data Format library for scientific data | `41_system` |
-| `kissfft` | 131.2.0 | Small mixed-radix fast Fourier transform library in C, real and complex, in one or more dimensions | `41_system` |
+| `kissfft` | 131.2.0.git20261118 | Small mixed-radix fast Fourier transform library in C, real and complex, in one or more dimensions | `41_system` |
 | `libcerf` | 3.9 | Complex error, Faddeeva, Voigt and Dawson functions | `41_system` |
 | `libmed` | 6.0.1 | MED-file, the Salome mesh and field format library over HDF5 (FreeCAD FEM meshes) | `41_system` |
 | `matio` | 1.6.0 | Reads and writes MATLAB MAT files, v4, v5 and the HDF5-based v7.3 | `41_system` |
@@ -5587,7 +5590,7 @@ python3-* GUI toolkit, desktop and D-Bus bindings. 17 ports, under `ports/core/p
 | `python3-pyqt5-sip` | 12.20.1 | The sip runtime module every PyQt5 extension is linked through | `41_system` |
 | `python3-pyqt6` | 6.12.1 | Python bindings for Qt 6, which Calibre, Anki, QGIS, Picard and git-cola are written in | `43_toolkits` |
 | `python3-pyqt6-sip` | 13.13.1 | The sip runtime module every PyQt6 extension is linked through | `41_system` |
-| `python3-pyqt6-webengine` | 6.11.0 | QtWebEngine from Python, for the Calibre viewer, Anki and Spyder | `43_toolkits` |
+| `python3-pyqt6-webengine` | 6.140.1 | QtWebEngine from Python, for the Calibre viewer, Anki and Spyder | `43_toolkits` |
 | `python3-pyqtgraph` | 0.14.0 | Fast plotting and image display for Python on Qt and NumPy | `43_toolkits` |
 | `python3-qtpy` | 2.4.3 | One Qt import layer over PyQt6, for git-cola and Spyder | `43_toolkits` |
 | `python3-urwid` | 5.2.1 | Console user interface library for python | `41_system` |
@@ -5611,7 +5614,8 @@ Notes:
   [known gaps](known-gaps.md#a-pyqt5-program-that-also-uses-pythons-ssl-or-hashlib-can-crash).
   The install runs with `-j1`: the generated install rules race.
 - `python3-pyqt6-webengine`: its bindings are generated against the `.sip` files `python3-pyqt6`
-  installs, so the two must be the same release. The install runs with `-j1`.
+  installs, so it must be the release made for that PyQt6's Qt minor release, numbered as Qt
+  WebEngine is (6.140 for Qt 6.12). The install runs with `-j1`.
 - `python3-wxpython`: the sdist's sip-generated C++ is built as shipped, so its release must match
   the `wxwidgets` port's; `build.py` fetches waf unless the sdist's `bin/` carries the pinned
   `waf-<version>`, so a release without it fails the offline build.

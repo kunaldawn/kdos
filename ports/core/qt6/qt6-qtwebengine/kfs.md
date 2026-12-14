@@ -10,12 +10,16 @@ QtPdfWidgets libraries and their Qt Quick types.
 Qt applications that show web content, help pages or PDFs link this port. Its Python bindings
 are [python3-pyqt6-webengine](#port-python3-pyqt6-webengine).
 
-The Chromium source is bundled inside the Qt release archive, under `src/3rdparty/chromium`.
-It is built by a GN and ninja run of its own, which Qt's CMake build starts inside itself. GN
-writes Chromium's build files and ninja runs the compile steps they list.
+The Chromium source is the port's second source: Qt's fork, `qtwebengine-chromium`, at the
+commit named by the recipe's `_chromium` helper on the `140-based` branch. The first source, Qt
+WebEngine's release tag, holds `src/3rdparty` as an empty submodule directory, and `build.sh`
+moves the second source's tree into it. Chromium is built by a GN and ninja run of its own, which
+Qt's CMake build starts inside itself. GN writes Chromium's build files and ninja runs the compile
+steps they list.
 
-Unlike every other `qt6-*` module, this port follows Qt WebEngine's own release schedule. It is
-built against whichever [qt6-qtbase](#port-qt6-qtbase) the set is at (see
+Unlike every other `qt6-*` module, this port carries a version of its own: Qt numbers Qt
+WebEngine by the Chromium it builds, and 6.140 is the line made for Qt 6.12. It is built against
+the set's [qt6-qtbase](#port-qt6-qtbase) (see
 [How Qt 6 is built](../../../../docs/kdos/05-developer/writing-ports.md#how-qt-6-is-built)).
 
 ## Flags
@@ -88,8 +92,6 @@ built against whichever [qt6-qtbase](#port-qt6-qtbase) the set is at (see
 
 ## Patches
 - `0001-Enable-building-on-musl.patch` — removes the configure check that refuses to build Qt WebEngine on Linux without glibc, the GNU C library.
-- `0002-temp-failure-retry.patch` — defines glibc's `TEMP_FAILURE_RETRY` macro in the sandbox helper's `process_util.h`. The macro retries a call while it fails with `EINTR`, and musl does not provide it.
-- `0003-qt-musl-mallinfo.patch` — compiles the calls to `mallinfo()` and `mallinfo2()` in Chromium's memory reporting only with glibc. musl's allocator has neither, and the malloc usage figure is reported as 0.
 - `0004-qt-musl-resolve.patch` — compiles Chromium's resolver-reloading code (`dns_reloader.cc`) and its calls only with glibc. It also makes `ScopedResState` clear and initialise the global `_res` state, as upstream does on OpenBSD, and free nothing when it is done; the patch notes that musl's `res_init()` allocates nothing.
 - `0005-qtwebengine-missing-include.patch` — adds `<time.h>` to the includes of the Linux system-call header `linux_syscall_support.h`.
 - `0006-no-execinfo.patch` — prints a stack trace only with glibc. musl has no `<execinfo.h>` and no `backtrace()`, so a trace is empty.
@@ -104,6 +106,9 @@ built against whichever [qt6-qtbase](#port-qt6-qtbase) the set is at (see
 - `devtools-frontend-compress_files.patch` — makes the DevTools front end's `compress_files.js` compress its files one after another rather than all at once, which keeps that step's memory use to one file at a time.
 - `no-simd-fallback-fix.patch` — corrects the signature of WebAudio's scalar `Delay::ProcessARateVector()` fallback to match its declaration. The fallback is compiled only where neither x86 SIMD nor NEON is available, so this tree's x86-64 build never compiles it.
 - `sandbox-path-max.patch` — adds `<limits.h>` to the sandbox's `proc_util.cc`, which sizes a buffer with `PATH_MAX`; on musl no header it includes declares it.
+
+With `0003-qt-musl-mallinfo.patch`, Chromium's memory reports give the malloc usage as 0, since
+musl's allocator has neither `mallinfo()` nor `mallinfo2()`.
 
 `userns-probe-no-malloc.patch` is KDOS's own and is to be offered to Chromium, and to Alpine,
 whose musl build carries the same probe. The probe runs in the process that hosts Qt WebEngine,
@@ -127,3 +132,16 @@ The renderer sandbox confines the process that draws a web page. It is built on 
 user namespaces, a kernel feature that lets an ordinary user isolate a process, so no setuid
 helper is installed (see
 [setuid binaries](../../../../docs/kdos/03-architecture/security-model.md#setuid-binaries)).
+
+The `_chromium` commit, `06cf2ce`, is the one `qtwebengine`'s `6.140.1` branch pins as its
+`src/3rdparty` submodule, and the one Alpine builds 6.140.0 with. Its newest change is Qt's
+backport of CVE-2026-141711, of 8 December 2026. The 6.140.0 tag pins Chromium 161 commits
+earlier on the branch, without the security fixes Qt backported in between.
+
+[`kdos cve`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-cve) compares the port's
+version with Alpine's `6.140.0-r0` to `6.140.0-r7`, the revisions under which Alpine records those
+backports, and reads it as clear, because a revision is credited to its upstream version (see
+[Vulnerability tracking](../../../../docs/kdos/03-architecture/packaging.md#vulnerability-tracking)).
+The report is right for this port only while `_chromium` is the commit Alpine's newest revision
+builds; a fix Alpine takes in a later revision is one the port does not have, and the report does
+not show it. Moving `_chromium` to the next pinned commit, or to the `6.140.1` tag's, takes it.

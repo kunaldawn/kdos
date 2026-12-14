@@ -8042,6 +8042,12 @@ static void install_index_advice(const KpConf *c, int refused,
  * closure, as order_runtime routes each one, less what is installed and
  * what the index does not hold, against root_room(). 0 when it fits or
  * nothing is sized, -1 with the reason in `why`.
+ *
+ * Each package is matched under the build's recorded environment
+ * (build_env_for), as its member's own install matches it; with no record,
+ * under this process's. Matched under the installer's or a terminal's
+ * environment while a record exists, no stanza matches, nothing is counted
+ * and every group fits.
  */
 static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 		      const char *root, char *why, size_t cap)
@@ -8050,6 +8056,7 @@ static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 	long long inst = 0, dl = 0;
 	int r;
 
+	build_env_for(NULL);
 	kp_resolve(c, gr->ports, gr->n, ord);
 	order_runtime_set(c, ix, gr->ports, gr->n, 0, ord);
 	for (int i = 0; i < ord->n; i++) {

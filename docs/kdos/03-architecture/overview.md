@@ -361,7 +361,7 @@ The profile's `grant` key, described below, is read by KWin instead.
 | A runtime directory at `/run/user/<uid>`: the box's own, `$XDG_RUNTIME_DIR/kdos/box/<box>`, holding its tagged Wayland socket, its filtered session bus and links to the audio sockets, and never the session's own socket or bus | `wayland`, `audio` and `x11` decide which sockets are in it. A box distrobox made from another image sees the session's own directory, and no key changes that |
 | `/tmp` and `/dev/shm` | None |
 | `/dev` and `/sys` | `devices = private`; `gpu = yes` then binds `/dev/dri` back alone |
-| The host's network, IPC and process namespaces | `network = private` or `none`, `ipc = private`, `processes = private` |
+| The host's network and IPC namespaces, and the host's process namespace for a development box (a pack box and a store box have their own) | `network = private` or `none`, `ipc = private`, `processes = private` |
 | The print service's socket in `/run/cups`, when it exists at creation | None |
 
 What a box does not share is the host's root filesystem at its own paths. The box's `/usr` is

@@ -33,7 +33,7 @@ too):
 
 | Term | Meaning |
 |---|---|
-| **Box** | A rootless container that one application, or a working environment, runs in. By default it shares your home directory, `/tmp`, the host's network, IPC and process namespaces, and `/dev`, and sees a runtime directory of its own at `/run/user/<uid>`; a box profile can narrow each of these (see [The box](#the-box)) |
+| **Box** | A rootless container that one application, or a working environment, runs in. By default it shares your home directory, `/tmp`, the host's network and IPC namespaces, and `/dev`, and sees a runtime directory of its own at `/run/user/<uid>`. A pack box and a store box have a process namespace of their own, and a development box shares the host's. A box profile can change each of these (see [The box](#the-box)) |
 | **Catalogue** | The shipped list of every application KDOS knows how to build, expressed as Debian packages. It is not the [ports catalogue](../06-reference/ports-catalogue.md), which lists the host's own recipes |
 | **Pack** | A single file holding a read-only filesystem image (EROFS) with metadata, an icon and signatures appended. Extension `.kpack` |
 | **Runtime** | A layer shared by many applications, such as the GTK or Qt libraries, sitting between the base and an application |
@@ -212,7 +212,9 @@ and one that does both on the CPU. Three things are involved:
   into every box by default (see [the `gpu` key](#the-graphics-card-and-the-two-profile-keys)).
 - KWin, the program that puts every window on the screen, offers `linux-dmabuf` wherever there is
   a card. That is the Wayland protocol by which an application hands KWin a picture that is
-  already on the card.
+  already on the card. A box is offered it at version 5, the version Debian 13's GTK 4
+  implements, and the host at version 6
+  ([What a box may bind](../04-programs/kwin.md#what-a-box-may-bind)).
 - What decides whether video is decoded in hardware is `libva` plus a `*_drv_video.so` beside it.
 
 A browser whose stack has neither the library nor a driver beside it reports no hardware decoder
@@ -1014,14 +1016,16 @@ whole. How the check bounds that start, and its fallback for a log podman cannot
 [the launch path](../04-programs/kdos-appbox.md#the-launch-path), step 8.
 
 A box is created with the flag set distrobox uses for the same job, so an application behaves the
-same whatever its box is made of, and one flag distrobox does not have. What the box shares with
+same whatever its box is made of, and two things distrobox does not do. What the box shares with
 you follows from those flags:
 
 - It shares a user namespace with you (`--userns keep-id`), so the files in your home belong to the
   same user inside and out.
-- It shares the host's network, IPC and process namespaces unless its profile asks for its own. (A
+- It shares the host's network and IPC namespaces unless its profile asks for its own. (A
   namespace is the kernel's way of giving a group of processes its own view of one kind of
   resource.)
+- It has a process namespace of its own, and so cannot see your processes, unless its profile
+  says `processes = shared`.
 - `/tmp`, `$HOME` and `/dev/shm` are bound in.
 
 Its `/run/user/<uid>` is **its own runtime directory**, `$XDG_RUNTIME_DIR/kdos/box/<box>` on the
@@ -1075,6 +1079,15 @@ creates at `/usr/libexec/kdos-boxinit`, where it runs as process 1. It:
 
 A launch is a separate `podman exec` and does not inherit that environment, so the launcher sets the
 same search path and `HOME` again for every application it starts.
+
+In a box with a PID namespace of its own, the default for a pack box and a store box, the same
+program also starts each application. The launch runs `kdos-boxinit --launch` as the box's root,
+which makes the application's process with `clone3()` at the first free one of the box's four
+*tray pids*, then becomes you in it and runs the application. A tray icon's bus name holds its
+pid: `org.freedesktop.StatusNotifierItem-<pid>-<n>` for Chromium and every Electron application.
+The box's bus proxy can own only names spelled out in full, so it is given those of the tray pids.
+The reason the pids are what they are, and the capability the box's root holds so that it may
+choose one, are in [The tray pids](../04-programs/kdos-appbox.md#the-tray-pids).
 
 `kdos-boxinit` is statically linked, which means the libraries it needs are built into the program
 file. It runs in a container whose libraries are Debian's, where a binary linked against the host's

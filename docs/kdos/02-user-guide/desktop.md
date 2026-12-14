@@ -719,7 +719,10 @@ Other jobs with disks and devices each have a program:
 The privacy lamps tell you when a program is listening, watching or recording the screen, and let
 you stop it. They sit in the tray and light while something is capturing: one for the microphone,
 one for the camera, one for the screen. Each names what is capturing and, for a boxed program, its
-box: "Firefox in box www".
+box: "Firefox in box www". A boxed program is named with its box whether it uses PipeWire directly,
+the PulseAudio interface most programs record through, or the desktop portal that hands programs
+the camera and the screen. Where two boxes run the same program under the same process number
+inside each box, the lamp names the program with no box rather than guess.
 
 - A click mutes every microphone capture, or stops every camera or screen capture that can be
   stopped.

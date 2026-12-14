@@ -2708,11 +2708,6 @@ static const QByteArray FeaturedPorts = R"(<?xml version="1.0" encoding="utf-8"?
 static const QByteArray OnePixelPng =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 
-// Catalogue rows whose application is GTK 4, which exits at start on a
-// software renderer: none of them is featured.
-static const QStringList Gtk4Rows = {u"app.baobab"_s, u"app.foliate"_s, u"app.ghex"_s, u"app.gnome-chess"_s,
-                                     u"app.simple-scan"_s};
-
 // Discover's Home page, as the image ships it: the featured list's links,
 // and ParaView's, Meld's and VSCodium's, resolved against the shipped
 // catalogue, the binary host's components of the featured ports and the
@@ -2844,9 +2839,9 @@ void BackendTest::featuredIcons()
     // applications-other, the icon of no category.
     //
     // The list leads with prebuilt native ports, each a link to its binary
-    // host resource, and features no boxed GTK 4 application. No featured
-    // port is one ports/base names: the medium installs those on every
-    // machine, so their cards would only offer what is already there.
+    // host resource. No featured port is one ports/base names: the medium
+    // installs those on every machine, so their cards would only offer what
+    // is already there.
     const QString basePath = QFINDTESTDATA("../../../../ports/base");
     QVERIFY(!basePath.isEmpty());
     QFile baseFile(basePath);
@@ -2870,7 +2865,6 @@ void BackendTest::featuredIcons()
                 QVERIFY2(!base.contains(link.path().mid(1)), qPrintable(link.toString() + u" is in ports/base"_s));
                 ports++;
             }
-            QVERIFY2(!Gtk4Rows.contains(link.path().mid(1)), qPrintable(link.toString()));
         }
         QVERIFY(ports >= 5);
         for (const QJsonValue &v : featured) {

@@ -926,7 +926,7 @@ key. Where a key enforces nothing for this box, it says so beside that key.
 | `home` | shared: your whole `$HOME` | A home directory of the box's own |
 | `network` | `host`: the host's network namespace | `private`: a namespace of its own; `none`: no interface at all |
 | `ipc` | shared with the host | A private IPC namespace |
-| `processes` | the host's pid namespace | A private pid namespace |
+| `processes` | a pack box and a store box: a private pid namespace; a development box: the host's | A private pid namespace. In a pack box, a store box and a throwaway box its root also holds `CAP_CHECKPOINT_RESTORE`, counted only in the box's own user namespace, to choose the pid each application starts at, one of the box's tray pids. The box's `/proc/sys` stays read-only, and every application a launch starts drops the capability from its bounding set (see [The tray pids](../04-programs/kdos-appbox.md#the-tray-pids)) |
 | `devices` | `/dev` and `/sys` bind-mounted from the host | No host `/dev`; `gpu = yes` binds `/dev/dri` back alone |
 | `gpu` | `yes` | With `devices = private`, `yes` binds `/dev/dri` back and `no` leaves the box without it; with `devices` shared it follows `devices` |
 | `wayland`, `audio`, `x11` | `yes`, `yes`, `yes` | Which sockets the box's private runtime directory holds: the tagged Wayland socket, links to the PipeWire and PulseAudio sockets, the X11 cookie |
@@ -956,8 +956,10 @@ stands between the box and the bus. The proxy:
 
 - passes the portals (`org.freedesktop.portal.*`), notifications, the tray's status-notifier
   watcher and the screensaver interface, each scoped to its own interface and path;
-- lets the box own its application's id (so a single-instance application works) and
-  `org.mpris.MediaPlayer2.*`;
+- lets the box own its application's id (so a single-instance application works),
+  `org.mpris.MediaPlayer2.*` and, in a box with a pid namespace of its own, the tray icon names
+  `org.kde.StatusNotifierItem-<pid>-<n>` and `org.freedesktop.StatusNotifierItem-<pid>-<n>` of the
+  box's four tray pids;
 - adds the accessibility bus while it is in use;
 - adds the password store (`org.freedesktop.secrets`) with `grant = secrets`;
 - hides every other name.
@@ -1636,8 +1638,9 @@ not there is worse off than one who knows it is missing.
   been locked, and the wallet is not opened by an automatic login.
 - **Disk encryption protects data at rest only.** It is a passphrase typed into the initramfs, not
   a TPM-sealed key, and it does nothing once the machine is running.
-- **A box is not a jail.** By default it shares your home directory, your network, your process
-  table, `/dev`, `/sys` and `/tmp`. A malicious application in a box can:
+- **A box is not a jail.** By default it shares your home directory, your network, `/dev`, `/sys`
+  and `/tmp`, and a development box your process table too. A malicious application in a box
+  can:
   - read and destroy your files exactly as a native one could;
   - write `~/.config/autostart` or `~/.bashrc`, and so decide what your next login runs outside
     every box;

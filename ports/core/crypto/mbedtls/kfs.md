@@ -39,7 +39,9 @@ compiled without the define would disagree with the library about their layout. 
 in `mbedtls_config.h`, every program that includes Mbed TLS's headers sees the same value the
 library was built with.
 
-`kdos cve` lists this port behind CVE-2026-90471, because Alpine records that CVE's fix in 4.1.2
-and has no 3.6 row for it. Mbed TLS's advisory names 4.1.0 to 4.2.0 as the affected versions, and
-3.6.8's release notes, which list every other CVE fixed with it, do not name it: the 3.6 line is
-not affected, and 3.6.8 is the newest 3.6 release.
+`secdb = mbedtls3` points [`kdos cve`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-cve)
+at Alpine's `mbedtls3`, the package of the same 3.6 long-term line. Alpine's `mbedtls` is the 4.x
+line, and a CVE that only 4.x has, with a fix recorded only on a 4.x row, would otherwise be
+reported against every 3.6 release. CVE-2026-90471 is one: Mbed TLS's advisory names 4.1.0 to
+4.1.1 and 4.2.0 as affected and 4.0.0 and earlier as not, and Alpine records its fix in
+`mbedtls` 4.1.2 alone.

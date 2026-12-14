@@ -400,9 +400,6 @@ applications have a native counterpart, so each is offered on its own and is in 
 - The GNOME duplicates (Disk Usage, Document Scanner, PCMan, Xarchiver, Chess, Quadrapassel) have
   a KDE program.
 
-A group holds no GTK 4 application either, because GTK 4 exits at start on a software renderer
-(see [What does not work](#what-does-not-work)).
-
 | Group | Title | Native ports: *Prebuilt*, or *Built from source* by choice | Box apps: *Box app* |
 |---|---|---|---|
 | `everyday` | Everyday apps: the LibreOffice suite and Thunderbird mail | LibreOffice, Thunderbird | — |

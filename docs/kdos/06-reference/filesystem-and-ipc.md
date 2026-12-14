@@ -354,7 +354,7 @@ that can be rebuilt under `~/.cache`.
 | `~/.config/kdos/user-services.disabled` | The user services `service --user disable` turned off |
 | `~/.config/plasma-workspace/env/` | Your own scripts that set variables for every Plasma program, run after KDOS's |
 | `$XDG_DATA_HOME/kdos/alien-apps` | Your own launcher table (`~/.local/share/kdos/alien-apps` when `XDG_DATA_HOME` is unset); its entries win over the system one |
-| `~/.local/share/kdos/boxes/<name>/` | A box's writable layer (`upper`, `work`), its `snapshots/<tag>/`, and its home when the profile says `home = private` |
+| `~/.local/share/kdos/boxes/<name>/` | A box's writable layer (`upper`, `work`), its `snapshots/<tag>/`, its home when the profile says `home = private`, and otherwise `bin`, what the box sees as `~/.local/bin` |
 | `~/.local/share/kdos/packs/` | Where a data pack's contents are grafted for boxed applications |
 | `~/.local/share/kdos/desk-backup/` | A dated copy of the panels from before each `kdos desk`, which nothing removes |
 | `~/.local/share/applications/` | Launchers for applications you installed |

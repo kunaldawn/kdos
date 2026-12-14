@@ -14,7 +14,7 @@ KDOS does not fork KWin, which would mean keeping a separate copy of its source.
 [port](../06-reference/glossary.md#port) builds Plasma's own release. Four things make it KDOS's:
 
 - a set of shipped defaults;
-- three patches carried against the release (a *patch* is a file of changes applied to the source
+- four patches carried against the release (a *patch* is a file of changes applied to the source
   before it is built);
 - four KWin effects and two KWin scripts of KDOS's own;
 - the window rules `kdos-appbox` writes for boxes (a *box* is the container a sandboxed application
@@ -140,7 +140,7 @@ linked to a session library either. Its build looks for `libsystemd.pc`, which
 systemd sandbox check are compiled out. The only thing that marks a client as sandboxed is the
 security-context tag described under [Boxes at the compositor](#boxes-at-the-compositor).
 
-The port carries three patches, applied in this order. Each opens with a `Subject:` line, and the
+The port carries four patches, applied in this order. Each opens with a `Subject:` line, and the
 port's note describes each in full.
 
 | Patch | Subject | What it does |
@@ -148,10 +148,11 @@ port's note describes each in full.
 | `sandbox-policy.patch` | wayland: deny desktop-shell globals to sandboxed clients unless granted | Widens the set of interfaces a box may not bind, and lets a box's profile grant named sets back ([below](#what-a-box-may-bind)) |
 | `sandbox-badge.patch` | Expose a window's sandbox engine, app id and instance id | Hands the box a window came from to the decoration, so the title bar can mark it ([below](#the-sandbox-badge)) |
 | `kdos-crt.patch` | Add the kdos_crt full-screen CRT effect | Builds the CRT pass of Phosphor mode into KWin ([below](#phosphor-mode)) |
+| `sandbox-dmabuf.patch` | wayland: offer sandboxed clients linux-dmabuf at version 5 | Gives a box the linux-dmabuf version its toolkit implements ([below](#what-a-box-may-bind)) |
 
 `sandbox-badge.patch` needs the patches of the same name in the `kdecoration` and `breeze` ports.
-Against an unpatched kdecoration KWin does not compile. The two sandbox patches are offered
-upstream. `kdos-crt.patch` is KDOS's own and is rebased at every Plasma minor release.
+Against an unpatched kdecoration KWin does not compile. The three sandbox patches are to be
+offered upstream. `kdos-crt.patch` is KDOS's own and is rebased at every Plasma minor release.
 
 ## Where its settings come from
 
@@ -569,6 +570,20 @@ A box gets named sets of them back through the `grant` key of its profile,
 The security-context manager and the lock-screen overlay are never granted. A box granted
 `fake-input` or `window-list` can act on the whole desktop, which is what the grant is for.
 
+One interface is offered to a box at an older version than to the host. KWin serves
+`zwp_linux_dmabuf_v1`, the interface through which an application hands it a picture already on
+the graphics card, as two globals: version 6 for host clients and version 5 for tagged ones, and
+`sandbox-dmabuf.patch` shows each client one of them. A box brings its own toolkit, and Debian
+13's GTK 4.18 binds the version KWin advertises although it implements version 5. Version 6 stops
+sending the `main_device` event, and GTK 4.18 dereferences a null pointer at the end of the first
+feedback tranche, so every boxed GTK 4 and libadwaita program would die as it opens its display.
+Either global still passes the filter every other interface does, so a profile's denials and
+grants apply to it unchanged. What a box gives up is version 6's sampling flag and
+`set_sampling_device`, which tell a client that more than one card can read its buffers. Version
+5's main device names the one card KWin reads them with. A GTK 4.18 program that reaches KWin
+untagged still gets version 6 and still crashes; see
+[known gaps](../06-reference/known-gaps.md#a-gtk-418-program-outside-a-box-crashes-as-it-opens-its-display).
+
 The profile file and the rest of its keys are in [kdos-appbox](kdos-appbox.md), and System
 Settings' [Boxes](kdos-settings.md#boxes) page edits it. What the tag does and does not protect is
 in [The security model](../03-architecture/security-model.md).
@@ -879,7 +894,7 @@ is in `supportInformation`'s compositing section, and it decides whether Phospho
 This section is for a contributor who wants to change one of the patches or one of KDOS's own KWin
 plugins.
 
-The three patches live beside the recipe in `ports/core/kde/kwin/`. A Plasma minor release is the
+The four patches live beside the recipe in `ports/core/kde/kwin/`. A Plasma minor release is the
 moment they are rebased, which means remade against the new source:
 
 1. Unpack the new tarball.

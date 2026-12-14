@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -660,6 +661,17 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 		return -1;
 
 	/*
+	 * A VENDOR'S PACKAGE MAY PLACE ITS LAUNCHER FROM ITS MAINTAINER
+	 * SCRIPT, with xdg-desktop-menu (Spotify's does), and in an image with
+	 * no /usr/share/desktop-directories xdg-desktop-menu installs nothing:
+	 * it prints "No writable system menu directory found", the script goes
+	 * on, the build succeeds and the application gets no launcher.
+	 */
+	if (src.kind != CAT_SRC_NONE &&
+	    !addf(out, n, "mkdir -p /usr/share/desktop-directories && \\\n    "))
+		return -1;
+
+	/*
 	 * NOT EVERY APPLICATION IS IN DEBIAN, and a row's own package then
 	 * comes from its vendor, in one of three forms (cat_source()). The
 	 * fetch is part of the same RUN, so apt resolves the package's
@@ -1035,6 +1047,46 @@ static int build_one(const CatPack *p, const CatPack *parent,
 /* ── launchers ─────────────────────────────────────────────────────────── */
 
 /*
+ * AN ENTRY THAT IS A LINK NAMES A FILE IN THE IMAGE, not on the host.
+ * Discord's discord.desktop is `../discord/discord.desktop`: copied out on its
+ * own it dangles (or, were it absolute, would name a host file), genlaunchers
+ * cannot read it and the application gets no launcher. Each link copied out
+ * of the image's applications directory is replaced by the file it names
+ * there, which `podman cp` resolves inside the image.
+ */
+static void entry_links(const char *cid, const char *dir)
+{
+	char apps[MAX_LINE + CAT_ID_MAX + 64];
+	char **files;
+
+	snprintf(apps, sizeof(apps), "%s/applications", dir);
+	if (!(files = kb_listdir(apps, NULL)))
+		return;
+	for (char **f = files; *f; f++) {
+		char path[sizeof(apps) + 256], to[512], src[MAX_LINE];
+		struct stat st;
+		ssize_t l;
+		KbArgv c = {0};
+
+		snprintf(path, sizeof(path), "%s/%s", apps, *f);
+		if (lstat(path, &st) != 0 || !S_ISLNK(st.st_mode) ||
+		    (l = readlink(path, to, sizeof(to) - 1)) <= 0)
+			continue;
+		to[l] = '\0';
+		snprintf(src, sizeof(src), "%s:%s%s", cid,
+			 to[0] == '/' ? "" : "/usr/share/applications/", to);
+		unlink(path);
+		kb_argv_add(&c, "podman");
+		kb_argv_add(&c, "cp");
+		kb_argv_add(&c, src);
+		kb_argv_add(&c, path);
+		kb_argv_end(&c);
+		kb_run(&c);
+	}
+	kb_strv_free(files);
+}
+
+/*
  * THE PACK WALK CANNOT SEE A STORE BOX. `genlaunchers` with no source asks
  * kdos-packd which packs are installed, and a store-built box is an IMAGE —
  * the daemon has never heard of it, so an application installed here would get
@@ -1086,6 +1138,8 @@ static int extract_entries(const char *id, const char *root)
 		kb_argv_end(&c);
 		rc = kb_run(&c);
 	}
+	if (rc == 0)
+		entry_links(cid, dir);
 	/* The icons and the engine record, none of them required: an image
 	 * with no hicolor tree or no pixmaps directory only leaves its
 	 * launcher without them, and one built with no engine record gets no
@@ -3129,6 +3183,8 @@ int store_selftest(void)
 	cat_chk(strstr(buf, "FROM kdos/base") != NULL, "rt-gtk FROM kdos/base");
 	cat_chk(strstr(buf, "debian:trixie-slim") == NULL,
 		"a child never names the Debian image");
+	cat_chk(strstr(buf, "desktop-directories") == NULL,
+		"a row with no vendor source makes no menu directory");
 
 	/* The deb row's fetch runs before apt, so apt resolves its deps. */
 	store_containerfile(cat_find("app.two"), cat_find("rt-extra"),
@@ -3138,6 +3194,13 @@ int store_selftest(void)
 		const char *fetch = strstr(buf, "curl -fsSLo /tmp/pack.deb");
 		const char *apt = strstr(buf, "apt-get -o");
 		cat_chk(fetch && apt && fetch < apt, "the deb is fetched before apt");
+	}
+	{
+		const char *dirs = strstr(buf, "mkdir -p /usr/share/desktop-directories");
+		const char *apt = strstr(buf, "apt-get -o");
+		cat_chk(dirs && apt && dirs < apt,
+			"a vendor row's image has the menu directory "
+			"xdg-desktop-menu needs before its package installs");
 	}
 	/* The tag comes from the releases/latest redirect, never the API, and
 	 * the asset's URL is the row's template; a tag without the prefix

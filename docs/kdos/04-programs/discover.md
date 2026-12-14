@@ -262,9 +262,8 @@ application backend has none.
 - Three boxed catalogue applications follow: VSCodium, Xournal++ and KStars.
 
 A port's card appears once the binary host's catalogue has been read, which needs the network once.
-Offline, the Home page shows the boxed three. Three kinds of application are not featured:
+Offline, the Home page shows the boxed three. Two kinds of application are not featured:
 
-- a GTK 4 application, because GTK 4 exits at start on a software renderer;
 - a port that `ports/base` names, because every machine already has it installed;
 - a boxed application that duplicates one the base system carries.
 
@@ -291,8 +290,8 @@ Two backend tests hold this. They run over the shipped `featured.json` and catal
 host catalogue that mirrors the release's entries for the featured ports:
 
 - `featuredIcons` fails when an entry is neither a port nor a catalogue application, when a port
-  follows a boxed entry or is one `ports/base` names, when a boxed entry is a GTK 4 row, or when an
-  entry would draw `kcolorchooser` or `applications-other`.
+  follows a boxed entry or is one `ports/base` names, or when an entry would draw `kcolorchooser` or
+  `applications-other`.
 - `featuredComplete` fails when an entry's page would lack an author, a licence or a description,
   or its summary repeats its name.
 
@@ -649,10 +648,8 @@ first launcher in name order.
   type in a terminal.
 - Launch on a row whose launcher is missing for any other reason says "<Name> has no launcher yet"
   and names `kdos-appbox genlaunchers --packs --user`.
-- A program that exits as it starts, as a GTK 4 application does on a virtual machine's software
-  renderer
-  ([known gaps](../06-reference/known-gaps.md#gtk-4-and-libadwaita-programs-in-a-box-crash-at-start-on-a-virtual-machines-software-renderer)),
-  gives no message: KIO's launcher job ends once the program has started.
+- A program that exits as it starts gives no message: KIO's launcher job ends once the program has
+  started.
 
 ### Host software
 

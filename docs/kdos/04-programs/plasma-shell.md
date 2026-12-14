@@ -264,6 +264,15 @@ time a capture starts, stops or is muted. It looks at:
 
 PipeWire is the server that carries audio and video between programs.
 
+A capturing process is found by its pid on the host. In a box with a PID namespace of its own, the
+pid a client gives PipeWire is its pid inside the box, so the watcher takes the pid the server read
+from the client's socket where that pid is the client's own. It is not for a PulseAudio client,
+which reaches PipeWire through `pipewire-pulse` and so carries that pid, nor for a camera or screen
+client the desktop portal opened, which carries the portal's, nor where the process it names cannot
+be inspected. For those the client's own pid is translated out of the box's namespace. A capture
+that matches no process, or two, is listed with no box. The rule is in
+[kdos privacy: Who is named](kdos-command.md#kdos-privacy).
+
 Each capturing process is matched to its box in one of two ways:
 
 - by an `app-kdos-<box>-<n>.scope` in its cgroup path (a cgroup is a named set of processes that
@@ -271,6 +280,8 @@ Each capturing process is matched to its box in one of two ways:
   the time it was made, in seconds);
 - where it has none, by the `KDOS_BOX=<box>` in its environment, when it runs in a mount namespace
   other than the session's. A mount namespace is a process's own view of the mounted filesystems.
+  A Chromium or Electron process, which writes its process title over its environment, takes the
+  box of another process in its mount namespace that carries the variable.
 
 `kdos-appbox` sets that variable in every box's container and podman, the container engine,
 passes it to every launch, so a store box and a pack box are named alike. The namespace test keeps
@@ -626,7 +637,7 @@ reduces its facts to a key, and posts only when the key differs from the last on
 | Notice | Its key |
 |---|---|
 | Updated programs | The set of processes running replaced code (a process still running a program that was removed, not replaced, is left out) |
-| Vulnerabilities | The set of findings |
+| Vulnerabilities | The set of findings: each port, its version and its whole CVE list |
 | Trial | The boot and its slot |
 | Failed update | The failed slot |
 | Software still to install | The installer's pending selections and groups |

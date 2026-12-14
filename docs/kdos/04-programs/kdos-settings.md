@@ -69,7 +69,10 @@ form a program can read. The list holds two kinds of box:
 
 Until you choose a box, the column beside the list is titled Box Settings, says "Choose a box to see
 what it may reach", and Defaults is disabled. Once a box is open, the column takes the box's name
-and Defaults acts on that box's profile, the file that holds the box's settings.
+and Defaults acts on that box's profile, the file that holds the box's settings. Its values are
+`kdos-box`'s defaults for that kind of box: the process list is private for a pack box and a store
+box and shared with the host for a development box, as `kdos-box` reads a profile that does not
+name it.
 
 You can also open the page on one box directly. Running
 `systemsettings kcm_kdos_boxes --args <box>` does that, and Discover's "Runs in a box" badge links

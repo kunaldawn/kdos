@@ -56,18 +56,21 @@ snapshot = 20261123T000000Z
 # QT_STYLE_OVERRIDE is only safe where a platform theme is present — Fusion
 # with none falls back to Qt's built-in LIGHT palette, which is worse than
 # leaving it alone. rt-qt has qgtk3 and the Breeze GTK theme it reads, so it
-# is safe there, for every Qt application on it; rt-kde needs no
-# override for a Qt 6 application, because Breeze reads the same kdeglobals
-# `kdos theme` writes.
+# is safe there for a Qt 6 application, which takes its palette from the
+# theme. A Qt 5 application on rt-qt takes no palette from Qt 5's qgtk3 and
+# draws the light one all the same, unless it applies the KDE colour scheme
+# itself. rt-kde needs no override for a Qt 6 application, because Breeze
+# reads the same kdeglobals `kdos theme` writes.
 env rt-qt   QT_QPA_PLATFORMTHEME=gtk3
 env rt-qt   QT_STYLE_OVERRIDE=Fusion
 env rt-kde  QT_QPA_PLATFORMTHEME=kde
 # trixie's plasma-integration is Qt 6 only, and the three applications on
 # rt-kde (heaptrack-gui, Okteta and KStars) are Qt 5 and KDE Frameworks 5:
-# under `kde` they find no platform theme and come up in Qt's light palette.
-# Each takes rt-qt's route instead, through the Qt 5 qgtk3 that rt-kde's
-# parent rt-qt carries; an application's own env line is exported after its
-# runtime's and wins.
+# under `kde` they find no platform theme. Each takes rt-qt's pair instead,
+# through the Qt 5 qgtk3 that rt-kde's parent rt-qt carries, which gives Qt 5
+# the Fusion style and no palette: Okteta and KStars apply the KDE colour
+# scheme themselves and heaptrack draws Qt's light one. An application's own
+# env line is exported after its runtime's and wins.
 env app.heaptrack QT_QPA_PLATFORMTHEME=gtk3
 env app.heaptrack QT_STYLE_OVERRIDE=Fusion
 env app.okteta    QT_QPA_PLATFORMTHEME=gtk3
@@ -89,6 +92,10 @@ env app.sonicpi LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu/pipewire-0.3/jack
 # an env line and NOT an `env GDK_BACKEND=x11` prefix in the Exec, which the
 # launcher generator strips on sight.
 env app.surf GDK_BACKEND=x11
+# The Arduino IDE opens on its serial-port Permission Checker, a Swing dialog
+# whose window Xwayland maps and Java leaves empty unless it is told the window
+# manager does not reparent. ImageJ, Jmol and IGV paint without it.
+env app.arduino _JAVA_AWT_WM_NONREPARENTING=1
 
 # WHERE AN APPLICATION DEBIAN DOES NOT CARRY COMES FROM, in one of three forms.
 # Each hands apt the vendor's package, so its dependencies resolve from the
@@ -478,9 +485,8 @@ grant app.1password  secrets
 app app.sublime-text rt-gtk       sublime-text
 repo app.sublime-text https://download.sublimetext.com/ apt/stable/ - https://download.sublimetext.com/sublimehq-pub.gpg 1EDDE2CDFC025D17F6DA9EC0ADAE6AD28A8F901A,1B64279675A4299DCFC70858CA464A9A222D23D0,EBC733B78AAB352DC773BF857FE2FA12CF6E38F2
 # OPERA LINKS QT 5: opera-stable depends on libqt5widgets5, and the Qt in
-# its process is what its system theme reads. It sits on rt-qt for the gtk3
-# platform theme; on rt-electron Qt finds none and draws in its built-in
-# light palette. Its own Depends bring the rest of rt-electron's set but
+# its process is what its system theme reads. It sits on rt-qt, the runtime
+# the catalogue gives a Qt program. Its own Depends bring the rest of rt-electron's set but
 # libsecret, which Chromium opens for the Secret Service its `grant` row
 # names. It is a Chromium build, not Electron, so rt-electron's environment
 # is nothing to it. At start it reads the GSettings schema
@@ -525,8 +531,7 @@ app app.cp2k             rt-sci       cp2k
 app app.gromacs          rt-sci       gromacs lammps
 # Two molecular viewers, a row each, because they draw through two
 # toolkits: Jmol is Java, whose runtime pulls GTK 3, so it sits on rt-gtk,
-# and PyMOL is PyQt5, which takes rt-qt's platform theme or Qt's built-in
-# light palette.
+# and PyMOL is PyQt5, a Qt program, so it sits on rt-qt.
 app app.jmol             rt-gtk       jmol
 app app.pymol            rt-qt        pymol
 app app.kstars           rt-kde       kstars indi-bin
@@ -549,7 +554,10 @@ app app.rr               base         rr
 
 # C3 — computing, sysadmin, security
 app app.f3d              rt-qt        f3d
-app app.meshlab          rt-qt        meshlab
+# MeshLab's filter and format plugins link six libraries trixie's package only
+# recommends, and a store build installs no recommends: without them MeshLab
+# opens on an error dialog naming each plugin it could not load.
+app app.meshlab          rt-qt        meshlab lib3ds-1-3 libmpfr6 libmuparser2v5 libopenctm1 libqhull-r8.0 libxerces-c3.2t64
 
 # C4 — making: CAD/CAM, graphics, audio, video, DTP
 app app.colmap           rt-qt        colmap
@@ -557,14 +565,12 @@ app app.scribus          rt-qt        scribus
 app app.gmic             rt-gtk       gmic
 app app.hugin            rt-gtk       hugin entangle
 # Luminance HDR is Qt 5 and Hugin and Entangle are GTK 3, so it is a row of
-# its own, on rt-qt for the platform theme a Qt program needs; beside Hugin
-# on rt-gtk it would draw in Qt's built-in light palette.
+# its own, on rt-qt, the runtime the catalogue gives a Qt program.
 app app.luminance-hdr    rt-qt        luminance-hdr
 app app.aegisub          rt-gtk       aegisub subtitleeditor
 app app.audio-plugins   rt-media     lsp-plugins-jack lsp-plugins-lv2 x42-plugins calf-plugins zynaddsubfx drumgizmo
-# Sonic Pi is a Qt 5 program, so it sits on rt-qt for its platform plugin
-# and theme: on rt-media Qt finds no platform theme and draws its built-in
-# light palette. Its SuperCollider server is a JACK client and carries
+# Sonic Pi is a Qt 5 program, so it sits on rt-qt, the runtime the catalogue
+# gives a Qt program. Its SuperCollider server is a JACK client and carries
 # rt-media's route to the host's PipeWire itself, pipewire-jack and the env
 # line above.
 app app.sonicpi          rt-qt        sonic-pi supercollider csound puredata pipewire-jack
@@ -666,8 +672,10 @@ cmd app.mesa-utils es2gears_x11
 # or Proton builds that run them, into the box's home at run time, so the
 # image holds the launcher and the libraries and never a game. Steam's games
 # run in Valve's own container runtime, pressure-vessel, which needs the
-# user namespaces a rootless box can nest.
-app app.steam            rt-gaming    steam-libs-i386:i386
+# user namespaces a rootless box can nest. steamdeps' package list names
+# bubblewrap: without it steamdeps stops in an XTerm, asking to install
+# packages, before the client starts.
+app app.steam            rt-gaming    steam-libs-i386:i386 bubblewrap
 deb app.steam            url https://repo.steampowered.com/steam/archive/stable/steam_latest.deb
 app app.heroic           rt-gaming    -
 deb app.heroic           github Heroic-Games-Launcher/HeroicGamesLauncher Heroic-{version}-linux-amd64.deb v
@@ -687,7 +695,10 @@ entry app.prismlauncher  prismlauncher|Prism Launcher|PrismLauncher|share/icons/
 # the launcher it does not ship. Each follows its publisher's newest release,
 # which `kdos app update` fetches again; one that updates itself (Telegram,
 # Tor Browser, the JetBrains Toolbox) does so inside its box.
-app app.telegram         base         libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-cursor0 libwayland-egl1 libfontconfig1 libdbus-1-3
+#
+# Telegram's build opens GTK 3's libgdk-3.so.0 when it starts and stops on an
+# assertion when it is missing, before any window, so its row is on rt-gtk.
+app app.telegram         rt-gtk       libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-cursor0 libwayland-egl1 libfontconfig1 libdbus-1-3
 bin app.telegram         tar https://telegram.org/dl/desktop/linux
 entry app.telegram       telegram|Telegram|Telegram|https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/Resources/art/icon256.png|Network;InstantMessaging;|x-scheme-handler/tg;
 app app.zotero           rt-gtk       libdbus-glib-1-2 libasound2t64 libx11-xcb1
@@ -725,9 +736,8 @@ entry app.jetbrains-toolbox jetbrains-toolbox|JetBrains Toolbox|bin/jetbrains-to
 # build on the machine and a download of hundreds of megabytes, and the base
 # image already carries a viewer for every common document.
 #
-# A GROUP HOLDS WHAT ITS DESCRIPTION SAYS, and no GTK 4 application, which
-# exits at start on a software renderer, and no proprietary one: kinstall
-# lists a group with no licence line, and a proprietary row says its
+# A GROUP HOLDS WHAT ITS DESCRIPTION SAYS, and no proprietary application:
+# kinstall lists a group with no licence line, and a proprietary row says its
 # vendor's licence before anything is downloaded. Steam is offered alone.
 #
 # A BOX ROW IS IN A GROUP ONLY WHERE NO NATIVE PROGRAM DOES ITS JOB. Zathura
@@ -883,7 +893,7 @@ about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris
 meta app.maxima               wxMaxima|Education|462189568|A graphical user interface for Maxima, a powerful computer algebra system
 meta app.mesa-utils          mesa-utils|Development|11134976|glxgears, glxinfo and es2gears — what a GL problem is diagnosed with
 meta app.meld                 Meld|Development|36488192|Compare and merge your files
-meta app.meshlab              MeshLab|Graphics|35347456|View and process meshes
+meta app.meshlab              MeshLab|Graphics|41948160|View and process meshes
 meta app.mousepad             Mousepad|Utility|55964672|Simple text editor for the Xfce desktop environment
 meta app.nanovna-saver        NanoVNASaver|Development|232258560|Tool for reading, displaying and saving data from the NanoVNA
 meta app.nwchem               NWChem|Science|385960960|Computational chemistry from molecules to periodic solids

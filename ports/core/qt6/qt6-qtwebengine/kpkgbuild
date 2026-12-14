@@ -10,12 +10,14 @@
 
 
 name        = qt6-qtwebengine
-version     = 6.11.3
-release     = 3
-series      = 6.11
-_module     = qtwebengine
-source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 4f4701b4976d90571e67557f2c12cbfee8c64ecc8295430236921cae2f9f43ca  qt6-qtwebengine-6.11.3.tar.xz
+version     = 6.140.0
+release     = 1
+series      = 6.140
+_chromium   = 06cf2ce6911406bf2326090592d4e17b444f5070
+source      = $name-$version.tar.gz::https://github.com/qt/qtwebengine/archive/refs/tags/v$version.tar.gz
+source      = qtwebengine-chromium-$_chromium.tar.gz::https://github.com/qt/qtwebengine-chromium/archive/$_chromium.tar.gz
+sha256      = fe654656b1cd49e1916fec1d8375174018a886363c7f537eb751b462749bd5a3  qt6-qtwebengine-6.140.0.tar.gz
+sha256      = 24dda9ff1b0870f874b19812c0eb8cbf8d292b0cb3826209b1b80e3ffa58f9a3  qtwebengine-chromium-06cf2ce6911406bf2326090592d4e17b444f5070.tar.gz
 description = Qt 6 WebEngine and Qt PDF — the Chromium web engine as Qt widgets and Qt Quick types
 homepage    = https://www.qt.io/
 license     = (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND BSD-3-Clause

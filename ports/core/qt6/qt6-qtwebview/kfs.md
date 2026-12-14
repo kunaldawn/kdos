@@ -13,14 +13,12 @@ In KDOS, [tokodon](#port-tokodon) uses it.
   WebEngine stops the configure, the step where CMake decides what to build.
 
 ## Notes
-The port's version follows [qt6-qtwebengine](#port-qt6-qtwebengine), not
-[qt6-qtbase](#port-qt6-qtbase). The plugin links Qt WebEngine's private libraries
-(`WebEngineCorePrivate`, `WebEngineQuickPrivate`). Private libraries carry no compatibility
-promise from one release to the next, so a Qt WebView of another release than the Qt WebEngine
-beside it may fail to compile or break at run time.
-
-The two ports therefore move together, and both are built against whichever `qt6-qtbase` the set
-is at (see
+The port is a module of the Qt set and stays at [qt6-qtbase](#port-qt6-qtbase)'s version. The
+plugin links Qt WebEngine's private libraries (`WebEngineCorePrivate`, `WebEngineQuickPrivate`).
+Private libraries carry no compatibility promise from one release to the next, so the Qt WebView
+of one Qt release is built against the Qt WebEngine made for the same Qt minor release:
+[qt6-qtwebengine](#port-qt6-qtwebengine) 6.140 for Qt 6.12. A Qt WebEngine of another line may
+fail to compile against it or break it at run time, and both move with the set (see
 [How Qt 6 is built](../../../../docs/kdos/05-developer/writing-ports.md#how-qt-6-is-built)).
 
 Like every Qt 6 module but `qt6-qtbase`, this port passes no install paths of its own.

@@ -126,7 +126,13 @@ launch is recorded as `confined` only when the box has no X11 display in reach.
 [`kdos-appbox`]{.idx}, the program that starts boxed applications, sets `DISPLAY` and
 the cookie itself (`src/system/kdos-appbox/main.c`):
 
-<!-- kfs:include src/system/kdos-appbox/main.c lines=608-617 pin=bd6bddc350ab -->
+<!-- kfs:include src/system/kdos-appbox/main.c lines=608-618 pin=d5d375bfd8a5 -->
+
+A launch with no `DISPLAY`, from a prompt outside the session, takes the session's display and
+cookie from the command line of your `kwin_wayland` (`--xwayland-display` and
+`--xwayland-xauthority`). The sockets in `/tmp/.X11-unix` cannot say which display that is:
+`kwin_wayland_wrapper` keeps a second one there for Xwayland to start on, and it answers no
+client.
 
 It also exports `QT_QPA_PLATFORM=wayland;xcb` and `SDL_VIDEODRIVER=wayland,x11` into every box,
 because Qt 5 and SDL 2 would otherwise take `DISPLAY` over the tagged Wayland socket. A catalogue

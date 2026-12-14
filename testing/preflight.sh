@@ -600,23 +600,27 @@ done < "$SP/rsreal"
 
 echo
 echo "==> the Qt 6 set is one release"
-# Every qt6-* module but Qt WebEngine and Qt WebView builds against
-# qt6-qtbase's private headers, which change from one Qt release to the next,
-# so the set is one version: a module left at another one fails to compile or
-# breaks at run time. Qt WebEngine is released on its own schedule, and
-# qt6-qtwebview links its private libraries, so those two are one version of
-# their own. PySide6 is generated from the Qt headers of its minor release and
-# its patch releases lag Qt's, so python3-pyside6 is held to the set's first
-# two version components. A tree that breaks any of the three is refused,
-# naming the ports at each version.
+# Every qt6-* module but Qt WebEngine builds against qt6-qtbase's private
+# headers, which change from one Qt release to the next, so the set is one
+# version: a module left at another one fails to compile or breaks at run
+# time. Qt numbers Qt WebEngine by its Chromium (6.140 is the line made for
+# Qt 6.12), and qt6-qtwebview links its private libraries, so Qt WebEngine
+# must be on the line made for the set's minor release. Which minor release
+# a line is made for is the table below, one row per line; a line it does
+# not name is refused until a row is added, and a version numbered the old
+# way (6.11.3) is its own minor release. PySide6 is generated from the Qt
+# headers of its minor release and its patch releases lag Qt's, so
+# python3-pyside6 is held to the set's first two version components. A tree
+# that breaks any of the three is refused, naming the ports at each version.
 #
 # It proves itself on testing/fixtures/qtset first: the set passes, and each
 # copy with one port moved fails.
 qt_set() {
     awk '
+        BEGIN { webline["6.140"] = "6.12" }
         function flush() {
             if (n == "" || v == "") return
-            if (n == "qt6-qtwebengine" || n == "qt6-qtwebview") { web[v] = web[v] " " n; return }
+            if (n == "qt6-qtwebengine") { web = v; return }
             if (n == "python3-pyside6") { pyside = v; return }
             if (n ~ /^qt6-/) { qt[v] = qt[v] " " n; cq[v]++ }
         }
@@ -628,10 +632,19 @@ qt_set() {
             nq = 0; for (x in qt) { nq++; if (cq[x] > most) { most = cq[x]; set = x } }
             line = ""; for (x in qt) line = line "; " cq[x] " at " x (nq > 1 && x != set ? " (" substr(qt[x], 2) ")" : "")
             if (nq) print (nq > 1 ? "BAD\tqt6\tthe Qt set is more than one release: " : "OK\tqt6\t") substr(line, 3)
-            nw = 0; line = ""; for (x in web) { nw++; line = line "; " substr(web[x], 2) " at " x }
-            if (nw) print (nw > 1 ? "BAD\tqtwebengine\tQt WebEngine and Qt WebView are two releases: " : "OK\tqtwebengine\t") substr(line, 3)
+            split(set, b, ".")
+            if (web != "" && set != "") {
+                split(web, w, "."); wl = w[1] "." w[2]
+                if (w[2] + 0 < 100) made = wl
+                else if (wl in webline) made = webline[wl]
+                else made = ""
+                if (made == "")
+                    print "BAD\tqtwebengine\tqt6-qtwebengine " web ": no row of the table names the Qt minor release line " wl " is made for"
+                else
+                    print (made == b[1] "." b[2] ? "OK\tqtwebengine\t" : "BAD\tqtwebengine\tnot the line made for the Qt set minor version: ") "qt6-qtwebengine " web ", made for Qt " made ", with Qt " set
+            }
             if (pyside != "" && set != "") {
-                split(pyside, a, "."); split(set, b, ".")
+                split(pyside, a, ".")
                 print (a[1] "." a[2] == b[1] "." b[2] ? "OK\tpyside6\t" : "BAD\tpyside6\tnot at the Qt set minor version: ") "python3-pyside6 " pyside " with Qt " set
             }
         }' "$@" | LC_ALL=C sort
@@ -640,7 +653,7 @@ _qsfix=0
 qt_set $(find testing/fixtures/qtset/set -name kpkgbuild | LC_ALL=C sort) > "$SP/qsset"
 grep -q '^BAD' "$SP/qsset" && { bad "Qt set" "the fixture's set fails: $(grep '^BAD' "$SP/qsset" | cut -f3- | tr '\n' ' ')"; _qsfix=1; }
 [ "$(grep -c '^OK' "$SP/qsset")" = 3 ] || { bad "Qt set" "the fixture's set is not read as Qt, Qt WebEngine and PySide6"; _qsfix=1; }
-for _m in "qt6 qt6/qt6-qtsvg 6.12.2" "qtwebengine qt6/qt6-qtwebengine 6.12.1" "qtwebengine qt6/qt6-qtwebview 6.12.1" "pyside6 qt6/python3-pyside6 6.11.3"; do
+for _m in "qt6 qt6/qt6-qtsvg 6.12.2" "qt6 qt6/qt6-qtwebview 6.11.3" "qtwebengine qt6/qt6-qtwebengine 6.142.0" "qtwebengine qt6/qt6-qtwebengine 6.11.3" "pyside6 qt6/python3-pyside6 6.11.3"; do
     set -- $_m
     rm -rf "$SP/qsbump"
     cp -r testing/fixtures/qtset/set "$SP/qsbump"
@@ -3581,8 +3594,9 @@ fi
 # and Discover show two identical rows and nothing tells them apart. A package
 # on an app row that is a port's directory name is that program; the allowed
 # names are libraries, firmware and GSettings schemas a row pulls into its
-# box, and zstd, which a `bin` row's build runs to unpack its publisher's
-# .tar.zst, never a program a person launches. The lint runs first on two fixtures, a clean row that must
+# box, zstd, which a `bin` row's build runs to unpack its publisher's
+# .tar.zst, and bubblewrap, which Steam's steamdeps requires before its
+# client starts: never a program a person launches. The lint runs first on two fixtures, a clean row that must
 # pass and a kcalc row that must fail: an empty port-name walk would otherwise
 # pass every catalogue. KDOS_PREFLIGHT_CATALOGUE points the real run at
 # another file.
@@ -3590,7 +3604,7 @@ catalogue_dups() {
     KDOS_DUPCAT_FILE="$1" python3 - <<'PYDUP'
 import os
 
-allowed = {"ca-certificates", "curl", "gsettings-desktop-schemas",
+allowed = {"bubblewrap", "ca-certificates", "curl", "gsettings-desktop-schemas",
            "sigrok-firmware-fx2lafw", "zstd"}
 names = set()
 for top in ("ports/core", "src"):

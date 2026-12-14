@@ -9,14 +9,11 @@ qutebrowser and Spyder's help pane import it.
 
 ## Notes
 
-`series = 6.11` holds the port on the bindings for Qt WebEngine 6.11, the version
-[qt6-qtwebengine](#port-qt6-qtwebengine) builds.
+Riverbank numbers the bindings as Qt numbers Qt WebEngine, so the release for Qt WebEngine 6.140
+is 6.140.x. `series = 6.140` holds the port on the bindings for the Qt WebEngine line
+[qt6-qtwebengine](#port-qt6-qtwebengine) builds, and it moves when that port's line does.
 
 The hold is needed because PyQt-builder picks the bindings' version tag from QtCore's version,
-not Qt WebEngine's. A newer release built over Qt 6.12 therefore enables the bindings guarded by
-`QtWebEngine_6_12_0`, which are in `qwebengineprofile.sip`, `qwebenginenavigationrequest.sip` and
-`qwebenginewebauthuxrequest.sip`. Those bindings name API that the 6.11 headers lack, so the
-release does not compile.
-
-The hold moves with qt6-qtwebengine; see
+not Qt WebEngine's, and the bindings of a later line name API that an earlier Qt WebEngine lacks;
+a release of another line than the engine beside it does not compile. See
 [Filtering](../../../../docs/kdos/05-developer/writing-ports.md#filtering).

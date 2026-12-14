@@ -127,8 +127,18 @@ void kdt_windows_free(KdtWindow *w, int n);
 int kdt_window_act(const char *uuid, const char *action);
 /* The box a process belongs to, by its cgroup (app-kdos-<box>-<n>.scope) or,
  * for a process in another mount namespace, by the KDOS_BOX in its
- * environment: 0 and the name in `out`, or -1 for a process in no box. */
+ * environment: 0 and the name in `out`, or -1 for a process in no box. `pid`
+ * is a host pid; every path is under kpr_proc(). */
 int kdt_box_of_pid(long pid, char *out, size_t n);
+/* The host pid of a PipeWire client (clientpid.c): `sec` its
+ * pipewire.sec.pid (-1 for a client the portal opened, whose sec.pid is the
+ * portal's), `claimed` its application.process.id, `binary` its
+ * application.process.binary, `server` the PipeWire server's executable
+ * (NULL for /usr/bin/pipewire). sec unless that is -1, the server or a pid
+ * that cannot be inspected; else the one process whose innermost pid is
+ * `claimed` and that runs `binary`; -1 when none or several are. */
+long kdt_client_pid(long sec, long claimed, const char *binary,
+		    const char *server);
 
 /* kdos-sfx (sfx.c): the machine's noises, and `render`, which writes the
  * sound theme's files at build time. */

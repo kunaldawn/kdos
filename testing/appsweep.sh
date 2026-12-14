@@ -70,6 +70,31 @@ session_x11() {
 
 asuser() { su - "$U" -c "XDG_RUNTIME_DIR=$RTDIR WAYLAND_DISPLAY=wayland-1 $(session_x11) $1" 2>&1; }
 
+# THE WINDOW OF A LAUNCH, as "<row id> TAB <app id>", read from `kdos hey
+# list --json`. The table form cannot be split into columns: an X11 window's
+# app id is its WM_CLASS, which may hold a space (Tor Browser's is "Tor
+# Browser"), and every column after it then moves. The rules in turn: the
+# window whose box is <box>; else an X11 window, which has no box, whose app
+# id is <name> in any case; else, for a terminal program, the window whose
+# app id is <terminal>.
+find_window() {  # <box> <name> <terminal app id or empty>
+    asuser "kdos hey list --json" | python3 -c '
+import json, sys
+box, name, term = sys.argv[1:4]
+try:
+    wins = json.load(sys.stdin)
+except ValueError:
+    sys.exit()
+rules = (lambda w: w["box"] == box,
+         lambda w: w["box"] is None and w["app_id"].lower() == name.lower(),
+         lambda w: term != "" and w["app_id"] == term)
+for rule in rules:
+    for w in wins:
+        if rule(w):
+            print("%d\t%s" % (w["id"], w["app_id"] or "-"))
+            sys.exit()' "$1" "$2" "$3"
+}
+
 note() { printf '%s\n' "$*" >&2; }
 
 purge() {
@@ -186,18 +211,68 @@ gpu_of() {  # the box's pids
     printf '%s:%s\n' "$node" "${libs:--}"
 }
 
+# A NODE IS THE BOX'S BY ITS CLIENT'S HOST PID, which application.process.id
+# is not in a box with a PID namespace of its own: that is the client's
+# getpid() in the box. The client's pipewire.sec.pid, which the server takes
+# from the socket and the kernel gives in the host's namespace, is one of the
+# box's pids for a native client. For a PulseAudio client it is
+# pipewire-pulse's (the same file as /usr/bin/pipewire), for a client the
+# portal opened (pipewire.access "portal") the portal's, and any sec.pid can
+# name a process that is gone; then the claimed pid is matched against the
+# last NSpid field of each of the box's processes, running the binary the
+# client names. `kdos privacy` names a capture's box by the same rule
+# (clientpid.c).
 pw_node() {  # the box's pids
     asuser "pw-dump 2>/dev/null" | python3 -c '
-import json, sys
+import json, os, sys
 pids = set(sys.argv[1:])
+def inner(p):
+    try:
+        for l in open("/proc/%s/status" % p):
+            if l.startswith("NSpid:"):
+                return l.split()[-1]
+    except OSError:
+        pass
+def runs(p, binary):
+    try:
+        exe = os.readlink("/proc/%s/exe" % p)
+        if os.path.basename(exe[:-10] if exe.endswith(" (deleted)") else exe) == binary:
+            return True
+    except OSError:
+        pass
+    try:
+        return open("/proc/%s/comm" % p).read().strip() == binary[:15]
+    except OSError:
+        return False
+def server(p):
+    try:
+        a, b = os.stat("/proc/%s/exe" % p), os.stat("/usr/bin/pipewire")
+    except OSError:
+        return True
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+inbox = {}
+for p in pids:
+    inbox.setdefault(inner(p), []).append(p)
 try:
     objs = json.load(sys.stdin)
 except ValueError:
     print("-")
     sys.exit()
+byid = {o.get("id"): o for o in objs}
+props = lambda o: ((o or {}).get("info") or {}).get("props") or {}
+def mine(o):
+    n = props(o)
+    c = props(byid.get(n.get("client.id")))
+    sec = str(c.get("pipewire.sec.pid") or "")
+    if c.get("pipewire.access") == "portal":
+        sec = ""
+    if sec and not server(sec):
+        return sec in pids
+    claimed = str(n.get("application.process.id") or c.get("application.process.id") or "")
+    binary = n.get("application.process.binary") or c.get("application.process.binary")
+    return any(not binary or runs(h, binary) for h in inbox.get(claimed, []))
 print("node" if any(
-    o.get("type") == "PipeWire:Interface:Node" and
-    str(((o.get("info") or {}).get("props") or {}).get("application.process.id")) in pids
+    o.get("type") == "PipeWire:Interface:Node" and mine(o)
     for o in objs) else "none")' "$@"
 }
 
@@ -245,19 +320,25 @@ probe_portal() {
     echo call
 }
 
-# A tray icon needs the host's watcher with a host registered AND, for Qt's
-# and Chromium's items, a bus name org.kde.StatusNotifierItem-<pid>-<n> of the
-# application's own. `yes` is both, `host` the watcher alone (the box may not
-# own the name), `no` neither.
+# A tray icon needs the host's watcher with a host registered AND, for
+# Chromium's items, a bus name org.freedesktop.StatusNotifierItem-<pid>-<n> of
+# one of the box's tray pids, which `kdos-box profile` prints. The name asked
+# for is the last tray pid's fourth icon, which a running application is the
+# least likely to hold already. `yes` is both, `host` the watcher alone (the
+# box may not own the name, or shares the host's pids and has none), `no`
+# neither.
 probe_tray() {
+    local last
     case "$(inbox "$1" "gdbus call --session --dest org.kde.StatusNotifierWatcher \
 --object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get \
 org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered")" in
         *true*) ;; *) echo no; return ;;
     esac
+    last=$(asuser "kdos-box profile $1" | sed -n 's/.*tray pids .* \([0-9]*\)$/\1/p')
+    [ -n "$last" ] || { echo host; return; }
     case "$(inbox "$1" "gdbus call --session --dest org.freedesktop.DBus \
 --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.RequestName \
-org.kde.StatusNotifierItem-2-1 '@u 4'")" in
+org.freedesktop.StatusNotifierItem-$last-4 '@u 4'")" in
         *"(uint32 1,)"*) echo yes ;; *) echo host ;;
     esac
 }
@@ -343,13 +424,9 @@ store_lane() {
         appid=""; line=""; waited=0
         while [ "$waited" -lt "$LAUNCH_TIMEOUT" ]; do
             sleep 3; waited=$((waited + 3))
-            # the pack lane's rule: the box column exactly, else an X11
-            # window (box `-`) by its class against the id less `app.`
-            line=$(asuser "kdos hey list" | awk -v b="$id" -v sh="${id#app.}" -v t="$term" '
-                $5 == b { print; exit }
-                $5 == "-" && tolower($4) == tolower(sh) { print; exit }
-                t != "" && $4 == t { print; exit }')
-            [ -n "$line" ] && { appid=$(printf '%s' "$line" | awk '{print $4}'); break; }
+            # the pack lane's rule, with the id less `app.` as the name
+            line=$(find_window "$id" "${id#app.}" "$term")
+            [ -n "$line" ] && { appid=$(printf '%s' "$line" | cut -f2); break; }
         done
         ms=$(( $(date +%s%3N) - t0 ))
         cp "/tmp/$id.log" "$OUT/logs/$id.log" 2>/dev/null
@@ -359,7 +436,7 @@ store_lane() {
             purge "$id"; continue
         fi
 
-        asuser "kdos hey run activate $(printf '%s' "$line" | awk '{print $1}')" >/dev/null 2>&1
+        asuser "kdos hey run activate $(printf '%s' "$line" | cut -f1)" >/dev/null 2>&1
         sleep "$SETTLE"
         shot="$OUT/store/$id.png"
         asuser "spectacle -b -n -a -o $shot" >/dev/null 2>&1
@@ -541,21 +618,17 @@ for id in $ids; do
     appid=""; waited=0
     while [ "$waited" -lt "$LAUNCH_TIMEOUT" ]; do
         sleep 3; waited=$((waited + 3))
-        # the fifth column is the box; an exact match, because a substring
-        # match on the whole line would credit this box with the window of
-        # any box whose name contains this one
+        # the box compared exactly, because a substring match would credit
+        # this box with the window of any box whose name contains this one
         # AN X11 WINDOW HAS NO BOX. Its Wayland client is Xwayland, on the
-        # host, with no security context, so the box column reads `-` and
-        # app_id is the WM_CLASS — hexchat, gerbv, bcnc. Without the next
+        # host, with no security context, so its box is null and its
+        # app_id is the WM_CLASS — hexchat, gerbv, bcnc. Without the second
         # rule an X11-toolkit application with a window on screen scores
-        # "no window", because nothing on the line says which box.
+        # "no window", because nothing in the window says which box.
         # They match on app_id against the shim's name instead, and the
         # row records that the attribution was by name.
-        line=$(asuser "kdos hey list" | awk -v b="$id" -v sh="$shim" -v t="$term" '
-            $5 == b { print; exit }
-            $5 == "-" && tolower($4) == tolower(sh) { print; exit }
-            t != "" && $4 == t { print; exit }')
-        [ -n "$line" ] && { appid=$(printf '%s' "$line" | awk '{print $4}'); break; }
+        line=$(find_window "$id" "$shim" "$term")
+        [ -n "$line" ] && { appid=$(printf '%s' "$line" | cut -f2); break; }
     done
     t1=$(date +%s%3N 2>/dev/null || echo 0)
     ms=$((t1 - t0))

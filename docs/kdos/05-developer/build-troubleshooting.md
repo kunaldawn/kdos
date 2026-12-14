@@ -1838,14 +1838,18 @@ This entry covers a preflight failure that reads:
       the Qt set is more than one release: 1 at 6.12.0 (qt6-qtsvg); 28 at 6.12.1
 ```
 
-Every `qt6-*` module but `qt6-qtwebengine` and `qt6-qtwebview` builds against `qt6-qtbase`'s
-private headers, which change from one Qt release to the next. Preflight therefore refuses a tree
-whose modules are at two versions, and names the ones apart from the rest.
+Every `qt6-*` module but `qt6-qtwebengine` builds against `qt6-qtbase`'s private headers, which
+change from one Qt release to the next. Preflight therefore refuses a tree whose modules are at two
+versions, and names the ones apart from the rest.
 
-Two more rules have their own messages:
+Three more rules have their own messages:
 
-- Qt WebEngine and Qt WebView are held to one version of their own
-  (`Qt WebEngine and Qt WebView are two releases`).
+- Qt WebEngine must be on the line made for the set's minor release
+  (`not the line made for the Qt set minor version`).
+- A Qt WebEngine line the check's table does not name is refused
+  (`no row of the table names the Qt minor release line … is made for`). The fix is a row in the
+  `webline` table of `qt_set()` in `testing/preflight.sh`, naming the Qt minor release the line is
+  made for.
 - `python3-pyside6` is held to the set's first two version components
   (`not at the Qt set minor version`).
 

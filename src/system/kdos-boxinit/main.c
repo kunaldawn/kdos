@@ -35,6 +35,11 @@
  *     `box_setup_done()` looks for it;
  *   - then stays alive as pid 1, reaping whatever the box's processes orphan.
  *
+ * AND, AS `kdos-boxinit --launch <uid> <gid> <pid>[,<pid>…] <program> …`,
+ * IT STARTS ONE APPLICATION at the first of those pids that is free.
+ * kdos-appbox runs it as the box's root through `podman exec` in a box with
+ * a PID namespace of its own, which the launch becomes (launch()).
+ *
  * IT IS PID 1 AND MUST BEHAVE LIKE ONE. A pid 1 that exits takes the container
  * with it, and a pid 1 that does not reap leaves a zombie per exited app until
  * the pid table fills. Neither is a thing to discover in a box somebody is
@@ -47,11 +52,15 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/sched.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -269,6 +278,180 @@ static void reap(int sig)
 
 static volatile sig_atomic_t stopping;
 
+#ifndef CAP_CHECKPOINT_RESTORE
+#define CAP_CHECKPOINT_RESTORE 40
+#endif
+#ifndef SYS_clone3
+#define SYS_clone3 435
+#endif
+#define LAUNCH_PIDS_MAX 16
+
+static volatile pid_t g_app;
+
+static void pass_on(int sig)
+{
+	if (g_app > 0)
+		kill(g_app, sig);
+}
+
+static int number(const char *s, long lo, long hi, long *out)
+{
+	char *end;
+	long v;
+
+	if (!s || !*s)
+		return -1;
+	errno = 0;
+	v = strtol(s, &end, 10);
+	if (errno || *end || v < lo || v > hi)
+		return -1;
+	*out = v;
+	return 0;
+}
+
+/* `<pid>[,<pid>…]`, each from 2 to the largest pid_max a kernel takes, with
+ * no empty field. Returns how many, or -1. */
+static int pid_list(const char *s, long *pids, int max)
+{
+	char *end;
+	int n = 0;
+
+	if (!s)
+		return -1;
+	for (;;) {
+		if (n == max || *s < '0' || *s > '9')
+			return -1;
+		errno = 0;
+		pids[n] = strtol(s, &end, 10);
+		if (errno || pids[n] < 2 || pids[n] > 4194303L)
+			return -1;
+		n++;
+		if (!*end)
+			return n;
+		if (*end != ',')
+			return -1;
+		s = end + 1;
+	}
+}
+
+/*
+ * THE APPLICATION'S PROCESS, MADE AT THE FIRST OF `pids` THAT NO PROCESS
+ * HOLDS. clone3() with set_tid asks the kernel for that pid in the box's PID
+ * namespace and fails with EEXIST while a process holds it, so the next is
+ * tried; the pid is taken by the same call that makes the process, and no
+ * other process of the box can take it in between. Only a holder of
+ * CAP_CHECKPOINT_RESTORE in the user namespace that owns the PID namespace
+ * may name a pid, which kdos-appbox gives the box's root: a box created
+ * without it, or sharing the host's namespace, refuses (EPERM), as does a
+ * kernel or a seccomp filter without clone3 (ENOSYS), and the application is
+ * forked at whatever pid comes next, with a warning.
+ *
+ * The child of a raw clone3() is not fork()'s: libc's record of its thread
+ * is still the parent's, so the child makes system calls and the exec and
+ * nothing that reads that record.
+ */
+static pid_t fork_at(const long *pids, int n)
+{
+	struct clone_args ca;
+	pid_t want;
+	long r;
+
+	for (int i = 0; i < n; i++) {
+		want = (pid_t)pids[i];
+		memset(&ca, 0, sizeof(ca));
+		ca.exit_signal = SIGCHLD;
+		ca.set_tid = (uint64_t)(uintptr_t)&want;
+		ca.set_tid_size = 1;
+		r = syscall(SYS_clone3, &ca, sizeof(ca));
+		if (r >= 0)
+			return (pid_t)r;
+		if (errno != EEXIST) {
+			kb_warn("cannot choose the application's pid (%s): its "
+				"tray icon may not show", strerror(errno));
+			return fork();
+		}
+	}
+	kb_warn("every tray pid of the box is taken: the application starts "
+		"at the next pid and its tray icon may not show");
+	return fork();
+}
+
+/*
+ * THE LAUNCH. It runs as the box's root, the one account that may choose a
+ * pid, and the application must not: the child drops CAP_CHECKPOINT_RESTORE
+ * from its bounding set, so not even a set-user-ID program of the box can
+ * gain it, then takes the user's gid and uid and checks it holds them before
+ * the exec, and exits 126 rather than run anything as root. The
+ * supplementary groups are left as podman gave them, which keeps the host
+ * groups (`audio`, `video`, `render`) a box reaches its devices through: the
+ * user namespace maps none of them, so no call could give them back.
+ *
+ * THIS PROCESS STAYS AS THE APPLICATION'S PARENT, because it is what `podman
+ * exec` waits for: it exits with the application's status, 128 plus the
+ * signal for one a signal ended. SIGTERM, SIGHUP, SIGUSR1 and SIGUSR2 are
+ * passed on; SIGINT and SIGQUIT are ignored, because a terminal sends them to
+ * its whole foreground group, the application included, and passing them on
+ * would deliver each twice. The signals are blocked across the clone, so
+ * none arrives before there is a child to pass it to.
+ */
+static int launch(int argc, char **argv)
+{
+	static const int passed[] = { SIGTERM, SIGHUP, SIGUSR1, SIGUSR2 };
+	long uid, gid, pids[LAUNCH_PIDS_MAX];
+	sigset_t block, old;
+	struct sigaction sa;
+	int npids, st = 0;
+	pid_t pid;
+
+	if (argc < 6 || number(argv[2], 0, 4294967294L, &uid) ||
+	    number(argv[3], 0, 4294967294L, &gid) ||
+	    (npids = pid_list(argv[4], pids, LAUNCH_PIDS_MAX)) < 0) {
+		kb_warn("usage: kdos-boxinit --launch <uid> <gid> "
+			"<pid>[,<pid>…] <program> [argument …]");
+		return 125;
+	}
+
+	sigemptyset(&block);
+	for (size_t i = 0; i < sizeof(passed) / sizeof(passed[0]); i++)
+		sigaddset(&block, passed[i]);
+	sigprocmask(SIG_BLOCK, &block, &old);
+	pid = fork_at(pids, npids);
+	if (pid < 0) {
+		kb_warn("fork: %s", strerror(errno));
+		return 125;
+	}
+	if (pid == 0) {
+		sigprocmask(SIG_SETMASK, &old, NULL);
+		prctl(PR_CAPBSET_DROP, CAP_CHECKPOINT_RESTORE, 0, 0, 0);
+		if (setgid((gid_t)gid) != 0 || setuid((uid_t)uid) != 0 ||
+		    getuid() != (uid_t)uid || geteuid() != (uid_t)uid ||
+		    getgid() != (gid_t)gid || getegid() != (gid_t)gid) {
+			kb_warn("cannot become %ld:%ld: %s", uid, gid,
+				strerror(errno));
+			_exit(126);
+		}
+		execvp(argv[5], argv + 5);
+		kb_warn("%s: %s", argv[5], strerror(errno));
+		_exit(127);
+	}
+
+	g_app = pid;
+	memset(&sa, 0, sizeof(sa));
+	sa.sa_handler = pass_on;
+	for (size_t i = 0; i < sizeof(passed) / sizeof(passed[0]); i++)
+		sigaction(passed[i], &sa, NULL);
+	signal(SIGINT, SIG_IGN);
+	signal(SIGQUIT, SIG_IGN);
+	sigprocmask(SIG_SETMASK, &old, NULL);
+
+	while (waitpid(pid, &st, 0) < 0)
+		if (errno != EINTR)
+			return 125;
+	if (WIFSIGNALED(st))
+		return 128 + WTERMSIG(st);
+	return WEXITSTATUS(st);
+}
+
 static void stop(int sig)
 {
 	(void)sig;
@@ -287,8 +470,8 @@ int main(int argc, char **argv)
 	struct sigaction sa;
 
 	kb_set_progname("kdos-boxinit");
-	(void)argc;
-	(void)argv;
+	if (argc > 1 && !strcmp(argv[1], "--launch"))
+		return launch(argc, argv);
 
 	snprintf(line, sizeof(line), "%s:x:%s:\n", user, gid);
 	ensure_record("/etc/group", user, gid, line);

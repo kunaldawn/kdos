@@ -11,7 +11,7 @@
 
 name        = python3-pyside6
 version     = 6.12.1
-release     = 1
+release     = 2
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-$version-src/pyside-setup-everywhere-src-$version.tar.xz
 sha256      = 0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300  python3-pyside6-6.12.1.tar.xz
 description = PySide6 and Shiboken6, the official Qt 6 bindings for Python (FreeCAD's scripting GUI)

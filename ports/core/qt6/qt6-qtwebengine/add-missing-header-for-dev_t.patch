@@ -1,0 +1,13 @@
+Subject: webrtc: include <sys/types.h> for dev_t in egl_dmabuf.h
+
+Not offered upstream: glibc's headers reach <sys/types.h> on the way and musl's do not; Alpine's qt6-qtwebengine carries the same patch.
+--- a/src/3rdparty/chromium/third_party/webrtc/modules/desktop_capture/linux/wayland/egl_dmabuf.h
++++ b/src/3rdparty/chromium/third_party/webrtc/modules/desktop_capture/linux/wayland/egl_dmabuf.h
+@@ -15,6 +15,7 @@
+ #include <EGL/eglplatform.h>
+ #include <GL/gl.h>
+ #include <gbm.h>
++#include <sys/types.h>
+ 
+ #include <cstdint>
+ #include <map>

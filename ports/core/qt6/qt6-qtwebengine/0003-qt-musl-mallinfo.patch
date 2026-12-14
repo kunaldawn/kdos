@@ -1,9 +1,12 @@
+Subject: base: read mallinfo() only on glibc
+
+Not offered upstream: musl is not a platform Qt WebEngine supports; Alpine's qt6-qtwebengine carries the same patch.
 musl does not implement mallinfo()/mallinfo2()
 (or rather, malloc-ng, musl's allocator, doesn't)
 --
 --- a/src/3rdparty/chromium/base/trace_event/malloc_dump_provider.cc
 +++ b/src/3rdparty/chromium/base/trace_event/malloc_dump_provider.cc
-@@ -185,7 +185,6 @@
+@@ -191,7 +191,6 @@
  #define MALLINFO2_FOUND_IN_LIBC
    struct mallinfo2 info = mallinfo2();
  #endif
@@ -11,15 +14,15 @@ musl does not implement mallinfo()/mallinfo2()
  #if !defined(MALLINFO2_FOUND_IN_LIBC)
    struct mallinfo info = mallinfo();
  #endif
-@@ -205,6 +204,7 @@
-     sys_alloc_dump->AddScalar(MemoryAllocatorDump::kNameSize,
-                               MemoryAllocatorDump::kUnitsBytes, info.uordblks);
+@@ -213,6 +212,7 @@
+                               MemoryAllocatorDump::kUnitsBytes,
+                               total_allocated_size);
    }
 +#endif  // defined(__GLIBC__) && defined(__GLIBC_PREREQ)
  }
  #endif
  
-@@ -339,7 +340,7 @@
+@@ -383,7 +383,7 @@
                       &allocated_objects_count);
  #elif BUILDFLAG(IS_FUCHSIA)
  // TODO(fuchsia): Port, see https://crbug.com/706592.
@@ -30,7 +33,7 @@ musl does not implement mallinfo()/mallinfo2()
  #endif
 --- a/src/3rdparty/chromium/base/process/process_metrics_posix.cc
 +++ b/src/3rdparty/chromium/base/process/process_metrics_posix.cc
-@@ -105,7 +105,7 @@
+@@ -108,7 +108,7 @@
  
  #endif  // !BUILDFLAG(IS_FUCHSIA)
  
@@ -39,7 +42,7 @@ musl does not implement mallinfo()/mallinfo2()
  namespace {
  
  size_t GetMallocUsageMallinfo() {
-@@ -123,7 +123,7 @@
+@@ -126,7 +126,7 @@
  }
  
  }  // namespace
@@ -48,7 +51,7 @@ musl does not implement mallinfo()/mallinfo2()
          // BUILDFLAG(IS_ANDROID)
  
  size_t ProcessMetrics::GetMallocUsage() {
-@@ -131,9 +131,9 @@
+@@ -134,9 +134,9 @@
    malloc_statistics_t stats = {0};
    malloc_zone_statistics(nullptr, &stats);
    return stats.size_in_use;

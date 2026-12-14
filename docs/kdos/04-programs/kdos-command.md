@@ -1323,7 +1323,10 @@ A window's box comes from its process. Three sources are tried in turn:
 2. Otherwise the `KDOS_BOX=<box>` in the process's environment does, when the process runs in a
    mount namespace other than the caller's. A mount namespace is one set of processes' own view
    of the mounted filesystems. `kdos-appbox` sets the variable in every box's
-   container and podman passes it to every launch.
+   container and podman passes it to every launch. A Chromium or Electron process writes its
+   process title over its environment, so `/proc` shows none for it; such a process takes the box
+   of another process in the same mount namespace whose environment carries the variable. Without
+   that, Chrome's first-run terms window, which has no app id, would have no box.
 3. Failing both, a window whose app id is a running container's name, or begins with it and a
    dot, is that box's. The longest such name wins, so `app.x` does not claim `app.xyz`'s windows.
 
@@ -1783,8 +1786,31 @@ opened without it:
 | Screen | A KWin screencast stream (a `Stream/Output/Video` node whose application, by binary or name on the node or its client, is `kwin_wayland`) has an active link, one entry per link, named by the stream that reads it, whether Spectacle, OBS or the desktop portal asked for it; or any other video source has an active link. A KWin stream read by the Plasma shell itself, the task manager's hover thumbnail, is left out (below). Another program's video output stream is not listed |
 
 **Who is named.** Each user of a device is named with the box it runs in, taken from its cgroup
-(the kernel's grouping of the processes that belong together). The box matters because "Firefox
-has the microphone" is a different sentence when Firefox is a box kept for one website.
+(the kernel's grouping of the processes that belong together) or, where the box has none, from the
+`KDOS_BOX` its box's container sets, as `kdos hey` finds a window's box. The box matters because
+"Firefox has the microphone" is a different sentence when Firefox is a box kept for one website.
+
+Both need the process's pid on the host, and a node's `application.process.id` is not always it.
+That is the pid the client gives of itself, and in a box with a PID namespace of its own, the
+default for a pack box and a store box, it is the pid inside the box, which on the host belongs to
+another process. So the process is found this way:
+
+- By the client's `pipewire.sec.pid`, which the PipeWire server takes from the socket and the
+  kernel gives as a host pid. That pid names the client itself only for a program that opened its
+  own connection, so it is passed over in three cases:
+  - it runs the PipeWire server's own executable (`/usr/bin/pipewire`, which `pipewire-pulse`
+    links to). Every PulseAudio client reaches PipeWire through `pipewire-pulse`, so for those the
+    server's pid is all it says;
+  - the client is one the desktop portal opened (`pipewire.access` is `portal`).
+    `xdg-desktop-portal` opens the connection for a screen cast or the camera and hands it to the
+    application, so the pid is the portal's for every application it serves;
+  - the process cannot be inspected: it has exited, or its `/proc` entry cannot be read.
+- Otherwise by the pid the client claims, translated: the process whose `NSpid` line in
+  `/proc/<pid>/status` ends in that number and that runs the binary the client names
+  (`application.process.binary`, against its executable's name or its process name).
+
+Where two processes match, or none does, the capture is listed with no box and a `pid` of 0 rather
+than under a wrong one. The `pid` in the JSON is the host pid.
 
 **Watching for changes.** `--watch` prints the line again at every change. The tray's privacy
 lamps read it (see [Privacy lamps](plasma-shell.md#privacy-lamps)). It waits to be told about a
@@ -2300,6 +2326,12 @@ its tail (`; nothing was downloaded` and the like), and exits 1 too.
    package). One that does not fit is refused once, with the line ending `; nothing in <group> was
    downloaded` (`; <group> does not fit` under `--dry-run`), so members that each fit cannot fill
    the root between them.
+
+   Each package of the closure is found in the index under the build's recorded environment,
+   `/etc/kdos/chroot.env` of the root being written. That is what each member's own install
+   matches under. With no such file, the caller's environment is used. While that file exists,
+   matching under the installer's or a terminal's environment would find no stanza, and every
+   group would fit.
 
    A stanza without `I:` adds nothing, and an index without any is checked for its downloads alone.
 3. **The build directory**, for a run that builds. An estimate of the room its builds need in

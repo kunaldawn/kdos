@@ -526,7 +526,9 @@ together. No box runs in a cgroup scope of its own:
 
 Every box's processes sit in the login's own `session` cgroup. The privacy lamps, `kdos hey` and
 System Monitor's KDOS page therefore find a box's processes by the `KDOS_BOX` in their environment
-instead, in a mount namespace other than the host's. A namespace is the kernel's way of giving a
+instead, in a mount namespace other than the host's. `kdos hey` and the privacy lamps also give a
+Chromium or Electron process, whose environment `/proc` cannot show, the box of another process in
+its mount namespace. A namespace is the kernel's way of giving a
 group of processes its own view of one part of the system, here the mounted filesystems.
 
 What that cannot give is a cgroup's accounting. A box's System Monitor figures are the sums of its
@@ -535,25 +537,68 @@ running processes, so:
 - Its memory is their proportional set size with no page cache.
 - The CPU time of a process that has exited leaves the sum (that sample shows no rate).
 - Its `memoryLimit` sensor reads 0.
-- Its `kdos-boxinit`, which runs as a user-namespace root the session's user does not own, is not
-  counted.
+- Its `kdos-boxinit`, the box's init and the one that stays as the parent of each application
+  it started, runs as a user-namespace root the session's user does not own, and is not counted.
 
 A box's limits are unenforced too. Its `memory` is held by nothing but `kdos-oomd`'s budget check,
 and its `cpus` and `pids` by nothing at all.
 
-### GTK 4 and libadwaita programs in a box crash at start on a virtual machine's software renderer
+### A PulseAudio or portal capture in a box is named by the pid it claims
 
-On a virtual machine that renders in software, a boxed GTK 4 or libadwaita application opens no
-window. Debian 13's GTK 4.18, which the `rt-gtk` [runtime](glossary.md#runtime) installs, exits on
-SIGSEGV, the signal the kernel sends a program that touches memory it may not. It does so while it
-opens the Wayland display under KWin on llvmpipe, the software renderer. The crash is in its
-linux-dmabuf feedback handler, on the scanout tranche KWin sends there, and no `GDK_DISABLE` or
-`GSK_RENDERER` value avoids it.
+PipeWire knows a client's process from its socket only when the program opened its own connection.
+A program that records through the PulseAudio interface reaches PipeWire through `pipewire-pulse`,
+so the PipeWire server knows only `pipewire-pulse`'s pid. A camera or screen capture that the
+desktop portal opened, with `xdg-desktop-portal` handing the connection to the program, carries the
+portal's pid. In both, and where the pid the socket gave names a process that cannot be inspected,
+the program's own pid is the one it gives itself, which in a box with a PID namespace of its own is
+its pid inside the box. The privacy lamps and the release sweep's `pw` column translate it back to a
+host process by the last field of each process's `NSpid` line and the binary the program names. Two
+processes that match, such as the same program at the same in-box pid in two boxes, or none, leave
+the capture listed with no box (see
+[kdos privacy: Who is named](../04-programs/kdos-command.md#kdos-privacy)). A program can give any
+pid and binary it likes, so the box named for such a capture is the program's word. Only a client
+that opened its own connection is named by the kernel.
 
-Sound Recorder and every other GTK 4 or libadwaita application of the catalogue or Discover's
-Debian lane therefore opens no window on such a machine. GTK 3 applications are unaffected, and so
-is the host's own GTK 4.24. Whether KWin's feedback on a real graphics card triggers it has not
-been measured.
+### A GTK 4.18 program outside a box crashes as it opens its display
+
+KWin offers `zwp_linux_dmabuf_v1`, the Wayland interface through which a program hands it a picture
+already on the graphics card, at version 6 to every client that does not carry a box's
+security-context tag. At version 6 KWin does not send the `main_device` event. GTK 4.18, the version
+Debian 13 and the GNOME 48 runtime ship, binds the version KWin advertises although it implements
+version 5, and without that event it dereferences a null pointer at the end of the first feedback
+tranche. The program dies on SIGSEGV, the signal the kernel sends a program that touches memory it
+may not, before it opens a window, on any graphics card and on the software renderer alike.
+
+A box is not affected. KWin offers a tagged client version 5
+([What a box may bind](../04-programs/kwin.md#what-a-box-may-bind)), so the catalogue's GTK 4 and
+libadwaita applications, which the `rt-gtk` [runtime](glossary.md#runtime) gives Debian 13's GTK
+4.18, open normally. The host's own GTK 4.24 binds at most the version it implements, as does GTK
+4.20 and later anywhere. What still crashes is a GTK 4.18 program that reaches KWin untagged, such
+as an AppImage that bundles it, run on the host. No workaround for such a program has been
+measured.
+
+### A boxed Qt 5 program draws Qt's light palette
+
+A catalogue application built with Qt 5 opens in Qt's built-in light palette under every colour
+scheme, dark ones included, unless it applies the KDE colour scheme itself. That holds on the
+`rt-qt` [runtime](glossary.md#runtime), and on `rt-kde`, where each Qt 5 application's own `env`
+row sets `rt-qt`'s pair again. The pair is the `gtk3` platform theme and the Fusion style. A Qt 6
+program takes its palette from that platform theme and follows the scheme. Qt 5's `gtk3` platform
+theme gives no palette, so Fusion draws its own light one.
+
+Under a dark scheme, the store lane of `testing/appsweep.sh` measured:
+
+- light windows from ColMap, Luminance HDR, PulseView, Scribus and heaptrack, all Qt 5;
+- a dark window from NanoVNA-Saver, a Qt 6 program through PySide6. ParaView and Vorta drew dark
+  too; which Qt each links was not checked;
+- dark windows from Okteta and KStars. They are Qt 5 programs of KDE Frameworks 5 that apply the
+  KDE colour scheme themselves. heaptrack is a Frameworks 5 program too, and does not.
+
+The host's own Qt 5 programs are themed through qt5ct (see
+[Applications outside KDE](../03-architecture/design-language.md#applications-outside-kde)). No
+runtime of the catalogue carries qt5ct. The platform theme is an environment variable that a
+runtime sets for every program on it, Qt 5 and Qt 6 alike; an application's own `env` row can set
+it again for that application alone.
 
 ### A running boxed GTK program takes a new accent only at its next start
 
@@ -664,6 +709,33 @@ masks parts of the box's `/proc`. In a box, bubblewrap's `--bind /proc /proc` ru
 `--unshare-pid --proc /proc` is refused with `Can't mount proc`. A game whose runtime asks for a
 process namespace of its own fails at that step.
 
+### A boxed Chromium or Electron tray icon shows only from a box's tray pids
+
+Chromium's tray icon, and so every Electron application's, registers under the bus name
+`org.freedesktop.StatusNotifierItem-<pid>-<n>`, which holds its own pid, and the box's bus proxy
+owns only names spelled out in full. A box with a pid namespace of its own starts each application
+at one of its four *tray pids*, whose names its proxy may own (see
+[The tray pids](../04-programs/kdos-appbox.md#the-tray-pids)). Such an icon does not show in these
+cases:
+
+- **A box that shares the host's pid namespace:** a development box, which shares it by default,
+  and a pack or store box whose profile says `processes = shared`. Its application starts wherever
+  the session's count of processes stands.
+- **Every tray pid taken:** four applications running at once in one box hold all four, and a
+  fifth starts at an ordinary pid. A thread or process of the box that the namespace's count of
+  pids happened to place on a tray pid holds it the same way. The launch prints that the icon may
+  not show.
+- **A fifth icon in one process**, or an icon made by a process other than the one the launch
+  starts, such as an application a script starts without `exec`.
+- **Two boxes whose names hash to the same first tray pid** and that both show a pid-named icon at
+  once: the box that registers second is refused its name on the session bus. Any two boxes share
+  their tray pids with a chance of one in 7936.
+
+A tray icon registered under its connection's own unique name shows from any box: Qt 6's
+`QSystemTrayIcon`'s does, measured with Vorta, and libayatana-appindicator's, measured with
+LocalSend. LocalSend's item is drawn blank in the panel, though its menu works; why is not
+measured.
+
 ### A live session cannot create a persistent box
 
 In a live session, the one you get by booting the [medium](glossary.md#medium) without
@@ -724,9 +796,7 @@ Two kinds of row have a figure that is off for a reason of their own:
 ### Launching a boxed program from Discover says nothing when it exits at once
 
 Discover starts a boxed application through KIO's launcher job, which ends as soon as the program
-has started. A program that exits straight away opens no window and leaves no message. One example
-is a GTK 4 application on a virtual machine's software renderer
-([GTK 4 and libadwaita programs in a box crash at start on a virtual machine's software renderer](#gtk-4-and-libadwaita-programs-in-a-box-crash-at-start-on-a-virtual-machines-software-renderer)).
+has started. A program that exits straight away opens no window and leaves no message.
 
 To see why the program stopped, run its launcher's command in a terminal:
 `kdos-appbox -b <box> run <program>`.
@@ -760,26 +830,63 @@ idle-restart logic against a stand-in engine, not either tool connecting to a re
 Pods and `--init` rely on `catatonit`, which is measured to build statically and run a command,
 not to start a pod.
 
-### The applications from their publishers have not been run on KDOS
+### The applications from their publishers have been opened, not used
 
-The 30 catalogue rows whose package comes from its publisher besides VSCodium (eleven `deb`,
-eleven `repo` and eight `bin` rows, fourteen of them proprietary) are measured on a development
-host, and not all to the same depth:
+The catalogue has 31 rows whose package comes from its publisher: twelve `deb`, eleven `repo`
+and eight `bin` rows, fourteen of them proprietary. Each one's source is checked from a
+development host by `testing/catcheck.py`. Each `github` row's pattern matches an asset of a
+current release, each URL returns its file, each `repo` row's repository serves its release file,
+and its key file holds every fingerprint the row pins.
 
-- Every row's source answers. Each `github` row's pattern matches an asset of a current release,
-  each URL returns its file, and each `repo` row's repository serves its release file.
-- The key file of every `repo` row holds each fingerprint the row pins.
-- Three rows are built there as well: Discord's `.deb` URL and the Chrome and Sublime Text
-  repositories build under their pins, and a wrong digest or fingerprint stops the build.
+Each of the 31 has also been installed with `kdos app install` and started with `kdos app launch`
+by the store lane of `testing/appsweep.sh`, on a virtual machine. That machine renders in
+software (llvmpipe) and logs in automatically, so it has no wallet: the first Secret Service
+request opens ksecretd's wizard to create a wallet named "Default keyring". What each one did:
 
-No build of the other 27 rows is measured, and none of the 30 has yet been installed and opened
-in a box on a KDOS machine.
+| Row | Kind | In its box |
+|---|---|---|
+| 1Password | `repo` | Draws its welcome window |
+| Anki | `bin` | Draws its language chooser |
+| Bitwarden | `deb` | Draws its log-in window |
+| Brave | `repo` | Draws its welcome page, in its own colours, with no bar about an unsupported argument |
+| Bruno | `deb` | Maps no window within 45 seconds, with or without its `--disable-gpu` and `--password-store` arguments. The cause is not found |
+| Discord | `deb` | Draws its log-in window |
+| Microsoft Edge | `repo` | Draws its first-run page, in its own colours |
+| Element | `repo` | Asks the Secret Service for its key, and waits at "Ensuring storage is ready" while the wallet asks to be created. Started with `--password-store=basic` instead, it opens on "System unsupported" |
+| Google Chrome | `repo` | Draws Google's additional terms of service, a window with no app id |
+| Heroic | `deb` | Draws its library |
+| JetBrains Toolbox | `bin` | Draws its welcome window |
+| Joplin | `deb` | Draws its notebook, started with no browser-engine arguments |
+| LocalSend | `deb` | Draws its window |
+| Logseq | `bin` | Maps no window on Wayland. Started with `--ozone-platform=x11`, it draws its window. The cause is not found |
+| Lutris | `deb` | Draws its library |
+| Obsidian | `deb` | Draws its vault chooser |
+| Opera | `repo` | Draws its first-run page, in its own colours |
+| Postman | `bin` | Draws its sign-in window |
+| Prism Launcher | `bin` | Draws its first-run setup |
+| Signal | `repo` | Maps no window: it waits for the Secret Service while the wallet asks to be created |
+| Slack | `repo` | Maps no window while the wallet asks to be created. With the wizard cancelled, it draws its sign-in page |
+| Spotify | `repo` | Draws its window |
+| Steam | `deb` | Unpacks its client and starts its first download, with no window within 45 seconds |
+| Sublime Text | `repo` | Draws its window |
+| Telegram | `bin` | Draws its welcome window |
+| Tor Browser | `bin` | Draws "Connect to Tor" |
+| Vesktop | `deb` | Draws its setup window |
+| Visual Studio Code | `repo` | Draws its editor |
+| VSCodium | `deb` | Maps its window, and the wallet's dialog asking to be created opens over it |
+| Zoom | `deb` | Draws its sign-in page, in its own colours |
+| Zotero | `bin` | Draws its library |
+
+No row has been used past its first window: nothing is signed in to, synced, downloaded or played.
+No row has run on a graphics card. A login with a password, which opens the wallet as it starts,
+is not measured, so whether Element, Signal and VSCodium then start without the wallet's dialog
+is not shown.
 
 The browser-engine arguments are measured in a box on a KDOS machine. Brave and Joplin start with
 no sandbox flag. Brave's renderers, and Joplin's sandboxed zygote and one of its four renderers,
-run in user and PID namespaces of their own: the namespace sandbox. The password-store argument is
-measured only as far as Element's first-run Secret Service dialog. A KDOS kernel or podman that refused a box's user a nested user namespace would
-leave Chromium only its setuid helper, which is not setuid in a box. That case is not measured.
+run in user and PID namespaces of their own: the namespace sandbox. A KDOS kernel or podman that
+refused a box's user a nested user namespace would leave Chromium only its setuid helper, which is
+not setuid in a box. That case is not measured.
 
 Bitwarden's `releases/latest` is its command-line client, so its row takes the newest
 `desktop-v` tag in the repository's release feed, `releases.atom`. The feed lists the 10 newest
@@ -793,7 +900,8 @@ one is newest, is the one installed. When Bitwarden names its desktop asset othe
 
 A [box](glossary.md#box) limits what an application is offered by the *desktop*, not what it can
 do to your data. By default it shares your home directory in full, along with your network,
-process table, `/dev`, `/sys` and `/tmp`. A profile's `home = private` gives one box a home of its
+`/dev`, `/sys` and `/tmp`. A pack box and a store box have a process namespace of their own, and a
+development box shares your process table. A profile's `home = private` gives one box a home of its
 own.
 
 What a box sees of the session depends on its kind:

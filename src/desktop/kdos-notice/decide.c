@@ -68,17 +68,20 @@ int kn_kind_of(const char *name)
 	return -1;
 }
 
-/* FNV-1a, as hex: a key that fits one line of the state file whatever the
- * size of the set it stands for. */
-static void hash_hex(const char *s, char *out, size_t n)
+void kn_hash_hex(const char *s, size_t len, char *out, size_t n)
 {
 	unsigned long long h = 1469598103934665603ULL;
 
-	for (; *s; s++) {
-		h ^= (unsigned char)*s;
+	for (size_t i = 0; i < len; i++) {
+		h ^= (unsigned char)s[i];
 		h *= 1099511628211ULL;
 	}
 	snprintf(out, n, "%016llx", h);
+}
+
+static void hash_hex(const char *s, char *out, size_t n)
+{
+	kn_hash_hex(s, strlen(s), out, n);
 }
 
 static int cmp_str(const void *a, const void *b)
@@ -222,7 +225,7 @@ int kn_decide_restarts(const KnRestarts *r, const char *boot,
 int kn_decide_cve(const KnCve *c, const KnState *s, KnPost *out)
 {
 	KbBuf set = { 0 };
-	char *rows[KN_FINDINGS], buf[KN_FINDINGS][720], h[17], ports[512];
+	char *rows[KN_FINDINGS], buf[KN_FINDINGS][160], h[17], ports[512];
 	int fixable = 0;
 
 	if (!c->ok)
@@ -235,7 +238,7 @@ int kn_decide_cve(const KnCve *c, const KnState *s, KnPost *out)
 	}
 	for (int i = 0; i < c->n; i++) {
 		snprintf(buf[i], sizeof(buf[i]), "%s %s %s", c->f[i].port,
-			 c->f[i].version, c->f[i].cves);
+			 c->f[i].version, c->f[i].cvekey);
 		rows[i] = buf[i];
 		fixable += c->f[i].fixed[0] != '\0';
 	}

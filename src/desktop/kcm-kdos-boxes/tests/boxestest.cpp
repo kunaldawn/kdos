@@ -1131,6 +1131,42 @@ private Q_SLOTS:
         QVERIFY(!Kdos::BoxTool::isValidBoxName(u".hidden"_s));
     }
 
+    /* `processes` defaults to the box's lane, as kdos-box's does: a pack
+     * box and a store box have a PID namespace of their own, a development
+     * box shares the host's. A profile that does not say is at defaults
+     * either way, and Defaults gives each box its lane's value. */
+    void processesDefaultFollowsTheLane()
+    {
+        put(u"home/.config/kdos/boxes/app.there.conf"_s, u"base=image:kdos/app.there\n"_s);
+        put(u"home/.config/kdos/boxes/old.conf"_s, u"image=docker.io/library/debian:trixie\n"_s);
+        put(u"home/.config/kdos/boxes/late.conf"_s, u"processes=shared\nbase=pack:app.later\n"_s);
+        module();
+        Kdos::BoxProfile *p = m_kcm->profile();
+        const QList<std::pair<QString, QString>> lanes{{u"app.later"_s, u"private"_s},
+                                                       {u"app.there"_s, u"private"_s},
+                                                       {u"dev"_s, u"shared"_s},
+                                                       {u"old"_s, u"shared"_s}};
+        for (const auto &[box, want] : lanes) {
+            QTRY_VERIFY(m_kcm->boxes()->indexOf(box) >= 0);
+            open(box);
+            QCOMPARE(p->values()->value(u"processes"_s).toString(), want);
+            QVERIFY2(p->isAtDefaults(), qPrintable(box));
+            const QString rep = report(box);
+            QVERIFY2(rep.contains(u"processes   = "_s + want), qPrintable(rep));
+        }
+
+        /* A pack box set to shared, with its base after the key, is off
+         * its defaults, and Defaults gives it its own namespace back. */
+        QTRY_VERIFY(m_kcm->boxes()->indexOf(u"late"_s) >= 0);
+        open(u"late"_s);
+        QCOMPARE(p->values()->value(u"processes"_s).toString(), u"shared"_s);
+        QVERIFY(!p->isAtDefaults());
+        m_kcm->defaults();
+        QCOMPARE(p->values()->value(u"processes"_s).toString(), u"private"_s);
+        QVERIFY(p->isAtDefaults());
+        QVERIFY(p->isDirty());
+    }
+
     void defaultsKeepGrantsThePageDoesNotShow()
     {
         put(u"home/.config/kdos/boxes/dev.conf"_s, u"base=image:docker.io/library/debian:trixie\nnetwork=none\ngrant=window-list,clipboard-history\n"_s);

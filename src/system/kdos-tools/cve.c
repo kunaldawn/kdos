@@ -57,20 +57,14 @@
  * the same answer from a fresh one. Six months is roughly two Alpine releases. */
 #define CVE_STALE_DAYS 180
 
-/* libkbase has kb_strlcpy and no kb_strlcat; this is the one place that wants
- * one, so it stays local rather than growing the library for a single caller. */
-static void append(char *dst, size_t cap, const char *src)
-{
-	size_t n = strlen(dst);
-	if (n + 1 < cap)
-		snprintf(dst + n, cap - n, "%s", src);
-}
-
 struct cve_hit {
 	char port[128];
 	char have[64];
 	char fixed[64];
-	char cves[512];
+	/* Every open CVE, comma-separated, on the heap: a browser engine is
+	 * behind a hundred at once, and a fixed buffer would cut the list, the
+	 * count `kdos-notice` takes from it, and the `--json` document. */
+	char *cves;
 };
 
 /* One row of the bundled inventory: <port> <crate> <component> <version>. */
@@ -125,10 +119,13 @@ static int days_since(const char *ymd)
 
 /*
  * Alpine versions carry a package revision — `1.2.12-r2` — and KDOS pins carry
- * upstream's version alone. The revision is Alpine's own packaging counter and
- * says nothing about upstream's code, so it is cut off before the comparison:
+ * upstream's version alone. The revision counts Alpine's own changes to its
+ * package, not upstream releases, so it is cut off before the comparison:
  * comparing `1.2.12` against `1.2.12-r2` with it left on makes every pin look
- * older than the fix.
+ * older than the fix. The cost is the other direction: a fix Alpine carries
+ * as its own patch in any revision, `-r0` included (`6.140.0-r0` to
+ * `6.140.0-r7`), is credited to the upstream version (`6.140.0`), whose
+ * release may not have it.
  */
 static void strip_rev(const char *v, char *out, size_t cap)
 {
@@ -236,7 +233,8 @@ static int check_one(const char *db, const char *alpine, const char *have,
 	char hb[64];
 	branch_of(have, hb, sizeof(hb));
 
-	hit->cves[0] = 0;
+	KbBuf list = {0};
+	hit->cves = NULL;
 	hit->fixed[0] = 0;
 	for (int r = 0; r < n; r++) {
 		if (kp_vercmp(have, rows[r].ver) >= 0)
@@ -250,7 +248,7 @@ static int check_one(const char *db, const char *alpine, const char *have,
 			memcpy(one, cv, len);
 			one[len] = 0;
 			cv = comma ? comma + 1 : cv + len;
-			if (cve_seen(hit->cves, one))
+			if (list.n && cve_seen(list.p, one))
 				continue;
 
 			int closed = 0;
@@ -275,16 +273,17 @@ static int check_one(const char *db, const char *alpine, const char *have,
 			if (closed)
 				continue;
 			const char *fix = on_branch ? on_branch : any;
-			if (hit->cves[0])
-				append(hit->cves, sizeof(hit->cves), ",");
-			append(hit->cves, sizeof(hit->cves), one);
+			if (list.n)
+				kb_buf_str(&list, ",");
+			kb_buf_str(&list, one);
 			if (fix && (!hit->fixed[0] ||
 				    kp_vercmp(fix, hit->fixed) > 0))
 				kb_strlcpy(hit->fixed, fix, sizeof(hit->fixed));
 		}
 	}
 	free(copy);
-	return hit->cves[0] != 0;
+	hit->cves = list.p;
+	return list.n != 0;
 }
 
 /* Does the database carry any row for this name? Matched whole at a line
@@ -461,6 +460,8 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 			kb_strlcpy(h.have, vers[i], sizeof(h.have));
 			if (nhit < CVE_MAX)
 				hits[nhit++] = h;
+			else
+				free(h.cves);
 		}
 	}
 
@@ -491,6 +492,8 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 			kb_strlcpy(h.have, b.version, sizeof(h.have));
 			if (nhit < CVE_MAX)
 				hits[nhit++] = h;
+			else
+				free(h.cves);
 		}
 		bundled[nbund++] = b;
 	}
@@ -543,15 +546,15 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 		for (int i = 0; i < nhit; i++) {
 			/* curl is behind 40 CVEs and expat 21; printing them
 			 * all turns the answer into a wall nobody reads. The
-			 * first few name the problem, the count sizes it, and
-			 * `--json` has every one of them. */
+			 * first three name the problem, the count of the rest
+			 * sizes it, and `--json` has every one of them. */
 			char shown[128] = "";
-			int commas = 0, extra = 0;
+			int ids = 1, cut = 0;
 			for (const char *p = hits[i].cves; *p; p++)
 				if (*p == ',')
-					commas++;
+					ids++;
 			for (const char *p = hits[i].cves; *p; p++) {
-				if (*p == ',' && ++extra > 3)
+				if (*p == ',' && ++cut == 3)
 					break;
 				size_t n = strlen(shown);
 				if (n + 2 < sizeof(shown)) {
@@ -561,11 +564,10 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 			}
 			printf("  %s%-22s%s %-12s fixed in %-12s %s%s\n",
 			       tty_warn, hits[i].port, tty_reset, hits[i].have,
-			       hits[i].fixed, shown,
-			       commas > 3 ? " ..." : "");
-			if (commas > 3)
+			       hits[i].fixed, shown, ids > 3 ? " ..." : "");
+			if (ids > 3)
 				printf("  %-22s %-12s %*s+%d more\n", "", "",
-				       22, "", commas - 3);
+				       22, "", ids - 3);
 		}
 		if (!nhit)
 			printf("  nothing known-vulnerable\n");
@@ -594,6 +596,8 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 			       "recipe maps them)\n");
 	}
 
+	for (int i = 0; i < nhit; i++)
+		free(hits[i].cves);
 	free(db);
 	return nhit ? 1 : 0;
 }

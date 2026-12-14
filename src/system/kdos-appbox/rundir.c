@@ -304,6 +304,149 @@ void rundir_link_sockets(const char *box, int audio, int a11y)
 		unlink_tree(d);
 }
 
+/* The value of `--name value` or `--name=value` at argv[*i], advancing *i
+ * past a separate value; NULL when argv[*i] is another argument. */
+static const char *opt_value(char **argv, int argc, int *i, const char *name)
+{
+	size_t n = strlen(name);
+
+	if (strncmp(argv[*i], name, n))
+		return NULL;
+	if (argv[*i][n] == '=')
+		return argv[*i] + n + 1;
+	if (argv[*i][n] || *i + 1 >= argc)
+		return NULL;
+	return argv[++*i];
+}
+
+/*
+ * THE SESSION'S X11 DISPLAY IS THE ONE ITS KWIN SERVES, read from KWin's own
+ * command line. kwin_wayland_wrapper reserves two displays and hands KWin
+ * both: `--xwayland-display :0`, the one clients connect to, and
+ * `--xwayland-init-display :1`, which Xwayland uses while it starts and which
+ * answers no client. Both sockets sit in /tmp/.X11-unix, owned by the user,
+ * with the wrapper's pid in both lock files, so nothing in that directory says
+ * which is the display; taken from it, a launch can land on the init display
+ * and every X11 client then fails with "Authorization required". The command
+ * line also names the cookie (`--xwayland-xauthority`), and it is there
+ * before the first client starts Xwayland, so it answers while no Xwayland
+ * runs. A /proc/<pid>/cmdline is readable by its owner under any hidepid
+ * setting.
+ *
+ * A process is taken only when its /proc directory is owned by `uid`, and
+ * among several of the user's KWins the one whose `--socket` is `wayland`'s
+ * name wins, then the lowest pid. With no KWin of the user's at all, the
+ * lowest-numbered socket in `x11dir` the user owns is the display and the
+ * cookie is left empty; with neither, there is none (-1).
+ */
+int x11_session_find(const char *procdir, const char *x11dir, uid_t uid,
+		     const char *wayland, char *display, size_t dn,
+		     char *xauth, size_t xn)
+{
+	DIR *d = opendir(procdir);
+	struct dirent *e;
+	long best = -1;
+	int matched = 0;
+	const char *want = wayland && *wayland ? kb_basename(wayland) : "";
+
+	display[0] = xauth[0] = '\0';
+	while (d && (e = readdir(d))) {
+		char path[MAX_LINE], buf[4096], *argv[64];
+		const char *disp = NULL, *auth = NULL, *sock = NULL;
+		struct stat st;
+		char *end;
+		long pid = strtol(e->d_name, &end, 10);
+		int argc = 0, n, here;
+
+		if (pid <= 0 || *end)
+			continue;
+		snprintf(path, sizeof(path), "%s/%s", procdir, e->d_name);
+		if (stat(path, &st) != 0 || st.st_uid != uid)
+			continue;
+		snprintf(path, sizeof(path), "%s/%s/cmdline", procdir, e->d_name);
+		if ((n = kb_read_file(path, buf, sizeof(buf))) <= 0)
+			continue;
+		for (char *p = buf; p < buf + n && argc < 64; p += strlen(p) + 1)
+			argv[argc++] = p;
+		if (!argc || strcmp(kb_basename(argv[0]), "kwin_wayland"))
+			continue;
+		for (int i = 1; i < argc; i++) {
+			const char *v;
+
+			if ((v = opt_value(argv, argc, &i, "--xwayland-display")))
+				disp = v;
+			else if ((v = opt_value(argv, argc, &i,
+						"--xwayland-xauthority")))
+				auth = v;
+			else if ((v = opt_value(argv, argc, &i, "--socket")))
+				sock = v;
+		}
+		if (!disp || disp[0] != ':')
+			continue;
+		here = *want && sock && !strcmp(kb_basename(sock), want);
+		if (best >= 0 && (matched > here ||
+				  (matched == here && pid > best)))
+			continue;
+		best = pid;
+		matched = here;
+		kb_strlcpy(display, disp, dn);
+		kb_strlcpy(xauth, auth ? auth : "", xn);
+	}
+	if (d)
+		closedir(d);
+	if (best >= 0)
+		return 0;
+
+	d = opendir(x11dir);
+	while (d && (e = readdir(d))) {
+		char path[MAX_LINE], *end;
+		struct stat st;
+		long num;
+
+		if (e->d_name[0] != 'X' || !e->d_name[1])
+			continue;
+		num = strtol(e->d_name + 1, &end, 10);
+		if (*end || num < 0 || (best >= 0 && num >= best))
+			continue;
+		snprintf(path, sizeof(path), "%s/%s", x11dir, e->d_name);
+		if (lstat(path, &st) != 0 || !S_ISSOCK(st.st_mode) ||
+		    st.st_uid != uid)
+			continue;
+		best = num;
+	}
+	if (d)
+		closedir(d);
+	if (best < 0)
+		return -1;
+	snprintf(display, dn, ":%ld", best);
+	return 0;
+}
+
+/*
+ * A LAUNCH WITH NO DISPLAY IN ITS ENVIRONMENT TAKES THE SESSION'S, and its
+ * cookie with it: a launch from a prompt outside the session, from a service
+ * or from `su -` has neither. The pair goes into this process's own
+ * environment, so the cookie copied into the box (x11_cookie), the exposure
+ * check and the DISPLAY handed to the box (box_env) all read the same one.
+ * A DISPLAY already set is the person's choice and is left alone.
+ */
+void x11_session_env(void)
+{
+	const char *cur = getenv("DISPLAY");
+	char display[64], xauth[MAX_LINE];
+
+	if (cur && *cur)
+		return;
+	if (x11_session_find("/proc", "/tmp/.X11-unix", getuid(),
+			     getenv("WAYLAND_DISPLAY"), display,
+			     sizeof(display), xauth, sizeof(xauth)) != 0)
+		return;
+	setenv("DISPLAY", display, 1);
+	if (xauth[0])
+		setenv("XAUTHORITY", xauth, 1);
+	tracef("x11: no DISPLAY given, the session's is %s", display);
+}
+
 /*
  * THE COOKIE, copied in only when the box is meant to have the display. The
  * file is the session's, and Xwayland accepts any client that presents it, so

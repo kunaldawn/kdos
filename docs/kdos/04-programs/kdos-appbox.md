@@ -207,7 +207,8 @@ Three programs it runs are dependencies of the port:
 
 - `kdos-boxsock`, for every launch's tagged socket;
 - `kdos-boxinit`, which every pack box and store box runs as its init, the first process inside
-  the box;
+  the box, and through which a launch into a box with a PID namespace of its own starts its
+  application;
 - `xdg-dbus-proxy`, which the box's keeper runs as its bus.
 
 Without any one of them a box does not start, and the launch says which is missing.
@@ -381,8 +382,8 @@ The shipped catalogue carries:
 - 6 named groups: `office`, `graphics`, `multimedia`, `development`, `science` and `gaming`.
 
 Every runtime sits on `base` except `rt-kde`, which sits on `rt-qt`, and `rt-wine`, which sits on
-`rt-gaming`. No group is preselected anywhere, and none holds a GTK 4 application, a proprietary
-one or one that duplicates an application of the base system. Every group is also a native group
+`rt-gaming`. No group is preselected anywhere, and none holds a proprietary application or one
+that duplicates an application of the base system. Every group is also a native group
 of `/ports/groups`, with the same title; see [Groups](../02-user-guide/applications.md#groups).
 
 ### update
@@ -482,12 +483,13 @@ lists what it would install and installs nothing. The install reads the `Inst` l
 |---|---|---|
 | a KDE Frameworks 5 library (`libkf5…`) | `rt-qt` | `plasma-integration` is Qt 6 only; a Frameworks 5 program, KStars among them, takes the `gtk3` platform theme. One that also pulls a Frameworks 6 library through a helper is still one |
 | a KDE Frameworks 6 library (`libkf6…`) | `rt-kde` | Breeze and the `kde` platform theme |
-| Qt 5 or Qt 6 widgets | `rt-qt` | The `gtk3` platform theme and the Breeze GTK theme it reads |
+| Qt 5 or Qt 6 widgets | `rt-qt` | The `gtk3` platform theme and the Breeze GTK theme it reads. A Qt 6 program takes its palette from them; a Qt 5 program takes none and draws Qt's light palette, unless it applies the KDE colour scheme itself (see [Known gaps](../06-reference/known-gaps.md#a-boxed-qt-5-program-draws-qts-light-palette)) |
 | GTK 3 or GTK 4 | `rt-gtk` | The Breeze GTK theme the session names |
 | none of these | `base` | |
 
-The runtime matters for how the program looks. Without the right runtime a Qt program comes up in
-Qt's built-in light palette and a GTK one in Adwaita under every accent. A runtime the catalogue
+The runtime matters for how the program looks. Without the right runtime a Qt 6 program comes up
+in Qt's built-in light palette and a GTK one in Adwaita under every accent. A Qt 5 program draws
+the light palette on any runtime unless it applies the KDE colour scheme itself. A runtime the catalogue
 does not carry is never chosen, and the package goes on the base.
 
 When the simulation cannot run, the install says `<package>: apt could not say what it pulls in, so
@@ -655,7 +657,10 @@ the other's launchers:
 - **The store boxes.** For every container whose name is a catalogue `app` row and whose profile
   names no base other than `image:kdos/<id>`, it extracts `usr/share/applications`,
   `usr/share/icons/hicolor` and `usr/share/pixmaps` from the image `kdos/<id>`, so a store box's
-  icons are exported under its launcher id as a pack's are. It also takes the row's catalogue `cmd`
+  icons are exported under its launcher id as a pack's are. An entry in `usr/share/applications`
+  that is a symbolic link is replaced by the file it names in the image (Discord's
+  `discord.desktop` is `../discord/discord.desktop`); copied as a link it would point nowhere on the
+  host, and the application would get no launcher. It also takes the row's catalogue `cmd`
   rows, which become shims and table rows like any command. A store box with either counts.
 - **The installed app packs**, read as `--packs` reads them. The extraction above reads the image,
   not the container, so a pack box whose application was never built here yields nothing from it
@@ -948,7 +953,7 @@ The first word of a line says what kind of row it is:
 | `deb … url` | `deb <id> url <https-url> [<sha256>]` | A vendor's own `.deb`, by a URL that may redirect to its current release (`app.discord`, `app.zoom`, `app.steam`). A digest pins the bytes: any other download stops the build with `<id>: <url> is not the pinned download (sha256 <digest>)`. Without one the download is as good as the vendor's TLS, which is what a `latest` URL has to be |
 | `repo` | `repo <id> <uri> <suite> <component\|-> <key-url> <fingerprint>[,<fingerprint>…]` | A vendor's apt repository, `-` for a flat one; eleven shipped rows. The row's packages are then the vendor's, resolved with the snapshot's, and the repository stays in the image's sources. See [Row details](#row-details) |
 | `grant` | `grant <id> <name>[,<name>…]` | What the application's box is granted when the install makes it, every row's names joined into one `grant=` argument. `secrets` is the Secret Service, where Electron and Chromium keep their logins |
-| `args` | `args <id> <program> <flags…>` | Arguments the program needs in a box, added to its launchers before their field code in place of the [browser-engine](#browser-engines) arguments, so the row names every flag the program needs |
+| `args` | `args <id> <program> <flags…>` | Arguments the program needs in a box, added to its launchers before their field code (and before a `--` that ends the options, as Discord's `--url -- %u` has) in place of the [browser-engine](#browser-engines) arguments, so the row names every flag the program needs |
 | `bin` | `bin <id> <format> <url> [<tail>]`, `bin <id> <format> github <owner>/<repo> <asset> [<tag-prefix>]` | An application its publisher ships as an archive. `<format>` is `tar` (any compression GNU tar reads; zstd needs the row to name the `zstd` package), `zip` or `appimage`, unpacked under `/opt/<id>`; a `.deb` is a `deb` row. See [Row details](#row-details) |
 | `sha256` | `sha256 <id> <hex>` | The checksum a `bin` download must have, checked with `sha256sum -c` before anything unpacks. A row with one is a download that never moves, so `update` treats it like a Debian row |
 | `sig` | `sig <id> <fingerprint> <key-url>` | A detached signature check: `<download>.asc` is fetched, the key at `<key-url>` is imported into a keyring of the build's own, and the build stops with `<id>: the download is not signed by <fingerprint>` unless gpg reports a good signature whose primary key is that fingerprint (40 hex digits, either case) |
@@ -1005,6 +1010,12 @@ In the image of any row with a `deb` or `repo` source, every file the row's buil
 takes away the entry a vendor's own install script writes (Chrome's `google-chrome.list`) and keeps
 what the parent images hold. The reason is that a second entry for the same repository under
 another key is `Conflicting values set for option Signed-By` on the next apt pass.
+
+The same images get `/usr/share/desktop-directories` before the vendor's package is installed. A
+vendor's install script may place its launcher with `xdg-desktop-menu` (Spotify's does), and in an
+image without that directory `xdg-desktop-menu` prints `No writable system menu directory found`
+and installs nothing. The script carries on and the build succeeds, so the application would have
+no launcher.
 
 **`bin`.** The download is found in one of three ways:
 
@@ -1185,7 +1196,12 @@ these steps, so they are given in order:
    fallback to the session's own socket.
 10. **Build the environment.** See [The environment a box gets](#the-environment-a-box-gets).
 11. **Execute.** The program is run with `podman exec --interactive --user=<uid>:<gid>
-    --workdir=$HOME <box> env … <program>`. `--tty` is added when this process's input is a
+    --workdir=$HOME <box> env … <program>` in a box that shares the host's PID namespace. In a
+    box with one of its own, which is every pack box and store box by default, it is `podman exec
+    --interactive --user=0:0 --workdir=$HOME <box> /usr/libexec/kdos-boxinit --launch <uid> <gid>
+    <pid>,<pid>,<pid>,<pid> env … <program>`, which starts the application at the first free one
+    of the box's four tray pids (see [The tray pids](#the-tray-pids)). `--tty` is added when this
+    process's input is a
     terminal and the process is in that terminal's foreground process group
     (`tcgetpgrp(0) == getpgrp()`). The same command therefore gives an interactive prompt at a
     shell and a plain execution from a launcher.
@@ -1238,11 +1254,13 @@ second column says what.
 | `--security-opt label=disable`, `--security-opt apparmor=unconfined` | The host runs neither, and a profile that is not loaded is a denial rather than a policy |
 | `--ulimit host`, `--pids-limit` | Host limits; the profile's `pids`, or no limit |
 | `--network`, `--ipc`, `--pid` | From the profile. See [Box profiles](#box-profiles) |
+| `--cap-add=CAP_CHECKPOINT_RESTORE` | With a PID namespace of its own (`processes = private`, the default here): the box's root may name the pid of a process it makes, which is how `kdos-boxinit --launch` starts an application at a tray pid (see [The tray pids](#the-tray-pids)). The capability counts only in the box's own user namespace. A process the box runs as your user holds it in no effective set, and one `kdos-boxinit --launch` starts has dropped it from its bounding set too, so not even a set-user-ID program of the box gains it. The box's `/proc/sys` stays read-only, as podman mounts it |
 | `--memory`, `--cpus` | From the profile, when set |
 | `--rm`, and `:O` on the root | From `persistence`: `ephemeral` gives both, `frozen` the `:O` overlay alone. A store box takes `--rm` only |
 | `tmpfs` on `/run` and `/run/lock` | A pack is read-only and `/run` must be writable |
 | `/tmp` bound in | Shared with the host, except for a throwaway box, which gets a `/tmp` of its own and the host's `/tmp/.X11-unix` read-only only when it is handed the X11 display |
 | `$HOME` bound in | Your home at its own path; with `home = private`, the box's own directory bound at that path instead |
+| `~/.local/bin` over a shared home | The box's own, the `bin` directory in `~/.local/share/kdos/boxes/<name>`. Your `~/.local/bin` holds the store's shims, links to `/usr/local/bin/kdos-appbox`, which the box does not have. A boxed program that writes its own command there would follow the link into the box's `/usr/local/bin` and fail (Logseq installs its command-line tool at `~/.local/bin/logseq` at every start, and opens on `EACCES`). One that writes where no shim stands would put a command that runs only in the box on your `PATH`, ahead of `/usr/bin`. `kdos-appbox` makes your `~/.local/bin` before the box is created, because a mount point the engine made would belong to the box's root, a subordinate uid, and no shim could be written into it again |
 | The box's private runtime directory at `/run/user/<uid>` | `$XDG_RUNTIME_DIR/kdos/box/<box>`. Nothing else of the session's runtime directory is bound, the document portal's mount included: the portal mounts it without `allow_other`, so the box's root, a subordinate uid, cannot stat it and a box with that bind never starts, and the portal hands a box real paths, not `/run/user/<uid>/doc` ones |
 | `~/.config/kdos/boxes` read-only | With a shared home, so a box cannot grant itself what its profile withholds |
 | `/dev/shm` bound in | Shared memory for toolkits |
@@ -1357,7 +1375,10 @@ the bus, each service is known by a name such as `org.kde.KWin`. A box may do th
 
 - talk to the [portals](../06-reference/glossary.md#portal) (`org.freedesktop.portal.*`);
 - call and hear `org.freedesktop.Notifications`;
-- register a tray icon with `org.kde.StatusNotifierWatcher`;
+- register a tray icon with `org.kde.StatusNotifierWatcher`, and own the names
+  `org.kde.StatusNotifierItem-<pid>-<n>` and `org.freedesktop.StatusNotifierItem-<pid>-<n>` for
+  each of the box's four tray pids and the first four icons of each, in a box with a PID
+  namespace of its own (see [The tray pids](#the-tray-pids));
 - inhibit the screen saver through `org.freedesktop.ScreenSaver`;
 - own `org.mpris.MediaPlayer2.*` names, so media keys and the media applet reach it;
 - own its application's own reverse-DNS name (one written like an internet address backwards,
@@ -1374,6 +1395,59 @@ answers any caller with the whole screen), `org.kde.kglobalaccel`, `org.kde.plas
 Some interfaces are owned by a desktop process beside everything else it serves. Those are reached
 by scoped call rules, never by talk rights, because the proxy would otherwise hand the box every
 name that process owns.
+
+### The tray pids
+
+A tray icon is a D-Bus service that the panel's system tray reads. Chromium's tray, and so every
+Electron application's, registers its icon under the name
+`org.freedesktop.StatusNotifierItem-<pid>-<n>`, where `<pid>` is the process's own process number
+and `<n>` counts its icons from 1. When the bus refuses that name it registers no icon at all.
+KDE's KStatusNotifierItem asks for the same name spelled `org.kde.StatusNotifierItem-<pid>-<n>`.
+The proxy owns only names it was given in full, with no pattern for a number, so a box can own
+these names only if it knows its applications' pids before they start.
+
+A box with a PID namespace of its own knows them. A PID namespace is the kernel's separate
+numbering of processes, and it is the default for a pack box and a store box (`processes =
+private`). Each such box has four *tray pids*, 7936 apart:
+
+- The first is `1024 + (h mod 7936)`, where `h` is the 32-bit FNV-1a hash of the box's name. The
+  others are the first plus 7936, 15872 and 23808.
+- The last is under 32768, the smallest process-number limit a kernel has.
+- Two boxes running at once ask the one session bus for different names unless their names hash
+  to the same first pid, one chance in 7936 for any two boxes. Then the box that registers second
+  is refused, and its icon does not show.
+- The keeper's proxy may own both spellings for each tray pid and for `<n>` from 1 to 4.
+- `kdos-box profile <box>` prints them on its `processes` line.
+
+The pids are spread out because an application's threads and child processes take the pids the
+namespace hands out next, dozens of them as an Electron application starts. Those come from the
+namespace's own count, which a pid chosen for the application does not move, so a tray pid stays
+free for a second launch while the first application runs; neighbouring pids would fill.
+
+A launch into such a box runs `kdos-boxinit --launch` as the box's root:
+
+1. It makes the application's process with `clone3()` at the first tray pid that no process
+   holds. The kernel takes the pid in the same call that makes the process, or refuses it while a
+   process holds it, and the next tray pid is tried.
+2. The kernel lets a process name a pid only when it holds `CAP_CHECKPOINT_RESTORE` in the user
+   namespace that owns the PID namespace, which the box's root does (see
+   [What a box is created with](#what-a-pack-box-is-created-with)). A box created without it is
+   refused, as is a seccomp filter that answers `clone3()` with "not implemented", which Docker's
+   does and podman's does not. The application then starts at an ordinary pid, with a warning
+   that its tray icon may not show, as it does when every tray pid is taken.
+3. The child drops `CAP_CHECKPOINT_RESTORE` from its bounding set, takes your gid and uid, checks
+   it holds them, and runs the program. It exits 126 rather than run anything as root. The
+   supplementary groups stay as podman gave them, which keeps the host groups (`audio`, `video`,
+   `render`) a box reaches its devices through.
+4. It stays as the application's parent, because `podman exec` waits for it. It passes `SIGTERM`,
+   `SIGHUP`, `SIGUSR1` and `SIGUSR2` on, ignores `SIGINT` and `SIGQUIT`, which a terminal sends to
+   the application as well, and exits with the application's status, or 128 plus the signal that
+   ended it.
+
+An application started through a script that does not `exec` it runs at an ordinary pid, and its
+tray icon's name is refused. An icon registered under the connection's own unique name, as Qt 6's
+`QSystemTrayIcon` and libayatana-appindicator register one, needs none of this and shows in any
+box.
 
 ### The keeper
 
@@ -1417,7 +1491,7 @@ The box is made with this profile:
 | `network = none` | No interface but loopback |
 | `home = private` | An empty home inside the box, not yours |
 | `persistence = ephemeral` | Whatever the application writes is destroyed with the container: `--rootfs …:O --rm` over the stack of a pack box, `--rm` over the image of a store box, which `kdos-packd` composes nothing for |
-| `devices`, `processes`, `ipc = private` and a `/tmp` of its own | No camera, no view of the session's processes or of what the host keeps in `/tmp` |
+| `devices`, `processes`, `ipc = private` and a `/tmp` of its own | No camera, no view of the session's processes or of what the host keeps in `/tmp`. Its root holds `CAP_CHECKPOINT_RESTORE`, as a pack box's does, and the application starts at one of its [tray pids](#the-tray-pids) |
 | The file, read-only | Bound into the box at its own path and nothing beside it, so a document cannot reach its folder |
 
 The box is named `<launcher-id>.tw<pid>`. Its windows therefore take the application's own
@@ -1538,7 +1612,7 @@ behind each one are in
 | Qt theming and anything else a runtime needs | From the pack's metadata (below) |
 | `LIBGL_ALWAYS_SOFTWARE` | `1` only when the profile's `render` key resolves to software. See [render](#render) |
 | `QT_QPA_PLATFORM`, `SDL_VIDEODRIVER` | `wayland;xcb` and `wayland,x11`: Wayland first and X11 as the fallback, since Qt 5 and SDL 2 would otherwise take `DISPLAY` over `WAYLAND_DISPLAY`. Set before the catalogue's and the pack's `env` rows, so a row that forces X11 wins |
-| `DISPLAY`, `XAUTHORITY` | Unless the profile says `x11 = no`: yours, or `:<n>` from the first `/tmp/.X11-unix/X<n>` socket, and the cookie in the box's own runtime directory. A box with `x11 = no` gets an empty `DISPLAY`, so a toolkit with an X11 fallback does not reach for a display it would be refused |
+| `DISPLAY`, `XAUTHORITY` | Unless the profile says `x11 = no`: yours, and the cookie in the box's own runtime directory. A launch with no `DISPLAY` (from a prompt outside the session, or `su -`) takes the session's display and cookie from your `kwin_wayland`'s command line, its `--xwayland-display` and `--xwayland-xauthority`; the KWin whose `--socket` is your `WAYLAND_DISPLAY` wins, then the lowest process id. The sockets cannot say which display is the session's: `kwin_wayland_wrapper` keeps a second display, the one Xwayland starts on, whose socket sits beside the real one, owned by you, and answers no client. With no KWin of yours running, the lowest-numbered socket in `/tmp/.X11-unix` you own is the display, with no cookie. A box with `x11 = no` gets an empty `DISPLAY`, so a toolkit with an X11 fallback does not reach for a display it would be refused |
 
 **Accessibility.** Accessibility in a box is a default you can change, not a policy. The
 accessibility bus, which screen readers and other assistive tools use, is not linked into a box
@@ -1568,13 +1642,18 @@ The shipped rows are these:
 - `rt-qt` sets `QT_QPA_PLATFORMTHEME=gtk3` and `QT_STYLE_OVERRIDE=Fusion`.
 - `rt-kde` sets `QT_QPA_PLATFORMTHEME=kde`.
 - `app.heaptrack`, `app.okteta` and `app.kstars` set the `rt-qt` pair again. They are the Qt 5
-  programs on `rt-kde`, whose Qt 6 `plasma-integration` they cannot load. `base` carries the
-  Breeze GTK theme the `gtk3` platform theme reads; without it the theme falls back to a light
-  palette.
+  programs on `rt-kde`, whose Qt 6 `plasma-integration` they cannot load. The pair gives a Qt 5
+  program the Fusion style and no palette: Okteta and KStars apply the KDE colour scheme
+  themselves, and heaptrack draws Qt's light one (see
+  [Known gaps](../06-reference/known-gaps.md#a-boxed-qt-5-program-draws-qts-light-palette)).
+  `base` carries the Breeze GTK theme the `gtk3` platform theme reads; without it a Qt 6 program
+  falls back to a light palette.
 - `rt-media` and `app.sonicpi` point `LD_LIBRARY_PATH` at PipeWire's JACK library. `app.sonicpi`
   is a Qt 5 program on `rt-qt` whose SuperCollider server is a JACK client.
 - `rt-electron` sets `ELECTRON_OZONE_PLATFORM_HINT=auto`.
 - `app.surf` sets `GDK_BACKEND=x11`.
+- `app.arduino` sets `_JAVA_AWT_WM_NONREPARENTING=1`. Without it the Arduino IDE's first window,
+  its Permission Checker, maps under Xwayland and stays empty.
 
 A Debian-lane box, `deb.<package>`, takes the chain of the row its image is built on. The image's
 `io.kdos.parent` label names that row, which costs one podman question per launch of such a box.
@@ -1788,7 +1867,7 @@ The generator's fixed lists of names live in `launchers.c`. Each table and what 
 | `RENAME` | 60 upstream ids or programs people do not use, mapped to the names they do: `firefox-esr` → `firefox`, `org.inkscape.Inkscape` → `inkscape`, the program `codium` → `vscodium`, and 57 more |
 | `WMCLASS` | The X11 class of a boxed program whose entry does not name it, by shim name: `imagej` → `ij-ImageJ`, `jmol` → `org-openscience-jmol-app-jmolpanel-JmolPanel`, `pymol` → `PyMOL`, `surf` → `Surf` |
 | `RESERVED` | Names no shim may take and the sweep must not delete: shell and system tools, `kdos`, `konsole`, the native `git`, `gnuplot` and `mpv`, SoX's `sox`, `soxi`, `play` and `rec`, the package tools, several KDOS commands, and this program's own three names |
-| `ENGINE_CHROMIUM`, `ENGINE_ELECTRON` | The arguments a program on a browser engine needs in a box, inserted before any field code; see [Browser engines](#browser-engines) |
+| `ENGINE_CHROMIUM`, `ENGINE_ELECTRON` | The arguments a program on a browser engine needs in a box, inserted before any field code and before a `--` that ends the options; see [Browser engines](#browser-engines) |
 | `SKIP_HOST_ONLY` | `org.kde.spectacle`. Spectacle captures through KWin's screenshot interface on the session bus, which a box's bus filter hides, so a boxed copy opens on an error; the host's Spectacle is the screenshot tool |
 | `SKIP_ROOTLESS_INERT` | GParted, GSmartControl, GNOME Disks, TestDisk, Baobab-as-root and Timeshift: they need raw block devices, which a rootless container cannot give. Use the native recovery tools instead |
 | `SKIP_PREFIXES`, `SKIP_BASENAMES` | Entries that are not applications: settings panels, helpers, URL handlers (VSCodium's `com.visualstudio.CodeOSS.UrlHandler`), secondary tools of a suite, and KDE's own daemons' entries; the entries a dependency drops into the image (`debian-xterm` and `debian-uxterm` from xterm under Grace and GRASS, `tkcon-console` under DS9); a second entry for one program (ParaView's plain `paraview`, ZynAddSubFX's ALSA, OSS and multi-channel variants); and the 185 `in.lsp_plug.*` entries, one JACK host per LSP plugin |
@@ -1862,7 +1941,7 @@ An image with no engine gets an empty file. The store copies the file out with t
 entries, and an exported pack carries it in its tree.
 
 **How the record is used.** `genlaunchers` matches each entry's program, by its file name, against
-that record and adds, before the field code:
+that record and adds, before the field code and before a `--` that ends the options:
 
 | Engine | Arguments | Why |
 |---|---|---|
@@ -2054,8 +2133,8 @@ container its own separate view of one resource, such as the network or the list
 | `network` | `host`, `private`, `none` | `host` | Pack and store lanes: `--network host`; no flag, which is podman's rootless private namespace; `--network none`. Development box: `--network host`, `--unshare-netns`, and `--unshare-netns` with `--network none`. `none` leaves the box no interface on any lane |
 | `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` when shared, podman's own IPC namespace when private. Development box: `--ipc host`, or `--unshare-ipc` |
 | `devices` | `shared`, `private` | `shared` | Pack and store lanes: `/dev` and `/sys` bound in when shared, podman's own when private. Development box: the same binds, or `--unshare-devsys` |
-| `processes` | `shared`, `private` | `shared` | Pack and store lanes: `--pid host` when shared, podman's own PID namespace when private. Development box: `--pid host`, or `--unshare-process` |
-| `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in; private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and your home is not bound. Development box: your own `$HOME`, or `distrobox --home` |
+| `processes` | `shared`, `private` | `private` for a pack box and a store box, `shared` for a development box | Pack and store lanes: `--pid host` when shared; when private, podman's own PID namespace, with the capability that lets a launch start its application at the box's tray pids (see [The tray pids](#the-tray-pids)). Development box: `--pid host`, or `--unshare-process` |
+| `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in, with the box's own `bin` directory over `~/.local/bin` (see [What a pack box is created with](#what-a-pack-box-is-created-with)); private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and your home is not bound. Development box: your own `$HOME`, or `distrobox --home` |
 | `init` | `yes`, `no` | `no` | `--init` on a development box. A pack box and a store box always run `kdos-boxinit` as their init |
 | `wayland` | `yes`, `no` | `yes` | No tagged socket in the box's private runtime directory, and an empty `WAYLAND_DISPLAY`. Not enforced on a development box, which shares the session's runtime directory |
 | `audio` | `yes`, `no` | `yes` | No PipeWire or PulseAudio socket linked into the private runtime directory. Not enforced on a development box |
@@ -2401,7 +2480,7 @@ none. Any option but `--json` is a usage error (exit 2).
 **The disk use** is the sum of two figures:
 
 - What `~/.local/share/kdos/boxes/<name>` holds: a pack box's writable layer, snapshots and
-  private home.
+  private home, and a box's own `~/.local/bin`.
 - For a box whose base is not `pack:`, what the container itself has written, which is where a
   store box and a development box keep what they install. This figure comes from one
   `podman ps --all --size` per listing (`{{.ListContainer.Size.RwSize}}`).
@@ -2528,11 +2607,12 @@ program to finish. It waits up to 10 seconds. Then it sends SIGKILL, the signal 
 program at once, to whatever is left.
 
 **Why it never runs `podman stop`.** A box that shares the host's PID namespace and has no cgroup
-of its own (every store box, and a pack box in a login with no delegated subtree) sits in the
-login's cgroup. There podman's stop reaches the box's init, the first process in the box, and the
-init's descendants (crun's `kill-all-without-cgroup.patch` finds them through the parent links in
-`/proc`). It leaves running every application the box's launches started: each is a `podman exec`
-that descends from its own `conmon` and outlives the init.
+of its own (a store box whose profile says `processes = shared`, and such a pack box in a login
+with no delegated subtree) sits in the login's cgroup. There podman's stop reaches the box's init,
+the first process in the box, and the init's descendants (crun's `kill-all-without-cgroup.patch`
+finds them through the parent links in `/proc`). It leaves running every application the box's
+launches started: each is a `podman exec` that descends from its own `conmon` and outlives the
+init.
 
 **What a conmon is.** A *conmon* is the small monitor process podman keeps beside each container
 and each exec session. An exec session is one command that podman runs inside a container that is
@@ -2620,8 +2700,8 @@ what stays and what goes.
 **What stays.**
 
 - The profile, `~/.config/kdos/boxes/<name>.conf`, is kept unless `--purge` is given.
-- `~/.local/share/kdos/boxes/<name>`, which holds a pack box's writable layer, its snapshots and a
-  private home, is kept in every case.
+- `~/.local/share/kdos/boxes/<name>`, which holds a pack box's writable layer, its snapshots, a
+  private home and the box's own `~/.local/bin`, is kept in every case.
 
 A store box's writes are inside its container and go with it.
 
@@ -3079,7 +3159,7 @@ from whatever started it.
 | `/usr/share/kdos/appstore/catalogue` | The catalogue |
 | `/usr/share/kdos/alien-apps`, `$XDG_DATA_HOME/kdos/alien-apps` | The name-to-command tables, system and yours. Yours is under `~/.local/share` when `XDG_DATA_HOME` is unset; `genlaunchers` writes it and every lookup reads it at the same path |
 | `~/.config/kdos/boxes/<name>.conf` | Box profiles |
-| `~/.local/share/kdos/boxes/<name>/` | A pack box's writable layer (`upper`), its snapshots, and a private home (`home`) |
+| `~/.local/share/kdos/boxes/<name>/` | A pack box's writable layer (`upper`), its snapshots, a private home (`home`), and the box's own `~/.local/bin` (`bin`) when it shares your home |
 | `/run/user/<uid>/kdos/boxes/<name>/` | A pack box's merged root (`root`), and its writable layer when the home cannot hold one |
 | `$XDG_RUNTIME_DIR/kdos/box/<name>/` | The box's private runtime directory, seen inside it as `/run/user/<uid>` |
 | `$XDG_RUNTIME_DIR/kdos/boxes/<name>.state` | Which boundary held for the box's last launch |

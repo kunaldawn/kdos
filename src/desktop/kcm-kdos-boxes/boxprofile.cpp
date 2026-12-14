@@ -43,6 +43,17 @@ bool truthy(const QString &v)
 }
 
 const QStringList SharedKeys{u"ipc"_s, u"devices"_s, u"processes"_s, u"home"_s};
+
+/* kdos-box's box_lane(): a base on an image other than KDOS's store images,
+ * or an image named with no base, is a development box. */
+bool isDevelopmentBox(const QString &base, const QString &image)
+{
+    if (base.startsWith("image:"_L1)) {
+        return !base.startsWith("image:kdos/"_L1);
+    }
+    return base.isEmpty() && !image.isEmpty();
+}
+
 const QStringList YesNoKeys{u"wayland"_s, u"audio"_s, u"gpu"_s};
 
 /* Keys of `kdos-box profile` output that the page shows a control for; a
@@ -111,7 +122,7 @@ QStringList BoxProfile::createTimeKeys()
             u"pids"_s};
 }
 
-QVariantMap BoxProfile::defaultValues()
+QVariantMap BoxProfile::defaultValues(const QString &base, const QString &image)
 {
     return {
         {u"accent"_s, u"session"_s},
@@ -120,7 +131,7 @@ QVariantMap BoxProfile::defaultValues()
         {u"network"_s, u"host"_s},
         {u"ipc"_s, u"shared"_s},
         {u"devices"_s, u"shared"_s},
-        {u"processes"_s, u"shared"_s},
+        {u"processes"_s, isDevelopmentBox(base, image) ? u"shared"_s : u"private"_s},
         {u"home"_s, u"shared"_s},
         {u"init"_s, u"no"_s},
         {u"wayland"_s, u"yes"_s},
@@ -349,10 +360,15 @@ void BoxProfile::loadFile(const QString &name)
         Q_EMIT notesChanged();
     }
     m_name = name;
-    QVariantMap vals = defaultValues();
+    m_base.clear();
+    m_image.clear();
     m_described = false;
     m_otherGrants.clear();
 
+    /* The `processes` default depends on `base`, which a hand-written file
+     * may put after `processes`, so the whole file is read before the
+     * defaults are taken. */
+    QList<std::pair<QString, QString>> pairs;
     QFile f(boxProfileDir() + u'/' + name + u".conf"_s);
     if (f.open(QIODevice::ReadOnly)) {
         m_described = true;
@@ -367,9 +383,19 @@ void BoxProfile::loadFile(const QString &name)
                 continue;
             }
             const QString key = line.left(eq).trimmed();
-            if (vals.contains(key)) {
-                vals.insert(key, normalize(key, line.mid(eq + 1)));
+            const QString value = line.mid(eq + 1);
+            if (key == "base"_L1) {
+                m_base = value.trimmed();
+            } else if (key == "image"_L1) {
+                m_image = value.trimmed();
             }
+            pairs.append({key, value});
+        }
+    }
+    QVariantMap vals = defaultValues(m_base, m_image);
+    for (const auto &[key, value] : std::as_const(pairs)) {
+        if (vals.contains(key)) {
+            vals.insert(key, normalize(key, value));
         }
     }
     const QStringList vocab = grantVocabulary();
@@ -623,7 +649,7 @@ QStringList BoxProfile::changedArguments() const
 void BoxProfile::recomputeDirty()
 {
     const bool dirty = !changedKeys().isEmpty();
-    const QVariantMap defs = defaultValues();
+    const QVariantMap defs = defaultValues(m_base, m_image);
     bool atDefaults = true;
     for (const QString &key : editableKeys()) {
         if (spell(key, m_values->value(key)) != spell(key, defs.value(key))) {
@@ -642,7 +668,7 @@ void BoxProfile::resetToDefaults()
 {
     /* A grant this page has no box for is kept: Defaults resets what the
      * page shows, and a name it does not show is not its to drop. */
-    QVariantMap defs = defaultValues();
+    QVariantMap defs = defaultValues(m_base, m_image);
     defs.insert(u"grant"_s, m_otherGrants);
     setValues(defs);
     recomputeDirty();
