@@ -129,10 +129,11 @@ notes`, or Release Notes in the menu, shows them at any time.
   other slot, plus the applications you installed. Plug the machine in and
   give it time on a slow connection.
 - Once Discover's Refresh or `sudo kdos update fetch` has brought in 0.3,
-  installing a program on 0.2 is refused with "apply the system update
-  first": the machine has 0.3's recipes but still runs 0.2. Apply the
-  update, restart, and install from 0.3. A machine started back on 0.2
-  stays that way until an update to 0.3 succeeds.
+  installing a program whose installed dependencies 0.3 changed is refused
+  with "apply the system update first": the machine has 0.3's recipes but
+  still runs 0.2. Apply the update, restart, and install from 0.3. A
+  machine started back on 0.2 stays that way until an update to 0.3
+  succeeds.
 - On a machine with one slot, Discover does not offer the update.
   `sudo kdos update fetch` and then `sudo kdos update apply` install it in
   place, with no previous version to go back to; copy your home folder
@@ -142,7 +143,8 @@ notes`, or Release Notes in the menu, shows them at any time.
   `sudo kdos update install dragon-media-backend networkmanager-openconnect
   networkmanager-vpnc python3-yt-dlp-ejs quickjs-ng cdparanoia` for Elisa,
   those VPNs, YouTube in yt-dlp and audio CDs, and
-  `echo '--js-runtimes quickjs' | sudo tee /etc/yt-dlp/config` for yt-dlp.
+  `sudo mkdir -p /etc/yt-dlp && echo '--js-runtimes quickjs' | sudo tee
+  /etc/yt-dlp/config` for yt-dlp.
   Add those of these you use: libayatana-appindicator for wxWidgets
   programs such as FileZilla; virglrenderer for QEMU; libid3tag, libsbsms,
   soundtouch and suil for Audacity; onnxruntime for calibre; minizip-ng

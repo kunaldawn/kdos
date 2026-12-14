@@ -2031,9 +2031,10 @@ sudo kdos update install dragon-media-backend networkmanager-openconnect network
 On the v0.2 image that is 8 packages with their dependencies, 1.2 MiB to download. A machine that
 holds a program from the lower rows adds the names beside it. yt-dlp also reads the JavaScript
 engine from `/etc/yt-dlp/config`, which such a machine does not get (see the next entry), so it
-needs that file's one line:
+needs that file's one line, in a directory the machine does not have:
 
 ```sh
+sudo mkdir -p /etc/yt-dlp
 echo '--js-runtimes quickjs' | sudo tee /etc/yt-dlp/config
 ```
 
