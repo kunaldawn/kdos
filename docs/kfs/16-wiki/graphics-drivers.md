@@ -342,4 +342,4 @@ GPU is `[SKIP] switcheroo-control: fewer than two GPUs`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 427.* Previous: [426. Displays and scaling](displays-and-scaling.md) · [Contents](../README.md) · Next: [428. Power management](power-management.md)
+*Part XVI. System administration, chapter 428.* Previous: [427. Displays and scaling](displays-and-scaling.md) · [Contents](../README.md) · Next: [429. Power management](power-management.md)

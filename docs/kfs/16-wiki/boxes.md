@@ -229,7 +229,12 @@ Hugin, whose catalogue id is `app.hugin`.
    and build unpinned.
 
 2. Install it, by id or by group. This builds a stack of images on this machine, one per catalogue
-   row: `kdos/base`, then the runtime, then the application. An image already built is skipped:
+   row: `kdos/base`, then the runtime, then the application. An image already built is skipped
+   while it is current, meaning the catalogue still describes it as it was built. A KDOS update
+   whose catalogue changes the base or a runtime makes that image out of date: the install prints
+   `kdos/<row> is out of date and is built again`, builds it and every image above it, and needs
+   the room for them. It then offers each image it replaced to `podman rmi`, which keeps one an
+   installed application still uses:
 
    ```bash
    kdos app install app.hugin
@@ -247,7 +252,8 @@ application's launchers.
 If creating the box fails, the install prints `<id>: the image built and the box did not`, makes
 no launcher, and keeps the images. To recover:
 
-- run `kdos app install <id>` again, which skips those images and tries the box again;
+- run `kdos app install <id>` again, which skips those images while they are current and tries the
+  box again;
 - or run `kdos-box remove <id>`, which deletes the profile the failed attempt left.
 
 See [install and uninstall](../../kdos/04-programs/kdos-appbox.md#install-and-uninstall).
@@ -405,7 +411,7 @@ and the network. You read and change it with `kdos-box profile`:
    The launch creates the box from the kept profile, with an empty writable layer. A pack box is
    created over its packs. A store box, the kind `kdos app install` makes, is created over its
    local image `kdos/<id>`. `kdos app install` is needed only when that image is gone; it skips
-   the images still built and creates the box over them.
+   the images still built and current, and creates the box over them.
 
 A pack box and a store box take the same keys. Some details of how the keys are applied:
 
@@ -753,4 +759,4 @@ A profile change has no effect
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 435.* Previous: [434. Packs](packs.md) · [Contents](../README.md) · Next: [436. Containers](containers.md)
+*Part XVI. System administration, chapter 436.* Previous: [435. Packs](packs.md) · [Contents](../README.md) · Next: [437. Containers](containers.md)

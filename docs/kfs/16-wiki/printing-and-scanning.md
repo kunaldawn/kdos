@@ -442,4 +442,4 @@ the backend may not support the model; `lsusb` shows its USB ID.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 424.* Previous: [423. Bluetooth](bluetooth.md) · [Contents](../README.md) · Next: [425. Audio](audio.md)
+*Part XVI. System administration, chapter 425.* Previous: [424. Bluetooth](bluetooth.md) · [Contents](../README.md) · Next: [426. Audio](audio.md)

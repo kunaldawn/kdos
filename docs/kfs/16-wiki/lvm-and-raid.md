@@ -110,7 +110,7 @@ system log (`mdadm.conf(5)`).
 **The RAID step of the initramfs**, from `script/phases/70_image/090_initramfs.sh`, assembles every
 array whose members it finds, on the live medium and on an installed system:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=717-725 pin=1019c6f0eacb -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=723-731 pin=1019c6f0eacb -->
 
 ## Usage
 
@@ -390,4 +390,4 @@ replace it as in [Replacing a failed disk](#replacing-a-failed-disk).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 404.* Previous: [403. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [405. Disk health](disk-health.md)
+*Part XVI. System administration, chapter 405.* Previous: [404. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [406. Disk health](disk-health.md)

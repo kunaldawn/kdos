@@ -37,12 +37,15 @@ reach the tree under `/usr/lib/go`.
   `DefaultCGO_ENABLED`). A Go build on the system then uses cgo unless it sets
   `CGO_ENABLED=0`, which most Go ports in the tree do. A program that binds a C library leaves
   it on.
-- `GO_LDFLAGS=-buildmode=pie` — Extra arguments for the Go linker when `make.bash` links the
-  commands. `-buildmode=pie` makes a position-independent executable, a program the system can
-  load at a different memory address on each run. The tree exports `-buildmode=pie` to every Go
-  build in `GOFLAGS`, but `cmd/dist`, which `make.bash` runs to build the toolchain, unsets
-  `GOFLAGS`. This variable is therefore how `go`, `gofmt` and the tools under `pkg/tool` become
-  position-independent executables like every other program in the tree (see
+- `GO_LDFLAGS` — Extra arguments for the Go linker when `make.bash` links the commands:
+  `-buildmode=pie -s -w`. `-buildmode=pie` makes a position-independent executable, a program the
+  system can load at a different memory address on each run. `-s` and `-w` leave out the symbol
+  table and the DWARF debugging information, which the Go linker writes by default: about 25 MB
+  across the ten commands. The tree exports `-buildmode=pie` to every Go build in `GOFLAGS`,
+  and every Go port passes `-s -w` itself, but `cmd/dist`, which `make.bash` runs to build the
+  toolchain, unsets `GOFLAGS` and reads no recipe's `-ldflags`. This variable is therefore how
+  `go`, `gofmt` and the tools under `pkg/tool` become position-independent executables without
+  debugging information, like every other program in the tree (see
   [The release flags](../../../../docs/kdos/05-developer/writing-ports.md#the-release-flags)).
 
 ## Patches

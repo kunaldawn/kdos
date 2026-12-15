@@ -82,7 +82,7 @@ edit this file on a written stick. To change something for one boot, use Limine'
 `cmdline:` line, the two `%s` between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and,
 on an encrypted install, `cryptdevice=UUID=<luks>:kdosroot`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4019-4051 pin=d3c3c16c8cf7 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4349-4381 pin=d3c3c16c8cf7 -->
 
 The other gaps are filled like this:
 
@@ -127,7 +127,7 @@ update stopped writing therefore cannot be picked by hand until the update finis
 `kdos-bootctl` builds every `/KDOS` command line from the **first** `/KDOS` entry's, less the
 words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=965-1020 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=966-1021 pin=c32ce6375367 -->
 
 Every other word carries over. This has two consequences:
 
@@ -348,9 +348,9 @@ an update when the candidate is newer than the confirmed slot, and of a trial of
 it is older or equal. See [A/B slots and rollback](ab-slots-and-rollback.md).
 
 **`kdos-bootctl theme` reports no bootloader configuration and an unchanged boot menu.** It printed
-`no bootloader configuration at /boot/efi/limine.conf — boot menu unchanged` (and still exits 0,
-after repainting the consoles). It found no `limine.conf` there, which is the case on the live
-medium and on a machine whose ESP is not mounted. Check `findmnt /boot/efi`, which shows whether
+`bootctl: no bootloader configuration at /boot/efi/limine.conf — boot menu unchanged` on standard
+error and exited 1, after repainting the consoles. It found no `limine.conf` there, which is the
+case on the live medium and on a machine whose ESP is not mounted. Check `findmnt /boot/efi`, which shows whether
 anything is mounted there.
 
 ## Known gaps
@@ -381,4 +381,4 @@ anything is mounted there.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 396.* Previous: [395. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [397. The initramfs and the rescue shell](initramfs-and-rescue.md)
+*Part XVI. System administration, chapter 397.* Previous: [396. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [398. The initramfs and the rescue shell](initramfs-and-rescue.md)

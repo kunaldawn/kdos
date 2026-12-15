@@ -899,10 +899,12 @@ one is newest, is the one installed. When Bitwarden names its desktop asset othe
 ### A box is not a security boundary against you
 
 A [box](glossary.md#box) limits what an application is offered by the *desktop*, not what it can
-do to your data. By default it shares your home directory in full, along with your network,
+do to your data. By default it shares your home directory in full, the USB sticks and second
+disks mounted under `/run/media` (those mounted after the box started included), your network,
 `/dev`, `/sys` and `/tmp`. A pack box and a store box have a process namespace of their own, and a
 development box shares your process table. A profile's `home = private` gives one box a home of its
-own.
+own, and takes `/run/media` away from a pack box or a store box. A development box keeps
+`/run/media` whatever its home, because distrobox binds it in at every start.
 
 What a box sees of the session depends on its kind:
 
@@ -2076,6 +2078,53 @@ Measured on the live medium in QEMU: start Update All, close Discover, start
 `plasma-discover --mode update`. The job runs on to its end either way, and any other page shows
 it with its bar.
 
+### KDOS 0.2's Discover reports a failed update when the second password prompt stays open
+
+[kdos-sysupdated](../04-programs/daemons.md#kdos-sysupdated) answers `Acquire` and `Install`
+only once polkit has the administrator's password. polkit keeps a password for a few minutes, and
+an acquire that takes longer asks for it again at `Install`. The Discover of KDOS 0.2 waits 25
+seconds, D-Bus's default, for each answer. When that second prompt stays open longer, it shows
+"Update Issue" with "Did not receive a reply" under its details and ends the update as failed. The
+daemon carries on all the same: the install ends with status 0, the slot is armed, and the
+"Restart is required" notification and the banner "A pending update will be installed when
+restarting" follow. A restart from either starts the update as usual.
+
+Discover belongs to the running release, so this is the update from 0.2 to 0.3. Measured on an
+installed 0.2 machine updated to the 0.3 candidate, with the second prompt left open about 70
+seconds. The Discover of 0.3 waits for these answers with no time limit (see
+[System updates](../04-programs/discover.md#system-updates)).
+
+### Data under /var/lib stays in the slot it was written in
+
+An update into the other slot carries the configuration under `/etc` and a fixed list of machine
+state (see
+[What the arm carries into the slot](../03-architecture/packaging.md#what-the-arm-carries-into-the-slot)).
+Everything else under `/var/lib` is on the slot's root and stays there. That includes:
+
+- the disks and firmware variables of virtual machines on libvirt's system connection, in
+  `/var/lib/libvirt/images` and `/var/lib/libvirt/qemu/nvram`;
+- Samba's accounts in `/var/lib/samba/private` and the folders shared from Dolphin in
+  `/var/lib/samba/usershares`;
+- the containers and images Podman keeps for root in `/var/lib/containers`;
+- the stores of PostgreSQL (`/var/lib/postgres/data`), Radicale, maddy, Prosody, Mosquitto,
+  Mumble's server, Tor, Kolibri and GNU Health, each under `/var/lib/<name>`.
+
+After the update, each of these starts in the new slot with nothing. A virtual machine is still
+listed, because its definition is under `/etc/libvirt`, but it does not start without its disk.
+The data stays in the old slot, and starting the old version again from the boot menu or System
+Versions finds it there. Only `/home` is shared between the slots, so what is copied into a home
+folder before the update is in both.
+
+A `carry = /var/lib/<name>` line in `/etc/kdos/update.conf` (see
+[its keys](configuration.md#etckdosupdateconf)) makes every later arm copy that tree into the slot
+as it is at the arm. The tree must fit in the slot, which is sized for the system and its next
+version (see [The A/B layout](../04-programs/kinstall.md#the-ab-layout)). A copy that does not fit
+fails the arm, and the slot is not armed. Virtual machine disks rarely fit. A carry suits an update
+that keeps the data's format. A PostgreSQL cluster
+opens only under the major version that made it, so across a major version, such as 18 in KDOS 0.2
+to 19 in 0.3, the data moves through a dump in a home folder, the steps the release notes give. An
+update in place, on a machine with one slot, keeps every server's data where it is.
+
 <a id="the-update-path-has-not-been-run-against-a-published-tree"></a>
 
 ### No published release's update has been applied to an installed machine
@@ -2146,6 +2195,38 @@ it instead. So a release whose desktop fails only once somebody logs in is confi
 
 The way back is by hand, from System Versions or `sudo kdos-bootctl try <slot>`. See
 [A/B root slots](../02-user-guide/installation.md#ab-root-slots).
+
+### An update turns the SSH server off again
+
+A service is enabled by the absence of its marker in `/etc/service.disabled/`, and the image
+ships one marker, `sshd`. The arm carries the files the running root has into the new slot, and
+never a deletion, so a machine that turned SSH on starts the new version with SSH off. The
+firewall's open `ssh` is an edited file and is carried, so port 22 stays open with nothing
+listening. `sudo service enable sshd` and `sudo service start sshd` on the new version turn it
+back on. See [What the slots share](../02-user-guide/installation.md#what-the-slots-share).
+
+### `/var`, `/opt`, `/srv` and `/usr/local` stay in the slot they were made in
+
+The arm carries a fixed list of machine state under `/var` (see
+[What the arm carries into the slot](../03-architecture/packaging.md#what-the-arm-carries-into-the-slot))
+and the paths of `carry =` lines in `/etc/kdos/update.conf`. Everything else on the slot's
+filesystem stays behind: virtual machine disks under `/var/lib/libvirt/images`, a database under
+`/var/lib`, Thunderbolt and fingerprint enrolments, and whatever was put in `/opt`, `/srv` or
+`/usr/local`. The new version starts without them. They are still in the previous slot, and the
+next update written from a release image into that slot erases them. A `carry =` line per path,
+or a separate filesystem mounted there, keeps them.
+
+### Going back does not roll back the home folder or the accounts
+
+`/home` is shared by both slots and is never rolled back. A program on the previous version opens
+what its newer release wrote: Firefox and LibreWolf refuse a profile a newer major version last
+opened, and offer only to quit or to make a new profile, unless started with `--allow-downgrade`.
+Firefox ESR and Thunderbird are the same major version in 0.2 and 0.3, and LibreWolf is not.
+
+Accounts and passwords live in each slot's `/etc`, so a password changed on one version is not
+the password on the other, and an account made on one is missing from the other while its home
+folder is there. See
+[Going back to the other slot](../02-user-guide/installation.md#going-back-to-the-other-slot).
 
 ### Per-slot kernels have been booted on virtual firmware only
 
@@ -2799,6 +2880,26 @@ cover:
 
 A release build uses `KDOS_PKG_STORE=0` or `check`. `check` rebuilds every hit and reports a
 difference in `build/logs/pkgstore-check.log`.
+
+### Built packages still carry debug information
+
+No port is to ship DWARF, the debugging information a compiler writes when it is given `-g` (see
+[Debug information](../05-developer/writing-ports.md#debug-information)), and
+`testing/debuginfo.py` measures what a built tree carries. The recipes of `gcc`, `go`, the three
+bare-metal compilers, `libexif`, `lirc`, `sysklogd` and `psmisc` remove theirs. Measured with
+`make debuginfo` over the full v0.3 build tree, the rest is:
+
+- **About 2.3 MB in 41 base packages**, among them `mpfr`, `btrfs-progs`, `coreutils`, `musl` and
+  `python3`. None of it is their own code's: it is the DWARF of the `libgcc.a` pieces they link,
+  the CPU feature probe and the soft-float and unwinder routines. A package built against a
+  `libgcc.a` that carries DWARF keeps it until it is rebuilt against the one `gcc`'s port strips.
+  A build from empty never has it, because `10_bootstrap` strips its own `libgcc` as well.
+- **About 15.4 MB in 105 packages outside the base.** `rust` carries 4.2 MB in `rustc` and
+  `rustdoc`, `guile` 1.5 MB in its compiled Scheme objects (`.go` files) and `lrzsz` 1.2 MB; no
+  other package carries more than 0.8 MB, and many carry only the same `libgcc` pieces.
+
+Because of them, `70_image`'s `087_gates.sh` prints `debuginfo.py`'s table as a report and does not
+stop the image, and `make debuginfo` exits 1 on a full tree.
 
 ### The kernel package differs between two builds of the same tree
 

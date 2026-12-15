@@ -44,6 +44,14 @@ set -eu
 if [ "${1:-}" = --inner ]; then
 	shift
 	# ── inside the container ─────────────────────────────────────────────
+	# The install root is /prefix, or `-` for none. One that is not a
+	# directory stops the run: without its plugin path a KCM built there is
+	# never found, and every dump would fail for that reason alone.
+	case ${2:-} in
+	- | '') ;;
+	*)
+		[ -d "$2" ] || { echo "headless: no install root at $2" >&2; exit 64; } ;;
+	esac
 	# Started as root, it makes an account with the caller's uid and runs
 	# itself again as that account: dbus-daemon refuses a uid with no passwd
 	# entry, the compositor and the clients run unprivileged as in a session,
@@ -69,7 +77,7 @@ if [ "${1:-}" = --inner ]; then
 	if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
 		exec dbus-run-session -- sh "$0" --inner "$runs" "$prefix" "$@"
 	fi
-	if [ -n "$prefix" ] && [ -d "$prefix" ]; then
+	if [ -n "$prefix" ]; then
 		PATH=$prefix/usr/bin:$PATH
 		export QT_PLUGIN_PATH="$prefix/usr/lib/qt6/plugins"
 		export QML_IMPORT_PATH="$prefix/usr/lib/qt6/qml"
@@ -141,8 +149,8 @@ out=${out:-build/atspi/headless}
 rm -rf "$out"
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-pmount=""
-[ -n "$prefix" ] && pmount="-v $prefix:/prefix:ro"
+pmount="" iprefix=-
+[ -n "$prefix" ] && pmount="-v $prefix:/prefix:ro" iprefix=/prefix
 ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
 # UNDER A ROOTLESS ENGINE the caller's uid inside is not the caller's outside:
 # an account made with it would be one of the caller's subordinate uids, which
@@ -159,7 +167,7 @@ fi
 "$ENGINE" run --rm --pull=never --network none $user -e RIG_UID="$rig_uid" \
 	-v "$PWD:/kdos:ro" -v "$out:/out" $pmount \
 	"$image" sh /kdos/testing/atspi/headless.sh --inner "$runs" \
-	"${prefix:+/prefix}${prefix:--}" "$@" || true
+	"$iprefix" "$@" || true
 
 rc=0
 r=2

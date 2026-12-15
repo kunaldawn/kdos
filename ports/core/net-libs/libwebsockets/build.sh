@@ -8,6 +8,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 --no-backup-if-mismatch -i "$PORT_SRC/no-install-useradd.patch"
+
 mkdir -p build && cd build
 cmake .. -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \

@@ -76,7 +76,7 @@ line is the list of options the bootloader passes to the kernel. The installer a
 `cryptdevice=` option that names the container, beside the `root=` option that names the
 filesystem inside it. The code is in `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3776-3794 pin=e0a09f9a5198 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4106-4124 pin=e0a09f9a5198 -->
 
 A UUID is a unique identifier stored on a partition or filesystem. The two UUIDs here are
 different:
@@ -93,7 +93,7 @@ and how to change a kernel option is on
 **The boot state**, `/boot/efi/EFI/kdos/bootstate`, records the container again as `crypt_a`, beside
 slot A's filesystem. The code is in the same file:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4095-4107 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4425-4437 pin=d5c38affc180 -->
 
 A [root slot](../../kdos/06-reference/glossary.md#root-slot) is one of the two root filesystems, A
 and B, on an installed disk. On the A/B layout both root slots are volumes of one LVM group inside
@@ -109,7 +109,7 @@ named, by the chosen slot's `crypt_` entry or by `cryptdevice=`. The block comes
 `script/phases/70_image/090_initramfs.sh` (the `\$` is the escape of the heredoc the init is
 written from):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1031-1051 pin=758c5dbefd1e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1037-1057 pin=758c5dbefd1e -->
 
 `unlock_root`, the function it calls, is walked through on
 [The initramfs init](../15-image/091-initramfs-init.md#the-unlock-function).
@@ -428,4 +428,4 @@ from the live medium as in
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 403.* Previous: [402. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [404. LVM and RAID](lvm-and-raid.md)
+*Part XVI. System administration, chapter 404.* Previous: [403. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [405. LVM and RAID](lvm-and-raid.md)

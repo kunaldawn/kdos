@@ -10,10 +10,12 @@
  * A finished install offers the restart; the warnings, things the installed
  * system will lack though it installed, are listed with it as WarningList
  * sets them out, the same list the Install page shows. A failed one
- * says why in kinstall's words, shows the last of the log where kinstall
- * sent any, and goes back to the summary, where the answers can be changed
- * and the install run again. The log file is named, and offered, only when
- * kinstall ran: an install refused permission never wrote one.
+ * says why in kinstall's words, keeps the Install page's console under it
+ * (the same log, ending with the failure, at its last line) and goes back
+ * to the summary, where the answers can be changed and the install run
+ * again. The console, Save Log (every line the console received, however
+ * the install ended) and the log file are offered only when kinstall ran:
+ * an install refused permission never wrote a line.
  */
 
 import QtQuick
@@ -70,6 +72,13 @@ WizardPage {
             onClicked: page.retry()
         }
         QQC2.Button {
+            objectName: "saveLog"
+            visible: page.events.started
+            text: i18nc("@action:button", "Save Log…")
+            icon.name: "document-save"
+            onClicked: term.save()
+        }
+        QQC2.Button {
             visible: page.events.started && Backend.logReadable()
             text: i18nc("@action:button", "Open the Log")
             icon.name: "text-x-log"
@@ -82,19 +91,17 @@ WizardPage {
         }
     }
 
-    QQC2.Label {
-        visible: !page.ok && page.events.log.length > 0
-        text: i18nc("@title:group", "The end of the log")
-        font.bold: true
-    }
-    QQC2.TextArea {
-        visible: !page.ok && page.events.log.length > 0
+    /* Its saving dialog serves the Save Log button whether it is shown
+     * or not. */
+    ConsoleView {
+        id: term
+        objectName: "console"
+        visible: !page.ok && page.events.started
         Layout.fillWidth: true
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 12
-        readOnly: true
-        wrapMode: TextEdit.Wrap
-        font: Kirigami.Theme.fixedWidthFont
-        text: page.events.log.slice(-40).join("\n")
-        Accessible.name: i18nc("@label", "The end of the install log")
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 14
+        log: page.events.log
+        canMaximise: false
+        canSave: false
+        speaks: false
     }
 }

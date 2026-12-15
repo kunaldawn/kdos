@@ -1905,9 +1905,12 @@ static Page page_system = {
  * step, after the summary, which is this program's first design decision.
  *
  * THE UNIT IS A GROUP, not an application. A handful of named bundles is a
- * thing to read during an install; a row per application is not. An answer
- * file names groups too: ki_apps_enter() matches group ids only, and drops a
- * name no group has.
+ * thing to read during an install; a row per application is not, and a tick
+ * here is the whole group. An answer file may also name single applications
+ * (`apps =`) and single native ports (`ports =`): this page draws no row for
+ * them, its `boxed`, `how` and `native` lines and the Summary count them
+ * with the groups, and the install takes them as the answer file named
+ * them.
  *
  * AND THE PAGE SAYS HOW THEY WILL ARRIVE: recorded, and offered by the first
  * login. Nothing is built during the install (kinstall-core.h says why). A
@@ -1976,11 +1979,12 @@ static void app_row(int idx, int x, int y, int w, int selected, int focus,
 static void apps_draw(KRect b)
 {
 	int y = b.y;
-	/* By the number of boxed groups chosen: none, one, more. */
+	/* By the number of boxed applications chosen, in ticked groups or
+	 * alone: none, one, more. */
 	static const char *const ROUTE[] = {
 		"nothing ticked",
-		"recorded; the first login offers to build its applications",
-		"recorded; the first login offers to build their applications",
+		"recorded; the first login offers to build it",
+		"recorded; the first login offers to build them",
 	};
 
 	ktui_section(b.x, y, b.w, "APPLICATIONS");
@@ -2046,36 +2050,44 @@ static void apps_draw(KRect b)
 	 * a cut route line loses the words that say what happens. The rows are
 	 * counted before the list is sized, so the list gives up what they take.
 	 */
-	int nchosen = 0;
-	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			nchosen++;
-	char boxed[128], native[128], lang[256];
+	/* The applications, not the ticked rows: an answer file's single
+	 * applications are chosen with no group ticked, and a count of
+	 * groups would read 0 beside the size they cost. */
+	int nchosen = ki_apps_chosen();
+	char boxed[128], native[160], what[64], lang[256];
 	const char *how = ROUTE[nchosen > 1 ? 2 : nchosen];
 
-	snprintf(boxed, sizeof(boxed), "%s in %d group%s (an estimate)",
+	snprintf(boxed, sizeof(boxed), "%s, %d application%s (an estimate)",
 		 kb_human_size(ki_apps_bytes()),
 		 nchosen, nchosen == 1 ? "" : "s");
-	int nn = ki_groups_chosen();
-	/* With no binary host named, or one it cannot reach, the install
-	 * records the groups and the Packs step's warning says so; this line says
-	 * it first. The command that installs them is on its own line
-	 * above. */
-	if (nn && ki_packs_reachable())
-		snprintf(native, sizeof(native),
-			 "%d group%s, %s during the install",
-			 nn, nn == 1 ? "" : "s",
-			 ki_binhost_medium ? "installed from this medium"
-					   : "downloaded");
-	else if (nn && ki_binhost_named)
-		snprintf(native, sizeof(native),
-			 "%d group%s, recorded; installed after the first "
-			 "boot once there is a network",
-			 nn, nn == 1 ? "" : "s");
+	/* The native groups ticked and the ports an answer file named alone,
+	 * which the Packs step installs the same way. */
+	int nn = ki_groups_chosen(), np = ki_ports_chosen();
+
+	if (nn && np)
+		snprintf(what, sizeof(what), "%d group%s and %d port%s",
+			 nn, nn == 1 ? "" : "s", np, np == 1 ? "" : "s");
 	else if (nn)
+		snprintf(what, sizeof(what), "%d group%s", nn,
+			 nn == 1 ? "" : "s");
+	else
+		snprintf(what, sizeof(what), "%d port%s", np,
+			 np == 1 ? "" : "s");
+	/* With no binary host named, or one it cannot reach, the install
+	 * records the groups and ports and the Packs step's warning says so;
+	 * this line says it first. The command that installs them is on its
+	 * own line above. */
+	if ((nn || np) && ki_packs_reachable())
+		snprintf(native, sizeof(native), "%s, %s during the install",
+			 what, ki_binhost_medium ? "installed from this medium"
+						 : "downloaded");
+	else if ((nn || np) && ki_binhost_named)
 		snprintf(native, sizeof(native),
-			 "%d group%s, recorded for later (no package server)",
-			 nn, nn == 1 ? "" : "s");
+			 "%s, recorded; installed after the first boot once "
+			 "there is a network", what);
+	else if (nn || np)
+		snprintf(native, sizeof(native),
+			 "%s, recorded for later (no package server)", what);
 	else
 		kb_strlcpy(native, "none", sizeof(native));
 
@@ -2136,6 +2148,7 @@ static void apps_enter(void)
 	ki_probe_network();
 	ki_apps_enter();
 	ki_groups_enter();
+	ki_ports_enter();
 }
 
 static Page page_apps = {
@@ -2285,13 +2298,12 @@ static void summary_draw(KRect b)
 	if (ki_apps_present) {
 		static const char *const HOW[] = { "nothing chosen",
 						   "at first login" };
-		int ngrp = 0, napp = 0;
+		/* The groups ticked whole, and every application chosen,
+		 * in them or alone, once. */
+		int ngrp = 0, napp = ki_apps_chosen();
 
 		for (int i = 0; i < ki_ngroup; i++)
-			if (ki_group[i].chosen) {
-				ngrp++;
-				napp += ki_group[i].napp;
-			}
+			ngrp += !!ki_group[i].chosen;
 		snprintf(v, sizeof(v), "%d group%s, %d app%s, ~%s %s", ngrp,
 			 ngrp == 1 ? "" : "s", napp, napp == 1 ? "" : "s",
 			 kb_human_size(ki_apps_bytes()),
@@ -2316,6 +2328,19 @@ static void summary_draw(KRect b)
 					       g->title[0] ? g->title : g->id);
 		}
 		y += kv_wrap(b, y, "native groups", ng, KT_TEXT);
+	}
+	/* The ports an answer file named alone, by name: the Packs step
+	 * installs each, so the screen confirmed before the erase lists
+	 * them. */
+	if (ki_ports_chosen()) {
+		char np[sizeof(cfg.ports) + MAX_PORT_PICKS] = "";
+		size_t at = 0;
+
+		for (int i = 0; i < ki_ports_chosen() && at < sizeof(np); i++)
+			at += (size_t)snprintf(np + at, sizeof(np) - at,
+					       "%s%s", at ? ", " : "",
+					       ki_port_pick(i));
+		y += kv_wrap(b, y, "native ports", np, KT_TEXT);
 	}
 
 	char svc[160] = "";

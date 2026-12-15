@@ -205,6 +205,14 @@ for no reason.
 directory `fsync`. (`fsync` is the system call that makes the kernel write a file's data to the
 disk before it returns.) Use it for any file where an empty result is a loss rather than a retry.
 
+`kb_replace_all` writes a buffer to a dot-named temporary file beside the target, `fsync`s it and
+renames it over the name, with no directory `fsync`. The name gets a new inode, so a hard link to
+the old file and a reader that already opened it keep the old bytes, and a crash leaves the old
+file or the new one, never part of either. A dot-name is skipped by every listing of the package database, so a leftover is
+never read as a package. kpkg writes its database entries, sidecars and `PACKAGES` with it and
+makes them durable with `kp_db_settle`. `kb_write_all` truncates and writes in place, which every
+other name for the file sees.
+
 ### Processes and secrets
 
 This section is for any code that starts another program, and for any code that hands a password
@@ -1228,6 +1236,7 @@ program prints the message and exits.
 | `kp_record_needs`, `kp_installed_needs`, `kp_forget_needs` | Write, read and remove the needs record, `<db>/.needs/<name>` |
 | `kp_elf_dynamic(path, &needed, &search)` | An ELF64 file's `DT_NEEDED` names and its `DT_RUNPATH` (else `DT_RPATH`) entries, read from its dynamic section with no process; -1 for anything that is not such a file |
 | `kp_db_lock(c)` | Takes the database's writer lock, an exclusive `flock` on `<db>/.lock`, blocking, and returns the descriptor; closing it releases the lock. -1 when the database directory cannot hold the file |
+| `kp_db_settle(c)` | `syncfs` once on each filesystem the root's `/`, `/usr`, `/etc` and `/var` and the database directory are on. A writer calls it with the lock held, before an entry naming newly placed files is renamed in and before it releases the lock ([What a power cut leaves](../03-architecture/packaging.md#what-a-power-cut-leaves)). -1 when a filesystem reports a write error |
 
 **The limit on a `depends` line.** A recipe's `depends` line lists the ports it needs. The line is
 bounded by `KP_MAX_DEPS` (128), and a line naming more is refused, never read short. Every name is

@@ -30,9 +30,10 @@ si::sysinit:/etc/init.d/rcS
 # the compositor's modeset never races the splash for the DRM master.
 #
 # A MISSING OR FAILING SDDM STILL GIVES A CONSOLE. sddm stays up across every
-# login and logout, so a respawn here is sddm having exited; kdos-dm turns a
-# missing binary, a missing account or three exits in a minute into a password
-# prompt on tty1 through kdos-getty, never an autologin. Autologin is SDDM's
+# login and logout, so a respawn here is sddm having exited, or the end of a
+# login at the prompt that replaced it; kdos-dm turns a missing binary, a
+# missing account or three sddm exits in a minute into a password prompt on
+# tty1 through kdos-getty, never an autologin. Autologin is SDDM's
 # alone, in /etc/sddm.conf.d/kde_settings.conf.
 1:2345:respawn:/usr/local/sbin/kdos-dm
 

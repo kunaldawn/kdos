@@ -267,4 +267,4 @@ box's launchers.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 439.* Previous: [438. Session and environment](session-and-environment.md) · [Contents](../README.md) · Next: [440. The panel and the launcher](panel-and-launcher.md)
+*Part XVI. System administration, chapter 440.* Previous: [439. Session and environment](session-and-environment.md) · [Contents](../README.md) · Next: [441. The panel and the launcher](panel-and-launcher.md)

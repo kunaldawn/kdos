@@ -931,6 +931,46 @@ is on, and global discovery, relays, NAT traversal and usage reporting are off. 
 network find each other, and nothing reaches a server outside it. An existing configuration is left
 as it is.
 
+### Network interface names
+
+A network interface keeps its name from one release to the next. The name matters because a
+connection profile can be tied to one interface (its `connection.interface-name`), and such a
+profile connects to no interface of another name.
+
+udev names each interface when it appears, in the initramfs and again in the running system. Two
+parts of the eudev package decide the name, so an update in place brings them as well as a new
+slot does:
+
+- udev is built with `eudev`, eudev's own scheme for deriving names, as its default naming
+  scheme.
+- `/usr/lib/udev/rules.d/79-kdos-net-name.rules` leaves an interface its kernel name when the
+  scheme gives it none.
+
+Together they name interfaces like this:
+
+| Interface | Name |
+|---|---|
+| A network card the firmware lists as on the board | Its onboard name, such as `eno1` |
+| A card in a PCI slot the firmware numbers | Its slot name, such as `ens4` |
+| Any other card on PCI, wired or wireless | Its path name, such as `enp3s0` or `wlp2s0` |
+| A USB adapter | Its path name, such as `enp0s20u1` |
+| An interface with none of those, the virtio card of a virtual machine among them | The kernel's name, such as `eth0` |
+
+No interface is named after its MAC address. udev's newest scheme, `v261`, would name the virtio
+card of a QEMU machine `ens3`, which is why the default is `eudev`.
+
+Two kernel parameters change the names (see
+[Limine and the kernel command line](../03-architecture/boot-and-init.md#limine-and-the-kernel-command-line)):
+
+- `net.ifnames=0` keeps every kernel name.
+- `net.naming_scheme=` takes another scheme, such as `v261`, in place of the default.
+
+After either, a profile tied to the old name connects to nothing until it is tied to the new one:
+
+```sh
+sudo nmcli connection modify "<profile>" connection.interface-name <new-name>
+```
+
 ## The firewall
 
 A firewall decides which network traffic the machine accepts. Read this section when another
@@ -1089,7 +1129,9 @@ sudo service start nftables           # apply
 
 `25_nftables` runs the same check before loading, so a file with a mistake is refused as a whole
 and the rules already loaded stay in force. `sudo service stop nftables` removes the `inet filter`
-table, which leaves the machine unfiltered until the next start.
+table, which leaves the machine unfiltered until the next start. `sudo service restart nftables`
+is a stop and then a start: when the file does not load, the start puts back the table the stop
+removed.
 
 ## Hardware
 
@@ -1221,8 +1263,11 @@ Three more files there grant no group:
 - **`99-qemu-tablet.rules`** marks QEMU's emulated USB tablet as a plain pointer, so in a virtual
   machine the pointer is handled as a mouse rather than as a graphics tablet or a joystick.
 
-Packages add two more: `libmtp`'s rules give phones to `dialout`, and `gpsd`'s
-`/usr/lib/udev/rules.d/70-kdos-gpsd.rules` handles GPS receivers (below).
+Packages add three more: `libmtp`'s rules give phones to `dialout`, `gpsd`'s
+`/usr/lib/udev/rules.d/70-kdos-gpsd.rules` handles GPS receivers (below), and `eudev`'s
+`/usr/lib/udev/rules.d/79-kdos-net-name.rules`, which grants no group, leaves a network interface
+the kernel's name when it has no onboard, slot or path name (see
+[Network interface names](#network-interface-names)).
 
 Every rule that names a device node sets `MODE="0660"`, readable only by the owner and group, so
 other accounts on a shared machine cannot read these devices.
@@ -1677,6 +1722,12 @@ yourself:
 - `sudo kdos-bootctl try <slot>` on the recovery console (`Ctrl+Alt+F2`), where the desktop cannot
   open System Settings.
 
+Going back is not a full undo. Your home folder is shared by both versions and stays as the newer
+one left it, so a program may refuse a profile its newer release changed. Accounts, passwords and
+system settings are each version's own, as they were when you left it. The next update is written
+over the version you left, and one written from a release image erases what that slot alone holds
+under `/var`, `/opt`, `/srv` and `/usr/local`. [What going back keeps](installation.md#going-back-to-the-other-slot) has each case.
+
 **From the desktop.** Discover is where you find and install an update:
 
 1. **Refresh** on Discover's Updates page fetches the newest signed release information, at most
@@ -1774,6 +1825,18 @@ lane, arming carries this machine's own state into the slot:
   the login screen's state, the packages you added with `kdos update install`, and the paths named
   by `carry =` lines in `/etc/kdos/update.conf`. The added packages are recorded as the world set,
   `/var/lib/kdos/world`, and the way each package came is recorded in `/var/lib/kdos/origin`.
+- **These stay behind:** the rest of `/var`, such as the disks of virtual machines on libvirt's
+  system connection under `/var/lib/libvirt/images`, Samba's passwords and the folders shared from
+  Dolphin, the containers Podman runs as root, and every server's store under `/var/lib`, such as
+  PostgreSQL's; and everything under `/opt`, `/srv` and `/usr/local`. The new version starts
+  without them and the old slot keeps them (see
+  [Known gaps](../06-reference/known-gaps.md#data-under-varlib-stays-in-the-slot-it-was-written-in)),
+  until the next update written from a release image into that slot erases them. A `carry =` line
+  brings a path along.
+- **A deleted file comes back.** The carry copies files and not deletions, so a service you enabled
+  by deleting its marker in `/etc/service.disabled/` is disabled again. The SSH server is the one
+  that ships disabled: after an update it is off while the firewall still opens `ssh`, and
+  `sudo service enable sshd` and `sudo service start sshd` turn it back on.
 
 The new slot's own `fstab` keeps its own root. The pack store and every home are on the shared
 volume and are not in either slot. The record of which data packs are grafted is on the shared

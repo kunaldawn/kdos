@@ -35,6 +35,19 @@ with a sysfs model given on its command line.
 when it reports a failure: a missing source, a destination it cannot
 create, or a write that does not land (/dev/full).
 
+`harness packs` runs the Packs and Firmware steps into a directory of the
+selftest's own, with a `kdos` the selftest writes first on PATH, and prints
+the child's protocol lines; its last argument lowers how long a command may
+print nothing. `harness rsync` runs the Copy step's reader over a program
+that prints rsync's progress lines and prints the P and N lines it sends.
+
+`harness resolve` prints `--dump resolve` for an answer file with PATH as the
+selftest gives it, so its dry runs run the selftest's own `kdos`; kinstall
+itself sets a fixed PATH. `harness probe` prints `--dump probe --json` the
+same way, with the payload handed on so nothing is walked; run as root, the
+index fetch it leaves running is the selftest's own `kdos` too. The selftest
+builds a ports tree and a signed index of its own for both.
+
 copy-progress.txt is a real rsync --info=progress2 --no-inc-recursive stream,
 each line prefixed with the seconds since rsync started, thinned to a line
 each 50 ms and keeping every line without file counts. The selftest feeds it

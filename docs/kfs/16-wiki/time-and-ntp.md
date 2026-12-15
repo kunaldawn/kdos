@@ -86,7 +86,7 @@ points at another file, into `/usr/share/zoneinfo`. No package owns it. When not
 boot, as on every boot of the live medium, the boot script `rcS` links UTC, the zone with no
 offset. The lines are from `fs/etc/init.d/rcS`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=168-174 pin=c9969d56d2ea -->
+<!-- kfs:include fs/etc/init.d/rcS lines=175-181 pin=c9969d56d2ea -->
 
 **[`/etc/profile.d/20-timezone.sh`]{.idx}** sets `TZ`, the environment variable programs read for
 the zone, for every login shell. It is not in the tree. The installer writes it, and
@@ -293,4 +293,4 @@ and in again.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 393.* Previous: [392. Out of memory](out-of-memory.md) · [Contents](../README.md) · Next: [394. Locale and console](locale-and-console.md)
+*Part XVI. System administration, chapter 394.* Previous: [393. Out of memory](out-of-memory.md) · [Contents](../README.md) · Next: [395. Locale and console](locale-and-console.md)

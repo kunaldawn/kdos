@@ -52,7 +52,7 @@ unless the install asked for autologin.
 start. These are its two console lines. The first starts the display manager on `tty1`, and the
 second puts a login prompt on `tty2`:
 
-<!-- kfs:include fs/etc/inittab lines=24-52 pin=adbecf648f72 -->
+<!-- kfs:include fs/etc/inittab lines=24-53 pin=beed372541c6 -->
 
 `init` starts `kdos-dm` only once [`rcS`](../../kdos/06-reference/glossary.md#rcs), the script
 that brings the system up, has returned. The boot
@@ -122,7 +122,8 @@ consoles uses it as well:
 
 **An autologin can start locked.** `XDG_CONFIG_DIRS` is the list of directories where programs
 look for system-wide settings. `sddm-autologin` puts `/etc/kdos/autologin-xdg` first in
-`XDG_CONFIG_DIRS` for an automatic login and for nothing else. The image ships no such directory.
+`XDG_CONFIG_DIRS` for an automatic login and for nothing else, ahead of `/etc/xdg`; the live and
+virtual-machine overlays the session adds go in front of it. The image ships no such directory.
 
 The installer makes the directory on the encrypted single-account machine that asked for
 autologin. It puts a `kscreenlockerrc` of `[Daemon] LockOnStart=true` there, so the session comes
@@ -247,7 +248,8 @@ sudo grep kdos-dm /var/log/messages
 sudo tail -40 /var/log/sddm.log
 ```
 
-Logging out of the prompt starts `kdos-dm` again, which tries SDDM once the minute is past.
+Logging out of the prompt starts `kdos-dm` again, which tries SDDM at once, unless three of its
+exits are still inside the minute. Then the prompt comes back until the minute has passed.
 
 **The screen stays black after the splash, and `tty2` answers.** SDDM is running and its greeter
 is not drawing. SDDM restarts a failing greeter itself, which `kdos-dm` cannot see. Read
@@ -286,4 +288,4 @@ password.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 408.* Previous: [407. sudo, PAM and polkit](sudo-pam-polkit.md) · [Contents](../README.md) · Next: [409. Screen lock](screen-lock.md)
+*Part XVI. System administration, chapter 409.* Previous: [408. sudo, PAM and polkit](sudo-pam-polkit.md) · [Contents](../README.md) · Next: [410. Screen lock](screen-lock.md)

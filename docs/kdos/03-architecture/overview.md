@@ -363,6 +363,7 @@ The profile's `grant` key, described below, is read by KWin instead.
 | `/dev` and `/sys` | `devices = private`; `gpu = yes` then binds `/dev/dri` back alone |
 | The host's network and IPC namespaces, and the host's process namespace for a development box (a pack box and a store box have their own) | `network = private` or `none`, `ipc = private`, `processes = private` |
 | The print service's socket in `/run/cups`, when it exists at creation | None |
+| Removable media and second disks, under `/run/media`, those mounted after the box started included | `home = private` on a pack box or a store box; a development box always has it, since distrobox binds it in at every start |
 
 What a box does not share is the host's root filesystem at its own paths. The box's `/usr` is
 Debian's, so the host's `/usr/share/themes`, `/usr/share/icons` and libraries are not where an

@@ -18,9 +18,16 @@
  * podman skips them. Flattening a chain into one Containerfile per application
  * would rebuild and restore every shared layer per application.
  *
- * AN IMAGE ALREADY PRESENT IS NEVER REBUILT. `podman image exists` is the
- * whole check — the catalogue has no version per row, so the image is current
- * by definition until somebody removes it.
+ * AN IMAGE IS CURRENT ONLY WHILE ITS `io.kdos.row` LABEL IS ITS ROW'S DIGEST
+ * (store_chain_digests), the hash of the Containerfile the catalogue writes
+ * for the row today over the row below. Existence is not enough: a release
+ * whose catalogue moves a row — another base image, snapshot or package —
+ * leaves the image of that name out of date. An install and an update both
+ * build from the first out-of-date row up (first_stale); a check on existence
+ * alone would put a new application on the old chain, listed as needing an
+ * update the moment it is installed. Each image a build replaced is then
+ * offered to `podman rmi`, which keeps what a box still uses
+ * (drop_replaced).
  *
  * THE CONTAINERFILE IS GENERATED, NEVER TEMPLATED FROM A FILE. It is the one
  * thing here that is pure, which is why it is the seam --selftest drives:
@@ -982,6 +989,74 @@ static void image_digest(const char *id, char *out, size_t n)
 	out[strcspn(out, "\r\n")] = 0;
 }
 
+/* The ID of the image a row's name stands for now; "" for none. */
+static void image_id(const char *id, char *out, size_t n)
+{
+	KbArgv a = {0};
+
+	out[0] = 0;
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "image");
+	kb_argv_add(&a, "inspect");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{.Id}}");
+	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, id);
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, out, n) != 0)
+		out[0] = 0;
+	out[strcspn(out, "\r\n")] = 0;
+}
+
+/*
+ * THE IMAGES A BUILD REPLACED ARE OFFERED TO `podman rmi`, top first: by an
+ * install as soon as its builds end, built or not, since its box is new and
+ * stands on the new images; by an update once the box is made again, since
+ * until then it stands on the old ones. `old[i]` is the ID row i's name
+ * stood for before this run built it, "" for a row it did not build or that
+ * had no image; a row whose name still stands for that ID was answered from
+ * the cache and is passed over. podman refuses an image a box still uses;
+ * for one another image was built from, it drops the image and keeps the
+ * layers that other image uses. Neither is a failure. A build moves the
+ * name and leaves the old image nameless, so one nothing stands on would
+ * otherwise hold its space with nothing left that removes it.
+ */
+static void drop_replaced(const CatPack *const *chain, int n,
+			  char old[][96])
+{
+	for (int i = n - 1; i >= 0; i--) {
+		char now[96], out[512];
+		KbArgv r = {0};
+
+		if (!old[i][0])
+			continue;
+		image_id(chain[i]->id, now, sizeof(now));
+		if (!strcmp(old[i], now))
+			continue;
+		kb_argv_add(&r, "podman");
+		kb_argv_add(&r, "rmi");
+		kb_argv_add(&r, old[i]);
+		kb_argv_end(&r);
+		kb_run_capture(&r, out, sizeof(out));
+	}
+}
+
+/* The first row, base-first, whose image is not its digest's — absent,
+ * unlabelled or labelled for another catalogue; n when none is. Every row
+ * above it is built FROM it, so an install and an update both build from
+ * here up. */
+static int first_stale(const CatPack *const *chain, int n,
+		       char dig[][65])
+{
+	char have[96];
+
+	for (int i = 0; i < n; i++) {
+		image_digest(chain[i]->id, have, sizeof(have));
+		if (strcmp(have, dig[i]))
+			return i;
+	}
+	return n;
+}
+
 static int build_one(const CatPack *p, const CatPack *parent,
 		     const char *digest, int nocache, int dry)
 {
@@ -1042,6 +1117,53 @@ static int build_one(const CatPack *p, const CatPack *parent,
 	if (rc != 0)
 		build_log_tail(log, 8);
 	return rc;
+}
+
+/*
+ * BUILD `chain` FROM ITS FIRST OUT-OF-DATE ROW UP, for an install. A row
+ * below that one is current and is used as it is. A row at or above it is
+ * built again even when an image of that name is here: an image a release's
+ * catalogue has moved past — a new base image, a new snapshot pin, a package
+ * added to the row — would otherwise carry the new application, which is
+ * then labelled today's and listed by `catalogue --updates` the moment it is
+ * installed. The ID each built row's name stood for goes in `old` (""
+ * for a row not built), for drop_replaced; the boxes still on an old image
+ * `update` moves. A row this run has already been through is passed over
+ * without a second line; a dry run, which has no images to ask, prints every
+ * such row.
+ */
+static int build_from_stale(const CatPack *const *chain, int n,
+			    char dig[][65], char old[][96], const char *spec,
+			    int dry)
+{
+	int first = dry ? 0 : first_stale(chain, n, dig);
+
+	for (int i = 0; i < n; i++)
+		old[i][0] = 0;
+	for (int i = 0; i < n; i++) {
+		if (done_this_run(chain[i]->id))
+			continue;
+		if (i < first) {
+			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
+			       chain[i]->id);
+			fflush(stdout);
+			continue;
+		}
+		if (!dry)
+			image_id(chain[i]->id, old[i], sizeof(old[i]));
+		if (old[i][0]) {
+			printf("    %s%s is out of date and is built again\n",
+			       STORE_IMG_PREFIX, chain[i]->id);
+			fflush(stdout);
+		}
+		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i], 0,
+			      dry) != 0) {
+			fprintf(stderr, "  %s: %s did not build\n", spec,
+				chain[i]->id);
+			return -1;
+		}
+	}
+	return 0;
 }
 
 /* ── launchers ─────────────────────────────────────────────────────────── */
@@ -1275,9 +1397,10 @@ int store_launchers(int verbose)
  * and on a live session the filesystem is the RAM overlay: the whole session
  * then runs out of memory to write to, with nothing having said so first.
  *
- * THE ESTIMATE IS EVERY ROW STILL TO BUILD — for an update (`every`), every
- * row it builds again, since the old image stays until the new box is made
- * over the new one. A row's `meta` size is what its
+ * THE ESTIMATE IS EVERY ROW `chain` HOLDS: the caller passes the rows it
+ * builds, from the first out-of-date one up (first_stale), each counted in
+ * full even when an older image of it is here, since that image stays until
+ * the build has ended (drop_replaced). A row's `meta` size is what its
  * image adds over its parent's — measured with du for a base and a runtime,
  * summed from apt's Installed-Size for an application (testing/catsizes.py)
  * — and the build holds the downloaded packages beside the unpacked ones and
@@ -1294,17 +1417,14 @@ int store_launchers(int verbose)
 #define STORE_ROW_FLOOR (384ULL << 20)
 #define STORE_ROW_SLACK (128ULL << 20)
 
-static int store_room(const CatPack *const *chain, int n, const char *id,
-		      int every)
+static int store_room(const CatPack *const *chain, int n, const char *id)
 {
 	char dir[MAX_LINE];
 	unsigned long long need = 0, have;
 
 	for (int i = 0; i < n; i++)
-		if (every || !row_built(chain[i]->id))
-			need += chain[i]->bytes
-				? 2 * chain[i]->bytes + STORE_ROW_SLACK
-				: STORE_ROW_FLOOR;
+		need += chain[i]->bytes ? 2 * chain[i]->bytes + STORE_ROW_SLACK
+					: STORE_ROW_FLOOR;
 	if (!need)
 		return 0;
 	podman_storage_dir(dir, sizeof(dir));
@@ -1385,6 +1505,7 @@ int store_install(const char *id, int dry)
 {
 	const CatPack *chain[CAT_CHAIN_MAX];
 	char nd[8][CAT_ID_MAX], dig[CAT_CHAIN_MAX][65];
+	char old[CAT_CHAIN_MAX][96];
 	KbArgv a = {0};
 	int n, nneed;
 
@@ -1415,25 +1536,20 @@ int store_install(const char *id, int dry)
 		if (!row_built(nd[i]) && store_install(nd[i], dry) != 0)
 			fprintf(stderr, "  %s: its data row %s did not build\n",
 				id, nd[i]);
-	if (!dry && store_room(chain, n, id, 0) != 0)
-		return -1;
+	if (!dry) {
+		int first = first_stale(chain, n, dig);
+
+		if (store_room(chain + first, n - first, id) != 0)
+			return -1;
+	}
 	store_say_licence(id);
 
-	for (int i = 0; i < n; i++) {
-		if (done_this_run(chain[i]->id))
-			continue;
-		if (!dry && row_built(chain[i]->id)) {
-			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
-			       chain[i]->id);
-			fflush(stdout);
-			continue;
-		}
-		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i], 0,
-			      dry) != 0) {
-			fprintf(stderr, "  %s: %s did not build\n", id,
-				chain[i]->id);
+	{
+		int rc = build_from_stale(chain, n, dig, old, id, dry);
+
+		drop_replaced(chain, n, old);
+		if (rc != 0)
 			return -1;
-		}
 	}
 	if (dry)
 		return 0;
@@ -1892,36 +2008,29 @@ static const char *deb_runtime(const char *pkg)
 	return rt;
 }
 
-/* Build every row of `chain` this machine does not have yet. A row this run
- * has already been through, the base under a runtime chain, is passed over
- * without a second line. */
+/* Build every row of `chain` this machine does not have current yet
+ * (build_from_stale), once there is room for them, and offer the images
+ * they replaced to `podman rmi` (drop_replaced). */
 static int build_chain(const CatPack *const *chain, int n, const char *spec,
 		       int dry)
 {
-	char dig[CAT_CHAIN_MAX][65];
+	char dig[CAT_CHAIN_MAX][65], old[CAT_CHAIN_MAX][96];
+	int rc;
 
 	if (store_chain_digests(chain, n, dig) != 0) {
 		fprintf(stderr, "  %s: a row of its chain has no Containerfile\n",
 			spec);
 		return -1;
 	}
-	for (int i = 0; i < n; i++) {
-		if (done_this_run(chain[i]->id))
-			continue;
-		if (!dry && row_built(chain[i]->id)) {
-			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
-			       chain[i]->id);
-			fflush(stdout);
-			continue;
-		}
-		if (build_one(chain[i], i ? chain[i - 1] : NULL, dig[i], 0,
-			      dry) != 0) {
-			fprintf(stderr, "  %s: %s did not build\n", spec,
-				chain[i]->id);
+	if (!dry) {
+		int first = first_stale(chain, n, dig);
+
+		if (store_room(chain + first, n - first, spec) != 0)
 			return -1;
-		}
 	}
-	return 0;
+	rc = build_from_stale(chain, n, dig, old, spec, dry);
+	drop_replaced(chain, n, old);
+	return rc;
 }
 
 /*
@@ -1993,8 +2102,6 @@ int store_deb_install(const char *spec, int dry)
 				"install %s on\n", pkg);
 		return 1;
 	}
-	if (!dry && store_room(chain, n, spec, 0) != 0)
-		return 1;
 	if (build_chain(chain, n, spec, dry) != 0)
 		return 1;
 
@@ -2010,14 +2117,13 @@ int store_deb_install(const char *spec, int dry)
 				"catalogue\n", spec, rt);
 			return 1;
 		}
-		if (!dry && store_room(chain, n, spec, 0) != 0)
-			return 1;
 		if (build_chain(chain, n, spec, dry) != 0)
 			return 1;
 	}
 	{
-		char dig[CAT_CHAIN_MAX][65];
+		char dig[CAT_CHAIN_MAX][65], old[1][96] = {""};
 		CatPack top;
+		int rc;
 
 		n = deb_chain(pkg, box, rt, &top, chain);
 		if (n < 2 || store_chain_digests(chain, n, dig) != 0) {
@@ -2025,7 +2131,11 @@ int store_deb_install(const char *spec, int dry)
 				"catalogue\n", spec, rt);
 			return 1;
 		}
-		if (build_one(&top, chain[n - 2], dig[n - 1], 0, dry) != 0) {
+		if (!dry)
+			image_id(box, old[0], sizeof(old[0]));
+		rc = build_one(&top, chain[n - 2], dig[n - 1], 0, dry);
+		drop_replaced(chain + n - 1, 1, old);
+		if (rc != 0) {
 			fprintf(stderr, "  %s: %s%s did not build\n", spec,
 				STORE_IMG_PREFIX, box);
 			return 1;
@@ -2148,26 +2258,9 @@ int store_deb_uninstall(const char *spec)
  * profile. The files the application wrote are under the box's home and are
  * not in the image, so they stay.
  *
- * THE OLD IMAGES GO LAST, top first, each only if podman lets it: another
- * box still on an old runtime, or an old image a newer one was built from,
- * keeps it, and that refusal is not a failure.
+ * THE OLD IMAGES GO LAST (drop_replaced), top first, and podman keeps what
+ * another box still on an old runtime uses.
  */
-static void image_id(const char *id, char *out, size_t n)
-{
-	KbArgv a = {0};
-
-	out[0] = 0;
-	kb_argv_add(&a, "podman");
-	kb_argv_add(&a, "image");
-	kb_argv_add(&a, "inspect");
-	kb_argv_add(&a, "--format");
-	kb_argv_add(&a, "{{.Id}}");
-	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, id);
-	kb_argv_end(&a);
-	if (kb_run_capture(&a, out, n) != 0)
-		out[0] = 0;
-	out[strcspn(out, "\r\n")] = 0;
-}
 
 /* A row whose download is its publisher's newest release — a GitHub release,
  * an unpinned URL, a vendor's apt repository or an unpinned `bin` row —
@@ -2183,25 +2276,10 @@ static int follows_release(const char *id)
 	       (cat_bin(id, &b) == 0 && !b.sha256[0]);
 }
 
-/* The first row, base-first, whose image is not its digest's; n when none
- * is. */
-static int first_stale(const CatPack *const *chain, int n,
-		       char dig[][65])
-{
-	char have[96];
-
-	for (int i = 0; i < n; i++) {
-		image_digest(chain[i]->id, have, sizeof(have));
-		if (strcmp(have, dig[i]))
-			return i;
-	}
-	return n;
-}
-
 static int update_chain(const char *label, const CatPack *chain[], int n,
 			int dry)
 {
-	char dig[CAT_CHAIN_MAX][65], old[CAT_CHAIN_MAX][96], now[96];
+	char dig[CAT_CHAIN_MAX][65], old[CAT_CHAIN_MAX][96];
 	const char *box = chain[n - 1]->id;
 	int first, vendor;
 	KbArgv a = {0};
@@ -2225,9 +2303,10 @@ static int update_chain(const char *label, const CatPack *chain[], int n,
 			       i < first ? "is current" : "is built again");
 		return 0;
 	}
-	if (store_room(chain + first, n - first, label, 1) != 0)
+	if (store_room(chain + first, n - first, label) != 0)
 		return -1;
 	for (int i = 0; i < n; i++) {
+		old[i][0] = 0;
 		if (i < first) {
 			printf("    %s%s is already here\n", STORE_IMG_PREFIX,
 			       chain[i]->id);
@@ -2263,19 +2342,7 @@ static int update_chain(const char *label, const CatPack *chain[], int n,
 			return -1;
 		}
 	}
-	for (int i = n - 1; i >= first; i--) {
-		char out[512];
-		KbArgv r = {0};
-
-		image_id(chain[i]->id, now, sizeof(now));
-		if (!old[i][0] || !strcmp(old[i], now))
-			continue;
-		kb_argv_add(&r, "podman");
-		kb_argv_add(&r, "rmi");
-		kb_argv_add(&r, old[i]);
-		kb_argv_end(&r);
-		kb_run_capture(&r, out, sizeof(out));
-	}
+	drop_replaced(chain, n, old);
 	store_launchers(0);
 	printf("==> %s updated\n", label);
 	fflush(stdout);

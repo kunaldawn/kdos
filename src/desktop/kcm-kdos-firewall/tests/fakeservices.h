@@ -50,6 +50,10 @@ public:
     Kdos::FirewallServiceList services;
     QHash<QString, quint64> knocks;
     bool knocksSupported = true;
+    /* Every ListFirewallKnocks received; while answerKnocks is false each
+     * is left unanswered, as a daemon stuck mid-call leaves it. */
+    int knocksCalls = 0;
+    bool answerKnocks = true;
     QString failName;
     QString failMessage = QStringLiteral("the ruleset would not load; nothing changed");
     QList<SetCall> setCalls;

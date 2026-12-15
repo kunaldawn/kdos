@@ -312,4 +312,4 @@ The line must carry `-E` and `--kernel=6fbaf188-05e0-496a-9885-d6ddfdb4e03e`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 423.* Previous: [422. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [424. Printing and scanning](printing-and-scanning.md)
+*Part XVI. System administration, chapter 424.* Previous: [423. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [425. Printing and scanning](printing-and-scanning.md)

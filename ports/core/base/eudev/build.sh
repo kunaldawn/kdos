@@ -24,10 +24,12 @@ autoreconf -f -i -s
 	--enable-blkid \
 	--enable-kmod \
 	--disable-systemd-hwdb \
-	--disable-selinux
+	--disable-selinux \
+	CPPFLAGS="-DDEFAULT_NET_NAMING_SCHEME='\"eudev\"'"
 make
 
 mkdir -pv $PKG/lib/udev/rules.d
 mkdir -pv $PKG/etc/udev/rules.d
 
 make DESTDIR=$PKG install
+install -m644 "$PORT_SRC/79-kdos-net-name.rules" $PKG/lib/udev/rules.d/

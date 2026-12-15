@@ -43,6 +43,13 @@
  *    Two installs deciding conflicts against one table while the other is
  *    rewriting it each place a file the other then claims. A postinstall hook
  *    runs inside the lock, so a hook that calls kpkg never returns.
+ *  - The database entry and its sidecars are replaced (kb_replace_all),
+ *    never truncated and rewritten, and the filesystems are settled
+ *    (kp_db_settle) once the files are placed and again before the lock is
+ *    released. A power cut part-way leaves the previous entry, naming the
+ *    previous version, so the package in flight is the one a rerun
+ *    installs; no entry is ever empty, and none names files that are not
+ *    yet on disk.
  *  - The run-time needs (`<db>/.needs/<name>`, kpkg.h) are measured from the
  *    installed files after the hook, like the file record, and every
  *    install replaces them: a record left from the previous version names
@@ -928,6 +935,14 @@ int add_main(int argc, char **argv)
 	kp_triggers_note(&trig, m);
 	kb_mkdir_p(db);
 
+	/* The files, on disk BEFORE the entry that names them: after a power
+	 * cut before this, the entry is still the old version's (or absent)
+	 * and a rerun installs the package again; after it, the files the
+	 * entry names hold their bytes. */
+	if (kp_db_settle(&c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
+
 	/* The recipe hash goes BEFORE the entry is replaced: it names the
 	 * recipe the previous bytes were built from, and nothing here knows
 	 * what these were built from. The caller that does (kpkg install,
@@ -945,7 +960,7 @@ int add_main(int argc, char **argv)
 	KbBuf entry = {0};
 	kb_buf_printf(&entry, "%s %s\n", ver, rel);
 	kb_buf_add(&entry, m, mn);
-	int wrote = kb_write_all(dbfile, entry.p, entry.n);
+	int wrote = kb_replace_all(dbfile, entry.p, entry.n);
 	kb_buf_free(&entry);
 	free(m);
 
@@ -1034,6 +1049,12 @@ int add_main(int argc, char **argv)
 	}
 
 	kp_triggers_run(&trig, root);
+	/* The entry, its records and the shared indexes the triggers wrote,
+	 * on disk before the lock goes: the next package's install starts
+	 * from a committed one. */
+	if (kp_db_settle(&c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 	close(lock);
 
 	kp_msg("Package '%s' installed successfully", name);

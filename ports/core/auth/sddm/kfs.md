@@ -206,7 +206,8 @@ refused.
 
 **An autologin can start locked, and only an autologin.** `sddm-autologin` runs `pam_env` with
 `/etc/security/sddm-autologin.conf`, which puts `/etc/kdos/autologin-xdg` first in
-`XDG_CONFIG_DIRS`, ahead of `/etc/xdg` and the distribution's defaults in `/usr/share/kdos/xdg`.
+`XDG_CONFIG_DIRS`, ahead of `/etc/xdg` and the distribution's defaults in `/usr/share/kdos/xdg`;
+the session puts the live and virtual-machine overlays in front of it where they apply.
 `XDG_CONFIG_DIRS` is the list of directories that programs search for system-wide settings. The
 image ships no `/etc/kdos/autologin-xdg`, so on its own the line changes nothing.
 

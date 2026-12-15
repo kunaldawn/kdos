@@ -20,7 +20,7 @@ libudev is what the session's input, storage, audio, Bluetooth and camera stacks
 their devices.
 
 KDOS's own rules are the files in `fs/etc/udev/rules.d`, which the file-system overlay places
-in `/etc/udev/rules.d`. This port does not compile the hardware database. That is done once, over
+in `/etc/udev/rules.d`, and `79-kdos-net-name.rules`, which this port installs (see Notes). This port does not compile the hardware database. That is done once, over
 the finished tree (see
 [Databases stamped into the image](../../../../docs/kdos/05-developer/build-system.md#databases-stamped-into-the-image)).
 
@@ -55,6 +55,13 @@ the finished tree (see
   hwdb compiler, for scripts that call it by that name. Nothing in KDOS does: the image build and
   kpkg's trigger compile the database with `udevadm hwdb --update`.
 - `--disable-selinux` — Build without libselinux, which is not a port in the tree.
+- `CPPFLAGS="-DDEFAULT_NET_NAMING_SCHEME='\"eudev\"'"` — Make `eudev` the naming scheme `net_id`
+  derives network interface names by when neither `net.naming_scheme=` nor `udev.conf` names one.
+  Upstream's default is `latest`, systemd's newest scheme, under which the virtio card of a
+  virtual machine is `ens3`; eudev's own scheme gives it no name and leaves it `eth0`, so an
+  interface keeps its name from one release to the next and a NetworkManager profile tied to it
+  still connects after an update.
+  `src/udev/netif-naming-scheme.c` names the macro as the build-time switch.
 
 ## Patches
 
@@ -89,6 +96,14 @@ of every shelf, so they are there when this port builds.
 eudev needs util-linux's libblkid, so [util-linux](#port-util-linux) is built before it, and
 without libudev. The cost is in
 [Known gaps](../../../../docs/kdos/06-reference/known-gaps.md#lsblk-shows-a-filesystems-type-label-and-uuid-to-root-only).
+
+`build.sh` installs `79-kdos-net-name.rules`, from beside the recipe, into `/lib/udev/rules.d`.
+It names a network interface that has no onboard, slot or path name after the kernel, so the
+virtio card of a virtual machine stays `eth0` where `80-net-name-slot.rules` would name it after
+its MAC address. It ships in this package rather than under `fs/`, as the naming scheme does, so
+that an update in place, which installs packages and no `fs/` file, names interfaces as a new slot
+does; see
+[Network interface names](../../../../docs/kdos/02-user-guide/administration.md#network-interface-names).
 
 `udev.pc` carries `udevdir=/lib/udev`. A port that installs rules or helpers by asking
 pkg-config for that variable puts them there.

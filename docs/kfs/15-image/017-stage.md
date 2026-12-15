@@ -302,4 +302,4 @@ ends. `build/fs` is unchanged. The ISO, written by [110_iso.sh](110-iso.md), is 
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 365.* Previous: [364. The package store](015-pkgstore.md) · [Contents](../README.md) · Next: [366. Cleaning up the root](020-cleanup.md)
+*Part XV. The image, chapter 365.* Previous: [364. The package store](015-pkgstore.md) · [Contents](../README.md) · Next: [366. The account numbers](018-accounts.md)

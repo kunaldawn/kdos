@@ -156,8 +156,13 @@ reads its progress back. The window and `kinstall` therefore cannot disagree abo
 does, and the Summary page shows `kinstall`'s own plan for your answers. The exact commands are in
 [kinstall](../04-programs/kinstall.md).
 
-The pages are listed down the window's side, in order. Click a page you have already answered to
-go back to it.
+The pages are listed down the window's side, in order, as a boot log lists its steps: `[ OK ]`
+beside a page you have answered, `[ .. ]` beside the one shown and `[    ]` beside the ones ahead.
+Click a page you have already answered to go back to it.
+
+The window wears KDOS's terminal look, in the colours of your accent: headings, facts and the
+console are in the fixed-width font, each page's heading reads as a prompt (`> Disk`), and facts
+are listed as a system-information tool lists them, a key and its value on each line.
 
 Every page works from the keyboard alone:
 
@@ -172,16 +177,19 @@ The pages, in order, and what each one shows or asks:
 
 **Welcome**
 
+- The KDOS banner and the release's name, such as `KDOS 0.3 — Winter edition`, in block letters
+  drawn with text characters. A window narrower than 700 pixels leaves the banner out.
 - Which release goes on the disk, such as `This installs KDOS 0.3.`, in the form `kdos version`
   and the boot splash use.
 - The time zone, from tzdata's list with UTC first. (tzdata is the standard database of the
   world's time zones.) Type part of a name to narrow the list. A single match is chosen, and the
   local time there is shown. A filter that matches nothing keeps the zone already chosen, shown as
   `<zone> (no zone matches the filter)`.
-- What the installer measured about this machine: processor, memory, firmware, how many of the
-  disks it found can take the install, and the install size.
+- What the installer measured about this machine, beside the banner under *This computer*: CPU,
+  Memory, Disks (how many of the disks it found can take the install), Boot (the firmware) and
+  Install size.
 - A Secure Boot warning, when Secure Boot is on. The installer can only be running with it on when
-  a boot manager that skips the firmware's check started it. The firmware line then ends
+  a boot manager that skips the firmware's check started it. The Boot line then ends
   `, Secure Boot on`, and the warning says the installed computer will not start until Secure Boot
   is turned off in the firmware setup.
 - A memory warning, on a machine that reports less than 2.75 GiB, the line under which the boot
@@ -300,17 +308,41 @@ The page checks the names as you type them:
 
 **Applications**
 
-- **KDOS applications**, the native groups, each with how many ports it installs. (A *port* is one
-  piece of software as KDOS builds it.) They are downloaded into the new system during the
-  install, or, from the full offline ISO, installed from the medium with no network.
-  - When the medium names no package server, or there is no network to reach one ("No network was
-    found"), the line above the list says they are only recorded. It gives the command that
-    installs them later: `sudo kdos update install --pending` for an administrator or an OEM
-    install, `su -c 'kdos update install --pending'` otherwise.
-  - When there is a package server but no network, **Connect to a Network…** opens the network
-    settings. Once they close, the page checks again, and a network joined there makes the groups
-    a download during the install.
-- **Boxed applications**, the catalogue's groups, recorded for after the first login.
+One list holds everything you can add, as a tree you can search:
+
+- **KDOS applications**, the native groups, each opening onto its programs, which KDOS builds
+  itself. They are downloaded into the new system during the install, or, from the full offline
+  ISO, installed from the medium with no network.
+- **Boxed applications**, the catalogue's groups, each opening onto its applications, recorded for
+  after the first login. Each application names the runtime it comes with.
+
+Tick a whole group, or open it and tick single programs; a group you have ticked only part of
+shows a partly filled box. A program already in the live system says so and is installed anyway.
+Type in the search field to find a program by name or description. With the keyboard, Up and Down
+move through the list, Right opens a group, Left closes it, and Space ticks.
+
+The **Will be installed** panel beside the list (under it on a screen 1024 pixels wide, or in a
+window narrower than about 1,060 pixels) shows what your choice brings. It lists every package that
+will be installed, each with its size and why: picked by you, or needed by something you picked.
+Each ticked row says how many more packages it brings ("+3 packages"). A program in the list that
+something you ticked needs is ticked for you, says "needed by" what needs it, and cannot be
+unticked while that is ticked. A program the package server does not hold is listed apart, under
+*Not installed now*, with the reason; the install warns about it and records it for later. At the
+bottom are the totals: the download, the size on disk, and the free space left on the new disk
+after the system and your choice. A size that is not known says "unknown"; with no network and no
+package server on the medium, no size is known, and the panel says so.
+
+With the keyboard, Tab from the list moves into the panel's packages, where Up and Down, Page Up and
+Page Down, and Home and End move through them, and a screen reader reads each one with why it
+comes.
+
+- When the medium names no package server, or there is no network to reach one ("No network was
+  found"), the text above the list says the KDOS applications are only recorded. It gives the
+  command that installs them later: `sudo kdos update install --pending` for an administrator or
+  an OEM install, `su -c 'kdos update install --pending'` otherwise.
+- When there is a package server but no network, **Connect to a Network…** opens the network
+  settings. Once they close, the page checks again, and a network joined there makes the
+  programs a download during the install.
 - Whether to keep the live session's box images.
 
 See [8. Applications](#8-applications) for both lists.
@@ -325,11 +357,13 @@ See [8. Applications](#8-applications) for both lists.
   - on the existing-partitions plan, the root and, when it is to be formatted, the EFI system
     partition.
 - The swap and its kind (`4096 MiB, a file in the root`, `a partition` or `a volume in the group`).
-- The native groups by title, each with how it arrives: "installed from this medium during the
-  install", "downloaded during the install",
+- The boxed groups by description and the boxed applications picked alone by name, with how many
+  applications they hold and their estimated size, recorded for the first login to build.
+- The native groups by title and the ports picked alone by name, with how they arrive: "installed
+  from this medium during the install", "downloaded during the install",
   "recorded; installed after the first boot once there is a network", or, on a medium with no
   package server, "recorded; this installs it once a package server answers:" and the command.
-- The steps that will run.
+- The steps that will run, each marked `[    ]`, or `[SKIP]` for a step this install skips.
 - A warning when the disk gets one system slot, and one when the system will have less than
   4 GiB free after the install.
 - The **Install…** button. Its confirmation names the disk and what is on it, or the partitions it
@@ -351,14 +385,30 @@ Moving through the window:
   reason as the description of **Quit** and of the disabled **Next**, once you pause typing.
 
 While the install runs, the install page shows each step and its progress under one bar for the
-whole install. The copy reads like `364 MiB of 4.1 GiB, 25 MiB/s, about 0:03:15 left`, with
+whole install, each marked as it goes: `[ .. ]` while it runs, then `[ OK ]`, `[SKIP]` or
+`[FAIL]`. The copy reads like `364 MiB of 4.1 GiB, 25 MiB/s, about 0:03:15 left`, with
 `estimating time left` for its first seconds. Warnings are listed as they arrive.
+
+Beside the steps is the console: every command the install runs (`$ mkfs.ext4 …`), what each
+printed, each step as it begins (`==> Copy system`), the warnings and, if it comes to that, the
+failure, in the fixed-width font as a terminal would show them.
+
+- It keeps to the newest line. Scroll up, or press `Up`, `Page Up` or `Home` in it, to read back
+  without the text moving; **Follow** or `End` returns to the newest line.
+- **Maximise** lets it fill the page, with the progress bar at its top; **Restore** brings the steps
+  back. In a narrow window it sits under the steps.
+- **Save Log…** saves everything it received to a file of your choosing, `kinstall.log` in your
+  home folder unless you pick another.
+- A screen reader is told when a step begins, of each warning and of a failure, and reads the
+  lines themselves only when you move through them.
 
 The last page says how the install ended, lists the warnings, and offers to restart:
 
 - On an encrypted machine with automatic login it says the session starts after the disk
   passphrase, locked behind your password if you chose *Start the session locked*.
-- When the install failed it shows `kinstall`'s reason and the end of the log.
+- When the install failed it shows `kinstall`'s reason and the console, at its last lines, so
+  what ran just before the failure is in sight.
+- **Save Log…** saves the console's lines, as on the install page.
 - **Open the Log** opens `/var/log/kinstall.log` in the text editor.
 - Cancelling the permission prompt ends with "Permission to install was not given." and no log,
   because nothing ran.
@@ -472,6 +522,7 @@ These options change what `kinstall` does when you add them to the command.
 | `--dump probe` | Print the machine as the installer sees it, and exit |
 | `--dump plan` | Print the steps these answers would run, and exit |
 | `--dump apps` | Print the application groups, ticked as the answers have them, and exit |
+| `--dump resolve` | Print the packages the chosen native groups and ports would install, what needs each and their sizes, and exit |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
 | `--json` | Print `--dump` output as JSON |
 | `--payload-kb N`, `--appbox-kb N` | With `--dump` only: take `N` KiB as the size of the tree an install copies, and of the box store within it, instead of measuring. The desktop window passes the figures it has already measured |
@@ -1047,6 +1098,8 @@ keyboard or time zone points at. Any of these ticks `lang-zh`, `lang-ja`, `lang-
 
 The page says why ("Ticked for the Japanese keyboard"; the terminal wizard's `language` line).
 Untick it if you do not want it. An answer file with a `groups` line gets only what it names.
+An answer file can also pick single native ports with `ports` and single boxed applications by id
+in `apps` (see [Installing unattended](#installing-unattended)).
 
 Each row shows the group's title and how many ports it installs. Some groups have a single member
 that is a *meta port*, a port that only pulls in others: `kde-games` is one, whose one member
@@ -1079,7 +1132,10 @@ that is a *meta port*, a port that only pulls in others: `kde-games` is one, who
 1. It takes the release index and binary host index of the release the medium belongs to
    (`kdos update fetch --binhost-only`). The download cache is on the new disk rather than in the
    live system's memory.
-2. It runs `kdos update install --prebuilt --root /mnt/kinstall <id>` for each group.
+2. It runs `kdos update install --prebuilt --keep <MiB> --root /mnt/kinstall <id>` for each group,
+   then for each port an answer file picked alone (`ports`) that no ticked group holds. `--keep` is
+   the room the new disk keeps free: 128 MiB, and the swap file's size when the install makes one,
+   since the swap file is made after the groups.
 
 Each port the group adds joins the new system's world set, the list of what was installed on
 purpose, so the installed machine updates it like anything else installed on purpose. A member the
@@ -1091,10 +1147,12 @@ disk with a warning, and the install goes on, in any of these cases:
 - the medium names no binary host, or the machine has no network (the Applications page and the
   Summary say so, in both front ends);
 - the release's binary host index cannot be fetched;
-- a group does not install.
+- a group or port does not install: it is refused, its download fails, it does not fit beside
+  the swap file, its command crashes, or it prints nothing and downloads nothing for 30 minutes
+  and is stopped.
 
 The system then boots without them. Once the machine is online, this command installs every
-recorded group, and each one that installs leaves the file:
+recorded group and port, and each one that installs leaves the file:
 
 ```sh
 sudo kdos update install --pending
@@ -1127,10 +1185,9 @@ has six, each the boxed half of the native group of the same name and title abov
 | `gaming` | Game tools, stores and launchers | 3 |
 
 `Space` or a click toggles a group. The size total under the list updates as you go and is
-labelled an estimate, for two reasons: each group counts its own members once and no shared
-runtime, and an application in two ticked groups is counted in both. The Summary's application
-count is summed the same way. The shared runtimes are not choices; each application brings the one
-it is built on.
+labelled an estimate: it counts each application once, however many ticked groups hold it, and
+no shared runtime. The Summary's application count is counted the same way. The shared runtimes
+are not choices; each application brings the one it is built on.
 
 **How they arrive.** The page also says how the applications arrive, which matters more than the
 size: the installer builds none of them. The groups you tick are recorded in
@@ -1199,6 +1256,11 @@ reason. You can follow it from another console with `sudo tail -f /var/log/kinst
 prints each new line as it is written. The log is root's and the `wheel` group's (mode `0640`,
 which lets those two read it and nobody else) and holds no password.
 
+The log is kept only in the live session, until it restarts; the installed system gets no copy.
+To report a failed install, run [`sudo kdos report`](../04-programs/kdos-command.md#kdos-report)
+in the live session before you restart, and copy the file it writes to a USB stick or another
+machine. The report carries the log's last 400 lines.
+
 ### 10. Install
 
 This is the page an install runs on, interactive or unattended (see [Installing
@@ -1217,7 +1279,7 @@ The two copy steps show the amount copied out of the whole, the rate and the tim
   files go.
 
 `L` switches to the full log, where `PgUp` and `PgDn` scroll. The window's install page shows the
-same steps.
+same steps, with the same log lines in its console.
 
 The steps run in this order:
 
@@ -1228,7 +1290,7 @@ The steps run in this order:
 | Format | Encrypts and creates the volume group and its volumes if asked, then makes the root filesystem, slot B's and the home's, the ESP (when it is to be formatted) and the swap | |
 | Mount | Mounts the root at `/mnt/kinstall`, the home at `/mnt/kinstall/home` with the pack store bound under it, and the ESP at `/mnt/kinstall/boot/efi`; the boot medium at `/mnt/iso` and any stick under `/mnt` stay reachable beside it | |
 | Copy system | Copies the live system with `rsync`, leaving out the live session (see [What is not copied](#what-is-not-copied)). The installer and everything it starts run at `oom_score_adj` -900, so the memory guard, `kdos-oomd`, passes over the copy however long it stalls memory | |
-| Packs | Installs the native groups you chose from the release's package server when the medium names one (from the medium itself when it carries it), or records them for `sudo kdos update install --pending` when it names none or there is no network, and records the boxed applications you chose for the first login; the Summary's line for the step says which | No native group was chosen, and no boxed group (or the medium has no catalogue) |
+| Packs | Installs the native groups and single ports you chose from the release's package server when the medium names one (from the medium itself when it carries it), or records them for `sudo kdos update install --pending` when it names none or there is no network, and records the boxed groups and applications you chose for the first login; the Summary's line for the step says which | No native group or port was chosen, and no boxed group or application (or the medium has no catalogue) |
 | Firmware | Installs the firmware packages this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall`, from the same release's package server; the log lists what it installed | |
 | Configure | The swap file first, then `fstab` (with the swap file's line only when the file was made whole), hostname, `/etc/hosts`, time zone, Wi-Fi country, keymap and keyboard layout, the formats, the login screen's automatic login, the serial console's login, DNS resolver and services | |
 | Accounts | Users, passwords, the administrator choice, and the new home filled from `/etc/skel`; on an OEM install, the live account removed instead | |
@@ -1263,9 +1325,9 @@ prefix. The warnings are:
   program, or a failed `limine bios-install`;
 - no partition number for the firmware boot entry;
 - an ESP too small for a second slot's kernel;
-- native groups not installed, each recorded for `sudo kdos update install --pending`: the
-  list of the release's packages could not be fetched, the medium names no package server at all,
-  or a group did not install;
+- native groups or ports not installed, each recorded for `sudo kdos update install --pending`:
+  the list of the release's packages could not be fetched, the medium names no package server at
+  all, or a group or port did not install;
 - firmware that could not be looked for or installed (run `sudo kdos firmware sync` after the first
   boot);
 - a swap file that could not be made;
@@ -1496,6 +1558,22 @@ An update carries this machine's state into the new slot when it is armed:
 - Machine state such as the network connections, Bluetooth pairings, the login screen's state and
   the crontabs follows.
 
+The rest of the running slot stays where it is:
+
+- **The rest of `/var`, and `/opt`, `/srv` and `/usr/local`, are not carried.** Virtual machines
+  under `/var/lib/libvirt/images`, a database under `/var/lib`, and programs you put in `/opt` or
+  `/usr/local` stay in the slot they were made in, and the new version starts without them. An
+  update written from a release's slot image erases from its slot everything the image does not
+  name, so the next update into that slot erases them there too. A `carry =` line in
+  `/etc/kdos/update.conf` names a path to bring along on every update (see
+  [the reference](../06-reference/configuration.md#etckdosupdateconf)). A separate filesystem
+  mounted at one of those paths is not in either slot and is never erased.
+- **A deleted shipped file comes back.** The carry copies the files the running slot has, and a
+  deletion is not a file. A service you enabled by deleting its marker in
+  `/etc/service.disabled/` is disabled again by the new slot's copy of the marker. The image ships
+  one marker, `sshd`: an update turns the SSH server off at the next start, while the firewall
+  still opens `ssh`. `sudo service enable sshd` and `sudo service start sshd` turn it back on.
+
 ### How an update is tried
 
 Updates come through Discover or `kdos update`: the next release is written into the inactive slot,
@@ -1524,6 +1602,23 @@ There are three ways back, depending on how much of the machine still works:
   `sudo kdos-bootctl try <slot>` on the recovery console (`Ctrl+Alt+F2`) arms the same trial.
 - **From the boot menu.** The boot menu's `KDOS <version> (slot <X>)` entry boots the other slot
   once and keeps nothing (see [The boot menu](#the-boot-menu)).
+
+Going back starts the other slot as it was left, and carries nothing into it. What that means:
+
+- **Your home folder is not rolled back.** `/home` is shared, so the previous version opens every
+  file and setting the newer one wrote there. A program may refuse what a newer release of it
+  changed: Firefox and LibreWolf refuse a profile that a newer major version last opened, and
+  offer only to quit or to make a new profile. Starting the program once with `--allow-downgrade`
+  opens the profile anyway, with whatever the newer version changed in it.
+- **Accounts and passwords belong to their slot.** Each slot has its own `/etc/passwd` and
+  `/etc/shadow`. A password changed on one version is not the password on the other, and an
+  account made on one does not exist on the other, although its home folder does. The next update
+  carries the accounts of the slot it runs on.
+- **The system settings are the other slot's own.** A network, a printer or a service changed on
+  one version is as it was on the other.
+- **The next update is written over the slot you left.** Whatever that slot alone holds outside
+  `/home`, under `/var`, `/opt`, `/srv` or `/usr/local`, is erased by one written from a release
+  image (see [What the slots share](#what-the-slots-share)).
 
 ### Disk room, and a machine with one slot
 
@@ -1625,7 +1720,8 @@ on. A misspelt key therefore installs that setting's default.
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` |
 | `alien_apps` | `1` to copy the live container store, `0` to leave it out | `1` |
 | `groups` | Space-separated native group ids from `/ports/groups`, such as `office kde-pim`, or `none`; empty reads as `none` | `none` |
-| `apps` | Space-separated boxed group ids from the catalogue, such as `office dev`, or `none`; empty reads as `none` | `none` |
+| `ports` | Space-separated native ports, such as `gimp krita`, or `none`; empty reads as `none` | `none` |
+| `apps` | Space-separated boxed group ids and application ids from the catalogue, such as `office app.scribus`, or `none`; empty reads as `none` | `none` |
 | `services` | Space-separated names from `networkmanager bluetooth alsa cups sshd`; a service not named does not start | `networkmanager bluetooth alsa cups` |
 | `reboot` | `1` to reboot when an unattended install worked, `0` to exit; a failed one always exits | `1` |
 
@@ -1636,9 +1732,17 @@ Things to watch for:
   login screen.
 - **`groups` and `apps` are separate keys**, because ids such as `office` and `science` name a
   native group and a boxed one. An id `groups` does not know is ignored.
-- **`apps` takes groups, not applications.** An application id such as `app.scribus` matches no
-  group and is dropped, as is a misspelt group id, rather than failing the install over it. The ids
-  that match are still chosen.
+- **`ports` and `apps` take single programs.** `ports` names native ports one by one, installed
+  beside the groups; a port that a chosen group already holds goes in once. `apps` takes a boxed
+  application's id, such as `app.scribus`, as well as a group id, and an answer that names every
+  application of a group is that group.
+- **A name the installer does not know is dropped, not refused.** A misspelt group, port or
+  application id is left out rather than failing the install over it, and the ids that match are
+  still chosen. A port the tree has no recipe for is named on standard error, `kinstall: ports: no
+  port named '<name>' in /ports; dropped`. A list longer than its key holds (8 KiB for `ports`,
+  room for every port the groups offer several times over; 1 KiB for `apps` and `groups`) keeps
+  its whole names, and each one left off is named, `kinstall: ports: '<name>' does not fit;
+  dropped`.
 - **`luks = 1` is honoured on the `reuse` plan as well.** The wizard draws the checkbox on the
   erase plan only, but an answer file that sets `luks = 1` with `plan = reuse` encrypts the chosen
   root, destroying what was on it.
@@ -1751,7 +1855,8 @@ step list and skips are the real ones:
 
 - Choosing `reuse` skips the Partition and Slot B steps.
 - A disk too small for two slots skips Slot B.
-- No native group and no boxed group chosen (or no catalogue on the medium) skips the Packs step.
+- No native group or port and no boxed group or application chosen (or no catalogue on the
+  medium) skips the Packs step.
 
 The plan also prints:
 
@@ -1759,7 +1864,8 @@ The plan also prints:
   on UEFI only;
 - on LVM, whether there are two slots and how large each is;
 - the `mkfs` command and the root's `fstab` line the filesystem choice turns into;
-- the application groups, their route and their estimated size, and the native groups chosen.
+- the boxed groups and applications, their route and their estimated size, and the native groups
+  and ports chosen.
 
 Its `refused` line is the first refusal of the answers check or the target check. It therefore
 says whether the disk is large enough, is the boot medium or is read-only, and whether a reused
@@ -1812,9 +1918,9 @@ the machine from, and Limine is the bootloader, the program that loads the kerne
 | `/etc/resolv.conf` | Copied from the live system, so the installed machine resolves names on first boot |
 | `/swapfile` | The swap file, when you chose one on a one-slot layout and it was made whole |
 | `/var/lib/kdos/packs` | The pack store, with the `staging` directory an import goes through and the `mnt` directory packs are mounted under; on the two-slot layout it is `/home/.kdos/packs`, bound there |
-| `/var/lib/kdos/apps-pending` | The boxed application groups you chose, which your first login offers to build |
-| `/var/lib/kdos/groups-pending` | The native groups chosen during the install and not installed by it, for `sudo kdos update install --pending`: on a medium with no binary host every one chosen |
-| `/var/lib/kdos/world`, `/var/lib/kdos/origin` | The ports the native groups added, as installed on purpose (a member the base image already held is not recorded), and the way each package the install added came (`prebuilt`) |
+| `/var/lib/kdos/apps-pending` | The boxed application groups and applications you chose, one id a line, which your first login offers to build |
+| `/var/lib/kdos/groups-pending` | The native groups and ports chosen during the install and not installed by it, for `sudo kdos update install --pending`: on a medium with no binary host every one chosen |
+| `/var/lib/kdos/world`, `/var/lib/kdos/origin` | The ports the native groups and single ports added, as installed on purpose (a member the base image already held is not recorded), and the way each package the install added came (`prebuilt`) |
 | `/var/lib/kdos/binhost` | The release's binary host index, fetched for the native groups and the firmware |
 
 ### What is not copied

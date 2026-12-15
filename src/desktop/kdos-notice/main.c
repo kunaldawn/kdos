@@ -27,7 +27,8 @@
  *                                  question and not three hundred; `kdos
  *                                  update install --pending` rewrites
  *                                  groups-pending right after each group's
- *                                  packages, inside that quiet time
+ *                                  or port's packages, inside that quiet
+ *                                  time
  *   /run/kdos/bootstate.json       the slots changed: ask `kdos-bootctl`
  *   every ten seconds              kdos-oomd's kill count, one line over its
  *                                  socket, which is what a kill is visible by

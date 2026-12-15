@@ -139,9 +139,13 @@ A boxed application's **Open** and **Save** dialogs are the KDE file dialog, dra
 box.
 
 A box is no Flatpak, which is another format for packaging an application in a sandbox. The
-portal therefore hands the box the real path of the file you pick. The box opens that path
-through the home it shares. A box with `home = private` cannot reach a file the dialog picks
-outside it.
+portal therefore hands the box the real path of the file you pick, and the box opens that path
+through what it shares. A file in your home is reached through the home the box shares. A file on
+a USB stick or a second disk is under `/run/media/<user>/<label>`, which a box with a shared home
+has bound in at its own path; a stick mounted after the box started reaches it too. A pack box or
+a store box with `home = private` has neither, so it cannot reach a file the dialog picks outside
+its own home. A development box has `/run/media` whatever its home, because distrobox binds it in
+at every start.
 
 The document portal's own mount is not in a box. The portal mounts it for your user alone. A
 box's root is a subordinate uid, one of the extra user ids allotted to your account for
@@ -196,4 +200,4 @@ the login's own cgroup, from which the portal reads no id. The reason is in
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 445.* Previous: [444. Accessibility](accessibility.md) · [Contents](../README.md) · Next: [446. Diagnostics](diagnostics.md)
+*Part XVI. System administration, chapter 446.* Previous: [445. Accessibility](accessibility.md) · [Contents](../README.md) · Next: [447. Diagnostics](diagnostics.md)

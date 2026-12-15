@@ -100,7 +100,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4095-4107 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4425-4437 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -179,7 +179,7 @@ The `\$` in this excerpt is the generator's escaping:
 the init is written by a heredoc (a block of text inside a shell script), and the generated script
 has a plain `$`.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=895-959 pin=ea319d41ab75 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=901-965 pin=ea319d41ab75 -->
 
 The second half, confirming the boot, runs in the started system. A boot is **confirmed** (kept as
 the slot to start from now on) by two marks, both files owned by root under `/run/kdos/bless/`.
@@ -187,7 +187,7 @@ the slot to start from now on) by two marks, both files owned by root under `/ru
 `rcS` is the script that starts the system's services at boot. The end of `rcS`, after every
 service script has run, writes the first, `userspace`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=3289d07c7bfa -->
+<!-- kfs:include fs/etc/init.d/rcS lines=243-267 pin=3289d07c7bfa -->
 
 The second, `graphical`, is written by kdos-sysupdated once the desktop has been up for a minute.
 What counts as the desktop being up depends on the machine:
@@ -679,4 +679,4 @@ or the live medium, and record it again with both UUIDs:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 399.* Previous: [398. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [400. Live persistence](live-persistence.md)
+*Part XVI. System administration, chapter 400.* Previous: [399. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [401. Live persistence](live-persistence.md)

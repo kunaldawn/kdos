@@ -162,7 +162,18 @@ void kb_json_str(KbBuf *b, const char *s);
 /* Whole-file read. malloc'd and NUL-terminated; *len excludes the NUL so the
  * buffer is usable as both a string and a blob. NULL on error. */
 char *kb_read_all(const char *path, size_t *len);
+/* Truncates the file in place and writes it: another hard link to the file,
+ * and a reader that has it open, see it empty and then half-written. */
 int kb_write_all(const char *path, const void *data, size_t len);
+/* Replaces `path` whole: the bytes go to a dot-named temporary file beside
+ * it, created 0644 and fsync'ed, which is renamed over the name. The name
+ * gets a new inode, so another hard link and a reader that already opened
+ * the old file keep the old bytes, and a reader that opens the name, or a
+ * boot after a power cut, finds the old file or the new one, never part of
+ * either. A failure leaves `path` as it was. The directory is not fsync'ed:
+ * a caller whose rename must survive a power cut settles the filesystem
+ * afterwards (kp_db_settle). 0 or -1. */
+int kb_replace_all(const char *path, const void *data, size_t len);
 
 int kb_is_dir(const char *p);
 int kb_is_link(const char *p);

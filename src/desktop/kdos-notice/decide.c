@@ -456,15 +456,20 @@ int kn_decide_oom(const KnOom *o, int prev, KnPost *out)
  * on the new disk. /var/lib/kdos/apps-pending names the boxed selections it
  * was asked for, which it never builds; Discover's KDOS backend shows them
  * under "Selected during install" and empties the file as it installs them.
- * /var/lib/kdos/groups-pending names the native groups chosen and not
- * installed: recorded alone on a medium that names no binary host, or left
- * when the binary host did not answer or a group failed. The body says only
- * that they are not installed yet, which is true of all three; Discover does
- * not list those, and `kdos update install --pending` installs them and
- * empties that file. A line is one id in either file, so the boxed half counts
- * selections, and the native half counts groups and names each by the title
- * its `group <id> <title>` line in /ports/groups gives it, the name the
- * installer offered it by; a group with no title there is named by its id.
+ * /var/lib/kdos/groups-pending names the native groups and the single ports
+ * chosen and not installed: recorded alone on a medium that names no binary
+ * host, or left when the binary host did not answer or one failed. The body
+ * says only that they are not installed yet, which is true of all three;
+ * Discover does not list those, and `kdos update install --pending` installs
+ * them and empties that file. A line is one id in either file, so the boxed
+ * half counts selections. The native half counts names, and names each group
+ * by the title its `group <id> <title>` line in /ports/groups gives it, the
+ * name the installer offered it by, or by its id when that line has no
+ * title. A name with no `group` line there is a port, which `--pending`
+ * installs as one: it is called a program, by its id, and a count of groups
+ * and programs together says both words, so a port is never called a group.
+ * With no groups file nothing tells the two apart, and every name is read
+ * as a group.
  *
  * One notice covers both, keyed on both files' ids and not on the titles,
  * so a tree whose title changed does not say it again: it is said once per
@@ -496,12 +501,15 @@ static int name_ok(const char *s)
 /*
  * The title /ports/groups gives group `id`, read as probe.c and `kdos
  * update` read that file: a `#` starts a comment, and a `group <id>
- * <title>` line names it. "" when the file has no such line or no title.
+ * <title>` line names it. `out` is "" when the file has no such line or
+ * no title; the return is 1 when the line is there. A NULL `id` matches
+ * the first `group` line, so the return says whether the file names any
+ * group at all.
  */
-static void group_title(const char *titles, const char *id, char *out,
-			size_t cap)
+static int group_title(const char *titles, const char *id, char *out,
+		       size_t cap)
 {
-	size_t il = strlen(id);
+	size_t il = id ? strlen(id) : 0;
 
 	out[0] = '\0';
 	for (const char *l = titles; l && *l;) {
@@ -521,6 +529,8 @@ static void group_title(const char *titles, const char *id, char *out,
 
 			while (g < e && (*g == ' ' || *g == '\t'))
 				g++;
+			if (!id)
+				return 1;
 			if ((size_t)(e - g) >= il && !strncmp(g, id, il) &&
 			    (g + il == e || g[il] == ' ' || g[il] == '\t' ||
 			     g[il] == '\r')) {
@@ -539,11 +549,12 @@ static void group_title(const char *titles, const char *id, char *out,
 					memcpy(out, t, tl);
 					out[tl] = '\0';
 				}
-				return;
+				return 1;
 			}
 		}
 		l = nl ? nl + 1 : l + strlen(l);
 	}
+	return 0;
 }
 
 /* Append `s` with the three characters Plasma's notification body reads
@@ -586,20 +597,23 @@ static void append_id(KbBuf *b, const char *id)
  * is empty, a `#` comment or has a space inside. With `names` it is read as
  * `kdos update install --pending` reads groups-pending: cut at the first
  * space, tab or `#`, and counted when what is left is a package name, so
- * the notice names exactly what that command installs; each group is also
+ * the notice names exactly what that command installs; each name is also
  * written into `names` by its title in `titles`, or its id as append_id
  * writes it, one name a line: a title may hold a comma or an "and", so any
- * separator inside a line would read as more groups than there are, and
+ * separator inside a line would read as more names than there are, and
  * Plasma's notification server turns each newline into a line break.
  * `names` is left empty when they do not fit in `cap`, since a cut list
- * would name a group that is not there.
+ * would name something that is not there. `untitled` counts the groups
+ * named by id, and `ports` the names `titles` has no `group` line for
+ * while it has one for some other name.
  */
 static int count_ids(const char *text, KbBuf *ids, const char *titles,
-		     char *names, size_t cap, int *untitled)
+		     char *names, size_t cap, int *untitled, int *ports)
 {
 	char *copy = kb_strdup(text ? text : ""), *save = NULL;
 	KbBuf list = { 0 };
-	int n = 0;
+	char none[1];
+	int n = 0, tree = names && group_title(titles, NULL, none, 1);
 
 	if (names)
 		names[0] = '\0';
@@ -626,9 +640,12 @@ static int count_ids(const char *text, KbBuf *ids, const char *titles,
 		kb_buf_printf(ids, "%s\n", l);
 		if (names) {
 			char title[192];
+			int group = group_title(titles, l, title,
+						sizeof(title));
 
-			group_title(titles, l, title, sizeof(title));
-			if (!title[0])
+			if (tree && !group)
+				(*ports)++;
+			else if (!title[0])
 				(*untitled)++;
 			if (title[0])
 				append_escaped(&list, title);
@@ -666,10 +683,11 @@ void kn_parse_pending(const char *apps, const char *groups,
 	KbBuf ids = { 0 };
 
 	memset(out, 0, sizeof(*out));
-	out->n = count_ids(apps, &ids, NULL, NULL, 0, NULL);
+	out->n = count_ids(apps, &ids, NULL, NULL, 0, NULL, NULL);
 	kb_buf_printf(&ids, "--\n");
 	out->ngroups = count_ids(groups, &ids, titles, out->groups,
-				 sizeof(out->groups), &out->untitled);
+				 sizeof(out->groups), &out->untitled,
+				 &out->nports);
 	hash_hex(ids.p ? ids.p : "", out->key, sizeof(out->key));
 	kb_buf_free(&ids);
 }
@@ -773,6 +791,18 @@ static int popup_lines(const char *text)
 	return lines;
 }
 
+/* What groups-pending's names are called, by what they are: groups,
+ * programs (ports given alone), or both words when they are some of each. */
+static const char *pending_noun(const KnPending *pd)
+{
+	if (!pd->nports)
+		return pd->ngroups == 1 ? "KDOS application group"
+					: "KDOS application groups";
+	if (pd->nports == pd->ngroups)
+		return pd->ngroups == 1 ? "program" : "programs";
+	return "application groups and programs";
+}
+
 /* Several groups by title, inside `budget` popup lines: a one-line header,
  * as many titles as fit, and "and N more" when not all do. The summary
  * already says the software was chosen during the install and is not
@@ -790,20 +820,20 @@ static int list_groups(const KnPending *pd, int budget, char *out,
 	for (char *l = strtok_r(titles, "\n", &save); l && n < 64;
 	     l = strtok_r(NULL, "\n", &save))
 		t[n++] = l;
-	used = 1;
+	o = (size_t)snprintf(out, cap, "%d %s:", pd->ngroups,
+			     pending_noun(pd));
+	used = popup_lines(out);
 	for (int i = 0; i < n; i++)
 		used += popup_lines(t[i]);
 	if (n == pd->ngroups && used <= budget) {
 		shown = n;
 	} else {
-		used = 2;
+		used = popup_lines(out) + 1;
 		while (shown < n && used + popup_lines(t[shown]) <= budget)
 			used += popup_lines(t[shown++]);
 		if (!shown)
 			return 0;
 	}
-	o = (size_t)snprintf(out, cap, "%d KDOS application groups:",
-			     pd->ngroups);
 	for (int i = 0; i < shown && o < cap; i++)
 		o += (size_t)snprintf(out + o, cap - o, "\n%s", t[i]);
 	if (shown < pd->ngroups && o < cap)
@@ -824,8 +854,8 @@ static void groups_alone(const KnPending *pd, const char *run, char *out,
 	size_t o;
 
 	kb_strlcpy(titles, pd->groups, sizeof(titles));
-	o = (size_t)snprintf(out, cap, "%d KDOS application groups wait.\n"
-			     "%s\nThey are:", pd->ngroups, run);
+	o = (size_t)snprintf(out, cap, "%d %s wait.\n%s\nThey are:",
+			     pd->ngroups, pending_noun(pd), run);
 	for (char *l = strtok_r(titles, "\n", &save); l && o < cap;
 	     l = strtok_r(NULL, "\n", &save))
 		o += (size_t)snprintf(out + o, cap - o, "\n%s", l);
@@ -888,11 +918,12 @@ int kn_decide_pending(const KnPending *pd, const KnState *s, KnPost *out)
 	if (pd->ngroups == 1 && pd->groups[0])
 		snprintf(groups, sizeof(groups), "%s%s was chosen during the "
 			 "install and is not installed yet. %s",
-			 pd->untitled ? "The KDOS application group " : "",
+			 pd->nports ? "The program "
+			 : pd->untitled ? "The KDOS application group " : "",
 			 pd->groups, run);
 	else if (pd->ngroups == 1)
-		snprintf(groups, sizeof(groups), "1 KDOS application group "
-			 "chosen during the install is not installed yet. %s",
+		snprintf(groups, sizeof(groups), "1 %s chosen during the "
+			 "install is not installed yet. %s", pending_noun(pd),
 			 run);
 	else if (pd->ngroups > 1 && pd->groups[0] && !apps[0])
 		groups_alone(pd, run, groups, sizeof(groups));
@@ -902,9 +933,9 @@ int kn_decide_pending(const KnPending *pd, const KnState *s, KnPost *out)
 		snprintf(groups + strlen(groups), sizeof(groups) -
 			 strlen(groups), "\n%s", run);
 	else if (pd->ngroups > 1)
-		snprintf(groups, sizeof(groups), "%d KDOS application groups "
-			 "chosen during the install are not installed yet. %s",
-			 pd->ngroups, run);
+		snprintf(groups, sizeof(groups), "%d %s chosen during the "
+			 "install are not installed yet. %s", pd->ngroups,
+			 pending_noun(pd), run);
 	snprintf(out->body, sizeof(out->body), "%s%s%s", groups,
 		 apps[0] && groups[0] ? "\n" : "", apps);
 	if (pd->n > 0) {

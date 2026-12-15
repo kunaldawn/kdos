@@ -72,7 +72,7 @@ Start here. It says what KDOS is and why it is built this way, how to install an
 
 For readers who want to see how KDOS is built. It goes step by step, in the manner of *Linux From Scratch*, with an entry for every package, and it has the commands for looking after a running machine.
 
-*17 parts · 453 chapters · an entry for each of the 2,486 packages · HTML and PDF*
+*17 parts · 454 chapters · an entry for each of the 2,486 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 

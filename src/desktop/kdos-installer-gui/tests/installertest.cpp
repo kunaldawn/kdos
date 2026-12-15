@@ -5,28 +5,40 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   installertest — the answer file, the event stream, the layout list, the
- *   live session's layout files, the password pairs' keyboard path, the
- *   application groups' keyboard path and names, the accent cards' radio
- *   group, the window's Quit and when it announces why Next is disabled
+ *   installertest — the answer file, the event stream, the console's log
+ *   and the Install page's console, the layout list, the live session's
+ *   layout files, the password pairs' keyboard path, the application tree's
+ *   ticks, filter, locks and picks, the resolution's timing, the
+ *   Applications page's keyboard path, names and unknown sizes, where its
+ *   "Will be installed" panel sits and its package list's keys, the accent
+ *   cards' radio group, the window's Quit and when it announces why Next is
+ *   disabled, the release's name, the step marks and the Welcome banner's
+ *   room
  *
  * The fixtures under fixtures/ are kinstall's own output: two streams a real
  * `kinstall --events json` wrote (refused answers; a dry run stopped for not
- * being root) and one success in the same shape. Beside them, a rules list,
- * an XKB symbols directory holding `us` and `de` only, a zone1970.tab, and
- * two mounts tables, the live medium's and an installed machine's.
+ * being root) and one success in the same shape. Beside them, an apps dump
+ * and a resolve dump in the shapes `--dump apps --json` and `--dump resolve
+ * --json` print, a rules list, an XKB symbols directory holding `us` and
+ * `de` only, a zone1970.tab, and two mounts tables, the live medium's and an
+ * installed machine's.
  *
- * The Encryption, Account, Look and Applications pages, and the wizard window
- * with stand-ins for its pages, are loaded from the source tree's qml/, with
- * a Backend that holds what each reads and nothing else, under the style the
- * installer ships with, and driven with keys; the pages in a window of the
- * installer's default size.
+ * The Welcome, Install, Encryption, Account, Look and Applications pages,
+ * the step mark, and the wizard window with stand-ins for its pages, are
+ * loaded from the source tree's qml/, with a Backend that holds what each
+ * reads and nothing else, under the style the installer ships with, and
+ * driven with keys; the pages in a window of the installer's default size,
+ * and the narrowest where a page changes its layout for it. The
+ * Applications page's Backend hands it a real one's tree, answers and
+ * resolution, that Backend running a stand-in kinstall written for the test.
  */
 
 #include "answers.h"
+#include "apptreemodel.h"
 #include "backend.h"
 #include "eventstream.h"
 #include "keyboardmodel.h"
+#include "logmodel.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -34,14 +46,21 @@
 #include <KFormat>
 #include <KSharedConfig>
 
+#include <QAbstractItemModelTester>
 #include <QAccessible>
 #include <QDBusConnection>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QRegularExpression>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -57,13 +76,13 @@ class PageStrings : public QObject
 {
     Q_OBJECT
 public:
-    Q_INVOKABLE QString i18n(const QString &text, const QVariant &a = {}, const QVariant &b = {}) const
+    Q_INVOKABLE QString i18n(const QString &text, const QVariant &a = {}, const QVariant &b = {}, const QVariant &c = {}) const
     {
-        return fill(text, a, b);
+        return fill(fill(text, a, b), c, {});
     }
-    Q_INVOKABLE QString i18nc(const QString &, const QString &text, const QVariant &a = {}, const QVariant &b = {}) const
+    Q_INVOKABLE QString i18nc(const QString &, const QString &text, const QVariant &a = {}, const QVariant &b = {}, const QVariant &c = {}) const
     {
-        return fill(text, a, b);
+        return fill(fill(text, a, b), c, {});
     }
     Q_INVOKABLE QString i18np(const QString &one, const QString &many, int n, const QVariant &a = {}, const QVariant &b = {}) const
     {
@@ -122,7 +141,10 @@ private:
         if (!QFile::copy(QStringLiteral(FIXTURES_DIR "/../../qml/Main.qml"), mod + QStringLiteral("/Main.qml"))) {
             qFatal("cannot copy Main.qml");
         }
-        QByteArray qmldir = "module org.kdos.installer\nMain 1.0 Main.qml\nsingleton Backend 1.0 Backend.qml\n";
+        if (!QFile::copy(QStringLiteral(FIXTURES_DIR "/../../qml/StepMark.qml"), mod + QStringLiteral("/StepMark.qml"))) {
+            qFatal("cannot copy StepMark.qml");
+        }
+        QByteArray qmldir = "module org.kdos.installer\nMain 1.0 Main.qml\nStepMark 1.0 StepMark.qml\nsingleton Backend 1.0 Backend.qml\n";
         for (const char *p : {"WelcomePage", "KeyboardPage", "DiskPage", "EncryptionPage", "AccountPage", "LookPage", "AppsPage", "SummaryPage",
                               "InstallPage", "DonePage"}) {
             const QByteArray name(p);
@@ -167,6 +189,73 @@ private:
         write(dir.filePath(QStringLiteral("main.qml")), "import org.kdos.installer\nMain {}\n");
     }
 
+    /* The Install page, InstallPage.qml and the components it uses from the
+     * source tree, in a window `units` grid units wide, with a Backend whose
+     * events are the window's `stream`. lastRowShown(view) says whether a
+     * view's last row is made and on screen, lastRowText(view) what it says. */
+    static void writeInstallPage(const QTemporaryDir &dir, int units)
+    {
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
+        const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
+        for (const char *f : {"WizardPage.qml", "WarningList.qml", "ConsoleView.qml", "StepMark.qml", "InstallPage.qml"}) {
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
+        }
+        write(mod + QStringLiteral("/qmldir"),
+              "module org.kdos.installer\n"
+              "WizardPage 1.0 WizardPage.qml\n"
+              "WarningList 1.0 WarningList.qml\n"
+              "ConsoleView 1.0 ConsoleView.qml\n"
+              "StepMark 1.0 StepMark.qml\n"
+              "InstallPage 1.0 InstallPage.qml\n"
+              "singleton Backend 1.0 Backend.qml\n");
+        write(mod + QStringLiteral("/Backend.qml"),
+              "pragma Singleton\n"
+              "import QtQuick\n"
+              "QtObject {\n"
+              "    property var events: null\n"
+              "    property bool installing: true\n"
+              "    function startInstall() {}\n"
+              "    function saveLog(url) { return true; }\n"
+              "}\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kde.kirigami as Kirigami\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: Kirigami.Units.gridUnit * "
+                  + QByteArray::number(units)
+                  + "\n"
+                    "    height: 720\n"
+                    "    visible: true\n"
+                    "    property var stream: null\n"
+                    "    onStreamChanged: Backend.events = stream\n"
+                    "    property var page: loader.item\n"
+                    "    readonly property real gridUnit: Kirigami.Units.gridUnit\n"
+                    "    function leftOf(item) { return item.mapToItem(null, 0, 0).x; }\n"
+                    "    function topOf(item) { return item.mapToItem(null, 0, 0).y; }\n"
+                    "    function lastRowShown(view) {\n"
+                    "        const row = view.itemAtIndex(view.count - 1);\n"
+                    "        return row !== null && row.y < view.contentY + view.height && row.y + row.height > view.contentY;\n"
+                    "    }\n"
+                    "    function lastRowText(view) {\n"
+                    "        const row = view.itemAtIndex(view.count - 1);\n"
+                    "        return row === null ? \"\" : row.text;\n"
+                    "    }\n"
+                    "    Loader {\n"
+                    "        id: loader\n"
+                    "        anchors.fill: parent\n"
+                    "        active: Backend.events !== null\n"
+                    "        sourceComponent: InstallPage {}\n"
+                    "    }\n"
+                    "}\n");
+    }
+
     /* An item's Accessible attached object, where QML set one. */
     static QObject *accessible(QObject *item)
     {
@@ -176,6 +265,38 @@ private:
             }
         }
         return nullptr;
+    }
+
+    /* The apps dump fixture, as Backend hands it over. */
+    static QVariantMap appsDump()
+    {
+        return QJsonDocument::fromJson(fixture("apps.json")).object().toVariantMap();
+    }
+
+    static QJsonObject resolveDump(const char *name = "resolve.json")
+    {
+        return QJsonDocument::fromJson(fixture(name)).object();
+    }
+
+    /* The first row under `parent`, depth first, whose id is `id`. */
+    static QModelIndex row(const QAbstractItemModel &m, const char *id, const QModelIndex &parent = QModelIndex())
+    {
+        for (int r = 0; r < m.rowCount(parent); ++r) {
+            const QModelIndex i = m.index(r, 0, parent);
+            if (i.data(AppTreeModel::IdRole).toString() == QLatin1String(id)) {
+                return i;
+            }
+            const QModelIndex c = row(m, id, i);
+            if (c.isValid()) {
+                return c;
+            }
+        }
+        return {};
+    }
+
+    static Qt::CheckState check(const QModelIndex &i)
+    {
+        return static_cast<Qt::CheckState>(i.data(AppTreeModel::CheckRole).toInt());
     }
 
     static QMap<QString, QString> parse(const QString &text)
@@ -193,6 +314,198 @@ private:
             m.insert(k, l.mid(eq + 1).trimmed());
         }
         return m;
+    }
+
+    /* A stand-in for kinstall in `dir`, run as Backend runs kinstall: each
+     * call is a line of `calls`, its process id and its arguments, and its
+     * standard input is kept as `stdin.<pid>`. `--dump apps` answers with
+     * the apps fixture, `--dump resolve` with the fixture `resolve` after
+     * `delay` seconds, or with an exit status of 1 when `resolve` is null,
+     * and every other dump with {}. Beside it is a pkexec that refuses. */
+    static QString fakeKinstall(const QTemporaryDir &dir, const char *resolve, const char *delay = "0")
+    {
+        const QString path = dir.filePath(QStringLiteral("kinstall"));
+        const QByteArray fixtures(FIXTURES_DIR);
+        const QByteArray answer = resolve ? "sleep " + QByteArray(delay) + "; cat '" + fixtures + "/" + resolve + "'"
+                                          : QByteArray("echo 'no such dump: resolve' >&2; exit 1");
+        write(path,
+              "#!/bin/sh\n"
+              "d='" + dir.path().toUtf8()
+                  + "'\n"
+                    "echo \"$$ $*\" >> \"$d/calls\"\n"
+                    "cat > \"$d/stdin.$$\"\n"
+                    "case \"$*\" in\n"
+                    "*'--dump apps'*) cat '"
+                  + fixtures + "/apps.json' ;;\n"
+                  + "*'--dump resolve'*) " + answer + " ;;\n"
+                  + "*) echo '{}' ;;\n"
+                    "esac\n");
+        const QString pkexec = dir.filePath(QStringLiteral("pkexec"));
+        write(pkexec, "#!/bin/sh\ncat > /dev/null\nexit 126\n");
+        for (const QString &p : {path, pkexec}) {
+            if (!QFile::setPermissions(p, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+                qFatal("cannot make %s executable", qPrintable(p));
+            }
+        }
+        return path;
+    }
+
+    /* A directory first on PATH while this lives: the stand-in pkexec
+     * fakeKinstall() leaves there refuses every request as a dismissed one,
+     * so a dump Backend would run as root runs the stand-in kinstall as
+     * this user, and no pkexec of the image's runs. */
+    struct PathFront {
+        const QByteArray saved = qgetenv("PATH");
+        explicit PathFront(const QTemporaryDir &dir)
+        {
+            qputenv("PATH", QByteArray(dir.path().toUtf8() + ':' + saved));
+        }
+        ~PathFront()
+        {
+            qputenv("PATH", saved);
+        }
+    };
+
+    /* The stand-in's calls of one dump, in order: each its process id and
+     * its arguments. */
+    static QList<QStringList> calls(const QTemporaryDir &dir, const char *dump)
+    {
+        QList<QStringList> out;
+        QFile f(dir.filePath(QStringLiteral("calls")));
+        if (!f.open(QIODevice::ReadOnly)) {
+            return out;
+        }
+        for (const QString &l : QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList w = l.split(QLatin1Char(' '));
+            if (w.contains(QLatin1String(dump))) {
+                out << w;
+            }
+        }
+        return out;
+    }
+
+    /* What one call of the stand-in read on its standard input. */
+    static QString input(const QTemporaryDir &dir, const QStringList &call)
+    {
+        QFile f(dir.filePath(QStringLiteral("stdin.") + call.value(0)));
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    }
+
+    /* The Applications page from the source tree in a window `px` pixels
+     * wide at the shipped font, whose grid unit is 18 pixels, scaled to the
+     * grid unit of this run: the page beside the wizard's step list, its
+     * separator and the page margins, as Main.qml places it, under a
+     * Backend that hands the page `real`'s tree, apps, answers and
+     * resolution, and `plan` as the plan. */
+    static QWindow *loadAppsPage(QQmlApplicationEngine &engine, PageStrings &strings, const QTemporaryDir &dir, Backend &real, int px,
+                                 const QByteArray &plan = "({})")
+    {
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
+        const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
+        for (const char *f : {"WizardPage.qml", "AppsPage.qml"}) {
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
+        }
+        write(mod + QStringLiteral("/qmldir"),
+              "module org.kdos.installer\n"
+              "WizardPage 1.0 WizardPage.qml\n"
+              "AppsPage 1.0 AppsPage.qml\n"
+              "singleton Backend 1.0 Backend.qml\n");
+        write(mod + QStringLiteral("/Backend.qml"),
+              "pragma Singleton\n"
+              "import QtQuick\n"
+              "QtObject {\n"
+              "    readonly property QtObject real: realBackend\n"
+              "    readonly property var appTree: real.appTree\n"
+              "    readonly property var apps: real.apps\n"
+              "    readonly property var answers: real.answers\n"
+              "    readonly property var resolution: real.resolution\n"
+              "    readonly property bool resolving: real.resolving\n"
+              "    readonly property bool networkSettingsRunning: false\n"
+              "    readonly property var plan: "
+                  + plan
+                  + "\n"
+                    "    function refreshApps() { real.refreshApps(); }\n"
+                    "    function checkPlan() {}\n"
+                    "    function resolve() { real.resolve(); }\n"
+                    "    function openNetworkSettings() {}\n"
+                    "    function formatSize(b, p) { return real.formatSize(b, p === undefined ? 1 : p); }\n"
+                    "}\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kde.kirigami as Kirigami\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: Math.round("
+                  + QByteArray::number(px)
+                  + " * Kirigami.Units.gridUnit / 18)\n"
+                    "    height: 752\n"
+                    "    visible: true\n"
+                    "    AppsPage {\n"
+                    "        objectName: \"page\"\n"
+                    "        x: Kirigami.Units.gridUnit * 11 + 1 + Kirigami.Units.largeSpacing * 2\n"
+                    "        width: parent.width - x - Kirigami.Units.largeSpacing * 2\n"
+                    "        height: parent.height\n"
+                    "    }\n"
+                    "}\n");
+        engine.rootContext()->setContextObject(&strings);
+        engine.rootContext()->setContextProperty(QStringLiteral("realBackend"), &real);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        if (engine.rootObjects().size() != 1) {
+            return nullptr;
+        }
+        return qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+    }
+
+    /* Every item drawn under `item`, in the visual tree: a view's delegates
+     * are its content item's children, never its QObject children. */
+    static void walk(QQuickItem *item, QList<QQuickItem *> &out)
+    {
+        const QList<QQuickItem *> children = item->childItems();
+        for (QQuickItem *c : children) {
+            out << c;
+            walk(c, out);
+        }
+    }
+
+    static QList<QQuickItem *> drawn(QWindow *window)
+    {
+        QList<QQuickItem *> out;
+        if (auto *w = qobject_cast<QQuickWindow *>(window)) {
+            walk(w->contentItem(), out);
+        }
+        return out;
+    }
+
+    /* The text of every text item in the window that is shown. */
+    static QStringList shownTexts(QWindow *window)
+    {
+        QStringList out;
+        const QList<QQuickItem *> items = drawn(window);
+        for (QQuickItem *item : items) {
+            if (item->isVisible() && item->inherits("QQuickText")) {
+                out << item->property("text").toString();
+            }
+        }
+        return out;
+    }
+
+    /* The item in the window named `name`, or null. */
+    static QQuickItem *named(QWindow *window, const QString &name)
+    {
+        const QList<QQuickItem *> items = drawn(window);
+        for (QQuickItem *item : items) {
+            if (item->objectName() == name) {
+                return item;
+            }
+        }
+        return nullptr;
     }
 
 private Q_SLOTS:
@@ -226,6 +539,7 @@ private Q_SLOTS:
         QCOMPARE(m.value(QStringLiteral("desk")), QStringLiteral("tiling"));
         QCOMPARE(m.value(QStringLiteral("reboot")), QStringLiteral("0"));
         QCOMPARE(m.value(QStringLiteral("apps")), QStringLiteral("none"));
+        QCOMPARE(m.value(QStringLiteral("ports")), QStringLiteral("none"));
         /* A line break in a value is flattened, never a second key. */
         QVERIFY(!m.contains(QStringLiteral("root_password")));
         QCOMPARE(m.value(QStringLiteral("autologin")), QStringLiteral("no"));
@@ -243,32 +557,15 @@ private Q_SLOTS:
         QVERIFY(!o.contains(QStringLiteral("username")));
         QVERIFY(!o.contains(QStringLiteral("password")));
 
-        a.setAppChosen(QStringLiteral("office"), true);
-        a.setAppChosen(QStringLiteral("dev"), true);
-        a.setAppChosen(QStringLiteral("office"), false);
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("apps")), QStringLiteral("dev"));
-
         /* Native groups are their own key: an id the catalogue shares
          * (office) names the native group there, never a boxed one. */
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("none"));
-        a.setGroupChosen(QStringLiteral("office"), true);
-        a.setGroupChosen(QStringLiteral("games"), true);
-        a.setGroupChosen(QStringLiteral("games"), false);
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("office"));
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("apps")), QStringLiteral("dev"));
-
-        /* The language group a keyboard points at is ticked once; an
-         * untick of it survives the next dump, a different keyboard moves
-         * the tick, and a manual tick nobody suggested is left alone. */
-        a.suggestGroups({QStringLiteral("lang-ja")});
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("office lang-ja"));
-        a.setGroupChosen(QStringLiteral("lang-ja"), false);
-        a.suggestGroups({QStringLiteral("lang-ja")});
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("office"));
-        a.suggestGroups({QStringLiteral("lang-ko")});
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("office lang-ko"));
-        a.suggestGroups({});
-        QCOMPARE(parse(a.toText()).value(QStringLiteral("groups")), QStringLiteral("office"));
+        a.setPicks({{QStringLiteral("groups"), QStringList{QStringLiteral("office")}},
+                    {QStringLiteral("ports"), QStringList{QStringLiteral("krita"), QStringLiteral("gimp")}},
+                    {QStringLiteral("apps"), QStringList{QStringLiteral("dev"), QStringLiteral("app.scribus")}}});
+        const auto p = parse(a.toText());
+        QCOMPARE(p.value(QStringLiteral("groups")), QStringLiteral("office"));
+        QCOMPARE(p.value(QStringLiteral("ports")), QStringLiteral("krita gimp"));
+        QCOMPARE(p.value(QStringLiteral("apps")), QStringLiteral("dev app.scribus"));
     }
 
     void names()
@@ -305,6 +602,814 @@ private Q_SLOTS:
         QVERIFY(!a.usernameReserved(QStringLiteral("ann")));
     }
 
+    /* A group's box ticks every program under it, and unticks them all
+     * again; the branch above follows. A program the live system holds
+     * stays ticked through both. */
+    void toggleGroupTicksAllMembers()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        m.load(appsDump());
+        QCOMPARE(m.rowCount(), 2);
+        QCOMPARE(row(m, "native").data(AppTreeModel::KindRole).toString(), QStringLiteral("branch"));
+        QSignalSpy picks(&m, &AppTreeModel::picksChanged);
+        const QModelIndex graphics = row(m, "graphics");
+        QVERIFY(graphics.isValid());
+        QCOMPARE(graphics.data(AppTreeModel::KindRole).toString(), QStringLiteral("native"));
+        QCOMPARE(m.rowCount(graphics), 3);
+        QCOMPARE(check(graphics), Qt::PartiallyChecked);
+        QCOMPARE(check(row(m, "gimp")), Qt::Checked);
+        QCOMPARE(check(row(m, "krita")), Qt::Unchecked);
+        m.toggle(graphics);
+        QCOMPARE(picks.count(), 1);
+        QCOMPARE(check(graphics), Qt::Checked);
+        for (int r = 0; r < m.rowCount(graphics); ++r) {
+            QCOMPARE(check(m.index(r, 0, graphics)), Qt::Checked);
+        }
+        m.toggle(graphics);
+        QCOMPARE(picks.count(), 2);
+        QCOMPARE(check(graphics), Qt::PartiallyChecked);
+        QCOMPARE(check(row(m, "gimp")), Qt::Checked);
+        QCOMPARE(check(row(m, "krita")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "inkscape")), Qt::Unchecked);
+
+        /* The boxed groups alike; science starts ticked, the backend's
+         * preselection, so ticking office ticks the whole branch. */
+        const QModelIndex office = row(m, "office");
+        QCOMPARE(office.data(AppTreeModel::KindRole).toString(), QStringLiteral("boxed"));
+        m.toggle(office);
+        QCOMPARE(check(row(m, "app.scribus")), Qt::Checked);
+        QCOMPARE(check(row(m, "app.onlyoffice")), Qt::Checked);
+        QCOMPARE(check(row(m, "boxed")), Qt::Checked);
+        /* The branch's own box unticks everything under it. */
+        m.toggle(row(m, "boxed"));
+        QCOMPARE(check(row(m, "science")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "app.kstars")), Qt::Unchecked);
+    }
+
+    void partialGroupIsPartiallyChecked()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "lang-ja"));
+        QCOMPARE(check(row(m, "lang-ja")), Qt::Unchecked);
+        m.toggle(row(m, "fcitx5-hangul"));
+        QCOMPARE(check(row(m, "fcitx5-hangul")), Qt::Checked);
+        QCOMPARE(check(row(m, "lang-ko")), Qt::PartiallyChecked);
+        QCOMPARE(check(row(m, "native")), Qt::PartiallyChecked);
+
+        /* A port two groups share is one program, ticked in both. */
+        m.toggle(row(m, "fcitx5-gtk", row(m, "lang-ko")));
+        QCOMPARE(check(row(m, "fcitx5-gtk", row(m, "lang-ja"))), Qt::Checked);
+        QCOMPARE(check(row(m, "lang-ja")), Qt::PartiallyChecked);
+        QCOMPARE(check(row(m, "lang-ko")), Qt::PartiallyChecked);
+
+        /* A partial group's box ticks the rest. */
+        m.toggle(row(m, "lang-ko"));
+        QCOMPARE(check(row(m, "lang-ko")), Qt::Checked);
+        QCOMPARE(check(row(m, "noto-cjk", row(m, "lang-ja"))), Qt::Checked);
+    }
+
+    void filterKeepsParentsOfMatches()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        m.load(appsDump());
+        m.setFilter(QStringLiteral("KRITA"));
+        QCOMPARE(m.rowCount(), 1);
+        const QModelIndex native = m.index(0, 0);
+        QCOMPARE(native.data(AppTreeModel::IdRole).toString(), QStringLiteral("native"));
+        QCOMPARE(m.rowCount(native), 1);
+        const QModelIndex graphics = m.index(0, 0, native);
+        QCOMPARE(graphics.data(AppTreeModel::IdRole).toString(), QStringLiteral("graphics"));
+        QCOMPARE(m.parent(graphics), native);
+        QCOMPARE(m.rowCount(graphics), 1);
+        QCOMPARE(m.index(0, 0, graphics).data(AppTreeModel::IdRole).toString(), QStringLiteral("krita"));
+
+        /* By description. */
+        m.setFilter(QStringLiteral("treasure"));
+        QCOMPARE(m.rowCount(), 1);
+        QCOMPARE(m.rowCount(row(m, "kde-games")), 1);
+        QVERIFY(row(m, "kgoldrunner").isValid());
+        QVERIFY(!row(m, "kpat").isValid());
+
+        /* A boxed app by its name. */
+        m.setFilter(QStringLiteral("kstars"));
+        QCOMPARE(m.rowCount(), 1);
+        QCOMPARE(m.index(0, 0).data(AppTreeModel::IdRole).toString(), QStringLiteral("boxed"));
+        QVERIFY(row(m, "app.kstars").isValid());
+
+        /* A group that matches keeps all its programs. */
+        m.setFilter(QStringLiteral("korean"));
+        QCOMPARE(m.rowCount(row(m, "lang-ko")), 3);
+        QVERIFY(!row(m, "lang-ja").isValid());
+
+        /* A tick under a filter is the program's; the group box still
+         * counts the whole group once the filter is gone. */
+        m.setFilter(QStringLiteral("krita"));
+        m.toggle(row(m, "krita"));
+        QCOMPARE(m.filter(), QStringLiteral("krita"));
+        m.setFilter(QString());
+        QCOMPARE(m.rowCount(), 2);
+        QCOMPARE(m.rowCount(row(m, "graphics")), 3);
+        QCOMPARE(check(row(m, "krita")), Qt::Checked);
+        QCOMPARE(check(row(m, "graphics")), Qt::PartiallyChecked);
+    }
+
+    void filterWithNoMatchIsEmpty()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        const QVariantMap before = m.picks();
+        QSignalSpy filter(&m, &AppTreeModel::filterChanged);
+        m.setFilter(QStringLiteral("no such program"));
+        QCOMPARE(filter.count(), 1);
+        QCOMPARE(m.rowCount(), 0);
+        QVERIFY(!m.index(0, 0).isValid());
+        /* Hiding rows picks and drops nothing. */
+        QCOMPARE(m.picks(), before);
+    }
+
+    void lockedRowCannotBeUnticked()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        m.load(appsDump());
+        m.toggle(row(m, "lang-ja"));
+        m.toggle(row(m, "noto-cjk-prefer-ja"));
+        m.applyResolution(resolveDump());
+        for (const char *group : {"lang-ja", "lang-ko"}) {
+            const QModelIndex cjk = row(m, "noto-cjk", row(m, group));
+            QCOMPARE(check(cjk), Qt::Checked);
+            QVERIFY(cjk.data(AppTreeModel::LockedRole).toBool());
+            QCOMPARE(cjk.data(AppTreeModel::NeededByRole).toStringList(), QStringList{QStringLiteral("noto-cjk-prefer-ja")});
+        }
+        QCOMPARE(check(row(m, "lang-ko")), Qt::PartiallyChecked);
+
+        QSignalSpy picks(&m, &AppTreeModel::picksChanged);
+        const QModelIndex cjk = row(m, "noto-cjk", row(m, "lang-ko"));
+        m.toggle(cjk);
+        QCOMPARE(check(cjk), Qt::Checked);
+        QCOMPARE(picks.count(), 0);
+        /* A lock is not a pick. */
+        QCOMPARE(m.picks().value(QStringLiteral("ports")).toStringList(), QStringList{QStringLiteral("noto-cjk-prefer-ja")});
+        /* A group's untick leaves a locked row ticked. */
+        m.toggle(row(m, "lang-ko"));
+        m.toggle(row(m, "lang-ko"));
+        QCOMPARE(check(cjk), Qt::Checked);
+        QCOMPARE(check(row(m, "fcitx5-hangul")), Qt::Unchecked);
+
+        /* Unticking what needs it frees it at once, before any resolution. */
+        m.toggle(row(m, "noto-cjk-prefer-ja"));
+        QCOMPARE(check(cjk), Qt::Unchecked);
+        QVERIFY(!cjk.data(AppTreeModel::LockedRole).toBool());
+        QVERIFY(cjk.data(AppTreeModel::NeededByRole).toStringList().isEmpty());
+
+        /* A resolution may name a group picked whole as what needs a row. */
+        m.toggle(row(m, "kde-games"));
+        m.applyResolution(resolveDump("resolve-group.json"));
+        QCOMPARE(check(row(m, "krita")), Qt::Checked);
+        QVERIFY(row(m, "krita").data(AppTreeModel::LockedRole).toBool());
+        QCOMPARE(row(m, "krita").data(AppTreeModel::NeededByRole).toStringList(), QStringList{QStringLiteral("kde-games")});
+        /* The group's figure is the resolution's; a member's own is not
+         * known from it, and the one the system holds brings nothing. */
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+        QCOMPARE(row(m, "kbounce").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "kgoldrunner").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "kpat").data(AppTreeModel::ExtraCountRole).toInt(), 0);
+        m.toggle(row(m, "kbounce"));
+        QVERIFY(row(m, "krita").data(AppTreeModel::LockedRole).toBool());
+        m.toggle(row(m, "kde-games"));
+        m.toggle(row(m, "kde-games"));
+        QCOMPARE(check(row(m, "kde-games")), Qt::PartiallyChecked);
+        QCOMPARE(check(row(m, "kbounce")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "krita")), Qt::Unchecked);
+    }
+
+    /* A group picked whole named as the reason: every member row's own
+     * "+N" is unknown, the group's is the resolution's, and a resolution
+     * naming the ports again gives each its own. */
+    void resolutionNamingAGroup()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "graphics"));
+        QCOMPARE(m.picks().value(QStringLiteral("groups")).toStringList(),
+                 (QStringList{QStringLiteral("graphics"), QStringLiteral("lang-ja")}));
+        const QJsonObject group = QJsonDocument::fromJson(R"({"source": "index", "packages": [
+            {"name": "krita", "picked": true, "needed_by": [], "installed": 250000000},
+            {"name": "inkscape", "picked": true, "needed_by": [], "installed": 150000000},
+            {"name": "gegl", "picked": false, "needed_by": ["graphics"], "installed": 25000000},
+            {"name": "babl", "picked": false, "needed_by": ["graphics"], "installed": 3000000}],
+            "boxed": []})").object();
+        m.applyResolution(group);
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+        QCOMPARE(row(m, "krita").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "inkscape").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "gimp").data(AppTreeModel::ExtraCountRole).toInt(), 0);
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::SizeRole).toLongLong(), 250000000 + 150000000);
+
+        const QJsonObject ports = QJsonDocument::fromJson(R"({"source": "index", "packages": [
+            {"name": "krita", "picked": true, "needed_by": [], "installed": 250000000},
+            {"name": "inkscape", "picked": true, "needed_by": [], "installed": 150000000},
+            {"name": "gegl", "picked": false, "needed_by": ["krita", "inkscape"], "installed": 25000000},
+            {"name": "babl", "picked": false, "needed_by": ["krita"], "installed": 3000000}],
+            "boxed": []})").object();
+        m.applyResolution(ports);
+        QCOMPARE(row(m, "krita").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+        QCOMPARE(row(m, "inkscape").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+    }
+
+    /* A program the live system holds is installed whatever is picked: no
+     * resolution lists it, so it is ticked for good, adds 0 bytes and
+     * brings +0, and is never a pick. Its group's and branch's figures
+     * are known once the rest are. */
+    void presentProgramIsInstalled()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QVariantMap games = appsDump();
+        games[QStringLiteral("native")] = QVariantList{games.value(QStringLiteral("native")).toList().at(1)};
+        games.remove(QStringLiteral("groups"));
+        m.load(games);
+        QCOMPARE(m.rowCount(), 1);
+        const QModelIndex kpat = row(m, "kpat");
+        QVERIFY(kpat.data(AppTreeModel::PresentRole).toBool());
+        QVERIFY(!row(m, "kbounce").data(AppTreeModel::PresentRole).toBool());
+        QVERIFY(!kpat.data(AppTreeModel::LockedRole).toBool());
+        QCOMPARE(check(kpat), Qt::Checked);
+        QCOMPARE(kpat.data(AppTreeModel::SizeRole).toLongLong(), 0);
+        QCOMPARE(kpat.data(AppTreeModel::ExtraCountRole).toInt(), 0);
+        QCOMPARE(check(row(m, "kde-games")), Qt::PartiallyChecked);
+
+        QSignalSpy picks(&m, &AppTreeModel::picksChanged);
+        m.toggle(kpat);
+        QCOMPARE(picks.count(), 0);
+        QCOMPARE(check(kpat), Qt::Checked);
+        QVERIFY(m.picks().value(QStringLiteral("groups")).toStringList().isEmpty());
+        QVERIFY(m.picks().value(QStringLiteral("ports")).toStringList().isEmpty());
+
+        /* One more program: a port, never the one the system holds. */
+        m.toggle(row(m, "kbounce"));
+        QCOMPARE(m.picks().value(QStringLiteral("ports")).toStringList(), QStringList{QStringLiteral("kbounce")});
+        /* The rest of the group makes it whole. */
+        m.toggle(row(m, "kgoldrunner"));
+        QCOMPARE(check(row(m, "kde-games")), Qt::Checked);
+        QCOMPARE(m.picks().value(QStringLiteral("groups")).toStringList(), QStringList{QStringLiteral("kde-games")});
+        QVERIFY(m.picks().value(QStringLiteral("ports")).toStringList().isEmpty());
+
+        m.applyResolution(resolveDump());
+        QCOMPARE(kpat.data(AppTreeModel::SizeRole).toLongLong(), 0);
+        QCOMPARE(kpat.data(AppTreeModel::ExtraCountRole).toInt(), 0);
+        QCOMPARE(row(m, "kbounce").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::SizeRole).toLongLong(), 4000000 + 6000000);
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        QCOMPARE(row(m, "native").data(AppTreeModel::SizeRole).toLongLong(), 4000000 + 6000000);
+
+        /* The group's untick leaves what the system holds. */
+        m.toggle(row(m, "kde-games"));
+        QCOMPARE(check(row(m, "kde-games")), Qt::PartiallyChecked);
+        QCOMPARE(check(kpat), Qt::Checked);
+        QVERIFY(m.picks().value(QStringLiteral("groups")).toStringList().isEmpty());
+
+        /* A group the system holds whole is ticked, brings +0 and is no
+         * pick, even when the dump calls it chosen. */
+        QVariantMap held = games;
+        QVariantMap g = held.value(QStringLiteral("native")).toList().at(0).toMap();
+        QVariantList members = g.value(QStringLiteral("members")).toList();
+        for (QVariant &mv : members) {
+            QVariantMap mm = mv.toMap();
+            mm[QStringLiteral("present")] = true;
+            mv = mm;
+        }
+        g[QStringLiteral("members")] = members;
+        g[QStringLiteral("chosen")] = true;
+        held[QStringLiteral("native")] = QVariantList{g};
+        AppTreeModel h;
+        h.load(held);
+        QCOMPARE(check(row(h, "kde-games")), Qt::Checked);
+        QCOMPARE(row(h, "kde-games").data(AppTreeModel::ExtraCountRole).toInt(), 0);
+        QCOMPARE(row(h, "kde-games").data(AppTreeModel::SizeRole).toLongLong(), 0);
+        QVERIFY(h.picks().value(QStringLiteral("groups")).toStringList().isEmpty());
+        h.toggle(row(h, "kde-games"));
+        QCOMPARE(check(row(h, "kde-games")), Qt::Checked);
+        QVERIFY(h.picks().value(QStringLiteral("groups")).toStringList().isEmpty());
+    }
+
+    void languageGroupStartsTickedWithWhy()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        m.load(appsDump());
+        const QModelIndex ja = row(m, "lang-ja");
+        QCOMPARE(check(ja), Qt::Checked);
+        QCOMPARE(ja.data(AppTreeModel::WhyRole).toString(), QStringLiteral("the Japanese keyboard"));
+        QCOMPARE(check(row(m, "fcitx5-anthy")), Qt::Checked);
+        QVERIFY(row(m, "lang-ko").data(AppTreeModel::WhyRole).toString().isEmpty());
+        QCOMPARE(check(row(m, "fcitx5-hangul")), Qt::Unchecked);
+        /* The catalogue's preselection is taken as it comes. */
+        QCOMPARE(check(row(m, "science")), Qt::Checked);
+
+        /* An untick of a group still pointed at survives the next dump. */
+        m.toggle(row(m, "lang-ja"));
+        m.load(appsDump());
+        QCOMPARE(check(row(m, "lang-ja")), Qt::Unchecked);
+
+        /* A Korean keyboard moves the tick. */
+        QVariantMap korean = appsDump();
+        QVariantList native = korean.value(QStringLiteral("native")).toList();
+        QVariantMap g = native[2].toMap();
+        g[QStringLiteral("why")] = QString();
+        g[QStringLiteral("chosen")] = false;
+        native[2] = g;
+        g = native[3].toMap();
+        g[QStringLiteral("why")] = QStringLiteral("the Korean keyboard");
+        g[QStringLiteral("chosen")] = true;
+        native[3] = g;
+        korean[QStringLiteral("native")] = native;
+        QSignalSpy picks(&m, &AppTreeModel::picksChanged);
+        m.load(korean);
+        QVERIFY(picks.count() > 0);
+        QCOMPARE(check(row(m, "lang-ko")), Qt::Checked);
+        QCOMPARE(row(m, "lang-ko").data(AppTreeModel::WhyRole).toString(), QStringLiteral("the Korean keyboard"));
+        QCOMPARE(check(row(m, "fcitx5-anthy")), Qt::Unchecked);
+        QCOMPARE(m.picks().value(QStringLiteral("groups")).toStringList(), QStringList{QStringLiteral("lang-ko")});
+
+        /* And back: the group pointed at anew is ticked whole, the one
+         * left keeps only what it shares. */
+        m.load(appsDump());
+        QCOMPARE(check(row(m, "lang-ja")), Qt::Checked);
+        QCOMPARE(check(row(m, "fcitx5-hangul")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "lang-ko")), Qt::PartiallyChecked);
+    }
+
+    /* A language group ticked by hand stays whole when the group it shares
+     * ports with is no longer pointed at: its id stays a pick. */
+    void handPickedLanguageGroupKeepsSharedPorts()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "lang-ko"));
+        QCOMPARE(check(row(m, "lang-ko")), Qt::Checked);
+
+        QVariantMap us = appsDump();
+        QVariantList native = us.value(QStringLiteral("native")).toList();
+        QVariantMap g = native[2].toMap();
+        g[QStringLiteral("why")] = QString();
+        g[QStringLiteral("chosen")] = false;
+        native[2] = g;
+        us[QStringLiteral("native")] = native;
+        m.load(us);
+        QCOMPARE(check(row(m, "lang-ko")), Qt::Checked);
+        QCOMPARE(check(row(m, "fcitx5-anthy")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "lang-ja")), Qt::PartiallyChecked);
+        const QVariantMap p = m.picks();
+        QCOMPARE(p.value(QStringLiteral("groups")).toStringList(), QStringList{QStringLiteral("lang-ko")});
+        QVERIFY(p.value(QStringLiteral("ports")).toStringList().isEmpty());
+
+        /* A port shared with a group neither whole nor pointed at goes. */
+        AppTreeModel h;
+        h.load(appsDump());
+        h.load(us);
+        QCOMPARE(check(row(h, "noto-cjk", row(h, "lang-ko"))), Qt::Unchecked);
+        QCOMPARE(check(row(h, "lang-ko")), Qt::Unchecked);
+        QVERIFY(h.picks().value(QStringLiteral("ports")).toStringList().isEmpty());
+    }
+
+    /* A resolution names the group picked whole in its own members'
+     * `needed_by`: that locks none of them, and each can be unticked on
+     * its own. */
+    void groupNamedForItsOwnMembersLocksNone()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "graphics"));
+        QCOMPARE(m.picks().value(QStringLiteral("groups")).toStringList(),
+                 (QStringList{QStringLiteral("graphics"), QStringLiteral("lang-ja")}));
+        m.applyResolution(resolveDump("resolve-graphics.json"));
+        QVERIFY(!row(m, "krita").data(AppTreeModel::LockedRole).toBool());
+        QVERIFY(row(m, "krita").data(AppTreeModel::NeededByRole).toStringList().isEmpty());
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+
+        m.toggle(row(m, "inkscape"));
+        QCOMPARE(check(row(m, "inkscape")), Qt::Unchecked);
+        QCOMPARE(check(row(m, "krita")), Qt::Checked);
+        QCOMPARE(check(row(m, "graphics")), Qt::PartiallyChecked);
+        const QVariantMap p = m.picks();
+        QCOMPARE(p.value(QStringLiteral("groups")).toStringList(), QStringList{QStringLiteral("lang-ja")});
+        QCOMPARE(p.value(QStringLiteral("ports")).toStringList(), QStringList{QStringLiteral("krita")});
+    }
+
+    void picksCollapseFullGroupToId()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "kde-games"));
+        m.toggle(row(m, "krita"));
+        m.toggle(row(m, "app.scribus"));
+        /* gimp is the system's: its box does nothing. */
+        m.toggle(row(m, "gimp"));
+        QVariantMap p = m.picks();
+        QCOMPARE(p.value(QStringLiteral("groups")).toStringList(), (QStringList{QStringLiteral("kde-games"), QStringLiteral("lang-ja")}));
+        QCOMPARE(p.value(QStringLiteral("ports")).toStringList(), QStringList{QStringLiteral("krita")});
+        QCOMPARE(p.value(QStringLiteral("apps")).toStringList(), (QStringList{QStringLiteral("science"), QStringLiteral("app.scribus")}));
+        /* lang-ko shares two ports with lang-ja, which covers them. */
+        QCOMPARE(check(row(m, "lang-ko")), Qt::PartiallyChecked);
+
+        /* The last of a group ticked by hand makes it whole. */
+        m.toggle(row(m, "inkscape"));
+        p = m.picks();
+        QCOMPARE(p.value(QStringLiteral("groups")).toStringList(),
+                 (QStringList{QStringLiteral("graphics"), QStringLiteral("kde-games"), QStringLiteral("lang-ja")}));
+        QVERIFY(p.value(QStringLiteral("ports")).toStringList().isEmpty());
+
+        /* Nothing ticked: the three keys, empty. */
+        AppTreeModel empty;
+        p = empty.picks();
+        QCOMPARE(p.size(), 3);
+        QVERIFY(p.value(QStringLiteral("groups")).toStringList().isEmpty());
+        QVERIFY(p.value(QStringLiteral("ports")).toStringList().isEmpty());
+        QVERIFY(p.value(QStringLiteral("apps")).toStringList().isEmpty());
+    }
+
+    void picksRoundTripThroughAnswers()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "kde-games"));
+        m.toggle(row(m, "krita"));
+        m.toggle(row(m, "app.scribus"));
+        Answers a;
+        QSignalSpy changed(&a, &Answers::changed);
+        a.setPicks(m.picks());
+        QCOMPARE(changed.count(), 1);
+        const auto t = parse(a.toText());
+        QCOMPARE(t.value(QStringLiteral("groups")), QStringLiteral("kde-games lang-ja"));
+        QCOMPARE(t.value(QStringLiteral("ports")), QStringLiteral("krita"));
+        QCOMPARE(t.value(QStringLiteral("apps")), QStringLiteral("science app.scribus"));
+        /* The same picks again change nothing. */
+        a.setPicks(m.picks());
+        QCOMPARE(changed.count(), 1);
+        /* No picks: each key is `none`. */
+        a.setPicks(AppTreeModel().picks());
+        const auto n = parse(a.toText());
+        QCOMPARE(n.value(QStringLiteral("groups")), QStringLiteral("none"));
+        QCOMPARE(n.value(QStringLiteral("ports")), QStringLiteral("none"));
+        QCOMPARE(n.value(QStringLiteral("apps")), QStringLiteral("none"));
+    }
+
+    /* Sizes and "+N packages" are the resolution's, and unknown, -1,
+     * where it says nothing. */
+    void resolutionSetsSizesAndCounts()
+    {
+        AppTreeModel m;
+        m.load(appsDump());
+        m.toggle(row(m, "lang-ja"));
+        m.toggle(row(m, "kde-games"));
+        m.toggle(row(m, "krita"));
+        m.toggle(row(m, "noto-cjk-prefer-ja"));
+        QCOMPARE(row(m, "krita").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "krita").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "office").data(AppTreeModel::SizeRole).toLongLong(), 900000000);
+        QCOMPARE(row(m, "app.scribus").data(AppTreeModel::SizeRole).toLongLong(), 300000000);
+        QCOMPARE(row(m, "app.scribus").data(AppTreeModel::RuntimeRole).toString(), QStringLiteral("rt-qt"));
+
+        m.applyResolution(resolveDump());
+        QCOMPARE(row(m, "krita").data(AppTreeModel::SizeRole).toLongLong(), 250000000);
+        QCOMPARE(row(m, "krita").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+        QCOMPARE(row(m, "kbounce").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        /* libkdegames, which both need, once. */
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::SizeRole).toLongLong(), 4000000 + 6000000);
+        QCOMPARE(row(m, "noto-cjk-prefer-ja").data(AppTreeModel::ExtraCountRole).toInt(), 1);
+        /* Not known is not 0. */
+        QCOMPARE(row(m, "noto-cjk", row(m, "lang-ja")).data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "graphics").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "native").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "inkscape").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        /* A count belongs to a ticked row only. */
+        m.toggle(row(m, "krita"));
+        QCOMPARE(row(m, "krita").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+        QCOMPARE(row(m, "krita").data(AppTreeModel::SizeRole).toLongLong(), 250000000);
+    }
+
+    /* A dump with the same rows as the last, its texts unchanged, changes
+     * data and not rows, so the view keeps what it has expanded; a dump
+     * with other rows starts the tree again. */
+    void reloadKeepsRows()
+    {
+        AppTreeModel m;
+        QAbstractItemModelTester tester(&m, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        m.load(appsDump());
+        QSignalSpy reset(&m, &QAbstractItemModel::modelReset);
+        QSignalSpy changed(&m, &QAbstractItemModel::dataChanged);
+        QVariantMap again = appsDump();
+        QVariantList native = again.value(QStringLiteral("native")).toList();
+        QVariantMap g = native[3].toMap();
+        g[QStringLiteral("why")] = QStringLiteral("the Korean keyboard");
+        native[3] = g;
+        again[QStringLiteral("native")] = native;
+        m.load(again);
+        QCOMPARE(reset.count(), 0);
+        QVERIFY(changed.count() > 0);
+        QCOMPARE(row(m, "lang-ko").data(AppTreeModel::WhyRole).toString(), QStringLiteral("the Korean keyboard"));
+        QCOMPARE(check(row(m, "fcitx5-hangul")), Qt::Checked);
+
+        QVariantMap fewer = appsDump();
+        native = fewer.value(QStringLiteral("native")).toList();
+        native.removeLast();
+        fewer[QStringLiteral("native")] = native;
+        m.load(fewer);
+        QCOMPARE(reset.count(), 1);
+        QVERIFY(!row(m, "lang-ko").isValid());
+    }
+
+    /* The resolve dump runs 300 ms after the last request and not before,
+     * once for a burst of them, as this user with the answers on its
+     * standard input. A request while one runs waits for it, and the
+     * answer to picks since changed is dropped. Every change of the tree's
+     * picks reaches the answers at once and asks for one. */
+    void resolveIsDebounced()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve.json", "1"));
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        QSignalSpy resolving(&b, &Backend::resolvingChanged);
+        QVERIFY(!b.resolving());
+        for (int i = 0; i < 5; ++i) {
+            b.resolve();
+            QTest::qWait(40);
+        }
+        QVERIFY(b.resolving());
+        QCOMPARE(resolving.count(), 1);
+        QTest::qWait(150);
+        QCOMPARE(calls(dir, "resolve").size(), 0);
+        QTRY_COMPARE(calls(dir, "resolve").size(), 1);
+        const QStringList args{QStringLiteral("--config"), QStringLiteral("-"), QStringLiteral("--dump"), QStringLiteral("resolve"),
+                               QStringLiteral("--json")};
+        QCOMPARE(calls(dir, "resolve").at(0).mid(1), args);
+
+        b.resolve();
+        QTRY_VERIFY_WITH_TIMEOUT(!b.resolving(), 10000);
+        QCOMPARE(calls(dir, "resolve").size(), 2);
+        QCOMPARE(resolved.count(), 1);
+        QCOMPARE(resolving.count(), 2);
+        QCOMPARE(b.resolution().value(QStringLiteral("source")).toString(), QStringLiteral("index"));
+        QCOMPARE(b.resolution().value(QStringLiteral("packages")).toList().size(), 8);
+
+        b.appTree()->load(appsDump());
+        QCOMPARE(b.answers()->property("groups").toStringList(), QStringList{QStringLiteral("lang-ja")});
+        QCOMPARE(b.answers()->property("apps").toStringList(), QStringList{QStringLiteral("science")});
+        b.appTree()->toggle(row(*b.appTree(), "krita"));
+        QCOMPARE(b.answers()->property("ports").toStringList(), QStringList{QStringLiteral("krita")});
+        QVERIFY(b.resolving());
+        QTRY_COMPARE_WITH_TIMEOUT(resolved.count(), 2, 10000);
+        QCOMPARE(calls(dir, "resolve").size(), 3);
+        const auto in = parse(input(dir, calls(dir, "resolve").at(2)));
+        QCOMPARE(in.value(QStringLiteral("groups")), QStringLiteral("lang-ja"));
+        QCOMPARE(in.value(QStringLiteral("ports")), QStringLiteral("krita"));
+        QCOMPARE(in.value(QStringLiteral("apps")), QStringLiteral("science"));
+        /* The answer reaches the tree. */
+        QCOMPARE(row(*b.appTree(), "krita").data(AppTreeModel::SizeRole).toLongLong(), 250000000);
+        QCOMPARE(row(*b.appTree(), "krita").data(AppTreeModel::ExtraCountRole).toInt(), 2);
+    }
+
+    /* A kinstall with no resolve dump: the resolution is its error and
+     * nothing else, so every size it would have given stays unknown, and
+     * the wizard's own error line, which holds Next back, is left alone. */
+    void resolveFailureIsUnknown()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, nullptr));
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.appTree()->load(appsDump());
+        b.appTree()->toggle(row(*b.appTree(), "krita"));
+        QTRY_COMPARE_WITH_TIMEOUT(resolved.count(), 1, 5000);
+        QVERIFY(!b.resolving());
+        QCOMPARE(b.resolution().value(QStringLiteral("error")).toString(), QStringLiteral("no such dump: resolve"));
+        QVERIFY(!b.resolution().contains(QStringLiteral("packages")));
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(row(*b.appTree(), "krita").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(*b.appTree(), "krita").data(AppTreeModel::ExtraCountRole).toInt(), -1);
+    }
+
+    /* With no package index to read, the resolution comes from the recipes
+     * and gives no size: the page says so, and every size it shows, in the
+     * tree, the list and the totals, reads as not known, never as 0. */
+    void appsPageOfflineShowsUnknownSizes()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve-graphics.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        b.appTree()->toggle(row(*b.appTree(), "graphics"));
+        QCOMPARE(b.answers()->property("groups").toStringList(), (QStringList{QStringLiteral("graphics"), QStringLiteral("lang-ja")}));
+        QTRY_COMPARE_WITH_TIMEOUT(resolved.count(), 1, 5000);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1366, "({ binhost: true, network: false })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        QQuickItem *source = named(window, QStringLiteral("sourceNote"));
+        QVERIFY(source);
+        QVERIFY(source->isVisible());
+        for (const char *total : {"download", "installed", "freeAfter"}) {
+            QQuickItem *t = named(window, QLatin1String(total));
+            QVERIFY2(t, total);
+            QCOMPARE(t->property("text").toString(), QStringLiteral("unknown"));
+        }
+        QQuickItem *list = named(window, QStringLiteral("packages"));
+        QVERIFY(list);
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        const QStringList texts = shownTexts(window);
+        QVERIFY(texts.contains(QStringLiteral("potrace 1.16-1")));
+        QVERIFY(texts.contains(QStringLiteral("needed by graphics")));
+        QVERIFY(texts.contains(QStringLiteral("size unknown")));
+        static const QRegularExpression zero(QStringLiteral("(^|[^0-9.,])0([.,]0+)? ?(B|KiB|MiB|GiB|kB|MB|GB)\\b"));
+        for (const QString &t : texts) {
+            QVERIFY2(!zero.match(t).hasMatch(), qPrintable(QStringLiteral("a size reads as nothing: %1").arg(t)));
+        }
+        QQuickItem *graphics = named(window, QStringLiteral("row:native:graphics"));
+        QVERIFY(graphics);
+        QObject *a = accessible(graphics);
+        QVERIFY(a);
+        QCOMPARE(a->property("name").toString(), QStringLiteral("Graphics, photos and 3D, group, ticked, 1 more package, size unknown, collapsed"));
+    }
+
+    /* A pick the release's solver refused is named in the panel with the
+     * solver's reason, apart from what will be installed, and is neither a
+     * package nor "nothing beyond the base system". */
+    void appsPanelNamesRefusedPicks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        b.appTree()->toggle(row(*b.appTree(), "inkscape"));
+        QTRY_VERIFY_WITH_TIMEOUT(resolved.count() > 0 && !b.resolving(), 5000);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1366, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        QQuickItem *heading = named(window, QStringLiteral("refusedHeading"));
+        QVERIFY(heading);
+        QTRY_VERIFY(heading->isVisible());
+        QQuickItem *ink = named(window, QStringLiteral("refused:inkscape"));
+        QVERIFY(ink);
+        QObject *a = accessible(ink);
+        QVERIFY(a);
+        QVERIFY2(a->property("name").toString().startsWith(QStringLiteral("inkscape, not installed now: kdos update: 1 package needs a source build")),
+                 qPrintable(a->property("name").toString()));
+        const QStringList texts = shownTexts(window);
+        QVERIFY(texts.contains(QStringLiteral("The install warns about each and records it for kdos update install --pending.")));
+        QVERIFY(!texts.contains(QStringLiteral("Nothing beyond the base system.")));
+    }
+
+    /* The note on how boxed applications arrive follows the ticks as they
+     * stand, not the apps dump the page was entered with: the fixture's
+     * dump says `pending` throughout, as one read before the ticks would. */
+    void appsPageBoxedNoteFollowsTicks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve-graphics.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        QCOMPARE(b.apps().value(QStringLiteral("route")).toString(), QStringLiteral("pending"));
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1366, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem *note = named(window, QStringLiteral("boxedNote"));
+        QVERIFY(note);
+        QVERIFY(note->isVisible());
+        const QString recorded = QStringLiteral("Boxed applications are recorded on the new disk");
+        const QString none = QStringLiteral("No boxed application is chosen; Discover installs applications later.");
+
+        QCOMPARE(b.answers()->property("apps").toStringList(), QStringList{QStringLiteral("science")});
+        QVERIFY(note->property("text").toString().startsWith(recorded));
+        b.appTree()->toggle(row(*b.appTree(), "science"));
+        QVERIFY(b.answers()->property("apps").toStringList().isEmpty());
+        QCOMPARE(note->property("text").toString(), none);
+        b.appTree()->toggle(row(*b.appTree(), "app.scribus"));
+        QCOMPARE(b.answers()->property("apps").toStringList(), QStringList{QStringLiteral("app.scribus")});
+        QVERIFY(note->property("text").toString().startsWith(recorded));
+    }
+
+    /* The Summary from the source tree under a stand-in Backend whose plan
+     * is `plan` and whose apps dump is the fixture's. */
+    static QWindow *loadSummaryPage(QQmlApplicationEngine &engine, PageStrings &strings, const QTemporaryDir &dir, const QByteArray &plan)
+    {
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
+        const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
+        for (const char *f : {"WizardPage.qml", "SummaryPage.qml", "Readout.qml", "StepMark.qml"}) {
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
+        }
+        write(mod + QStringLiteral("/qmldir"),
+              "module org.kdos.installer\n"
+              "WizardPage 1.0 WizardPage.qml\n"
+              "SummaryPage 1.0 SummaryPage.qml\n"
+              "Readout 1.0 Readout.qml\n"
+              "StepMark 1.0 StepMark.qml\n"
+              "singleton Backend 1.0 Backend.qml\n");
+        write(mod + QStringLiteral("/Backend.qml"),
+              "pragma Singleton\n"
+              "import QtQuick\n"
+              "QtObject {\n"
+              "    readonly property var plan: "
+                  + plan
+                  + "\n"
+                    "    readonly property var answers: ({ disk: \"/dev/vda\" })\n"
+                    "    readonly property var apps: ("
+                  + fixture("apps.json").trimmed()
+                  + ")\n"
+                    "    readonly property var probe: ({})\n"
+                    "    readonly property bool busy: false\n"
+                    "    readonly property QtObject keyboards: QtObject {\n"
+                    "        function description(l) { return l; }\n"
+                    "        function variantDescription(l, v) { return v; }\n"
+                    "    }\n"
+                    "    function refreshPlan() {}\n"
+                    "    function diskName(d) { return d; }\n"
+                    "    function diskErased(d) { return \"\"; }\n"
+                    "    function partitionName(p) { return p; }\n"
+                    "    function planSwapText(p) { return \"\"; }\n"
+                    "    function accentLabel(n) { return n; }\n"
+                    "    function deskTitle(n) { return n; }\n"
+                    "    function formatSize(b) { return Math.round(b / 1000000) + \" MB\"; }\n"
+                    "}\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kde.kirigami as Kirigami\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: Kirigami.Units.gridUnit * 58\n"
+              "    height: 752\n"
+              "    visible: true\n"
+              "    SummaryPage { anchors.fill: parent }\n"
+              "}\n");
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        if (engine.rootObjects().size() != 1) {
+            return nullptr;
+        }
+        return qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+    }
+
+    /* The Summary names every pick the plan carries: a port picked alone
+     * with no native group is a KDOS application, and a boxed application
+     * picked alone is named and counted as one application, not a group. */
+    void summaryNamesSinglePicks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadSummaryPage(engine, strings, dir,
+                                          "({ disk: \"/dev/vda\", plan: \"wipe\", groups: [], ports: [\"krita\"],"
+                                          " apps: [{ id: \"science\", apps: 2, bytes: 400000000 },"
+                                          " { id: \"app.scribus\", apps: 1, bytes: 300000000 }],"
+                                          " apps_bytes: 700000000, apps_count: 2,"
+                                          " binhost: true, network: true, medium: false, steps: [] })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const QStringList texts = shownTexts(window);
+        QVERIFY2(texts.contains(QStringLiteral("krita — downloaded during the install")), qPrintable(texts.join(QLatin1Char('|'))));
+        QVERIFY2(texts.contains(QStringLiteral("Science, maps and engineering, Scribus — 2 applications, about 700 MB, recorded; "
+                                               "the first login offers to build them")),
+                 qPrintable(texts.join(QLatin1Char('|'))));
+    }
+
     void streamSuccess()
     {
         EventStream s;
@@ -322,7 +1427,7 @@ private Q_SLOTS:
             QVERIFY2(st == (i == 3 ? QLatin1String("skipped") : QLatin1String("done")), qPrintable(st));
         }
         QCOMPARE(s.warnings().size(), 1);
-        QCOMPARE(s.log().size(), 1);
+        QCOMPARE(s.log()->all().count(QStringLiteral("$ sfdisk --wipe always /dev/vda")), 1);
         QCOMPARE(s.overall(), 1.0);
         QVERIFY(s.failure().isEmpty());
         s.close(0);
@@ -405,6 +1510,444 @@ private Q_SLOTS:
         QCOMPARE(s.status(), 126);
         QVERIFY(s.failure().contains(QLatin1String("stopped unexpectedly")));
         QVERIFY(!s.feed(QByteArrayLiteral("not json\n")));
+    }
+
+    /* Each event's line in the console, of its kind: a command and what it
+     * printed, a run of notes as its last, a warning sent twice once, a
+     * skipped step by the plan's title, the failure; and only a step begun,
+     * a warning and the failure announced. */
+    void logModelKindsFromEvents()
+    {
+        EventStream s;
+        LogModel *log = s.log();
+        QAbstractItemModelTester tester(log, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QSignalSpy spoken(log, &LogModel::announce);
+        QVERIFY(s.feed(QByteArrayLiteral(
+            "{\"t\":\"plan\",\"steps\":["
+            "{\"index\":0,\"title\":\"Partition\",\"detail\":\"\",\"state\":\"pending\"},"
+            "{\"index\":1,\"title\":\"Slot B\",\"detail\":\"\",\"state\":\"pending\"}]}\n"
+            "{\"t\":\"S\",\"step\":0,\"title\":\"Partition\"}\n"
+            "{\"t\":\"L\",\"text\":\"$ sfdisk --wipe always /dev/vda\"}\n"
+            "{\"t\":\"L\",\"text\":\"Checking that no-one is using this disk right now ... OK\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"1%\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"50%\"}\n"
+            "{\"t\":\"L\",\"text\":\"$ sync\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"100%\"}\n"
+            "{\"t\":\"W\",\"text\":\"no BIOS boot code\"}\n"
+            "{\"t\":\"W\",\"text\":\"no BIOS boot code\"}\n"
+            "{\"t\":\"K\",\"step\":1}\n"
+            "{\"t\":\"F\",\"step\":0,\"text\":\"sfdisk failed\"}\n"
+            "{\"t\":\"exit\",\"status\":1}\n")));
+        const QList<QPair<QString, QString>> want = {
+            {QStringLiteral("step"), QStringLiteral("==> Partition")},
+            {QStringLiteral("cmd"), QStringLiteral("$ sfdisk --wipe always /dev/vda")},
+            {QStringLiteral("out"), QStringLiteral("Checking that no-one is using this disk right now ... OK")},
+            {QStringLiteral("note"), QStringLiteral("50%")},
+            {QStringLiteral("cmd"), QStringLiteral("$ sync")},
+            {QStringLiteral("note"), QStringLiteral("100%")},
+            {QStringLiteral("warn"), QStringLiteral("warning: no BIOS boot code")},
+            {QStringLiteral("step"), QStringLiteral("==> Slot B: skipped")},
+            {QStringLiteral("fail"), QStringLiteral("failed: sfdisk failed")},
+        };
+        QCOMPARE(log->rowCount(), int(want.size()));
+        QCOMPARE(log->property("count").toInt(), int(want.size()));
+        QStringList texts;
+        for (int i = 0; i < log->rowCount(); i++) {
+            const QModelIndex at = log->index(i);
+            QCOMPARE(log->data(at, LogModel::KindRole).toString(), want.at(i).first);
+            QCOMPARE(log->data(at, LogModel::TextRole).toString(), want.at(i).second);
+            texts << want.at(i).second;
+        }
+        QCOMPARE(log->all(), texts);
+        QCOMPARE(log->roleNames().value(LogModel::TextRole), QByteArray("line"));
+        QCOMPARE(log->roleNames().value(LogModel::KindRole), QByteArray("kind"));
+
+        QCOMPARE(spoken.count(), 3);
+        QCOMPARE(spoken.at(0), (QVariantList{QStringLiteral("step"), QStringLiteral("Partition")}));
+        QCOMPARE(spoken.at(1), (QVariantList{QStringLiteral("warn"), QStringLiteral("no BIOS boot code")}));
+        QCOMPARE(spoken.at(2), (QVariantList{QStringLiteral("fail"), QStringLiteral("sfdisk failed")}));
+
+        s.reset();
+        QCOMPARE(log->rowCount(), 0);
+        QVERIFY(log->all().isEmpty());
+    }
+
+    /* A hundred thousand lines, as a copy that cannot read a tree of files
+     * sends them: the view is offered the newest DisplayCap, the saved log
+     * keeps every one, and reading them stays quick. */
+    void logModelCapsDisplayKeepsAll()
+    {
+        constexpr int lines = 100000;
+        EventStream s;
+        LogModel *log = s.log();
+        QSignalSpy inserted(log, &QAbstractItemModel::rowsInserted);
+        QSignalSpy removed(log, &QAbstractItemModel::rowsRemoved);
+        QByteArray bytes;
+        for (int i = 0; i < lines; i++) {
+            bytes += "{\"t\":\"L\",\"text\":\"rsync: line " + QByteArray::number(i) + "\"}\n";
+        }
+        QElapsedTimer clock;
+        clock.start();
+        for (qsizetype i = 0; i < bytes.size(); i += 65536) {
+            QVERIFY(s.feed(bytes.mid(i, 65536)));
+        }
+        QVERIFY2(clock.elapsed() < 5000, qPrintable(QStringLiteral("%1 ms for %2 lines").arg(clock.elapsed()).arg(lines)));
+
+        QCOMPARE(log->rowCount(), LogModel::DisplayCap);
+        QCOMPARE(log->property("total").toInt(), lines);
+        QCOMPARE(log->data(log->index(0), LogModel::TextRole).toString(), QStringLiteral("rsync: line %1").arg(lines - LogModel::DisplayCap));
+        QCOMPARE(log->data(log->index(LogModel::DisplayCap - 1), LogModel::TextRole).toString(), QStringLiteral("rsync: line %1").arg(lines - 1));
+        const QStringList all = log->all();
+        QCOMPARE(all.size(), lines);
+        QCOMPARE(all.first(), QStringLiteral("rsync: line 0"));
+        QCOMPARE(all.last(), QStringLiteral("rsync: line %1").arg(lines - 1));
+        /* The rows a view was told of add up to the rows offered. */
+        int net = 0;
+        for (const auto &a : inserted) {
+            net += a.at(2).toInt() - a.at(1).toInt() + 1;
+        }
+        for (const auto &a : removed) {
+            net -= a.at(2).toInt() - a.at(1).toInt() + 1;
+        }
+        QCOMPARE(net, LogModel::DisplayCap);
+    }
+
+    /* Save Log writes every line, the ones past the display cap included,
+     * and refuses a URL that is not a local file or a file it cannot make,
+     * saying why. */
+    void saveLogWritesEveryLine()
+    {
+        Backend b;
+        QByteArray bytes;
+        const int lines = LogModel::DisplayCap + 500;
+        for (int i = 0; i < lines; i++) {
+            bytes += "{\"t\":\"L\",\"text\":\"line " + QByteArray::number(i) + " — é\"}\n";
+        }
+        bytes += "{\"t\":\"W\",\"text\":\"no network\"}\n";
+        QVERIFY(b.events()->feed(bytes));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("kinstall.log"));
+        write(path, "an older log\n");
+        QVERIFY(b.saveLog(QUrl::fromLocalFile(path)));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray text = f.readAll();
+        QVERIFY(text.endsWith('\n'));
+        const QStringList saved = QString::fromUtf8(text).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        QCOMPARE(saved.size(), lines + 1);
+        QCOMPARE(saved, b.events()->log()->all());
+        QCOMPARE(saved.first(), QStringLiteral("line 0 — é"));
+        QCOMPARE(saved.last(), QStringLiteral("warning: no network"));
+
+        QVERIFY(b.error().isEmpty());
+        QVERIFY(!b.saveLog(QUrl(QStringLiteral("https://example.org/kinstall.log"))));
+        QVERIFY(!b.error().isEmpty());
+        QVERIFY(!b.saveLog(QUrl::fromLocalFile(dir.filePath(QStringLiteral("absent/kinstall.log")))));
+        QVERIFY(b.error().contains(QLatin1String("absent/kinstall.log")));
+
+        /* A save that works after one that failed takes the failure's
+         * message away. */
+        QSignalSpy changed(&b, &Backend::errorChanged);
+        QVERIFY(b.saveLog(QUrl::fromLocalFile(path)));
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(changed.count(), 1);
+    }
+
+    /* A failure leaves the console as it was, its reason the last line: a
+     * backend that died mid-copy under the lines it last sent, a refusal
+     * under the note of the check that refused, a refused permission
+     * alone. */
+    void failureKeepsLastLines()
+    {
+        EventStream s;
+        const QByteArray plan = fixture("success.jsonl");
+        QVERIFY(s.feed(plan.left(plan.indexOf('\n') + 1)));
+        QVERIFY(s.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":2,\"title\":\"Copy system\"}\n")));
+        for (int i = 0; i < 50; i++) {
+            QVERIFY(s.feed("{\"t\":\"L\",\"text\":\"rsync: line " + QByteArray::number(i) + "\"}\n"));
+        }
+        QSignalSpy spoken(s.log(), &LogModel::announce);
+        s.close(139);
+        LogModel *log = s.log();
+        QCOMPARE(log->rowCount(), 52);
+        QCOMPARE(log->data(log->index(0), LogModel::TextRole).toString(), QStringLiteral("==> Copy system"));
+        QCOMPARE(log->data(log->index(50), LogModel::TextRole).toString(), QStringLiteral("rsync: line 49"));
+        QCOMPARE(log->data(log->index(51), LogModel::KindRole).toString(), QStringLiteral("fail"));
+        QCOMPARE(log->data(log->index(51), LogModel::TextRole).toString(),
+                 QStringLiteral("failed: The installer's backend stopped unexpectedly (status 139)."));
+        QCOMPARE(spoken.count(), 1);
+        /* Closed again, as the process's end follows its pipe's, it says it
+         * once. */
+        s.close(139);
+        QCOMPARE(log->rowCount(), 52);
+
+        EventStream r;
+        QVERIFY(r.feed(fixture("refused-not-root.jsonl")));
+        const QStringList all = r.log()->all();
+        QCOMPARE(all.first(), QStringLiteral("DRY RUN — nothing is written to any disk"));
+        QCOMPARE(all.mid(all.size() - 2),
+                 (QStringList{QStringLiteral("checking the target"), QStringLiteral("failed: kinstall must run as root")}));
+        r.close(1);
+        QCOMPARE(r.log()->all(), all);
+
+        EventStream p;
+        p.close(126);
+        QCOMPARE(p.log()->all(), QStringList{QStringLiteral("failed: Permission to install was not given.")});
+    }
+
+    /* The Install page with a running install: the console beside the
+     * steps at the default width and under them on a narrow page; it keeps
+     * to the newest line, stops when the reader goes up (Home), and Follow
+     * brings it back; Maximise gives it the page; the stream is static text
+     * whose lines are never announced, and a warning is; after the backend
+     * dies the console still ends at the failure. */
+    void installPageConsole_data()
+    {
+        QTest::addColumn<int>("units");
+        QTest::addColumn<bool>("split");
+        QTest::newRow("default width") << 47 << true;
+        QTest::newRow("narrowest window") << 29 << false;
+    }
+
+    void installPageConsole()
+    {
+        QFETCH(int, units);
+        QFETCH(bool, split);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeInstallPage(dir, units);
+
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->setProperty("stream", QVariant::fromValue<QObject *>(&stream));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        const qreal unit = window->property("gridUnit").toReal();
+        QVERIFY(unit > 0);
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QObject *lines = window->findChild<QObject *>(QStringLiteral("lines"));
+        QObject *follow = window->findChild<QObject *>(QStringLiteral("follow"));
+        QObject *maximise = window->findChild<QObject *>(QStringLiteral("maximise"));
+        QVERIFY(console && lines && follow && maximise);
+        const auto pos = [window](const char *fn, QObject *o) {
+            QVariant v;
+            if (!QMetaObject::invokeMethod(window, fn, Q_RETURN_ARG(QVariant, v), Q_ARG(QVariant, QVariant::fromValue(o)))) {
+                qFatal("%s failed", fn);
+            }
+            return v.toReal();
+        };
+
+        const QByteArray plan = fixture("success.jsonl");
+        QVERIFY(stream.feed(plan.left(plan.indexOf('\n') + 1)));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":2,\"title\":\"Copy system\"}\n")));
+        QTRY_VERIFY(console->property("lastSpoken").toReal() > 0);
+        const qreal spokenStep = console->property("lastSpoken").toReal();
+        for (int i = 0; i < 300; i++) {
+            QVERIFY(stream.feed("{\"t\":\"L\",\"text\":\"rsync: line " + QByteArray::number(i) + "\"}\n"));
+        }
+        QTRY_VERIFY(lines->property("atYEnd").toBool());
+        QVERIFY(console->property("follow").toBool());
+        QVERIFY(!follow->property("enabled").toBool());
+        QCOMPARE(console->property("lastSpoken").toReal(), spokenStep);
+        QCOMPARE(console->property("pending").toList().size(), 0);
+
+        /* Beside the steps, or under them. */
+        QObject *pageItem = window->property("page").value<QObject *>();
+        QVERIFY(pageItem);
+        QCOMPARE(pageItem->property("split").toBool(), split);
+        if (split) {
+            QVERIFY(pos("leftOf", console) > 8 * unit);
+        } else {
+            QVERIFY(pos("topOf", console) > 0);
+            QCOMPARE(pos("leftOf", console), pos("leftOf", pageItem));
+        }
+
+        /* The stream is static text, and its lines are not live. */
+        QObject *a = accessible(lines);
+        QVERIFY(a);
+        QCOMPARE(a->property("role").toInt(), int(QAccessible::StaticText));
+
+        /* Home: the reader goes up, and new lines leave the view there. */
+        QVERIFY(QMetaObject::invokeMethod(lines, "forceActiveFocus"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QVERIFY(!console->property("follow").toBool());
+        QVERIFY(lines->property("atYBeginning").toBool());
+        for (int i = 300; i < 400; i++) {
+            QVERIFY(stream.feed("{\"t\":\"L\",\"text\":\"rsync: line " + QByteArray::number(i) + "\"}\n"));
+        }
+        QTest::qWait(50);
+        QVERIFY(lines->property("atYBeginning").toBool());
+        QVERIFY(follow->property("enabled").toBool());
+
+        /* Follow, by the keyboard: back to the newest line, and on. */
+        QVERIFY(QMetaObject::invokeMethod(follow, "forceActiveFocus"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(console->property("follow").toBool());
+        QTRY_VERIFY(lines->property("atYEnd").toBool());
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"L\",\"text\":\"rsync: one more\"}\n")));
+        QTRY_VERIFY(lines->property("atYEnd").toBool());
+
+        /* A warning is announced. */
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"W\",\"text\":\"no BIOS boot code\"}\n")));
+        QTRY_VERIFY_WITH_TIMEOUT(console->property("lastSpoken").toReal() > spokenStep, 3000);
+
+        /* Maximised, the console has the page's width and the steps go. */
+        QVERIFY(QMetaObject::invokeMethod(maximise, "forceActiveFocus"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(console->property("maximised").toBool());
+        QTRY_COMPARE(pos("leftOf", console), pos("leftOf", pageItem));
+        QTRY_VERIFY(console->property("width").toReal() > pageItem->property("availableWidth").toReal() - 2 * unit);
+        QTRY_VERIFY(lines->property("atYEnd").toBool());
+
+        /* The backend dies: the console keeps every line, ends at the
+         * failure, and is still at its end. */
+        stream.close(139);
+        const int rows = stream.log()->rowCount();
+        QCOMPARE(stream.log()->data(stream.log()->index(rows - 1), LogModel::KindRole).toString(), QStringLiteral("fail"));
+        QCOMPARE(lines->property("count").toInt(), rows);
+        QTRY_VERIFY(lines->property("atYEnd").toBool());
+    }
+
+    /* Past the display cap, where every line is one row out at the top and
+     * one in at the bottom and the row count stands still, the console
+     * still keeps to the newest line, with rows that wrap at the page's
+     * default width. atYEnd is no evidence here: it holds while the view
+     * shows rows far above the last, so the last row itself is looked for. */
+    void installPageConsolePastCap()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeInstallPage(dir, 47);
+
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->setProperty("stream", QVariant::fromValue<QObject *>(&stream));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QObject *lines = window->findChild<QObject *>(QStringLiteral("lines"));
+        QVERIFY(console && lines);
+        const auto shown = [window, lines]() {
+            bool v = false;
+            QVariant r;
+            if (QMetaObject::invokeMethod(window, "lastRowShown", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, QVariant::fromValue(lines)))) {
+                v = r.toBool();
+            }
+            return v;
+        };
+        const auto lastText = [window, lines]() {
+            QVariant r;
+            QMetaObject::invokeMethod(window, "lastRowText", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, QVariant::fromValue(lines)));
+            return r.toString();
+        };
+        /* rsync's line for a file it could not read: longer than the
+         * console is wide, so each row wraps. */
+        const auto unreadable = [](int i) {
+            return "{\"t\":\"L\",\"text\":\"rsync: [sender] send_files failed to open \\\"/usr/share/very/long/path/of/a/file/rsync/could/not/read/"
+                   "because/it/vanished/or/was/unreadable/while/the/copy/ran/"
+                + QByteArray::number(i) + "\\\": Permission denied (13)\"}\n";
+        };
+
+        const QByteArray plan = fixture("success.jsonl");
+        QVERIFY(stream.feed(plan.left(plan.indexOf('\n') + 1)));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":2,\"title\":\"Copy system\"}\n")));
+        const int lead = stream.log()->total();
+        int fed = 0;
+        for (; lead + fed < LogModel::DisplayCap - 20; fed++) {
+            QVERIFY(stream.feed(unreadable(fed)));
+        }
+        QTRY_VERIFY(shown());
+        QVERIFY(lastText().endsWith(QStringLiteral("/%1\": Permission denied (13)").arg(fed - 1)));
+
+        /* Across the cap and past it, a line at a time. */
+        for (const int end = fed + 60; fed < end; fed++) {
+            QVERIFY(stream.feed(unreadable(fed)));
+            QTest::qWait(20);
+        }
+        QCOMPARE(stream.log()->rowCount(), LogModel::DisplayCap);
+        QVERIFY(console->property("follow").toBool());
+        QTRY_VERIFY(shown());
+        QVERIFY(lastText().endsWith(QStringLiteral("/%1\": Permission denied (13)").arg(fed - 1)));
+    }
+
+    /* An install run again after a failure, the console last left away
+     * from its end (Home): the cleared log starts it following, so the new
+     * run's lines and its failure are what it shows. */
+    void installPageConsoleRetry()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeInstallPage(dir, 47);
+
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->setProperty("stream", QVariant::fromValue<QObject *>(&stream));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QObject *lines = window->findChild<QObject *>(QStringLiteral("lines"));
+        QVERIFY(console && lines);
+        const auto shown = [window, lines]() {
+            QVariant r;
+            return QMetaObject::invokeMethod(window, "lastRowShown", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, QVariant::fromValue(lines)))
+                && r.toBool();
+        };
+        const auto lastText = [window, lines]() {
+            QVariant r;
+            QMetaObject::invokeMethod(window, "lastRowText", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, QVariant::fromValue(lines)));
+            return r.toString();
+        };
+        const QByteArray plan = fixture("success.jsonl");
+        const auto run = [&stream, &plan](const QByteArray &tag) {
+            bool ok = stream.feed(plan.left(plan.indexOf('\n') + 1));
+            ok = ok && stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":2,\"title\":\"Copy system\"}\n"));
+            for (int i = 0; ok && i < 400; i++) {
+                ok = stream.feed("{\"t\":\"L\",\"text\":\"" + tag + " line " + QByteArray::number(i) + "\"}\n");
+            }
+            stream.close(139);
+            return ok;
+        };
+
+        QVERIFY(run("first run"));
+        QTRY_VERIFY(shown());
+        QVERIFY(QMetaObject::invokeMethod(lines, "forceActiveFocus"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QVERIFY(!console->property("follow").toBool());
+        QVERIFY(lines->property("atYBeginning").toBool());
+
+        stream.reset();
+        QVERIFY(console->property("follow").toBool());
+        QVERIFY(run("second run"));
+        QTRY_VERIFY(shown());
+        QCOMPARE(lastText(), QStringLiteral("failed: The installer's backend stopped unexpectedly (status 139)."));
+        QVERIFY(console->property("follow").toBool());
     }
 
     void keyboards()
@@ -517,6 +2060,79 @@ private Q_SLOTS:
         QCOMPARE(Backend::readRelease(dir.path()), QStringLiteral("0.2.1"));
     }
 
+    /* The banner's release is os-release's PRETTY_NAME, the edition
+     * included; a root without one gives "KDOS " and the release, and a
+     * root naming neither gives "". */
+    void releaseName()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir().mkpath(dir.filePath(QStringLiteral("etc"))));
+        auto write = [&](const QString &name, const QByteArray &data) {
+            QFile f(dir.filePath(QStringLiteral("etc/") + name));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(data);
+        };
+        QCOMPARE(Backend::readReleaseName(dir.path()), QString());
+        write(QStringLiteral("os-release"), "NAME=\"KDOS\"\nVERSION_ID=0.3\n");
+        QCOMPARE(Backend::readReleaseName(dir.path()), QStringLiteral("KDOS 0.3"));
+        write(QStringLiteral("os-release"), "NAME=\"KDOS\"\nPRETTY_NAME=\"KDOS 0.3 — Winter edition\"\nVERSION_ID=\"0.3\"\n");
+        QCOMPARE(Backend::readReleaseName(dir.path()), QStringLiteral("KDOS 0.3 — Winter edition"));
+    }
+
+    /* Each step state has its boot-log mark and the word a screen reader
+     * says for it; a state the stream does not send is waiting. */
+    void stepMarkTexts_data()
+    {
+        QTest::addColumn<QString>("state");
+        QTest::addColumn<QString>("mark");
+        QTest::addColumn<QString>("words");
+        QTest::newRow("done") << QStringLiteral("done") << QStringLiteral("[ OK ]") << QStringLiteral("done");
+        QTest::newRow("running") << QStringLiteral("running") << QStringLiteral("[ .. ]") << QStringLiteral("running");
+        QTest::newRow("failed") << QStringLiteral("failed") << QStringLiteral("[FAIL]") << QStringLiteral("failed");
+        QTest::newRow("skipped") << QStringLiteral("skipped") << QStringLiteral("[SKIP]") << QStringLiteral("skipped");
+        QTest::newRow("pending") << QStringLiteral("pending") << QStringLiteral("[    ]") << QStringLiteral("waiting");
+        QTest::newRow("unknown") << QStringLiteral("bogus") << QStringLiteral("[    ]") << QStringLiteral("waiting");
+        QTest::newRow("empty") << QString() << QStringLiteral("[    ]") << QStringLiteral("waiting");
+    }
+
+    void stepMarkTexts()
+    {
+        QFETCH(QString, state);
+        QFETCH(QString, mark);
+        QFETCH(QString, words);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        QVERIFY(QDir().mkpath(mod));
+        QVERIFY(QFile::copy(QStringLiteral(FIXTURES_DIR "/../../qml/StepMark.qml"), mod + QStringLiteral("/StepMark.qml")));
+        write(mod + QStringLiteral("/qmldir"), "module org.kdos.installer\nStepMark 1.0 StepMark.qml\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: 200; height: 100; visible: true\n"
+              "    property alias mark: markItem\n"
+              "    StepMark { id: markItem; stepState: \""
+                  + state.toUtf8() + "\" }\n"
+              "}\n");
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QObject *item = engine.rootObjects().constFirst()->property("mark").value<QObject *>();
+        QVERIFY(item);
+        QCOMPARE(item->property("text").toString(), mark);
+        QCOMPARE(item->property("words").toString(), words);
+        QObject *a11y = accessible(item);
+        QVERIFY(a11y);
+        QCOMPARE(a11y->property("name").toString(), words);
+    }
+
     void live()
     {
         /* An overlay at `/` is the live medium; one under a container's
@@ -537,12 +2153,14 @@ private Q_SLOTS:
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
         QVERIFY(QDir().mkpath(mod));
         const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
-        for (const char *f : {"WizardPage.qml", "WelcomePage.qml"}) {
+        for (const char *f : {"WizardPage.qml", "TerminalBanner.qml", "Readout.qml", "WelcomePage.qml"}) {
             QVERIFY(QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f)));
         }
         write(mod + QStringLiteral("/qmldir"),
               "module org.kdos.installer\n"
               "WizardPage 1.0 WizardPage.qml\n"
+              "TerminalBanner 1.0 TerminalBanner.qml\n"
+              "Readout 1.0 Readout.qml\n"
               "WelcomePage 1.0 WelcomePage.qml\n"
               "singleton Backend 1.0 Backend.qml\n");
         write(mod + QStringLiteral("/Backend.qml"),
@@ -551,6 +2169,8 @@ private Q_SLOTS:
               "QtObject {\n"
               "    property var probe: ({ disks: [{ path: \"/dev/sda\", fits: false, problem: \"/dev/sda is the medium this runs from\" }] })\n"
               "    property bool busy: false\n"
+              "    property string release: \"0.3\"\n"
+              "    property string releaseName: \"KDOS 0.3 — Winter edition\"\n"
               "    property var timeZones: [\"UTC\"]\n"
               "    property QtObject answers: QtObject {\n"
               "        signal changed()\n"
@@ -558,6 +2178,7 @@ private Q_SLOTS:
               "    }\n"
               "    function localTime(z) { return \"12:00\"; }\n"
               "    function formatSize(b) { return b + \" B\"; }\n"
+              "    function installSizeText(p) { return \"—\"; }\n"
               "}\n");
         write(dir.filePath(QStringLiteral("main.qml")),
               "import QtQuick\n"
@@ -617,6 +2238,24 @@ private Q_SLOTS:
         withMemory(1989632, QVariant());
         QCOMPARE(page->property("memoryLow").toBool(), false);
         QCOMPARE(memory->property("visible").toBool(), false);
+
+        /* The machine is a readout beside the banner, which carries the
+         * release's name; a window under 700 px keeps the readout and
+         * drops the banner. */
+        QObject *banner = page->findChild<QObject *>(QStringLiteral("banner"));
+        QVERIFY(banner);
+        QObject *machine = page->findChild<QObject *>(QStringLiteral("machine"));
+        QVERIFY(machine);
+        QVERIFY(banner->property("visible").toBool());
+        QCOMPARE(banner->property("release").toString(), QStringLiteral("KDOS 0.3 — Winter edition"));
+        QVERIFY(machine->property("visible").toBool());
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->setWidth(640);
+        QTRY_VERIFY(!banner->property("visible").toBool());
+        QVERIFY(machine->property("visible").toBool());
+        window->setWidth(900);
+        QTRY_VERIFY(banner->property("visible").toBool());
     }
 
     /* A disk and what an erase destroys, in the words the Disk page's row,
@@ -810,6 +2449,9 @@ private Q_SLOTS:
         QCOMPARE(Backend::dumpArgs(QStringLiteral("plan"), true, {}), answers + plan);
         QCOMPARE(Backend::dumpArgs(QStringLiteral("look"), false, root),
                  (QStringList{QStringLiteral("--dump"), QStringLiteral("look"), QStringLiteral("--json")}));
+        /* The resolve dump's free space after the install is the plan's. */
+        QCOMPARE(Backend::dumpArgs(QStringLiteral("resolve"), true, root),
+                 (answers + payload + QStringList{QStringLiteral("--dump"), QStringLiteral("resolve"), QStringLiteral("--json")}));
         QCOMPARE(Backend::dumpArgs(QStringLiteral("apps"), true, root),
                  (answers + QStringList{QStringLiteral("--dump"), QStringLiteral("apps"), QStringLiteral("--json")}));
     }
@@ -1125,99 +2767,298 @@ private Q_SLOTS:
         QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
     }
 
-    /* Tab reaches every group row of the Applications page, native and
-     * boxed, framed in the focus colour while it holds the keyboard, and
-     * Space there ticks the group. */
+    /* The Applications tree is one Tab stop, the row the keyboard is on,
+     * framed in the focus colour. Up and Down move between the rows shown,
+     * Right expands a group and Left collapses it or goes to its group,
+     * Space ticks; each row's accessible name says what it is, whether it
+     * is ticked and why, and a row a ticked program needs stays ticked. */
     void appsByKeyboard()
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
-        QVERIFY(QDir().mkpath(mod));
-        const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
-        for (const char *f : {"WizardPage.qml", "AppsPage.qml"}) {
-            QVERIFY(QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f)));
-        }
-        write(mod + QStringLiteral("/qmldir"),
-              "module org.kdos.installer\n"
-              "WizardPage 1.0 WizardPage.qml\n"
-              "AppsPage 1.0 AppsPage.qml\n"
-              "singleton Backend 1.0 Backend.qml\n");
-        write(mod + QStringLiteral("/Backend.qml"),
-              "pragma Singleton\n"
-              "import QtQuick\n"
-              "QtObject {\n"
-              "    id: backend\n"
-              "    property var plan: ({ binhost: true })\n"
-              "    property var apps: ({ route: \"\",\n"
-              "        native: [{ id: \"games\", title: \"Games\", ports: 3 }, { id: \"office\", title: \"Office\", ports: 1 }],\n"
-              "        groups: [{ id: \"science\", desc: \"Science\", apps: 1, bytes: 100 }] })\n"
-              "    property string ticked\n"
-              "    property QtObject answers: QtObject {\n"
-              "        property var groups: []\n"
-              "        property var apps: []\n"
-              "        property bool alienApps: false\n"
-              "        function setGroupChosen(id, on) { if (on) backend.ticked += \"native:\" + id + \" \"; }\n"
-              "        function setAppChosen(id, on) { if (on) backend.ticked += \"boxed:\" + id + \" \"; }\n"
-              "    }\n"
-              "    function refreshApps() {}\n"
-              "    function checkPlan() {}\n"
-              "    function formatSize(b) { return b + \" B\"; }\n"
-              "}\n");
-        write(dir.filePath(QStringLiteral("main.qml")),
-              "import QtQuick\n"
-              "import QtQuick.Window\n"
-              "import org.kde.kirigami as Kirigami\n"
-              "import org.kdos.installer\n"
-              "Window {\n"
-              "    width: Kirigami.Units.gridUnit * 58\n"
-              "    height: 752\n"
-              "    visible: true\n"
-              "    property string ticked: Backend.ticked\n"
-              "    AppsPage { x: Kirigami.Units.gridUnit * 11; width: parent.width - x; height: parent.height }\n"
-              "}\n");
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
 
         QQmlApplicationEngine engine;
         PageStrings strings;
-        engine.rootContext()->setContextObject(&strings);
-        engine.addImportPath(dir.path());
-        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
-        QCOMPARE(engine.rootObjects().size(), 1);
-        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1044, "({ binhost: true })");
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
-        /* The group rows: the page's check delegates, whose text is a group's. */
-        const QStringList names{QStringLiteral("Games"), QStringLiteral("Office"), QStringLiteral("Science")};
-        QSet<QString> reached;
-        for (int i = 0; i < 12 && reached.size() < names.size(); ++i) {
+        const auto focused = [window]() {
+            return window->property("activeFocusItem").value<QQuickItem *>();
+        };
+        const auto name = [](QQuickItem *item) {
+            QObject *a = item ? accessible(item) : nullptr;
+            return a ? a->property("name").toString() : QString();
+        };
+        const auto at = [&focused]() {
+            return focused() ? focused()->objectName() : QString();
+        };
+        const auto inSearch = [](QQuickItem *item) {
+            for (QQuickItem *up = item; up; up = up->parentItem()) {
+                if (up->objectName() == QStringLiteral("search")) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        /* The tree is one Tab stop, its current row: the TreeView itself
+         * never holds the keyboard, there or after a filter rebuilds it. */
+        QSet<QString> rows;
+        for (int i = 0; i < 12; ++i) {
             QTest::keyClick(window, Qt::Key_Tab);
-            QObject *focus = window->property("activeFocusItem").value<QObject *>();
-            QVERIFY(focus);
-            const QString text = focus->property("text").toString();
-            if (!names.contains(text) || reached.contains(text)) {
-                continue;
+            QVERIFY2(at() != QStringLiteral("tree"), "the tree itself is a Tab stop");
+            if (at().startsWith(QStringLiteral("row:"))) {
+                rows.insert(at());
             }
-            reached.insert(text);
-            QVERIFY(focus->property("visualFocus").toBool());
-            bool framed = false;
-            for (QObject *c : focus->children()) {
-                QObject *border = c->property("border").value<QObject *>();
-                framed |= border && border->property("width").toInt() == 2 && c->property("visible").toBool();
-            }
-            QVERIFY2(framed, qPrintable(QStringLiteral("%1 has the keyboard and no focus frame").arg(text)));
-            if (text == QStringLiteral("Science")) {
-                QObject *a = accessible(focus);
-                QVERIFY(a);
-                QCOMPARE(a->property("name").toString(), QStringLiteral("Science, 1 application, about 100 B"));
-            }
-            QTest::keyClick(window, Qt::Key_Space);
-            QVERIFY(focus->property("checked").toBool());
         }
-        QCOMPARE(reached.size(), names.size());
-        QCOMPARE(window->property("ticked").toString(), QStringLiteral("native:games native:office boxed:science "));
+        QCOMPARE(rows, QSet<QString>{QStringLiteral("row:branch:native")});
+        for (int i = 0; i < 12 && at() != QStringLiteral("search"); ++i) {
+            QTest::keyClick(window, Qt::Key_Tab);
+        }
+        QCOMPARE(at(), QStringLiteral("search"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(at(), QStringLiteral("row:branch:native"));
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(at(), QStringLiteral("search"));
+        for (const char c : "krita") {
+            if (c) {
+                QTest::keyClick(window, c);
+            }
+        }
+        QTRY_VERIFY(named(window, QStringLiteral("row:native:krita")));
+        QTest::keyClick(window, Qt::Key_Tab);
+        /* The search field's clear button is its own stop; the next is a row. */
+        if (inSearch(focused())) {
+            QTest::keyClick(window, Qt::Key_Tab);
+        }
+        QVERIFY2(at().startsWith(QStringLiteral("row:")), qPrintable(at()));
+        for (int i = 0; i < 3 && at() != QStringLiteral("search"); ++i) {
+            QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        }
+        QCOMPARE(at(), QStringLiteral("search"));
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QTRY_VERIFY(!named(window, QStringLiteral("row:native:krita")));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(at(), QStringLiteral("row:branch:native"));
+        QVERIFY(focused()->property("visualFocus").toBool());
+        bool framed = false;
+        for (QObject *c : focused()->children()) {
+            QObject *border = c->property("border").value<QObject *>();
+            framed |= border && border->property("width").toInt() == 2 && c->property("visible").toBool();
+        }
+        QVERIFY2(framed, "the row with the keyboard has no focus frame");
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("row:native:graphics"));
+        QCOMPARE(name(focused()), QStringLiteral("Graphics, photos and 3D, group, partly ticked, size unknown, collapsed"));
+        QVERIFY(!named(window, QStringLiteral("row:native:krita")));
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(at(), QStringLiteral("row:native:graphics"));
+        QTRY_VERIFY(named(window, QStringLiteral("row:native:krita")));
+        QVERIFY(name(focused()).endsWith(QStringLiteral(", expanded")));
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("row:native:gimp"));
+        QCOMPARE(name(focused()), QStringLiteral("gimp, already in the system"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(focused()->property("checked").toBool());
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("row:native:krita"));
+        QVERIFY(name(focused()).startsWith(QStringLiteral("krita, not ticked, ")));
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(focused()->property("checked").toBool());
+        QCOMPARE(b.answers()->property("ports").toStringList(), QStringList{QStringLiteral("krita")});
+
+        /* Left goes to the group, and then collapses it. */
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(at(), QStringLiteral("row:native:graphics"));
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(at(), QStringLiteral("row:native:graphics"));
+        QTRY_VERIFY(!named(window, QStringLiteral("row:native:krita")));
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(b.answers()->property("groups").toStringList(), (QStringList{QStringLiteral("graphics"), QStringLiteral("lang-ja")}));
+        QVERIFY(b.answers()->property("ports").toStringList().isEmpty());
+
+        /* A row a ticked program needs: Space leaves it ticked. */
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        QTRY_VERIFY_WITH_TIMEOUT(resolved.count() > 0 && !b.resolving(), 5000);
+        for (int i = 0; i < 2; ++i) {
+            QTest::keyClick(window, Qt::Key_Down);
+        }
+        QCOMPARE(at(), QStringLiteral("row:native:lang-ja"));
+        QVERIFY(name(focused()).startsWith(QStringLiteral("Japanese input and fonts, group, ticked for the Japanese keyboard")));
+        QTest::keyClick(window, Qt::Key_Right);
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(window, Qt::Key_Down);
+        }
+        QCOMPARE(at(), QStringLiteral("row:native:noto-cjk"));
+        QCOMPARE(name(focused()), QStringLiteral("noto-cjk, ticked, needed by noto-cjk-prefer-ja, size unknown"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(focused()->property("checked").toBool());
+        QCOMPARE(b.answers()->property("groups").toStringList(), (QStringList{QStringLiteral("graphics"), QStringLiteral("lang-ja")}));
+
+        /* Tab leaves the tree and Shift+Tab comes back to the same row. */
+        QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY(!at().startsWith(QStringLiteral("row:")));
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(at(), QStringLiteral("row:native:noto-cjk"));
+    }
+
+    /* Where the "Will be installed" panel sits: beside the tree on a wide
+     * window, under it on a 1024 x 768 screen and narrower, and in neither
+     * case over the tree or past the page's edge. */
+    void appsPanelPlacement_data()
+    {
+        QTest::addColumn<int>("px");
+        QTest::addColumn<bool>("beside");
+        QTest::newRow("1366") << 1366 << true;
+        QTest::newRow("1280") << 1280 << true;
+        QTest::newRow("installer's opening size") << 1044 << false;
+        QTest::newRow("1024") << 1024 << false;
+        QTest::newRow("900") << 900 << false;
+    }
+
+    void appsPanelPlacement()
+    {
+        QFETCH(int, px);
+        QFETCH(bool, beside);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, px, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem *page = named(window, QStringLiteral("page"));
+        QQuickItem *tree = named(window, QStringLiteral("tree"));
+        QQuickItem *panel = named(window, QStringLiteral("willInstall"));
+        QVERIFY(page && tree && panel);
+        const auto rect = [](QQuickItem *item) {
+            return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        };
+        QTRY_VERIFY(tree->height() > 0 && panel->height() > 0);
+        const QRectF t = rect(tree);
+        const QRectF p = rect(panel);
+        const QRectF pg = rect(page);
+        const QString where = QStringLiteral("tree %1,%2 %3x%4, panel %5,%6 %7x%8")
+                                  .arg(t.x()).arg(t.y()).arg(t.width()).arg(t.height())
+                                  .arg(p.x()).arg(p.y()).arg(p.width()).arg(p.height());
+        QVERIFY2(!t.intersects(p), qPrintable(where));
+        QVERIFY2(p.right() <= pg.right() + 0.5 && t.right() <= pg.right() + 0.5, qPrintable(where));
+        if (beside) {
+            QVERIFY2(p.left() >= t.right(), qPrintable(where));
+            QVERIFY2(qAbs(p.top() - t.top()) < tree->height(), qPrintable(where));
+        } else {
+            QVERIFY2(p.top() >= t.bottom(), qPrintable(where));
+        }
+    }
+
+    /* The "Will be installed" list is one Tab stop, framed while it holds
+     * the keyboard: Up and Down move a package at a time, Page Up and Page
+     * Down a list's height, Home and End to the ends, and the package the
+     * keyboard is on is scrolled into the list and the page, with its name,
+     * version, reason and size as its accessible name. Past the list the
+     * next Tab leaves it. */
+    void appsPackagesByKeyboard()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve-many.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        b.appTree()->toggle(row(*b.appTree(), "kde-games"));
+        QTRY_VERIFY_WITH_TIMEOUT(resolved.count() > 0 && !b.resolving(), 5000);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1366, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QQuickItem *list = named(window, QStringLiteral("packages"));
+        QVERIFY(list);
+        QTRY_COMPARE(list->property("count").toInt(), 44);
+
+        const auto focused = [window]() {
+            return window->property("activeFocusItem").value<QQuickItem *>();
+        };
+        const auto inList = [list](QQuickItem *item) {
+            for (QQuickItem *up = item; up; up = up->parentItem()) {
+                if (up == list) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        const auto name = [&focused]() {
+            QObject *a = focused() ? accessible(focused()) : nullptr;
+            return a ? a->property("name").toString() : QString();
+        };
+        const auto rect = [](QQuickItem *item) {
+            return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        };
+        /* The package with the keyboard lies inside the list's viewport and
+         * the window's. */
+        const auto shown = [&]() {
+            QQuickItem *f = focused();
+            if (!f || !inList(f) || f == list) {
+                return false;
+            }
+            const QRectF r = rect(f);
+            const QRectF l = rect(list);
+            return r.top() >= l.top() - 0.5 && r.bottom() <= l.bottom() + 0.5 && r.top() >= -0.5 && r.bottom() <= window->height() + 0.5;
+        };
+
+        int tabs = 0;
+        while (!inList(focused()) && tabs < 40) {
+            QTest::keyClick(window, Qt::Key_Tab);
+            ++tabs;
+        }
+        QVERIFY2(inList(focused()), "Tab never reaches the package list");
+        QVERIFY(name().startsWith(QStringLiteral("kbounce 25.12.0-1, picked in kde-games, ")));
+        QObject *frame = list->property("highlightItem").value<QObject *>();
+        QVERIFY2(frame && frame->property("visible").toBool(), "the package with the keyboard has no focus frame");
+        QTRY_VERIFY(shown());
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QVERIFY(name().startsWith(QStringLiteral("kgoldrunner 25.12.0-1, ")));
+        QTest::keyClick(window, Qt::Key_End);
+        QVERIFY(name().startsWith(QStringLiteral("libvorbis 1.0-1, needed by kbounce, kgoldrunner, ")));
+        QTRY_VERIFY(shown());
+        QTest::keyClick(window, Qt::Key_PageUp);
+        const int up = list->property("currentIndex").toInt();
+        QVERIFY2(up > 0 && up < 42, qPrintable(QString::number(up)));
+        QTRY_VERIFY(shown());
+        QTest::keyClick(window, Qt::Key_Home);
+        QVERIFY(name().startsWith(QStringLiteral("kbounce 25.12.0-1, ")));
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QCOMPARE(list->property("currentIndex").toInt(), 43 - up);
+        QTRY_VERIFY(shown());
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(list->property("currentIndex").toInt(), 42 - up);
+
+        QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY(!inList(focused()));
+        QVERIFY(!frame->property("visible").toBool());
     }
 
     /* The Look page's accent cards: one radio group under one Tab stop, the

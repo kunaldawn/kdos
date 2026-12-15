@@ -371,4 +371,4 @@ the automatic login if the machine should log in by itself, as described under
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 395.* Previous: [394. Locale and console](locale-and-console.md) · [Contents](../README.md) · Next: [396. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md)
+*Part XVI. System administration, chapter 396.* Previous: [395. Locale and console](locale-and-console.md) · [Contents](../README.md) · Next: [397. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md)

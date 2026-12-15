@@ -151,8 +151,10 @@ static int sidecar_write(const KpConf *c, const char *kind, const char *name,
 	char *p = kb_path_join(dir, name);
 	char line[66];
 	snprintf(line, sizeof(line), "%s\n", hash);
-	/* kb_write_all is 0/-1, not a truth value. */
-	int rc = kb_write_all(p, line, strlen(line));
+	/* Replaced, never rewritten in place: a cut mid-write would leave a
+	 * short hash, which reads as unknown and costs a store miss, and a
+	 * hard link to the database would see it change. 0/-1. */
+	int rc = kb_replace_all(p, line, strlen(line));
 	free(p);
 	free(dir);
 	free(db);
@@ -250,6 +252,40 @@ int kp_db_lock(const KpConf *c)
 		return -1;
 	}
 	return fd;
+}
+
+/* One syncfs per filesystem: the root's top-level directories that hold
+ * packaged files may each be a mount of their own, and the database may be
+ * outside the root (PKGDB_DIR). A path that does not exist is skipped. */
+int kp_db_settle(const KpConf *c)
+{
+	const char *root = c->root[0] ? c->root : "/";
+	char *db = kp_db_dir(c);
+	char *paths[5] = {
+		kb_strdup(root), kb_path_join(root, "usr"),
+		kb_path_join(root, "etc"), kb_path_join(root, "var"), db,
+	};
+	dev_t seen[5];
+	int nseen = 0, rc = 0;
+	for (int i = 0; i < 5; i++) {
+		int fd = open(paths[i], O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		struct stat st;
+		if (fd >= 0 && fstat(fd, &st) == 0) {
+			int dup = 0;
+			for (int j = 0; j < nseen; j++)
+				if (seen[j] == st.st_dev)
+					dup = 1;
+			if (!dup) {
+				seen[nseen++] = st.st_dev;
+				if (syncfs(fd) != 0)
+					rc = -1;
+			}
+		}
+		if (fd >= 0)
+			close(fd);
+		free(paths[i]);
+	}
+	return rc;
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */

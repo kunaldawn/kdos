@@ -101,7 +101,7 @@ built, which no line of the table names. Every key and line is described in
 image's, and keeps every shipped one. The code that writes them is in
 `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=2938-2972 pin=3700d7bc6497 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3271-3305 pin=3700d7bc6497 -->
 
 So an installed `fstab` holds, in order:
 
@@ -382,4 +382,4 @@ the running kernel are not installed.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 401.* Previous: [400. Live persistence](live-persistence.md) · [Contents](../README.md) · Next: [402. Storage and removable media](storage-and-removable-media.md)
+*Part XVI. System administration, chapter 402.* Previous: [401. Live persistence](live-persistence.md) · [Contents](../README.md) · Next: [403. Storage and removable media](storage-and-removable-media.md)

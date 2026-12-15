@@ -84,6 +84,7 @@ GENERATED = (
     'usr/lib/gio/modules/giomodule.cache',
     'usr/lib/gdk-pixbuf-2.0/*/loaders.cache',
     'usr/share/applications/mimeinfo.cache',
+    'usr/share/applications/intent.cache',
     'usr/lib/vlc/plugins/plugins.dat',
     'usr/share/icons/*/icon-theme.cache',
     'usr/share/fonts/*/fonts.dir',

@@ -99,8 +99,19 @@ so a desktop that breaks only after a login is not rolled back by itself:
 System Settings → System Versions → Start This Version Next Time on the
 other slot starts the previous version, and `sudo kdos-bootctl try <slot>`
 on the recovery console (Ctrl+Alt+F2) does the same where the desktop
-cannot open System Settings. Programs installed and settings
-changed since an update stay in the version they were made in.
+cannot open System Settings.
+
+Going back is not a full undo. Your home folder is shared and stays as the
+newer version left it: LibreWolf, which is newer in 0.3, refuses on 0.2 a
+profile 0.3 opened unless started with `--allow-downgrade`. Accounts,
+passwords and system settings belong to each version, as you left them.
+An update carries the network, Bluetooth, the login screen, cron and your
+added programs, and not the rest of /var (virtual machines in
+/var/lib/libvirt/images, databases), /opt, /srv or /usr/local: those stay
+in the version they were made in, and the next update over it erases them.
+A `carry = <path>` line in /etc/kdos/update.conf brings a path along.
+An update turns the SSH server off again while the firewall keeps `ssh`
+open; `sudo service enable sshd` and `sudo service start sshd` restore it.
 
 On a machine with one slot, `sudo kdos update fetch` and then
 `sudo kdos update apply` write the update over the running system, which
@@ -156,15 +167,39 @@ notes`, or Release Notes in the menu, shows them at any time.
   menu during the first start of 0.3, once its desktop has stayed up for a
   minute; `sudo kdos-bootctl loaders` looks again after a system is
   installed or removed.
+- In Discover, the update can ask for your password a second time, when
+  the download is done. If that request stays open for more than about 25
+  seconds, 0.2's Discover shows "Update Issue" with "Did not receive a
+  reply" under its details. The update has not failed: it goes on, and
+  the "Restart is required" notification follows. Restart from it.
+- An update into the other slot carries none of the data under /var/lib
+  but the state of the network, Bluetooth, sound, the login screen,
+  account pictures and packages. Everything else stays in the 0.2 slot as
+  it was: the disks and firmware variables of virtual machines in
+  virt-manager (/var/lib/libvirt), the Samba passwords and the folders
+  shared from Dolphin (/var/lib/samba), the containers Podman runs as
+  root, and the stores of PostgreSQL, Radicale, maddy, Prosody, Mosquitto,
+  Mumble's server, Tor, Kolibri and GNU Health. In 0.3 each of these
+  starts with nothing. `ls /var/lib` shows what this machine keeps there.
+  Before updating, copy what you need into your home folder, which both
+  versions share, or add a `carry = /var/lib/<name>` line to
+  /etc/kdos/update.conf to copy one tree across as it is. A carried tree
+  must fit in the new slot, and virtual machine disks rarely do; when it
+  does not fit, the update is not made ready to restart into.
 - PostgreSQL is now 19, which does not start on a database cluster 0.2's
   PostgreSQL 18 made. Before updating, dump every database into your home
   folder, which both versions share:
-  `sudo -u postgres pg_dumpall > ~/postgres-18.sql`. After the update, move
-  any old cluster aside with
-  `sudo mv /var/lib/postgres/data /var/lib/postgres/data-18`, make a new one
-  with `sudo -u postgres initdb -D /var/lib/postgres/data`, start it with
+  `sudo -u postgres pg_dumpall > ~/postgres-18.sql`. On a machine with two
+  slots, 0.3 starts with no cluster and 0.2's stays in the old slot. On a
+  machine with one slot the update keeps it, so first move it aside with
+  `sudo mv /var/lib/postgres/data /var/lib/postgres/data-18`. Then, on
+  either, give the server its directory with
+  `sudo chown postgres:postgres /var/lib/postgres`, make a new cluster with
+  `sudo -u postgres initdb -D /var/lib/postgres/data`, start it with
   `sudo service start postgresql`, and load the dump with
-  `sudo -u postgres psql -d postgres -f - < ~/postgres-18.sql`.
+  `sudo -u postgres psql -d postgres -f - < ~/postgres-18.sql`. The one
+  `ERROR: role "postgres" already exists` it prints is harmless: initdb
+  made that role.
 - Kdenlive and Shotcut have no Motion Tracker effect: MLT, their engine, is
   built without OpenCV, so that Kdenlive fits on the image.
 - GIMP no longer installs its manual with it, nor RetroArch its menu artwork

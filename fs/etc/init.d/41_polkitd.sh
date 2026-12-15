@@ -42,9 +42,11 @@ case "$1" in
         echo "[KDOS] Starting $NAME..."
         mkdir -p /run/polkit-1
         # polkitd never forks, so the supervisor watches the daemon itself.
-        # What polkitd logs goes to syslog as authpriv, so /var/log/auth.log;
-        # it logs no allow or deny decision at any --log-level, and a rule
-        # that wants one written calls polkit.log(), which prints to stderr.
+        # polkitd announces its start to syslog as daemon, so that one line
+        # per start lands in /var/log/messages; everything else it logs goes
+        # as authpriv, so /var/log/auth.log. It logs no allow or deny
+        # decision at any --log-level, and a rule that wants one written
+        # calls polkit.log(), which prints to stderr.
         # Its stdout carries only a copy of each line it sends to syslog
         # and start-up chatter, so redirfd drops it: forwarded, every line
         # would be logged twice. Its stderr — polkit.log() and its error

@@ -152,10 +152,11 @@ see exactly what a login does. In order:
    as `sddm-helper exited with N`, so these lines are what names the stage; see
    [Boot and init](boot-and-init.md#a-login-that-comes-straight-back).
 3. **It waits out the last logout's teardown.** If the user's `ksvc stop` (turnstile's backend
-   stop) is still running, the wrapper waits up to ten seconds for that process to end. It refuses
-   the session if the process is still running then. After a wait it allows turnstiled one more
-   second to clear the runtime directory before it checks the directory and the bus.
-   `pam_turnstile` holds a login until that stop is over, so this should never wait.
+   stop) is still running, the wrapper waits up to sixty seconds for that process to end, which is
+   as long as the whole stop can take. It refuses the session if the process is still running
+   then. After a wait it allows turnstiled one more second to clear the runtime directory before
+   it checks the directory and the bus. `pam_turnstile` holds a login until that stop is over, so
+   this should never wait.
 4. **It refuses a login with no runtime directory of its own.** `XDG_RUNTIME_DIR` must name a
    directory owned by the user; `pam_turnstile` makes it. Without it KWin cannot start, so the
    wrapper exits and the login screen comes back. The reason is in the session log and in syslog
@@ -251,9 +252,13 @@ The order of that list decides which file wins:
   them.
 - `~/.config` outranks all of them, and `startplasma` puts `~/.config/kdedefaults` in front of the
   list it is handed.
-- An automatic login can carry one more directory first, `/etc/kdos/autologin-xdg`. That is how a
-  machine that logs in by itself starts behind the lock screen (see
-  [The security model](security-model.md#the-login-stacks)).
+- An automatic login carries one more directory, `/etc/kdos/autologin-xdg`, in front of
+  `/etc/xdg`. That is how a machine that logs in by itself starts behind the lock screen (see
+  [The security model](security-model.md#the-login-stacks)). SDDM's PAM stack puts it first in
+  the list it hands the session, and `kdos_session_xdg_dirs` then puts the two overlays in front
+  of it, so the running order is `xdg-live`, `xdg-vm`, `autologin-xdg`, `/etc/xdg`,
+  `/usr/share/kdos/xdg`. A key the automatic-login directory shares with an overlay is the
+  overlay's.
 
 **`XDG_DATA_DIRS`** gains one directory on the live medium alone. `kdos_session_live_data` puts
 `/usr/share/kdos/data-live` in front of it once, by the same overlay-root test. When the list is
@@ -364,11 +369,12 @@ login. This section explains the notice you see then and where each kind is inst
 The **native groups** (see [Packaging](packaging.md#groups)) are installed during the install,
 prebuilt from the release's binhost (its server of prebuilt packages). A group can be left
 uninstalled for three reasons: the install medium names no binhost, the network or the binhost did
-not answer, or the group failed. Such a group is written to the new disk's
-`/var/lib/kdos/groups-pending`, and `kdos update install --pending` installs it later.
+not answer, or the group failed. Such a group, and a port an answer file picked alone (`ports`)
+for the same reasons, is written to the new disk's `/var/lib/kdos/groups-pending`, and
+`kdos update install --pending` installs it later.
 
-Discover does not list those groups. Instead the first login's `kdos-notice` names each one and
-the command that installs it:
+Discover does not list those groups. Instead the first login's `kdos-notice` names each one, a
+group by its title and a port as a program, and the command that installs it:
 
 - `sudo kdos update install --pending` for a member of `wheel`;
 - `su -c 'kdos update install --pending'` for any other account.
@@ -430,7 +436,7 @@ system's own `/etc/init.d` scripts:
 | `22_pipewire-pulse.sh` | `pipewire-pulse` | The PulseAudio server every Pulse client finds, the panel's volume applet among them; restarted whenever `pipewire` is |
 | `25_mpd.sh` | `mpd` | Only when a `mpd.conf` exists in one of the places mpd reads; the image ships none. It makes `$XDG_RUNTIME_DIR/mpd` first, where the socket [`kdos-mpctl`](../04-programs/kdos-command.md#kdos-mpctl) and every client `MPD_HOST` points at (`/etc/profile.d/45-mpd.sh`) reach mpd; mpd makes that directory itself only when it binds no address |
 | `30_timers.sh` | `timers` | The user's periodic jobs: every row of `/etc/kdos/user-services/timers.d` and `~/.config/kdos/timers.d`, under `snooze`, in one supervised process. Its start also builds the first file index in the background (`kdos-updatedb --if-missing`) when there is none |
-| `40_boxes.sh` | `boxes` | Starts nothing. Its `stop` runs first, because the table stops backwards, and stops every running container of the user's within fifteen seconds, through `kdos-box stop`: in a box that shares the host's PID namespace and has no cgroup of its own, `podman stop` reaches the box's init and its descendants and leaves running the applications its launches started. It then ends podman's rootless pause process, by the pid in `$XDG_RUNTIME_DIR/libpod/tmp/pause.pid` |
+| `40_boxes.sh` | `boxes` | Starts nothing. Its `stop` runs first, because the table stops backwards, and stops every running container of the user's through `kdos-box stop`, within five seconds to list them and fifteen to stop them: in a box that shares the host's PID namespace and has no cgroup of its own, `podman stop` reaches the box's init and its descendants and leaves running the applications its launches started. It then ends podman's rootless pause process, by the pid in `$XDG_RUNTIME_DIR/libpod/tmp/pause.pid` |
 
 Each script is asked `ready` before the next starts, so PipeWire's socket exists before WirePlumber
 connects, and the backend reports ready only after the last. turnstile holds the login until then.
@@ -1073,6 +1079,7 @@ do after you change that. What a box sees depends on its *lane* (see
 | `/dev`, `/sys` | Read-write, unless the profile says `devices = private`; then only `/dev/dri`, and only with `gpu = yes` |
 | `/dev/shm` | Read-write |
 | `/run/cups` | Read-write, when `/run/cups/cups.sock` exists at creation time |
+| `/run/media` | Read-write, with a shared home: the USB sticks and second disks udisks mounts under `/run/media/<user>`, those mounted after the box was created included. `rcS` makes the directory at every boot. A throwaway box and a box with `home = private` do not get it |
 | `/var/lib/kdos/packs/mnt` | Read-only, when it exists, so links into mounted data packs resolve |
 | `/usr/share/kdos/xdg` | Read-only, KDOS's defaults |
 | `/usr/libexec/kdos/kdos-boxinit` | Read-only, as `/usr/libexec/kdos-boxinit`, the box's first process |

@@ -40,11 +40,17 @@
 #             `ports/publish --release` packs a release's tree (sorted
 #             names, the commit's time, uid 0, xz -9), signed with the
 #             release key: a v0.2 machine takes a tree only by that key
-#   binhost/  the binhost's files, hard-linked, or copied (17 GiB for
-#             v0.2's) where OUT is on another filesystem, and its
-#             kdos-update.idx with `-` lines; an index whose version is not
-#             the short commit is rewritten with it and signed again with
-#             the binhost key. Every entry must name a file of its size
+#   binhost/  the binhost's files and its kdos-update.idx with `-` lines;
+#             an index whose version is not the short commit is rewritten
+#             with it and signed again with the binhost key. Every entry
+#             must name a file of its size. Each package (*.tar.xz) is
+#             hard-linked, or copied (17 GiB for v0.2's) where OUT is on
+#             another filesystem: a build puts a package in place only by
+#             a rename, so the lane's link keeps the bytes it was staged
+#             with. Every other file is copied: PACKAGES, the signatures,
+#             the release index and the catalogue are written again by the
+#             next build, and a linked one would change under the lane and
+#             stop matching the index that names it
 #   image/    script/release-image.sh's output with --version <short
 #             commit>, which must run as root; with --no-image there is none
 #
@@ -125,11 +131,21 @@ tar --sort=name --mtime="@$time" --owner=0 --group=0 --numeric-owner \
 KPKG_KEYRING="$TMP/ring" "$KPKG" verify-pkg "$OUT/tree/kdos-ports.tar.xz" >/dev/null 2>&1 ||
     die "kdos-ports.tar.xz.sig does not verify against ${KEY%.key}.pub"
 
+# lane_binhost <binhost> <lane dir>: the packages linked where the two share
+# a filesystem, every other file copied (the header says why).
+lane_binhost() {
+    local f
+    for f in "$1"/*; do
+        [ -f "$f" ] || continue
+        case $f in
+            *.tar.xz) ln "$f" "$2/" 2>/dev/null || cp -p "$f" "$2/" ;;
+            *)        cp -p "$f" "$2/" ;;
+        esac
+    done
+}
+
 echo "==> binhost: $BINHOST, version $version"
-for f in "$BINHOST"/*; do
-    [ -f "$f" ] || continue
-    ln "$f" "$OUT/binhost/" 2>/dev/null || cp -p "$f" "$OUT/binhost/"
-done
+lane_binhost "$BINHOST" "$OUT/binhost"
 idx=$OUT/binhost/$REL_INDEX_FILE
 [ "$(head -n1 "$idx")" = "$REL_INDEX_MARKER" ] || die "$BINHOST/$REL_INDEX_FILE is not a release index"
 rel_entries "$idx" | while read -r _ size rel asset path; do

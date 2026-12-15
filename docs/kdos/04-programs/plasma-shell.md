@@ -580,7 +580,7 @@ It is KDOS's own C, a client of `org.freedesktop.Notifications` linked to basu.
 | "Running KDOS 0.3.1 on trial" | `kdos-bootctl status --json` | no |
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
-| "Software chosen during install is not installed yet", with the command that installs it (described after this table) | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, which the installer writes, and `/ports/groups` for the titles | yes |
+| "Software chosen during install is not installed yet", with the command that installs it (described after this table) | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, which the installer writes, and `/ports/groups` for the titles and to tell a group from a port | yes |
 | "This computer's hardware needs firmware-nvidia", with the device in the body and Install | `kdos firmware sync --dry-run --json` | yes |
 | "Put the holiday look away?", with Put Away, which runs `kdos season off`; asked once a year, on 7 January or a later day before December, and only while the look is on | `kdos season status --json` | yes |
 
@@ -589,8 +589,8 @@ install:
 
 - boxed applications, which Discover lists under "Selected during install" and installs from
   there;
-- native groups of programs, which wait for a binary host (a server of prebuilt packages) to
-  answer.
+- native groups of programs, and single programs (ports an answer file named alone), which wait
+  for a binary host (a server of prebuilt packages) to answer.
 
 The notice covers both:
 
@@ -602,8 +602,13 @@ The notice covers both:
   `su -c 'kdos update install --pending'` instead. The line before the command is kept short
   enough not to wrap.
 - A group named by its id is quoted with its hyphens made non-breaking, so the popup does not
-  break the id across lines: "The KDOS application group “nosuch‑group” was chosen during the
-  install and is not installed yet."
+  break the id across lines: "The KDOS application group “my‑tools” was chosen during the install
+  and is not installed yet."
+- A name `/ports/groups` has no `group` line for is a port, which `kdos update install --pending`
+  installs as one. It is called a program, never a group, and named by its id, quoted the same
+  way: "The program “gimp” was chosen during the install and is not installed yet." A count says
+  "2 programs wait.", or "3 application groups and programs" when both wait. With no
+  `/ports/groups` at all nothing tells the two apart, and every name is read as a group.
 - Several groups alone read as a count ("2 KDOS application groups wait."), the command, "They
   are:" and each title on a line of its own, since a title may itself hold a comma or an "and".
 - Boxed selections alone are counted ("3 selections are waiting: Discover lists them under

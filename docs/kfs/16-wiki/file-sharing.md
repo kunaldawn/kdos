@@ -471,4 +471,4 @@ both must be on the same network: global discovery and relays are off in the con
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 420.* Previous: [419. Wireless regulatory domain](wireless-regulatory-domain.md) · [Contents](../README.md) · Next: [421. Avahi and mDNS](avahi-and-mdns.md)
+*Part XVI. System administration, chapter 421.* Previous: [420. Wireless regulatory domain](wireless-regulatory-domain.md) · [Contents](../README.md) · Next: [422. Avahi and mDNS](avahi-and-mdns.md)

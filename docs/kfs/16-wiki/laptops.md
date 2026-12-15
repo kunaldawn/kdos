@@ -277,4 +277,4 @@ lists the USB devices, which shows whether a reader is plugged in at all.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 429.* Previous: [428. Power management](power-management.md) · [Contents](../README.md) · Next: [430. Firmware updates](firmware-updates.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Power management](power-management.md) · [Contents](../README.md) · Next: [431. Firmware updates](firmware-updates.md)

@@ -446,7 +446,7 @@ because that would drop the tree's flags.
 
 `-g0`
 :   Cancel a `-g` that a build puts ahead of the exported flags. `-g` asks the compiler for debug
-    information, and no port ships any; see
+    information, which no port is to compile in; see
     [What kpkg does around build.sh](../../kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh).
 
 `-Wl,--strip-debug`
@@ -500,4 +500,4 @@ make is the tool that runs the build rules in a project's makefile.
 <!-- book-nav -->
 ---
 
-*Part XVII. Appendices, chapter 450.* Previous: [449. Canonical build shapes](build-shapes.md) · [Contents](../README.md) · Next: [451. Build times](sbu.md)
+*Part XVII. Appendices, chapter 451.* Previous: [450. Canonical build shapes](build-shapes.md) · [Contents](../README.md) · Next: [452. Build times](sbu.md)

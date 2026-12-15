@@ -402,6 +402,7 @@ targets take.
 | `debuginfo` | Fail when `build/fs` ships more than 1 MiB of DWARF outside the allowlist (ghc's `-debug` runtimes); lists it by package | Read access to `build/fs`; Python 3 |
 | `unowned` | List the files in `build/fs` no package and no `fs/` path provides | Read access to `build/fs`; Python 3 |
 | `linkcheck`, `entrycheck` | Fail on an undeclared `DT_NEEDED` owner, an interpreter that does not resolve or OpenSSL 3 and 4 in one process; or on a dangling link, a dead desktop or D-Bus `Exec=`, a missing `Icon=` or udev program. `70_image` runs both and stops on a failure | Read access to `build/fs`; Python 3 |
+| `netnames` | Fail when `build/fs`'s eudev, under this checkout's `fs/etc/udev`, gives a network interface a name other than the one [Network interface names](../02-user-guide/administration.md#network-interface-names) states. See [Testing](testing.md#network-interface-names) | A container engine and the builder image |
 | `book` | Render *KDOS from Scratch* into `build/kfs`: the HTML book under `html/`, `kfs.pdf` and `kfs-html.tar.zst`. Every package page is generated from its recipe on each run. About two minutes | Python 3; pandoc and typst, by default the ones in `BUILDFS` |
 | `book-data` | Rewrite the book's committed snapshot, `docs/kfs/data`, from `BUILDFS`'s package database and `build/snapshots/timings.json`, with the recipe stamp beside it | Python 3; read access to a built tree's `var/lib/kpkg/db` |
 | `book-stamp` | Rewrite the book's recipe stamp, `docs/kfs/data/recipes.stamp`, alone, from the checkout | Python 3 |
@@ -1409,7 +1410,7 @@ Run the commands in the order printed, from a terminal. Each changed path counts
 | `src/system/kdos-kpkg`, or a `.c` or `.h` of `libkbase`, `libkpkg` or `libksig` | The `10_bootstrap` step `120_kpkg.sh`, which compiles `/usr/bin/kpkg` from exactly those |
 | `src/system/kdos-installer`, `kinstall-core`, `kdos-appbox`'s `catalogue.c` and headers, or a `.c` or `.h` of `libkbase`, `libktui` or `libkcolor` | The step `130_kinstall.sh`, which compiles `/usr/bin/kinstall` from exactly those |
 | `fs/`, `LICENSE` | The step `000_file_system.sh` |
-| `testing/entrycheck.py`, `linkcheck.py`, `unowned.py` | `70_image`, whose gates run them |
+| `testing/entrycheck.py`, `linkcheck.py`, `unowned.py`, `accountcheck.py` | `70_image`, whose gates run them |
 | `script/phases/<phase>/` | That phase |
 
 **Where the ports are rebuilt.** The ports are rebuilt where the phase lists install them:
@@ -2086,8 +2087,9 @@ candidate's three lanes. Each goes in the directory a machine's `update.conf` na
 
 - `build/rc/tree/`, the staged `build/image-ports` packed as step 5 above packs a release's tree,
   its `TREE` naming the commit and no release, signed with `build/keys/kdos-release.key`;
-- `build/rc/binhost/`, `build/binhost` hard-linked (copied when `build/rc` is on another
-  filesystem), with its own `kdos-update.idx` of `-` lines whose
+- `build/rc/binhost/`, `build/binhost`'s packages hard-linked (copied when `build/rc` is on
+  another filesystem) and every other file copied, so the next build's `PACKAGES`, signatures and
+  release index leave the lane as it was staged, with its own `kdos-update.idx` of `-` lines whose
   `version` is the commit's first twelve characters, signed again with the binhost key when the
   build wrote another version;
 - `build/rc/image/`, `script/release-image.sh` over `build/image-upper` and `build/fs` with

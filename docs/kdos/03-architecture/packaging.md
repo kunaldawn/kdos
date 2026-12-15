@@ -1213,7 +1213,32 @@ shared indexes are rebuilt. This has two consequences:
   for ever.
 
 Every command that lists the database skips its dot-names: `.lock`, `.recipe/`, `.pkgsha/`,
-`.files/`, `.facets/` and `.needs/` are not packages.
+`.files/`, `.facets/` and `.needs/` are not packages, and neither is the `.<name>.XXXXXX`
+temporary file a power cut can leave beside an entry.
+
+### What a power cut leaves
+
+An install, a removal and `kpkg facets --strip` each end on a committed database. A package's
+entry, its sidecars and any other package's entry it takes a path from are replaced, never
+rewritten in place. Each is written to a dot-named temporary file in the same directory, flushed
+to the disk with `fsync` and renamed over the old name. The filesystems are settled with `syncfs` at two points while the lock
+is held:
+
+- once the files are placed, before the new entry is renamed in;
+- after the hook, the file record and the shared indexes, before the lock is released.
+
+`syncfs` runs once for each filesystem the root's `/`, `/usr`, `/etc` and `/var` and the database
+directory are on. After a cut, then:
+
+- No entry is empty or half-written.
+- An entry that names the new version names files whose bytes are on disk.
+- A package cut before its entry was renamed in still has its old entry, or none on a first
+  install. It is the package in flight: `kpkg check` reports its files as changed, or as unowned
+  on a first install, and running the same install again replaces them.
+- Every package installed before it in the same run is complete.
+
+A failing `syncfs` prints `Warning: a filesystem under <root> reported a write error`, and the exit
+status does not change.
 
 ### Who owns a file
 
@@ -1258,7 +1283,10 @@ older package would delete a file the newer one installed.
 
 The declaration runs one way. If the package a path was taken from is installed again while its
 taker holds the path, it is refused like any other conflict. A taker therefore names that package
-in `depends` too and installs after it.
+in `depends` too and installs after it. A package whose current recipe installs none of the taken
+paths cannot conflict, and its takers leave it out of `depends`. The `firmware-*` ports take the
+firmware files from a root's `linux-firmware` package where it still owns them, and the current
+`linux-firmware` is a meta that installs no file and depends on them.
 
 **A path moves only to a package every root holding its owner keeps.** A root with no second slot
 is updated in place, package by package. `kdos update apply` installs there the newer version of
@@ -1468,7 +1496,7 @@ on disk:
 - the GSettings schemas;
 - the GIO module and pixbuf loader caches;
 - the MIME database;
-- the desktop entries' `mimeinfo.cache`;
+- the desktop entries' `mimeinfo.cache` and `intent.cache`;
 - the font cache and the X core fonts' `fonts.dir`;
 - the info directory;
 - the TeX `ls-R` files;
@@ -2476,7 +2504,10 @@ kpkg binhost /repo zlib                  # install it, or say why it will not
 
 #### The index
 
-The index, `PACKAGES`, lists every package in the directory. It is a flat text file in the shape
+The index, `PACKAGES`, lists every package in the directory. `kpkg index` replaces it whole,
+through a dot-named temporary file renamed over it. A hard link to the old file, such as a release
+candidate lane `testing/rclanes.sh` staged, keeps the old bytes that `PACKAGES.sig` signed, and a
+client reading it during an index never sees half of either. It is a flat text file in the shape
 Alpine uses: single-character keys, one stanza (a block of lines) per package, a blank line
 between stanzas. It parses in a few dozen lines of C and reads well in a pager. A header stanza
 (`K:kdos-index-1`, then the indexing machine's `A:` and `B:`) opens the file. Each package stanza
@@ -3419,7 +3450,7 @@ arm carries them into the slot, by one rule per file:
 |---|---|
 | A file nobody edited: its hash is the one the running root's package database recorded, or the one a release list gives for its path | The slot keeps its own copy, the newer default |
 | A file somebody edited, or one neither names (the hostname as the installer wrote it, the host keys, network profiles) | The running root's copy wins, and a different copy the slot held is kept beside it as `<file>.kdos-new`; inside a directory whose name ends in `.d` it is kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole (SDDM's `sddm.conf.d`, `cron.d`) skips a hidden file and would otherwise read the slot's copy too, after the machine's |
-| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, so an account made since and a system account the new release adds both survive |
+| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, so an account made since and a system account the new release adds both survive. The machine keeps its own numbers and the slot's files keep the image's, which is why every image numbers its accounts by [`ports/accounts`](../05-developer/build-system.md#account-numbers): a number that moved between releases would hand each file of the slot that account owns to whichever account holds the number on the machine |
 | `fstab` | The running root's, with the slot's own root line, from the boot state. Every absolute mount point it names that the slot lacks is created (mode 0755, owned by root), at every arm and without following a symbolic link, because a slot written from an image holds only what the image names, and an image need not name every mount point the machine's fstab adds |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
 
@@ -3443,7 +3474,18 @@ Machine state under `/var` follows as whole trees:
 - the state of Bluetooth, AccountsService, SDDM, ALSA, NetworkManager and cron.
 
 Root's home, `/root`, follows the same way, and so do the paths named by `carry =` lines in
-`/etc/kdos/update.conf`.
+`/etc/kdos/update.conf`. Nothing else under `/var` follows. Virtual machine disks under
+`/var/lib/libvirt`, Samba's accounts and shares under `/var/lib/samba` and every server's store,
+such as PostgreSQL's cluster in `/var/lib/postgres/data`, stay in the slot they were written in,
+and the new slot starts with none of them (see
+[Known gaps](../06-reference/known-gaps.md#data-under-varlib-stays-in-the-slot-it-was-written-in)).
+
+Nothing else is carried. The rest of `/var`, and `/opt`, `/srv` and `/usr/local`, stay in the
+running slot, and an image fill removes from its slot every path on the slot's filesystem that the
+manifest does not name, so the next image update into that slot erases them. The carry walks the
+files the running root has, so a file the machine deleted is not deleted in the slot: a shipped
+`/etc/service.disabled/sshd` the machine removed to turn SSH on is back in the slot, and SSH is off
+there until it is enabled again.
 
 The configuration is carried at the arm and not the acquire. What a person changes between the
 download and the restart, a password or a network, is therefore in the slot that boots.
@@ -3507,7 +3549,7 @@ Every option is in [the kdos command](../04-programs/kdos-command.md#kdos-update
 release, or builds itself. The command takes these forms:
 
 ```sh
-kdos update install [--dry-run] [--prebuilt | --source] [--build-deps=prebuilt|source] [--root DIR] <port|group>
+kdos update install [--dry-run] [--prebuilt | --source] [--build-deps=prebuilt|source] [--keep MiB] [--root DIR] <port|group>
 kdos update install [--dry-run] [--prebuilt | --source] --pending
 kdos update install [--dry-run] --dev [--deps] [--root DIR] <port|group>...
 ```
@@ -3823,10 +3865,13 @@ network up it does two things:
 
 1. It fetches its own release's binhost index (`kdos update fetch --binhost-only`, into the new
    disk's `/var/lib/kdos/binhost`, since the live cache is in RAM).
-2. It runs `kdos update install --prebuilt --root <target> <id>` for each chosen group.
+2. It runs `kdos update install --prebuilt --keep <MiB> --root <target> <name>` for each chosen
+   group, then for each port picked alone (the answers' `ports`) that no chosen group holds,
+   `--keep` holding back the target's 128 MiB floor and the swap file the install makes after the
+   groups.
 
-A group that does not install, and every group when the index cannot be had, is written to the
-new disk's `/var/lib/kdos/groups-pending` with a warning, never a failure.
+A group or port that does not install, and every one when the index cannot be had, is written to
+the new disk's `/var/lib/kdos/groups-pending` with a warning, never a failure.
 `kdos update install --pending` installs each id there, removing it from the file once it is in,
 and prints `nothing is pending` when the file names nothing.
 

@@ -1,0 +1,29 @@
+{
+  "present": true, "route": "pending", "groups": [
+    {"id": "office", "desc": "Office and documents", "apps": 2, "bytes": 900000000, "chosen": false, "members": [
+      {"id": "app.scribus", "name": "Scribus", "runtime": "rt-qt", "bytes": 300000000, "chosen": false},
+      {"id": "app.onlyoffice", "name": "ONLYOFFICE", "runtime": "rt-gtk", "bytes": 600000000, "chosen": false}]},
+    {"id": "science", "desc": "Science, maps and engineering", "apps": 1, "bytes": 200000000, "chosen": true, "members": [
+      {"id": "app.kstars", "name": "KStars", "runtime": "rt-qt", "bytes": 200000000, "chosen": true}]}
+  ],
+  "native": [
+    {"id": "graphics", "title": "Graphics, photos and 3D", "ports": 3, "chosen": false, "why": "", "members": [
+      {"name": "gimp", "desc": "GNU Image Manipulation Program", "present": true},
+      {"name": "krita", "desc": "Digital painting", "present": false},
+      {"name": "inkscape", "desc": "Vector graphics editor", "present": false}]},
+    {"id": "kde-games", "title": "KDE games", "ports": 3, "chosen": false, "why": "", "members": [
+      {"name": "kpat", "desc": "Patience card games", "present": true},
+      {"name": "kbounce", "desc": "Fill the field while the balls bounce", "present": false},
+      {"name": "kgoldrunner", "desc": "Treasure hunting in a maze of ladders", "present": false}]},
+    {"id": "lang-ja", "title": "Japanese input and fonts", "ports": 4, "chosen": true, "why": "the Japanese keyboard", "members": [
+      {"name": "fcitx5-anthy", "desc": "Japanese input for Fcitx5", "present": false},
+      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "present": false},
+      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "present": false},
+      {"name": "noto-cjk-prefer-ja", "desc": "Japanese glyphs first in the CJK fonts", "present": false}]},
+    {"id": "lang-ko", "title": "Korean input and fonts", "ports": 3, "chosen": false, "why": "", "members": [
+      {"name": "fcitx5-hangul", "desc": "Korean input for Fcitx5", "present": false},
+      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "present": false},
+      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "present": false}]}
+  ],
+  "ports": []
+}

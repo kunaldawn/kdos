@@ -403,6 +403,65 @@ else
 fi
 
 echo
+echo "==> the image's account numbers"
+# ports/accounts is the number every account of the image keeps:
+# 70_image/018_accounts.sh renumbers the stage to it. A name or number it
+# holds twice, or a number fs/etc/passwd or fs/etc/group gives otherwise,
+# fails here rather than in the image phase.
+if python3 script/lib/accounts.py check > "$SP/accounts" 2>&1; then
+    note "account table" "$(sed 's/^accounts: //' "$SP/accounts")"
+else
+    bad "account table" "$(head -3 "$SP/accounts" | tr '\n' ' ')"
+fi
+# The fixtures are the published 0.2 image's account files, a 0.3 build's,
+# the files the 0.2 client's carry made from the two on a machine, and the
+# owners other than root that build's image manifest holds. Unrenumbered,
+# the build's numbers must fail both comparisons the update checks make, or
+# neither proves anything; renumbered by the table, they must pass the
+# first. Under fakeroot, files owned by build numbers (a swap of two
+# accounts' numbers, a hard link, a setgid file) must end with the table's.
+AF=testing/fixtures/accounts
+acct_bad=""
+python3 script/lib/accounts.py compare "$AF/v0.2" "$AF/0.3rc" > /dev/null 2>&1 &&
+    acct_bad="$acct_bad compare passes the build's numbers;"
+python3 script/lib/accounts.py carried --manifest "$AF/0.3rc/manifest" "$AF/0.3rc" "$AF/0.3rc-carried" \
+        > /dev/null 2>&1 && acct_bad="$acct_bad carried passes the build's numbers;"
+mkdir -p "$SP/acct"
+cp -R "$AF/0.3rc/etc" "$SP/acct/"
+if ! python3 script/lib/accounts.py apply --root "$SP/acct" > "$SP/acct.log" 2>&1; then
+    acct_bad="$acct_bad apply fails: $(tail -n1 "$SP/acct.log");"
+elif ! python3 script/lib/accounts.py compare "$AF/v0.2" "$SP/acct" > "$SP/acct.cmp" 2>&1; then
+    acct_bad="$acct_bad renumbered, the build still differs from 0.2: $(head -n1 "$SP/acct.cmp");"
+fi
+if command -v fakeroot > /dev/null 2>&1; then
+    FR=$SP/acct-own
+    # shellcheck disable=SC2016
+    if ! fakeroot sh -c '
+        set -e
+        R=$1
+        mkdir -p "$R/var/lib/postgres" "$R/var/lib/radicale" "$R/usr/bin"
+        cp -R "$2/0.3rc/etc" "$R/"
+        chown 988:988 "$R/var/lib/postgres"; chmod 700 "$R/var/lib/postgres"
+        chown 974:974 "$R/var/lib/radicale"; chmod 750 "$R/var/lib/radicale"
+        : > "$R/usr/bin/sg"; chown 0:989 "$R/usr/bin/sg"; chmod 2755 "$R/usr/bin/sg"
+        ln "$R/usr/bin/sg" "$R/usr/bin/sg2"
+        python3 "$3" apply --root "$R" > /dev/null
+        stat -c "%n %u:%g %a" "$R/var/lib/postgres" "$R/var/lib/radicale" "$R/usr/bin/sg" "$R/usr/bin/sg2"
+    ' sh "$FR" "$AF" script/lib/accounts.py > "$SP/acct-own.log" 2>&1; then
+        acct_bad="$acct_bad apply under fakeroot fails: $(tail -n1 "$SP/acct-own.log");"
+    else
+        want="$FR/var/lib/postgres 987:988 700
+$FR/var/lib/radicale 988:989 750
+$FR/usr/bin/sg 0:982 2755
+$FR/usr/bin/sg2 0:982 2755"
+        [ "$(cat "$SP/acct-own.log")" = "$want" ] ||
+            acct_bad="$acct_bad re-owned under fakeroot: $(tr '\n' ' ' < "$SP/acct-own.log");"
+    fi
+fi
+[ -z "$acct_bad" ] && note "account renumbering" "the 0.3 build's numbers fail both checks and pass once renumbered" ||
+    bad "account renumbering" "$acct_bad"
+
+echo
 echo "==> every package named in a phase list has a port"
 for f in $PHASE_LISTS; do
     missing=""
@@ -1162,6 +1221,38 @@ for d in "${PORTS_ALL[@]}"; do
     ' "$d/build.sh")
 done
 note "go strip flags" "$go_checked go build/install commands checked"
+# make.bash links the toolchain's own commands through cmd/dist, which takes
+# its linker flags from GO_LDFLAGS alone, so a build.sh that runs it exports
+# GO_LDFLAGS with -s and -w or ships go, gofmt and pkg/tool with their DWARF.
+gomk_checked=0
+for d in "${PORTS_ALL[@]}"; do
+    [ -f "$d/build.sh" ] || continue
+    grep -qE '^[^#]*make\.bash' "$d/build.sh" || continue
+    gomk_checked=$((gomk_checked + 1))
+    fl=$(grep -E '^[^#]*GO_LDFLAGS=' "$d/build.sh" | tail -1)
+    printf ' %s ' "${fl#*GO_LDFLAGS=}" | tr -d "\"'" | grep -qE '[[:space:]]-s[[:space:]]' \
+        && printf ' %s ' "${fl#*GO_LDFLAGS=}" | tr -d "\"'" | grep -qE '[[:space:]]-w[[:space:]]' \
+        && continue
+    bad "${d##*/}" "make.bash without GO_LDFLAGS carrying -s -w: ${fl:-no GO_LDFLAGS}"
+done
+note "go toolchain strip flags" "$gomk_checked make.bash builds checked"
+
+echo
+echo "==> no build hands libgcc a LIBGCC2_ variable"
+# GCC's top-level Makefile sets MAKEOVERRIDES= and libgcc's own Makefile
+# assigns LIBGCC2_DEBUG_CFLAGS and its kin, so a LIBGCC2_ variable on a make
+# line or in the environment never reaches a libgcc compile: libgcc keeps its
+# -g and the line only claims otherwise. A GCC build strips what it installs
+# instead (the gcc port's kfs.md).
+libgcc2_checked=0
+for f in "${PORTS_ALL[@]/%//build.sh}" script/phases/*/*.sh; do
+    [ -f "$f" ] || continue
+    libgcc2_checked=$((libgcc2_checked + 1))
+    while IFS= read -r line; do
+        bad "${f%/build.sh}" "a LIBGCC2_ variable never reaches libgcc: ${line:0:100}"
+    done < <(grep -E '^[^#]*LIBGCC2_[A-Z_]*=' "$f")
+done
+note "libgcc variables" "$libgcc2_checked build scripts checked"
 
 echo
 echo "==> every pip install into \$PKG ignores what the build root has installed"
@@ -2846,6 +2937,24 @@ if [ -f fs/etc/passwd ]; then
     fi
 fi
 
+# ── no system account can log in, and every useradd hook says so ─────────
+#
+# useradd's default shell is /bin/bash, so a port hook's `useradd -r` with no
+# `-s /sbin/nologin` ships a system account with a login shell. The same
+# script runs in 70_image's 087_gates.sh on the image stage, where it also
+# refuses an account nothing in the repository records: one an upstream
+# install wrote into the build chroot's /etc/passwd.
+if [ -f fs/etc/passwd ]; then
+    if _acc=$(python3 testing/accountcheck.py --root fs --tree . 2>&1); then
+        note "system accounts" "${_acc#accountcheck: }"
+    else
+        while IFS= read -r _l; do
+            bad "system accounts" "${_l#FAIL }"
+        done < <(printf '%s\n' "$_acc" | grep '^FAIL')
+        printf '%s\n' "$_acc" | grep -q '^FAIL' || bad "system accounts" "$_acc"
+    fi
+fi
+
 # ── the groups a surface's authority comes from ───────────────────────────
 #
 # The Printers page runs as the user and administers printers directly, because
@@ -2932,6 +3041,49 @@ if [ -f "$fs_conf" ] && [ -f "$fs_ini" ]; then
     fi
 else
     note "installer filesystems" "skipped — conf.c or 090_initramfs.sh not found"
+fi
+
+# A DISK CONTROLLER THE INITRAMFS HAS NO DRIVER FOR INSTALLS AND NEVER BOOTS.
+# The installer writes to any sd* disk the running kernel sees, and the live
+# system loads every module the image has; the installed root is found only
+# through what the initramfs carries. Each row is a controller a hypervisor
+# offers by default or a PC ships, the module that drives it, and the
+# kdos.config symbol that builds it (`-` where Kconfig's default does): the
+# module must be in MODULES, and the symbol =m or =y, or copy_module warns
+# and the initramfs goes without it.
+echo
+echo "==> every default disk controller's driver is in the initramfs"
+hba_cfg=ports/core/boot/linux/kdos.config
+if [ -f "$fs_ini" ] && [ -f "$hba_cfg" ]; then
+    hba_mods=" $(grep -E '^MODULES=' "$fs_ini" | sed -E 's/^MODULES="(\$MODULES )?//; s/"$//' | tr '\n' ' ') "
+    hba_bad=""
+    while read -r hba_what hba_mod hba_sym; do
+        case "$hba_mods" in *" $hba_mod "*) ;; *) hba_bad="$hba_bad $hba_mod($hba_what)" ;; esac
+        [ "$hba_sym" = - ] || grep -qE "^CONFIG_$hba_sym=[my]$" "$hba_cfg" \
+            || hba_bad="$hba_bad CONFIG_$hba_sym($hba_what)"
+    done <<'HBA'
+ahci ahci SATA_AHCI
+piix ata_piix ATA_PIIX
+virtio-blk virtio_blk VIRTIO_BLK
+virtio-scsi virtio_scsi SCSI_VIRTIO
+vmware-pvscsi vmw_pvscsi VMWARE_PVSCSI
+vmware-lsilogic mptspi FUSION_SPI
+vmware-lsilogic-sas mptsas FUSION_SAS
+vmware-lsilogic-base mptbase FUSION
+vmware-buslogic BusLogic SCSI_BUSLOGIC
+qemu-lsi53c895a sym53c8xx SCSI_SYM53C8XX_2
+megaraid megaraid_sas MEGARAID_SAS
+lsi-sas3 mpt3sas -
+hyper-v hv_storvsc -
+xen xen-blkfront XEN_BLKDEV_FRONTEND
+HBA
+    if [ -n "$hba_bad" ]; then
+        bad "090_initramfs.sh" "the initramfs cannot reach a root behind:$hba_bad"
+    else
+        note "disk controllers" "every default controller's driver is carried"
+    fi
+else
+    note "disk controllers" "skipped — 090_initramfs.sh or kdos.config not found"
 fi
 
 # A WRITTEN STICK BOOTS BY ITS PARTITION TABLE AND BY NOTHING ELSE. `dd` copies

@@ -75,6 +75,9 @@
 
 #   ./genbackdrop.py            rewrite the backdrop in place
 #   ./genbackdrop.py --check    report what it is now and exit
+#
+# Any other argument writes nothing: --help prints this usage, anything else
+# is refused with status 2, so a mistyped flag cannot rewrite the picture.
 
 import os
 import sys
@@ -153,12 +156,24 @@ def build() -> Image.Image:
     ])
 
 
+USAGE = """usage: genbackdrop.py [--check]
+  (no argument)  rewrite the backdrop in place
+  --check        report what it is now and exit"""
+
+
 def main() -> int:
+    args = sys.argv[1:]
+    if args in (["-h"], ["--help"]):
+        print(USAGE)
+        return 0
+    if args not in ([], ["--check"]):
+        print(USAGE, file=sys.stderr)
+        return 2
     if not os.path.exists(SRC):
         print(f"genbackdrop: no banner at {SRC}", file=sys.stderr)
         return 1
 
-    if "--check" in sys.argv:
+    if args:
         if not os.path.exists(OUT):
             print("genbackdrop: no backdrop generated yet")
             return 1

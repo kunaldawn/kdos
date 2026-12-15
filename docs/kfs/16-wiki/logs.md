@@ -58,7 +58,7 @@ How long a log lasts depends on where the system runs from:
 This file tells `syslogd` which messages go to which file. The [sysklogd](#port-sysklogd) port's
 `build.sh` writes the file:
 
-<!-- kfs:include ports/core/base/sysklogd/build.sh lines=26-61 pin=b49e8f01ea04 -->
+<!-- kfs:include ports/core/base/sysklogd/build.sh lines=27-62 pin=b49e8f01ea04 -->
 
 Each rule has two parts. The first is a selector, `facility.level`: the facility is the kind of
 sender, and the level is how urgent the message is. The second is a destination. A `-` before a
@@ -341,4 +341,4 @@ See [Desktop troubleshooting](desktop-troubleshooting.md).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 389.* Previous: [388. Timers](timers.md) · [Contents](../README.md) · Next: [390. Modules and sysctl](modules-and-sysctl.md)
+*Part XVI. System administration, chapter 390.* Previous: [389. Timers](timers.md) · [Contents](../README.md) · Next: [391. Modules and sysctl](modules-and-sysctl.md)

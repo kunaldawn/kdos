@@ -56,11 +56,16 @@
 #    so none should still be running here; one that is would clear this
 #    login's runtime directory and bus from under Plasma. So this waits for
 #    the stop process to end, up to TEARDOWN_WAIT seconds, and refuses the
-#    session if it is still running then. turnstiled clears the directory
-#    only after it has reaped that process, which this cannot see, so after a
-#    wait it gives the clear TEARDOWN_SETTLE more seconds before it checks the
-#    runtime directory and then the bus: a clear later than that still takes
-#    the bus from under Plasma, and only pam_turnstile's hold prevents it.
+#    session if it is still running then. TEARDOWN_WAIT is turnstile's kill
+#    timeout, which the backend's whole stop is bounded to fit (40_boxes.sh
+#    adds it up, and the selftest checks the sum against this): a shorter
+#    wait refuses a login whose predecessor's stop, the boxes' fifteen
+#    seconds among it, is still inside its bound. turnstiled clears the
+#    directory only after it has reaped that process, which this cannot see,
+#    so after a wait it gives the clear TEARDOWN_SETTLE more seconds before it
+#    checks the runtime directory and then the bus: a clear later than that
+#    still takes the bus from under Plasma, and only pam_turnstile's hold
+#    prevents it.
 #
 # 4. THE ONE SESSION BUS. Plasma, every box and every user service have to be
 #    on $XDG_RUNTIME_DIR/bus, the bus the user services start and the address
@@ -110,7 +115,7 @@
 
 _kdos_etc_profile=${KDOS_SESSION_PROFILE:-/etc/profile}
 _kdos_lib=${KDOS_SESSION_LIB:-/usr/local/lib/kdos}
-TEARDOWN_WAIT=10
+TEARDOWN_WAIT=60
 TEARDOWN_SETTLE=1
 
 say() {

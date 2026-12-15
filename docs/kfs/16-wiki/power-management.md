@@ -120,7 +120,7 @@ nothing is supervised:
 The recipe installs TLP without its systemd parts. It puts TLP's elogind sleep hook in
 `/usr/lib/elogind/system-sleep` and its drop-in directory at `/etc/tlp.d`:
 
-<!-- kfs:include ports/core/hardware/tlp/build.sh lines=12-19 pin=2c19e0e4a4e1 -->
+<!-- kfs:include ports/core/hardware/tlp/build.sh lines=14-21 pin=2c19e0e4a4e1 -->
 
 Battery charge thresholds are TLP's. `/etc/polkit-1/rules.d/50-kdos.rules` refuses PowerDevil's
 helper the two writes, so the battery page shows the limits TLP sets rather than one TLP would
@@ -309,7 +309,9 @@ and `service status elogind`.
 **`kdos-energy` says the daemon is not running.** The message is
 ``kdos-energy: no kdos-energyd — `service start energyd` ``. Check `service status energyd`
 (`[DOWN] kdos-energyd` when it is not running), and start it with `sudo service start energyd`.
-On a machine with no `/sys/class/powercap/*/energy_uj` it cannot run.
+On a machine with no `/sys/class/powercap/*/energy_uj`, which includes most virtual machines,
+the daemon cannot run and is never started, and the message is
+`kdos-energy: no RAPL energy counter on this machine, so kdos-energyd does not run here`.
 
 **The fan runs hard on an Intel laptop.** Check that thermald runs (`service status thermald`)
 and what TLP set for the processor (`sudo tlp-stat -p`).
@@ -336,4 +338,4 @@ and what TLP set for the processor (`sudo tlp-stat -p`).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 428.* Previous: [427. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [429. Laptops](laptops.md)
+*Part XVI. System administration, chapter 429.* Previous: [428. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [430. Laptops](laptops.md)

@@ -197,7 +197,7 @@ the program's own usage text, and then the names a verb takes:
 | `kdos-box` | The verbs; box names (the profiles under `~/.config/kdos/boxes` and the containers `podman ps --all` lists, which is where `kdos-box list` reads them) after the verbs that take one; the profile keys as `key=` after `create <name>` and `profile <name>`; `--window`, `--force` and `--purge`, `--dry-run` and `--session-end` where those verbs take them |
 | `kdos-appbox` | The commands and `--box`, `--launcher`, `--verbose`; the commands `kdos-appbox apps` lists after `run`; store ids and groups from `kdos-appbox catalogue` after `install`, `export` and `import`, the installed ones after `uninstall`; files after `open` and `throwaway`; box names after `--box` |
 | `kdos-bootctl` | The commands; `a` and `b` after `select`, `set-slot`, `try`, `unfill` and `deploy <root>`; `short`, `pretty` and `off` after `list --json=`; the accents after `palette` and `theme`; `phosphor`, `snow` and `modern` after `splash` |
-| `kinstall` | Its options; `probe`, `plan`, `apps` and `look` after `--dump`, the accents after `--theme`, files after `--config` and `--save` |
+| `kinstall` | Its options; `probe`, `plan`, `apps`, `resolve` and `look` after `--dump`, the accents after `--theme`, files after `--config` and `--save` |
 
 `service` needs one extra step. bash-completion ships its own `service` completion, written for
 SysV init: it expects the name before the verb and skips every `*.sh` script, so it would offer
@@ -456,7 +456,7 @@ The checks are grouped into sections:
 | Kernel | The Landlock ABI level (and whether Landlock is compiled out or merely disabled), and whether the initramfs carries microcode for this processor's vendor |
 | Hardware | The wireless regulatory database, its signature and the regulatory domain; SOF audio firmware and topologies; NVIDIA GSP firmware when `nouveau` is bound, naming `sudo kdos firmware sync` when it is absent; whether the calling user can open each attached serial, camera and instrument device (`/dev/ttyUSB*`, `/dev/ttyACM*`, `/dev/video*`, `/dev/usbtmc*`), naming the owning group of any it cannot; and, on a live session, whether the boot medium is reachable at `/mnt/iso` |
 | Boxes | Whether erofs is available to the kernel, whether `kdos-packd` answers and by which mount route, whether the user is uid 1000 (packs are built for it), whether the home directory's filesystem can hold a container's writable layer, whether every mounted pack still has a file behind it; then the box plumbing (`kdos-boxsock`, `kdos-boxinit`, `xdg-dbus-proxy`) and each box's confinement as its last launch recorded it |
-| Boot | Whether `rcS` finished, whether this boot is confirmed or still a trial nobody blessed, and whether SDDM has been restarting (after three exits within a minute, `kdos-dm` gives tty1 to a console password prompt instead, and the warning in text mode is followed by the last ten lines of `/var/log/sddm.log`) |
+| Boot | Whether `rcS` finished, whether this boot is confirmed or still a trial nobody blessed, and whether `kdos-dm` has given tty1 to a console password prompt: after three SDDM exits within a minute, when the warning in text mode is followed by the last ten lines of `/var/log/sddm.log`, or because it could not run SDDM at all |
 | Session | Whether the Wayland socket exists (not only whether `WAYLAND_DISPLAY` is set), `XDG_RUNTIME_DIR`, turnstile and the supervised session bus, whether `DBUS_SESSION_BUS_ADDRESS` names its socket `$XDG_RUNTIME_DIR/bus` (only the `unix:path=` value is compared, so the `,guid=…` dbus-daemon appends for the services it activates, KRunner among them, is the same bus), elogind and whether this session is the active one on its seat, and whether `kwin_wayland`, `plasmashell` and the polkit agent are running and the KDE portal, the session manager (`ksmserver`) and the secret service own their bus names; a wallet switched off (`kwalletrc` `[Wallet] Enabled=false`, as the live medium ships it) makes the secret-service line a skip |
 | Services | `kdos-powerd`'s socket and `io.kdos.Power1`, `kdos-settingsd`, udisks2, `tlp-pd` when it is installed, `kdos-sysupdated` and the last update check's problem, `kdos-energyd` (a `skip` on a machine with no RAPL energy counter, most virtual machines among them), `kdos-oomd` and the protected names it lists that are not running |
 | Containers | That the mount-namespace root is `/`, the `/etc/subuid` and `/etc/subgid` entries rootless containers need, and, when podman is installed, that `podman info` opens this account's store: `ok` with the store's path, or a warning with podman's own first line of complaint; run as root, a warning instead |
@@ -1937,17 +1937,31 @@ Each part of the file is under a `==== <title> ====` line. The parts are:
 - `/etc/os-release`, `kdos version` and `kdos doctor --json`;
 - `kinstall --dump probe`, `kdos-bootctl status --json` and `/run/kdos/slot.json`;
 - the kernel command line, `lspci -nnk` and `lsusb`;
-- the last 400 lines of `dmesg` and of `/var/log/messages`, the last 200 of `/var/log/sddm.log`,
-  the last 300 of your session's `~/.local/share/sddm/wayland-session.log`, and the last 50 of
-  every system service's `/run/kdos-svc.<name>.log` and every user service's log under
-  `$XDG_RUNTIME_DIR/ksvc`;
+- the last 400 lines of `dmesg` and of `/var/log/messages`, the last 200 of `/var/log/sddm.log`
+  and the last 300 of your session's `~/.local/share/sddm/wayland-session.log`;
+- for a failed install, the last 400 lines of the installer's `/var/log/kinstall.log`. Only the
+  live session the install ran from has the log, so a report about an install is made there,
+  before it restarts; on an installed system the part says so;
+- for a failed update, `/var/lib/kdos/update.state` (the last outcome of each `kdos update`
+  step), `kdos update check --json`, and the last 200 lines of the slot check's
+  `/var/log/kdos-update-check.log` and of every failed source build's log in
+  `/var/log/kdos-build/`;
+- for a failed app install or launch, the last 200 lines of the newest store build log,
+  `~/.cache/kdos-appbox/build-<id>.log`, then `podman ps --all` and the last 200 lines of
+  `podman logs --latest`, run as you;
+- the last 50 lines of every system service's `/run/kdos-svc.<name>.log` and every user service's
+  log under `$XDG_RUNTIME_DIR/ksvc`;
 - `kdos firmware sync --dry-run`.
 
-Three rules apply to every part:
+Four rules apply to every part:
 
 - A part that cannot be read says why in its place.
 - A command that has not finished in 60 seconds is stopped and its part says so.
 - Each part keeps at most its last 256 KiB.
+- The whole file stays under 20 MiB, below the 25 MB an issue's attachment may be. A part that
+  would take it past that is left out, with the line `(left out: <n> bytes would take the report
+  past 20 MiB)`. The service logs come last because they are as many as the machine has, so they
+  are the parts left out, and the install, update and app records are kept.
 
 **Redaction.** A report is meant to be shared, so personal details are taken out. Before anything
 is written, every part, its title included, has these replaced:
@@ -2001,8 +2015,8 @@ kdos update apply [--image | --binhost | --source]
                   [--acquire | --arm] [--mount] [--dry-run] [--root DIR]
                   [--in-place] [--progress FD]
 kdos update install [--dry-run] [--prebuilt | --source]
-                    [--build-deps=prebuilt|source] [--root DIR]
-                    <port|group>
+                    [--build-deps=prebuilt|source] [--keep MiB]
+                    [--root DIR] <port|group>
 kdos update install [--dry-run] [--prebuilt | --source] --pending
 kdos update install [--dry-run] --dev [--deps] [--root DIR]
                     <port|group>...
@@ -2312,7 +2326,7 @@ its tail (`; nothing was downloaded` and the like), and exits 1 too.
      ([the index](../03-architecture/packaging.md#the-binary-host)), counting the build tools and
      other packages a building run installs prebuilt first;
    - the downloads, when the cache is on the same filesystem;
-   - 128 MiB kept free.
+   - 128 MiB kept free, or the `--keep` MiB given.
 
    That is compared with what an ordinary user may still write there, the blocks reserved for root
    left out. Development files restored to packages already installed count only as downloads.
@@ -2397,6 +2411,7 @@ transaction, for ever:
 |---|---|
 | `--prebuilt`, `--source` | Pick the route; `--source` builds the port here ([below](#install-routes-and-groups)) |
 | `--build-deps=prebuilt\|source` | For a source install, whether the dependencies the machine lacks are downloaded or built |
+| `--keep MiB` | What the root keeps free past the install, in place of 128 MiB, for the root and for each member of a group alike. The installer passes the swap file's size on top, so the groups it installs before the swap file is made cannot take its room. A word that is not a whole number of MiB up to 16 TiB is a usage error, exit 2 |
 | `--root DIR` | Install into a root that is not running; prebuilt only |
 | `--pending` | Install what the installer recorded and could not install. When dependencies come prebuilt, a refused index fetch, or one that finds no index to take, stops it after the first group and leaves the rest pending ([below](#install-routes-and-groups)) |
 | `--dev` | Install installed ports again whole, bringing back the development and documentation files the image's `FACETS=run` left out ([Development files](#development-files)) |
@@ -3044,10 +3059,10 @@ the macro, and a port built here would be less hardened than the binhost's build
 same build-config hash.
 
 **Groups the installer left pending.** `install --pending` installs every id in
-`/var/lib/kdos/groups-pending`, the groups the [installer](kinstall.md) chose and could not
-install, by the route the flags or `update.conf` name. Each one that installs leaves the file at
-once, and the file goes with the last, so a run stopped half way picks up where it stopped. With
-nothing recorded it prints `nothing is pending`.
+`/var/lib/kdos/groups-pending`, the groups and single ports the [installer](kinstall.md) chose and
+could not install, each a group id or a port name, by the route the flags or `update.conf` name.
+Each one that installs leaves the file at once, and the file goes with the last, so a run stopped
+half way picks up where it stopped. With nothing recorded it prints `nothing is pending`.
 
 **A group needs the index before its first member** when its dependencies come prebuilt, whether
 the group is named alone or comes from the pending list. Dependencies come prebuilt for a group on
@@ -4270,7 +4285,7 @@ Each job is a verb:
 | `set-slot <a\|b> <uuid> [<luks-uuid>]` | Record a slot's root filesystem and, when encrypted, its LUKS container; without one the slot is recorded as unencrypted |
 | `crypt <fs-uuid>` | Print the LUKS container recorded for the slot whose root filesystem has that UUID; asked by the initramfs after `select`, silent with exit 1 when there is none |
 | `deploy <root> [<a\|b>]` | Copy the kernel and initramfs from a slot's root into that slot's directory on the ESP, with the root's identity as `EFI/kdos/<slot>/release`. Deploying into the unfilled slot clears the mark and rewrites the menu, so its entry comes back. The installer writes each slot's first `release` record itself, `a` and, on an A/B install, `b`, so both slots carry a version from the first boot |
-| `theme [--print] [<accent>]` | Write the accent's console palette to `/etc/vtrgb` and rewrite the theme lines of `limine.conf` (the default accent when none is named); a machine with no `limine.conf` keeps its boot menu and still exits 0. `--print` prints the `limine.conf` lines and writes nothing |
+| `theme [--print] [<accent>]` | Write the accent's console palette to `/etc/vtrgb` and rewrite the theme lines of `limine.conf` (the default accent when none is named); a machine with no `limine.conf` (the live medium) still gets the console palette, then exits 1 with `bootctl: no bootloader configuration at <path> — boot menu unchanged` on standard error, which `kdos-powerd` reports as `ok <accent> (boot menu unchanged)`; exit 2 for an accent it does not know. `--print` prints the `limine.conf` lines and writes nothing |
 | `splash phosphor\|snow\|modern` | The boot splash's motion, as `kdos.splash=` on every KDOS entry |
 | `palette [<accent>]` | Print the console palette (the `/etc/vtrgb` format) for an accent, the default one when none is named |
 

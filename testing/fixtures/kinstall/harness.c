@@ -81,6 +81,20 @@
  *       a disk as a two-slot install leaves it (ESP, BIOS boot, an LVM
  *       physical volume of group kdos): its contents as the Summary names
  *       them, then the probe's JSON for it
+ *   harness packs <answers> <root> [<timeout-s>]
+ *       the Packs and Firmware steps into <root>, run by whatever `kdos`
+ *       is first on PATH: the child's protocol lines (`W…`, `L…`, `D`),
+ *       one per line; <timeout-s> is how long a command may print nothing
+ *   harness resolve <answers> [text]
+ *       `--dump resolve` for the answers, JSON or with `text` the text
+ *       form, its dry runs made by whatever `kdos` is first on PATH
+ *   harness probe <answers>
+ *       `--dump probe --json` for the answers, the payload handed on as
+ *       1 GiB so nothing is walked; run as root, the index fetch it starts
+ *       is made by whatever `kdos` is first on PATH
+ *   harness rsync <program> [<arg>…]
+ *       the Copy step's reader over <program>'s output: its `P` and `N`
+ *       lines, and the program's exit status as the harness's own
  *
  * The writers are what an install runs against its target, so a fixture
  * directory with the image's files in it stands in for the target here, and
@@ -537,6 +551,33 @@ int main(int argc, char **argv)
 		printf("%s\n", ki_root_cmd(argv[3]));
 		return 0;
 	}
-	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram ...\n");
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "packs")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		if (argc == 5)
+			ki_fetch_timeout_s = ki_native_timeout_s =
+				atoi(argv[4]);
+		ki_apps_enter();
+		ki_groups_enter();
+		ki_ports_enter();
+		fflush(stdout);
+		return ki_packs_run(1, argv[3]);
+	}
+	if ((argc == 3 || argc == 4) && !strcmp(argv[1], "resolve")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		return ki_dump("resolve", argc == 3);
+	}
+	if (argc == 3 && !strcmp(argv[1], "probe")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		ki_dump_payload_set(1048576, 0);
+		return ki_dump("probe", 1);
+	}
+	if (argc >= 3 && !strcmp(argv[1], "rsync")) {
+		fflush(stdout);
+		return ki_copy_run(1, argv + 2);
+	}
+	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync ...\n");
 	return 2;
 }

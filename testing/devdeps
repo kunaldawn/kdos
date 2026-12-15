@@ -27,9 +27,10 @@
 
 # THE C HALF: what testing/selftest.sh probes for — pkg-config's basu,
 # libpng, sqlite3, wayland-client and wayland-protocols, and the commands
-# cpio, dbus-daemon, dbus-run-session, gdbus, node, duk, busctl, xz, zstd.
+# cpio, dbus-daemon, dbus-run-session, gdbus, node, duk, busctl, xz, zstd,
+# and pgrep, which the session wrapper finds a teardown with.
 basu libpng sqlite wayland wayland-protocols
-dbus glib cpio tar xz zstd duktape elogind nodejs
+dbus glib cpio tar xz zstd duktape elogind nodejs procps-ng
 fontconfig ttf-dejavu
 
 # THE QT HALF: what a KDOS Qt port's CMakeLists finds — Qt 6 with its

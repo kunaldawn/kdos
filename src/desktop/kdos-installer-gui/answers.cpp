@@ -93,6 +93,7 @@ QString Answers::toText() const
     t += line("alien_apps", flag(m_alienApps));
     t += line("apps", m_apps.isEmpty() ? QStringLiteral("none") : m_apps.join(QLatin1Char(' ')));
     t += line("groups", m_groups.isEmpty() ? QStringLiteral("none") : m_groups.join(QLatin1Char(' ')));
+    t += line("ports", m_ports.isEmpty() ? QStringLiteral("none") : m_ports.join(QLatin1Char(' ')));
     t += line("reboot", QStringLiteral("0"));
     return t;
 }
@@ -166,44 +167,17 @@ QString Answers::suggestUsername(const QString &fullname)
     return out;
 }
 
-void Answers::setGroupChosen(const QString &group, bool chosen)
+void Answers::setPicks(const QVariantMap &picks)
 {
-    if (chosen == m_groups.contains(group)) {
+    const QStringList groups = picks.value(QStringLiteral("groups")).toStringList();
+    const QStringList ports = picks.value(QStringLiteral("ports")).toStringList();
+    const QStringList apps = picks.value(QStringLiteral("apps")).toStringList();
+    if (groups == m_groups && ports == m_ports && apps == m_apps) {
         return;
     }
-    if (chosen) {
-        m_groups.append(group);
-    } else {
-        m_groups.removeAll(group);
-    }
-    Q_EMIT changed();
-}
-
-void Answers::suggestGroups(const QStringList &groups)
-{
-    for (const QString &g : groups) {
-        if (!m_suggested.contains(g)) {
-            setGroupChosen(g, true);
-        }
-    }
-    for (const QString &g : std::as_const(m_suggested)) {
-        if (!groups.contains(g)) {
-            setGroupChosen(g, false);
-        }
-    }
-    m_suggested = groups;
-}
-
-void Answers::setAppChosen(const QString &group, bool chosen)
-{
-    if (chosen == m_apps.contains(group)) {
-        return;
-    }
-    if (chosen) {
-        m_apps.append(group);
-    } else {
-        m_apps.removeAll(group);
-    }
+    m_groups = groups;
+    m_ports = ports;
+    m_apps = apps;
     Q_EMIT changed();
 }
 

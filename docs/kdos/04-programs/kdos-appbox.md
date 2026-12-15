@@ -355,11 +355,12 @@ so it changes when the content does. In this line:
 - `-` stands for a top image that carries no digest;
 - the catalogue digest is the top row's.
 
-`--updates` asks what [update](#update) asks, row by row from the base up. An application installed
-over a runtime image that was already out of date is therefore listed even though its own image
-carries today's digest. A box whose every image carries its row's digest is not listed. A machine
-with no container engine lists nothing and exits 1. Discover shows each listed application as
-having an update, and `kdos app list` shows its state as `update`.
+`--updates` asks what [update](#update) asks, row by row from the base up, so a box is listed when
+any image under its own is out of date, even one whose own image carries today's digest. An install
+builds its chain from the first out-of-date row up (see [install](#install-and-uninstall)), so an
+application just installed is not listed. A box whose every image carries its row's digest is not
+listed. A machine with no container engine lists nothing and exits 1. Discover shows each listed
+application as having an update, and `kdos app list` shows its state as `update`.
 
 This command is the only place that decides what is installed. Discover's KDOS backend and `kdos
 app` both ask it, so they cannot disagree. `kinstall`, the installer, compiles the same catalogue
@@ -501,8 +502,8 @@ environment and an uninstall find its chain again.
 **How the images are built.** Install builds each application's chain bottom-up as a stack of
 images, one per catalogue row, each `FROM` the one below: `kdos/base`, then `kdos/rt-gtk`, then
 `kdos/app.hugin`. A second GTK application is therefore one apt pass rather than three, because the
-base and the runtime images already exist and are skipped. The image build context is `/var/empty`,
-since nothing is copied in.
+base and the runtime images already exist, are current and are skipped. The image build context is
+`/var/empty`, since nothing is copied in.
 
 **What is already installed.** An application already installed, meaning a box of its id over
 `image:kdos/<id>`, is reported as `==> <id> is already installed` and counts as installed. So
@@ -512,8 +513,17 @@ treated the same. A box of that name over any other base is somebody's own: the 
 that application, naming the box and its base and asking for `kdos-box remove <id>` first, and
 builds nothing.
 
-Install never rebuilds an image that exists. `podman image exists` is the whole check, and an
-existing image prints `kdos/<id> is already here`. Building one again is [update](#update)'s job.
+Install builds from the first row of the chain, base first, whose image is not current: absent, or
+carrying no `io.kdos.row` label or one that is not the row's digest today (the label is described
+below). A row under that one prints `kdos/<id> is already here` and is used as it is. A row at or
+above it is built, and one whose image exists prints `kdos/<id> is out of date and is built again`
+first. An image a KDOS update's catalogue has moved past, such as a base built from an older
+snapshot, would otherwise carry the new application, which would then read `update` the moment it is
+installed. When the builds end, built or not, each image a build replaced is offered to `podman
+rmi`, top first. Podman refuses an image a box still uses; for one another image is built from, it
+drops the image and keeps the layers that image uses. So an image nothing stands on, such as a base
+kept after the last application on it was uninstalled, is freed, and one under an installed
+application's box stays until that box moves to the new one with its own [update](#update).
 
 **What each image holds.** Each image carries the label `io.kdos.row`, its row's digest. The digest
 is the SHA-256 of two things: the digest of the row below it, and its own generated Containerfile,
@@ -571,7 +581,7 @@ installed with `apt-get -t <suite>`. Every row built on it does the same.
 Building an application takes disk space, so install checks for room before it builds anything.
 It estimates the disk space the build needs and compares it with the free space where podman keeps
 its images (`$XDG_DATA_HOME/containers/storage`, or the nearest directory of it that exists). Every
-row of the chain that is not yet built counts:
+row of the chain it builds counts, from the first one that is not current up:
 
 - a row with a size counts twice its `meta` size, because the downloaded packages sit beside the
   unpacked ones and the commit writes a copy of the layer, plus 128 MiB for what the packages'
@@ -927,8 +937,9 @@ Like the catalogue self-test, it needs no container engine.
 - It runs `install <every group> --dry-run`, and an `install --dry-run` of every `app` row, so a
   row the generator refuses fails the suite by name.
 - It checks that the catalogue's `snapshot` and its `image base` name one date.
-- It drives `update` and `catalogue --updates` over a fake podman that keeps each image's label in
-  a file.
+- It drives `update`, `catalogue --updates` and an install over an out-of-date base over a fake
+  podman that keeps each image's label and ID in files, and checks that the install offers the
+  base it replaced, and that alone, to `podman rmi`.
 
 ## The catalogue file
 
@@ -1267,6 +1278,7 @@ second column says what.
 | `/dev` and `/sys` bound in, or `/dev/dri` alone | Shared devices give the box the host's `/dev`; with private devices, `gpu = yes` binds the render nodes back |
 | `devpts` on `/dev/pts` | With shared devices: a pty instance of the box's own over the shared `/dev`. The host's devpts belongs to the host's user namespace, so the engine cannot hand a pty there to the exec's user, and every `--tty` exec (a shim typed at a prompt, `kdos-box enter`) would fail with `chown /dev/pts/N: Operation not permitted`. A box with private devices gets the engine's own |
 | `/run/cups` bound in | When the CUPS socket exists at create time, so a boxed application's own print dialog works |
+| `/run/media` bound in, `rslave` | With a shared home, when the directory exists, which `rcS` makes at every boot. The file dialog's portal hands a box the host's own path of a file on a USB stick or a second disk, under `/run/media/<user>/<label>`, and each mount udisks makes after the box was created reaches it through `rslave`, and leaves it when unmounted. The directory itself is bound, never one stick's mount: crun checks every bind source at each start, and a box whose source has gone never starts. A throwaway box and a box with `home = private` get none of it |
 | `/var/lib/kdos/packs/mnt` bound in read-only | When it exists, so a data pack's grafted links resolve inside the box |
 | `/usr/share/kdos/xdg` bound in read-only | KDOS's configuration defaults, which every launch puts on `XDG_CONFIG_DIRS` after the box's own `/etc/xdg` |
 | `/usr/share/fonts` bound read-only at `/usr/local/share/fonts` | The host's fonts, where fontconfig's default configuration looks for local ones, so the faces the session names (the monospace face, colour emoji, the CJK faces a language group installs) are in the box. Bound at the host's own path it would hide the box's own `/usr/share/fonts` |
@@ -1489,7 +1501,7 @@ The box is made with this profile:
 | Profile | Effect |
 |---|---|
 | `network = none` | No interface but loopback |
-| `home = private` | An empty home inside the box, not yours |
+| `home = private` | An empty home inside the box, not yours, and no `/run/media`, so no USB stick or second disk |
 | `persistence = ephemeral` | Whatever the application writes is destroyed with the container: `--rootfs …:O --rm` over the stack of a pack box, `--rm` over the image of a store box, which `kdos-packd` composes nothing for |
 | `devices`, `processes`, `ipc = private` and a `/tmp` of its own | No camera, no view of the session's processes or of what the host keeps in `/tmp`. Its root holds `CAP_CHECKPOINT_RESTORE`, as a pack box's does, and the application starts at one of its [tray pids](#the-tray-pids) |
 | The file, read-only | Bound into the box at its own path and nothing beside it, so a document cannot reach its folder |
@@ -2134,7 +2146,7 @@ container its own separate view of one resource, such as the network or the list
 | `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` when shared, podman's own IPC namespace when private. Development box: `--ipc host`, or `--unshare-ipc` |
 | `devices` | `shared`, `private` | `shared` | Pack and store lanes: `/dev` and `/sys` bound in when shared, podman's own when private. Development box: the same binds, or `--unshare-devsys` |
 | `processes` | `shared`, `private` | `private` for a pack box and a store box, `shared` for a development box | Pack and store lanes: `--pid host` when shared; when private, podman's own PID namespace, with the capability that lets a launch start its application at the box's tray pids (see [The tray pids](#the-tray-pids)). Development box: `--pid host`, or `--unshare-process` |
-| `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in, with the box's own `bin` directory over `~/.local/bin` (see [What a pack box is created with](#what-a-pack-box-is-created-with)); private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and your home is not bound. Development box: your own `$HOME`, or `distrobox --home` |
+| `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in, with the box's own `bin` directory over `~/.local/bin`, and `/run/media` `rslave` (see [What a pack box is created with](#what-a-pack-box-is-created-with)); private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and neither your home nor `/run/media` is bound. Development box: your own `$HOME`, or `distrobox --home`; distrobox binds `/run/media` in at every start either way, and `private` gets a `!` line saying so |
 | `init` | `yes`, `no` | `no` | `--init` on a development box. A pack box and a store box always run `kdos-boxinit` as their init |
 | `wayland` | `yes`, `no` | `yes` | No tagged socket in the box's private runtime directory, and an empty `WAYLAND_DISPLAY`. Not enforced on a development box, which shares the session's runtime directory |
 | `audio` | `yes`, `no` | `yes` | No PipeWire or PulseAudio socket linked into the private runtime directory. Not enforced on a development box |
@@ -2211,6 +2223,10 @@ Each of these settings gets a `!` line, in the case described:
 - **`home = shared`, always.** A program that can write `~/.config/autostart` or a shell's profile
   decides what the next login runs, outside every box. Only `home = private` keeps its writes
   inside the box.
+- **`home = private` on a development box.** distrobox binds `/run/media` in at every start
+  whatever the home, so the box still reaches every mounted USB stick and second disk. On a pack
+  box and a store box a private home leaves `/run/media` out, and the `home` line says
+  `no /run/media`.
 - **`persistence = ephemeral` or `frozen` on a development box, and `frozen` on a store box.**
   Those boxes keep their writes inside their container, and nothing discards them short of
   `kdos-box remove`.
@@ -3185,6 +3201,7 @@ from whatever started it.
 | `KDOS_BOX_NOTERM` | Set to any value (even `0`): make `kdos-box enter` run in the current terminal |
 | `KDOS_BOXSOCK` | Run this program in place of `kdos-boxsock`, which is how the test suite drives the launch path without a compositor |
 | `KDOS_LOCALTIME` | Read the time zone from this link instead of `/etc/localtime` |
+| `KDOS_RUN_MEDIA` | Bind this directory at `/run/media` in a box it creates, instead of the host's `/run/media` |
 | `KDOS_PACK_EXTRACT` | Build time only: where `030_launchers.sh` looks for extracted packs |
 
 ## See also

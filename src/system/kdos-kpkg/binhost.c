@@ -593,8 +593,11 @@ int kp_cmd_index(const KpConf *c, int argc, char **argv)
 	if (owned)
 		kp_owned_free(owned);
 
+	/* Replaced, never rewritten in place: a lane that hard-links this
+	 * file, and a client reading it while the index runs, keep the bytes
+	 * the old PACKAGES.sig signs. */
 	char *out = kb_path_join(dir, INDEX_NAME);
-	int rc = kb_write_all(out, b.p, b.n);
+	int rc = kb_replace_all(out, b.p, b.n);
 	if (rc != 0) {
 		kp_err("cannot write %s", out);
 		free(out);

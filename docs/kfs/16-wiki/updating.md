@@ -220,7 +220,7 @@ not do what you expected.
 | `/var/lib/kdos/image/MANIFEST` | `apply` by the image lane | The manifest of the image the root was written from, which the next image lane reads to pick its delta |
 | [`/var/lib/kdos/world`]{.idx} | `install` | The world set: each port installed on purpose, one name per line, which every update keeps installed |
 | [`/var/lib/kdos/origin`]{.idx} | `install`, `apply` | One `<package> prebuilt\|source` line for each package an install or an update added; a package with no line came prebuilt, as everything the image brought did. Carried into a slot beside the world set |
-| [`/var/lib/kdos/groups-pending`]{.idx} | the installer | The groups chosen at install time and not installed yet (recorded without an attempt when the medium names no binary host), one id per line, for `install --pending` |
+| [`/var/lib/kdos/groups-pending`]{.idx} | the installer | The groups and single ports chosen at install time and not installed yet (recorded without an attempt when the medium names no binary host), one id per line, for `install --pending` |
 
 A freshly booted image has none of them. They appear as follows:
 
@@ -713,8 +713,9 @@ from the boxed groups of `apps =` (see
 [kinstall](../../kdos/04-programs/kinstall.md#the-applications-step)).
 
 The installer's **Packs** step runs `kdos update fetch --binhost-only` with the cache on the
-target and then `kdos update install --prebuilt --root <target> <id>` for each group. When the
-fetch or a group fails, for instance with no network, the ids go to
+target and then `kdos update install --prebuilt --keep <MiB> --root <target> <name>` for each
+group and each port picked alone, keeping the target's 128 MiB floor and the swap file free. When
+the fetch or a group or port fails, for instance with no network, the ids go to
 `/var/lib/kdos/groups-pending` on the target with a warning, and the install still succeeds.
 Install them once the machine is online:
 
@@ -1007,4 +1008,4 @@ Discover offers no system update, or `kdos update check` reports a problem
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 432.* Previous: [431. kpkg](kpkg.md) · [Contents](../README.md) · Next: [433. Local rebuilds and kdos march](local-rebuilds-and-march.md)
+*Part XVI. System administration, chapter 433.* Previous: [432. kpkg](kpkg.md) · [Contents](../README.md) · Next: [434. Local rebuilds and kdos march](local-rebuilds-and-march.md)

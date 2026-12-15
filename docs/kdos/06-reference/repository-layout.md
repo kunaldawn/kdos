@@ -93,6 +93,8 @@ kdos/
 │   ├── holds-v0.3             the ports 0.3 keeps below their newest release, one
 │   │                          `<name> <version> <reason>` per line
 │   ├── base                   the seeds of what the installation medium carries
+│   ├── accounts               the uid or gid every account of the image keeps, one
+│   │                          `user|group <name> <number>` per line
 │   ├── buildonly              ports the medium's closure does not follow a dependency into
 │   ├── buildheaders           the ports of buildonly whose headers other packages' headers
 │   │                          include; a build here installs them prebuilt
@@ -218,6 +220,9 @@ kdos/
 │   │                        trims the image stage to and preflight checks; --why and
 │   │                        the image ledger 088_ledger.sh writes; --seeds ports/sdk is
 │   │                        the SDK image's
+│   ├── lib/accounts.py      renumbers a root's accounts to ports/accounts and re-owns their
+│   │                        files (018_accounts.sh); checks the table, and a candidate's
+│   │                        numbers against 0.2's
 │   ├── lib/ociimage.py      the SDK container image, written byte for byte the same with
 │   │                        no engine by 115_sdk.sh
 │   ├── lib/imagerecord.sh   writes a release's signed slot image manifest into the image
@@ -273,11 +278,15 @@ kdos/
 │   │                         the gates 70_image runs on the image: files nothing owns, run-time
 │   │                         references nothing satisfies, links and launchers that lead nowhere
 │   ├── treescan.py           the built-tree reader those four checks share
+│   ├── accountcheck.py       the image's gate on accounts: none that the repository does not
+│   │                         record, no system account that can log in
+│   ├── netnames.sh           the names a built tree's udev gives network interfaces, in a
+│   │                         container over a fake sysfs
 │   ├── hostcheck.sh          in a booted guest: is the binary each name resolves to the right one
 │   ├── plasma-probe.sh, session-cost.sh, aboutcheck.sh
 │   │                         in a booted guest: the Plasma session whole, its cost, the About rows
 │   ├── atspi/                AT-SPI dumps of KDOS's surfaces and their goldens
-│   ├── fixtures/             recorded system state, 35 directories
+│   ├── fixtures/             recorded system state, 36 directories
 │   ├── vnc-shot.py           drive and photograph a real session
 │   ├── siteshots.sh          kdos.dev's screenshot gallery, taken from the release ISO
 │   ├── rig-image.sh          builds kdos-qemu-py, the image vnc-shot.py runs in
@@ -525,6 +534,11 @@ These are the helpers under `script/lib/` and `script/chroot/`:
       base provides. `70_image/087_gates.sh` runs it on the stage.
     - `--seeds FILE` reads another seed file in place of `ports/base`. `70_image/115_sdk.sh` takes
       the closure of `ports/sdk` that way and hands its files to `script/lib/ociimage.py`.
+- `script/lib/accounts.py` gives a root's accounts the numbers `ports/accounts` fixes. `apply`
+  rewrites `/etc/passwd` and `/etc/group` and re-owns every file whose owner or group moved, which
+  `70_image/018_accounts.sh` runs on the stage; `check` holds the table to itself and to `fs/etc`;
+  `compare` and `carried` are the account checks of `testing/updatecompat.sh`. See
+  [Account numbers](../05-developer/build-system.md#account-numbers).
 - `script/lib/ociimage.py` writes the files `115_sdk.sh` hands it as the
   [SDK image](../05-developer/build-system.md#the-sdk-image), a docker archive that is also an OCI
   layout, the same bytes from the same tree.
@@ -733,7 +747,7 @@ by root, so delete them from inside a container rather than with `sudo`.
 | `CLAUDE.md` | The contributor briefing read by coding assistants: hard rules, conventions and the build loop. It is not a description of how the system works; that is this book |
 | `CONTRIBUTING.md` | The contributor's front door, which GitHub links from every new issue and pull request: where to read first, the hard rules every change keeps, `core.hooksPath`, the checks, and that the maintainer commits what lands |
 | `SECURITY.md` | The security policy GitHub shows on the repository's Security tab: which releases get fixes, private vulnerability reporting, what is in scope, and fixes shipped as point releases |
-| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck` and `entrycheck`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
+| `Makefile` | Every target: building (`all`, the default and the same as `build`; `build`, `snapshots`, `cleanbuild`, `clean`), running (`run`, `run-hw`, `rundisk`, `rundisk-hw`, `debug-boot`, `check-hw`, `cleandisk`), sources (`fetch`, `fetch-check`, `updates`, `publish` and the seven `publish-*` targets), releases (`freeze`, `release-image`, `release-check`, `release`, `release-publish`), checks (`check`, and each of its checks alone, with `selftest-asan`, `plasmatest`, `booknav-write` and the built-tree checks `depdrift`, `debuginfo`, `unowned`, `linkcheck`, `entrycheck` and `netnames`), the book (`book`, `book-data`, `book-stamp`), the homepage and README (`site`, `sitecheck`), the rig (`quick`, `session-probe`, `shots`, `atspi`, `rig-image`, `devdeps-image`) and the KDOS SDK image (`sdk-pull`, `sdk-load`, `sdk-shell`). `make help` lists them with a line each. `check-iso-free` runs before every `build` and stops it while another process — usually a running VM — holds `build/iso-build/kdos.iso` open, since rewriting the image under a guest gives it I/O errors; `ALLOW_ISO_IN_USE=1` overrides it. See [Developing](../05-developer/developing.md#make-targets) |
 | `Dockerfile` | The Alpine builder image, `os-dev`: Alpine with the host tools the two host phases (`00_cross`, `10_bootstrap`) need, which `make build` runs in with `KDOS_BUILDER=alpine` or when `ports/sdk.idx` pins no KDOS SDK |
 | `.dockerignore` | What the build container's context leaves out: `build/`, `ports-archived/` and `ports/` |
 | `.gitignore` | The ignore rules in the table above |

@@ -110,4 +110,4 @@ Three checks hold the lists to what each release shipped:
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 382.* Previous: [381. The recipe tree and the source offer](105-ports.md) · [Contents](../README.md) · Next: [383. The ISO](110-iso.md)
+*Part XV. The image, chapter 383.* Previous: [382. The recipe tree and the source offer](105-ports.md) · [Contents](../README.md) · Next: [384. The ISO](110-iso.md)

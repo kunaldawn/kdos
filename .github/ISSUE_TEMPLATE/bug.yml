@@ -68,6 +68,7 @@ body:
       label: The report file
       description: |
         Open Konsole and run `sudo kdos report` (plain `kdos report` works too, and leaves out the parts only root can read). It prints the path of the file it wrote; attach that file by dragging it into this box. User names, the host name, MAC and IP addresses and Wi-Fi names are taken out of it; read it before you attach it all the same.
+        After a failed install, run it in the live session before you restart and copy the file to a USB stick: the installer's log is not on the installed system. After a failed update or app install, run it before you try again: the report carries the last attempt's records.
         If the machine never reaches a desktop or a prompt, say how far it gets instead, and attach a photograph of the screen.
     validations:
       required: true

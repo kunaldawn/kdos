@@ -22,6 +22,12 @@
  *
  * A line names the release this medium installs (Backend.release), in
  * the form the splash, `kdos version` and the greeter give it.
+ *
+ * The page opens as a system-information tool's screen: the KDOS banner
+ * with the release's name (TerminalBanner) and beside it the machine as a
+ * Readout, its processor, memory, disks, how it boots and the install size.
+ * A page with less than 24 grid units beside the banner puts the readout
+ * under it, and a window too narrow for the banner shows the readout alone.
  */
 
 import QtQuick
@@ -83,6 +89,56 @@ WizardPage {
         : usableDisks === 0 && firstRefusal.length > 0
         ? i18nc("@info %1 why the first disk is refused", "No disk here can take the install: %1", firstRefusal)
         : usableDisks === 0 ? i18n("No disk here can take the install.") : ""
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.availableWidth >= banner.implicitWidth + Kirigami.Units.gridUnit * 24 ? 2 : 1
+        columnSpacing: Kirigami.Units.gridUnit * 2
+        rowSpacing: Kirigami.Units.largeSpacing
+
+        TerminalBanner {
+            id: banner
+            objectName: "banner"
+            Layout.alignment: Qt.AlignTop
+        }
+        Readout {
+            objectName: "machine"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            title: i18nc("@title:group", "This computer")
+            rows: [
+                {
+                    key: i18nc("@label the processor", "CPU"),
+                    name: i18nc("@label", "Processor"),
+                    value: Backend.probe.cpu
+                        ? i18np("%2 (%1 thread)", "%2 (%1 threads)", Backend.probe.cores, Backend.probe.cpu)
+                        : "—"
+                },
+                {
+                    key: i18nc("@label", "Memory"),
+                    value: Backend.probe.memory_kb ? Backend.formatSize(Backend.probe.memory_kb * 1024) : "—"
+                },
+                {
+                    key: i18nc("@label", "Disks"),
+                    value: Backend.busy && page.disks.length === 0 ? i18nc("@info probing the disks", "Looking…")
+                        : i18ncp("@info %2 every disk found", "%1 of %2 can take the install", "%1 of %2 can take the install",
+                                 page.usableDisks, page.disks.length)
+                },
+                {
+                    key: i18nc("@label how the computer starts", "Boot"),
+                    name: i18nc("@label", "Firmware"),
+                    value: Backend.probe.firmware === "uefi"
+                        ? (Backend.probe.firmware_bits === 32 ? i18n("UEFI (32-bit)") : i18n("UEFI"))
+                          + (Backend.probe.secure_boot === true ? i18nc("@info after the firmware", ", Secure Boot on") : "")
+                        : Backend.probe.firmware === "bios" ? i18n("Legacy BIOS") : "—"
+                },
+                {
+                    key: i18nc("@label", "Install size"),
+                    value: Backend.installSizeText(Backend.probe)
+                }
+            ]
+        }
+    }
 
     QQC2.Label {
         Layout.fillWidth: true
@@ -170,47 +226,6 @@ WizardPage {
                     page.clock = Backend.localTime(Backend.answers.timezone);
                 }
             }
-        }
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18nc("@title:group", "This computer")
-        }
-
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Processor:")
-            text: Backend.probe.cpu
-                ? i18np("%2 (%1 thread)", "%2 (%1 threads)", Backend.probe.cores, Backend.probe.cpu)
-                : "—"
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            Accessible.name: i18nc("@info:whatsthis", "Processor: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Memory:")
-            text: Backend.probe.memory_kb ? Backend.formatSize(Backend.probe.memory_kb * 1024) : "—"
-            Accessible.name: i18nc("@info:whatsthis", "Memory: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Firmware:")
-            text: Backend.probe.firmware === "uefi"
-                ? (Backend.probe.firmware_bits === 32 ? i18n("UEFI (32-bit)") : i18n("UEFI"))
-                  + (Backend.probe.secure_boot === true ? i18nc("@info after the firmware", ", Secure Boot on") : "")
-                : Backend.probe.firmware === "bios" ? i18n("Legacy BIOS") : "—"
-            Accessible.name: i18nc("@info:whatsthis", "Firmware: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Disks:")
-            text: Backend.busy && page.disks.length === 0 ? i18nc("@info probing the disks", "Looking…")
-                : i18ncp("@info %2 every disk found", "%1 of %2 can take the install", "%1 of %2 can take the install",
-                         page.usableDisks, page.disks.length)
-            Accessible.name: i18nc("@info:whatsthis", "Disks: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Install size:")
-            text: Backend.installSizeText(Backend.probe)
-            Accessible.name: i18nc("@info:whatsthis", "Install size: %1", text)
         }
     }
 

@@ -490,8 +490,10 @@ An accent name that is not one of the compiled-in schemes is refused with exit s
 
 [`kdos theme`](../04-programs/kdos-command.md#kdos-theme) reaches this through
 `kdos-powerd accent`, which also writes `/etc/kdos/accent` for the splash. A machine with no
-`limine.conf` at the default path (the live medium, for instance) retints its consoles, reports
-that the boot menu is unchanged and exits 0. The desktop still retints.
+`limine.conf` at the default path (the live medium, for instance) retints its consoles, says on
+standard error that the boot menu is unchanged and exits 1, as `kdos-bootctl splash` does there.
+`kdos-powerd` turns that exit into `ok <accent> (boot menu unchanged)`, so `kdos theme` succeeds
+and the desktop still retints.
 
 ### Why the plate is opaque
 
@@ -593,7 +595,8 @@ Two more choices in the generator:
 The generator is a script run on the [host](../06-reference/glossary.md#host), the machine you
 build on, and its output, `fs/usr/share/kdos/boot/kdos-backdrop.png`, is committed. `genbanner.py`
 and `genlogo.py` use the same arrangement. Run it with `--check` to report the current file without
-rewriting it.
+rewriting it. `genbackdrop.py` and `genbanner.py` write only when run with no argument: `--help`
+prints the usage, and any other argument is refused with status 2 and writes nothing.
 
 ## Microcode
 
@@ -680,6 +683,7 @@ storage and buses  overlay squashfs isofs cdrom sr_mod loop sd_mod
 disk transports    vmd mmc_block sdhci-pci sdhci-acpi cqhci
                    rtsx_pci_sdmmc hv_storvsc xen-blkfront vmw_pvscsi
                    megaraid_sas mpt3sas
+                   mptbase mptspi mptsas BusLogic sym53c8xx
 the ESP            vfat nls_cp437 nls_iso8859-1
 root filesystems   xfs f2fs
 LUKS               dm-crypt dm-mod aesni-intel xts crypto_null
@@ -709,7 +713,12 @@ Notes on the groups in the list:
 - **Disk transports.** NVMe behind Intel VMD (RST), eMMC and SD cards (which the installer
   classifies as `mmc`), Hyper-V, Xen and VMware guests' disks, and MegaRAID and mpt3sas controllers
   are modules on this kernel, and each brings its dependencies (`mmc_core`, `hv_vmbus` and the
-  rest).
+  rest). So are the SCSI controllers a hypervisor offers in place of AHCI or virtio: VMware's LSI
+  Logic parallel (`mptspi`) and SAS (`mptsas`), both over `mptbase`, VMware's BusLogic, and the
+  LSI 53C895A that QEMU and Proxmox offer (`sym53c8xx`). VMware's new-machine wizard picks LSI
+  Logic for many guest types, and the installer writes to such a disk like any other.
+  `testing/preflight.sh` holds the list of default controllers, and fails while a driver on it is
+  missing here or unbuilt in `kdos.config`.
 - **AHCI.** The SATA driver (`CONFIG_SATA_AHCI=m`) is a module too, so that its probe runs under
   the splash's `DEVICE MANAGER` stage and not before `/init`. A controller that advertises
   staggered spin-up probes its ports one at a time, and VirtualBox's answers each empty port's
@@ -2432,7 +2441,7 @@ field is free of shell metacharacters, so init executes each one directly rather
      medium's overlay, which has no line, is left alone.
    - It then mounts `efivarfs` on a UEFI boot, creates `/run/lock` with mode `1777`, brings the
      loopback interface up, runs `chmod 1777 /tmp`, creates the X11 and ICE socket directories
-     (see [Mount points that must be
+     and `/run/media` (see [Mount points that must be
      right](#mount-points-that-must-be-right)), runs `swapon -a`, and links `/etc/localtime` to
      UTC when nothing is there. The `tzdata` package does not own `/etc/localtime`, so a `tzdata`
      upgrade leaves a chosen time zone alone, and a link that is already there, dangling or not,
@@ -3072,6 +3081,13 @@ nothing else makes them on a fresh tmpfs.
 - The second holds the session manager's ICE sockets. A directory made by the first session's
   `ksmserver` belongs to that user, and libICE refuses it to every other account.
 
+**`/run/media`.** `rcS` makes it, root-owned with mode `0755`. udisks mounts a removable device
+under `/run/media/<user>/<label>`, and every box with a shared home binds the directory in when the
+box is created, so a file on a USB stick has the same path inside a box as outside. crun checks
+every bind source at each start of a box, and `/run` is a tmpfs that starts empty. Were the
+directory left to udisks, which makes it at the first mount, a box created after one would not
+start after a reboot until a stick was mounted again.
+
 **`/var/run` and `/var/lock`.** Both are symlinks into `/run`, created by the build's bootstrap
 phase. Several libraries compile in the path `/var/run/dbus/system_bus_socket`. If `/var/run` were
 a real, empty directory, every one of those clients would fail to reach the system bus. Each would
@@ -3119,17 +3135,21 @@ SDDM writes to `/var/log/sddm.log`. The first start of each boot moves the previ
 `sddm.log.old`, so the log of a boot that failed survives the reboot that follows it.
 
 **A missing or failing SDDM still gives a console.** SDDM stays up across every login and logout,
-so every start of `kdos-dm` after the first is SDDM having exited. Any of three conditions turns
-tty1 into a password prompt through `kdos-getty` instead:
+so every start of `kdos-dm` after the first is SDDM having exited, unless the start before it gave
+the password prompt. Any of three conditions turns tty1 into a password prompt through
+`kdos-getty` instead:
 
 - `sddm` is not executable;
 - there is no `sddm` account in `/etc/passwd`;
-- SDDM has exited three times within a minute. The exits are counted in
-  `/run/kdos/kdos-dm.starts`, on the uptime clock so a clock step cannot hide them.
+- SDDM has exited three times within a minute. The third exit brings the prompt in place of a
+  fourth start, however long the SDDM before the first exit ran. The exits are recorded in
+  `/run/kdos/kdos-dm.starts`, on the uptime clock so a clock step cannot hide them. The boot's
+  first start is not an exit, and neither is the end of a login at the prompt.
 
 `kdos-dm` says which one it was in syslog, the system log, under `kdos-dm`. That prompt is never
 an automatic login: whatever broke the greeter must not also hand somebody a shell. When the login
-there ends, init starts `kdos-dm` again, and SDDM is tried once the minute has passed.
+there ends, init starts `kdos-dm` again, which tries SDDM at once, unless three of its exits are
+still inside the minute. Then the prompt comes back until the minute has passed.
 
 **A greeter that never draws.** `kdos-dm` cannot see an SDDM that keeps running with a greeter
 that never draws, because SDDM restarts a failed greeter itself. A greeter that exits before
@@ -3256,14 +3276,14 @@ gives the process:
 |---|---|
 | `login <pid>: entered as <user> under shell '<shell>'; runtime dir '<dir>', bus socket present\|absent` | First, before the login shell is started |
 | `login <pid>: profile read; …` | Once `/etc/profile` and the user's profile have been read; the wrapper reads them itself, in the login shell's own order, so a profile script that exits is logged |
-| `login <pid>: the previous login's teardown (ksvc stop, pid …) is still running; waiting up to 10s` | Only when the last logout's stop is still running, then `… is over` once it ends |
+| `login <pid>: the previous login's teardown (ksvc stop, pid …) is still running; waiting up to 60s` | Only when the last logout's stop is still running, then `… is over` once it ends |
 | `login <pid>: starting <command>` | Last, as Plasma is started |
 
 Every way out between the first line and the last logs at `user.err`, which is syslog's error
 priority:
 
 - A refusal says why. The wrapper refuses a session with no runtime directory of the user's, with
-  no session bus, with a teardown still running after ten seconds, or with a session command that
+  no session bus, with a teardown still running after sixty seconds, or with a session command that
   names no program.
 - Any other exit, a profile script's `exit` included, logs its status.
 - A `SIGTERM`, `SIGHUP` or `SIGINT` logs its signal.
@@ -3275,14 +3295,29 @@ You can read where a login ended from which lines are there:
 - A `SIGKILL` logs nothing at any stage, and leaves only `sddm-helper exited with 9`.
 
 **The last logout's teardown is over before Plasma starts.** At a user's last logout, turnstile
-runs its backend's `stop`. That stops the user's boxes (within fifteen seconds, in `40_boxes.sh`)
+runs its backend's `stop`. That stops the user's boxes (within twenty seconds, in `40_boxes.sh`)
 and user services, and then clears `/run/user/<uid>`.
 
 A login that arrives meanwhile is held by `pam_turnstile` until that stop is over and the next
 services are ready, so the wrapper should never see one running. A stop that is still running
 would clear the runtime directory and the bus from under the new session. The wrapper therefore
-waits for that stop process to end, and refuses the session if it is still running after ten
+waits for that stop process to end, and refuses the session if it is still running after sixty
 seconds.
+
+Sixty seconds is turnstile's kill timeout, and every step of the stop is bounded so that the whole
+stop fits inside it:
+
+| Step | At most |
+|---|---|
+| The backend waits for its service manager to end | 5 s |
+| `40_boxes.sh` lists the running containers | 5 s |
+| `40_boxes.sh` stops them with `kdos-box stop` | 15 s |
+| Each supervised service's stop grace: five services at 5 s, `mpd` 3 s, `ssh-agent` 1 s | 29 s |
+| All of it | 54 s |
+
+A shorter wait would refuse a login whose predecessor's stop is still inside these bounds. The
+self-test adds the bounds up from the scripts and fails when the sum passes the wrapper's wait or
+turnstile's timeout.
 
 turnstiled clears the directory only once it has reaped the process (collected its exit status),
 which the wrapper cannot see. So after a wait the wrapper allows the clear one more second before

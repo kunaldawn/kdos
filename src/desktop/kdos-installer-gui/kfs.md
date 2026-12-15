@@ -10,7 +10,9 @@ It is a front end and nothing more. [kinstall](#port-kdos-installer), the instal
 a terminal wizard, does the work:
 
 - The machine is described to it by kinstall's dumps
-  (`kinstall --dump probe|look|apps|plan --json`).
+  (`kinstall --dump probe|look|apps|plan|resolve --json`). What the chosen applications bring,
+  the packages, why each comes and their sizes, is `--dump resolve`: the release's own solver,
+  never one of this program's.
 - The install is `pkexec /usr/bin/kinstall --config - --unattended --events json`. `pkexec` is
   polkit's command for running a program as root once the system allows it. The answers, the
   passwords among them, are written to kinstall's standard input, and the progress is read back
@@ -31,6 +33,11 @@ Two pages open another program and look again when it closes:
 One window runs per session: the program is unique on the session bus as
 `io.kdos.kdos-installer-gui` through KDBusAddons, and a second launch raises the first window.
 
+It wears KDOS's terminal look, the text tools' shape in Qt: boot-log step marks (`[ OK ]`), each
+page's heading as a prompt, facts as a system-information readout and the KDOS banner on
+Welcome, in the fixed-width font and the session's colour roles; see
+[The text tools](../../../docs/kdos/03-architecture/design-language.md#the-text-tools).
+
 The port is KDOS's own code with no upstream source. It is C++ and QML built with CMake against
 Kirigami, KI18n, KConfig, KColorScheme, KItemModels, KDBusAddons and KIO. Every program it starts
 is an argument vector given to QProcess, never a shell: the program name and each argument are
@@ -42,13 +49,29 @@ separate strings.
   the same sources with tests on: `installertest` reads the answer file the pages produce back as
   kinstall's `key = value` lines, replays event streams kinstall wrote (`tests/fixtures`) through
   the parser in pieces that cut lines, checks that a stream pkexec ended before any event reads as
-  permission refused, parses a fixture `evdev.lst` against a fixture symbols directory, writes
-  the live session's `kxkbrc` for German (no dead keys) into a temporary configuration directory,
+  permission refused, checks the console's line kinds and that a failure ends it under the lines
+  before it, feeds it 100,000 lines to check that the view holds the newest 20,000 while Save Log
+  writes all of them, drives the Install page's console by its keys (following, Follow, Maximise)
+  at the default and the narrowest width, checks the step mark and its spoken word for every step
+  state and for one it does not know, reads the release's name from fixture `os-release` files,
+  checks that Welcome drops its banner in a window under 700 pixels and keeps the machine's
+  readout, parses a fixture `evdev.lst` against a fixture symbols directory, writes the live
+  session's `kxkbrc` for German (no dead keys) into a temporary configuration directory,
   checks that a `KConfigWatcher` on `kxkbrc` hears the change notice for its `[Layout]` keys,
   reads a fixture `zone1970.tab`, tells the live medium from two fixture mounts tables, checks
-  that choosing a disk with no partitions turns to the erase plan, and checks the words naming a
+  that choosing a disk with no partitions turns to the erase plan, checks the words naming a
   disk and what an erase destroys (an LVM physical volume partition by its group, never
-  `LVM2_member`).
+  `LVM2_member`), and builds the Applications tree from a fixture apps dump: its tri-state ticks,
+  its filter, the programs the live system already holds, the locks, sizes and "+N packages" a
+  fixture resolve dump gives, whether it names the picked ports or a group picked whole, a
+  dump with the same rows changing no row, and the picks it writes into the answers as
+  `groups`, `ports` and `apps`. A stand-in kinstall, with a stand-in pkexec that refuses beside
+  it, answers the backend's dumps: it shows a run of resolution requests asks once, 300 ms after
+  the last, with the answers on standard input; that a request while one runs waits and drops the
+  stale answer; that a failed resolution leaves every size unknown; and, through the
+  Applications page itself, that a resolution from the recipes reads "unknown" wherever a size
+  would be, that a pick the solver refused is named apart with its reason, and that the tree is one Tab stop walked with the arrow keys, Space ticking and a
+  locked row staying ticked.
 - `-D KDOS_KINSTALL=/usr/bin/kinstall` — Names the binary the installer runs, which is also the
   one the pkexec policy `io.kdos.installer.run` names by its `exec.path`. pkexec matches the path
   exactly, so the path is compiled in and never looked up on `$PATH`; the two must name the same
@@ -108,6 +131,11 @@ KWin loads the layout list again only from that notice, through its `KConfigWatc
 written without the notice changes nothing, and KConfig sends none itself for a file opened by
 its absolute path. fcitx5 is left alone: with its XKB override off
 (`/etc/xdg/fcitx5/conf/wayland.conf`) it decodes keys with the keymap KWin hands it.
+
+**The resolution runs as the user.** `kinstall --dump resolve` reads the ports tree and the
+package index and writes nothing of the target, so it needs no root, and a pkexec request on every
+tick of the Applications page would be one process launch too many. It is given the root probe's
+payload like a plan, so its free space after the install is the Summary's.
 
 **Spaces and line breaks in a password.** A password or passphrase that starts or ends with a
 space is refused on its page, because kinstall's answer-file parser trims the ends of every

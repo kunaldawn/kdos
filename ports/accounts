@@ -1,0 +1,147 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/accounts — the number every account of the image keeps
+# ---------------------------------
+#
+#   user  <name> <uid>
+#   group <name> <gid>
+#
+# THE IMAGE GIVES EVERY ACCOUNT THE NUMBER THIS TABLE DOES, whatever the
+# build gave it. A port's postinstall.sh makes its account with useradd -r
+# and groupadd -r, which take the next free number, so the numbers in
+# build/fs follow the order the build installed the ports in, and that order
+# changes from one release to the next. 70_image/018_accounts.sh renumbers
+# the image stage's /etc/passwd and /etc/group to this table and re-owns
+# every file of the stage that a renumbered account owned; an account the
+# stage holds and this table does not name stops the image.
+#
+# A NUMBER, ONCE SHIPPED, IS NEVER CHANGED OR GIVEN TO ANOTHER ACCOUNT. An
+# A/B update carries the running machine's passwd and group into the new
+# slot merged by name (the running entries, then those only the slot has),
+# while the slot's files keep the numbers the image gave them. A file the
+# image gives to an account whose number differs on the machine is the
+# machine's other account's, and an account only the slot has keeps the
+# image's number even when the machine's file already gives it to somebody
+# else. testing/updatecompat.sh fails on either against the published 0.2
+# image; testing/preflight.sh fails when this table names a name or a number
+# twice, or disagrees with fs/etc/passwd or fs/etc/group.
+#
+# AN ACCOUNT ADDED AFTER 0.2 TAKES THE NEXT FREE NUMBER FROM 70 UP. useradd
+# -r and groupadd -r hand out numbers from 101 to 999 only, so no machine's
+# own account, and no account of a port the image does not carry, can hold
+# one below 101. 0.2's are the numbers its image shipped.
+#
+# A line starting with '#' and a blank line are skipped. Removing an
+# account's port leaves its line here, so its number is not reused.
+
+# fs/etc/passwd and fs/etc/group
+user  root            0
+user  lp              10
+user  utmp            14
+user  sddm            64
+user  nobody          99
+user  tss             993
+user  sshd            996
+user  messagebus      997
+user  dhcpcd          999
+user  kdos            1000
+group root            0
+group bin             1
+group sys             2
+group kmem            3
+group tty             5
+group tape            6
+group daemon          7
+group floppy          8
+group disk            9
+group lp              10
+group dialout         11
+group audio           12
+group video           13
+group utmp            14
+group at              15
+group cdrom           16
+group man             17
+group dial            18
+group clock           19
+group games           20
+group render          28
+group input           29
+group sgx             30
+group kvm             32
+group lock            54
+group sddm            64
+group sambashare      65
+group nobody          99
+group users           100
+group network         101
+group tss             993
+group lpadmin         995
+group sshd            996
+group messagebus      997
+group wheel           998
+group dhcpcd          999
+group kdos            1000
+
+# made by ports' postinstall.sh, numbered as the 0.2 image shipped them
+user  mumble-server   971
+user  qemu            972
+user  minidlna        973
+user  gnuhealth       974
+user  nm-openvpn      975
+user  nut             976
+user  tcpdump         977
+user  geoclue         978
+user  mosquitto       979
+user  kolibri         980
+user  pcscd           981
+user  polkitd         982
+user  avahi-autoipd   983
+user  avahi           984
+user  clamav          985
+user  usbmux          986
+user  postgres        987
+user  radicale        988
+user  libstoragemgmt  989
+user  ngircd          990
+user  maddy           991
+user  prosody         992
+group mumble-server   971
+group libvirt         972
+group minidlna        973
+group gnuhealth       974
+group nm-openvpn      975
+group nut             976
+group tcpdump         977
+group geoclue         978
+group brlapi          979
+group mosquitto       980
+group kolibri         981
+group pcscd           982
+group polkitd         983
+group avahi-autoipd   984
+group avahi           985
+group clamav          986
+group usbmux          987
+group postgres        988
+group radicale        989
+group libstoragemgmt  990
+group ngircd          991
+group maddy           992
+group prosody         994
+
+# added after 0.2
+user  tor             70
+user  nm-openconnect  71
+user  lwsws           72
+user  lwsws-priv      73
+group tor             70
+group nm-openconnect  71
+group lwsws           72
+group lwsws-priv      73
+group vboxsf          74

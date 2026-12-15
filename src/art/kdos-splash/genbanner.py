@@ -26,6 +26,9 @@
 #
 #   ./genbanner.py            rewrite the banner in place
 #   ./genbanner.py --check    report what it says now and exit
+#
+# Any other argument writes nothing: --help prints this usage, anything else
+# is refused with status 2, so a mistyped flag cannot rewrite the picture.
 
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -79,13 +82,25 @@ def stamp(im):
     return im
 
 
+USAGE = """usage: genbanner.py [--check]
+  (no argument)  rewrite the banner's captions in place
+  --check        report what it says now and exit"""
+
+
 def main():
+    args = sys.argv[1:]
+    if args in (["-h"], ["--help"]):
+        print(USAGE)
+        return 0
+    if args not in ([], ["--check"]):
+        print(USAGE, file=sys.stderr)
+        return 2
     im = Image.open(PNG).convert("RGB")
-    if "--check" in sys.argv:
+    if args:
         print("banner %dx%d" % im.size)
         print("  title    : %s" % TITLE)
         print("  subtitle : %s" % SUBTITLE)
-        return
+        return 0
     w, h = im.size
     stamp(im).save(PNG)
     # The band must not have eaten anything else. A mascot or a rule inside
@@ -96,5 +111,6 @@ def main():
     print("%s: captions restamped" % PNG)
     print("  %s" % TITLE)
     print("  %s" % SUBTITLE)
+    return 0
 
-main()
+sys.exit(main())

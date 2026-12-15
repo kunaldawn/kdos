@@ -152,6 +152,7 @@ kinstall [options]
 | `--dump probe` | Print what the installer sees on this machine, and exit |
 | `--dump plan` | Print the steps these answers would run, and exit |
 | `--dump apps` | Print the boxed application groups and the native groups, ticked as the answers tick them, and the route the boxed ones would take, and exit |
+| `--dump resolve` | Print the packages the chosen native groups and ports would install, what needs each and what they cost, and exit |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
 | `--json` | Print `--dump` as JSON instead of text |
 | `--payload-kb N` | With `--dump`: take `N` KiB as the size of the system the install copies instead of walking the tree, for the probe's sizes and the plan's checks. The graphical installer passes the figure its last root probe measured; see [The graphical installer](#the-graphical-installer). Without `--dump` it is refused: the install always measures its own |
@@ -167,8 +168,9 @@ kinstall [options]
 - `--config` loads its file at the point it appears, so an option after it overrides the file.
 - `--save` and `--dump` act only after the whole command line is read.
 - An option that needs an argument and is last on the line counts as unknown.
-- An answer file read from standard input that is longer than the reader's buffer is refused
-  rather than read in part, because a cut line is a key with half a value.
+- An answer file is read whole from a file, however long. From standard input it is read whole
+  up to 32 KiB, more than twice the longest file `--save` writes, and a longer one is refused rather than
+  read in part, because a cut line is a key with half a value.
 
 **The log.** The log of a run is `/var/log/kinstall.log`. It is opened for appending, so a later
 run adds to it. At every open it is set to mode `0640`, owner root, group `wheel` (`0600` where
@@ -200,7 +202,7 @@ script can test.
 |---|---|
 | 0 | Finished: help, version, a dump, a saved answer file, a completed install, or the wizard quit |
 | 1 | An unknown option, an unreadable `--config` file, a `--save` that could not be written, `--events` without `--unattended` or with anything but `json`, or an `--unattended` install that failed |
-| 2 | `--dump` given something other than `probe`, `plan`, `apps` or `look`, or, under `--events`, answers refused before anything was written |
+| 2 | `--dump` given something other than `probe`, `plan`, `apps`, `resolve` or `look`, or, under `--events`, answers refused before anything was written |
 
 ## Keys
 
@@ -573,11 +575,16 @@ installed on the system itself; a boxed application runs in a
 [box](../06-reference/glossary.md#box). Both come in groups.
 
 The page is one list: the native groups first, each marked `native` with its number of ports, then
-the catalogue's boxed groups. Under the list, labelled lines say what the selection amounts to:
+the catalogue's boxed groups. Under the list, labelled lines say what the selection amounts to.
+They count what an answer file named alone too, single applications and single ports, which have
+no row of their own:
 
-- `boxed` is the boxed selection and its estimated size.
-- `how` is the route the boxed groups take.
-- `native` is how many native groups are ticked and what happens to them. The wording depends on
+- `boxed` is the estimated size of the boxed selection and how many applications it holds, in the
+  ticked groups and alone, each counted once ("92M, 1 application (an estimate)").
+- `how` is the route the boxed applications take: "nothing ticked", or "recorded; the first login
+  offers to build it" (or "them").
+- `native` is how many native groups are ticked and ports chosen ("1 group and 2 ports"), and what
+  happens to them. The wording depends on
   the binary host, the source of prebuilt packages (see
   [binhost](../06-reference/glossary.md#binhost)), and on the network:
 
@@ -620,7 +627,12 @@ The dialog opens on **Back**, so the Enter that reached the page, or a doubled o
 nothing. **REHEARSE INSTALL** executes nothing and starts at once. **Save answer file** writes the
 answers to `/tmp/kinstall.conf` and installs nothing.
 
-*What the page names.* The target row names the disk by model, size and device. Under the line:
+*What the page names.* The `applications` row counts the boxed groups ticked whole and every
+boxed application chosen, in them or alone, each once, with the estimated size ("0 groups, 1
+app, ~92M at first login"). The `native groups` row names the ticked native groups by title, and
+a `native ports` row names each port an answer file chose alone, so the screen confirmed before
+the erase lists everything the Packs step installs. The target row names the disk by model, size
+and device. Under the line:
 
 - The erase plan names what it destroys, by `ki_disk_contents()`: up to three partitions by type,
   label and size (an LVM physical volume as `LVM physical volume (volume group kdos)`, the
@@ -723,7 +735,7 @@ rather than run.
 | 3 | Format | Encrypts and creates the volume group and its volumes if asked, then makes the filesystems | — |
 | 4 | Mount | Mounts the root at `/mnt/kinstall`, the ESP at `/mnt/kinstall/boot/efi`, and on the A/B layout the shared home and the pack store | — |
 | 5 | Copy system | Copies the live tree with `rsync`, without the live session | — |
-| 6 | Packs | Installs the chosen native groups into the target when the medium names a binary host and the network answers, records them for `sudo kdos update install --pending` otherwise, and records the chosen boxed applications for the first login. The plan's line for the step says which, in at most 80 characters: "native groups downloaded and installed, boxed apps recorded for the first login", or "native groups and boxed apps recorded; the first login says how to install each", the first login's notice naming the command | No native group chosen, and no application catalogue or no boxed group chosen |
+| 6 | Packs | Installs the chosen native groups and ports into the target when the medium names a binary host and the network answers, records them for `sudo kdos update install --pending` otherwise, and records the chosen boxed applications for the first login. The plan's line for the step says which, in at most 80 characters: "native groups downloaded and installed, boxed apps recorded for the first login", or "native groups and boxed apps recorded; the first login says how to install each", the first login's notice naming the command | No native group or port chosen, and no application catalogue or no boxed group or application chosen |
 | 7 | Firmware | Installs the firmware this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall` ([The firmware step](#the-firmware-step)) | — |
 | 8 | Configure | The swap file, `fstab`, hostname, time zone, keyboard, login screen, services, serial console | — |
 | 9 | Accounts | Users, passwords, groups, the new account's home | — |
@@ -1177,8 +1189,9 @@ XKB is the keyboard layout system the graphical session uses.
 | `theme` | An accent name | `bone` | One of the eight `libkcolor` schemes. The answers check refuses any other name; the terminal wizard given one draws itself in `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` | The panel layout the first login lays out. The answers check refuses any other name |
 | `alien_apps` | `1` or `0` | `1` | Copy the boxed-application container library |
-| `apps` | Space-separated group ids, or `none` | `none` | The catalogue's boxed groups. Empty or absent means `none`, and an id no group has is dropped. See [The applications step](#the-applications-step) |
+| `apps` | Space-separated group ids and application ids, or `none` | `none` | The catalogue's boxed groups, and single applications by id (`app.scribus`). Empty or absent means `none`, and an id the catalogue does not have is dropped. See [The applications step](#the-applications-step) |
 | `groups` | Space-separated native group ids, or `none` | `none` | The groups of `/ports/groups`, installed during the install. Empty means `none`, and an id no group has is ignored. See [Native groups](#native-groups) |
+| `ports` | Space-separated native port names, or `none` | `none` | Single ports of the tree `/ports/groups` stands in, installed beside the groups. Empty means `none`, and a name the tree has no recipe for is dropped and named on standard error. See [Native groups](#native-groups) |
 | `reboot` | `1` or `0` | `1` | Reboot when an unattended terminal install ends |
 | `services` | Space-separated service names | `networkmanager bluetooth alsa cups` | A listed service is on when its name appears anywhere in the value; every other listed service is disabled |
 
@@ -1387,7 +1400,13 @@ refuses the name too.
 point of no return, and refusing there would leave nothing installed over a spelling mistake:
 
 - an unknown filesystem becomes `ext4`;
-- an `apps` or `groups` id that names no group is dropped;
+- an `apps` id that names no group or application is dropped and named on standard error
+  (`kinstall: apps: no group or application named '<id>'; dropped`), a `ports` name the tree has
+  no recipe for likewise, and a `groups` id that names no group is dropped;
+- an `apps`, `groups` or `ports` value longer than the key holds (1 KiB, 1 KiB and 8 KiB; every
+  native member of the tree picked singly is 2.4 KiB) keeps its whole words, and each word left
+  off is named, `kinstall: <key>: '<word>' does not fit; dropped`. A word is never cut into
+  another name;
 - an unknown `plan` becomes `wipe`, and an unknown `swap` becomes `none`. Check these two with
   `--dump plan` before running unattended, because `wipe` erases the disk.
 
@@ -1412,18 +1431,21 @@ the front end that started it.
 kinstall --dump probe [--json]
 kinstall --dump plan  [--json]
 kinstall --dump apps  [--json]
+kinstall --dump resolve [--json]
 kinstall --dump look  [--json]
 ```
 
 A dump prints what the installer knows or would do, and installs nothing. Use one to check an
 answer file before you run it, to see why a disk is refused, or to collect details for a bug
-report. There are four: `probe` shows the machine, `plan` shows what the answers would do, `apps`
-lists the application groups, and `look` lists the accents and desks.
+report. There are five: `probe` shows the machine, `plan` shows what the answers would do, `apps`
+lists the application groups, `resolve` lists the packages the chosen groups and ports bring,
+and `look` lists the accents and desks.
 
-None needs a terminal, none writes to a disk, and each prints to standard output only. Run as
-root, `--dump probe` and `--dump plan` first activate the machine's LVM volume groups, so that the
-volumes on them can be listed. Each prints plain text, or JSON with `--json`. The graphical
-installer reads all four, with `--config -` for the answers so far.
+None needs a terminal, none writes to a disk, and each prints to standard output only. Run as root,
+`--dump probe` and `--dump plan` first activate the machine's LVM volume groups, so that the volumes
+on them can be listed. Only `resolve`, and `probe` run as root, write at all: the release's index,
+into the cache in RAM that `resolve` describes. Each prints plain text, or JSON with `--json`. The
+graphical installer builds its pages from them, with `--config -` for the answers so far.
 
 The JSON form is a rendering of the same data in the same pass, not a second walk. Its
 `"firmware_bits"` is the firmware's width, `32` or `64`, and `0` when the machine booted in legacy
@@ -1544,8 +1566,11 @@ The rest of this section describes each dump in turn.
   that the filesystem choice becomes, and the services turned off.
 
   *The applications.* For the boxed applications it prints the selection, the route and an
-  estimated size. It prints the native groups chosen as `groups` in the text form and as a
-  `"groups"` array of ids in the JSON. Beside that array the JSON carries three values:
+  estimated size. The JSON's `"apps"` array lists the selection as it is recorded: a group ticked
+  whole as `{"id", "apps", "bytes"}`, then each application chosen alone the same way with
+  `"apps": 1`. It prints the native groups chosen as `groups` in the text form and as a `"groups"`
+  array of ids in the JSON, and the ports picked alone as `ports` and a `"ports"` array of names.
+  Beside those arrays the JSON carries three values:
 
   - `"binhost"`, true when `kdos update` has a [binhost](../06-reference/glossary.md#binhost) to
     fetch them from and false when they would only be recorded;
@@ -1575,15 +1600,78 @@ The rest of this section describes each dump in turn.
   as `swap          file 4096 MiB` (or `partition`, or `none`).
 - **`apps`** lists the catalogue's groups, each with its number of applications, its size and
   whether the answers tick it. Then it prints the route the ticked ones take: `pending` when any
-  is ticked, `none` otherwise.
+  group or application is ticked, `none` otherwise. In the JSON each group carries `"members"`,
+  an array of `{"id", "name", "runtime", "bytes", "chosen"}`: the application's catalogue id and
+  name, the runtime row it is built on (`rt-qt`; empty for one built on the base alone), its size
+  estimate or null where the catalogue gives none, and whether it is chosen, by its group or
+  alone.
 
   The native groups follow. The text form prints a `native groups <n>` line and a row for each,
   ticked or not, with its id, its number of ports and its title, and `(for the Japanese
   keyboard)` after a language group the answers point at. A member that is a meta port, a recipe
   with no `source =` such as `kde-gear-games`, counts as the ports in its `depends`, read from
   `core/<shelf>/<name>/kpkgbuild` beside the groups file. The JSON carries a `"native"` array of
-  `{"id", "title", "ports", "chosen", "why"}`, `why` being that reason (`the Japanese keyboard`,
-  `the time zone Asia/Tokyo`) or empty.
+  `{"id", "title", "ports", "chosen", "why", "members"}`, `why` being that reason (`the Japanese
+  keyboard`, `the time zone Asia/Tokyo`) or empty, and `members` the ports counted, each
+  `{"name", "desc", "present"}`: its recipe's description, and whether the live root's package
+  database already holds it. A present port is copied with the system, so `resolve` never lists
+  it and a pick of it brings nothing. A `"ports"` array of the ports the answers
+  pick alone follows; the text form prints them as its last line, `ports`.
+- **`resolve`** lists every package the chosen native groups and ports would install, once each,
+  with what needs it and what it costs. The release's own solver decides the list. `kinstall`
+  runs `kdos update install --dry-run --prebuilt <port>` for each port the Packs step would hand
+  `kdos update install`: a chosen group's ports one by one, as its line in `/ports/groups` names
+  them, and then each port picked alone that no chosen group holds. It merges what those dry runs
+  list. A group is asked port by port because its own dry run first measures the whole group
+  against the live root's free space, which is RAM, and refuses before it lists anything. The
+  live root is what the copy puts on the target, so nothing it already holds is listed.
+
+  The dry runs read the release's index from the cache in `$KDOS_UPDATE_CACHE`, or from
+  `/run/kinstall/binhost`, in RAM. `kdos update`'s state goes beside it, as `update.state`, and the
+  dump writes nothing anywhere else. With no index there, root fetches the release's into it with
+  `kdos update fetch --binhost-only`, when the Packs step could fetch it too (a binhost named, and a
+  network or the boot medium's binhost). A `resolve` run as root waits for that fetch. A `probe` run
+  as root starts it and does not wait: the fetch runs on, detached, its output discarded, its
+  outcome the `binhost` line of `update.state`, and it writes files anybody can read. A dump run as
+  another user reads the index root left and fetches none, since `kdos update fetch` needs root. The
+  graphical installer runs its first probe as root on the live medium and every resolution as the
+  session's user, so the index its Applications page reads is the one that probe fetched. With no
+  index to be had, the list is the closure of the recipes' `depends` under `/ports`. It stops at
+  what the live root holds and at a port of `ports/buildonly` that nothing names itself, and every
+  size in it is unknown.
+
+  The JSON is one object:
+
+  - `"source"` is `"index"` or `"recipes"`, which of the two the list came from;
+  - `"packages"` is an array of
+    `{"name", "version", "picked", "needed_by", "download", "installed"}`, each package needed
+    before what needs it. `version` is `<version>-<release>`. `picked` is true for a port a chosen
+    group names or the answers pick alone. `needed_by` names each pick whose dependencies, followed
+    through the recipes, reach the package, in the order of the picks. The walk follows the edges
+    the solver follows: an edge into a port of `ports/buildonly` only where the index's `N:` line
+    for the package names that port, or the package's stanza has no `N:` line, and with no index
+    none. A pick is a group's member, with a meta port read as the ports it stands for, or a port
+    picked alone. A pick another pick needs is both picked and needed. `download` is the package
+    file's size and `installed` the index's `I:` for it, each null where it is not known, never 0;
+  - `"download"` and `"installed"` are the sums of the listed sizes, null when one of them is
+    null;
+  - `"free_after"` is what the target's root keeps free after the system, a swap file in it, and
+    the packages with their downloads, which stay in the target's cache. On the A/B layout it is
+    the slot less the system, the box store being on the home volume. It is below 0 by what the
+    packages lack room for. It is null with no root chosen, or when a size is not known;
+  - `"refused"` is an array of `{"name", "why"}`: each port whose dry run listed nothing and
+    failed, with the last `kdos update:` line it printed. That is a port the index does not cover,
+    for one. The Packs step would record it in `groups-pending`. A refused pick needs nothing in
+    the list;
+  - `"boxed"` is an array of `{"id", "runtime", "bytes"}`, the boxed applications the answers
+    choose, a whole group as its applications, each once, with its runtime row and its size
+    estimate or null. They are recorded for the first login and resolve nothing here.
+
+  The text form prints a `source` line, then a row for each package with its version, its sizes
+  and `picked` or `needed by …`, then the totals, the room left, a `refused` line for each
+  refusal and a `boxed` line for each boxed application. A front end that already has root's
+  payload passes `--payload-kb` and `--appbox-kb`, as for `plan`, or the dump walks the payload
+  to work out the room.
 - **`look`** lists the accents, each with its label and its global theme `org.kdos.<name>.desktop`,
   the desks, the default of each marked, and the user names the answers check refuses
   (`reserved_names`).
@@ -1880,7 +1968,8 @@ With no catalogue the page lists the native groups alone. With no groups of eith
 that nothing can be chosen. The Packs step is skipped when nothing of either kind is chosen.
 
 **It lists groups, not applications.** Six named bundles is something to read during an
-install; the shipped catalogue's 98 applications is not. The catalogue
+install; the shipped catalogue's 98 applications is not. A tick on the terminal wizard's page is
+a whole group; an answer file may also name single applications (below). The catalogue
 (`src/system/kdos-appbox/catalogue`, described in [The
 catalogue](../03-architecture/packs-and-boxes.md#the-catalogue)) defines the groups below. Each is
 the boxed half of a group `/ports/groups` also names, under the same title
@@ -1910,12 +1999,24 @@ installs nothing is worse than a row that is not there.
 in one line rather than offering them as rows. Each application pulls in the runtime it needs, so
 leaving a runtime out could only produce applications that cannot start.
 
-**In an answer file.** `apps` names group ids, or `none` for no boxed applications at all:
+**In an answer file.** `apps` names group ids and application ids, or `none` for no boxed
+applications at all:
 
-- An application id such as `app.scribus` matches no group and is dropped, as is any other id no
-  group has.
-- The ids that do match are ticked.
+- A group id ticks the group whole.
+- An application id such as `app.scribus` (or a `data.` row's id) ticks that application in every
+  group that holds it, or is kept on its own when no group does: the catalogue has applications
+  in no group.
+- An application inside a group the same answer ticks is that group's, and an answer that names
+  every application of a group singly is that group.
+- A name the catalogue does not have is dropped rather than refused, and named on standard error:
+  `kinstall: apps: no group or application named '<id>'; dropped`. The terminal wizard reads
+  `apps` before it takes the screen, so the line is readable there too.
 - With no `apps` key, or an empty one, nothing is ticked.
+
+The selection is then the groups ticked whole by id, followed by each application chosen alone,
+each once. That is the form the wizard's **Save answer file** writes, `--dump plan` lists and the
+Packs step records. `--save` writes `apps` as it was given, with any name the catalogue does not
+have, because it writes the answers before any of them is checked against the catalogue.
 
 The page's selection logic runs before planning on every path that plans without walking the
 wizard (`--dump plan` and `--unattended`), because the selection is what the plan is about.
@@ -1939,6 +2040,19 @@ default, because each one downloads, except the language group the answers point
 In an answer file `groups` names their ids, or `none`. It is a key of its own beside `apps`
 because ids such as `office` and `science` are both a native group and a boxed one. `--save`
 writes it.
+
+**Single ports.** `ports` names native ports one by one (`ports = gimp krita`), or `none`. A name
+is taken when the tree the groups file stands in has its recipe,
+`<dir>/core/<shelf>/<name>/kpkgbuild`, the tree `kdos update install` resolves a name against. Any
+other name is dropped, each once, and named on standard error before anything is planned:
+`kinstall: ports: no port named '<name>' in /ports; dropped`. One answer picks at most 1,024
+ports, and a name past that is named the same way (`… is past the 1024 ports one answer picks;
+dropped`). The terminal wizard reads it before
+it takes the screen and draws no row for the ports; `--save` writes the key as it was given.
+
+**A group's members.** Each group's members are read with it: the ports on its lines, a meta port
+as the ports its `depends` names, each once and with its recipe's `description =`. The number of
+ports a row shows is the number of those members, and `--dump apps --json` lists them.
 
 **The language group starts ticked.** The base image carries no Chinese, Japanese or Korean input
 method or fonts; the groups `lang-zh`, `lang-ja` and `lang-ko` do. It carries m17n's Indic input
@@ -1972,30 +2086,68 @@ Going back to the Keyboard or Time zone page and changing the choice applies onl
 - one the old choice ticked and the new one does not is unticked;
 - an untick of a group still pointed at stays.
 
-**How the Packs step installs them.** The Packs step installs the chosen groups in two stages,
+**How the Packs step installs them.** The Packs step installs the chosen groups and ports in two
+stages,
 with `KDOS_UPDATE_CACHE` set to the target's `/var/lib/kdos/binhost`. The cache goes there because
 the live system's cache is in RAM and a group of a few gigabytes would fill it.
 
 1. It runs `kdos update fetch --binhost-only`. This takes the medium's own release's binary-host
    index and not a newer release's, whose packages are built against a newer base.
-2. It runs `kdos update install --prebuilt --root /mnt/kinstall <id>` for each chosen group. This
-   puts the group's packages into the target with the target's own world set and origin file. (The
-   world set, `/var/lib/kdos/world`, lists what was installed on purpose, and the origin file is
-   `/var/lib/kdos/origin` beside it.) The installed machine therefore updates them like anything
-   else installed on purpose, and starts with its release's index in place.
+2. It runs `kdos update install --prebuilt --keep <MiB> --root /mnt/kinstall <name>` for each chosen
+   group, then for each picked port that no chosen group holds among its members, so a port two
+   picks name goes in once. This puts the packages into the target with the target's own world set
+   and origin file. (The world set, `/var/lib/kdos/world`, lists what was installed on purpose, and
+   the origin file is `/var/lib/kdos/origin` beside it.) The installed machine therefore updates
+   them like anything else installed on purpose, and starts with its release's index in place.
+
+**The room the swap file needs is kept.** The swap file is made in the Configure step, after
+Packs, so the groups must leave room for it. `--keep` is what the target keeps free past the
+groups: 128 MiB, the floor `kdos update install` always keeps, plus the swap file's size when the
+plan makes one (`swap = file` on a layout without the A/B swap volume). `kdos update install`
+measures each group whole against the target's free space less that, before its first member,
+and refuses a group that does not fit
+([space is checked before anything is downloaded](kdos-command.md#kdos-update)). Before each group
+the Packs step also measures the target itself. When the target has no more free than it keeps,
+the group is not run at all, and the warning says why: "group office was not installed: the new
+system has 3.9G free, and keeps 4.1G of it for its 4096 MiB swap file and the system; it is
+recorded for `sudo kdos update install --pending`".
 
 **What you see while a group goes in.** The step's note names the group and its place among the
-chosen groups ("Office and documents (1 of 2)"). It then names each member as it starts ("office:
-libreoffice (1 of 3)") and each download and install inside it
-("office: downloading <file> (<size>)", "office: installing libreoffice (prebuilt)"), read from
-the lines `kdos update install` prints. The step's fraction is the groups done plus the members
-done of the one going in. Every one of those lines also goes into the install log.
+chosen groups and ports ("Office and documents (1 of 2)"; a port by its name, "gimp (2 of 2)").
+It then names each member as it starts ("office: libreoffice (1 of 3)") and each download and
+install inside it ("office: downloading <file> (<size>)", "office: installing libreoffice
+(prebuilt)"), read from the lines `kdos update install` prints. The step's fraction is the groups
+and ports done plus the members done of the group going in. Every one of those lines also goes
+into the install log.
 
-**When a group cannot be installed.** When the fetch fails, every chosen group, and otherwise each
-group that did not install, is written to the target's `/var/lib/kdos/groups-pending` with a
-warning, never a failure. The system is installed and boots without them, and
+**When a group cannot be installed.** Nothing a group or a port does stops the install. When the
+fetch fails, every chosen group and port, and otherwise each one that did not install, is written
+to the target's `/var/lib/kdos/groups-pending` with a warning, never a failure. `kdos update
+install --pending` takes a port's name there as it takes a group's id. The system is installed
+and boots without them, and
 [`sudo kdos update install --pending`](kdos-command.md#install-routes-and-groups) installs them
 later. The file's header comment names the same command.
+
+A group that did not install gets the warning "group office did not install (<how>); it is
+recorded for `sudo kdos update install --pending`", and a port "gimp did not install (<how>); …",
+where `<how>` says how `kdos update install` ended:
+
+- `exit 1`: a refusal or a failure, with `kdos update`'s own reason in the install log; a group
+  that does not fit is one;
+- `killed by signal 9, Killed`, or another signal: the command crashed or was killed;
+- `printed nothing and downloaded nothing for 30 minutes and was stopped`: the command and
+  everything it started are sent `SIGTERM`, then `SIGKILL` five seconds later. A group's install
+  prints a line as each file starts downloading and each package goes in, and nothing while one
+  file arrives, so a change in the bytes of the target's download cache counts as output too. A
+  file of a gigabyte on a slow line is therefore never stopped, and a download that stalls is ended
+  by curl, under 1 KiB a second for 60 seconds, as a failed download (`exit 1`);
+- `not started: fork: …`: the installer could not start it.
+
+The fetch of the index gets the same treatment after 5 minutes of silence (`printed nothing for 5
+minutes and was stopped`; its cache is not watched), and its warning names every chosen group.
+Whatever the command prints, however long its lines and whatever bytes they hold, goes into the
+install log: a line is cut at 1,023 bytes, and a byte that starts no whole UTF-8 character becomes
+`?`, so every line of [the event stream](#the-event-stream) is valid JSON.
 
 Each of these warnings, and the header, names the root command in the form the new account can
 run (`ki_root_cmd`):
@@ -2007,8 +2159,10 @@ run (`ki_root_cmd`):
 The warning's wording depends on why the list could not be had:
 
 - A failed fetch's warning reads "the list of the release's packages could not be fetched
-  (/var/log/kinstall.log says why); the chosen groups are recorded and install later with
-  `sudo kdos update install --pending`", and the log holds the fetch's own reason.
+  (/var/log/kinstall.log says why); the chosen groups (office graphics) are recorded and install
+  later with `sudo kdos update install --pending`", and the log holds the fetch's own reason. With
+  ports picked it says "the chosen groups and ports (office gimp)", or "the chosen ports" when
+  only ports were.
 - When the fetch found no network ("the network could not be reached"), the warning begins "no
   network was found, so the list of the release's packages could not be fetched" instead, and
   names no log.
@@ -2033,10 +2187,13 @@ The step uses the index the Packs step fetched, or fetches it with
 index arrived. Every line the command prints goes into the install log, which is how the log says
 what went in, followed by `installed the firmware this machine's devices name`.
 
-**When it cannot run.** The step never fails the install, because the machine boots on the
-medium's firmware. It ends with a warning instead, in three cases: when the index cannot be had,
-when the command fails, or when the medium's `kdos` has no `firmware` command. The warning says to
-run `sudo kdos firmware sync` after the first boot, and is listed on the Install and Done pages.
+**When it cannot run.** The step never fails the install, because the machine boots on the medium's
+firmware. It ends with a warning instead, in three cases: when the index cannot be had, when the
+command fails, crashes or prints and downloads nothing for 30 minutes (and is stopped, as a group's
+install is), or when the medium's `kdos` has no `firmware` command. The warning says to run
+`sudo kdos firmware sync` after the first boot, and is listed on the Install and Done pages. When
+the command ran, it reads "`kdos firmware sync` did not finish (<how>); …", `<how>` as a group's
+warning words it.
 
 For the index, the wording follows the cause:
 
@@ -2054,9 +2211,10 @@ For an account outside `wheel` the command reads `su -c 'kdos firmware sync'` (r
 This section is about the boxed groups. The installer records which ones you ticked, and the
 installed machine builds them after the first login.
 
-**The installer builds no boxed application.** The ticked boxed group ids are written to
-`/var/lib/kdos/apps-pending` on the installed system. The first session offers them
-([Applications chosen during
+**The installer builds no boxed application.** The selection, the group ids ticked whole and then
+each application id chosen alone, one a line, is written to `/var/lib/kdos/apps-pending` on the
+installed system; `kdos app install --pending` takes either kind of id. The first session offers
+them ([Applications chosen during
 installation](../03-architecture/session.md#applications-chosen-during-installation)), and
 [`kdos app install --pending`](kdos-command.md#kdos-app) builds them.
 
@@ -2074,8 +2232,9 @@ would go into the live system's pack store and container storage and end with th
 exported set (a `.ktar` file, see [export and import](kdos-appbox.md#export-and-import)) is
 imported on the installed machine instead, with `kdos-appbox import`.
 
-**What the log says.** The Packs step logs `recorded <n> group(s) for the first login: <ids>` for
-the boxed groups and `installing group <id> (<title>)` for each native one. A list it cannot write
+**What the log says.** The Packs step logs `recorded <n> group(s) and application(s) for the first
+login: <ids>` for the boxed selection, `installing group <id> (<title>)` for each native group and
+`installing port <name> (<name>)` for each port picked alone. A list it cannot write
 is a warning, not a failure, listed on the Install and Done pages: by then the system is installed
 and bootable.
 
@@ -2367,7 +2526,7 @@ no formats.
 ## The event stream
 
 The event stream is how another program follows an install as it runs. The graphical installer
-reads it to draw its progress.
+reads it to draw its progress and its console.
 
 `kinstall --config <answers> --unattended --events json` installs with no screen and writes one
 JSON object per line on standard output. JSON is a plain-text format for structured data that
@@ -2422,9 +2581,10 @@ places, and `kdos update` looks in them in this order:
 4. that release itself, which carries its index beside the tree.
 
 When a binhost is named and it can be reached, over a network or on the medium itself, **Packs**
-adds 1 s for each port of the chosen native groups, an allowance no install has measured. With no
-binhost, or no network and no binhost on the medium, the groups go to `groups-pending`, nothing
-downloads, and Packs keeps its 2 s.
+adds 1 s for each port of the chosen native groups and for each port picked alone that they do
+not hold, an allowance no install has measured. With no binhost, or no network and no binhost on
+the medium, the groups and ports go to `groups-pending`, nothing downloads, and Packs keeps its
+2 s.
 
 A reader takes a missing weight as 1.
 
@@ -2435,7 +2595,17 @@ is still reported as failed, with why.
 
 **What a reader can rely on.** Each line is written whole and flushed. The reader is a pipe, and a
 half line held in a buffer is a progress bar that stops until the next step. Nothing but these
-lines reaches standard output; the child's commands write into the log.
+lines reaches standard output; the child's commands write into the log. Every text is valid UTF-8,
+whatever bytes a command printed.
+
+The copies' progress, the **Copy system** and **Slot B** steps' `P` and `N` pair, is sent at most
+every 100 ms, and always for rsync's last line. rsync prints a line for each file, and a pair for
+each would be over 99 % of an install's several hundred thousand lines, all of which a front end
+reads and keeps while the copy waits on the pipe. Every rsync line still goes into the copy's
+estimate; only the sending is held back.
+
+Nothing a native group, a port picked alone or the firmware does ends the stream early: the Packs
+and Firmware steps end in warnings, never an `F` (see [Native groups](#native-groups)).
 
 A front end that closes the pipe has gone away, and the install goes on to its end, because
 stopping a copy half way leaves the disk with no operating system. Its log is still
@@ -2454,8 +2624,35 @@ cannot be reached that way.
 The steps are Welcome, Keyboard, Disk, Encryption, Account, Look, Applications, Summary, Install
 and Done.
 
+**The look** is KDOS's terminal style, the text tools' look drawn in Qt (see
+[The text tools](../03-architecture/design-language.md#the-text-tools)). It is type and layout,
+not a colour scheme: every colour is a `Kirigami.Theme` role of the session's scheme, the
+accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fixedWidthFont`.
+
+- **Step marks.** Each step down the side is a boot-log line (`StepMark`): `[ OK ]` for a step
+  answered, `[ .. ]` for the page shown, `[    ]` for one ahead. On Done, Install and Done are both
+  `[ OK ]`, or both `[FAIL]` when the install ended without success. The mark and the title are in
+  the fixed-width font, the mark in the link colour when done, and the shown row in the selection's
+  text colour. A screen reader hears the step and its state in words ("Disk, done"), never the
+  brackets.
+- **Headings.** The page's heading is a prompt, `> ` in the link colour and the heading after it,
+  in the fixed-width font; a screen reader hears the heading alone. Every `Kirigami.Heading` inside
+  a page is set in the fixed-width font by `WizardPage` when the page is made and each time it is
+  shown, so a page's section headings and its form labels (which Kirigami's form draws as
+  headings) take it without the page asking.
+- **Readouts.** Facts are a `Readout`: a title over a rule of dashes, then each key in the link
+  colour padded with spaces to one width and its value after it, all in the fixed-width font. A
+  value too long for its line wraps under itself. A screen reader reads each row as "key: value".
+- **Ligatures off.** The console's lines, the readouts and the step marks turn the font's
+  ligatures off, as the Konsole profiles do, so `==>`, `->` and `--pending` read as typed.
+
 **Welcome.** Asks for the time zone and shows the machine.
 
+- **The banner.** The page opens with the KDOS block letters of the tree's source banner
+  (`TerminalBanner`), in the fixed-width font and the link colour, over a rule and the release's
+  name, `PRETTY_NAME` from `/etc/os-release` ("KDOS 0.3 — Winter edition"), or "KDOS " and the
+  release below where it has none (`Backend::readReleaseName`). A screen reader hears the release's
+  name alone. A window narrower than 700 pixels shows no banner.
 - **The release.** The line "This installs KDOS %1." names the release on the medium
   (`Backend::release`). That is `VERSION` from `/etc/kdos-release`, or `VERSION_ID` and
   `+BUILD_ID` from `/etc/os-release` on a root with no release record (`Backend::readRelease`).
@@ -2465,8 +2662,11 @@ and Done.
   a typed filter narrows it. A filter with one match chooses it. A filter that matches nothing
   keeps the chosen zone, shown as "<zone> (no zone matches the filter)". The local time in the
   zone is shown with it.
-- **The machine.** Beside it are the processor, memory, firmware, how many of the disks found can
-  take the install, and the install size.
+- **The machine.** Beside the banner, the machine is a readout titled "This computer", as a
+  system-information tool prints one: CPU (the processor and its threads), Memory, Disks (how many
+  of the disks found can take the install), Boot (the firmware) and Install size. On a page with
+  less than 24 grid units beside the banner the readout sits under it, and with no banner it
+  stands alone.
 - **Memory.** When the probe's `memory_kb` is under its `memory_low_kb`, a warning says "This
   computer has <size> of memory, less than the 4 GB KDOS needs. When memory runs out, KDOS closes
   the largest application." (`WelcomePage.memoryLow`). It does not hold **Next** back. A probe with
@@ -2475,7 +2675,7 @@ and Done.
   store of at least 1 MiB it reads "<whole> — <system> system and <store> boxed-app store"
   (`Backend::installSize`). A smaller store is only its empty directories and is counted in the
   one size. These are the totals the Install page's copy line counts to.
-- **Secure Boot.** With Secure Boot on, the firmware row adds ", Secure Boot on". A warning says
+- **Secure Boot.** With Secure Boot on, the Boot row adds ", Secure Boot on". A warning says
   the installed computer will not start until Secure Boot is turned off in the firmware setup,
   because Limine's EFI loader is unsigned and KDOS enrols no keys. The installer sees Secure Boot
   on only past a boot manager that skips the firmware's verification, since an enforcing firmware
@@ -2620,39 +2820,93 @@ scheme's roles: KDOS's panel along the bottom, Dock's top bar and floating dock,
 bar with three tiled windows.
 
 **Applications.** Reads `kinstall --dump apps`, once without the answers for the boxed
-preselection and then with them, and shows two lists and one choice:
+preselection and then with them, into one tree (`AppTreeModel`), and asks `kinstall --dump
+resolve` what the choice brings:
 
-- Under **KDOS applications**, the native groups as checkboxes, each naming how many ports it
-  installs (a meta-port member counted as the ports it depends on). How they arrive is set out
-  below.
-- The language group the keyboard or time zone points at is ticked and labelled "Ticked for the
-  Japanese keyboard" (or the matching reason). As in the terminal wizard, the page applies only what
-  changed in that answer since its last dump.
-- Under **Boxed applications**, the catalogue's groups, recorded for the first login.
+- **The tree.** Its two branches are **KDOS applications**, the native groups with their member
+  ports (a meta-port member already expanded by kinstall into the ports it stands for), and
+  **Boxed applications (built after the first login)**, the catalogue's groups with their
+  applications. A medium with no catalogue shows the first branch only.
+- **The boxes.** Every row has a tri-state box. A program is ticked or not. A group or branch is
+  ticked when all of its programs are, partly ticked when some are, and ticking it ticks every
+  program under it, or unticks them when all were ticked. A port in two groups is one program,
+  ticked in both. A port the live system already holds reads "already in the system": it is
+  installed with the base whatever is picked, so it stays ticked and is never a pick.
+- **The search field** narrows the tree to the programs whose name, id or description holds the
+  text, with their groups and branch kept around them; a group whose own name matches keeps all
+  its programs. While it narrows, every group is open.
+- **The language group** the keyboard or time zone points at starts ticked and says "Ticked for
+  the Japanese keyboard" (or the matching reason). As in the terminal wizard, the page applies
+  only what changed in that answer since its last dump.
+- **What a row says.** Each row gives its size, or "size unknown". A ticked program or group says
+  "+N packages", what it brings beyond the base and the other picks. A program another ticked
+  program needs is ticked and locked, "needed by X", and Space or a click leaves it ticked until X
+  is unticked. A boxed application names the runtime it comes with ("with rt-qt"), which is
+  information and not a row. A boxed size is the catalogue's estimate, marked "~".
+- **The picks.** The tree's picks go into the answers the moment they change, as kinstall's keys:
+  a group whose programs are all ticked as its id in `groups` (native) or `apps` (boxed), and
+  every other ticked program singly, a native port in `ports` and a boxed application by its id
+  (`app.scribus`) in `apps`.
+- **Will be installed.** A panel beside the tree, or under it when the page is narrower than 46 grid
+  units (a window under about 1,060 pixels at the shipped font, so a 1024×768 screen and the
+  window's opening size of 58 grid units put it under the tree), lists every package of
+  `--dump resolve`'s answer with its version, its size and why it comes: "picked", "picked in
+  graphics" for a member of a group picked whole (a chosen group holding it among its members), or
+  "needed by krita, gimp". A pick the resolution lists as `refused` (the package server does not
+  hold it) is named under **Not installed now** with the solver's own line, and the panel says the
+  install warns about each and records it for `kdos update install --pending`. Under it are the
+  boxed applications with their runtimes, then the totals: Download, On disk, and Free after, the
+  room left on the target after the system and the picks. A total not known reads "unknown",
+  never 0. Where the resolution came from the recipes, because no package index was on the medium
+  or could be fetched, the panel says so and no size is known. A failed resolution is the panel's
+  own line and never holds Next back: the picks still install, with what they need.
+- **How boxed applications arrive**, a note under the panel read from the answers' `apps` as the
+  tree leaves them, so a tick changes it at once: with any boxed pick it says they are recorded
+  and the first login offers to build them, and with none that Discover installs applications
+  later.
 - Whether the live session's box images are kept.
 
-The native groups arrive in one of three ways:
+The tree is one Tab stop, the row the keyboard is on, framed in the focus colour. Up and Down move
+between the rows shown, Right expands a group or steps into it, Left collapses it or steps out to
+its group, Home and End go to the first and last rows, and Space ticks. Down from the search field
+enters the tree. Each row's accessible name says what it is, whether it is ticked and why, what it
+brings, its size, and whether a group is expanded.
 
-- *From the medium*, when the plan's `medium` is true. A line above them says no network is
-  needed.
+The panel's package list is one Tab stop after the tree, framed in the focus colour while it holds
+the keyboard. The package the keyboard is on holds the focus, so a screen reader reads its name,
+version, reason and size, and the page scrolls to it. Up and Down move one package, Page Up and
+Page Down as many as the list shows, and Home and End go to the ends. The list is at most 16 grid
+units tall and scrolls inside, so the totals under it stay in sight.
+
+**The resolution.** `Backend::resolve` runs `kinstall --config - --dump resolve --json` as the
+session's user, with the answers on standard input and the root probe's payload, as a plan gets
+it, so Free after is the plan's free space less the picks. It runs 300 ms after the last request,
+so a run of ticks asks once, and every change of the tree's picks requests one; so does opening the
+page and a plan that changes while it is shown, as a network joined there does. A request while
+one runs waits for it, and that answer, for picks since changed, is dropped for a run with the
+picks as they stand. The answer gives the tree its locks, its "+N packages" and the native
+programs' sizes, and a size once learnt is kept. Nothing in the window works out a dependency.
+
+How the native programs arrive is said once, above the tree. They arrive in one of three ways:
+
+- *From the medium*, when the plan's `medium` is true. The text says no network is needed.
 - *Only recorded*, when the plan's `medium` is not true and either the medium names no binary host
-  or the plan's `network` is false. In that case the line above them says why.
+  or the plan's `network` is false. In that case the text says why.
 - *Downloaded during the install*, in every other case.
 
-When the groups are only recorded, the line depends on the cause:
+When they are only recorded, the text depends on the cause:
 
-- With a binary host named but no network, it says no network was found and that the groups are
+- With a binary host named but no network, it says no network was found and that the programs are
   installed after the first boot once there is a network. A **Connect to a Network…** button
   under it opens System Settings' network page (`kcmshell6 kcm_networkmanagement`, through
   QProcess). The plan is asked for again when that window closes, so a network joined there turns
-  the groups back into a download.
-- With no binary host named, it says the system names no package server and that the groups are
+  the programs back into a download.
+- With no binary host named, it says the system names no package server and that the programs are
   installed once one answers.
 
 Either way it gives the command on a line of its own, so the label's wrapping never splits it:
 `sudo kdos update install --pending` when the Account page's Administrator is ticked or the
-install is OEM, `su -c 'kdos update install --pending'` otherwise. On a medium that names no
-binary host, each row's accessible name gives the same command.
+install is OEM, `su -c 'kdos update install --pending'` otherwise.
 
 **Summary.** Shows `kinstall --dump plan` for these answers, so what it shows is what runs, and
 refuses answers the backend would refuse (the answers check, then the target check).
@@ -2665,7 +2919,12 @@ refuses answers the backend would refuse (the answers check, then the target che
 - The swap row gives the plan's `swap_mb` and the kind made (`Backend::swapText`): "a volume in the
   group" when the plan's `lvm.swap_mb` is set (the A/B layout), otherwise "a partition" or "a file
   in the root" by its `swap`.
-- The native groups appear as **KDOS applications**, with one of four texts:
+- The plan's boxed picks (`apps`) appear as **Applications**: each group by its description and
+  each application picked alone by its name, then how many applications they hold (the plan's
+  `apps_count`, each application once however many picks hold it), the plan's `apps_bytes`
+  estimate, and that the first login offers to build them.
+- The native groups by title and the ports picked alone (`ports`) by name appear as **KDOS
+  applications**, shown whenever either is non-empty, with one of four texts:
   - "installed from this medium during the install" when the plan's `binhost` and `medium` are
     true;
   - "downloaded during the install" when its `binhost` is true and its `network` is not false;
@@ -2675,22 +2934,61 @@ refuses answers the backend would refuse (the answers check, then the target che
     line of its own, in the form the plan's `wheel` and `oem` say the first account can run.
 - When the plan's `root_free_bytes` is under its `root_low_bytes`, a warning reads "The system will
   have <size> free after the install: too little for application groups or boxed apps".
-- Labels sit beside their values. Each value wraps within its column and asks for at most 34 grid
-  units, because Kirigami's form stacks every label above its value as soon as one value is wider
-  than the room beside its label.
+- The answers are two readouts, Disk and You, their keys padded to one width so the two line up.
+- The steps that will run follow as step marks, numbered, with what each does: `[    ]` for a step
+  that will run and `[SKIP]` for one the plan skips.
 
-**Install.** Shows the steps and their progress from the event stream, and a bar over the whole
-install. The bar's position is the weights of the steps done plus the running step's fraction of
-its own, over the weights of the steps not skipped. The warnings so far are listed as the Done
-page lists them.
+**Install.** A split: the steps on the left, the console on the right.
+
+- **The steps.** Each step and its progress from the event stream, under a bar over the whole
+  install. A step is a step mark and its title in the fixed-width font: `[ OK ]` done,
+  `[ .. ]` running (in the neutral colour, with its percentage), `[FAIL]` failed (in the negative
+  colour), `[SKIP]` skipped and `[    ]` waiting; a state the stream does not send reads as
+  waiting. The bar's position is the weights of the steps done plus the running step's fraction
+  of its own, over the weights of the steps not skipped. The warnings so far are listed under the
+  steps as the Done page lists them.
+- **The console** (`ConsoleView`, fed by `EventStream`'s `LogModel`) shows every line the stream
+  carries, in the fixed-width font (`Kirigami.Theme.fixedWidthFont`), one kind per colour role:
+  - each command, the `L` lines starting `$ `, in `textColor`;
+  - what the commands printed, the other `L` lines, in `disabledTextColor`;
+  - each step begun as `==> <step>`, in bold, and a skipped one as `==> <step>: skipped`;
+  - the step's note in `neutralTextColor`; the notes come several a second during a copy, so a
+    note that follows a note replaces it, as a terminal's carriage return would;
+  - each warning as `warning: …`, once, in `neutralTextColor`;
+  - the failure as `failed: …`, in bold `negativeTextColor`, whether it came in an `F` line, as an
+    exit status with no reason, or as the backend stopping with no exit line.
+
+  A block cursor stands after the last line while the install runs, steady when animations are
+  off (`Kirigami.Units.longDuration` of 1 ms or less), blinking otherwise.
+- **Following.** The console keeps to the newest line. Any move away from the end stops that, so
+  a line being read is not pulled away: a drag, the wheel, the scroll bar, or `Up`, `Page Up` or
+  `Home` with the console focused. **Follow**, `End`, a move that ends at the bottom, or the log
+  cleared for an install run again from the Summary starts it again, so a second failure is shown
+  wherever the reader left the first. The jump is instant, with no scrolling animation.
+- **Maximise** gives the console the whole page and moves the bar into the console's header;
+  **Restore** brings the steps back. On a page narrower than 36 grid units (the window at its
+  minimum width) the console sits under the steps instead, and the page scrolls.
+- **Save Log…** asks where to save, starting at `~/kinstall.log`, and writes every line the
+  console received (`Backend::saveLog`), the ones before the display cap included. A save that
+  fails says why in the window's error message, and a later save that works takes it away.
+- **Its size.** The console offers a view only the newest 20,000 lines (`LogModel::DisplayCap`) and
+  keeps every line for Save Log, so a copy that logs a line per file it cannot read leaves the
+  window answering.
+- **A screen reader** reads the console as static text, line by line when navigated to, and is
+  never told of the stream as it arrives. A step begun, a warning and the failure are announced,
+  each at least 1.5 seconds after the one before, because Orca drops an announcement that comes
+  close behind another; a step still waiting its turn gives way to the step after it.
 
 **Done.** Says how the install ended.
 
 - On success: "Restart into KDOS, and take the install medium out when the screen goes dark.", the
   warnings (one bullet each, a repeated one once, each starting with a capital and its commands
   set as code) and **Restart Now**.
-- On a failure: `kinstall`'s reason, the end of the log when `kinstall` sent any, and **Back to the
+- On a failure: `kinstall`'s reason, the same console holding every line (once `kinstall` has
+  sent an event), at its end so the lines before the failure are in sight, and **Back to the
   Summary**.
+- **Save Log…**, whenever `kinstall` ran, saves the console's whole log as the Install page's
+  does.
 - **Open the Log**, whenever `kinstall` ran and the session may read the log, opens it as
   `text/plain` through KIO in the default text editor, with no application chooser.
 
@@ -2701,23 +2999,27 @@ The rest of this section is how the window works underneath: where it gets its f
 asks for root, and what happens when it is closed or the install fails.
 
 **It is a front end and nothing more.** It learns about the machine from `kinstall --dump
-probe|look|apps|plan --json`, run as the session's user. A dump prints what the
+probe|look|apps|plan|resolve --json`, run as the session's user. A dump prints what the
 installer knows or would do, and writes nothing to a disk; see
 [Checking before installing: the dumps](#checking-before-installing-the-dumps).
-The answers so far go in on standard input for `probe`, `plan` and every `apps` dump after the
-first. A probe run as the user reads what it may not open from udev's database.
+The answers so far go in on standard input for `probe`, `plan`, `resolve` and every `apps` dump
+after the first. A probe run as the user reads what it may not open from udev's database.
 
 **Three dumps run as root on the live medium.** The window knows it is on the live medium when the
 root filesystem is an overlay, which is the probe's own test. There, the first probe, **Look
 Again** and the Summary's plan run `pkexec
 /usr/bin/kinstall --config - --dump probe|plan --json` under the install's own polkit action,
-`io.kdos.installer.run`, which the live rule grants with no password. Root is needed for two
+`io.kdos.installer.run`, which the live rule grants with no password. Root is needed for three
 reasons:
 
 - Only a root probe activates the LVM volume groups the live boot leaves inactive, whose volumes
   would otherwise be missing from the root list.
 - Only a root plan sees an inactive volume group named `kdos`, which the install would refuse
   (see [Volume-group name clashes](#volume-group-name-clashes)).
+- Only a root probe fetches the release's binhost index, which the Applications page's
+  resolutions, run as the user, read for their packages and sizes. The probe starts the fetch and
+  answers without waiting for it (see `resolve` under
+  [Checking before installing: the dumps](#checking-before-installing-the-dumps)).
 
 Where `pkexec` is missing or the request is refused, the dump runs again as the user.
 
@@ -2726,7 +3028,8 @@ the user, it cannot enter what only root may, so it measures a smaller system th
 check made from it would accept a swap a mebibyte larger than the Summary's root plan does.
 
 The window therefore keeps the `payload_kb` and `appbox_kb` of the last root probe. It passes
-them, with `--payload-kb` and `--appbox-kb`, to every plan and to every probe run as the user. The
+them, with `--payload-kb` and `--appbox-kb`, to every plan, to every resolution and to every probe
+run as the user. The
 install itself measures its own.
 
 A probe given the payload walks nothing, so its `copy_system_bytes` and `copy_store_bytes` are
@@ -2736,7 +3039,8 @@ grown since.
 
 **Dumps that overlap.** A probe asked for while the first root probe still runs (the Disk page asks
 on every visit) waits for it, so its figures are kept. Until then the Disk page's swap check runs
-as root too, as the Summary's does. Otherwise a newer dump supersedes an older one of its kind, and
+as root too, as the Summary's does. A resolution asked for while one runs waits for it (see the
+Applications page above). Otherwise a newer dump supersedes an older one of its kind, and
 a superseded user dump is killed. A root dump cannot be signalled by the session's user, so it runs
 to its end and its answer is dropped. Neither the window nor quitting waits for it.
 
@@ -2873,7 +3177,8 @@ names that path: one built from an earlier edit of the same sources passes it.
 | `kinstall-core/install.c` | The install steps, run in a child process, and the line protocol it reports on |
 | `kinstall-core/desktop.c` | The files that make the machine a KDOS Plasma desktop: SDDM's autologin, the look in `/etc/xdg`, the login screen's set, and the keyboard |
 | `kinstall-core/conf.c` | The defaults, the answer file, the answers check, the service list, the filesystem table and the slot sizing |
-| `kinstall-core/dump.c` | `--dump probe`, `plan`, `apps` and `look` |
+| `kinstall-core/dump.c` | `--dump probe`, `plan`, `apps`, `resolve` and `look` |
+| `kinstall-core/resolve.c` | What the chosen groups and ports bring: the dry runs of the release's solver, merged, what needs each package, the recipes' closure when there is no index, and the room left |
 | `kinstall-core/events.c` | `--events json` |
 | `kinstall-core/kinstall-core.h` | The shared types, the sizing and copy constants, and the version, `KI_VERSION` |
 | `kdos-installer/pages.c` | The eleven wizard pages |

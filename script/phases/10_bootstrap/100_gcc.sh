@@ -61,10 +61,17 @@ mkdir -p build && cd build
     CXXFLAGS_FOR_TARGET="$CXXFLAGS -nostdinc++" \
     LDFLAGS_FOR_TARGET=-L$PWD/$KDOS_TARGET/libgcc
 
-make BUILD_INFO=no-info LIBGCC2_DEBUG_CFLAGS=-g0
-make DESTDIR=$SYSROOT install BUILD_INFO=no-info LIBGCC2_DEBUG_CFLAGS=-g0
+make BUILD_INFO=no-info
+make DESTDIR=$SYSROOT install BUILD_INFO=no-info
 
 ln -sv gcc $SYSROOT/usr/bin/cc
+
+# libgcc compiles with its own -g, and no make variable reaches it: GCC's
+# top-level Makefile passes none down. Every port 20_selfhost builds before
+# its gcc links pieces of this libgcc.a and would ship that DWARF.
+$KDOS_TARGET-strip --strip-debug --enable-deterministic-archives \
+    $SYSROOT/usr/lib/gcc/$KDOS_TARGET/$GCC_VER/libgcc{,_eh}.a \
+    $SYSROOT/usr/lib/libgcc_s.so.1
 
 # No libtool archive outlives this step. Each names this build directory in
 # a -L and the runtime directory as an RPATH, and libtool copies both into

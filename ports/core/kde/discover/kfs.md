@@ -192,6 +192,14 @@ so without the patch no list says which applications are boxed and the page read
 app". It applies after `ratings-need-reviews.patch`, which changes the same page, and is to be
 offered upstream.
 
+`sysupdate-call-timeout.patch` makes the system-update backend call `org.freedesktop.sysupdate1`
+with no timeout, on the target proxy and on the job proxy that cancels. Upstream calls with
+D-Bus's default of 25 seconds. [kdos-sysupdated](#port-kdos-sysupdated) answers `Acquire`,
+`Install`, `CheckNew` and `Cancel` only after polkit has decided, which can wait for a password,
+and goes on with the update whatever became of the call. Without the patch, an `Install` whose
+password prompt stays open past 25 seconds shows "Update Issue" and "Did not receive a reply" for
+an update that armed its slot. It applies last and is to be offered upstream.
+
 ## Notes
 
 The last line of `build.sh` fails the build unless `/usr/lib/qt6/plugins/discover/` holds exactly

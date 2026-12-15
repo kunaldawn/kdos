@@ -252,7 +252,7 @@ The image phase does two more things. It removes any such catalogue or manual th
 unowned (see
 [Unowned documentation and catalogues](../15-image/020-cleanup.md#unowned-documentation-and-catalogues)).
 It also stops on any unowned file left under `/usr/share/locale`, `man`, `doc` or `info` (see
-[The four checks](../15-image/087-gates.md#the-four-checks)).
+[The five checks](../15-image/087-gates.md#the-five-checks)).
 
 ## See also
 

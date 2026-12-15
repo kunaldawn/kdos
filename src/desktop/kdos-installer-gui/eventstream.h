@@ -9,8 +9,10 @@
  *
  * One JSON object per line, as kinstall-core's events.c documents: the plan,
  * the step events, the exit. The steps become a list model the page draws;
- * the log and the warnings are kept for the Done page. Bytes arrive as the
- * pipe delivers them, so a line is only read once its newline has come.
+ * every line, the notes, the warnings, the failure and each step begun go to
+ * the console's LogModel as well; the warnings are also kept for the Done
+ * page's list. Bytes arrive as the pipe delivers them, so a line is only read
+ * once its newline has come.
  */
 
 #pragma once
@@ -19,6 +21,8 @@
 #include <QByteArray>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
+
+#include "logmodel.h"
 
 namespace Kdos
 {
@@ -40,7 +44,8 @@ class EventStream : public QAbstractListModel
      * the clock. */
     Q_PROPERTY(double overall READ overall NOTIFY progressChanged)
     Q_PROPERTY(QStringList warnings READ warnings NOTIFY warningsChanged)
-    Q_PROPERTY(QStringList log READ log NOTIFY logChanged)
+    /* The console: every line of the install, cleared by reset(). */
+    Q_PROPERTY(Kdos::LogModel *log READ log CONSTANT)
     Q_PROPERTY(QString failure READ failure NOTIFY finished)
     /* -1 while running, else the exit line's status. */
     Q_PROPERTY(int status READ status NOTIFY finished)
@@ -80,7 +85,7 @@ public:
     QString note() const { return m_note; }
     double overall() const;
     QStringList warnings() const { return m_warnings; }
-    QStringList log() const { return m_log; }
+    LogModel *log() const { return m_log; }
     QString failure() const { return m_failure; }
     int status() const { return m_status; }
     bool started() const { return m_started; }
@@ -88,7 +93,6 @@ public:
 Q_SIGNALS:
     void progressChanged();
     void warningsChanged();
-    void logChanged();
     void finished();
 
 private:
@@ -107,7 +111,7 @@ private:
     int m_current = -1;
     QString m_note;
     QStringList m_warnings;
-    QStringList m_log;
+    LogModel *m_log;
     QString m_failure;
     int m_status = -1;
     bool m_started = false;

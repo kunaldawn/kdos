@@ -104,7 +104,8 @@ sudo pkill -x sddm
 SDDM is not a service, so there is no service to restart. Instead, `init`, the first process
 on the system, respawns `kdos-dm`: whenever `kdos-dm` exits, `init` starts it again. `kdos-dm`
 then starts SDDM again. If SDDM exits three times within a minute, `kdos-dm` puts a text password
-prompt on `tty1` instead, and tries SDDM again once the minute is past.
+prompt on `tty1` instead. Logging out of that prompt starts `kdos-dm` again, which tries SDDM
+once none of those three exits is inside the minute any more.
 
 ### Starting the desktop by hand from tty2
 
@@ -199,4 +200,4 @@ with the wrong environment or bus; see
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 447.* Previous: [446. Diagnostics](diagnostics.md) · [Contents](../README.md) · Next: [448. Recovering an unbootable system](recovering-an-unbootable-system.md)
+*Part XVI. System administration, chapter 448.* Previous: [447. Diagnostics](diagnostics.md) · [Contents](../README.md) · Next: [449. Recovering an unbootable system](recovering-an-unbootable-system.md)

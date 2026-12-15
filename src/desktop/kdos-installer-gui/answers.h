@@ -17,6 +17,7 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 namespace Kdos
@@ -60,8 +61,12 @@ class Answers : public QObject
     Q_PROPERTY(QString theme MEMBER m_theme NOTIFY changed)
     Q_PROPERTY(QString desk MEMBER m_desk NOTIFY changed)
     Q_PROPERTY(bool alienApps MEMBER m_alienApps NOTIFY changed)
+    /* Boxed group ids and catalogue app ids (app.gimp): `apps =`. */
     Q_PROPERTY(QStringList apps MEMBER m_apps NOTIFY changed)
+    /* Native group ids, from /ports/groups: `groups =`. */
     Q_PROPERTY(QStringList groups MEMBER m_groups NOTIFY changed)
+    /* Single native ports, outside any group picked whole: `ports =`. */
+    Q_PROPERTY(QStringList ports MEMBER m_ports NOTIFY changed)
 
 public:
     explicit Answers(QObject *parent = nullptr);
@@ -87,14 +92,10 @@ public:
     Q_INVOKABLE bool usernameReserved(const QString &name) const;
     void setReservedNames(const QStringList &names);
 
-    Q_INVOKABLE void setAppChosen(const QString &group, bool chosen);
-    /* A native group, from /ports/groups: `groups =` in the answer file. */
-    Q_INVOKABLE void setGroupChosen(const QString &group, bool chosen);
-    /* The language groups the keyboard or the time zone points at (the
-     * apps dump's `why`). Only what changed since the last call is
-     * applied: a group newly pointed at is ticked, one no longer pointed
-     * at is unticked, and an untick of a group still pointed at stays. */
-    void suggestGroups(const QStringList &groups);
+    /* The application tree's picks (AppTreeModel::picks()) as `groups`,
+     * `ports` and `apps`, each list replaced whole; Backend hands over
+     * every change of them, and nothing else sets the three. */
+    void setPicks(const QVariantMap &picks);
 
     QString disk() const { return m_disk; }
     bool oem() const { return m_oem; }
@@ -135,7 +136,7 @@ private:
     bool m_alienApps = true;
     QStringList m_apps;
     QStringList m_groups;
-    QStringList m_suggested;
+    QStringList m_ports;
     QStringList m_reserved;
 };
 

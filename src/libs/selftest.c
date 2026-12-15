@@ -941,6 +941,56 @@ static void test_trash(void)
 	}
 
 	/*
+	 * A FILE OTHERS HOLD A LINK TO IS REPLACED, NEVER REWRITTEN IN PLACE.
+	 * kb_replace_all gives the name a new inode: a hard link made before
+	 * the write keeps the old bytes whole, and a reader that opened the
+	 * old file reads the old bytes to its end. Its temporary name starts
+	 * with a dot, so a walk that skips dot-names (the package database,
+	 * a binhost's file list) never takes a leftover for an entry.
+	 */
+	{
+		struct stat st, lst;
+		char lk[440], rd[64];
+		snprintf(p, sizeof(p), "%s/entry", work);
+		snprintf(lk, sizeof(lk), "%s/entry.lane", work);
+		ok(kb_replace_all(p, "1.0 1\n./a\n", 10) == 0,
+		   "replace creates a missing file");
+		ok(stat(p, &st) == 0 && st.st_size == 10 &&
+			   (st.st_mode & 0777) == 0644,
+		   "with all of its bytes, 0644");
+		ok(link(p, lk) == 0, "a second name for it");
+		int rfd = open(p, O_RDONLY | O_CLOEXEC);
+		ok(kb_replace_all(p, "2.0 1\n", 6) == 0, "replace it");
+		ok(kb_read_file(p, rd, sizeof(rd)) == 6 &&
+			   !strncmp(rd, "2.0 1\n", 6),
+		   "the name holds the new bytes");
+		ok(kb_read_file(lk, rd, sizeof(rd)) == 10 &&
+			   !strncmp(rd, "1.0 1\n./a\n", 10),
+		   "the other name keeps the old bytes");
+		ok(stat(p, &st) == 0 && stat(lk, &lst) == 0 &&
+			   st.st_ino != lst.st_ino,
+		   "the name is a new inode");
+		ssize_t got = rfd >= 0 ? read(rfd, rd, sizeof(rd)) : -1;
+		ok(got == 10, "a reader already open reads the old file whole");
+		if (rfd >= 0)
+			close(rfd);
+		char **left = kb_listdir(work, NULL);
+		int stray = 0;
+		for (char **e = left; e && *e; e++)
+			if (strcmp(*e, "entry") && strcmp(*e, "entry.lane") &&
+			    strcmp(*e, "a") && strcmp(*e, "b"))
+				stray++;
+		kb_strv_free(left);
+		ok(stray == 0, "no temporary file left beside it");
+		snprintf(lk, sizeof(lk), "%s/no-such-dir/entry", work);
+		ok(kb_replace_all(lk, "x", 1) != 0,
+		   "a directory that is not there fails the write");
+		unlink(p);
+		snprintf(lk, sizeof(lk), "%s/entry.lane", work);
+		unlink(lk);
+	}
+
+	/*
 	 * NIGHT LIGHT IS A TRANSFORM, and the scheme has to survive it. Eight
 	 * bits do not divide back: a blue scaled down and up again is not the
 	 * blue it started as, so turning the toggle off must return to the

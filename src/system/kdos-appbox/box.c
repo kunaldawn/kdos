@@ -1704,6 +1704,15 @@ void profile_print(const Profile *p)
 		       profile_private_pids(p) ? "--unshare-process" : "--pid host");
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
 		       p->privhome ? "--home" : "the user's own $HOME");
+		/*
+		 * distrobox-init binds /run/media in at every start whatever the
+		 * home, so a private home keeps the box from the user's files but
+		 * not from a stick or a second disk.
+		 */
+		if (p->privhome)
+			printf("            ! home=private does not withhold /run/media"
+			       " — distrobox binds it in at every start, so the box"
+			       " reaches every mounted stick and second disk\n");
 	} else {
 		printf("network     = %-11s %s\n",
 		       p->netnone ? "none" : p->netns ? "private" : "host",
@@ -1725,9 +1734,10 @@ void profile_print(const Profile *p)
 			putchar('\n');
 		} else
 			printf("processes   = %-11s --pid host\n", "shared");
+		/* pack_box_create binds /run/media with a shared home alone. */
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
-		       p->privhome ? "its layer directory's home, bound at $HOME"
-				   : "the user's own $HOME, bound in");
+		       p->privhome ? "its layer directory's home, bound at $HOME; no /run/media"
+				   : "the user's own $HOME and /run/media, bound in");
 	}
 	/*
 	 * A SHARED HOME IS A WAY OUT, and the profile says so wherever it is

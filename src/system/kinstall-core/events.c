@@ -174,6 +174,7 @@ int ki_events_run(void)
 		probe_payload();
 	ki_apps_enter();
 	ki_groups_enter();
+	ki_ports_enter();
 	install_plan();
 	plan_line();
 

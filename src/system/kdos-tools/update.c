@@ -177,9 +177,11 @@ void bootctl_root_version(const char *root, char *out, size_t n);
 
 /* ── where things are ──────────────────────────────────────────────────── */
 
-/* $KDOS_UPDATE_STATE beats the default, so a test run records its outcome
- * away from the machine's own and leaves the update document alone
- * (doc_refresh). The lock and the last tree's signature live beside it. */
+/* $KDOS_UPDATE_STATE beats the default: the selftest, and kinstall's
+ * resolution on the live medium (resolve.c), record the outcome away from the
+ * machine's own and leave the update document alone (doc_refresh). The lock
+ * and the last tree's signature live beside it. Removing the variable puts the
+ * installer's resolution on the live root's state. */
 static const char *state_path(void)
 {
 	const char *e = getenv("KDOS_UPDATE_STATE");
@@ -188,15 +190,17 @@ static const char *state_path(void)
 
 /* The binhost cache: the verified index, the packages downloaded for an
  * apply, and the keyring copy a slot's kpkg verifies them with.
- * $KDOS_UPDATE_CACHE moves it for a test. */
+ * $KDOS_UPDATE_CACHE moves it, as the selftest does and as kinstall's
+ * resolution does to keep everything in its RAM cache under /run; without it
+ * the installer's resolutions, run as the user, find no index. */
 static const char *cache_dir(void)
 {
 	const char *e = getenv("KDOS_UPDATE_CACHE");
 	return e && *e ? e : BINHOST_CACHE;
 }
 
-/* The verified image manifest and its origin. Beside the binhost cache under
- * $KDOS_UPDATE_CACHE, for a test. */
+/* The verified image manifest and its origin, beside the binhost cache when
+ * $KDOS_UPDATE_CACHE moves it. */
 static void image_dir(char *out, size_t cap)
 {
 	const char *e = getenv("KDOS_UPDATE_CACHE");
@@ -7604,7 +7608,7 @@ static int cache_room(long long need, char *why, size_t cap)
 /*
  * 0 when the root an install writes (`root`, or /) has room for `inst` bytes
  * of installed packages, and for the `dl` bytes of their downloads too when
- * the cache is on the same filesystem, with ROOT_KEEP left over; -1 with the
+ * the cache is on the same filesystem, with root_keep left over; -1 with the
  * reason in `why` when it has not. `inst` is the packages' `I:` sizes, the
  * build tools a run that builds installs first among them; a development
  * facet restored to an installed package is counted by its download alone,
@@ -7618,6 +7622,12 @@ static int cache_room(long long need, char *why, size_t cap)
  * session is not root.
  */
 #define ROOT_KEEP (128LL << 20)
+/* What this run keeps free: ROOT_KEEP, or `install --keep <MiB>`, which the
+ * installer passes with its swap file's size on top, since the swap file is
+ * made after the groups and a group that took its room would leave the
+ * machine with no swap. A group's members, run within the group's
+ * cmd_install, keep the same. */
+static long long root_keep = ROOT_KEEP;
 
 static int nearest_stat(const char *path, struct stat *st, struct statvfs *sv)
 {
@@ -7646,7 +7656,8 @@ static int root_room(const char *root, long long inst, long long dl,
 	shared = nearest_stat(cache_dir(), &cs, NULL) == 0 &&
 		 cs.st_dev == rs.st_dev && dl > 0;
 	unsigned long long avail = (unsigned long long)sv.f_bavail * sv.f_frsize;
-	unsigned long long need = (unsigned long long)inst + ROOT_KEEP +
+	unsigned long long need = (unsigned long long)inst +
+				  (unsigned long long)root_keep +
 				  (shared ? (unsigned long long)dl : 0);
 	if (need <= avail)
 		return 0;
@@ -7888,9 +7899,9 @@ static void order_build_set(const KpConf *c, const BhIndex *ix,
 
 /*
  * `kdos update install [--dry-run] [--prebuilt | --source]
- *  [--build-deps=prebuilt|source] <port>`: one port, and every package it
- * lacks, into the RUNNING root. Discover's ports helper runs it as root
- * through pkexec.
+ *  [--build-deps=prebuilt|source] [--keep MiB] <port>`: one port, and every
+ * package it lacks, into the RUNNING root. Discover's ports helper runs it
+ * as root through pkexec.
  *
  * THE ROUTE. --prebuilt takes the port and everything it lacks to run from
  * the release binhost `kdos update fetch` keeps in /var/lib/kdos/binhost —
@@ -7926,7 +7937,8 @@ static void order_build_set(const KpConf *c, const BhIndex *ix,
  * package goes in through `kpkg binhost` under KPKG_REQUIRE_SIG with the
  * keyring copied into the cache. The bytes to download are measured against
  * the free space where the cache is before the first one, and an install
- * they would not fit is refused, dry run included, naming both. Each package
+ * they would not fit is refused, dry run included, naming both; so is one
+ * the root has no room for with root_keep (--keep) left over. Each package
  * records its route in the origin
  * file as it is installed, so an install stopped half way keeps what
  * finished; the port joins the world set only after everything installed.
@@ -8082,6 +8094,21 @@ static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 	return r;
 }
 
+/* `--keep`'s word as bytes: a whole number of MiB up to 16 TiB, or -1. */
+static long long keep_parse(const char *s)
+{
+	char *end;
+	long long mb;
+
+	if (!isdigit((unsigned char)s[0]))
+		return -1;
+	errno = 0;
+	mb = strtoll(s, &end, 10);
+	if (errno || *end || mb > (16LL << 20))
+		return -1;
+	return mb << 20;
+}
+
 static int cmd_install(const KpConf *c, int argc, char **argv)
 {
 	int dry = 0, mode = -1, deps = -1, pending = 0, dev = 0, ndev = 0;
@@ -8102,6 +8129,9 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 		else if (!strcmp(argv[i], "--root") && i + 1 < argc &&
 			 argv[i + 1][0] == '/')
 			root = argv[++i];
+		else if (!strcmp(argv[i], "--keep") && i + 1 < argc &&
+			 keep_parse(argv[i + 1]) >= 0)
+			root_keep = keep_parse(argv[++i]);
 		else if (!strcmp(argv[i], "--prebuilt"))
 			mode = ROUTE_PREBUILT;
 		else if (!strcmp(argv[i], "--source"))
@@ -8124,8 +8154,8 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 	    (devdeps && !dev)) {
 		fprintf(stderr, "usage: kdos update install [--dry-run] "
 				"[--prebuilt | --source] "
-				"[--build-deps=prebuilt|source] [--root DIR] "
-				"<port|group>\n"
+				"[--build-deps=prebuilt|source] [--keep MiB] "
+				"[--root DIR] <port|group>\n"
 				"       kdos update install [--dry-run] "
 				"[--prebuilt | --source] --pending\n"
 				"       kdos update install [--dry-run] --dev "

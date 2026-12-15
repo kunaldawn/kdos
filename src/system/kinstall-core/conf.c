@@ -408,6 +408,40 @@ static int yes(const char *v)
  * answers check refuses it by name instead. */
 static int disk_cut;
 
+/*
+ * A SPACE-SEPARATED LIST INTO A FIELD WORD BY WORD: `apps`, `groups` and
+ * `ports`. A word that does not fit whole is left off, with every word
+ * after it, and each is named on standard error as an unknown port is.
+ * Cut inside a word, a value names another program (`pod` for `podman`)
+ * or none, and a pick lost without a word installs less than was chosen.
+ */
+static void set_words(const char *key, char *dst, size_t cap, const char *v)
+{
+	size_t l = 0;
+	int full = 0;
+
+	dst[0] = '\0';
+	while (*v) {
+		size_t wl;
+
+		v += strspn(v, " \t");
+		wl = strcspn(v, " \t");
+		if (!wl)
+			break;
+		if (!full && l + (l ? 1 : 0) + wl + 1 <= cap) {
+			if (l)
+				dst[l++] = ' ';
+			memcpy(dst + l, v, wl);
+			dst[l += wl] = '\0';
+		} else {
+			full = 1;
+			fprintf(stderr, "kinstall: %s: '%.*s' does not fit; "
+					"dropped\n", key, (int)wl, v);
+		}
+		v += wl;
+	}
+}
+
 /* -1 for a key this installer does not know. */
 static int set_kv(const char *k, const char *v)
 {
@@ -485,15 +519,20 @@ static int set_kv(const char *k, const char *v)
 		kb_strlcpy(cfg.desk, v, sizeof(cfg.desk));
 	else if (!strcmp(k, "alien_apps"))
 		cfg.with_appbox = atoi(v);
-	/* Space-separated catalogue group ids, or `none`. An id no group has
-	 * is dropped — see ki_apps_enter(); refusing would leave a machine with
-	 * no operating system over a misspelling. */
+	/* Space-separated catalogue group and application ids, or `none`. A
+	 * name the catalogue does not have is dropped — see ki_apps_enter();
+	 * refusing would leave a machine with no operating system over a
+	 * misspelling. */
 	else if (!strcmp(k, "apps"))
-		kb_strlcpy(cfg.apps, v, sizeof(cfg.apps));
+		set_words(k, cfg.apps, sizeof(cfg.apps), v);
+	/* Native ports, or `none`; a name the tree has no recipe for is
+	 * dropped and named, for the same reason (ki_ports_enter()). */
+	else if (!strcmp(k, "ports"))
+		set_words(k, cfg.ports, sizeof(cfg.ports), v);
 	/* Native group ids, or `none`; an id no group has is ignored, since
 	 * a group is something extra and the system installs without it. */
 	else if (!strcmp(k, "groups")) {
-		kb_strlcpy(cfg.groups, v, sizeof(cfg.groups));
+		set_words(k, cfg.groups, sizeof(cfg.groups), v);
 		cfg.groups_set = 1;
 	}
 	else if (!strcmp(k, "reboot"))
@@ -536,14 +575,29 @@ static int read_stdin(char *buf, size_t cap)
 	return (int)n;
 }
 
+/* The most standard input carries: twice conf_save()'s buffer. */
+#define CONF_STDIN_CAP 32768
+
 int conf_load(const char *path)
 {
-	char buf[8192];
-	int rc = !strcmp(path, "-") ? read_stdin(buf, sizeof(buf))
-				    : kb_read_file(path, buf, sizeof(buf));
+	/* A file is read whole, however long: a fixed buffer would stop
+	 * inside a line and hand set_kv() a key with half its value. */
+	size_t len = 0;
+	char *buf;
 
-	if (rc < 0)
+	if (!strcmp(path, "-")) {
+		int rc;
+
+		buf = kb_calloc(1, CONF_STDIN_CAP);
+		rc = read_stdin(buf, CONF_STDIN_CAP);
+		len = CONF_STDIN_CAP;
+		if (rc < 0) {
+			free(buf);
+			return -1;
+		}
+	} else if (!(buf = kb_read_all(path, &len))) {
 		return -1;
+	}
 
 	char *save = NULL;
 	for (char *line = strtok_r(buf, "\n", &save); line;
@@ -572,15 +626,18 @@ int conf_load(const char *path)
 			fprintf(stderr, "kinstall: %s: unknown key '%s' ignored\n",
 				!strcmp(path, "-") ? "standard input" : path, k);
 	}
-	/* The secrets leave the stack copy: cfg holds the one copy crypt()
+	/* The secrets leave the read copy: cfg holds the one copy crypt()
 	 * and cryptsetup need. */
-	memset(buf, 0, sizeof(buf));
+	explicit_bzero(buf, len);
+	free(buf);
 	return 0;
 }
 
 int conf_save(const char *path)
 {
-	char buf[4096], svc[256] = "";
+	/* Room for every key at its longest: `apps`, `groups` and `ports`
+	 * alone take 10 KiB, and a file cut short loses its last keys. */
+	char buf[16384], svc[256] = "";
 	for (int i = 0; i < ki_nservices; i++) {
 		if (cfg.svc_off & (1u << i))
 			continue;
@@ -629,6 +686,7 @@ int conf_save(const char *path)
 		 "alien_apps     = %d\n"
 		 "apps           = %s\n"
 		 "groups         = %s\n"
+		 "ports          = %s\n"
 		 "services       = %s\n"
 		 "reboot         = %d\n",
 		 cfg.keymap, cfg.xkb_layout, cfg.xkb_variant, cfg.tz,
@@ -644,7 +702,8 @@ int conf_save(const char *path)
 		 cfg.user_wheel, cfg.root_locked,
 		 cfg.autologin ? "yes" : "no", cfg.autologin_lock,
 		 cfg.theme, cfg.desk, cfg.with_appbox, cfg.apps,
-		 cfg.groups[0] ? cfg.groups : "none", svc,
+		 cfg.groups[0] ? cfg.groups : "none",
+		 cfg.ports[0] ? cfg.ports : "none", svc,
 		 cfg.reboot_after);
 
 	return kb_write_file(path, buf);

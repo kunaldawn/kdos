@@ -87,19 +87,23 @@ This is the script that loads the ruleset at boot, and that `service start nftab
 `start` branch checks the whole ruleset with `nft -c`, which tests a file without applying it, and
 loads it only when the check passes:
 
-<!-- kfs:include fs/etc/init.d/25_nftables.sh lines=65-94 pin=51e285d29eee -->
+<!-- kfs:include fs/etc/init.d/25_nftables.sh lines=76-105 pin=7c0b8360913f -->
 
 A failed check at boot must not leave the machine with no filter, so the script has a fallback.
-When the check fails and no `inet filter` table is loaded yet, as at boot, `load_fallback` tries
-two things in order:
+When the check fails and no `inet filter` table is loaded, `load_fallback` tries three things in
+order:
 
-1. It loads `nftables.conf` without its `include` line, so without the drop-ins.
-2. When that fails too, it loads a minimal drop policy written to `/run/nftables-fallback.nft`.
+1. It loads `/run/nftables-stopped.nft`, the table the last `stop` removed. That copy exists only
+   between a stop and the next start that loads, which is what `service restart nftables` is.
+2. It loads `nftables.conf` without its `include` line, so without the drop-ins. This is the boot
+   case, since `/run` starts empty.
+3. When that fails too, it loads a minimal drop policy written to `/run/nftables-fallback.nft`.
 
 Either way the script reports `[FAIL]`, because the ruleset that is running is not the one that
 was asked for.
 
-The `stop` branch deletes `inet filter` and nothing else.
+The `stop` branch copies `inet filter` to `/run/nftables-stopped.nft`, readable by root alone,
+then deletes the table and nothing else.
 
 ## Usage
 
@@ -343,4 +347,4 @@ It was in `50-kdos-services.nft`, which `kdos-powerd` rewrites whole. Move it to
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 411.* Previous: [410. Fingerprints, FIDO keys and smart cards](fingerprint-fido-smartcards.md) · [Contents](../README.md) · Next: [412. SSH server](ssh-server.md)
+*Part XVI. System administration, chapter 412.* Previous: [411. Fingerprints, FIDO keys and smart cards](fingerprint-fido-smartcards.md) · [Contents](../README.md) · Next: [413. SSH server](ssh-server.md)

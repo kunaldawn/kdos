@@ -292,8 +292,11 @@ lock on resume still lock it.
 
 **An automatic login can start behind the lock screen.** `sddm-autologin` runs `pam_env` with
 `/etc/security/sddm-autologin.conf`, which puts `/etc/kdos/autologin-xdg` first in
-`XDG_CONFIG_DIRS` (the list of directories a program searches for its configuration). The image
-ships no such directory, so on its own the line changes nothing.
+`XDG_CONFIG_DIRS` (the list of directories a program searches for its configuration), ahead of
+`/etc/xdg`. The session's own script then puts the live and virtual-machine overlays in front of
+it where they apply (see [The session](session.md#the-environment-the-session-starts-with)), so a key the
+directory shares with an overlay is the overlay's. The image ships no such directory, so on its
+own the line changes nothing.
 
 The installer creates the directory in one case: a single-account machine with an encrypted root
 that asked for an automatic login. The directory then holds a `kscreenlockerrc` of
@@ -376,10 +379,20 @@ boot.
 ### Accounts a port creates
 
 More accounts are created when their port is installed. The port's `postinstall.sh` makes them
-with `groupadd -r` and `useradd -r`, which pick a free id: `polkitd`, `avahi`, `avahi-autoipd`,
-`clamav`, `geoclue`, `gnuhealth`, `kolibri`, `libstoragemgmt`, `maddy`,
-`minidlna`, `mosquitto`, `mumble-server`, `ngircd`, `nm-openvpn`, `nut`, `pcscd`, `postgres`,
-`prosody`, `radicale`, `tcpdump` and `usbmux`.
+with `groupadd -r` and `useradd -r`: `polkitd`, `avahi`, `avahi-autoipd`, `clamav`, `geoclue`,
+`gnuhealth`, `kolibri`, `libstoragemgmt`, `maddy`, `minidlna`, `mosquitto`, `mumble-server`,
+`ngircd`, `nm-openconnect`, `nm-openvpn`, `nut`, `pcscd`, `postgres`, `prosody`, `radicale`,
+`tcpdump`, `tor` and `usbmux`. `libwebsockets`' upstream install step would also add `lwsws` and
+`lwsws-priv` to the root it is built in; its port's patch stops that, and the image's account gate
+refuses any account the repository does not record.
+
+`useradd -r` takes the next free id, which in the build depends on the order the ports were
+installed. The image does not keep those ids: it gives every account the one
+[`ports/accounts`](../05-developer/build-system.md#account-numbers) fixes, the same in every
+release. An update keeps the machine's ids and the new root's files keep the image's, so an id
+that moved would give an account's files to another account. The accounts of 0.2 keep the ids its
+image shipped, and an account added since has a fixed id from 70 up, which `useradd -r`, handing
+out 101 to 999, never gives to an account a machine makes itself.
 
 A few of these do more than create one account:
 
@@ -401,7 +414,7 @@ The file-system build step merges these files and does not overwrite them, so ac
 added survive a rebuild of `fs/`. Where the repository and the image disagree about an entry, the
 repository wins.
 
-Two rules keep the tables consistent:
+Three rules keep the tables consistent:
 
 - Every id a shipped account uses has its own line in both `/etc/passwd` and `/etc/group`. A
   primary gid with no `/etc/group` line looks free to `groupadd -r`, which would hand it to another
@@ -409,6 +422,12 @@ Two rules keep the tables consistent:
 - Every group a udev rule names must exist. eudev logs `specified group '<x>' unknown`,
   carries on with gid 0, and grants nothing. `testing/preflight.sh` checks the rules under `fs/`
   for this.
+- Every account and group the image carries is one `fs/` or a port's hook creates, and no system
+  account has a login shell or a usable password. An upstream install that runs `useradd` in the
+  build chroot writes the image's own `/etc/passwd`, with `/bin/bash` as the shell, and no
+  package records the account; `libwebsockets` carries a patch that stops its install doing so.
+  `testing/accountcheck.py` checks every account, and a finding stops the image (see
+  [accountcheck.py](../05-developer/testing.md#accountcheckpy)).
 
 ### The groups of the desktop account
 
@@ -570,6 +589,8 @@ ruleset applied halfway would leave the input chain's drop policy in place with 
 missing. What happens after a failed check depends on what is running:
 
 - With a ruleset already running, the script keeps it.
+- With none running because a stop removed it, as in `service restart nftables`, it puts back the
+  table the stop removed, which the stop copied to `/run/nftables-stopped.nft`.
 - With none running, as at boot, it loads the file without its drop-ins. If that fails too, it
   loads a minimal drop policy (established and related traffic, loopback, the necessary ICMP and
   ICMPv6, the DHCPv6 client). It does not leave the ruleset empty, because an empty ruleset would
@@ -879,7 +900,9 @@ NetworkManager's own message to syslog (the system log).
 polkitd itself logs no allow or deny decision. Its output goes three ways:
 
 - Its own messages, such as a rules file that does not compile, go to syslog as `authpriv`, so to
-  `/var/log/auth.log`.
+  `/var/log/auth.log`. The one exception is the line `Started polkitd version <n>`, which polkitd
+  sends as `daemon` before it switches to `authpriv`, so each start of polkitd adds that line to
+  `/var/log/messages`.
 - A rule that wants a decision recorded calls `polkit.log()`, which polkitd prints on its standard
   error. `41_polkitd.sh` has `ksvc` forward that stream under `authpriv` too, so the line lands in
   `/var/log/auth.log` once, tagged `polkitd`, and not in `/var/log/messages`.
@@ -923,7 +946,7 @@ key. Where a key enforces nothing for this box, it says so beside that key.
 
 | Key | Default | Private or `none` means |
 |---|---|---|
-| `home` | shared: your whole `$HOME` | A home directory of the box's own |
+| `home` | shared: your whole `$HOME`, and `/run/media` with every stick and second disk mounted in it | A home directory of the box's own. A pack box and a store box also lose `/run/media`; a development box keeps it, because distrobox binds it in at every start, and its profile says so in a `!` line |
 | `network` | `host`: the host's network namespace | `private`: a namespace of its own; `none`: no interface at all |
 | `ipc` | shared with the host | A private IPC namespace |
 | `processes` | a pack box and a store box: a private pid namespace; a development box: the host's | A private pid namespace. In a pack box, a store box and a throwaway box its root also holds `CAP_CHECKPOINT_RESTORE`, counted only in the box's own user namespace, to choose the pid each application starts at, one of the box's tray pids. The box's `/proc/sys` stays read-only, and every application a launch starts drops the capability from its bounding set (see [The tray pids](../04-programs/kdos-appbox.md#the-tray-pids)) |
@@ -1638,16 +1661,20 @@ not there is worse off than one who knows it is missing.
   been locked, and the wallet is not opened by an automatic login.
 - **Disk encryption protects data at rest only.** It is a passphrase typed into the initramfs, not
   a TPM-sealed key, and it does nothing once the machine is running.
-- **A box is not a jail.** By default it shares your home directory, your network, `/dev`, `/sys`
-  and `/tmp`, and a development box your process table too. A malicious application in a box
-  can:
+- **A box is not a jail.** By default it shares your home directory, the USB sticks and second
+  disks mounted under `/run/media` (those mounted after the box started included), your network,
+  `/dev`, `/sys` and `/tmp`, and a development box your process table too. A malicious application
+  in a box can:
   - read and destroy your files exactly as a native one could;
+  - read, change or delete everything on a stick or second disk for as long as it is mounted;
   - write `~/.config/autostart` or `~/.bashrc`, and so decide what your next login runs outside
     every box;
   - use any device node your account can open.
 
   The private runtime directory and the filtered bus keep it away from the desktop's interfaces.
-  They do not keep it away from your data. `home = private` is the key that does.
+  They do not keep it away from your data. `home = private` is the key that does: it takes away
+  your home and `/run/media` both from a pack box or a store box. A development box keeps
+  `/run/media` whatever its home, because distrobox binds it in at every start.
 - **A box from somebody else's image, or one handed X11, reaches past its tag.** A distrobox box
   shares the session's runtime directory, with `wayland-1` and the unfiltered bus in it. Any box
   handed the X11 display can talk to Xwayland, which is one host client to KWin. Such a box is

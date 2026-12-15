@@ -1290,8 +1290,8 @@ application's box; an imported data pack is grafted. See [What does not work](#w
 ### Applications chosen during installation
 
 `kdos app install --pending` reads `/var/lib/kdos/apps-pending`, where the installer records the
-groups you ticked. The installer builds and imports nothing itself. What you ticked waits for the
-installed machine, its network and its container engine.
+groups and applications you chose. The installer builds and imports nothing itself. What you
+chose waits for the installed machine, its network and its container engine.
 
 After a failure the file is kept, so running the command again does the rest. An application
 already installed reports so and counts as done. Once everything has installed, the command
@@ -1552,6 +1552,13 @@ A box's shared directories are fixed at creation. So a box created while the pri
 not running cannot print until it is created again; see
 [Profile changes and re-creating a box](#profile-changes-and-re-creating-a-box).
 
+**USB sticks and other disks.** A boxed application opens and saves files on a USB stick or a
+second disk as one on the host does. The desktop mounts each under `/run/media/<user>/<label>`,
+and that directory is shared into every box with a shared home, sticks plugged in after the box
+started included. A pack box or a store box with `home = private` sees none of them, as it sees
+none of your home. A development box sees them whatever its home, because distrobox shares the directory
+in at every start.
+
 ## Commands that live in boxes
 
 Not all boxed software is an application you click. Fifteen catalogue applications carry a
@@ -1624,11 +1631,16 @@ A few details:
   release, which no digest can show. So `kdos app update` fetches it again whenever you run it.
 - Installing an application that is already here builds nothing and succeeds: the command prints
   `==> app.scribus is already installed`.
+- Installing an application after a KDOS update that changed its base or runtime builds that image
+  again first, so the new application does not show `update` straight away. The old image is
+  removed then if no installed application uses it; otherwise it stays until you update the
+  applications on it.
 - A box of the application's name that you made yourself over another base stops the install,
   which names the box; `kdos-box remove` it first.
-- Neither the base image `kdos/base` nor the Debian image it is built from is replaced by an
-  update, so the rebuild stands on the same base as before. Packages move to a newer snapshot when
-  a KDOS update ships a catalogue that names a later date.
+- The base image `kdos/base` is built again only when a KDOS update ships a catalogue that changes
+  it: another Debian image, a later snapshot date or other packages. The next install or update
+  then builds it over the Debian image that catalogue names, and every image above it after it.
+  Otherwise the rebuild stands on the same base as before.
 
 **Imported sets.** An imported set behaves differently. Each exported pack is stamped with the
 time of the export as its version. When a newer one is imported, `kdos-packd` keeps one superseded

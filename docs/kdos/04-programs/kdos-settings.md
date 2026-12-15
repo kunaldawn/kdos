@@ -326,6 +326,9 @@ that counts as the answer.
 An administrator turns the notification off for everyone with a `kdos-fwask.desktop` carrying
 `Hidden=true` in `/etc/xdg/autostart`.
 
+It stops on SIGTERM or SIGINT, as at logout. A signal that arrives while it waits on a daemon's
+answer takes effect when the answer comes or the two seconds it waits run out.
+
 ## Health
 
 The Health page tells you whether anything on this machine needs attention. It runs

@@ -453,6 +453,18 @@ reboot that ends [Turning NetworkManager off](#turning-networkmanager-off).
 shows NetworkManager. Finish turning NetworkManager off in its order, or run
 `sudo service stop network`, and reboot: neither program withdraws the route the other left.
 
+**A saved wired profile does not connect: *mismatching interface name*.**
+The profile is tied to an interface by name (`connection.interface-name`), and no interface has
+that name. NetworkManager then brings the cable up with an automatic *Wired connection 1* instead.
+`ip -br link` lists the names the interfaces have now. A name changes when the card moves to
+another slot or port, or when the kernel command line changes how udev names interfaces; see
+[Network interface names](../../kdos/02-user-guide/administration.md#network-interface-names). Tie
+the profile to the current name, or to no name, so that it takes any wired interface:
+
+```bash
+sudo nmcli connection modify "<profile>" connection.interface-name ""
+```
+
 **The Wi-Fi list is empty.**
 Work through these checks:
 
@@ -512,4 +524,4 @@ dispatcher and the privileged helper. See
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 414.* Previous: [413. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [415. DNS](dns.md)
+*Part XVI. System administration, chapter 415.* Previous: [414. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [416. DNS](dns.md)

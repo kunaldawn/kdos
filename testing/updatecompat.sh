@@ -93,6 +93,14 @@
 #     then the candidate's own `kdos-bootctl settle` over it, leaves no
 #     .kdos-new beside a file holding v0.2's bytes, and os-release the
 #     candidate's;
+#   - accounts: every account the ISO's /etc/passwd and /etc/group name
+#     has the same number in the slot's, and an account only the slot has
+#     takes no number of the ISO's; after v0.2's carry, which merges the two
+#     by name, no number names two accounts, and every owner and group
+#     other than root in the image manifest names the same account as in
+#     the slot's own files. The carry keeps the machine's numbers and the
+#     slot's files keep the image's, so a number that moved gives the file
+#     to another account (script/lib/accounts.py compare and carried);
 #   - port continuity: every package name v0.2 published is a port of the
 #     candidate tree, or a line `<port> <reason>` of ports/removed-v0.3, and
 #     no firmware-* port is on that list; every port of the candidate tree
@@ -662,6 +670,19 @@ fi
     fail "the slot's /etc/kdos/chroot.env does not make v0.2's B:, which the world step installs under"
 
 echo
+echo "==> the slot's account numbers against v0.2's"
+# v0.2's carry merges the machine's /etc/passwd and /etc/group into the slot
+# by name and keeps the machine's numbers, while every file of the slot keeps
+# the number the image gave it; the candidate's numbers are ports/accounts',
+# which 70_image/018_accounts.sh gives the image.
+if python3 "$REPO/script/lib/accounts.py" compare "$SR" "$SLOT" > "$W/accounts.log" 2>&1; then
+    ok "$(sed 's/^accounts: //' "$W/accounts.log")"
+else
+    grep -v ' numbered otherwise than ' "$W/accounts.log" | head -n 30 | sed 's/^accounts: /        /'
+    fail "$(tail -n1 "$W/accounts.log" | sed 's/^accounts: //'): their files belong to another account after the update"
+fi
+
+echo
 echo "==> the candidate's kpkg, with v0.2's argument vectors"
 # The slot's own programs through the slot's own loader. A link the slot
 # holds as an absolute path is resolved inside the slot.
@@ -989,6 +1010,13 @@ else
         cmp -s "$CS/etc/os-release" "$SLOT/etc/os-release" &&
             ok "os-release is the candidate's: $(grep -m1 '^PRETTY_NAME=' "$CS/etc/os-release")" ||
             fail "after the settle, /etc/os-release is not the candidate's"
+        if python3 "$REPO/script/lib/accounts.py" carried --manifest "$CAND/image/kdos-image.manifest" \
+                "$SLOT" "$CS" > "$W/carried.log" 2>&1; then
+            ok "$(sed 's/^accounts: //' "$W/carried.log")"
+        else
+            head -n 30 "$W/carried.log" | sed 's/^accounts: /        /'
+            fail "after v0.2's carry, $(grep -c . "$W/carried.log") owner(s) of the image name another account or share a number"
+        fi
     fi
     rm -rf "$CS"
 fi

@@ -1,7 +1,7 @@
 # The image
 
 <!-- kfs:phase 70_image -->
-<!-- kfs:order 010-binhost 015-pkgstore 017-stage 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 108-etc-pristine 110-iso 115-sdk -->
+<!-- kfs:order 010-binhost 015-pkgstore 017-stage 018-accounts 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 108-etc-pristine 110-iso 115-sdk -->
 
 This part follows the last phase of the build, `70_image`. A [phase](../17-appendices/glossary.md#phase)
 is one stage of the build, and this one turns the installed tree of packages into the ISO you write
@@ -15,9 +15,9 @@ and does six things in order:
 
 1. With `KDOS_MAKE_BINHOST=1`, it makes the [binary host]{.idx}, the signed set of prebuilt
    packages that machines can install from. It also trims the package store to its size limit.
-2. It trims the stage down to the [base]{.idx term="base image"} the ISO carries, and removes what
-   only the build needed. The stage is an overlay over that root, and its changes land in
-   `build/image-upper`.
+2. It trims the stage down to the [base]{.idx term="base image"} the ISO carries, gives every
+   account the number every release keeps for it, and removes what only the build needed. The
+   stage is an overlay over that root, and its changes land in `build/image-upper`.
 3. It writes the launchers, the identity stamp, the theme, the user homes and the indexes that the
    shipped system expects.
 4. It checks the result and writes a ledger of what the image spends its bytes on.
@@ -186,6 +186,9 @@ sequencing, and these orderings matter:
   out of `build/fs`'s cache, which `020_cleanup.sh` then never touches under `KDOS_IMAGE=base`.
 - `017_stage.sh` runs before every step that reads or writes the root, so each of them, and the
   ISO, sees only the base.
+- `018_accounts.sh` renumbers the accounts before any step reads an owner from `/etc/passwd` or
+  copies it: the greeter's home, the user homes and the initramfs all take the numbers the image
+  ships ([The account numbers](018-accounts.md)).
 - `030_launchers.sh` and `050_theme.sh` write into `/etc/skel`, and run before `070_user.sh`, which
   copies `/etc/skel` into every home. A skel changed after that step reaches no home on this image.
 - `040_orphans.sh` runs before the indexes: `060_udev_hwdb.sh`, `080_whatis.sh`,
@@ -224,6 +227,7 @@ their step:
 |:--|:--|
 | `010_binhost.sh` | The flag is on and no package was kept, every kept package is superseded, the index does not verify, or a current package is larger than one release asset |
 | `017_stage.sh` | `/` is not the stage's overlay, `imageset.py --check` finds a name in `ports/base`, `ports/buildonly` or `ports/groups` that does not exist, `kpkg remove` fails, or a package to remove is still installed after the removal |
+| `018_accounts.sh` | An account of the root is not in `ports/accounts`, a file carries a POSIX ACL, or a file is owned by a number no account names that the table gives to an account |
 | `020_cleanup.sh` | A Python module a package owns has no bytecode |
 | `030_launchers.sh` | No launcher table was written, or launchers survive a reconcile that found no packs |
 | `040_orphans.sh` | No recipe is found under `/ports/core`, or more than half the installed packages would be removed |
@@ -234,7 +238,7 @@ their step:
 | `080_whatis.sh` | No manual root exists, or no `mandoc.db` was written |
 | `085_fontcache.sh` | `/usr/share/fonts` is missing, no cache file was written, or fontconfig rejects it |
 | `086_swcatalog.sh` | The catalogue it wrote lists no application |
-| `087_gates.sh` | `testing/linkcheck.py` or `testing/entrycheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info`, or, with `KDOS_MAKE_BINHOST=1`, a binhost package carries no record of its run-time needs (`N:` line) |
+| `087_gates.sh` | `testing/linkcheck.py`, `testing/entrycheck.py` or `testing/accountcheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info`, or, with `KDOS_MAKE_BINHOST=1`, a binhost package carries no record of its run-time needs (`N:` line) |
 | `090_initramfs.sh` | No `readelf` reads a program's libraries; a program the initramfs carries, or a library one of them links, is installed nowhere or missing from the archive; a program that must be util-linux's or GNU's is another userland's; lvm2 is installed without `lvm`, `dmsetup`, `thin_check` or `cache_check`, or its udev rules run them from outside `/usr/sbin`; a udev rule a root needs is left out or runs a program the initramfs lacks; installed microcode left an empty or missing bundle; or `/lib/modules` is empty |
 | `100_packs.sh` | With `KDOS_PACK_KDOS=1`: `mkfs.erofs` does not honour the excludes |
 | `105_ports.sh` | `ports/shelves`, `sources.idx`, `groups`, `RELEASE`, `buildonly` or `buildheaders`, every recipe under `/ports/core`, or one of the book directories is missing; `ports/RELEASE` is over 16 KiB; the tag on `HEAD` is not a valid release name; a file over 16 MB is in the recipe tree; or no installed package's source is in `sources.idx` |

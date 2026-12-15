@@ -598,7 +598,7 @@ line gave it.
 | `ipc` | shared | create time | Whether the box has its own IPC namespace, which holds its shared memory and message queues |
 | `processes` | private for a pack box and a store box, shared for a development box | create time | Whether the box has its own PID namespace, which is its own list of processes, and so cannot see your processes. A pack box or a store box with its own starts each application at one of its tray pids, so a Chromium or Electron tray icon shows (see [The tray pids](../04-programs/kdos-appbox.md#the-tray-pids)) |
 | `devices` | shared | create time | Whether the host's `/dev` and `/sys` are shared with the box |
-| `home` | shared | create time | `private` gives the box its own home under `$XDG_DATA_HOME/kdos/boxes/<name>` (by default `~/.local/share/kdos/boxes/<name>`) instead of your `$HOME` |
+| `home` | shared | create time | `private` gives the box its own home under `$XDG_DATA_HOME/kdos/boxes/<name>` (by default `~/.local/share/kdos/boxes/<name>`) instead of your `$HOME`. On a pack box or a store box a shared home also binds `/run/media`, where udisks mounts USB sticks and second disks, and `private` leaves it out; a development box has `/run/media` whatever this key says |
 | `init` | `no` | create time | Development boxes only: `yes` passes `--init` to `distrobox create`, which runs the image's own init system as the container's first process. A pack box and a store box always run KDOS's `kdos-boxinit` first |
 | `wayland` | `yes` | next launch | `no` leaves the tagged Wayland socket `kdos-boxsock` makes out of its private runtime directory, so it can open no window. Not enforced on a development box |
 | `audio` | `yes` | next launch | `no` leaves the PipeWire and PulseAudio sockets out of the box's private runtime directory. Not enforced on a development box; see below for the sound devices |
@@ -927,6 +927,9 @@ syntax first (`nft -c`), so a ruleset that does not load is never half-applied.
 What happens when the file does not load depends on what is in force at that moment:
 
 - When a firewall is already loaded, it stays standing.
+- When none is because a stop just removed it, as in `service restart nftables`, the script puts
+  back the table the stop removed. The stop keeps a copy in `/run/nftables-stopped.nft`, readable
+  by root alone, and a start that loads this file deletes the copy.
 - When none is, as at boot, the script loads this file without its `/etc/nftables.d` drop-ins.
 - When that does not load either, the script loads a minimal drop policy written to
   `/run/nftables-fallback.nft`. It allows this machine's own connections, loopback, the ICMP and
@@ -990,6 +993,8 @@ on remount, so [`/etc/init.d/rcS`](glossary.md#rcs) also sets a few modes itself
 - It creates `/tmp/.X11-unix` and `/tmp/.ICE-unix`, root-owned at mode 1777. KWin starts no
   Xwayland without the first, and libICE refuses a second account an ICE directory the first
   session's user made.
+- It creates `/run/media`, root-owned at mode 0755, where udisks mounts removable media. Every box
+  with a shared home binds it in, and a box whose bind source is missing does not start.
 
 `mount -a` ignores swap lines, so `rcS` turns on any swap entry with `swapon -a`. The installer
 writes one for a swap partition or a swap file. The installer keeps every shipped entry: it writes
@@ -1115,7 +1120,9 @@ installer uses it to bring the session up locked on a machine that logs in by it
 
 PAM is the library that runs the checks and the setup of a login, as a list of modules called a
 stack. SDDM's `sddm-autologin` PAM stack runs `pam_env` with `/etc/security/sddm-autologin.conf`,
-which puts this directory first on `XDG_CONFIG_DIRS`. A password login never reads it.
+which puts this directory first on `XDG_CONFIG_DIRS`, ahead of `/etc/xdg`. On the live medium
+and in a virtual machine the session puts its overlay directories in front of it, and their keys
+win over this directory's. A password login never reads it.
 
 The image ships no such directory. The installer creates it on a single-account machine with an
 encrypted root that logs in by itself. It then holds a `kscreenlockerrc` of
@@ -1394,6 +1401,7 @@ Packages also install system-wide files for the tools above:
 | `/etc/gitconfig` | `git-lfs` | Registers the `lfs` filter, so cloning an LFS repository checks out content rather than pointer files, with no `git lfs install` |
 | `/etc/nanorc` | `nano` | Includes every syntax definition under `/usr/share/nano` |
 | `/usr/lib/NetworkManager/conf.d/10-kdos-dns.conf` | `networkmanager` | `dns=dnsmasq`: a local caching `dnsmasq` on `127.0.0.1`, with split DNS for VPNs. A file of the same name in `/etc/NetworkManager/conf.d` overrides it |
+| `/usr/lib/udev/rules.d/79-kdos-net-name.rules` | `eudev` | Leaves a network interface the kernel's name, such as `eth0`, when it has no onboard, slot or path name, where udev would otherwise name it after its MAC address. The same package builds udev with `eudev` as its default naming scheme, which `net.naming_scheme=` on the kernel command line overrides; see [Network interface names](../02-user-guide/administration.md#network-interface-names) |
 | `/etc/NetworkManager/dnsmasq.d/kdos-mdns.conf` | the base filesystem | `server=/local/127.0.0.1#5380`: that `dnsmasq` forwards every `.local` name to [`kdos-mdnsd`](../04-programs/daemons.md#kdos-mdnsd), which asks Avahi. Without it no program but Avahi's tools and libcups resolves a `.local` name |
 | `/etc/resolvconf.conf` | `openresolv` | `resolvconf`'s own settings. It is the one writer of `/etc/resolv.conf`, for NetworkManager, `dhcpcd` and `wg-quick` alike |
 | `/etc/resolv.conf` | the base filesystem | Read by musl's resolver at every name lookup. Before a network is up it names only `nameserver 127.0.0.1`, where nothing answers until NetworkManager starts its `dnsmasq`, so an early lookup fails at once and reaches no outside resolver. `resolvconf` replaces it with the servers of the link that comes up. Its first line, `# Generated by resolvconf`, is openresolv's signature: `resolvconf` refuses to replace a file that does not start with it, and every `resolvconf -a` then fails |

@@ -358,6 +358,14 @@ int kp_db_drop_paths(const KpConf *c, const char *pkg, char *const *paths,
  * rewriting. One writer at a time: a postinstall hook that calls kpkg waits
  * for the lock its own installer holds, for ever. close() releases it. */
 int kp_db_lock(const KpConf *c);
+/* THE END OF A TRANSACTION: syncfs on every filesystem the root's /, /usr,
+ * /etc and /var and the database directory are on, each once. A writer calls
+ * it with the lock held, before the database entry that names newly placed
+ * files is replaced and again before it releases the lock, so after a power
+ * cut an entry names files whose bytes are on disk, and a package whose entry
+ * did not change is the package in flight, which a rerun installs again.
+ * 0, or -1 when a filesystem reports a write error. */
+int kp_db_settle(const KpConf *c);
 
 /* Version and release from line 1. Returns 0 when the package is installed. */
 int kp_installed_version(const KpConf *c, const char *name, char *ver,

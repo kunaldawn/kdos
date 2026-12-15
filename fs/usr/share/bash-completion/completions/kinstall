@@ -7,7 +7,7 @@ _kdos_kinstall() {
 
     case "$prev" in
         --config|--save) COMPREPLY=($(compgen -f -- "$cur")); return ;;
-        --dump)          COMPREPLY=($(compgen -W "probe plan apps look" -- "$cur")); return ;;
+        --dump)          COMPREPLY=($(compgen -W "probe plan apps resolve look" -- "$cur")); return ;;
         --events)        COMPREPLY=($(compgen -W "json" -- "$cur")); return ;;
         --theme)         COMPREPLY=($(compgen -W "phosphor amber ice bone norton borland perfect paper" -- "$cur")); return ;;
         --payload-kb|--appbox-kb) COMPREPLY=(); return ;;

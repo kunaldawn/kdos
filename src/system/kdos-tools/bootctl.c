@@ -622,9 +622,9 @@ static int cmd_theme(int argc, char **argv)
 	 * accent is a boot that changes colour halfway through.
 	 *
 	 * BEFORE THE ESP TEST AND NOT AFTER IT. The live medium has no
-	 * writable limine.conf and returns success below; the console there
-	 * is as retintable as anywhere else, and a return placed first would
-	 * make `kdos theme` a no-op on the ISO.
+	 * writable limine.conf and returns below; the console there is as
+	 * retintable as anywhere else, and a return placed first would leave
+	 * it in the old accent on the ISO.
 	 */
 	{
 		char vt[512];
@@ -643,16 +643,17 @@ static int cmd_theme(int argc, char **argv)
 	}
 
 	/*
-	 * A MACHINE WITH NO WRITABLE ESP IS NOT A FAILURE. The live medium is
-	 * read-only and a machine installed without one has no limine.conf at
-	 * all; refusing here would make `kdos theme` fail on the ISO, where
-	 * every other surface retints perfectly. Reported and exit 0.
+	 * NO limine.conf IS AN UNCHANGED MENU: 1, with one line on stderr, the
+	 * way `splash` answers. The live medium has none to write and a machine
+	 * may have no ESP. kdos-powerd reads the status alone, and turns 1 into
+	 * an `ok` that says "boot menu unchanged", so `kdos theme` still
+	 * succeeds there; a 0 here would be a menu it reports as retinted.
 	 */
 	const char *path = limine_path();
 	if (!kb_path_exists(path)) {
-		printf("no bootloader configuration at %s — boot menu "
-		       "unchanged\n", path);
-		return 0;
+		fprintf(stderr, "bootctl: no bootloader configuration at %s — "
+			"boot menu unchanged\n", path);
+		return 1;
 	}
 	if (limine_restamp(path, sc) != 0) {
 		fprintf(stderr, "bootctl: cannot rewrite %s: %s\n", path,

@@ -199,8 +199,8 @@ pend() { printf '%s\n' $1 > "$D/apps"; printf '%s\n' $2 > "$D/groups"
 	step pending "$D/apps" "$D/groups" "$TREE"; }
 export LC_ALL=C.UTF-8
 pend org.kde.kate "kde-games nosuch-group kde-artwork"
-fits "1 boxed app also waits in Discover." "three groups, one unknown, and an app"
-has "body 3 KDOS application groups:" "a one-line header"
+fits "1 boxed app also waits in Discover." "two groups, a program, and an app"
+has "body 3 application groups and programs:" "a one-line header"
 pend essential "kde-games kde-system kde-artwork"
 fits "1 boxed app also waits in Discover." "a long title among three, and an app"
 pend "org.kde.kate app.kcalc" "kde-system kde-network"

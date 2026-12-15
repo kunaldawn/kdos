@@ -101,13 +101,16 @@ typedef struct {
 
 typedef struct {
 	int n;			/* selection ids apps-pending names   */
-	int ngroups;		/* group ids groups-pending names     */
-	char groups[384];	/* those groups by their titles, or by
-				 * id when the tree gives no title;
+	int ngroups;		/* names groups-pending holds: group
+				 * ids and single ports               */
+	char groups[384];	/* those by their titles, or by id
+				 * when the tree gives no title;
 				 * one name a line, joined with "\n";
 				 * markup-escaped; "" when they do not
 				 * fit                                 */
-	int untitled;		/* of those, named by id alone        */
+	int untitled;		/* of those, groups named by id alone */
+	int nports;		/* of those, ports: no `group` line in
+				 * the tree for them                  */
 	char key[32];		/* both files' ids, hashed: a changed
 				 * title posts nothing new             */
 } KnPending;

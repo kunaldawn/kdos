@@ -95,7 +95,7 @@ Plasma. The wrapper then does these things:
 
 The end of the wrapper, from `fs/usr/local/bin/kdos-session-wrapper`:
 
-<!-- kfs:include fs/usr/local/bin/kdos-session-wrapper lines=266-284 pin=2bcd5ab2b77c -->
+<!-- kfs:include fs/usr/local/bin/kdos-session-wrapper lines=271-289 pin=2bcd5ab2b77c -->
 
 What those lines do:
 
@@ -404,4 +404,4 @@ scripts are read only at the start of a session.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 438.* Previous: [437. Virtual machines](virtual-machines.md) · [Contents](../README.md) · Next: [439. Shortcuts and window rules](shortcuts-and-window-rules.md)
+*Part XVI. System administration, chapter 439.* Previous: [438. Virtual machines](virtual-machines.md) · [Contents](../README.md) · Next: [440. Shortcuts and window rules](shortcuts-and-window-rules.md)

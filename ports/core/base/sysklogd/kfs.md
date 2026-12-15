@@ -44,6 +44,11 @@ Which messages go to which file is in
 - `--without-systemd` — Installs no systemd service file. KDOS has no systemd.
 - `--without-logger` — Builds no `logger` of sysklogd's own. The [util-linux](#port-util-linux)
   port installs `/usr/bin/logger`, and the two would claim the same path.
+- `-g0` — Tells the compiler to write no debugging information. `build.sh` appends it to `CFLAGS`
+  to cancel the `-gdwarf-4` that `src/Makefile.am` puts in `AM_CFLAGS`. automake places
+  `AM_CFLAGS` ahead of `CFLAGS` on the compile line, so `-g0` comes last and wins, and `syslogd`
+  and `libsyslog` carry no DWARF, the format debugging information is stored in (see
+  [Debug information](../../../../docs/kdos/05-developer/writing-ports.md#debug-information)).
 
 ## Notes
 

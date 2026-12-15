@@ -310,7 +310,7 @@ The *Repeats* column marks the keys that may appear on more than one line.
 | `homepage` | preflight | | Upstream's home page. The version checker reads it |
 | `license` | preflight | | Upstream's licence as an SPDX expression, written with the standard short licence identifiers: `MIT`, `GPL-2.0-or-later`, `MIT OR Apache-2.0`, `GPL-2.0-only WITH Linux-syscall-note`. `kpkg info` prints it. `kpkg` copies the licence texts at the top of the source into the package (see [What kpkg does around build.sh](#what-kpkg-does-around-buildsh)). A text kept anywhere else (`doc/COPYING`, a README section or a header's opening comment) is installed by `build.sh` as `install -Dm644 <file> "$PKG/usr/share/licenses/$name/<file>"`. A licence the source only names is copied the same way from a package already in the tree that ships its text (`vpnc-script` takes iproute2's GPL-2.0, `tessdata-eng` OpenSSL's Apache-2.0). A public-domain or CC0 source holds no licence text and installs none. A port of our own under `MIT` needs nothing for that part: kpkg links its `LICENSE` to `/usr/share/licenses/kdos/LICENSE`. One under `MIT AND` another licence installs that other text |
 | `depends` | | | One line of space-separated port names, at most 128: the ports that must be installed before this one builds. The solver, which decides build order, reads the first `depends` line and ignores any other |
-| `replaces` | | | One line of space-separated package names whose paths this package may take. `kpkgadd`, which installs a package file, refuses to install a path another package owns unless its owner is named here. When the owner is named, it moves the path from the owner's manifest to this package's; see [Who owns a file](../03-architecture/packaging.md#who-owns-a-file). Name a package only when this one is meant to supersede some of its files, and name it in `depends` too: the named package installing after this one, a reinstall included, is refused while this one holds the paths. A path claimed by accident is fixed in the build, by not installing it |
+| `replaces` | | | One line of space-separated package names whose paths this package may take. `kpkgadd`, which installs a package file, refuses to install a path another package owns unless its owner is named here. When the owner is named, it moves the path from the owner's manifest to this package's; see [Who owns a file](../03-architecture/packaging.md#who-owns-a-file). Name a package only when this one is meant to supersede some of its files, and name it in `depends` too: the named package installing after this one, a reinstall included, is refused while this one holds the paths. The one exception is a package whose current recipe installs none of those paths, so that only an older build of it holds them: its install after this one contends for nothing. `linux-firmware` is such a package, a meta that installs no file and depends on the eight `firmware-*` ports that name it here, which cannot name it in `depends` because it depends on them (see [linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)). A path claimed by accident is fixed in the build, by not installing it |
 | `facet_dev` | | | One line of whitespace-separated globs that add files to the development [facet](../03-architecture/packaging.md#facets), the class of files left out on a `FACETS=run` machine. Each glob is matched against the package's own paths without the `./` (`*` crosses `/`). A file that matches is in the development facet even where the rules call it run time. It only adds to `dev`. Read verbatim by `kpkgadd` and `kpkg facets --strip`, never expanded and never passed to `build.sh`; it is part of the recipe hash. `gcc` names its compiler with it |
 | `runtime` | | | One line of space-separated port names the package loads by name at run time, which no file of it shows: a plugin found in a directory, a library opened with `dlopen()`, a program run through a configured name, or a Python module imported only from a submodule or through a `.pth` directory, which the needs record does not read (`gnuradio` names `python3-mako` this way). A port of [`ports/buildonly`](../03-architecture/packaging.md#the-base-image) reaches a prebuilt install only through such an edge, so a build-only port a program imports at run time is named here, and `testing/pyimports.py` lists the imports that need it ([Testing](testing.md#python-imports-a-prebuilt-install-leaves-unmet)). `kpkgadd` writes each name as a `need <port>` line of the package's [run-time needs](../03-architecture/packaging.md#run-time-needs), beside the sonames (the names shared libraries are loaded by), interpreters, QML and Python imports it finds itself. `imageset.py --verify` fails a base image that keeps this port and drops one named here. It is not a dependency: the solver never reads it, so a port that must also be installed first goes in `depends` too. Read verbatim, never expanded and never passed to `build.sh`; it is part of the recipe hash |
 | `vendoring` | | | `rust`, `go`, `python`, `haskell` or `node`. See [Vendoring](#vendoring) |
@@ -667,15 +667,14 @@ does all of that by wrapping the script in a fixed sequence:
 
 Debug information is the extra data a compiler writes for a debugger when it is given the `-g`
 flag; DWARF is the format it is written in. Apart from the symbol table of the largest objects,
-`kpkg` strips nothing: a package carries what the port's flags compiled. No port ships DWARF debug
-information, so a recipe overrides every upstream default that adds `-g`. It does so by flag and
+`kpkg` strips nothing: a package carries what the port's flags compiled. No port is to ship DWARF
+debug information, so a recipe overrides every upstream default that adds `-g`. It does so by flag and
 never by editing the source. The cases are:
 
 - **The build system's release mode:** meson's `--buildtype=release`, CMake's
   `-DCMAKE_BUILD_TYPE=Release`, Go's `-ldflags "-s -w"`.
 - **The build system's own variable, where it has one:** GCC's `CFLAGS_FOR_TARGET` and
-  `CXXFLAGS_FOR_TARGET` for the libraries it builds for its target, and `LIBGCC2_DEBUG_CFLAGS=-g0`
-  on both `make` lines, because libgcc adds its own `-g` after them; CPython's `OPT`, and its
+  `CXXFLAGS_FOR_TARGET` for the libraries it builds for its target; CPython's `OPT`, and its
   `ac_cv_prog_cc_g=no`, without which `--with-lto` adds `-g` to the LTO compile and link flags.
 - **A `-g` the build puts ahead of `$CFLAGS`** is cancelled by `-g0` at the end of `CFLAGS` or
   `CXXFLAGS` (`newsboat`, `aubio`, `valgrind`, and `ocaml`'s C runtime).
@@ -692,10 +691,14 @@ never by editing the source. The cases are:
   (`stfl`, `hfsprogs`, `routino`, `bcc`'s libbpf-tools).
 - **A compiler that writes DWARF itself and has no switch for it** is followed by
   `strip --strip-debug` on the installed executables, which keeps `.symtab` (`zls`, and the native
-  tools `ocaml` builds with its own `-g`).
+  tools `ocaml` builds with its own `-g`). `gcc` strips every ELF file and archive it installs the
+  same way: libgcc puts its own `-g` after every flag, and GCC's top-level makefile passes no
+  command-line variable down to it, so without the strip `libgcc.a` would carry DWARF into every
+  program that links a piece of it.
 
 `make debuginfo` lists what a built tree still carries, by package, and fails above 1 MiB; see
-[Testing](testing.md#debug-information-in-the-built-tree).
+[Testing](testing.md#debug-information-in-the-built-tree). The packages that still carry it, and
+why, are in [Known gaps](../06-reference/known-gaps.md#built-packages-still-carry-debug-information).
 
 ## Canonical build shapes
 
@@ -1362,14 +1365,15 @@ details matter:
   `-ldflags "-s -w -X main.version=$version"`, because a second `-ldflags` replaces the first.
 - `GOFLAGS` does not carry them, because a recipe's own `-ldflags` replaces the one it names.
 
-`testing/preflight.sh` fails a `go build` or `go install` whose `-ldflags` lacks either flag.
+`testing/preflight.sh` fails a `go build` or `go install` whose `-ldflags` lacks either flag,
+and a `build.sh` that runs `make.bash` without both in `GO_LDFLAGS`.
 
 **The exported `GOFLAGS`.** `-trimpath`, `-buildvcs=false` and `-buildmode=pie` come from the
 exported `GOFLAGS`. A recipe that sets `GOFLAGS` itself extends it,
 `GOFLAGS="$GOFLAGS -mod=vendor"`, or loses all three. A `-buildmode` on the command line
 (`c-shared`, `c-archive`) overrides the exported one. The `go` port's own `make.bash` clears
-`GOFLAGS`, so that recipe gives the toolchain's linker `-buildmode=pie` through `GO_LDFLAGS`
-instead. `GOAMD64` stays unset, which is v1.
+`GOFLAGS`, so that recipe gives the toolchain's linker `-buildmode=pie -s -w` through
+`GO_LDFLAGS` instead. `GOAMD64` stays unset, which is v1.
 
 **cgo.** Most Go ports build with cgo off. A program that binds a C library sets `CGO_ENABLED=1`,
 and cgo then compiles and links its C with the exported `CGO_CFLAGS` and `CGO_LDFLAGS`.
@@ -2900,6 +2904,13 @@ In practice:
   `groupadd -R`, `useradd -R`, `depmod -b`.
 - `chown` resolves a name against the running root's `/etc/passwd`. Read the ids out of
   `$PKG_ROOT/etc/passwd` and pass them as numbers, as the `dbus` hook does.
+- An account a hook makes needs a `user` and a `group` line in `ports/accounts`, in the same
+  change, with the next free number from 70 up. The image gives every account the number that
+  table gives it, and stops at `70_image/018_accounts.sh` on an account it does not name (see
+  [Account numbers](build-system.md#account-numbers)). Keep the hook's `useradd -r` and `groupadd -r`
+  behind its guard. The image carries the accounts of every port the build installed, so an
+  installed machine's root already has the account and the guard skips them; a root that lacks it
+  still gets an id no other account of that root holds.
 - A hook runs on every install and reinstall, so each step checks before it acts.
 - `PKG_OLD_VERSION` is the `<version>-<release>` the install replaced, and it is empty on a first
   install. A hook that compares it with its own `$version-$release` can tell a same-version
@@ -2945,7 +2956,7 @@ on disk:
 | `/usr/share/man/` | `makewhatis`, the `mandoc.db` that `apropos` and `whatis` search; skipped during the build, where `70_image` writes it once over the finished tree |
 | `/usr/share/fonts/` | `mkfontdir`, the `fonts.dir` of every subdirectory holding PCF or BDF faces, which Xwayland's core font path reads |
 | `/usr/share/texmf-dist/`, `/usr/share/texmf-local/` | `mktexlsr` over those two trees and `/usr/share/texmf-var`, the `ls-R` files through which every TeX program finds a file |
-| `/usr/share/applications/` | `update-desktop-database`, the `mimeinfo.cache` that `kdos-appbox open` reads for a type no `mimeapps.list` names |
+| `/usr/share/applications/` | `update-desktop-database`, the `mimeinfo.cache` that `kdos-appbox open` reads for a type no `mimeapps.list` names, and the `intent.cache` it writes beside it |
 | `/usr/share/icons/<theme>/` | `gtk-update-icon-cache -q -t -f`, the `icon-theme.cache` of each theme the package touched that holds an `index.theme`; without one, every GTK program walks the theme's directories at start |
 | `/usr/lib/vlc/plugins/` | `/usr/lib/vlc/vlc-cache-gen`, the `plugins.dat` libvlc reads each plugin's description from; without it libvlc loads every plugin into the program that starts it, and a Qt 6 program such as Kasts crashes in VLC's Qt 5 interface. Under `--root` it runs inside the root, which needs root; a root whose `vlc-cache-gen` has gone loses the cache |
 

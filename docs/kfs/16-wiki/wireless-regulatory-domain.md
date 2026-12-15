@@ -65,7 +65,7 @@ installed system's formats.
 
 The installer writes the file from the zone chosen on its *Time* page:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3060-3068 pin=3184ffec99de -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3393-3401 pin=3184ffec99de -->
 
 kdos-settingsd writes it whenever the time zone is changed later. It also runs `iw reg set`, so
 the running radio follows at once. For a zone with no country, such as `UTC`, it runs
@@ -213,4 +213,4 @@ The first line of that output is
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 419.* Previous: [418. Access point](access-point.md) · [Contents](../README.md) · Next: [420. File sharing](file-sharing.md)
+*Part XVI. System administration, chapter 420.* Previous: [419. Access point](access-point.md) · [Contents](../README.md) · Next: [421. File sharing](file-sharing.md)

@@ -215,8 +215,10 @@ The [gcc](#port-gcc) port, in `20_selfhost`, is the compiler KDOS ships. It is b
 - It puts build IDs on everything it links (`--enable-linker-build-id`). A build ID is an
   identifier the linker stores in a file it writes.
 - It uses the system zlib.
-- Its `libgcc` is built with `-g0` (`LIBGCC2_DEBUG_CFLAGS`), and its target libraries with
-  `CFLAGS_FOR_TARGET` stripped of `-std=`.
+- Its target libraries are built with `CFLAGS_FOR_TARGET`, with `-std=` cut out.
+- It removes the debugging information from every program, library and archive it installs
+  (`strip --strip-debug`). `libgcc` compiles with its own `-g` whatever flags it is given, and
+  without the strip every program that links a piece of `libgcc.a` would carry it.
 - It identifies itself as `KDOS` (`--with-pkgversion`).
 - It passes none of the `--disable-lib*` switches.
 

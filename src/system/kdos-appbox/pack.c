@@ -84,6 +84,16 @@ const char *pack_store(void)
 	return p && *p ? p : "/var/lib/kdos/packs";
 }
 
+/* Where udisks mounts removable media, /run/media/<user>/<label>, bound into
+ * a box at that path; $KDOS_RUN_MEDIA names another source, for a test. */
+#define RUN_MEDIA "/run/media"
+
+static const char *run_media(void)
+{
+	const char *p = getenv("KDOS_RUN_MEDIA");
+	return p && *p ? p : RUN_MEDIA;
+}
+
 /*
  * WHY THE LAST CREATE OR START FAILED. podman's own sentence is the only
  * diagnosis there is, and kb_run sends a child's stderr to /dev/null, so
@@ -590,6 +600,23 @@ int pack_box_create(const Profile *p, const char *merged,
 	if (kb_path_exists("/run/cups/cups.sock")) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, "/run/cups:/run/cups");
+	}
+
+	/*
+	 * REMOVABLE MEDIA AT THE HOST'S OWN PATH, FOR A SHARED HOME. The file
+	 * dialog's portal hands a box the real path of a file on a USB stick or
+	 * a second disk, /run/media/<user>/<label>/..., and udisks mounts each
+	 * one after the box was made, so the directory is bound rslave: a mount
+	 * reaches the box as it is made and leaves it when it is unmounted. The
+	 * source is /run/media itself, never one stick's mount, because crun
+	 * stats every bind source at each start and a box whose source is gone
+	 * never starts again; rcS makes /run/media at every boot, before any
+	 * login. A host without it binds nothing. A private home is a box kept
+	 * away from the user's files, and gets none of them.
+	 */
+	if (!p->privhome && kb_is_dir(run_media())) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_addf(&a, "%s:" RUN_MEDIA ":rslave", run_media());
 	}
 
 	/*

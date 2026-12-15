@@ -482,7 +482,8 @@ clean: ## wipe build/ except keys and binhost-key
 # UPDATECOMPAT_ARGS goes to it, e.g.
 #   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.2 build/rc0"
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
-# which is root's, so they are run from a container or as root. SELFTEST_CC is
+# which is root's, so they are run from a container or as root; netnames
+# starts its own container over build/fs. SELFTEST_CC is
 # the compiler selftest-asan uses. docscheck, anchorcheck and booknav cover
 # both books, docs/kdos and docs/kfs; `make booknav-write` rewrites the
 # chapter footers and KDOS from Scratch's contents that booknav checks.
@@ -567,6 +568,9 @@ linkcheck: ## undeclared NEEDED owners, dead interpreters, mixed OpenSSL in buil
 
 entrycheck: ## dangling links, dead Exec=/Icon=, missing udev programs in build/fs
 	python3 testing/entrycheck.py
+
+netnames: ## the names build/fs's udev gives network interfaces under fs/etc/udev, in a container
+	bash testing/netnames.sh
 
 # KDOS from Scratch, the second book (docs/kfs). `book` renders it into
 # build/kfs: html/ one page per section, kfs.pdf and kfs-html.tar.zst; every
@@ -665,4 +669,4 @@ rig-image: ## build the rig container kdos-qemu-py:latest (networked, once)
 devdeps-image: ## build kdos-devdeps:latest and run selftest in it (testing/devdeps-image.sh plasmatest runs the Qt suite)
 	testing/devdeps-image.sh
 
-.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check
+.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck netnames book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check

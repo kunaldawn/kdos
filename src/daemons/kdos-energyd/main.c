@@ -354,6 +354,28 @@ static int fixture(const char *dir, bool json)
 
 /* ── the client ────────────────────────────────────────────────────────── */
 
+/*
+ * Whether the powercap tree holds any energy counter: the test 56_energyd.sh
+ * makes before it starts the daemon, by existence alone, because a counter
+ * is root's to read and the client runs as anyone.
+ */
+static bool rapl_present(void)
+{
+	char root[512];
+	int count = 0;
+	bool found = false;
+
+	kb_strlcpy(root, ke_powercap(), sizeof(root));
+	char **names = kb_listdir(root, &count);
+	for (int i = 0; names && i < count && !found; i++) {
+		char path[1024];
+		snprintf(path, sizeof(path), "%s/%s/energy_uj", root, names[i]);
+		found = kb_path_exists(path);
+	}
+	kb_strv_free(names);
+	return found;
+}
+
 static int client(int argc, char **argv)
 {
 	const char *verb = "report";
@@ -373,9 +395,17 @@ static int client(int argc, char **argv)
 		return 1;
 	struct sockaddr_un addr = { .sun_family = AF_UNIX };
 	snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", sock_path());
+	/* NO RAPL COUNTER, NO DAEMON, BY DESIGN: 56_energyd.sh skips the start
+	 * there, so naming `service start` would send the reader to a command
+	 * that does nothing. */
 	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-		fprintf(stderr, "kdos-energy: no kdos-energyd — `service "
-				"start energyd`\n");
+		if (rapl_present())
+			fprintf(stderr, "kdos-energy: no kdos-energyd — "
+					"`service start energyd`\n");
+		else
+			fprintf(stderr, "kdos-energy: no RAPL energy counter "
+					"on this machine, so kdos-energyd does "
+					"not run here\n");
 		close(fd);
 		return 1;
 	}

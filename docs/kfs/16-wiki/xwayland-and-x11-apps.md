@@ -331,4 +331,4 @@ grep -l 'GDK_BACKEND=x11\|QT_QPA_PLATFORM=xcb' /usr/share/applications/*.desktop
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 441.* Previous: [440. The panel and the launcher](panel-and-launcher.md) · [Contents](../README.md) · Next: [442. Input methods](input-methods.md)
+*Part XVI. System administration, chapter 442.* Previous: [441. The panel and the launcher](panel-and-launcher.md) · [Contents](../README.md) · Next: [443. Input methods](input-methods.md)

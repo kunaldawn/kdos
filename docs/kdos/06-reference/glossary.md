@@ -138,7 +138,8 @@ A box's windows reach KWin through a socket tagged with *security-context-v1*, s
 the desktop-wide Wayland globals a box's profile does not grant. (A global is an interface the
 compositor offers to the programs that connect to it.) A box is also given a private
 runtime directory and a filtered session bus. It is not a boundary against you: it shares your home
-directory. See [Packs and boxes](../03-architecture/packs-and-boxes.md#the-box) and [The security
+directory and the removable media and second disks mounted under `/run/media`. See [Packs and
+boxes](../03-architecture/packs-and-boxes.md#the-box) and [The security
 model](../03-architecture/security-model.md).
 
 ### box colour

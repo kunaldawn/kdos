@@ -7,6 +7,10 @@
  * ---------------------------------
  *   Main — the wizard: the steps down the side, one page, Back and Next
  *
+ * The window wears KDOS's terminal look: the steps down the side are
+ * StepMark lines, the page's heading is a prompt, and both are in the
+ * fixed-width font; the colours are the session's scheme's roles.
+ *
  * Every page answers into Backend.answers and says whether Next may leave it
  * (`complete`) and, when not, why (`problem`). The pages after Summary take
  * the navigation away: an install that has started has no Back.
@@ -50,6 +54,9 @@ Kirigami.ApplicationWindow {
     property int reached: 0
     readonly property var currentPage: steps[current].page
     readonly property bool locked: steps[current].id === "install" || steps[current].id === "done"
+    /* The install ran and ended without success: its side step is failed. */
+    readonly property bool installFailed: steps[current].id === "done" && Backend.events.status !== undefined
+                                          && Backend.events.status !== 0
 
     function go(index) {
         if (index < 0 || index >= steps.length) {
@@ -292,24 +299,55 @@ Kirigami.ApplicationWindow {
                             Layout.bottomMargin: Kirigami.Units.largeSpacing * 2
                             level: 2
                             text: i18nc("@title", "KDOS")
+                            font.family: Kirigami.Theme.fixedWidthFont.family
                         }
                     }
 
+                    /* Each step a StepMark line: done, running for the
+                     * page shown, waiting for the ones ahead. On Done the
+                     * install and Done itself are both done, or both
+                     * failed when the install ended without success. The
+                     * shown row is drawn on the selection, so its mark and
+                     * title take the selection's text colour. */
                     delegate: QQC2.ItemDelegate {
+                        id: stepRow
                         required property var modelData
                         required property int index
                         width: ListView.view.width
                         text: modelData.title
-                        icon.name: index < root.current ? "checkmark"
-                                 : index === root.current ? "go-next" : ""
+                        readonly property bool outcome: modelData.id === "install" || modelData.id === "done"
+                        readonly property string stepState: index > root.current ? "pending"
+                            : outcome && root.steps[root.current].id === "done" ? (root.installFailed ? "failed" : "done")
+                            : index === root.current ? "running" : "done"
                         readonly property bool reachable: index < root.current && !root.locked
                         highlighted: index === root.current
                         hoverEnabled: reachable
                         down: reachable && pressed
-                        opacity: index > root.current ? 0.7 : 1
-                        Accessible.name: index < root.current
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.largeSpacing
+                            StepMark {
+                                stepState: stepRow.stepState
+                                highlighted: stepRow.highlighted
+                                Accessible.ignored: true
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: stepRow.text
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: Kirigami.Theme.fixedWidthFont.family
+                                font.bold: stepRow.highlighted
+                                color: stepRow.highlighted ? Kirigami.Theme.highlightedTextColor
+                                     : stepRow.stepState === "pending" ? Kirigami.Theme.disabledTextColor
+                                     : Kirigami.Theme.textColor
+                                Accessible.ignored: true
+                            }
+                        }
+                        Accessible.name: stepState === "done"
                             ? i18nc("@info:whatsthis %1 is a step", "%1, done", modelData.title)
-                            : index === root.current
+                            : stepState === "failed"
+                                ? i18nc("@info:whatsthis %1 is a step", "%1, failed", modelData.title)
+                            : stepState === "running"
                                 ? i18nc("@info:whatsthis %1 is a step", "%1, current step", modelData.title)
                                 : i18nc("@info:whatsthis %1 is a step", "%1, not yet", modelData.title)
                         onClicked: {
@@ -330,13 +368,31 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                Kirigami.Heading {
+                /* The page's heading as a prompt: "> " in the link
+                 * colour, then the heading, both in the fixed-width
+                 * font. A screen reader hears the heading alone. */
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.margins: Kirigami.Units.largeSpacing * 2
                     Layout.bottomMargin: Kirigami.Units.largeSpacing
-                    level: 1
-                    text: root.currentPage.heading || root.steps[root.current].title
-                    wrapMode: Text.Wrap
+                    spacing: 0
+
+                    Kirigami.Heading {
+                        Layout.alignment: Qt.AlignTop
+                        level: 1
+                        text: "> "
+                        font.family: Kirigami.Theme.fixedWidthFont.family
+                        color: Kirigami.Theme.linkColor
+                        Accessible.ignored: true
+                    }
+                    Kirigami.Heading {
+                        objectName: "pageHeading"
+                        Layout.fillWidth: true
+                        level: 1
+                        text: root.currentPage.heading || root.steps[root.current].title
+                        font.family: Kirigami.Theme.fixedWidthFont.family
+                        wrapMode: Text.Wrap
+                    }
                 }
 
                 Kirigami.InlineMessage {

@@ -741,8 +741,10 @@ kdos-energy [--json|ping]
 
 `kdos-energy` prints the report (or JSON with `--json`) and exits 0. It exits 1 when the daemon is
 not running or answered `err`, and 2 on bad usage. An `err` answer goes to standard error. When
-the daemon is not running the client suggests `service start energyd` (see
-[Starting and stopping one by hand](#starting-and-stopping-one-by-hand)).
+the daemon is not running on a machine with a RAPL counter, the client suggests `service start
+energyd` (see [Starting and stopping one by hand](#starting-and-stopping-one-by-hand)). On a
+machine with none, most virtual machines among them, `56_energyd.sh` never starts the daemon, and
+the client says that there is no RAPL energy counter instead.
 
 System Monitor's KDOS sensors (`ksystemstats-kdos`) read `report-json`. Each row there carries the
 display name, and beside it `app` and `box` (`null` for a process in no box), so a reader that

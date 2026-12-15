@@ -9,6 +9,7 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+export CFLAGS="$CFLAGS -g0"
 ./configure --prefix=/usr --disable-nls
 make
 make DESTDIR=$PKG install

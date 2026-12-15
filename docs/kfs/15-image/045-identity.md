@@ -163,4 +163,4 @@ installed from.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 369.* Previous: [368. Sweeping orphaned packages](040-orphans.md) · [Contents](../README.md) · Next: [370. Seeding the theme](050-theme.md)
+*Part XV. The image, chapter 370.* Previous: [369. Sweeping orphaned packages](040-orphans.md) · [Contents](../README.md) · Next: [371. Seeding the theme](050-theme.md)

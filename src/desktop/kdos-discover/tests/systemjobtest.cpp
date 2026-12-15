@@ -9,7 +9,9 @@
  *
  * The fake is the part of kdos-sysupdated a resumed job speaks to, on the
  * session bus (DISCOVER_TEST_SYSUPDATE): Manager.ListJobs and JobRemoved,
- * a Job's Progress and Cancel, and Target.Install.
+ * a Job's Progress and Cancel, and Target.Install. A slow Install is served
+ * from a connection of its own: a call between two objects of one connection
+ * is delivered in the process and never waits on the bus's timeout.
  * ---------------------------------
  */
 
@@ -24,6 +26,7 @@
 #include <QPointer>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 
 #include <cerrno>
 
@@ -112,6 +115,34 @@ public Q_SLOTS:
     }
 };
 
+// Install answered only after `delayMs`, as kdos-sysupdated answers once
+// polkit's password prompt and the child's first word are both in.
+class SlowTarget : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.sysupdate1.Target")
+public:
+    int delayMs = 0;
+    int installs = 0;
+
+public Q_SLOTS:
+    Q_SCRIPTABLE QString Install(const QString &version, qulonglong flags, qulonglong &id, QDBusObjectPath &path)
+    {
+        Q_UNUSED(version);
+        Q_UNUSED(flags);
+        installs++;
+        setDelayedReply(true);
+        const QDBusMessage call = message();
+        QDBusConnection bus = connection();
+        QTimer::singleShot(delayMs, this, [call, bus]() mutable {
+            bus.send(call.createReply(QVariantList{u"0.3.1"_s, qulonglong(8), QVariant::fromValue(QDBusObjectPath(InstallPath))}));
+        });
+        id = 0;
+        path = QDBusObjectPath(u"/"_s);
+        return QString();
+    }
+};
+
 class SystemJobTest : public QObject
 {
     Q_OBJECT
@@ -125,9 +156,10 @@ private Q_SLOTS:
     void aFailedInstallIsAnError();
     void anotherJobsEndIsIgnored();
     void aJobGoneBeforeItIsFollowedEnds();
+    void anInstallWaitsForItsPassword();
 
 private:
-    static void removed(quint64 id, const QString &path, int status);
+    static void removed(quint64 id, const QString &path, int status, QDBusConnection bus = QDBusConnection::sessionBus());
     static void progress(const QString &path, uint value);
     QList<SysupdateJob> listed();
 
@@ -161,11 +193,13 @@ void SystemJobTest::init()
     m_target.installs = 0;
 }
 
-void SystemJobTest::removed(quint64 id, const QString &path, int status)
+// Sent from the connection that owns the name: the job's subscription
+// matches the name's owner.
+void SystemJobTest::removed(quint64 id, const QString &path, int status, QDBusConnection bus)
 {
     QDBusMessage s = QDBusMessage::createSignal(ManagerPath, u"org.freedesktop.sysupdate1.Manager"_s, u"JobRemoved"_s);
     s << id << QVariant::fromValue(QDBusObjectPath(path)) << status;
-    QDBusConnection::sessionBus().send(s);
+    bus.send(s);
 }
 
 void SystemJobTest::progress(const QString &path, uint value)
@@ -283,6 +317,47 @@ void SystemJobTest::aJobGoneBeforeItIsFollowedEnds()
     QTRY_VERIFY(!statuses.isEmpty() && statuses.constLast().at(0).value<Transaction::Status>() == Transaction::DoneStatus);
     QCOMPARE(m_target.installs, 0);
     delete t.data();
+}
+
+void SystemJobTest::anInstallWaitsForItsPassword()
+{
+    // D-Bus ends a call with no reply after 25 s unless the caller says
+    // otherwise; the password prompt is open longer than that here.
+    QDBusConnection main = QDBusConnection::sessionBus();
+    QDBusConnection peer = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"slow-sysupdate"_s);
+    QVERIFY(peer.isConnected());
+    SlowTarget slow;
+    slow.delayMs = 30 * 1000;
+    FakeJob install;
+    const auto opts = QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportAllProperties;
+    QVERIFY(main.unregisterService(Service));
+    QVERIFY(peer.registerService(Service));
+    QVERIFY(peer.registerObject(u"/org/freedesktop/sysupdate1/target/host"_s, &slow, opts));
+    QVERIFY(peer.registerObject(InstallPath, &install, opts));
+    QVERIFY(peer.registerObject(AcquirePath, &m_acquire, opts));
+
+    QPointer<KdosSystemJob> t = new KdosSystemJob(nullptr, sysupdateBus(), SysupdateJob{7, u"acquire"_s, 10, AcquirePath});
+    QSignalSpy messages(t.data(), &Transaction::passiveMessage);
+    QSignalSpy statuses(t.data(), &Transaction::statusChanged);
+    QTest::qWait(300);
+    removed(7, AcquirePath, 0, peer);
+    QTRY_COMPARE(slow.installs, 1);
+    // A failed call ends the transaction, which may delete it.
+    QTRY_VERIFY_WITH_TIMEOUT(!t || !messages.isEmpty() || t->jobPath() == InstallPath, slow.delayMs + 5000);
+    QVERIFY2(messages.isEmpty(), qPrintable(messages.isEmpty() ? QString() : messages.constFirst().at(0).toString()));
+    QVERIFY(t);
+    QCOMPARE(t->jobPath(), InstallPath);
+    QCOMPARE(t->status(), Transaction::CommittingStatus);
+    for (const QList<QVariant> &s : std::as_const(statuses))
+        QVERIFY(s.at(0).value<Transaction::Status>() != Transaction::DoneWithErrorStatus);
+    delete t.data();
+
+    peer.unregisterObject(AcquirePath);
+    peer.unregisterObject(InstallPath);
+    peer.unregisterObject(u"/org/freedesktop/sysupdate1/target/host"_s);
+    QVERIFY(peer.unregisterService(Service));
+    QDBusConnection::disconnectFromBus(u"slow-sysupdate"_s);
+    QVERIFY(main.registerService(Service));
 }
 
 QTEST_GUILESS_MAIN(SystemJobTest)

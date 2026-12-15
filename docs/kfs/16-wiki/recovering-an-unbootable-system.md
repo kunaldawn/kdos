@@ -51,7 +51,7 @@ before anything goes wrong, and how a service script can be switched off.
 system, what to run. The consoles and single-user mode are entries of `/etc/inittab`, shipped from
 `fs/etc/inittab`:
 
-<!-- kfs:include fs/etc/inittab lines=11-52 pin=e75ab6d29d9d -->
+<!-- kfs:include fs/etc/inittab lines=11-53 pin=b2afe32aa3ef -->
 
 `sulogin` is the program that guards single-user and emergency mode. It asks for **root's**
 password, not yours. The installer locks root unless it was asked to set a root password
@@ -75,7 +75,7 @@ script that brings the system up at boot. The service scripts are run by this lo
 writes each script's output to a log and skips any script with a marker under
 `/etc/service.disabled/`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=192-232 pin=5e326058e8e1 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=199-239 pin=5e326058e8e1 -->
 
 ## Usage
 
@@ -420,4 +420,4 @@ To shut down from a prompt on purpose, use `sudo poweroff`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 448.* Previous: [447. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)
+*Part XVI. System administration, chapter 449.* Previous: [448. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)

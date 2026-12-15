@@ -76,7 +76,7 @@ record's header is not microcode or a record runs past the end of the file:
 The image build turns both vendors' files into the uncompressed archive the early loader scans
 (`script/phases/70_image/090_initramfs.sh`):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1620-1684 pin=b6eaf412d8f2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1626-1690 pin=b6eaf412d8f2 -->
 
 ### Device firmware
 
@@ -326,4 +326,4 @@ or newer than the upstream release the recipe pins.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 398.* Previous: [397. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [399. A/B slots and rollback](ab-slots-and-rollback.md)
+*Part XVI. System administration, chapter 399.* Previous: [398. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [400. A/B slots and rollback](ab-slots-and-rollback.md)

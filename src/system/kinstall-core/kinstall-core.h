@@ -263,10 +263,10 @@ int ki_vg_off_disk(const char *vg, const char *disk);
  * in 10_bootstrap and exist on every tree from the first bootable image — and
  * a live installer cannot assume anything is on `$PATH` in the target.
  *
- * THE UNIT IS A GROUP. A row for every application in the catalogue is not a
- * thing to page through during an install; seven named bundles is. An answer
- * file names groups too: ki_apps_enter() matches group ids only, and an
- * application id there selects nothing.
+ * A GROUP IS TICKED WHOLE OR BY ITS MEMBERS. The terminal wizard ticks whole
+ * groups; the graphical installer and an answer file may also name single
+ * applications by their catalogue ids (`app.scribus`), and ki_apps_enter()
+ * takes both.
  * ──────────────────────────────────────────────────────────────────────── */
 
 /*
@@ -286,12 +286,29 @@ enum {
 
 #define MAX_APPGROUPS 32
 
+/* One application of a boxed group: its catalogue id, its name, the runtime
+ * row it is built on ("" for one built on the base alone), its size
+ * estimate (0 when the catalogue gives none), and whether it was chosen on
+ * its own. */
+typedef struct {
+	char id[64];
+	char name[96];
+	char runtime[32];
+	unsigned long long bytes;
+	int chosen;
+} KiAppRow;
+
 typedef struct {
 	char id[64];
 	char desc[128];
 	int  napp;		/* members that are applications              */
 	unsigned long long bytes;	/* an ESTIMATE, and labelled one     */
+	/* Ticked whole: every member goes, and the group's id is what is
+	 * recorded. A member's own `chosen` counts only while this is 0. */
 	int  chosen;
+	/* The members this catalogue has, napp of them. */
+	KiAppRow *apps;
+	int  napps_rows;
 } KiGroup;
 
 extern KiGroup ki_group[MAX_APPGROUPS];
@@ -299,20 +316,35 @@ extern int ki_ngroup;
 extern int ki_apps_present;	/* a catalogue was found and parsed         */
 
 void probe_apps(void);
-/* Bytes the chosen groups cost, as an estimate. What every summary and
+/* Bytes the chosen applications cost, as an estimate, each application
+ * counted once however many chosen groups hold it. What every summary and
  * `--dump plan` report. */
 unsigned long long ki_apps_bytes(void);
-/* APPS_PENDING when any group is ticked, else APPS_NONE. */
+/* How many applications are chosen, whole group or alone, each counted once
+ * however many chosen groups hold it: the count every summary shows. */
+int  ki_apps_chosen(void);
+/* APPS_PENDING when anything is ticked, a group or an application, else
+ * APPS_NONE. */
 int  ki_apps_route(void);
-/* Read the catalogue and apply an answer file's `apps =`: each of its names
- * that is a group is ticked, a name no group has is dropped, and nothing is
- * ticked where it named nothing or the word `none`. Called by
- * the wizard's Applications page and by every path that plans an install
- * WITHOUT walking the wizard — `--dump`, `--unattended`, `--events`. */
+/* Read the catalogue and apply an answer file's `apps =`. A group id ticks
+ * the group; an application id (`app.scribus`, or a `data.` row) ticks that
+ * application in every group that holds it, or is kept on its own when no
+ * group does; a group every one of whose members was named singly is
+ * ticked whole. A name the catalogue does not have is dropped and named on
+ * standard error, and nothing is ticked where it named nothing or the word
+ * `none`. Called by the wizard before it takes the screen and on its
+ * Applications page, and by every path that plans an install WITHOUT
+ * walking the wizard — `--dump`, `--unattended`, `--events`. */
 void ki_apps_enter(void);
-/* cfg.apps rebuilt from the ticks: one space-separated line, the form the
- * answer file records, or `none`. */
+/* cfg.apps rebuilt from the ticks: the groups ticked whole, then each
+ * application chosen on its own that no ticked group holds, once, as one
+ * space-separated line, the form the answer file records; `none` for
+ * nothing. A ticked group's members lose their own ticks, so a group
+ * unticked afterwards takes none of them along. */
 void ki_apps_collect(void);
+/* The row of application `id` among the groups' members or the ones kept on
+ * their own; NULL for an id ki_apps_enter() did not keep. */
+const KiAppRow *ki_app_row(const char *id);
 
 /* ────────────────────────────────────────────────────────────────────────
  * The native groups: sets of ports the release's binhost holds prebuilt.
@@ -328,8 +360,23 @@ void ki_apps_collect(void);
  * the language group a Chinese, Japanese, Korean or Indian keyboard or time
  * zone points at (ki_lang_why()), which starts ticked unless the answer file
  * named `groups =`.
+ *
+ * SINGLE PORTS go the same way: an answer file's `ports =` names ports of the
+ * same tree, and each one no chosen group holds is one more `kdos update
+ * install` in the Packs step, recorded in groups-pending when it does not go
+ * in, which `kdos update install --pending` takes as a port.
  * ──────────────────────────────────────────────────────────────────────── */
 #define MAX_NATIVE 64
+
+/* One port a native group installs, its recipe's `description =` (""
+ * when the tree has no recipe for it), and whether the live root holds it
+ * already (ki_port_installed()): a held port is copied with the system, so
+ * a pick of it brings nothing. */
+typedef struct {
+	char name[64];
+	char desc[128];
+	int  present;
+} KiMember;
 
 typedef struct {
 	char id[64];
@@ -342,19 +389,30 @@ typedef struct {
 	/* What in the answers points at this group, "the Japanese
 	 * keyboard", or "" for nothing. */
 	char why[64];
+	/* The ports nports counts, a meta port as the ports it depends on,
+	 * each once. */
+	KiMember *members;
+	int  nmembers;
+	/* The ports the group's lines name, each once and in order, a meta
+	 * port as itself: what `kdos update install <id>` installs one by
+	 * one. */
+	char (*named)[64];
+	int  nnamed;
 } KiNative;
 
 extern KiNative ki_native[MAX_NATIVE];
 extern int ki_nnative;
 /* 1 when `kdos update` would find a binhost for the groups: update.conf's
  * `binhost =`, $KDOS_UPDATE_BINHOST, or a release named in the TREE stamp
- * beside the groups file. Read by probe_groups(). */
+ * beside the groups file. Read by probe_groups() and ki_binhost_probe(). */
 extern int ki_binhost_named;
 /* 1 when that binhost is the boot medium's, which `kdos update` takes with
  * no network: nothing else names one, and /mnt/iso/sources/binhost's
  * kdos-update.idx names the release the TREE stamp names (the full offline
- * ISO). Read by probe_groups(). */
+ * ISO). Read by probe_groups() and ki_binhost_probe(). */
 extern int ki_binhost_medium;
+/* The two above alone, without reading the groups and their recipes. */
+void ki_binhost_probe(void);
 /* 1 when the Packs step can fetch the groups' packages: a binhost is named
  * and the network answers, or the binhost is the boot medium's. */
 int ki_packs_reachable(void);
@@ -373,6 +431,120 @@ void ki_lang_why(const char *group, char *out, size_t n);
 void ki_groups_collect(void);
 /* How many native groups are ticked. */
 int  ki_groups_chosen(void);
+/* Apply an answer file's `ports =`: each name a recipe of the groups file's
+ * tree has (<dir>/core/<shelf>/<name>/kpkgbuild) is picked, once; any other
+ * is dropped, and named on standard error, so the front end's caller sees
+ * the answer it did not take. cfg.ports is then what was kept, or `none`.
+ * The terminal wizard calls it before it takes the screen, so a later call
+ * finds nothing to drop and prints nothing. */
+void ki_ports_enter(void);
+/* The most ports picked one by one. Every native member of the tree picked
+ * singly is the longest answer the graphical tree sends (255 ports in 26
+ * groups); this is four times that, so the bound reached first is cfg.ports'
+ * bytes, about 750 names of the tree's usual length. */
+#define MAX_PORT_PICKS 1024
+/* cfg.ports rebuilt from the picks, or `none`. */
+void ki_ports_collect(void);
+/* How many ports are picked. */
+int  ki_ports_chosen(void);
+/* The i-th picked port, 0 <= i < ki_ports_chosen(). */
+const char *ki_port_pick(int i);
+/* 1 when a chosen group holds port `name` among its members. */
+int  ki_port_in_chosen_group(const char *name);
+
+/* THE PORTS TREE the groups file stands in: its directory, /ports on the
+ * image ($KDOS_GROUPS's for a test), and the shelves of <dir>/core, listed
+ * once per walk (kb_strv_free). */
+void ki_tree_dir(char *dir, size_t cap);
+char **ki_tree_shelves(const char *dir);
+/* Port `name`'s kpkgbuild, <dir>/core/<shelf>/<name>/kpkgbuild, read whole
+ * (the caller frees it), or NULL when no shelf has it or `name` is no port
+ * name. */
+char *ki_recipe_read(const char *dir, char *const *shelves,
+		     const char *name);
+/* 1 when `s` can name a port: letters, digits and + . _ -, not starting
+ * with . or -, under 64 bytes. */
+int  ki_port_name_ok(const char *s);
+/* 1 when the live root's package database holds port `name`, as kpkg
+ * reads it: $KPKG_ROOT and $PKGDB_DIR, or /var/lib/kpkg/db. */
+int  ki_port_installed(const char *name);
+
+/* ────────────────────────────────────────────────────────────────────────
+ * THE RESOLUTION: what the chosen groups and ports bring, package by
+ * package, before anything is installed (`--dump resolve`).
+ *
+ * THE RELEASE'S OWN SOLVER DECIDES IT. Each port the Packs step would hand
+ * `kdos update install --prebuilt` (a chosen group's named ports one by one,
+ * then each picked port no chosen group holds) is asked of `kdos update
+ * install --dry-run --prebuilt`, and the packages the dry runs list, each
+ * once, are the set; the live root is the target's copy, so nothing it
+ * holds is in it. A group is asked member by member because its own dry run
+ * is measured whole against the live root's free space, which is RAM, and
+ * refused before it lists anything.
+ *
+ * THE INDEX IS THE CACHE'S: $KDOS_UPDATE_CACHE, or KI_RESOLVE_CACHE, a
+ * directory in RAM, with `kdos update`'s state beside it so nothing is
+ * written anywhere else. With no index there, root fetches the release's
+ * into it (`kdos update fetch --binhost-only`) when the Packs step could
+ * (ki_packs_reachable()): a root resolve waits for it, and root's probe
+ * starts it and does not (ki_resolve_prefetch()). Another user's resolve
+ * reads the index root left and fetches none. With none to be had, the set is the closure of the
+ * recipes' `depends` past what the live root holds and past ports/buildonly,
+ * and no size is known.
+ * ──────────────────────────────────────────────────────────────────────── */
+#define KI_RESOLVE_CACHE "/run/kinstall/binhost"
+
+typedef struct {
+	char name[64];
+	/* <version>-<release>, of the index's stanza or the recipe; "" when
+	 * neither says. */
+	char version[80];
+	/* A chosen group installs it by name, or it was picked alone. */
+	int  picked;
+	/* The picks whose closure holds it, in pick order, each once: the
+	 * groups' members and the ports picked alone, never a meta port a
+	 * group names for them. */
+	char **needed_by;
+	int  nneeded;
+	/* Bytes of its file and once installed; -1 where it is not known. */
+	long long download, installed;
+} KiResPkg;
+
+/* A pick the solver refused, and its last `kdos update:` line. */
+typedef struct {
+	char name[64];
+	char why[256];
+} KiResRefusal;
+
+typedef struct {
+	int  from_index;	/* 1: the release's index; 0: the recipes  */
+	KiResPkg *pkg;		/* deps before what needs them, each once  */
+	int  npkg;
+	KiResRefusal *refused;
+	int  nrefused;
+	/* The packages' sums, -1 when one of them is not known. */
+	long long download, installed;
+	/* What the target's root keeps free after the system, a swap file in
+	 * it, and the packages and their downloads, which stay in its cache;
+	 * below 0 by what they lack room for. Known (free_known) only with a
+	 * root chosen and both sums known. */
+	long long free_after;
+	int  free_known;
+} KiResolution;
+
+/* The resolution of the chosen groups and ports: after probe_system(), the
+ * disks' and the payload's probes when free_after is wanted, and
+ * ki_groups_enter() and ki_ports_enter(). Nothing outside the cache is
+ * written. Freed with ki_resolution_free(). */
+void ki_resolve(KiResolution *r);
+void ki_resolution_free(KiResolution *r);
+/* Root's `--dump probe` (after probe_system()): with no index in the cache
+ * and one the Packs step could fetch, the fetch is started and left
+ * running, detached, so the probe answers at once and a later resolve by
+ * any user finds the index. The graphical installer probes as root on the
+ * live medium and resolves as the session's user, who cannot fetch. As any
+ * other user, or with an index there or none to be had, it does nothing. */
+void ki_resolve_prefetch(void);
 
 void probe_part(const char *path, Part *p);
 /* The facts of partition p (p->path its node) for the probe, given the
@@ -510,10 +682,17 @@ typedef struct {
 	/* The panel layout the first login lays out: kdos, dock or tiling. */
 	char desk[16];
 	int with_appbox;
-	/* Which groups the answer file named, space separated. Empty means
-	 * "whatever the page chose", which starts with nothing ticked; `none`
-	 * is no group. Only group ids match; a name no group has is dropped. */
+	/* The boxed groups and single applications the answer file named,
+	 * space separated: group ids and catalogue application ids. Empty
+	 * means "whatever the page chose", which starts with nothing ticked;
+	 * `none` is nothing. A name the catalogue does not have is dropped
+	 * (ki_apps_enter()). */
 	char apps[1024];
+	/* Native ports picked one by one, space separated, or `none`; empty
+	 * is none. See ki_ports_enter(). Every member of the tree picked
+	 * singly takes 2.4 KiB; a value longer than this keeps its whole
+	 * words and names the rest on standard error (conf.c). */
+	char ports[8192];
 	/* Native group ids from /ports/groups, space-separated, or `none`;
 	 * empty is none. See ki_groups_enter(). */
 	char groups[1024];
@@ -951,6 +1130,34 @@ void install_start(int from_step);
 void install_pump(void);
 void install_abort(void);
 int install_child_main(int wfd, int from_step);	/* runs in the child       */
+/*
+ * THE PACKS AND FIRMWARE STEPS ALONE, as the child runs them, into `root`
+ * rather than the target, their protocol lines onto `fd`, ending with `D`:
+ * what the selftest drives with a `kdos` of its own on PATH. Returns 0.
+ */
+int ki_packs_run(int fd, const char *root);
+/*
+ * The Copy step's reader over the program `argv` (an rsync, or a program
+ * printing rsync's progress lines), its P and N lines onto `fd`: the
+ * program's exit status, 0 for success.
+ */
+int ki_copy_run(int fd, char *const argv[]);
+/*
+ * HOW LONG A PACKS OR FIRMWARE COMMAND MAY PRINT NOTHING before it is
+ * stopped, in seconds: `kdos update fetch --binhost-only` (the first), and
+ * each group's `kdos update install` and `kdos firmware sync` (the second).
+ * Silence, not a total: a group of several gigabytes on a slow network
+ * takes longer than any total worth setting. `kdos update install` prints a
+ * line as each file starts downloading and each package goes in, and
+ * nothing while one file arrives, so for the second a change in the bytes
+ * of the target's download cache counts as output too: a file of a gigabyte
+ * on a slow line is not stopped, and a download that stalls is ended by
+ * curl's own limit (KDT_STALL_*). A stopped command is a warning, and the
+ * groups it was for are recorded. The selftest sets the variables lower.
+ */
+#define KI_FETCH_TIMEOUT_S 300
+#define KI_NATIVE_TIMEOUT_S 1800
+extern int ki_fetch_timeout_s, ki_native_timeout_s;
 void install_log(const char *line);
 const char *ki_state_name(int st);
 /* <src> to <dst>, 0644, as the Bootloader step places a file on the ESP: 0,
@@ -1034,9 +1241,12 @@ int ki_write_formats(const char *root, char *err, size_t n);
 /* ────────────────────────────────────────────────────────────────────────
  * Headless dumps — the machine as probed, the install as planned
  *
- * `what` is "probe", "plan", "apps" or "look"; `json` picks the rendering, not
- * a second pass. Every one runs before any front end takes the screen and
- * writes nothing to disk.
+ * `what` is "probe", "plan", "apps", "resolve" or "look"; `json` picks the
+ * rendering, not a second pass. Every one runs before any front end takes
+ * the screen and writes nothing to a disk. Only `resolve` and root's `probe`
+ * write at all, and only to the resolution's cache (KI_RESOLVE_CACHE, in
+ * RAM, or $KDOS_UPDATE_CACHE): the release's index and `kdos update`'s state
+ * beside it (ki_resolve(), ki_resolve_prefetch()).
  * ──────────────────────────────────────────────────────────────────────── */
 
 int ki_dump(const char *what, int json);

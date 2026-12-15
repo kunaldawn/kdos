@@ -1166,9 +1166,18 @@ The Updates page does not show a job taken up this way, and offers Update All be
 [Known gaps](../06-reference/known-gaps.md#a-discover-opened-during-an-update-shows-the-update-on-every-page-but-updates)).
 
 **Passwords.** Checking for an update needs no password in the active session. Acquiring and
-installing one asks for an administrator's password, kept for a few minutes. Every polkit action,
-the daemon's options and exit statuses, and how it is started are in
-[The daemons](daemons.md#kdos-sysupdated).
+installing one asks for an administrator's password, kept for a few minutes, so an acquire that
+takes longer asks again at `Install`. Every polkit action, the daemon's options and exit statuses,
+and how it is started are in [The daemons](daemons.md#kdos-sysupdated).
+
+**No call times out.** The daemon answers `Acquire`, `Install`, `CheckNew` and `Job.Cancel` only
+once polkit has decided, which can wait for a person to type a password, and carries the update on
+whatever became of the call. A call that gave up first would show "Did not receive a reply" for an
+update that succeeds, and D-Bus gives up after 25 seconds unless the caller sets a timeout. So
+Discover makes these calls with none: the SystemdSysupdate backend through
+`sysupdate-call-timeout.patch`, and the KDOS backend's `Install` and `Cancel` of a job it took up.
+KDOS 0.2's Discover waits the 25 seconds (see
+[Known gaps](../06-reference/known-gaps.md#kdos-02s-discover-reports-a-failed-update-when-the-second-password-prompt-stays-open)).
 
 ### Checking for an update
 

@@ -33,7 +33,7 @@ too):
 
 | Term | Meaning |
 |---|---|
-| **Box** | A rootless container that one application, or a working environment, runs in. By default it shares your home directory, `/tmp`, the host's network and IPC namespaces, and `/dev`, and sees a runtime directory of its own at `/run/user/<uid>`. A pack box and a store box have a process namespace of their own, and a development box shares the host's. A box profile can change each of these (see [The box](#the-box)) |
+| **Box** | A rootless container that one application, or a working environment, runs in. By default it shares your home directory, the removable media and second disks under `/run/media`, `/tmp`, the host's network and IPC namespaces, and `/dev`, and sees a runtime directory of its own at `/run/user/<uid>`. A pack box and a store box have a process namespace of their own, and a development box shares the host's. A box profile can change each of these (see [The box](#the-box)) |
 | **Catalogue** | The shipped list of every application KDOS knows how to build, expressed as Debian packages. It is not the [ports catalogue](../06-reference/ports-catalogue.md), which lists the host's own recipes |
 | **Pack** | A single file holding a read-only filesystem image (EROFS) with metadata, an icon and signatures appended. Extension `.kpack` |
 | **Runtime** | A layer shared by many applications, such as the GTK or Qt libraries, sitting between the base and an application |
@@ -238,15 +238,19 @@ line of a container build file that names the image to start from):
 | A runtime, an application or a data row | `kdos/<parent>` |
 
 This stacking is what makes a second GTK application one apt pass instead of three: the base and
-the runtime are already images and are skipped. An install never rebuilds an image already present,
-and `podman image exists` is the whole check.
+the runtime are already images and are skipped. An install skips only an image that is current,
+whose label (below) is its row's digest; it builds again from the first row that is not, so an
+application installed over a base the catalogue has moved past does not need an update the moment
+it is installed. Each image a build replaced is then offered to `podman rmi`, which keeps what a
+box still uses, so an old image nothing stands on does not stay as a nameless image that nothing
+removes.
 
 Each image carries the label `io.kdos.row`, which holds its row's digest. A digest is a short
 fingerprint computed from data, so that different data gives a different digest. This one is the
 SHA-256 of the row below's digest and the row's own build file. Anything that changes what a row's
 build does therefore moves its digest and those of every row on it. `kdos app update` builds again
-the rows whose label is not their digest, and makes the box again over the new image with its
-profile kept (see [kdos-appbox](../04-programs/kdos-appbox.md#update)).
+the first row whose label is not its digest and every row on it, and makes the box again over the
+new image with its profile kept (see [kdos-appbox](../04-programs/kdos-appbox.md#update)).
 
 A base may name its own container image, which is what makes a second, non-Debian base cost one
 line: `image alpine alpine:3.24.1` beside `base alpine -`. Everything the store lane's generated
@@ -296,7 +300,7 @@ The `RUN` line does five things in order:
 
 ### Space, logs and the finished box
 
-Before building, the install estimates the space the rows still to build will need. It refuses to
+Before building, the install estimates the space the rows it builds will need. It refuses to
 start when the filesystem holding podman's images has less free. On a live session that
 filesystem is the memory overlay, and the message says so.
 
@@ -1027,6 +1031,10 @@ you follows from those flags:
 - It has a process namespace of its own, and so cannot see your processes, unless its profile
   says `processes = shared`.
 - `/tmp`, `$HOME` and `/dev/shm` are bound in.
+- `/run/media` is bound in, `rslave`, with a shared home: every USB stick and second disk udisks
+  mounts there is readable and writable inside the box, including one mounted after the box
+  started. A pack box or a store box with `home = private`, and a throwaway box, do not get it;
+  a development box always has it, since distrobox binds it in at every start.
 
 Its `/run/user/<uid>` is **its own runtime directory**, `$XDG_RUNTIME_DIR/kdos/box/<box>` on the
 host, which holds only:
@@ -1327,13 +1335,14 @@ This section says what the installer does about boxed applications, and when the
 are built.
 
 The installer (`kinstall`) installs no boxed applications: the medium carries none to copy, and
-nothing is built during the install. What its Applications page chooses is a set of groups, which
-the installer records for the installed system to build after its first login:
+nothing is built during the install. What it is given is a set of groups and single applications
+(the Applications page ticks groups, and an answer file's `apps` may also name applications by
+id), which the installer records for the installed system to build after its first login:
 
 | Route | When | What the install does |
 |---|---|---|
-| Nothing chosen | No group ticked | Makes the pack store's directories and stops |
-| At first login | Any group ticked | Makes the pack store's directories and writes the chosen group ids to `/var/lib/kdos/apps-pending` on the new system. It builds and imports nothing |
+| Nothing chosen | No group or application chosen | Makes the pack store's directories and stops |
+| At first login | Any group or application chosen | Makes the pack store's directories and writes the chosen group ids, then the ids of the applications chosen alone, to `/var/lib/kdos/apps-pending` on the new system, one a line. It builds and imports nothing |
 
 Nothing is built or imported during the install because `kdos-appbox` works on the running
 system and has no way to target another root. A build or an import run from the installer would

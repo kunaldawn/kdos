@@ -18,7 +18,7 @@ The session's autostart starts it at login (`/usr/share/kdos/xdg/autostart/kdos-
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
 | "This computer's hardware needs firmware-nvidia", with Install | `kdos firmware sync --dry-run --json` | yes |
-| "Software chosen during install is not installed yet", with Open Discover when a boxed selection waits | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, with `/ports/groups` for the groups' titles | yes |
+| "Software chosen during install is not installed yet", with Open Discover when a boxed selection waits | `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, with `/ports/groups` for the groups' titles and to tell a group from a port | yes |
 | "Put the holiday look away?", with Put Away (`kdos season off`), once a year from 7 January to the end of November while the look is on; a click on its text runs nothing | `kdos season status --json`, and the local date | yes |
 
 The same binary has a second job. Run as `kdos-notice --bless`, from
@@ -72,16 +72,20 @@ holiday look) is then posted again to the new server, since a restarted plasmash
 - `apps-pending`'s boxed selections are counted and sent to Discover.
 - `groups-pending`'s native groups are named by the titles their `group <id> <title>` lines give
   them in `/ports/groups` (the names the installer offered them by), or by id when the tree has no
-  title for one. Each name goes on a line of its own, since a title may hold a comma or an "and"
-  that a separator inside a line would read as another group. A list too long for its buffer
-  falls back to the count alone.
+  title for one. A name with no `group` line there is a port an answer file named alone, which
+  `kdos update install --pending` installs as one: it is called a program, never a group, and
+  named by its id. With no `/ports/groups` at all every name is read as a group. Each name goes on
+  a line of its own, since a title may hold a comma or an "and" that a separator inside a line
+  would read as another group. A list too long for its buffer falls back to the count alone.
 
 `groups-pending` is read the way `kdos update install --pending` reads it: each line is cut at its
-first space, tab or `#`. The notice therefore names exactly the groups that command would install.
+first space, tab or `#`. The notice therefore names exactly what that command would install.
 
 **What the notice says.** Several groups take a one-line header: "3 KDOS application groups:"
 beside boxed selections, and "3 KDOS application groups wait." alone, since the summary already
-says the software was chosen during the install and is not installed yet. One group's sentence
+says the software was chosen during the install and is not installed yet. Programs alone are
+counted as programs ("2 programs wait."), and groups and programs together as "3 application
+groups and programs". One group's sentence
 and the count alone say the groups chosen during the install "are not installed yet". That wording
 is true in both cases: when a medium with no binary host only recorded them, and when the binary
 host did not answer. (A binary host is a directory of prebuilt packages that a machine installs

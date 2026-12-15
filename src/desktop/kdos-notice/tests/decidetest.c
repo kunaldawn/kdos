@@ -19,7 +19,8 @@
  *                                 titles from TITLES (none when absent)
  *   decidetest pending-cases DIR  the pending notice over both files and
  *                                 the tree's groups file: groups by title
- *                                 and by id, selections alone, both, the
+ *                                 and by id, ports as programs,
+ *                                 selections alone, both, the
  *                                 icon of each, and the withdrawal; `ok`
  *                                 or `FAIL` lines, exit 1 on a failure
  *   decidetest firmware FILE      `kdos firmware sync --dry-run --json`
@@ -342,29 +343,29 @@ static int pending_cases(const char *dir)
 
 	got = pc_look(dir, "essential\n", "kde-utilities\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover."),
-		 "one untitled group and one app: command, newline, the "
-		 "boxed line", &p);
+		 "one program and one app: command, newline, the boxed line",
+		 &p);
 
 	got = pc_look(dir, "org.kde.kate\napp.kcalc\n",
 		      "kde-games\nnosuch-group\nkde-artwork\n", tree, &s, &p);
-	pc_check(got && pc_has(&p, "3 KDOS application groups:\nKDE "
+	pc_check(got && pc_has(&p, "3 application groups and programs:\nKDE "
 			       "games\n“nosuch\u2011group”\nKDE wallpapers "
 			       "and the Oxygen theme\nOnce a binary host answers, run:") &&
 		 pc_fits(&p, "2 boxed apps also wait in Discover."),
-		 "three groups, one untitled, and two selections: the titles "
-		 "and the command, then Discover", &p);
+		 "two groups, a name no group has, and two selections: the "
+		 "titles and the command, then Discover", &p);
 	pc_check(pc_discover(&p) && pc_icon(&p, "plasmadiscover"),
 		 "three groups and selections: Open Discover", &p);
 
 	got = pc_look(dir, "org.kde.kate\n", "kde-games\nnosuch-group\n"
 		      "kde-artwork\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover.") &&
-		 pc_has(&p, "3 KDOS application groups:\nKDE games\n"
+		 pc_has(&p, "3 application groups and programs:\nKDE games\n"
 			"“nosuch\u2011group”\nKDE wallpapers and the Oxygen "
 			"theme\nOnce a binary host answers, run:\n"),
-		 "three groups, one untitled, and one app: a one-line header, "
-		 "every title, the command and the boxed line in eight lines",
-		 &p);
+		 "two groups, a name no group has, and one app: a one-line "
+		 "header, every name, the command and the boxed line in eight "
+		 "lines", &p);
 	got = pc_look(dir, "essential\n", "kde-games\nkde-artwork\n"
 		      "kde-network\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover."),
@@ -478,19 +479,35 @@ static int pending_cases(const char *dir)
 	pc_check(pc_icon(&p, "system-software-install"),
 		 "two groups alone: the software-install icon", &p);
 
+	/* A name the tree has no `group` line for is a port the installer
+	 * was given alone (`ports =`), which `--pending` installs as one:
+	 * called a program, never a group. */
 	got = pc_look(dir, "", "kde-utilities\n", tree, &s, &p);
-	snprintf(want, sizeof(want), "The KDOS application group "
+	snprintf(want, sizeof(want), "The program "
 		 "“kde\u2011utilities” was chosen during the install and is "
 		 "not installed yet. %s", run);
 	pc_check(got && !strcmp(p.body, want),
-		 "a group the tree has no title for: named by its id", &p);
+		 "a name no group has: a program, named by its id", &p);
+	got = pc_look(dir, "", "gimp\nkrita\n", tree, &s, &p);
+	snprintf(want, sizeof(want), "2 programs wait.\n%s\nThey are:\n"
+		 "“gimp”\n“krita”", run);
+	pc_check(got && !strcmp(p.body, want) && !pc_has(&p, "group"),
+		 "two programs alone: counted as programs, each by its id",
+		 &p);
+	got = pc_look(dir, "essential\n", "gimp\n", tree, &s, &p);
+	pc_check(got && pc_has(&p, "The program “gimp” was chosen") &&
+		 !pc_has(&p, "group") &&
+		 pc_fits(&p, "1 boxed app also waits in Discover."),
+		 "a program and an app: no group named", &p);
 	got = pc_look(dir, "", "bare\n", tree, &s, &p);
 	pc_check(got && pc_has(&p, "The KDOS application group “bare” was "),
 		 "a group line with no title: named by its id", &p);
 	got = pc_look(dir, "", "kde-artwork\nkde-utilities\n", tree, &s, &p);
-	pc_check(got && pc_has(&p, "They are:\nKDE wallpapers and the Oxygen "
-			       "theme\n“kde\u2011utilities”"),
-		 "a titled group beside an untitled one", &p);
+	pc_check(got && pc_has(&p, "2 application groups and programs wait."
+			       "\n") &&
+		 pc_has(&p, "They are:\nKDE wallpapers and the Oxygen "
+			"theme\n“kde\u2011utilities”"),
+		 "a group beside a program: both nouns, each by its name", &p);
 	pc_check(got && !strstr(p.body, "kde-utilities") &&
 		 pc_has(&p, "\nsudo kdos update install --pending\nThey are:"),
 		 "the command alone on its line, the id with no breaking "
@@ -512,7 +529,7 @@ static int pending_cases(const char *dir)
 		 &p);
 
 	{
-		char many[2048], ids[512];
+		char many[2048], ids[1024];
 		int o = 0, d = 0;
 
 		for (int i = 0; i < 20; i++) {
@@ -529,6 +546,16 @@ static int pending_cases(const char *dir)
 			 "names past the buffer: the counted form", &p);
 		pc_check(got && !pc_has(&p, "Long group title"),
 			 "the counted form names no title", &p);
+		d = 0;
+		for (int i = 0; i < 20; i++)
+			d += snprintf(ids + d, sizeof(ids) - d,
+				      "a-port-with-a-long-name-%02d\n", i);
+		got = pc_look(dir, "", ids, "group other Other\n", &s, &p);
+		snprintf(want, sizeof(want), "20 programs chosen during the "
+			 "install are not installed yet. %s", run);
+		pc_check(got && !strcmp(p.body, want),
+			 "programs past the buffer: the counted form, as "
+			 "programs", &p);
 	}
 
 	got = pc_look(dir, "", "", tree, &s, &p);

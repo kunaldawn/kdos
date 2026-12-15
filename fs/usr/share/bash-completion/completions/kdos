@@ -135,7 +135,7 @@ _kdos() {
             case "$prev" in
                 --out) COMPREPLY=($(compgen -f -- "$cur")); return ;;
                 --from|--root) COMPREPLY=($(compgen -d -- "$cur")); return ;;
-                --progress) COMPREPLY=(); return ;;
+                --progress|--keep) COMPREPLY=(); return ;;
             esac
             # One line per verb, its options in one word list:
             # testing/clicheck.py compares each with the options update.c
@@ -147,7 +147,7 @@ _kdos() {
                 install)
                     case "$cur" in
                         -*) compopt -o nospace 2>/dev/null
-                            COMPREPLY=($(compgen -W "--prebuilt --source --build-deps= --root --dry-run --pending --dev --deps" -- "$cur"))
+                            COMPREPLY=($(compgen -W "--prebuilt --source --build-deps= --keep --root --dry-run --pending --dev --deps" -- "$cur"))
                             [ "${#COMPREPLY[@]}" -eq 1 ] && [ "${COMPREPLY[0]}" != --build-deps= ] &&
                                 COMPREPLY=("${COMPREPLY[0]} ") ;;
                         *) COMPREPLY=($(compgen -W "$(_kdos_update_installable)" -- "$cur")) ;;

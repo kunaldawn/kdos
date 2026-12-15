@@ -474,6 +474,12 @@ MODULES="overlay squashfs isofs cdrom sr_mod loop sd_mod ata_piix ahci libahci v
 # modules on this kernel; copy_module brings mmc_core, hv_vmbus and the rest
 # of each one's dependencies.
 MODULES="$MODULES vmd mmc_block sdhci-pci sdhci-acpi cqhci rtsx_pci_sdmmc hv_storvsc xen-blkfront vmw_pvscsi megaraid_sas mpt3sas"
+# The SCSI controllers a hypervisor offers in place of AHCI or virtio: VMware's
+# LSI Logic parallel and SAS (the Fusion MPT drivers, mptbase under both) and
+# BusLogic, and the LSI 53C895A that QEMU and Proxmox offer (sym53c8xx).
+# VMware's wizard picks LSI Logic for many guest types, and its sd* disk is
+# one the installer writes to like any other.
+MODULES="$MODULES mptbase mptspi mptsas BusLogic sym53c8xx"
 
 # vfat, so the initramfs can read the boot state off the ESP.
 MODULES="$MODULES vfat nls_cp437 nls_iso8859-1"

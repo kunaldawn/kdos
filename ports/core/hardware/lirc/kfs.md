@@ -29,6 +29,12 @@ bindings. How the service starts is in
 - `--with-systemdsystemunitdir=no` — Installs no systemd units. KDOS has no systemd (see
   [No systemd](../../../../docs/kdos/01-philosophy/principles.md#no-systemd)).
 - `--without-x` — Builds neither `irxevent` nor `xmode2`, which drive an X server.
+- `-g0` — Tells the compiler to write no debugging information. `build.sh` appends it to `CFLAGS`
+  and `CXXFLAGS` to cancel the `-g` that `tools/Makefile.am` puts in `AM_CPPFLAGS`. automake places
+  `AM_CPPFLAGS` ahead of the compile flags on the line, so `-g0` comes last and wins, and the
+  tools (`irrecord`, `mode2`, `lirc-lsplugins` and the rest) carry no DWARF, the format debugging
+  information is stored in (see
+  [Debug information](../../../../docs/kdos/05-developer/writing-ports.md#debug-information)).
 
 ## Patches
 

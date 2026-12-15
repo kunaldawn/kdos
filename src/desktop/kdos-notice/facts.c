@@ -25,14 +25,16 @@
  *                              Discover reads the same one
  *                              ($KDOS_APPS_PENDING moves it for both)
  *   /var/lib/kdos/groups-pending
- *                              the native groups chosen during the
- *                              install and not installed yet (recorded
- *                              without an attempt when the medium names
- *                              no binary host), which `kdos update
- *                              install --pending` installs and empties
+ *                              the native groups and single ports
+ *                              chosen during the install and not
+ *                              installed yet (recorded without an
+ *                              attempt when the medium names no binary
+ *                              host), which `kdos update install
+ *                              --pending` installs and empties
  *                              ($KDOS_GROUPS_PENDING moves it here)
  *   /ports/groups              the tree's groups, whose titles name those
- *                              groups as the installer offered them
+ *                              groups as the installer offered them, and
+ *                              tell a group's id from a port's name
  *                              ($KDOS_NOTICE_GROUPS moves it)
  *   kdos firmware sync --dry-run --json
  *                              the vendor firmware ports this machine's

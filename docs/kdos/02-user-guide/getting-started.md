@@ -458,7 +458,8 @@ programs of one login use to talk to each other.
 
 If SDDM cannot start, or exits three times within a minute, `kdos-dm` puts a text password prompt
 on `tty1` instead, so the machine can still be repaired. That prompt does not log anyone in
-automatically. SDDM is tried again after you log out of the prompt, once the minute has passed.
+automatically. SDDM is tried again when you log out of the prompt, unless it exited three times
+in the last minute, in which case the prompt comes back until that minute has passed.
 `tty2` is a plain text login whatever `tty1` does.
 [Boot and init](../03-architecture/boot-and-init.md#the-console) describes the console and the
 handover, and [The session](../03-architecture/session.md) everything that starts after the login.

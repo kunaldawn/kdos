@@ -27,11 +27,13 @@
 
 #include <crypt.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <limits.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,7 +118,7 @@ static int step_skipped(int i)
 	 * SKIPPED rather than running and doing nothing, because a step that
 	 * always succeeds having done nothing is a step nobody reads. */
 	if (i == S_APPS && (!ki_apps_present || ki_apps_route() == APPS_NONE) &&
-	    !ki_groups_chosen())
+	    !ki_groups_chosen() && !ki_ports_chosen())
 		return 1;
 	return 0;
 }
@@ -133,8 +135,9 @@ static int step_skipped(int i)
  * the box store, which slot B's -x copy never enters. Packs weighs its two
  * seconds of recording and, only when a binhost is named and can be reached
  * (ki_packs_reachable: a network, or the boot medium's own binhost),
- * KI_PACKS_PORT_DS for each port of the chosen native groups, an allowance
- * no install has measured; otherwise the groups go to groups-pending and
+ * KI_PACKS_PORT_DS for each port of the chosen native groups and each port
+ * picked alone that they do not hold, an allowance no install has measured;
+ * otherwise the groups and ports go to groups-pending and
  * nothing downloads. A short step given a share of
  * the copy's time would hold back the bar through the copy and fill a third
  * of it in the last seconds.
@@ -168,6 +171,10 @@ static int step_weight(int i)
 		for (int k = 0; ki_packs_reachable() && k < ki_nnative; k++)
 			if (ki_native[k].chosen)
 				w += ki_native[k].nports * KI_PACKS_PORT_DS;
+		for (int k = 0; ki_packs_reachable() && k < ki_ports_chosen();
+		     k++)
+			if (!ki_port_in_chosen_group(ki_port_pick(k)))
+				w += KI_PACKS_PORT_DS;
 		return w;
 	} else {
 		return short_ds[i];
@@ -587,6 +594,36 @@ static void cat(char *dst, size_t cap, const char *src)
 	kb_strlcpy(dst + n, src, cap - n);
 }
 
+/*
+ * EVERY BYTE THAT STARTS NO WHOLE UTF-8 CHARACTER BECOMES '?'. A command's
+ * output may hold any bytes, and a line cut at a buffer's end may stop
+ * inside a character; the JSON stream carries the bytes as they are, and a
+ * reader that takes JSON as UTF-8 drops a line that is not.
+ */
+static void utf8_clean(char *s)
+{
+	unsigned char *p = (unsigned char *)s;
+
+	while (*p) {
+		int n = *p < 0x80 ? 0 : *p >= 0xc2 && *p <= 0xdf ? 1 :
+			*p >= 0xe0 && *p <= 0xef ? 2 :
+			*p >= 0xf0 && *p <= 0xf4 ? 3 : -1;
+		/* The second byte's range: no overlong form, no surrogate,
+		 * nothing past U+10FFFF. The NUL ends a short one. */
+		unsigned char lo = *p == 0xe0 ? 0xa0 : *p == 0xf0 ? 0x90 : 0x80;
+		unsigned char hi = *p == 0xed ? 0x9f : *p == 0xf4 ? 0x8f : 0xbf;
+		int ok = n >= 0;
+
+		for (int i = 1; ok && i <= n; i++)
+			ok = p[i] >= (i == 1 ? lo : 0x80) &&
+			     p[i] <= (i == 1 ? hi : 0xbf);
+		if (!ok)
+			*p++ = '?';
+		else
+			p += n + 1;
+	}
+}
+
 static void emit(char kind, const char *fmt, ...)
 {
 	char buf[1200];
@@ -598,6 +635,7 @@ static void emit(char kind, const char *fmt, ...)
 	for (char *p = buf + 1; *p; p++)
 		if (*p == '\n' || *p == '\r')
 			*p = ' ';
+	utf8_clean(buf + 1);
 	size_t n = strlen(buf);
 	buf[n++] = '\n';
 	ssize_t r = write(wfd, buf, n);
@@ -658,12 +696,84 @@ static void bios_problem(const char *fmt, ...)
 
 typedef void (*LineParse)(const char *line);
 
+/* How the last program run_limit ran ended, for a message to name: "exit
+ * 1", "killed by signal 9, Killed", "not started: fork: …", "printed
+ * nothing for 5 minutes and was stopped" or "printed nothing and downloaded
+ * nothing for 30 minutes and was stopped". */
+static char run_end[160];
+
+/* What run_limit returns for a program it could not start, and for one it
+ * stopped, as timeout(1) reports one. */
+#define RUN_UNSTARTED (-1)
+#define RUN_STOPPED 124
+/* How long a stopped program has between SIGTERM and SIGKILL. */
+#define RUN_GRACE_S 5
+
+static int run_unstarted(const char *what, int fds[4])
+{
+	snprintf(run_end, sizeof(run_end), "not started: %s: %s", what,
+		 strerror(errno));
+	logf_("  (%s)", run_end);
+	for (int i = 0; i < 4; i++)
+		if (fds[i] >= 0)
+			close(fds[i]);
+	return RUN_UNSTARTED;
+}
+
+/* SIGTERM to the program and everything it started, which share its
+ * process group, then SIGKILL to whatever is left after RUN_GRACE_S. */
+static void run_stop(pid_t pid, int *status)
+{
+	kill(-pid, SIGTERM);
+	kill(pid, SIGTERM);
+	for (int i = 0; i < RUN_GRACE_S * 10; i++) {
+		if (waitpid(pid, status, WNOHANG) == pid) {
+			kill(-pid, SIGKILL);
+			return;
+		}
+		struct timespec ts = { 0, 100000000 };
+		nanosleep(&ts, NULL);
+	}
+	kill(-pid, SIGKILL);
+	kill(pid, SIGKILL);
+	waitpid(pid, status, 0);
+}
+
+/* The bytes of the regular files directly in `dir`, -1 when it cannot be
+ * read: what a download into it changes while its program prints nothing. */
+static long long dir_bytes(const char *dir)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	struct stat st;
+	long long n = 0;
+
+	if (!d)
+		return -1;
+	while ((e = readdir(d)))
+		if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+		    S_ISREG(st.st_mode))
+			n += st.st_size;
+	closedir(d);
+	return n;
+}
+
 /* `parse` reads each line the program prints (NULL: each goes to the log),
  * and `tick`, when given, runs each time KI_COPY_TICK_S passes with no
- * output. */
-static int run_full(char *const argv[], const char *stdin_data,
-		    LineParse parse, void (*tick)(void), const int *ok_codes,
-		    int nok)
+ * output. `quiet_s`, when above 0, is how long the program may print
+ * nothing: it then runs in a process group of its own, and the group is
+ * stopped (run_stop) and RUN_STOPPED returned once it has been silent that
+ * long. `watch`, when not NULL, is a directory the program downloads into:
+ * a change in its bytes (dir_bytes) since the last output or the last look
+ * counts as output, looked at each time the silence runs out, because curl
+ * prints nothing until a file is whole and one file can take longer than
+ * `quiet_s` to arrive. A program that could not be started is
+ * RUN_UNSTARTED, one a signal ended 128 plus the signal, and either is
+ * logged and never a failure here: the caller decides, and run_end says how
+ * it ended. */
+static int run_limit(char *const argv[], const char *stdin_data,
+		     LineParse parse, void (*tick)(void), const int *ok_codes,
+		     int nok, int quiet_s, const char *watch)
 {
 	char cmd[512] = "";
 	for (int i = 0; argv[i]; i++) {
@@ -671,6 +781,7 @@ static int run_full(char *const argv[], const char *stdin_data,
 		cat(cmd, sizeof(cmd), " ");
 	}
 	logf_("$ %s", cmd);
+	kb_strlcpy(run_end, "exit 0", sizeof(run_end));
 
 	if (cfg.dry_run) {
 		logf_("  (dry run: not executed)");
@@ -679,17 +790,20 @@ static int run_full(char *const argv[], const char *stdin_data,
 
 	/* Close-on-exec, so only the ends dup2 places on 0, 1 and 2 reach the
 	 * program. */
-	int out[2], in[2];
+	int fds[4] = { -1, -1, -1, -1 };
+	int *out = fds, *in = fds + 2;
 	if (pipe2(out, O_CLOEXEC) < 0)
-		fail("pipe: %s", strerror(errno));
+		return run_unstarted("pipe", fds);
 	if (stdin_data && pipe2(in, O_CLOEXEC) < 0)
-		fail("pipe: %s", strerror(errno));
+		return run_unstarted("pipe", fds);
 
 	pid_t pid = fork();
 	if (pid < 0)
-		fail("fork: %s", strerror(errno));
+		return run_unstarted("fork", fds);
 
 	if (pid == 0) {
+		if (quiet_s > 0)
+			setpgid(0, 0);
 		dup2(out[1], 1);
 		dup2(out[1], 2);
 		close(out[0]);
@@ -706,6 +820,10 @@ static int run_full(char *const argv[], const char *stdin_data,
 		dprintf(2, "cannot run %s: %s\n", argv[0], strerror(errno));
 		_exit(127);
 	}
+	/* Both sides set the group, so a stop that comes before the child
+	 * has run still reaches it. */
+	if (quiet_s > 0)
+		setpgid(pid, pid);
 
 	close(out[1]);
 	if (stdin_data) {
@@ -721,22 +839,60 @@ static int run_full(char *const argv[], const char *stdin_data,
 	}
 
 	/* rsync reports progress with \r, everything else with \n; treat both
-	 * as terminators or a 4 GB copy arrives as one enormous line. */
+	 * as terminators or a 4 GB copy arrives as one enormous line. A line
+	 * longer than `line` is cut there, and the rest of it up to its end
+	 * dropped. */
 	char buf[4096], line[1024];
 	size_t ll = 0;
 	ssize_t n;
 	struct pollfd pfd = { .fd = out[0], .events = POLLIN };
+	double heard = kb_now_s();
+	long long seen = quiet_s > 0 && watch ? dir_bytes(watch) : -1;
+	int status = 0;
 	for (;;) {
-		int r = poll(&pfd, 1, tick ? (int)(KI_COPY_TICK_S * 1000) : -1);
+		int wait_ms = tick ? (int)(KI_COPY_TICK_S * 1000) : -1;
+		if (quiet_s > 0) {
+			double left = heard + quiet_s - kb_now_s();
+			int left_ms = (int)(left * 1000) + 1;
+			if (left <= 0 && watch) {
+				long long now = dir_bytes(watch);
+				if (now != seen) {
+					seen = now;
+					heard = kb_now_s();
+					continue;
+				}
+			}
+			if (left <= 0) {
+				close(out[0]);
+				run_stop(pid, &status);
+				snprintf(run_end, sizeof(run_end),
+					 "printed nothing%s for %d %s and was "
+					 "stopped",
+					 watch ? " and downloaded nothing" : "",
+					 quiet_s % 60 ? quiet_s : quiet_s / 60,
+					 quiet_s % 60 ? "seconds" : "minutes");
+				logf_("  (%s)", run_end);
+				return RUN_STOPPED;
+			}
+			if (wait_ms < 0 || left_ms < wait_ms)
+				wait_ms = left_ms;
+		}
+		int r = poll(&pfd, 1, wait_ms);
 
 		if (r < 0 && errno == EINTR)
 			continue;
 		if (r == 0) {
-			tick();
+			if (tick)
+				tick();
 			continue;
 		}
-		if ((n = read(out[0], buf, sizeof(buf))) <= 0)
+		if ((n = read(out[0], buf, sizeof(buf))) < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
 			break;
+		heard = kb_now_s();
+		if (quiet_s > 0 && watch)
+			seen = dir_bytes(watch);
 		for (ssize_t i = 0; i < n; i++) {
 			char c = buf[i];
 			if (c == '\n' || c == '\r') {
@@ -762,14 +918,30 @@ static int run_full(char *const argv[], const char *stdin_data,
 	}
 	close(out[0]);
 
-	int status = 0;
 	waitpid(pid, &status, 0);
-	int rc = WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+	int rc;
+	if (WIFSIGNALED(status)) {
+		rc = 128 + WTERMSIG(status);
+		snprintf(run_end, sizeof(run_end), "killed by signal %d, %s",
+			 WTERMSIG(status), strsignal(WTERMSIG(status)));
+		logf_("  (%s)", run_end);
+	} else {
+		rc = WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+		snprintf(run_end, sizeof(run_end), "exit %d", rc);
+	}
 
 	for (int i = 0; i < nok; i++)
 		if (rc == ok_codes[i])
 			return 0;
 	return rc;
+}
+
+static int run_full(char *const argv[], const char *stdin_data,
+		    LineParse parse, void (*tick)(void), const int *ok_codes,
+		    int nok)
+{
+	return run_limit(argv, stdin_data, parse, tick, ok_codes, nok, 0,
+			 NULL);
 }
 
 static int run(char *const argv[])
@@ -789,9 +961,8 @@ static int run_stdin(char *const argv[], const char *secret)
 
 static void must(char *const argv[])
 {
-	int rc = run(argv);
-	if (rc)
-		fail("%s failed (exit %d)", argv[0], rc);
+	if (run(argv))
+		fail("%s failed (%s)", argv[0], run_end);
 }
 
 static void try_(char *const argv[])
@@ -1727,6 +1898,30 @@ static void copy_trace_end(void)
 	rsync_trace = NULL;
 }
 
+/*
+ * RSYNC'S PROGRESS IS SENT AT MOST EVERY RSYNC_SEND_S, and its last line
+ * always. rsync prints a line per file, and a P and N pair for each would
+ * be nearly all of an install's stream: hundreds of thousands of lines a
+ * front end reads, parses and keeps, which slows the copy behind the pipe.
+ * Every line still goes through ki_copy_note; one that comes sooner than
+ * RSYNC_SEND_S after the last pair sent is held, and sent when the next is
+ * due, on a tick, or when the copy ends (rsync_run).
+ */
+#define RSYNC_SEND_S 0.1
+static double rsync_sent;
+static int rsync_held;
+static char rsync_note[128];
+
+static void rsync_flush(void)
+{
+	if (!rsync_held)
+		return;
+	emit('P', "%.4f", rsync_total_pct);
+	emit('N', "%s", rsync_note);
+	rsync_held = 0;
+	rsync_sent = kb_now_s();
+}
+
 static void rsync_parse(const char *line)
 {
 	char note[128];
@@ -1736,8 +1931,10 @@ static void rsync_parse(const char *line)
 	if (ki_copy_note(line, kb_now_s() - rsync_t0, rsync_total_bytes,
 			 rsync_link_bytes, rsync_prof, &rsync_files,
 			 &rsync_total_pct, note, sizeof(note))) {
-		emit('P', "%.4f", rsync_total_pct);
-		emit('N', "%s", note);
+		kb_strlcpy(rsync_note, note, sizeof(rsync_note));
+		rsync_held = 1;
+		if (kb_now_s() - rsync_sent >= RSYNC_SEND_S)
+			rsync_flush();
 		return;
 	}
 	if (line[0] && line[0] != ' ')
@@ -1748,12 +1945,31 @@ static void rsync_tick(void)
 {
 	char note[128];
 
+	rsync_flush();
 	if (ki_copy_tick(kb_now_s() - rsync_t0, rsync_total_bytes,
 			 rsync_link_bytes, &rsync_files, &rsync_total_pct, note,
 			 sizeof(note))) {
 		emit('P', "%.4f", rsync_total_pct);
 		emit('N', "%s", note);
+		rsync_sent = kb_now_s();
 	}
+}
+
+/* One copy through rsync_parse, from a fraction of 0 and no file counts,
+ * its clock started now; rsync_total_bytes, rsync_link_bytes and rsync_prof
+ * are the caller's. The last line held is sent before it returns. */
+static int rsync_run(char *const argv[], const int *ok, int nok)
+{
+	int rc;
+
+	rsync_total_pct = 0;
+	memset(&rsync_files, 0, sizeof(rsync_files));
+	rsync_held = 0;
+	rsync_sent = 0;
+	rsync_t0 = kb_now_s();
+	rc = run_full(argv, NULL, rsync_parse, rsync_tick, ok, nok);
+	rsync_flush();
+	return rc;
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -2550,20 +2766,17 @@ static void do_copy(void)
 
 	emit('N', "copying the live tree");
 	emit('P', "0");
-	rsync_total_pct = 0;
-	memset(&rsync_files, 0, sizeof(rsync_files));
 	rsync_total_bytes = ki_need_bytes();
 	rsync_link_bytes = cfg.with_appbox ? ki_sys.link_extra_bytes
 					   : ki_sys.link_extra_bytes -
 						     ki_sys.link_extra_appbox_bytes;
 	rsync_prof = cfg.with_appbox ? &ki_sys.copy_prof : &ki_sys.copy_prof_sys;
-	rsync_t0 = kb_now_s();
 	copy_trace_start("root");
 
 	/* 24 is "some files vanished before transfer" — on a live system with
 	 * a running session that is the normal case, not a failure. */
 	static const int ok[] = { 0, 24 };
-	int rc = run_full(argv, NULL, rsync_parse, rsync_tick, ok, 2);
+	int rc = rsync_run(argv, ok, 2);
 	copy_trace_end();
 	if (rc)
 		fail("rsync failed (exit %d)", rc);
@@ -2578,6 +2791,13 @@ static void do_copy(void)
 
 	emit('P', "1");
 }
+
+/* The root the Packs and Firmware steps install into: the target, or the
+ * selftest's own directory (ki_packs_run). */
+static const char *packs_root = TARGET;
+
+int ki_fetch_timeout_s = KI_FETCH_TIMEOUT_S;
+int ki_native_timeout_s = KI_NATIVE_TIMEOUT_S;
 
 /* Whether the release's binhost index is in the target's cache: fetched once,
  * by the first step that needs it, and read by the next. -1 is not yet asked. */
@@ -2616,11 +2836,18 @@ static const char *index_why(void)
  * few gigabytes downloaded there would fill it. The installed machine then
  * starts with its release's index in place. KDOS_UPDATE_CACHE stays set until
  * the Firmware step ends, so every `kdos` between reads and writes there. */
+static const char *cache_path(void)
+{
+	static char cache[512];
+
+	snprintf(cache, sizeof(cache), "%s/var/lib/kdos/binhost", packs_root);
+	return cache;
+}
+
 static int fetch_index(void)
 {
-	char cache[512];
+	const char *cache = cache_path();
 
-	snprintf(cache, sizeof(cache), "%s/var/lib/kdos/binhost", TARGET);
 	setenv("KDOS_UPDATE_CACHE", cache, 1);
 	if (index_state < 0) {
 		char *fetch[] = { "kdos", "update", "fetch", "--binhost-only",
@@ -2629,7 +2856,8 @@ static int fetch_index(void)
 		static const int ok[] = { 0 };
 
 		mkpath("%s", cache);
-		index_state = run_full(fetch, NULL, index_parse, NULL, ok, 1) == 0;
+		index_state = run_limit(fetch, NULL, index_parse, NULL, ok, 1,
+					ki_fetch_timeout_s, NULL) == 0;
 	}
 	return index_state;
 }
@@ -2671,75 +2899,169 @@ static void native_parse(const char *line)
 }
 
 /*
- * THE NATIVE GROUPS GO IN NOW, when the network answers. The live system
- * takes its own release's binhost index (`kdos update fetch --binhost-only`:
- * a newer release's packages are built against a newer base than the one
- * being installed), and `kdos update install --root <target> <id>` puts each
- * chosen group's packages into the new system, prebuilt, with its world set
- * and origin file under the target, so the installed machine updates them
- * like anything else installed on purpose. A group that does not go in, and
- * every group when the index cannot be had, is written to the target's
- * /var/lib/kdos/groups-pending for `kdos update install --pending` (as
- * ki_root_cmd names it to the account): a warning, never a failure, since
- * the system is installed and boots without it.
+ * WHAT THE TARGET KEEPS FREE PAST THE GROUPS, in MiB: `kdos update
+ * install`'s own 128 MiB floor (ROOT_KEEP in update.c), and the swap file
+ * when the plan makes one, which Configure makes after this step. A group
+ * that took that room would leave the machine with no swap. Passed to
+ * `kdos update install` as --keep, which measures each group whole against
+ * the target's free space less this before its first member.
  */
+#define PACKS_FLOOR_MB 128
+
+static long packs_keep_mb(void)
+{
+	long mb = PACKS_FLOOR_MB;
+
+	if (cfg.swap == SWAP_FILE && cfg.swap_mb > 0 && !ki_ab())
+		mb += cfg.swap_mb;
+	return mb;
+}
+
+/* 0 when the target has more free than it keeps (packs_keep_mb), so a
+ * group may be measured against the rest; -1 with the warning's reason in
+ * `why` when it has not, and the group is not run at all. A target that
+ * cannot be measured is left to `kdos update install`'s own check. */
+static int packs_room(long keep_mb, char *why, size_t n)
+{
+	struct statvfs sv;
+	unsigned long long avail, keep = (unsigned long long)keep_mb << 20;
+	char f[32];
+
+	if (cfg.dry_run || statvfs(packs_root, &sv) != 0)
+		return 0;
+	avail = (unsigned long long)sv.f_bavail * sv.f_frsize;
+	if (avail > keep)
+		return 0;
+	kb_strlcpy(f, kb_human_size(avail), sizeof(f));
+	if (keep_mb > PACKS_FLOOR_MB)
+		snprintf(why, n, "the new system has %s free, and keeps %s of "
+			 "it for its %ld MiB swap file and the system", f,
+			 kb_human_size(keep), cfg.swap_mb);
+	else
+		snprintf(why, n, "the new system has %s free, and keeps %s of "
+			 "it free", f, kb_human_size(keep));
+	return -1;
+}
+
+/*
+ * THE NATIVE GROUPS AND PORTS GO IN NOW, when the network answers. The live
+ * system takes its own release's binhost index (`kdos update fetch
+ * --binhost-only`: a newer release's packages are built against a newer base
+ * than the one being installed), and `kdos update install --keep <MiB> --root
+ * <target> <name>` puts each chosen group's packages, then each picked port
+ * no chosen group holds, into the new system, prebuilt, with its world set
+ * and origin file under the target, so the installed machine updates them
+ * like anything else installed on purpose. One call a name: a port two picks
+ * name, a group's member picked again, goes in once.
+ *
+ * NOTHING A PICK DOES STOPS THE INSTALL: the system is installed and boots
+ * without it. A group or port that does not go in (a refusal, a failed
+ * download, a full target, a crash or a kill, KI_NATIVE_TIMEOUT_S of
+ * silence, no `kdos` at all), one the target has no room left for
+ * (packs_room), and every pick when the index cannot be had, is a warning
+ * naming it and a line of the target's /var/lib/kdos/groups-pending for
+ * `kdos update install --pending` (as ki_root_cmd names it to the account),
+ * which takes a port's name there as it takes a group's id.
+ */
+typedef struct {
+	const char *name;	/* the group id or port `kdos update` takes  */
+	const char *title;	/* what the step's note calls it             */
+	int group;
+} NativePick;
+
+static int native_picks(NativePick *p, int max)
+{
+	int n = 0;
+
+	for (int i = 0; i < ki_nnative && n < max; i++)
+		if (ki_native[i].chosen)
+			p[n++] = (NativePick){ ki_native[i].id,
+					       ki_native[i].title, 1 };
+	for (int i = 0; i < ki_ports_chosen() && n < max; i++)
+		if (!ki_port_in_chosen_group(ki_port_pick(i)))
+			p[n++] = (NativePick){ ki_port_pick(i),
+					       ki_port_pick(i), 0 };
+	return n;
+}
+
 static void do_native(void)
 {
 	KbBuf b = {0};
-	char path[512];
-	int n = ki_groups_chosen(), pend = 0, online, rc;
+	NativePick pick[MAX_NATIVE + MAX_PORT_PICKS];
+	char path[512], keep[32], why[256];
+	char ids[sizeof(cfg.groups) + sizeof(cfg.ports)] = "";
+	int n = native_picks(pick, (int)(sizeof(pick) / sizeof(pick[0])));
+	int pend = 0, online, rc, nports = 0;
+	long keep_mb = packs_keep_mb();
 
 	native_at = 0;
 	if (!n) {
-		emit('L', "no native groups chosen");
+		emit('L', "no native groups or ports chosen");
 		return;
+	}
+	for (int i = 0; i < n; i++) {
+		if (ids[0])
+			cat(ids, sizeof(ids), " ");
+		cat(ids, sizeof(ids), pick[i].name);
+		nports += !pick[i].group;
 	}
 	online = fetch_index();
 	if (!online)
-		emit('W', "%s; the chosen groups are recorded and install "
+		emit('W', "%s; the chosen %s (%s) are recorded and install "
 			  "later with %s", index_why(),
-		     ki_root_cmd("kdos update install --pending"));
-	kb_buf_printf(&b, "# Native groups chosen during the install and not "
-			  "yet installed.\n# %s installs them.\n",
+		     nports == n ? "ports" : nports ? "groups and ports"
+						    : "groups",
+		     ids, ki_root_cmd("kdos update install --pending"));
+	snprintf(keep, sizeof(keep), "%ld", keep_mb);
+	kb_buf_printf(&b, "# Native groups and ports chosen during the install "
+			  "and not yet installed.\n# %s installs them.\n",
 		      ki_root_cmd("kdos update install --pending"));
-	for (int i = 0; i < ki_nnative; i++) {
-		if (!ki_native[i].chosen)
-			continue;
-		if (online) {
+	for (int i = 0; i < n; i++) {
+		const char *kind = pick[i].group ? "group " : "";
+
+		if (online && packs_room(keep_mb, why, sizeof(why)) != 0) {
+			emit('W', "%s%s was not installed: %s; it is recorded "
+				  "for %s", kind, pick[i].name, why,
+			     ki_root_cmd("kdos update install --pending"));
+			native_at++;
+			emit('P', "%.4f", (double)native_at / n);
+		} else if (online) {
 			char *inst[] = { "kdos", "update", "install", "--prebuilt",
-					 "--root", TARGET, ki_native[i].id,
-					 NULL };
+					 "--keep", keep, "--root",
+					 (char *)packs_root,
+					 (char *)pick[i].name, NULL };
 			static const int ok[] = { 0 };
 
-			emit('L', "%s group %s (%s)",
+			emit('L', "%s %s%s (%s)",
 			     cfg.dry_run ? "would install" : "installing",
-			     ki_native[i].id, ki_native[i].title);
-			kb_strlcpy(native_id, ki_native[i].id,
-				   sizeof(native_id));
+			     pick[i].group ? "group " : "port ", pick[i].name,
+			     pick[i].title);
+			kb_strlcpy(native_id, pick[i].name, sizeof(native_id));
 			native_of = n;
-			emit('N', "%s (%d of %d)", ki_native[i].title,
+			emit('N', "%s (%d of %d)", pick[i].title,
 			     native_at + 1, n);
 			emit('P', "%.4f", (double)native_at / n);
-			rc = run_full(inst, NULL, native_parse, NULL, ok, 1);
+			rc = run_limit(inst, NULL, native_parse, NULL, ok, 1,
+				       ki_native_timeout_s, cache_path());
 			native_at++;
 			emit('P', "%.4f", (double)native_at / n);
 			if (rc == 0)
 				continue;
-			emit('W', "group %s did not install; it is recorded for "
-				  "%s", ki_native[i].id,
+			emit('W', "%s%s did not install (%s); it is recorded "
+				  "for %s", kind, pick[i].name, run_end,
 			     ki_root_cmd("kdos update install --pending"));
 		}
-		kb_buf_printf(&b, "%s\n", ki_native[i].id);
+		kb_buf_printf(&b, "%s\n", pick[i].name);
 		pend++;
 	}
 	if (pend) {
 		snprintf(path, sizeof(path), "%s/var/lib/kdos/groups-pending",
-			 TARGET);
-		mkpath("%s/var/lib/kdos", TARGET);
+			 packs_root);
+		mkpath("%s/var/lib/kdos", packs_root);
 		if (!cfg.dry_run && kb_write_all(path, b.p, b.n) < 0)
-			emit('W', "the pending groups could not be recorded in "
-				  "%s — install them from Discover after the "
-				  "first login", path);
+			emit('W', "the pending groups and ports could not be "
+				  "recorded in %s — install them from Discover "
+				  "after the first login", path);
 	}
 	kb_buf_free(&b);
 }
@@ -2761,39 +3083,45 @@ static void do_native(void)
 static void do_apps(void)
 {
 	KbBuf b = {0};
-	char path[512];
+	char path[512], want[sizeof(cfg.apps)];
+	char *tok, *save;
 	int n = 0;
 
-	mkpath("%s/var/lib/kdos/packs", TARGET);
-	mkpath("%s/var/lib/kdos/packs/staging", TARGET);
-	mkpath("%s/var/lib/kdos/packs/mnt", TARGET);
+	mkpath("%s/var/lib/kdos/packs", packs_root);
+	mkpath("%s/var/lib/kdos/packs/staging", packs_root);
+	mkpath("%s/var/lib/kdos/packs/mnt", packs_root);
+	snprintf(path, sizeof(path), "%s/var/lib/kdos/packs/staging",
+		 packs_root);
 	if (!cfg.dry_run)
-		chmod(TARGET "/var/lib/kdos/packs/staging", 01777);
+		chmod(path, 01777);
 
-	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			n++;
-	if (ki_apps_route() == APPS_NONE || !n) {
+	if (ki_apps_route() == APPS_NONE) {
 		emit('L', "no applications chosen");
 		do_native();
 		emit('P', "1");
 		return;
 	}
 
+	/* What is recorded is cfg.apps as ki_apps_collect() made it: the
+	 * groups ticked whole by id, then each application chosen alone by
+	 * its own, both of which `kdos app install --pending` takes. */
 	kb_buf_printf(&b, "# Chosen during the install and not yet "
 			  "built.\n# `kdos app install --pending` "
 			  "builds them.\n");
-	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			kb_buf_printf(&b, "%s\n", ki_group[i].id);
-	snprintf(path, sizeof(path), "%s/var/lib/kdos/apps-pending", TARGET);
-	mkpath("%s/var/lib/kdos", TARGET);
+	kb_strlcpy(want, cfg.apps, sizeof(want));
+	for (tok = strtok_r(want, " ", &save); tok;
+	     tok = strtok_r(NULL, " ", &save), n++)
+		kb_buf_printf(&b, "%s\n", tok);
+	snprintf(path, sizeof(path), "%s/var/lib/kdos/apps-pending",
+		 packs_root);
+	mkpath("%s/var/lib/kdos", packs_root);
 	if (!cfg.dry_run && kb_write_all(path, b.p, b.n) < 0)
 		emit('W', "the chosen applications could not be recorded in %s "
 			  "— install them from Discover after the first login",
 		     path);
 	else
-		emit('L', "%s %d group(s) for the first login: %s",
+		emit('L', "%s %d group(s) and application(s) for the first "
+			  "login: %s",
 		     cfg.dry_run ? "would record" : "recorded", n, cfg.apps);
 	kb_buf_free(&b);
 	do_native();
@@ -2807,21 +3135,26 @@ static void do_apps(void)
  * hardware) and installs the firmware packages they name into the target,
  * prebuilt, from the index the Packs step fetched or this step fetches now.
  * Each line it prints is logged, so the log says what went in. Offline, a
- * failure, or a `kdos` without the command is a warning and never a failure:
- * the system boots on the medium's firmware, and `kdos firmware sync` as
- * root after the first boot does the rest (ki_root_cmd names it).
+ * failure, a crash, KI_NATIVE_TIMEOUT_S of silence, or a `kdos` without the
+ * command is a warning and never a failure: the system boots on the
+ * medium's firmware, and `kdos firmware sync` as root after the first boot
+ * does the rest (ki_root_cmd names it).
  */
 static void do_firmware(void)
 {
-	char *sync[] = { "kdos", "firmware", "sync", "--root", TARGET, NULL };
+	char *sync[] = { "kdos", "firmware", "sync", "--root",
+			 (char *)packs_root, NULL };
+	static const int ok[] = { 0 };
 
 	if (!fetch_index()) {
 		emit('W', "%s, so no firmware beyond the medium's was "
 			  "installed; run %s after the first boot",
 		     index_why(), ki_root_cmd("kdos firmware sync"));
-	} else if (run(sync) != 0) {
-		emit('W', "`kdos firmware sync` did not finish; run %s after "
-			  "the first boot", ki_root_cmd("kdos firmware sync"));
+	} else if (run_limit(sync, NULL, NULL, NULL, ok, 1,
+			     ki_native_timeout_s, cache_path()) != 0) {
+		emit('W', "`kdos firmware sync` did not finish (%s); run %s "
+			  "after the first boot", run_end,
+		     ki_root_cmd("kdos firmware sync"));
 	} else {
 		emit('L', "%s the firmware this machine's devices name",
 		     cfg.dry_run ? "would install" : "installed");
@@ -3385,11 +3718,8 @@ static void do_slotb(void)
 	}
 	emit('N', "copying slot A into slot B");
 	emit('P', "0");
-	rsync_total_pct = 0;
-	memset(&rsync_files, 0, sizeof(rsync_files));
-	rsync_t0 = kb_now_s();
 	copy_trace_start("slot-b");
-	if (run_full(argv, NULL, rsync_parse, rsync_tick, ok, 1))
+	if (rsync_run(argv, ok, 1))
 		fail("rsync into slot B failed");
 	copy_trace_end();
 
@@ -4234,6 +4564,27 @@ static void do_finish(void)
 }
 
 /* ══════════════════════════════════════════════════════════════════════ */
+
+int ki_packs_run(int fd, const char *root)
+{
+	wfd = fd;
+	packs_root = root;
+	do_apps();
+	do_firmware();
+	packs_root = TARGET;
+	emit('D', "%s", "");
+	return 0;
+}
+
+int ki_copy_run(int fd, char *const argv[])
+{
+	static const int ok[] = { 0 };
+
+	wfd = fd;
+	rsync_total_bytes = rsync_link_bytes = 0;
+	rsync_prof = NULL;
+	return rsync_run(argv, ok, 1);
+}
 
 /* The writers' lines, into the log the parent keeps. */
 static void child_log(const char *line)

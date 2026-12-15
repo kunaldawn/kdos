@@ -46,9 +46,9 @@
 #                              runs them: their input sets below are those
 #                              two scripts' compile lines, and fs/ and
 #                              LICENSE are 000_file_system.sh's
-#   70_image's gates           entrycheck.py, linkcheck.py and unowned.py
-#                              under testing/ judge the image, so a change to
-#                              one alone still plans 70_image
+#   70_image's gates           entrycheck.py, linkcheck.py, unowned.py and
+#                              accountcheck.py under testing/ judge the image,
+#                              so a change to one alone still plans 70_image
 #   script/phases/<phase>/     that phase
 #
 # A port is rebuilt in the earliest phase whose list names it; one no list
@@ -187,7 +187,7 @@ for p in "${changed[@]}"; do
 	ports/core/*|ports/shelves|ports/sources.idx|ports/groups|ports/RELEASE|\
 	ports/buildonly|ports/buildheaders|ports/base|ports/unbuilt|\
 	src/*|fs/*|LICENSE|docs/*|script/phases/*|script/book/*|testing/optdeps.py|\
-	testing/entrycheck.py|testing/linkcheck.py|testing/unowned.py) any=1 ;;
+	testing/entrycheck.py|testing/linkcheck.py|testing/unowned.py|testing/accountcheck.py) any=1 ;;
 	*) continue ;;
 	esac
 

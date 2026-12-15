@@ -77,9 +77,6 @@ build directory outside the tree and says a subdirectory of it, as here, should 
   `CXXFLAGS`, with no `-g` added.
 - `LDFLAGS_FOR_TARGET` — the tree's `LDFLAGS` for the shared runtime libraries, so `libstdc++.so`
   and the rest are linked with `-z now` and the other release link flags.
-- `LIBGCC2_DEBUG_CFLAGS=-g0` — compile `libgcc` with no debug information. It is on both `make`
-  lines. libgcc adds this variable, `-g` by default, after the flags it is given, so without it
-  `libgcc` would be compiled with debug information whatever `CFLAGS_FOR_TARGET` says.
 
 ## Patches
 
@@ -103,7 +100,7 @@ and a machine with `FACETS=run` carries about 10 MB of it instead of 339 MB. A b
 the facet first (`kdos update install --dev gcc`, which a source install runs itself). The line is
 part of the recipe hash, so a change to it rebuilds gcc and every port keyed on it.
 
-After `make install`, `build.sh` does four more things:
+After `make install`, `build.sh` does five more things:
 
 - It copies the manual pages of `gcc`, `g++` and `gfortran` and the info manuals of `gcc`,
   `gccint`, `cpp`, `cppinternals` and `gfortran` from the source, where the release carries them
@@ -122,6 +119,16 @@ After `make install`, `build.sh` does four more things:
   `/usr/share/gdb/auto-load/usr/lib/`. This script teaches the gdb debugger to show C++ standard
   containers readably. gdb runs such a script only from its safe auto-load path, so beside the
   library it would be declined and every standard container would print as its internals.
+- It runs `strip --strip-debug --enable-deterministic-archives` on every ELF file and static
+  archive under `/usr/bin` and `/usr/lib`, found by its first four bytes. libgcc's makefile puts
+  `LIBGCC2_DEBUG_CFLAGS`, `-g` by default, after every flag it is given, and GCC's top-level
+  makefile passes no variable from its command line down to the libraries it builds
+  (`MAKEOVERRIDES=`), so no flag reaches it: `libgcc.a`, `libgcc_eh.a` and `libgcc_s.so.1` are
+  compiled with DWARF. Every program that links a piece of `libgcc.a` (the CPU feature probe,
+  the soft-float and unwinder routines) carries that DWARF into its own package, and GCC's own
+  programs carry the libgcc of the compiler that built them. The strip keeps the symbol tables
+  and the unwind tables, and the archive members keep their zero timestamps, so the package stays
+  reproducible.
 
 The one advisory repology matches against 16.2.0, CVE-2023-4039, does not apply to this build. It
 is a weakness of `-fstack-protector` on AArch64 alone, where dynamically sized locals were laid

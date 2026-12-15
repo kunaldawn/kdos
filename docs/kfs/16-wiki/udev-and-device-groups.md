@@ -115,14 +115,19 @@ Each family's rule grants a device node to a group with mode 0660. Some rules al
 access-control entry for the user of the active session on the seat, and moves the entry at every
 session switch. A device that the person at the machine uses therefore needs no group.
 
-Two files grant nothing:
+Three files grant nothing:
 
 - `70-kdos-live-medium.rules` hides the medium the live session runs from, so udisks2 and the
   desktop never list it or offer to unmount or format it.
+- `70-kdos-floppy.rules` hides the legacy floppy controller's drives from udisks2, which would
+  otherwise offer an empty drive for mounting.
 - `99-qemu-tablet.rules` marks QEMU's emulated USB tablet as a pointer.
 
 The GPS receivers' rule, `70-kdos-gpsd.rules`, comes with the gpsd package and is in
-`/lib/udev/rules.d`.
+`/lib/udev/rules.d`. So is `79-kdos-net-name.rules`, from the eudev package: it leaves a network
+interface the kernel's name when it has no onboard, slot or path name, so the virtio card of a
+virtual machine stays `eth0`; see
+[Network interface names](../../kdos/02-user-guide/administration.md#network-interface-names).
 
 The serial rule is the shape of most of them:
 
@@ -372,4 +377,4 @@ mode 0600, since the programs that open them (`bluetoothd`, an input remapper) r
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 422.* Previous: [421. Avahi and mDNS](avahi-and-mdns.md) · [Contents](../README.md) · Next: [423. Bluetooth](bluetooth.md)
+*Part XVI. System administration, chapter 423.* Previous: [422. Avahi and mDNS](avahi-and-mdns.md) · [Contents](../README.md) · Next: [424. Bluetooth](bluetooth.md)

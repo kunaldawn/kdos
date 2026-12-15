@@ -152,4 +152,4 @@ How to find out what is wrong, and how to get a desktop or a whole system back.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration.* Previous: [384. The SDK image](../15-image/115-sdk.md) · [Contents](../README.md) · Next: [385. Init and runlevels](init-and-runlevels.md)
+*Part XVI. System administration.* Previous: [385. The SDK image](../15-image/115-sdk.md) · [Contents](../README.md) · Next: [386. Init and runlevels](init-and-runlevels.md)

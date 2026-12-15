@@ -396,6 +396,8 @@ static void usage(void)
 	       "  --dump probe      what the installer sees on this machine\n"
 	       "  --dump plan       the steps these answers would run\n"
 	       "  --dump apps       the application groups, ticked as answered\n"
+	       "  --dump resolve    the packages the chosen groups and ports\n"
+	       "                    bring, why each comes and what it costs\n"
 	       "  --dump look       the accents and desks the answers may name\n"
 	       "  --json            render --dump as JSON instead of text\n"
 	       "  --payload-kb N    with --dump: take N KiB as the size of the\n"
@@ -540,6 +542,12 @@ int main(int argc, char **argv)
 	probe_system();
 	probe_payload();
 	probe_disks();
+	/* The answer file's applications and ports, taken before the screen
+	 * is: a name the catalogue or the tree has not is named on standard
+	 * error here, where it can be read, and every later call finds
+	 * nothing to drop. */
+	ki_apps_enter();
+	ki_ports_enter();
 
 	ktui_term_init(want_mouse);
 	ktui_draw_init();
@@ -555,6 +563,7 @@ int main(int argc, char **argv)
 		 * all with an answer file that named some. */
 		ki_apps_enter();
 		ki_groups_enter();
+		ki_ports_enter();
 		install_plan();
 		install_start(0);
 		ki_page = page_index("install");

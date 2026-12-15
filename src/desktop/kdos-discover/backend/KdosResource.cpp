@@ -687,7 +687,7 @@ void KdosResource::setBoxGrants(const BoxGrants &g)
         }
         if (key == "home"_L1) {
             if (v == "shared"_L1)
-                return i18nc("@info a box's files", "Your whole home folder");
+                return i18nc("@info a box's files", "Your whole home folder, and every USB stick or second disk while it is mounted");
             if (v == "private"_L1)
                 return i18nc("@info a box's files", "A home folder of its own");
         }

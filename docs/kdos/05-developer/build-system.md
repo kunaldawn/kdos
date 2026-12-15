@@ -192,7 +192,7 @@ The phases themselves are these:
 | `44_apps` | Applications | Chroot | `packages.d/`: the natively ported graphical applications, KDE Gear's among them, on their subject shelves | `fs` |
 | `50_desktop` | Desktop | Chroot | `packages.txt`: the KDE Plasma session (KWin, `plasma-workspace`, `plasma-desktop`, System Settings, Discover and the other session modules), SDDM, the KDE portal, fcitx5 and its engines, KDOS's own Plasma integration from `src/art` and `src/desktop`, the seven daemons of `src/daemons` (six run as root; `kdos-mdnsd` runs as `nobody`), and the eleven meta ports | `fs` |
 | `60_kernel` | Kernel | Chroot | `packages.txt`: `dwarves` and `linux` | none |
-| `70_image` | Image | Chroot | 21 scripts: see [The packaging steps](#the-packaging-steps) | none |
+| `70_image` | Image | Chroot | 22 scripts: see [The packaging steps](#the-packaging-steps) | none |
 
 How many ports each list names and installs is counted in
 [The ports catalogue](../06-reference/ports-catalogue.md#the-phases).
@@ -1178,6 +1178,8 @@ each name fixes when it runs. The order has these reasons:
 - the binhost and the package store run on `build/fs` before the image stage is made, so they see
   every package, and the binhost moves the kept packages out of `build/fs`'s cache;
 - `017_stage.sh` trims the stage to the base before anything indexes it;
+- `018_accounts.sh` gives the accounts their fixed numbers before any step reads an owner from
+  `/etc/passwd` or copies the file;
 - the sweeps and the theme run before the homes are made from `/etc/skel`;
 - `/etc/os-release` is stamped before the base pack is made;
 - the indexes, the software catalogue and the gates run over the finished tree before the
@@ -1189,6 +1191,7 @@ each name fixes when it runs. The order has these reasons:
 | `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, moves the packages this build made into `build/binhost/` and signs an index over them with `kpkg index --sign`, under a `PORT_REPO` of `/ports/core` and the four `src/` areas so a package of KDOS's own gets its recipe hash, making the key in `build/binhost-key/` on first use, then writes the AppStream catalogue and the directory's signed release index, `kdos-update.idx`, every name flat; without it, does nothing. The directory accumulates across runs. The index gives the `E:` recipe hash only to the file whose version and release are the recipe's; a superseded file, or one of a port the tree has no recipe for, gets an empty one, and the step moves each such file and its `.sig` to `build/binhost-superseded/` and indexes again, so `PACKAGES`, the catalogue and `kdos-update.idx` name one set of files. A package file larger than one release asset (1,900 MiB, `SRC_PART_SIZE` in `ports/srclib.sh`) fails the step. It then runs `ports/binhostcheck` and fails when a port of the tree has no current package there (*missing*: installed without the flag) or its current package is not the one `build/fs` installed (*stale*: another version, other bytes than `.pkgsha`, another recipe than `.recipe`); see [The binary host](../03-architecture/packaging.md#the-binary-host). A binhost of nothing but this tree's builds needs `build/binhost/` emptied by hand and then a build from nothing with the flag set: `--fresh` alone builds no port already installed in `build/fs`, so it makes no package for one (see [Building from scratch](developing.md#building-from-scratch)) |
 | `015_pkgstore.sh` | With the package store on, runs `kpkg store gc` over `build/pkgstore` down to `KDOS_PKG_STORE_MAX`, least recently used entries first; with it off, does nothing |
 | `017_stage.sh` | The first step in the [image stage](#the-image-stage), in four parts: it refuses to run unless `/` is an overlay; it trims the stage to the base (below the table); it records the build's environment in `/etc/kdos/chroot.env`; and it strips every package's `:dev` and `:doc` facets, rewrites `/etc/kpkg.conf` to `FACETS=run` and writes `build/image-stage.ok`. `build/fs` keeps every file. Under `KDOS_IMAGE=full` it records the environment and does nothing else |
+| `018_accounts.sh` | Gives every account of the root the number [`ports/accounts`](#account-numbers) gives it, with `script/lib/accounts.py apply`: rewrites `/etc/passwd` and `/etc/group`, and re-owns every file whose owner or group moved, keeping its setuid and setgid bits and its capabilities. Fails on an account the table does not name, a file with a POSIX ACL, and a file owned by a number no account names that the table gives to an account |
 | `020_cleanup.sh` | Removes build caches, `/tmp` and `/var/tmp` contents, the `kpkg` work directory, and the built-package cache with its `.pending` records, and any podman container store left in `/home/kdos/.local/share/containers` or `/var/lib/containers/storage` (applications are built on the machine that wants them). Resets `/root` to exactly what `fs/root` holds, mode 0700, so no CMake package registry, git setting or log a build wrote there ships. Removes Python bytecode no package owns and checks that every packaged module has its own (see below). Removes every file no package owns that the [size and language policy](writing-ports.md#size-and-language-policy) prunes from a package (a non-English message catalog, a translated manual page, an HTML or PDF manual under `/usr/share/doc`) and the gawk and binutils manuals those ports leave out, so a copy `10_bootstrap` installed and its port does not adopt never ships |
 | `030_launchers.sh` | Reconciles the generated application launchers in `/etc/skel` with the packs the image carries, through `kdos-appbox genlaunchers` |
 | `040_orphans.sh` | Removes installed packages that have no recipe in the tree, or whose recipe `ports/unbuilt` lists |
@@ -1199,7 +1202,7 @@ each name fixes when it runs. The order has these reasons:
 | `080_whatis.sh` | Builds the manual-page index for `apropos` and `whatis` |
 | `085_fontcache.sh` | Clamps the font directories' times to `SOURCE_DATE_EPOCH` and writes the fontconfig cache, failing unless fontconfig accepts it (see below) |
 | `086_swcatalog.sh` | Writes the AppStream catalogue of the installed ports, `/usr/share/swcatalog/xml/kdos-ports.xml`, with `kdos-discover-catalog`, and fails when it lists no application; Discover lists host software from it. Writes `kdos-debian-exclude.xml` beside it, which takes the Debian applications `/usr/share/kdos/discover/debian-exclude` names out of the AppStream pool. Skips itself when `kdos-discover-catalog` is not installed (see [Discover](../04-programs/discover.md)) |
-| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py` and `testing/entrycheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`, or, under `KDOS_MAKE_BINHOST=1`, a current package in `build/binhost/PACKAGES` has no `N:` line naming its build-only run-time needs; any other unowned file, a package with no needs record, an edge nothing provides and a package with no licence text under `/usr/share/licenses` are reports. Every check runs before the step decides, so one build prints every finding. See [Testing](testing.md#files-nothing-owns) and [Testing](testing.md#run-time-references) |
+| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py`, `testing/entrycheck.py` and `testing/accountcheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, an account or group is in no `fs/` account file and no `useradd` or `groupadd` of a package hook or boot script, a system account has a login shell or an unlocked hash, a package hook's `useradd` passes no `-s /sbin/nologin`, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`, or, under `KDOS_MAKE_BINHOST=1`, a current package in `build/binhost/PACKAGES` has no `N:` line naming its build-only run-time needs; any other unowned file, a package with no needs record, an edge nothing provides, a package with no licence text under `/usr/share/licenses` and the DWARF `testing/debuginfo.py` measures are reports. Every check runs before the step decides, so one build prints every finding. See [Testing](testing.md#files-nothing-owns), [Testing](testing.md#run-time-references) and [Testing](testing.md#accountcheckpy) |
 | `088_ledger.sh` | Writes `build/image-ledger` with `script/lib/imageset.py --ledger`: every package the finished tree holds, largest first, with its bytes and its dependency path from a `ports/base` seed, and a total; prints its top twenty and the total (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)) |
 | `090_initramfs.sh` | Builds the initramfs (the small RAM filesystem the kernel boots into first) in `build/initramfs` and `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store directories, and with `KDOS_PACK_KDOS=1` the base pack `kdos` in `build/kdos-base` |
@@ -1253,6 +1256,25 @@ installed system nothing. It copies:
 A `SOURCES` stamp records the tree's size, the build time and a port count, the number of recipes
 under `/ports/core`. The copy roughly doubles the image, because the fetched upstream sources are
 already compressed and are not squashed again.
+
+### Account numbers
+
+`ports/accounts` gives every account the image holds one uid or gid, and `018_accounts.sh` gives
+the stage those numbers. The build cannot: a port's `postinstall.sh` makes its account with
+`useradd -r`, which takes the next free number, so `build/fs` numbers its accounts in the order the
+build installed their ports, and that order differs between releases. An
+[A/B update](../03-architecture/packaging.md#what-the-arm-carries-into-the-slot) merges the
+running machine's `/etc/passwd` and `/etc/group` into the slot by name and keeps the machine's
+numbers, while each file of the slot keeps the number the image gave it. A number that moved
+between two releases therefore hands the file to another account, and an account only the new
+release has can take a number the machine already gives to another.
+
+The table keeps every number a release shipped. 0.2's accounts have the numbers its image shipped,
+an account added since takes the next free number from 70 up, below the 101 to 999 that
+`useradd -r` hands out, and a line stays after its port is removed. `testing/preflight.sh` fails
+on a table that names a name or a number twice or disagrees with `fs/etc/passwd` and
+`fs/etc/group`; [`testing/updatecompat.sh`](testing.md#updatecompatsh) fails on a release candidate
+whose numbers differ from the published 0.2 image's.
 
 ### The image ledger and the size gate
 

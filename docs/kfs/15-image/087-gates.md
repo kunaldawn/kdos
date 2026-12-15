@@ -16,9 +16,11 @@ other:
   [orphan sweep](040-orphans.md) earlier in the phase);
 - a QML module the base left out. QML is the language Qt programs use to describe their
   interfaces, and the [base](../17-appendices/glossary.md#base) is the subset of packages the ISO
-  carries.
+  carries;
+- an account in `/etc/passwd` that an upstream install wrote into the build chroot, which no
+  package records and no removal takes away, or a system account that can log in.
 
-`script/phases/70_image/087_gates.sh` looks for these faults. It runs four checks over the tree
+`script/phases/70_image/087_gates.sh` looks for these faults. It runs five checks over the tree
 that is about to become the image, and stops the phase on their findings. It does this before the
 initramfs and the ISO are written. The
 [initramfs](../../kdos/06-reference/glossary.md#initramfs) is the small file system the kernel
@@ -28,18 +30,19 @@ Three details qualify that summary:
 
 - The first check stops the phase only for what it finds under the four directories that hold
   manuals, documentation and translations. Everything else it finds is a report.
-- A build with `KDOS_MAKE_BINHOST=1` adds a fifth check, over the
+- A build with `KDOS_MAKE_BINHOST=1` adds a sixth check, over the
   [binhost](../17-appendices/glossary.md#binhost) that [010_binhost.sh](010-binhost.md) wrote.
-- A last report, which never stops the phase, lists the packages that install no licence text.
+- Two last reports, which never stop the phase, list the packages that install no licence text
+  and the packages that ship DWARF debugging information.
 
 ## The step
 
-<!-- kfs:include script/phases/70_image/087_gates.sh lines=56-136 pin=9987c6568b16 -->
+<!-- kfs:include script/phases/70_image/087_gates.sh lines=83-160 pin=a922a7980864 -->
 
 The step runs inside the [chroot](../17-appendices/glossary.md#chroot), the root being built
-entered as `/`. The first three checks are Python programs in `testing/`. `script/chroot/exec.sh`
+entered as `/`. The first four checks are Python programs in `testing/`. `script/chroot/exec.sh`
 binds that directory read-only at `/kdos/testing` in the chroot, so the checks can read it and
-cannot change it. The fourth check is `script/lib/imageset.py`, the script that chose the base.
+cannot change it. The fifth check is `script/lib/imageset.py`, the script that chose the base.
 
 The checks read the phase lists and recipes of the repository, so the step changes into `/kdos`
 first. Each check is given `--root /`, which is the root being built.
@@ -47,11 +50,11 @@ first. Each check is given `--root /`, which is the root being built.
 Every check runs before the step decides whether to stop. A finding in the first check does not
 hide the others, so one failed build prints every problem the tree has, not only the first.
 
-## The four checks
+## The five checks
 
 Each check looks for one family of faults. The entries below say what each one reads, what it
-reports and which findings stop the phase. After the four checks come the binhost check and the
-licence report.
+reports and which findings stop the phase. After the five checks come the binhost check, the
+licence report and the debugging information report.
 
 `testing/unowned.py`
 : Lists every file and symlink that no package's [manifest]{.idx} and no path of `fs/` provides. A
@@ -96,6 +99,16 @@ licence report.
   nothing at run time without saying why. The menu shows a launcher that starts nothing, the bus
   activates nothing, the menu draws a blank, and udev logs the failure at debug level.
 
+`testing/accountcheck.py`
+: Reads `/etc/passwd`, `/etc/group` and `/etc/shadow`, and the repository's `fs/` and port hooks
+  through `--tree /kdos`. It fails on an account or group that neither `fs/etc/passwd`,
+  `fs/etc/group`, a `useradd` or `groupadd` in a port's `postinstall.sh` nor a boot script under
+  `fs/etc/init.d` creates. The usual source is an upstream install that runs `useradd` itself:
+  the install runs in the chroot, so it writes the image's own account files, with `/bin/bash` as
+  the shell. It also fails on an account below uid 1000, other than `root` and `plasma-setup`,
+  whose shell is not `nologin` or `false` or whose password hash is not locked with `!` or `*`
+  (see [System accounts](../../kdos/03-architecture/security-model.md#system-accounts)).
+
 `script/lib/imageset.py --verify`
 : Runs under `KDOS_IMAGE=base` only. It looks for a package kept in the image that needs something
   the image dropped. When a package is installed, kpkg records its run-time needs in
@@ -133,6 +146,14 @@ The licence texts
   text where kpkg does not look, and its `build.sh` should install it (see
   [What kpkg does around build.sh](../../kdos/05-developer/writing-ports.md#what-kpkg-does-around-buildsh)).
 
+`testing/debuginfo.py`
+: A report, never a failure. It sums the DWARF sections of every ELF file under `/usr`, by
+  package, and prints the table and the total. A total over its 1 MiB threshold adds the line
+  `a report: the image is not stopped on it`. A program keeps the DWARF of the `libgcc.a` pieces
+  it linked until its port is rebuilt against the stripped `libgcc` of [gcc](#port-gcc); a port
+  of its own that compiles with `-g` is fixed by a flag in its recipe (see
+  [Debug information](../../kdos/05-developer/writing-ports.md#debug-information)).
+
 Under `KDOS_IMAGE=base` the tree is the [image stage](017-stage.md), trimmed to the base. That
 makes `linkcheck.py`, `entrycheck.py` and `imageset.py --verify` also the proof that the base's
 closure is whole: everything a base package needs is in the base. A library, an interpreter, a
@@ -143,8 +164,9 @@ import, and only for a package installed since its needs were recorded.
 
 The exact rules of each check, their exemptions and how to run them by hand are in
 [Files nothing owns](../../kdos/05-developer/testing.md#files-nothing-owns),
-[Run-time references](../../kdos/05-developer/testing.md#run-time-references) and
-[Links, launchers and rules](../../kdos/05-developer/testing.md#links-launchers-and-rules).
+[Run-time references](../../kdos/05-developer/testing.md#run-time-references),
+[Links, launchers and rules](../../kdos/05-developer/testing.md#links-launchers-and-rules) and
+[accountcheck.py](../../kdos/05-developer/testing.md#accountcheckpy).
 
 ## When it stops the phase
 
@@ -156,6 +178,7 @@ in its own way:
 | `unowned.py` | A `FAIL unowned` line for each path it stops on |
 | `linkcheck.py` | A `FAIL` line for each finding |
 | `entrycheck.py` | A line naming the kind of each finding (`link`, `exec`, `icon` or `udev`), and a count of each at the end |
+| `accountcheck.py` | A `FAIL unrecorded`, `FAIL login shell`, `FAIL password` or `FAIL hook shell` line for each finding |
 | `imageset.py --verify` | A `FAIL` line for each edge met only outside the base, and an `imageset: verify:` count line |
 | The binhost check | One `FAIL` line naming its packages |
 
@@ -167,13 +190,23 @@ The fix is usually in a recipe:
 - a missing `depends`;
 - a package that installs a link to a file it does not ship;
 - a desktop entry naming the wrong program;
-- a build that installs a manual outside its package.
+- a build that installs a manual outside its package;
+- an upstream install that creates an account, which a patch beside the recipe stops.
 
 Rebuild the port, then run the image phase again. Nothing earlier needs to run. This command
 rebuilds `<port>` in the phase that lists it and then runs the image phase:
 
 ```bash
 make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"
+```
+
+An account `accountcheck.py` reports as unrecorded is also already in `build/fs`, and a rebuild
+does not remove it: [000_file_system.sh](../03-bootstrap/000-file-system.md) merges the account
+files and deletes no line. Remove it there, as root, before running the image phase again;
+`userdel` removes the group of the same name with it:
+
+```bash
+userdel -R "$PWD/build/fs" <account>
 ```
 
 You can run the checks on your machine over `build/fs` without a build:
@@ -183,6 +216,7 @@ You can run the checks on your machine over `build/fs` without a build:
 | Files nothing owns | `make unowned` |
 | Run-time references | `make linkcheck` |
 | Links, launchers and rules | `make entrycheck` |
+| Accounts and groups | `python3 testing/accountcheck.py --root build/fs` |
 | The base's run-time needs | `python3 script/lib/imageset.py --root build/fs --verify` |
 
 The last command fails a kept package whose edge only a dropped package of `build/fs` provides.
@@ -219,4 +253,4 @@ Nothing. The step only reads the tree.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 376.* Previous: [375. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [377. The image ledger](088-ledger.md)
+*Part XV. The image, chapter 377.* Previous: [376. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [378. The image ledger](088-ledger.md)

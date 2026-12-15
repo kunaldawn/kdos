@@ -38,6 +38,13 @@ source that maps each profile to `tlp power-saver`, `tlp balanced` or `tlp perfo
 
 ## Notes
 
+`tlp-stat` decides whether [tlp-pd](#port-tlp-pd), tuned and power-profiles-daemon are running by
+searching the output of `ps` for their command lines, which is all it can do without systemd.
+procps cuts each line of `ps aux` to the terminal's width, so in an 80-column console, the serial
+line or a narrow window, the Python interpreter's path fills what is left of the line, and
+`tlp-stat -s` would report `tlp-pd = installed, not running` while `ksvc` runs it.
+`ps-full-width.patch` reads `ps auxww`, which prints each command line whole.
+
 The targets `install-tlp` and `install-rdw` with their manual pages are the whole package.
 `install-pd` is left to [tlp-pd](#port-tlp-pd), which needs Python's GObject bindings from a later
 phase. Both recipes carry `group = tlp`, so the version checker offers them as one bump.

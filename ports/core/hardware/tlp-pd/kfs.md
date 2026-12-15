@@ -24,8 +24,8 @@ runs the `tlp` installed beside it.
 - `TLP_WITH_ELOGIND=1` — With `TLP_WITH_SYSTEMD=0`, `TLP_ELOD=/usr/lib/elogind/system-sleep`,
   `TLP_SBIN=/usr/sbin`, `TLP_BIN=/usr/bin`, `TLP_TLIB=/usr/share/tlp`, `TLP_ULIB=/usr/lib/udev`,
   `TLP_CONFDIR=/etc/tlp.d` and `TLP_CONFDEF=/usr/share/tlp/defaults.conf`: this is `tlp`'s own
-  `make` line. It is repeated here so that the generated scripts are byte for byte the ones `tlp`
-  builds. `install-pd` puts `tlp-pd` in `TLP_SBIN` and `tlpctl` in `TLP_BIN`. `tlp-pd` runs `tlp`
+  `make` line. It is repeated here so that `tlp-pd` and `tlpctl` are generated with the paths
+  `tlp`'s own scripts use. `install-pd` puts `tlp-pd` in `TLP_SBIN` and `tlpctl` in `TLP_BIN`. `tlp-pd` runs `tlp`
   from `PATH`, and reads the last profile `tlp` applied from its run directory, which is the one
   path generated into it.
 - `TLP_NO_INIT=1` — Install no SysV `/etc/init.d/tlp-pd`, the boot script that `install-pd`
@@ -45,6 +45,13 @@ daemons. That happens after `55_tlp.sh` has applied the boot profile, which tlp-
 Outside systemd tlp-pd forks into the background unless it is given `--foreground`, and the
 script passes it: a daemon that forks leaves `ksvc` watching a process that exits 0 at once, and
 `ksvc` then starts a second copy every five seconds, which finds the bus name taken and exits.
+
+Run in the foreground outside systemd, tlp-pd also copies every log message to standard error
+beside the system log, and `ksvc` forwards a supervised daemon's standard error to the system log
+as well, which would put each line in `/var/log/messages` twice, the second as
+`tlp-pd: tlp-pd: …`. `log-stderr-tty.patch` makes that copy only when standard error is a
+terminal, as it is for a person running `tlp-pd --foreground` by hand. A Python traceback still
+goes to standard error, and from there to the log.
 
 `install-man-pd` still installs the manual page `tlp-pd.service(8)`, which documents the unit, and
 `build.sh` removes it. `tlp-pd(8)` and `tlpctl(1)` ship.

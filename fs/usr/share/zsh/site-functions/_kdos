@@ -119,7 +119,7 @@ _kdos_update() {
     apply) compadd -- --image --binhost --source --acquire --arm --mount ;;
     install)
       if [[ $PREFIX == -* ]]; then
-        compadd -- --prebuilt --source --build-deps=prebuilt --build-deps=source --root --dry-run --dev --deps --pending
+        compadd -- --prebuilt --source --build-deps=prebuilt --build-deps=source --keep --root --dry-run --dev --deps --pending
       else
         _kdos_ports; _kdos_groups
       fi ;;

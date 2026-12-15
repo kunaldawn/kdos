@@ -325,8 +325,10 @@ monospace, face is one in which every character has the same width.
 | Phosphor mode's option | Terminus (TTF) | Set only by `kdos phosphor terminus on` or `kdos phosphor on --terminus` |
 
 **The fixed face is KDOS's typographic signature.** It is used where a monospace means something:
-the terminal, the editor, the clocks on the login and lock screens, the text of the splash, and
-the KDOS Phosphor clock widget. Window titles and the rest of the interface stay in Noto Sans.
+the terminal, the editor, the clocks on the login and lock screens, the text of the splash, the
+KDOS Phosphor clock widget, and the graphical installer's headings, facts, step marks and console
+(see [The text tools](#the-text-tools)). Window titles and the rest of the interface stay in Noto
+Sans.
 
 **Text is smoothed in greyscale.** Antialiasing smooths the edges of letters, and hinting nudges
 their outlines onto the pixel grid. KDOS antialiases text in greyscale with slight hinting
@@ -532,10 +534,15 @@ to the Cursors page whenever both are set, and the page would stop working.
 
 ### Wallpapers
 
-`KDOS-<Title>` is a Plasma wallpaper package per accent. It holds the KDOS mark on the accent's
-own ground in `images_dark/`, and on the light ground in `images/`, at four sizes. The wallpaper
-therefore follows Plasma's light and dark switch with no KDOS code. `kdos-theme wallpaper`
-generates the pictures from the master artwork.
+`KDOS-<Title>` is a Plasma wallpaper package per accent. It holds the KDOS mark in the accent's
+colour on a dark ground in `images_dark/`, and on the light ground (Paper's `deep`) in `images/`,
+at four sizes. The wallpaper therefore follows Plasma's light and dark switch with no KDOS code.
+`kdos-theme wallpaper` generates the pictures from the master artwork.
+
+The dark ground is the accent's own `deep` for a dark accent. Paper's own ground is light, so
+Paper's dark pictures take the ground of its dark partner instead, the default accent Bone
+(`kth_dark_partner`), whose colours the login screen shows for Paper too. The mark keeps
+Paper's own colour on that ground.
 
 A global theme's wallpaper is a default only for a desktop with none set, and Plasma reads it
 once per desktop. An accent applied in a running session would leave the old wallpaper up. So
@@ -889,6 +896,27 @@ windows is in [The window model](window-model.md#auto-tiling).
 A few KDOS programs draw in a terminal rather than on Plasma. The installer's text front end
 (`kinstall`, for serial and unattended installs) and the build's own front end `kdosbuild` are
 among them. This section is for you if you write or change one of them.
+
+**The graphical installer wears their look on Plasma.** `kdos-installer-gui` is Qt code and draws
+with Kirigami, but it takes its shape from the text tools rather than from a settings page. Its
+pieces, each a QML component in `src/desktop/kdos-installer-gui/qml/`:
+
+- **`StepMark`**, a step's state as a boot log marks it: `[ OK ]`, `[ .. ]`, `[FAIL]`, `[SKIP]`,
+  and `[    ]` for a step waiting or a state it does not know;
+- **`Readout`**, facts as a system-information tool prints them: a title over a rule of dashes,
+  each key padded with spaces to one width and its value after it;
+- **`TerminalBanner`**, the block-letter KDOS that heads every source file of the tree, over the
+  release's name;
+- each page's heading as a prompt, `> ` and the heading.
+
+All of it is in the fixed face, with the face's ligatures off where text is shown as typed, and it
+takes no colour of its own: the accent reaches text as `Kirigami.Theme.linkColor`, a failure is
+`negativeTextColor`, a step running `neutralTextColor`, and what is waiting `disabledTextColor`.
+It is not Phosphor mode and draws no shader of its own: it follows the session's accent and
+fixed face like any Qt window, so [Phosphor mode](#phosphor-mode)'s accent switch, its Terminus
+option and the `kdos_crt` effect over the output all reach it. The rest of this section is about
+the cell toolkit, which it does not use. How the installer applies these pieces, page by page, is
+in [kinstall](../04-programs/kinstall.md#the-graphical-installer).
 
 They draw with `libktui`, KDOS's cell toolkit. A terminal screen is a grid of character cells,
 and the toolkit draws into those. The tools follow the same palette as the desktop through

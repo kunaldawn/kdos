@@ -13,10 +13,22 @@
  * version`, `kdos doctor --json`, `kinstall --dump probe`, `kdos-bootctl
  * status --json` and /run/kdos/slot.json, the kernel command line, `lspci
  * -nnk` and `lsusb`, the tails of `dmesg`, /var/log/messages, /var/log/
- * sddm.log, the session's wayland-session.log, every /run/kdos-svc.*.log and
- * the user services' logs, and `kdos firmware sync --dry-run`. A part that
- * cannot be read says why in its place instead of vanishing, so a report run
- * without root shows which parts `sudo kdos report` would add.
+ * sddm.log and the session's wayland-session.log; then what a failed install,
+ * update or app install is diagnosed from: the tail of /var/log/kinstall.log,
+ * /var/lib/kdos/update.state, `kdos update check --json`, the tails of /var/
+ * log/kdos-update-check.log and of every source build's log in /var/log/
+ * kdos-build, the tail of the newest store build log under ~/.cache/
+ * kdos-appbox, `podman ps --all` and `podman logs --latest`; then the tails
+ * of every /run/kdos-svc.*.log and the user services' logs, and `kdos
+ * firmware sync --dry-run`. A part that cannot be read says why in its place
+ * instead of vanishing, so a report run without root shows which parts `sudo
+ * kdos report` would add.
+ *
+ * THE FILE STAYS UNDER REPORT_MAX, below the 25 MB an issue's attachment may
+ * be. Each part keeps at most its last REPORT_CAP bytes, but the service
+ * logs are as many as the machine has, so a part that would take the file
+ * past the limit is left out with a line saying so; the failure records come
+ * before those logs, so they are the parts that are kept.
  *
  * WHAT IT REDACTS, from every part before a byte is written: the user names,
  * full names and home directories of /etc/passwd's people (uid 1000 to
@@ -70,6 +82,8 @@
 #define REPORT_CMD_SECS 60
 /* The most of one part's output kept, from its end, where the failure is. */
 #define REPORT_CAP (256 * 1024)
+/* The most of the whole file, its redacted parts' heads and notes aside. */
+#define REPORT_MAX (20 * 1024 * 1024)
 
 /* Names smaller than this are redacted only where they are a path
  * (/home/<name>): as a free-standing word, a two-letter name would take
@@ -678,15 +692,24 @@ static void part_head(Report *r, const char *title)
 	kb_buf_str(&r->body, " ====\n");
 }
 
+/* Redacted first and measured after: redaction can lengthen a text. */
 static void part_text(Report *r, const char *text)
 {
-	redact(r->sec, text, &r->body);
-	if (r->body.n && r->body.p[r->body.n - 1] != '\n')
-		kb_buf_str(&r->body, "\n");
+	KbBuf t = { 0 };
+	redact(r->sec, text, &t);
+	if (t.n && t.p[t.n - 1] != '\n')
+		kb_buf_str(&t, "\n");
+	if (r->body.n + t.n > REPORT_MAX)
+		kb_buf_printf(&r->body, "(left out: %zu bytes would take the "
+			      "report past %d MiB)\n", t.n, REPORT_MAX >> 20);
+	else if (t.n)
+		kb_buf_add(&r->body, t.p, t.n);
+	kb_buf_free(&t);
 }
 
+/* `absent`, when not NULL, is said in place of a file that is not there. */
 static void part_file(Report *r, const char *title, const char *path,
-		      int lines)
+		      int lines, const char *absent)
 {
 	size_t len = 0;
 	part_head(r, title);
@@ -698,6 +721,8 @@ static void part_file(Report *r, const char *title, const char *path,
 				      "(%s is readable by root only: run "
 				      "sudo kdos report)\n", path);
 			r->missing_root = 1;
+		} else if (e == ENOENT && absent) {
+			kb_buf_printf(&r->body, "(%s)\n", absent);
 		} else {
 			kb_buf_printf(&r->body, "(%s: %s)\n", path,
 				      strerror(e));
@@ -720,8 +745,39 @@ static void part_glob(Report *r, const char *pattern, int lines)
 		char title[600];
 		snprintf(title, sizeof(title), "%s (last %d lines)",
 			 g.gl_pathv[i], lines);
-		part_file(r, title, g.gl_pathv[i], lines);
+		part_file(r, title, g.gl_pathv[i], lines, NULL);
 	}
+	globfree(&g);
+}
+
+/* The one file `pattern` matches that was written last: a store build log
+ * is rewritten by every build of its app, so the newest is the failure the
+ * person has just seen, and the rest are older outcomes. */
+static void part_newest(Report *r, const char *pattern, int lines)
+{
+	glob_t g;
+	if (glob(pattern, 0, NULL, &g) != 0) {
+		part_head(r, pattern);
+		kb_buf_str(&r->body, "(none)\n");
+		return;
+	}
+	size_t best = 0;
+	struct timespec bt = { 0 };
+	for (size_t i = 0; i < g.gl_pathc; i++) {
+		struct stat st;
+		if (stat(g.gl_pathv[i], &st) != 0)
+			continue;
+		if (st.st_mtim.tv_sec > bt.tv_sec ||
+		    (st.st_mtim.tv_sec == bt.tv_sec &&
+		     st.st_mtim.tv_nsec > bt.tv_nsec)) {
+			bt = st.st_mtim;
+			best = i;
+		}
+	}
+	char title[700];
+	snprintf(title, sizeof(title), "%s (the newest of %zu, last %d lines)",
+		 g.gl_pathv[best], g.gl_pathc, lines);
+	part_file(r, title, g.gl_pathv[best], lines, NULL);
 	globfree(&g);
 }
 
@@ -748,10 +804,10 @@ static int usage(FILE *o, int rc)
 {
 	fputs("usage: kdos report [--out FILE] [--root DIR]\n"
 	      "  one redacted text file for a bug report: the release, doctor,\n"
-	      "  the boot slots, the hardware and the logs' tails, with user\n"
-	      "  names, the host name, MAC and IP addresses and Wi-Fi names\n"
-	      "  taken out. Under sudo it adds the parts only root can read.\n"
-	      "  Prints the path written.\n", o);
+	      "  the boot slots, the hardware, the install, update and app\n"
+	      "  records and the logs' tails, with user names, the host name,\n"
+	      "  MAC and IP addresses and Wi-Fi names taken out. Under sudo it\n"
+	      "  adds the parts only root can read. Prints the path written.\n", o);
 	return rc;
 }
 
@@ -818,7 +874,7 @@ int report_main(int argc, char **argv)
 
 	char *p;
 	p = under(root, "/etc/os-release");
-	part_file(&r, "os-release", p, 0);
+	part_file(&r, "os-release", p, 0, NULL);
 	free(p);
 
 	char *v_version[] = { "kdos", "version", NULL };
@@ -833,10 +889,10 @@ int report_main(int argc, char **argv)
 	part_cmd(&r, "kdos-bootctl status --json", "/proc/self/exe", v_boot,
 		 (uid_t)-1, 0);
 	p = under(root, "/run/kdos/slot.json");
-	part_file(&r, "/run/kdos/slot.json", p, 0);
+	part_file(&r, "/run/kdos/slot.json", p, 0, NULL);
 	free(p);
 	p = under(root, "/proc/cmdline");
-	part_file(&r, "kernel command line", p, 0);
+	part_file(&r, "kernel command line", p, 0, NULL);
 	free(p);
 	char *v_lspci[] = { "lspci", "-nnk", NULL };
 	part_cmd(&r, "lspci -nnk", "lspci", v_lspci, (uid_t)-1, 0);
@@ -846,14 +902,55 @@ int report_main(int argc, char **argv)
 	part_cmd(&r, "dmesg (last 400 lines)", "dmesg", v_dmesg, (uid_t)-1,
 		 400);
 	p = under(root, "/var/log/messages");
-	part_file(&r, "/var/log/messages (last 400 lines)", p, 400);
+	part_file(&r, "/var/log/messages (last 400 lines)", p, 400, NULL);
 	free(p);
 	p = under(root, "/var/log/sddm.log");
-	part_file(&r, "/var/log/sddm.log (last 200 lines)", p, 200);
+	part_file(&r, "/var/log/sddm.log (last 200 lines)", p, 200, NULL);
 	free(p);
 	p = kb_path_join(home, ".local/share/sddm/wayland-session.log");
-	part_file(&r, "wayland-session.log (last 300 lines)", p, 300);
+	part_file(&r, "wayland-session.log (last 300 lines)", p, 300, NULL);
 	free(p);
+
+	/* A failed install: kinstall's log, which only the live session the
+	 * install ran from has (the copy leaves /var/log behind). */
+	p = under(root, "/var/log/kinstall.log");
+	part_file(&r, "/var/log/kinstall.log (last 400 lines)", p, 400,
+		  "none here: an install's log is kept only in the live session "
+		  "it ran from");
+	free(p);
+	/* A failed update: each step's last outcome, what an update would do
+	 * now, the slot check's lines and the source builds that failed. */
+	p = under(root, "/var/lib/kdos/update.state");
+	part_file(&r, "/var/lib/kdos/update.state", p, 0,
+		  "none: no kdos update fetch or apply has run here");
+	free(p);
+	char *v_check[] = { "kdos", "update", "check", "--json", NULL };
+	part_cmd(&r, "kdos update check --json", "/proc/self/exe", v_check,
+		 (uid_t)-1, 0);
+	p = under(root, "/var/log/kdos-update-check.log");
+	part_file(&r, "/var/log/kdos-update-check.log (last 200 lines)", p,
+		  200, "none: no kdos update apply has checked a slot here");
+	free(p);
+	p = under(root, "/var/log/kdos-build/*.log");
+	part_glob(&r, p, 200);
+	free(p);
+	/* A failed app install or launch: the newest store build log, under
+	 * the person's cache, and the person's boxes as podman knows them. */
+	const char *xc = getenv("XDG_CACHE_HOME");
+	if (drop == (uid_t)-1 && xc && *xc)
+		p = kb_path_join(xc, "kdos-appbox/build-*.log");
+	else
+		p = kb_path_join(home, ".cache/kdos-appbox/build-*.log");
+	part_newest(&r, p, 200);
+	free(p);
+	char *v_ps[] = { "podman", "ps", "--all", "--format",
+			 "{{.Names}}\t{{.Status}}", NULL };
+	part_cmd(&r, "podman ps --all", "podman", v_ps, drop, 0);
+	char *v_logs[] = { "podman", "logs", "--latest", "--tail", "200",
+			   NULL };
+	part_cmd(&r, "podman logs --latest --tail 200", "podman", v_logs,
+		 drop, 0);
+
 	p = under(root, "/run/kdos-svc.*.log");
 	part_glob(&r, p, 50);
 	free(p);

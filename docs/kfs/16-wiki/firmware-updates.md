@@ -64,7 +64,7 @@ system partition is mounted:
 [`/boot/efi`]{.idx} is where the installer mounts the ESP of an installed system. It does so in the
 `fstab` it writes, the file that lists what to mount at boot (`src/system/kinstall-core/install.c`):
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=2945-2950 pin=d44ca257584d -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3278-3283 pin=d44ca257584d -->
 
 fwupd asks udisks, the disk management service, for the ESP. When udisks names none, the recipe's
 patch takes over:
@@ -311,4 +311,4 @@ is enabled; its files are in `/usr/share/fwupd/remotes.d/kdos-snapshot/`, which 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 430.* Previous: [429. Laptops](laptops.md) · [Contents](../README.md) · Next: [431. kpkg](kpkg.md)
+*Part XVI. System administration, chapter 431.* Previous: [430. Laptops](laptops.md) · [Contents](../README.md) · Next: [432. kpkg](kpkg.md)

@@ -1685,21 +1685,26 @@ static void check_boot_chain(void)
 	}
 
 	/*
-	 * kdos-dm records the seconds since boot of each start of the display
-	 * manager in the last minute, and gives tty1 to a console login once
-	 * sddm has exited three times in it — the rule it keeps, read the way
-	 * it reads it, so the two cannot disagree about what happened.
+	 * kdos-dm records the seconds since boot of each sddm exit in the last
+	 * minute, and a `console` line once it has given tty1 to a console
+	 * login — after three exits in the minute, or for an sddm it cannot
+	 * run. Read the way it writes it, so the two cannot disagree about
+	 * what happened.
 	 */
 	starts = kb_read_all("/run/kdos/kdos-dm.starts", NULL);
 	if (starts) {
 		long t[64], last = -1;
 		int n = 0, recent = 0;
+		bool console = false;
 
-		for (char *l = starts, *nl; l && *l && n < 64; l = nl) {
+		for (char *l = starts, *nl; l && *l; l = nl) {
 			nl = strchr(l, '\n');
 			if (nl)
 				*nl++ = '\0';
-			if (*l && strspn(l, "0123456789") == strlen(l))
+			if (!strcmp(l, "console"))
+				console = true;
+			else if (n < 64 && *l &&
+				 strspn(l, "0123456789") == strlen(l))
 				t[n++] = atol(l);
 		}
 		for (int i = 0; i < n; i++)
@@ -1708,11 +1713,14 @@ static void check_boot_chain(void)
 		for (int i = 0; i < n; i++)
 			if (last - t[i] < 60)
 				recent++;
-		if (recent - 1 >= 3) {
+		if (console && recent < 3) {
+			warn_("display manager: tty1 is a console login — "
+			      "kdos-dm could not run sddm (see /var/log/messages)");
+		} else if (console) {
 			char *log = kb_read_all("/var/log/sddm.log", NULL);
 
 			warn_("display manager: sddm exited %d times; tty1 is a "
-			      "console login", recent - 1);
+			      "console login", recent);
 			if (log && !doctor_json) {
 				size_t len = strlen(log), i = len;
 				int lines = 0;

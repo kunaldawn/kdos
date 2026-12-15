@@ -21,6 +21,7 @@
 #include <QDBusVariant>
 
 #include <cerrno>
+#include <limits>
 
 using namespace Qt::StringLiterals;
 
@@ -34,6 +35,14 @@ static const auto HostPath = u"/org/freedesktop/sysupdate1/target/host"_s;
 static const auto TargetInterface = u"org.freedesktop.sysupdate1.Target"_s;
 static const auto JobInterface = u"org.freedesktop.sysupdate1.Job"_s;
 static const auto PropertiesInterface = u"org.freedesktop.DBus.Properties"_s;
+
+// Install and Cancel are answered only once polkit has decided, which can
+// wait for a password, and kdos-sysupdated carries the update on whatever
+// became of the call: a call that gave up first would end in an error for an
+// update that succeeds. D-Bus ends a call at 25 s by default, less time than
+// a person may take to type a password; INT_MAX is libdbus's
+// DBUS_TIMEOUT_INFINITE.
+static constexpr int AuthorizedCallTimeout = std::numeric_limits<int>::max();
 
 QDBusConnection sysupdateBus()
 {
@@ -178,7 +187,7 @@ void KdosSystemJob::install()
     QDBusMessage call = QDBusMessage::createMethodCall(Service, HostPath, TargetInterface, u"Install"_s);
     call << QString() << quint64(0);
     call.setInteractiveAuthorizationAllowed(true);
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(call), this);
+    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(call, AuthorizedCallTimeout), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<QString, quint64, QDBusObjectPath> reply = *w;
@@ -201,7 +210,7 @@ void KdosSystemJob::cancel()
     setCancellable(false);
     QDBusMessage call = QDBusMessage::createMethodCall(Service, m_path, JobInterface, u"Cancel"_s);
     call.setInteractiveAuthorizationAllowed(true);
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(call), this);
+    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(call, AuthorizedCallTimeout), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         if (w->isError()) {
