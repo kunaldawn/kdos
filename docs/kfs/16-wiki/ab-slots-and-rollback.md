@@ -68,9 +68,11 @@ Each slot is sized at the largest of three figures, rounded up to a whole GiB:
 
 - the size of the install and half as much again, so an update has room to grow;
 - 30 per cent of the space left after the swap;
-- 8 GiB.
+- 11 GiB, room for the next release with the largest native group (see
+  [The A/B layout](../../kdos/04-programs/kinstall.md#the-ab-layout)).
 
-The home takes the rest and is at least 4 GiB.
+The home takes the rest and is at least 4 GiB. Two slots therefore need a disk of about 26.5 GiB
+with no swap and 30.5 GiB with the default 4 GiB swap.
 
 The installer then prepares slot B:
 
@@ -100,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4425-4437 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4449-4461 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -187,7 +189,7 @@ the slot to start from now on) by two marks, both files owned by root under `/ru
 `rcS` is the script that starts the system's services at boot. The end of `rcS`, after every
 service script has run, writes the first, `userspace`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=243-267 pin=3289d07c7bfa -->
+<!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=3289d07c7bfa -->
 
 The second, `graphical`, is written by kdos-sysupdated once the desktop has been up for a minute.
 What counts as the desktop being up depends on the machine:

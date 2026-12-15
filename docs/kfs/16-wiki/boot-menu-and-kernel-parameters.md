@@ -82,7 +82,7 @@ edit this file on a written stick. To change something for one boot, use Limine'
 `cmdline:` line, the two `%s` between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and,
 on an encrypted install, `cryptdevice=UUID=<luks>:kdosroot`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4349-4381 pin=d3c3c16c8cf7 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4373-4405 pin=d3c3c16c8cf7 -->
 
 The other gaps are filled like this:
 

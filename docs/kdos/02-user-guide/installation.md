@@ -69,7 +69,10 @@ installer has no plan that shrinks a partition. See [Beside another system](#bes
   matter.
 - **Secure Boot off in the firmware.** With it on, the firmware refuses the medium itself, with a
   message such as `Access Denied`, `Secure Boot Violation` or `Invalid signature`, and nothing of
-  KDOS appears (see [Known gaps](../06-reference/known-gaps.md#secure-boot-is-not-supported)).
+  KDOS appears (see [Known gaps](../06-reference/known-gaps.md#secure-boot-is-not-supported)). If
+  Windows is on the same computer and uses BitLocker, find its recovery key before you change the
+  setting: Windows asks for the key at its next start after Secure Boot is turned off. It is
+  usually saved in the Microsoft account, at `account.microsoft.com/devices/recoverykey`.
 - **A network**, if you choose native groups, and for any firmware this machine needs that the
   medium does not carry. (Firmware in this sense is the small programs some devices, such as
   Wi-Fi cards, need loaded into them before they work.) Without a network the install completes,
@@ -106,9 +109,9 @@ for boxed applications) adds it to the install size. The Welcome page gives the 
 `6.5 GiB — 4.6 GiB system and 1.9 GiB boxed-app store`. The system alone is copied when the store
 is left out.
 
-**The least for two copies of the system** is about 24.5 GiB with the default 4 GiB swap and
-20.5 GiB with none. Two copies are the default layout, and they are what lets an update be undone
-(see [A/B root slots](#ab-root-slots)). Each copy is at least 8 GiB, half again the install, or 30%
+**The least for two copies of the system** is about 30.5 GiB with the default 4 GiB swap and
+26.5 GiB with none. Two copies are the default layout, and they are what lets an update be undone
+(see [A/B root slots](#ab-root-slots)). Each copy is at least 11 GiB, half again the install, or 30%
 of the disk past the swap, whichever is largest, and a home of at least 4 GiB sits beside them. A
 disk smaller than that is installed with one copy and cannot undo an update. The window's Disk page
 says beside each disk which it gets. `kinstall --dump probe` prints both figures for the medium in
@@ -280,6 +283,11 @@ volume groups of a disk attached after the boot. (LVM is Linux's logical volume 
   Keyboard page's layout (see [Encrypting the root](#encrypting-the-root)).
 - On an erased disk everything KDOS writes is inside the encrypted container. On partitions you
   made, the root is.
+- A passphrase is at most 127 bytes: 127 letters a–z, fewer in other scripts, whose letters take
+  two to four bytes each. A longer one is refused rather than shortened.
+- A swap partition chosen on the Disk page beside one system copy is refused here: it would lie
+  outside the container, with memory written to it unencrypted. Choose a swap file or none; on two
+  copies the swap is inside the container.
 
 **Account**
 
@@ -294,10 +302,16 @@ volume groups of a disk attached after the boot. (LVM is Linux's logical volume 
 
 The page checks the names as you type them:
 
-- The user name is lowercase letters, digits, `-` and `_`, and starts with a letter or `_`. A name
-  the system already uses, such as `root`, is refused.
-- The computer's name is letters a–z (no accented letters such as `ü`), digits and dashes, and
-  does not start or end with a dash. Left empty, the page asks "Give the computer a name."
+- The user name is lowercase letters, digits, `-` and `_`, starts with a letter or `_`, and is at
+  most 32 characters. A name the system already uses is refused: every account and group of the
+  system, such as `root`, `wheel`, `avahi` or `postgres`, including those of programs installed
+  later.
+- The computer's name is letters a–z (no accented letters such as `ü`), digits and dashes, does
+  not start or end with a dash, and is at most 63 characters. Left empty, the page asks "Give the
+  computer a name."
+- The full name is at most 63 bytes and each password at most 127. A byte holds a letter a–z;
+  letters of other scripts take two to four. A longer value is refused with its limit rather than
+  shortened, since a shortened password is not the one you would type at the login.
 
 **Look**
 
@@ -401,6 +415,13 @@ failure, in the fixed-width font as a terminal would show them.
   home folder unless you pick another.
 - A screen reader is told when a step begins, of each warning and of a failure, and reads the
   lines themselves only when you move through them.
+
+**Installing with the screen reader.** When Orca is on in the live session, from the medium's
+**KDOS Live (screen reader)** entry or `Meta+Alt+S`, the installed machine speaks too: its login
+screen starts Orca as it appears, and your account logs in with Orca on (on an OEM install, the
+account made at the first start). The plan says `screen reader on, from the login screen`. Turn
+Orca off in the live session first to install a silent machine, or set `screen_reader` in an
+answer file. See [kinstall](../04-programs/kinstall.md#the-screen-reader).
 
 The last page says how the install ended, lists the warnings, and offers to restart:
 
@@ -786,7 +807,8 @@ volume group named `kdos` and lays it out for A/B updates:
 
 **How large each slot is.** Each slot is half as large again as the install or 30% of the disk
 the swap leaves, whichever is larger. The figure is rounded up to a whole GiB and is never under
-8 GiB, so a release that grows still fits. With the default 4 GiB swap:
+11 GiB: room for the next release with the largest native group, `office`, and about 2 GiB to
+spare. With the default 4 GiB swap:
 
 | Disk | Each slot | Home |
 |---|---|---|
@@ -797,12 +819,12 @@ the swap leaves, whichever is larger. The figure is rounded up to a whole GiB an
 downloaded packages kept beside it for the next update's deltas (a *delta* is a download that
 holds only what changed). The slot is therefore not sized for every native group at once:
 
-- A 30 GiB disk gets two 9 GiB slots, and the fresh system leaves about 3.7 GiB free in the
+- A 31 GiB disk gets two 11 GiB slots, and the fresh system leaves about 5.6 GiB free in the
   running one.
 - Prebuilt, the 26 native groups are from 4 MiB to 2.7 GiB to download and from 12 MiB to 3.5 GiB
   unpacked, 6.5 GiB and 16.2 GiB all together.
 - With its downloads kept beside it, `games` takes 6.2 GiB of the slot and `science` 4.1 GiB, so
-  on that 30 GiB disk neither fits beside the system.
+  on that 31 GiB disk `games` does not fit beside the system and `science` fits alone.
 - Every other group takes 2.6 GiB or less, and they fit one or a few at a time.
 
 **When two slots do not fit.** On a disk where two slots, the swap and a 4 GiB home (plus the live
@@ -836,8 +858,10 @@ when the machine starts. `Encrypt the root filesystem (LUKS2)` puts LUKS2, the s
 disk-encryption format, on the root. On the erase plan with the two slots it goes on the whole
 volume group.
 
-Tick the checkbox and two passphrase fields appear. They must match. An image without
-`cryptsetup`, the tool that sets LUKS up, is refused on this page.
+Tick the checkbox and two passphrase fields appear. They must match, and a passphrase is at most
+127 bytes. An image without `cryptsetup`, the tool that sets LUKS up, is refused on this page, and
+so is a dedicated swap partition beside one root, which would sit outside the encrypted container
+with memory written to it in the clear; a swap file, or the two slots' swap volume, is inside it.
 
 The checkbox is drawn on the erase plan only, because encrypting a partition destroys what is on
 it and the reuse plan exists for people who are keeping something. The tick, though, is kept if
@@ -953,6 +977,26 @@ on the firmware:
   from this disk; see [Known
   gaps](../06-reference/known-gaps.md#the-installer-cannot-install-beside-another-system).
 
+#### Taking KDOS off a Windows machine
+
+On UEFI, KDOS leaves these behind on a disk it shares with Windows: a firmware boot entry named
+`KDOS`; on the ESP, the folder `EFI\kdos`, the file `limine.conf` and its own copy of the
+removable-media loader `EFI\BOOT\BOOTX64.EFI` (with `BOOTIA32.EFI` where the firmware is 32-bit);
+and its root partition, plus the ESP or *BIOS boot* partition you made for it, if you made one. To
+give the disk back to Windows:
+
+1. Start Windows, from its entry in KDOS's boot menu or from the firmware's boot menu.
+2. In a Command Prompt run as administrator, `bcdedit /enum firmware` lists the firmware's boot
+   entries; delete the one described `KDOS` with `bcdedit /delete {its identifier}`.
+3. `mountvol S: /s` mounts the ESP as `S:`. Delete `S:\EFI\kdos` and `S:\limine.conf`, then put
+   Windows' own loader back as the removable-media one:
+   `copy S:\EFI\Microsoft\Boot\bootmgfw.efi S:\EFI\BOOT\BOOTX64.EFI`. `mountvol S: /d`
+   unmounts it. Skip this step if KDOS had an ESP of its own, which goes in the next step instead.
+4. In Disk Management, delete KDOS's root partition, and its own ESP or *BIOS boot* partition if it
+   had one, then extend the Windows partition into the free space.
+5. To turn Secure Boot back on, do it in the firmware setup; with BitLocker, Windows may ask for
+   the recovery key once more.
+
 ### 6. Accounts
 
 This page names the computer and sets up who can log in to it. Its fields are:
@@ -963,8 +1007,9 @@ This page names the computer and sets up who can log in to it. Its fields are:
   set it up (OEM)*, which makes no account and hides the fields below; see
   [Preparing a machine for someone else](#preparing-a-machine-for-someone-else).
 - **Full name and user name**: the user name is lowercase letters, digits, `-` and `_`, and starts
-  with a letter or `_`, never a digit or `-`. The full name may not hold a colon or a control
-  character.
+  with a letter or `_`, never a digit or `-`, at most 32 characters, and not a name the system
+  holds. The full name is UTF-8 of at most 63 bytes, with no colon or control character. A value
+  over its limit is refused with the limit named, never shortened.
 - **Password**: required, typed twice, with a strength meter that rates it by length alone, as the
   desktop's installer does: under 8 characters `short`, 8 to 15 `fair`, 16 and over `long, good`.
 - **Administrator**: ticked by default.
@@ -1462,6 +1507,22 @@ then `cryptsetup open`, which unlocks it. It feeds the passphrase on standard in
 Passing it as an argument would expose it, through `/proc/<pid>/cmdline`, to every process on the
 machine while `cryptsetup` runs.
 
+The installer passes no cipher or key option, so the container takes the defaults compiled into
+the image's `cryptsetup`:
+
+- the data is encrypted with `aes-xts-plain64` and a 512-bit key, which XTS uses as two 256-bit
+  AES keys;
+- the header's hash is `sha256`;
+- the passphrase is turned into a key with `argon2id`, tuned to take 2 seconds on the installing
+  machine with at most 1 GiB of memory and 4 threads. `cryptsetup` lowers the memory to half the
+  machine's RAM (to half its free memory on a machine under 4 GB with no swap) and the threads to
+  its processor count.
+
+Unlocking asks for that memory again, so a disk moved to a machine with less RAM than the one it
+was installed on may fail to open there. `sudo cryptsetup luksDump <partition>` prints what a
+container got: `cipher:` under `Data segments`, `Key:`, `PBKDF:`, `Memory:` and `Threads:` under
+each keyslot, and `Hash:` under `Digests`.
+
 The opened container is `/dev/mapper/kdosroot`. Everything after that (the `mkfs`, the mount, the
 `fstab` entry and the copy) works on that one name. With LVM on as well, the container is the
 volume group's physical volume instead, and those steps work on the logical volumes inside it.
@@ -1625,13 +1686,15 @@ Going back starts the other slot as it was left, and carries nothing into it. Wh
 Two slots need a disk that holds all of these:
 
 - the two slots, each half again the install or 30% of the room past the swap, whichever is
-  larger, rounded up to a whole GiB, at least 8 GiB;
+  larger, rounded up to a whole GiB, at least 11 GiB;
 - the swap;
 - a 4 GiB home;
 - the ESP and the BIOS boot partition.
 
-That comes to about 24.5 GiB with the default 4 GiB swap and 20.5 GiB with none, while half again
-the install stays under 8 GiB, as it does for the base the medium installs. `kinstall --dump probe`
+That comes to about 30.5 GiB with the default 4 GiB swap and 26.5 GiB with none, while half again
+the install stays under 11 GiB, as it does for the base the medium installs. A disk sold as 32 GB
+holds 29.8 GiB: it gets two slots with a swap of 2 GiB or none, and one with the default 4 GiB.
+`kinstall --dump probe`
 prints the figure for the medium in hand (`ab_need_bytes`), and the window's Disk page says beside
 the disk whether it holds two.
 
@@ -1706,16 +1769,17 @@ on. A misspelt key therefore installs that setting's default.
 | `swap_mb` | Swap size in MiB | `4096` |
 | `luks` | `1` for an encrypted root | `0` |
 | `lvm` | `1` for the two-slot layout on LVM, `0` for one plain root; honoured on the `wipe` plan only | `1` |
-| `luks_passphrase` | The encryption passphrase, in plain text | none |
-| `hostname` | The machine's name | `kdos` |
+| `luks_passphrase` | The encryption passphrase, in plain text, at most 127 bytes | none |
+| `hostname` | The machine's name, at most 63 bytes | `kdos` |
 | `oem` | `yes`, `true` or `1` to make no account and let the first person to start the machine set it up | off |
-| `username`, `fullname` | The account | `kdos`, `KDOS User` |
-| `password` | The user's password, in plain text | none |
+| `username`, `fullname` | The account: at most 32 and 63 bytes | `kdos`, `KDOS User` |
+| `password` | The user's password, in plain text, at most 127 bytes | none |
 | `admin` | `yes`, `true` or `1` for an administrator (in `wheel`); anything else for an account outside it | `yes` |
 | `autologin` | `yes`, `true` or `1` for automatic login after the disk passphrase. Refused without `luks = 1`, and with `oem` | off |
 | `autologin_lock` | With `autologin`: `yes`, `true` or `1` to start the session behind the lock screen | `yes` |
+| `screen_reader` | `yes`, `true` or `1` for Orca from the login screen and the first login; anything else for none | on when Orca is on in the live session |
 | `root_locked` | `1` to lock root, `0` to set `root_password`. `0` with no `root_password` is refused | `1` |
-| `root_password` | The root password, in plain text | none |
+| `root_password` | The root password, in plain text, at most 127 bytes | none |
 | `theme` | An accent name, such as `bone` | `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` |
 | `alien_apps` | `1` to copy the live container store, `0` to leave it out | `1` |
@@ -1770,8 +1834,11 @@ Summary, `--dump plan` and the Prepare step of every install ask both.
 **The answers check** looks at the answers by themselves. It refuses:
 
 - an accent or desk that does not exist;
+- a value longer than its limit: 63 bytes for the hostname and the full name, 32 for the user
+  name, 127 for each password and the passphrase;
 - a hostname, user name, full name or time zone the pages would reject;
-- a user name the system already uses;
+- a user name the system already uses: an account or group of the live system, or of a port
+  (`/ports/accounts`);
 - a missing or mismatched password or passphrase;
 - a reuse plan with no ESP or root;
 - an unlocked root with no root password;
@@ -1785,6 +1852,7 @@ Summary, `--dump plan` and the Prepare step of every install ask both.
 - on the erase plan with one root, a swap that does not fit beside the install (see
   [Swap](#swap));
 - on the reuse plan, a root smaller than the install, 2 GiB and the swap file;
+- encryption with a swap partition beside one root;
 - encryption without `cryptsetup` and LVM without `lvm` on the image;
 - a volume group named `kdos` with any part of itself on another disk;
 - on the reuse plan, every ESP and root rule of [The reuse plan](#the-reuse-plan);

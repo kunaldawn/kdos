@@ -616,6 +616,22 @@ unsigned long long ki_disk_bytes(const Disk *d);
 enum { PLAN_WIPE = 0, PLAN_REUSE, PLAN_MANUAL };
 enum { SWAP_NONE = 0, SWAP_FILE, SWAP_PART };
 
+/*
+ * THE LONGEST VALUE EACH ACCOUNT FIELD AND THE PASSPHRASE TAKE, in bytes of
+ * UTF-8. A longer value is refused with its limit before anything is
+ * written (ki_length_check), never cut: a cut password or passphrase is not
+ * the one the person types at the login or the disk prompt, and a name cut
+ * inside a character is not text. Each field holds KI_FIELD_SLACK bytes past
+ * its limit, a whole four-byte character and the NUL, so a value typed or
+ * read past the limit stays past it and is refused rather than silently
+ * kept short.
+ */
+#define KI_SECRET_MAX 127
+#define KI_HOSTNAME_MAX 63
+#define KI_USERNAME_MAX 32
+#define KI_FULLNAME_MAX 63
+#define KI_FIELD_SLACK 5
+
 typedef struct {
 	char keymap[64];
 	/* The answer named a console keymap. When it did not and it named an
@@ -638,6 +654,16 @@ typedef struct {
 	 */
 	int autologin;
 	int autologin_lock;
+	/*
+	 * ORCA SPEAKS FROM THE FIRST WORD of the installed machine: the login
+	 * screen starts it as it appears, and the account (on an OEM install
+	 * the account plasma-setup makes) logs in with it on. The default is
+	 * the live session's own setting, ki_live_screen_reader(), so an
+	 * install made by ear, from the medium's screen-reader entry or after
+	 * Meta+Alt+S, lands on a machine that speaks; `screen_reader =` in an
+	 * answer file sets it either way. ki_write_screen_reader() writes it.
+	 */
+	int screen_reader;
 	char tz[80];
 	char tz_label[64];
 
@@ -658,10 +684,10 @@ typedef struct {
 	/* LUKS2 on the root partition. The passphrase never reaches argv, never
 	 * reaches a dump, and never reaches the answer file — see conf.c. */
 	int luks;
-	char luks_pass[128];
-	char luks_pass2[128];
+	char luks_pass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char luks_pass2[KI_SECRET_MAX + KI_FIELD_SLACK];
 
-	char hostname[64];
+	char hostname[KI_HOSTNAME_MAX + KI_FIELD_SLACK];
 	/*
 	 * NO ACCOUNT IS MADE: the first person to switch the machine on makes
 	 * it in plasma-setup, which a boot step arms because
@@ -669,13 +695,13 @@ typedef struct {
 	 * the copy, and the account fields below are not read.
 	 */
 	int oem;
-	char username[33];
-	char fullname[64];
-	char userpass[128];
-	char userpass2[128];
+	char username[KI_USERNAME_MAX + KI_FIELD_SLACK];
+	char fullname[KI_FULLNAME_MAX + KI_FIELD_SLACK];
+	char userpass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char userpass2[KI_SECRET_MAX + KI_FIELD_SLACK];
 	int user_wheel;
-	char rootpass[128];
-	char rootpass2[128];
+	char rootpass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char rootpass2[KI_SECRET_MAX + KI_FIELD_SLACK];
 	int root_locked;
 
 	char theme[16];
@@ -869,8 +895,8 @@ unsigned long long ki_wipe_root_bytes(void);
 int ki_ab(void);
 /* One root slot on the A/B layout, in MiB: the install, half as much again
  * for an update to grow into, never under KI_SLOT_SHARE percent of the room
- * past the swap, nor under KI_SLOT_MIN_MB. */
-#define KI_SLOT_MIN_MB 8192
+ * past the swap, nor under KI_SLOT_MIN_MB, the floor conf.c measures. */
+#define KI_SLOT_MIN_MB 11264
 /* Each slot's least share of the room, in percent: two slots take 60, the
  * home the rest. */
 #define KI_SLOT_SHARE 30
@@ -906,13 +932,28 @@ int conf_save(const char *path);
 /* A user name and a host name as useradd and hostname1 take them. */
 int ki_name_ok(const char *s);
 int ki_host_ok(const char *s);
-/* A full name passwd's GECOS field can hold: no ':' and no control
- * character. */
+/* A full name passwd's GECOS field can hold: valid UTF-8, no ':' and no
+ * control character. */
 int ki_fullname_ok(const char *s);
-/* The accounts the image already carries, which a person may not take:
+/* The first value over its limit among the account's fields (KI_LONG_ACCOUNT:
+ * the host name, and unless the install is an OEM one the user name, full
+ * name and password; root's password unless root is locked) or the
+ * passphrase (KI_LONG_DISK, when the root is encrypted), as the refusal a
+ * front end shows: 1 with `err` filled, or 0. */
+enum { KI_LONG_ACCOUNT = 1, KI_LONG_DISK = 2 };
+int ki_length_check(int which, char *err, size_t n);
+/* The account the live medium logs in as, which the install renames to the
+ * person's and an OEM install removes. */
+#define KI_LIVE_USER "kdos"
+/* The live root the install copies, whose accounts and live account's
+ * settings the answers are checked and defaulted against: /, or
+ * $KDOS_LIVE_ROOT, a directory standing in for it in a test. */
+const char *ki_live_root(void);
+/* The user and group names the system holds, which a person may not take:
  * renaming the live account onto one would leave two lines of one name in
- * /etc/passwd. NULL-terminated; `--dump look` lists it for the window. */
-extern const char *const ki_reserved_names[];
+ * /etc/passwd or /etc/group (conf.c says where they are read from). Sorted
+ * and NULL-terminated; `--dump look` lists it for the window. */
+const char *const *ki_reserved_names(void);
 int ki_name_reserved(const char *s);
 
 /*
@@ -1220,6 +1261,12 @@ int ki_hand_tree(const char *path, uid_t uid, gid_t gid);
  * when it names none. */
 void ki_account_ids(const char *root, const char *user, uid_t *uid,
 		    gid_t *gid);
+/* The database, "/etc/passwd" or "/etc/group", under <root> that already
+ * names <newu> on a line of its own, or NULL. Renaming <oldu> onto such a name
+ * would leave two lines of it; a rename of an account to its own name holds
+ * no clash. */
+const char *ki_account_clash(const char *root, const char *oldu,
+			     const char *newu);
 /* The account's half of the accent: the ki_theme_argv command through <run>
  * into <root>/etc/skel, and, unless the install is an OEM one, into
  * <root>/home/<username>, whose .config, .cache and .local are then handed to
@@ -1227,6 +1274,17 @@ void ki_account_ids(const char *root, const char *user, uid_t *uid,
  * how many of the runs failed. */
 int ki_seed_accent(const char *root, const char *kdos,
 		   int (*run)(const KbArgv *a));
+/* 1 when the live account's ~/.config/kaccessrc under <root> (the live root,
+ * / on the medium) has [ScreenReader] Enabled=true: Orca is on in the
+ * session the installer runs in. */
+int ki_live_screen_reader(const char *root);
+/* With cfg.screen_reader on, [ScreenReader] Enabled=true in the kaccessrc of
+ * the sddm account's home, which the KDOS login screen reads to start Orca
+ * as it appears, and of the person's home (or /etc/skel's on an OEM install,
+ * for the account plasma-setup makes), each handed to its account; other
+ * keys of an existing file are kept. Off, it writes nothing. 0, or -1 with
+ * `err` filled. */
+int ki_write_screen_reader(const char *root, char *err, size_t n);
 /* /etc/keymap, and with an XKB layout /etc/kdos/xkb.conf and /etc/xdg/kxkbrc. */
 int ki_write_keyboard(const char *root, char *err, size_t n);
 /* The country tzdata gives `zone`: its row in <zoneinfo>/zone.tab, or failing

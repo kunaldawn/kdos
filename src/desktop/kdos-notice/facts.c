@@ -11,7 +11,9 @@
  *                              process whose code was removed and not
  *                              replaced (`"replaced": false`) is left out,
  *                              since restarting it starts nothing newer
- *   kdos cve --json            installed packages with known CVEs
+ *   kdos cve --json            installed packages with known CVEs; not
+ *                              asked on the live medium, whose `/` is an
+ *                              overlay (/proc/mounts)
  *   kdos-bootctl status --json the slots, the trial, the failed slot; read
  *                              from /run/kdos/bootstate.json when this user
  *                              cannot open the state file itself
@@ -282,10 +284,48 @@ void kn_read_restarts(KnRestarts *out)
 		kn_name_procs(out);
 }
 
+/*
+ * The live medium: `/` is an overlay of a RAM upper on the medium's image,
+ * the test kdos-bootctl, Discover and the session's kdos_session_live make.
+ * A vulnerability notice there names packages nobody can keep an update of,
+ * on a session that is gone at the next boot, so it says nothing; an
+ * installed system says it at every change of its findings. A table that
+ * cannot be read is an installed system's.
+ */
+int kn_cve_live(KnCve *out)
+{
+	const char *e = getenv("KDOS_MOUNTS");
+	char *m = kb_read_all(e && *e ? e : "/proc/mounts", NULL);
+	int live = 0;
+
+	for (char *l = m; l && *l && !live;) {
+		char *nl = strchr(l, '\n');
+		char dev[256], mnt[256], type[64];
+
+		if (nl)
+			*nl = 0;
+		if (sscanf(l, "%255s %255s %63s", dev, mnt, type) == 3 &&
+		    !strcmp(mnt, "/") && !strcmp(type, "overlay"))
+			live = 1;
+		l = nl ? nl + 1 : NULL;
+	}
+	free(m);
+	if (live) {
+		memset(out, 0, sizeof(*out));
+		out->ok = 1;
+		out->live = 1;
+	}
+	return live;
+}
+
 void kn_read_cve(KnCve *out)
 {
 	static const char *const argv[] = { "kdos", "cve", "--json", NULL };
-	char *j = capture(argv);
+	char *j;
+
+	if (kn_cve_live(out))
+		return;
+	j = capture(argv);
 
 	if (!j || !kn_parse_cve(j, out))
 		memset(out, 0, sizeof(*out));

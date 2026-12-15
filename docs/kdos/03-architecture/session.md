@@ -223,7 +223,7 @@ variables differently:
 | `XDG_CURRENT_DESKTOP`, `XDG_MENU_PREFIX` | `KDE` and `plasma-`, so a file opened from a console opens in the application the desktop opens it in: `kde-mimeapps.list`, where every KDOS default application is named, is read only by a program whose desktop names `KDE` |
 | `KDE_SESSION_VERSION` | `6`, the value startplasma sets: xdg-utils compares it as a number whenever the desktop is `KDE`, and with it empty `xdg-mime` prints `[: : integer expected` |
 | `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_DIRS` | The base-directory specification's defaults (`~/.local/share`, `~/.config`, `~/.cache`, `/usr/local/share:/usr/share`), only when unset |
-| `XDG_CONFIG_DIRS` | `/usr/share/kdos/xdg` appended after `/etc/xdg` when missing |
+| `XDG_CONFIG_DIRS` | `/usr/share/kdos/xdg` appended after `/etc/xdg` when missing, and the account's `~/.config/kdedefaults` (under `$XDG_CONFIG_HOME`) put in front when missing. A console, ssh or `su -` shell then reads what the account's global theme applied as the desktop does: `kreadconfig6 --file kdeglobals --group General --key ColorScheme` names the accent the desktop wears, not the image's default |
 | `PATH` | `~/.local/bin` in front and `/usr/games` at the end, each only when missing |
 | `QT_QPA_PLATFORM` | `wayland;xcb`: Qt uses Wayland and falls back to Xwayland only when its Wayland plugin cannot start, which is a Qt 5 program built without one |
 | `QT_QPA_PLATFORMTHEME` | `kde`: a Qt 6 program finds plasma-integration's theme and the colours of `kdeglobals`; a Qt 5 program finds the `qt5ct` port's plugin under the same name, which reads the qt5ct files `kdos theme` writes |
@@ -233,7 +233,10 @@ variables differently:
 
 **`XDG_CONFIG_DIRS`** decides where every KDE program finds its defaults. `kdos_session_xdg_dirs`
 builds it as `/etc/xdg:/usr/share/kdos/xdg`, with up to two overlays in front, and adds each
-directory at most once:
+directory at most once. It takes out the `~/.config/kdedefaults` the login shell put first, because
+`startplasma` puts that directory in front again after its environment scripts have run, and a copy
+left in would stand twice in the session's list. Both of its calls, the wrapper's and the
+environment script's, come before that point:
 
 | Directory | When | What it holds |
 |---|---|---|
@@ -330,7 +333,7 @@ KDOS ships these:
 | Entry | Runs | What for |
 |---|---|---|
 | `kdos-session-good.desktop` | `kdos-notice --bless` | The second mark of a confirmed boot: once `org.kde.plasmashell` has answered for a minute, asks `kdos-sysupdated` to record that this boot reached a working desktop (see [Boot and init](boot-and-init.md#counting-and-confirming)) |
-| `kdos-notice.desktop` | `kdos-notice` | Notices for updated programs that need a restart, known vulnerabilities, a trial or rolled-back system version, a program closed to free memory, and software chosen at install that is not installed yet. Each carries `x-kde-appname=kdos`, which names `/usr/share/knotifications6/kdos.notifyrc` ("KDOS Tools"), so it stays in the notification history and is configured on System Settings' Notifications page. The restart notice counts only replaced executable code, a program or library still mapped executable after its file was replaced (`kdos restarts`), so installing an application, whose index triggers rewrite the icon, MIME and font caches every program has mapped for reading, raises none, and neither does removing one that is still running, whose code nothing replaced |
+| `kdos-notice.desktop` | `kdos-notice` | Notices for updated programs that need a restart, known vulnerabilities (on an installed system only: the live medium's root is an overlay, and its session gets every other notice and no vulnerability notice), a trial or rolled-back system version, a program closed to free memory, and software chosen at install that is not installed yet. Each carries `x-kde-appname=kdos`, which names `/usr/share/knotifications6/kdos.notifyrc` ("KDOS Tools"), so it stays in the notification history and is configured on System Settings' Notifications page. The restart notice counts only replaced executable code, a program or library still mapped executable after its file was replaced (`kdos restarts`), so installing an application, whose index triggers rewrite the icon, MIME and font caches every program has mapped for reading, raises none, and neither does removing one that is still running, whose code nothing replaced |
 | `kdos-boxes-restore.desktop` | `kdos-appbox session restore` | The boxes of the last session, when the session is set to restore the previous one (see [Ending a session](#ending-a-session)) |
 | `kdos-fwask.desktop` | `kdos-fwask` | The firewall's "Allow on this network?" question |
 | `kdos-mpris.desktop` | `kdos-mpctl mpris` | Plasma's media controls for mpd, over MPRIS; only when mpd is installed |
@@ -1079,7 +1082,7 @@ do after you change that. What a box sees depends on its *lane* (see
 | `/dev`, `/sys` | Read-write, unless the profile says `devices = private`; then only `/dev/dri`, and only with `gpu = yes` |
 | `/dev/shm` | Read-write |
 | `/run/cups` | Read-write, when `/run/cups/cups.sock` exists at creation time |
-| `/run/media` | Read-write, with a shared home: the USB sticks and second disks udisks mounts under `/run/media/<user>`, those mounted after the box was created included. `rcS` makes the directory at every boot. A throwaway box and a box with `home = private` do not get it |
+| `/run/media` | Read-write, with a shared home: the USB sticks and second disks udisks mounts under `/run/media/<user>`, those mounted after the box was created included. `kdos-appbox`'s service script `16_run-media` makes the directory at every boot. A throwaway box and a box with `home = private` do not get it |
 | `/var/lib/kdos/packs/mnt` | Read-only, when it exists, so links into mounted data packs resolve |
 | `/usr/share/kdos/xdg` | Read-only, KDOS's defaults |
 | `/usr/libexec/kdos/kdos-boxinit` | Read-only, as `/usr/libexec/kdos-boxinit`, the box's first process |

@@ -46,7 +46,8 @@
 # src/) and the catalogue's, the Plasma, Frameworks, Gear, kernel and musl
 # versions from their recipes, the accents from libkcolor's KCOL_SCHEMES, the
 # licences from KDOS's own recipes and the bootstrap step that compiles kpkg,
-# the developer from LICENSE, the disk sizes from kinstall-core and
+# the ISO's ports whose licences limit passing it on from ports/base's
+# closure and their recipes (LICENCE_LIMITS), the developer from LICENSE, the disk sizes from kinstall-core and
 # ports/RELEASE, and the release key's id, the book's parts and a build's
 # disk from the book. A sum or a size is joined to its unit by a no-break
 # space, so a narrow screen never strands the unit on a line of its own. A
@@ -435,6 +436,70 @@ def bootstrap_mixed():
     return out
 
 
+# THE ISO'S LICENCES THAT LIMIT PASSING IT ON, each id read from its text and
+# put in one kind: 'sale' may be copied and given away but not sold,
+# distributed for a fee or put in a commercial product; 'binary' may be passed
+# on only as the unmodified binary; 'other' may be passed on, with a condition
+# on its use. The spec sheet and the press kit name each kind's ports. Every
+# LicenseRef- id and every Creative Commons NC or ND id a port of the ISO names
+# must be in LICENCE_LIMITS or in LICENCE_READ (read, and found to limit none
+# of that), or the run stops: a new port with such terms would otherwise reach
+# the ISO while both pages say the list is complete.
+LICENCE_LIMITS = {
+    'LicenseRef-Snes9x': 'sale',
+    'LicenseRef-Genesis-Plus-GX': 'sale',
+    'LicenseRef-unRAR-restriction': 'sale',
+    'LicenseRef-linux-firmware': 'binary',
+    'LicenseRef-Intel-Microcode': 'binary',
+    'FDK-AAC': 'other',
+    'LicenseRef-WS-Discovery': 'other',
+    'LicenseRef-WS-Addressing': 'other',
+    'LicenseRef-OASIS': 'other',
+}
+LICENCE_READ = frozenset((
+    'LicenseRef-KDE-Accepted-GPL', 'LicenseRef-KDE-Accepted-LGPL',
+    'LicenseRef-KFQF-Accepted-GPL', 'LicenseRef-Qt-Commercial',
+    'LicenseRef-Public-Domain', 'LicenseRef-SCOWL', 'LicenseRef-WordNet',
+    'LicenseRef-digital-equipment-corporation', 'LicenseRef-SOF-Intel',
+    'LicenseRef-Liberation', 'LicenseRef-IANA-Registries',
+))
+LIMIT_KINDS = ('sale', 'binary', 'other')
+
+
+def licence_limits(tree=ROOT):
+    """{kind: [port, …]} for the ports of tree's ports/base closure, each port
+    under the strictest kind its `license =` names."""
+    sys.path.insert(0, os.path.join(ROOT, 'script', 'lib'))
+    try:
+        import imageset
+    finally:
+        sys.path.pop(0)
+    errors = []
+    ports = imageset.recipes(tree)
+    seed = imageset.seeds(tree, ports, errors)
+    skip = imageset.buildonly(tree, ports, errors)
+    if errors:
+        die('the ISO\'s ports: ' + '; '.join(errors))
+    out = {k: [] for k in LIMIT_KINDS}
+    for name in sorted(imageset.closure(ports, seed, skip)):
+        path = os.path.join(ports[name], 'kpkgbuild')
+        ids = [i for i in re.findall(r'[\w.+-]+', recipe_field(path, 'license'))
+               if i not in ('AND', 'OR', 'WITH')]
+        kinds = set()
+        for i in ids:
+            if i in LICENCE_LIMITS:
+                kinds.add(LICENCE_LIMITS[i])
+            elif (i.startswith('LicenseRef-') or re.search(r'-N[CD](-|$)', i)) \
+                    and i not in LICENCE_READ:
+                die('%s: %s names %s, a licence mksite.py has not read: put it in '
+                    'LICENCE_LIMITS or LICENCE_READ' % (rel(path), name, i))
+        for k in LIMIT_KINDS:
+            if k in kinds:
+                out[k].append(name)
+                break
+    return out
+
+
 def author():
     """The copyright holder LICENSE names."""
     m = re.search(r'^Copyright \(c\) \d{4}(?:-\d{4})? (.+?)\s*$', read(os.path.join(ROOT, 'LICENSE')),
@@ -586,6 +651,12 @@ def facts(schemes, default):
         die('src/*/*/kpkgbuild: site/pages/build.md names KDOS programs under another licence '
             'and programs with other code beside MIT, and this tree has %d and %d: '
             'change its Licence words' % (len(whole), len(mixed)))
+    limits = licence_limits()
+    empty = [k for k in LIMIT_KINDS if not limits[k]]
+    if empty:
+        die('ports/base: site/pages/specs.md and press.md name the ISO\'s ports whose licences '
+            'limit passing it on, and this ISO has none of kind %s: change their words'
+            % and_list(empty))
     kf = version_of('kcoreaddons')
     sources, dev_disk = build_disk()
     names = [s['title'] for s in schemes]
@@ -628,6 +699,9 @@ def facts(schemes, default):
         'LICENCE_OTHER': and_list(['`%s` (%s)' % w for w in whole]),
         'LICENCE_OTHER_N': word(len(whole)),
         'LICENCE_MIXED': and_list(['`%s`' % n for n in mixed]),
+        'LIMIT_SALE': and_list(['`%s`' % n for n in limits['sale']]),
+        'LIMIT_BINARY': and_list(['`%s`' % n for n in limits['binary']]),
+        'LIMIT_OTHER': and_list(['`%s`' % n for n in limits['other']]),
     }
     f.update(release_disk())
     return f

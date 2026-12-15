@@ -8,7 +8,8 @@ keymap search. The selftest copies it before each run, so a writer never edits
 the fixture itself.
 
 pagedraw.c draws one kinstall page with no terminal, linking pages.c with
-kinstall-core: it prints the page's body rectangle, the whole frame as text
+kinstall-core (the selftest runs it with stand-in mkfs programs first on
+PATH, so the Layout page is drawn as on the medium): it prints the page's body rectangle, the whole frame as text
 and `# cuts N`, the text draws that lost the end of their string. Its
 PAGEDRAW_* variables stand in a disk, a mounted partition, a processor's
 name and a running or failed install, as its header lists, and
@@ -30,6 +31,11 @@ udev/ holds three disks' records as udev writes them under /run/udev/data:
 a SATA SSD whose ID_MODEL_ENC is longer than libata's 16-byte sysfs model,
 an ATA name with \x20 escapes, and a QEMU disk. `harness udevmodel` reads one
 with a sysfs model given on its command line.
+
+`harness reserved` prints the user names the answers check refuses, read from
+$KDOS_LIVE_ROOT, which the selftest points at a root of fs/etc/passwd,
+fs/etc/group and ports/accounts. `harness clash` prints which of a root's
+passwd and group the Accounts step finds a new user name in, or `none`.
 
 `harness copyfile` runs the Bootloader step's copy on two paths and exits 1
 when it reports a failure: a missing source, a destination it cannot

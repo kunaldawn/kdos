@@ -130,7 +130,7 @@ you are logged in, and two scripts when a session of Plasma, the KDOS desktop, e
 `kdos_session_boxes` function, in `/usr/local/lib/kdos/session-common.sh`, starts it in the
 background, once at every login:
 
-<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=149-152 pin=c05799d7b245 -->
+<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=165-168 pin=c05799d7b245 -->
 
 **While you are logged in.** The idle sweep is a row of the per-user timers,
 `/etc/kdos/user-services/timers.d/40-box-gc.timer`. The user service `timers` runs it from your

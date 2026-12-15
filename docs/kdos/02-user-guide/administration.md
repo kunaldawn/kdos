@@ -164,6 +164,7 @@ read. It lives in `/run`, a tmpfs (a filesystem held in memory), and is gone aft
 | `10_sysctl` | Kernel parameters from `/etc/sysctl.conf`: unprivileged `ping`; the name of the fatal signal in the kernel log when a program crashes; the `fs.protected_*` link protections, which stop a user redirecting a root job's write in `/tmp` onto another file; per-task delay accounting, which `iotop`'s IO% and `htop`'s delay columns read, at a small cost on every wait the kernel accounts; no ICMP redirect accepted or sent; the loose reverse-path filter; and kernel addresses hidden from every account but root |
 | `12_zram` | Compressed swap in RAM — see [Storage](#storage) |
 | `15_cgroups` | Enables the `cpu`, `memory` and `pids` controllers at the root of the cgroup tree, so each login's delegated cgroup can offer them, which is what lets rootless podman apply a *box*'s memory, CPU and process limits (a box is the rootless container one application runs in; see [the glossary](../06-reference/glossary.md)) |
+| `16_run-media` *(kdos-appbox)* | Nothing: makes `/run/media`, where a USB stick or a second disk is mounted, before the first login, so every box that binds it in starts after a reboot with no stick in |
 | `18_timers` | Periodic jobs: one supervised `snooze` per line of `/etc/kdos/timers.d` — see [Periodic jobs](#periodic-jobs) |
 | `20_dmesg`, `22_syslog` | Kernel and system logging. On a boot with `quiet`, `20_dmesg` lowers the console log level to 3, so only critical, alert and emergency kernel messages reach the screen; once `syslogd` is running it turns the kernel's console logging down further, to emergencies only, and restores it when it exits. On a boot without `quiet` (the verbose and single-user entries) the level stays the one `loglevel=` set: `20_dmesg` leaves it, and `22_syslog` runs `syslogd -l`, which keeps the kernel's console logging on. `22_syslog` runs `syslogd`, whose `/etc/syslog.conf` sets `secure_mode 2`, so it opens no network socket: it neither accepts messages from other hosts nor forwards to one. `secure_mode 1` allows forwarding to an `@host` action without listening. See [Logs](#logs) |
 | `25_nftables` | The firewall, loaded before the network comes up — see [The firewall](#the-firewall) |
@@ -290,7 +291,7 @@ How the supervisor tells that exit from a crash is in
 
 Some services have no running process to show, so their status reads differently. Several scripts
 leave nothing for the supervisor to watch: `01_udev`, `02_modules`, `03_lvm`, `04_live-root`,
-`05_hostname`, `10_sysctl`, `12_zram`, `15_cgroups`, `20_dmesg`, `25_nftables`, `43_boltd`,
+`05_hostname`, `10_sysctl`, `12_zram`, `15_cgroups`, `16_run-media`, `20_dmesg`, `25_nftables`, `43_boltd`,
 `50_alsa`, `55_tlp`, `62_plasma-setup`, `63_live-installer` and `64_live-screenreader`. Most apply a
 setting and exit. `25_nftables` and `12_zram` hand their result to the kernel, which keeps it.
 
@@ -1590,8 +1591,8 @@ With no driver, ffmpeg and mpv silently fall back to software decoding. `vainfo`
 `libva-utils`, lists the profiles the loaded driver offers on this machine.
 
 **Intel Quick Sync** is a second route to the same Intel hardware, from Tiger Lake on. It goes
-through oneVPL, Intel's video library: `sudo kdos update install vpl-gpu-rt intel-media-driver`
-adds the runtime and the driver it runs on. GStreamer's `qsv` elements (`qsvh264enc`,
+through oneVPL, Intel's video library: `sudo kdos update install vpl-gpu-rt` and then
+`sudo kdos update install intel-media-driver` add the runtime and the driver it runs on. GStreamer's `qsv` elements (`qsvh264enc`,
 `qsvh265enc`, `qsvav1enc`, `qsvh264dec` and the rest) use it, and `gst-inspect-1.0 qsv` lists the
 ones this machine's GPU answers. ffmpeg, OBS Studio, HandBrake and VLC are built without it (see
 [Known gaps](../06-reference/known-gaps.md#intel-quick-sync-reaches-gstreamer-alone)).
@@ -1628,7 +1629,8 @@ in a file in `/etc/modprobe.d` (see [Modules and sysctl](../../kfs/16-wiki/modul
 
 - `mpv` opens `dvd://`, `bd://` and `cdda://`, and plays a DVD's titles and chapters without its
   menus.
-- `mpd` and `cmus` play audio CDs once installed (`sudo kdos update install mpd cmus`).
+- `mpd` and `cmus` play audio CDs once installed (`sudo kdos update install mpd`,
+  `sudo kdos update install cmus`).
 - `cd-paranoia` rips an audio CD with verified reads.
 - `ffmpeg -f dvdvideo -i /dev/sr0` rips a DVD title with its chapters.
 - GStreamer has `cdparanoiasrc`, `cdiocddasrc`, `dvdreadsrc` and `rsndvdbin`, and `rsndvdbin` plays
@@ -1856,7 +1858,9 @@ security database shipped in `/usr/share/kdos/secdb.txt`. It uses no network.
   under *bundled copies* with its version, and checked like a package.
 - Every run prints the database's date, and warns when it is more than 180 days old.
 
-A notification after login says how many known vulnerabilities the installed packages have.
+On an installed system, a notification after login says how many known vulnerabilities the
+installed packages have. The live medium shows none, since an update installed there lasts only
+until the restart; `kdos cve` still answers there.
 
 **The ports tree.** What counts as "newer" is the ports tree, so every image carries one at
 `/ports`. It holds:

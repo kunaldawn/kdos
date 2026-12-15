@@ -1284,8 +1284,10 @@ static void layout_draw(KRect b)
 				 kb_human_size(ki_slot_mb() << 20));
 		else
 			snprintf(ab, sizeof(ab),
-				 "this disk holds one slot only — updates will "
-				 "have no second root");
+				 "two slots need %s; this disk holds one only — "
+				 "updates will have no second root",
+				 kb_human_size((ki_ab_need_mb() + KI_ESP_MB +
+						KI_BIOS_BOOT_MB) << 20));
 		y += ktui_para(b.x + 4, y, b.w - 4, ab, KT_MID);
 	}
 	/*
@@ -1480,6 +1482,8 @@ static void layout_draw(KRect b)
 
 static int layout_validate(char *err, size_t n)
 {
+	if (ki_length_check(KI_LONG_DISK, err, n))
+		return 1;
 	if (cfg.luks) {
 		if (!cfg.luks_pass[0]) {
 			snprintf(err, n, "set a passphrase for the encrypted "
@@ -1718,6 +1722,8 @@ static void accounts_draw(KRect b)
  * look answers are another page's to refuse. */
 static int accounts_validate(char *err, size_t n)
 {
+	if (ki_length_check(KI_LONG_ACCOUNT, err, n))
+		return 1;
 	if (!ki_host_ok(cfg.hostname)) {
 		snprintf(err, n, "a host name is letters a–z, digits and dashes, "
 				 "and does not start or end with a dash");
@@ -1748,7 +1754,8 @@ static int accounts_validate(char *err, size_t n)
 		return 1;
 	}
 	if (!ki_fullname_ok(cfg.fullname)) {
-		snprintf(err, n, "the full name cannot hold ':'");
+		snprintf(err, n, "the full name cannot hold ':', a control "
+				 "character or bytes that are not UTF-8");
 		return 1;
 	}
 	if (!cfg.userpass[0]) {

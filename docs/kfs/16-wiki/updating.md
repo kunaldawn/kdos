@@ -146,7 +146,7 @@ description, from `fs/etc/kdos/keys/tree/README`:
 The image step below fills the directory. An image built without the release key ships the ring
 empty, and then refuses every fetched tree:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=185-194 pin=68e72034c604 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=187-196 pin=68e72034c604 -->
 
 ### /etc/kdos/keys/
 
@@ -175,7 +175,7 @@ release it is. `kdos update fetch` compares it with a fetched tree's own stamp a
 older tree. A `/ports` with no stamp, from an image built without a commit, accepts any signed
 tree. The same image step writes the stamp:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=167-184 pin=bd0c2a400e65 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=169-186 pin=bd0c2a400e65 -->
 
 On a booted image it reads, with the image's own commit, time and release:
 

@@ -81,7 +81,9 @@
 # 5. THE DESKTOP'S ENVIRONMENT, before the first program that reads it:
 #    XDG_CURRENT_DESKTOP=KDE, XDG_CONFIG_DIRS with /etc/xdg and then the
 #    distribution's defaults in /usr/share/kdos/xdg (and the virtual-machine
-#    and live-medium overlays in front where they apply), on the live medium
+#    and live-medium overlays in front where they apply, and without the
+#    ~/.config/kdedefaults the profile put first, which startplasma puts
+#    first again), on the live medium
 #    /usr/share/kdos/data-live in front of XDG_DATA_DIRS for its own desktop
 #    entries (kdos_session_live_data), and no QT_IM_MODULE
 #    or GTK_IM_MODULE, so each toolkit picks its own input-method route (Qt 6,

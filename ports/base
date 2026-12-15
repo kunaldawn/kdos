@@ -161,7 +161,9 @@ cups cups-filters cups-browsed ipp-usb ghostscript sane-backends sane-airscan
 # `wish` runs libisoburn's xorriso-tcltk.
 squashfs-tools erofs-utils libisoburn tk
 
-# Fonts: the faces the look, Konsole and Phosphor mode name, and the
-# non-Latin scripts the base renders.
+# Fonts: the faces the look, Konsole and Phosphor mode name, the non-Latin
+# scripts the base renders, and Carlito and Caladea, whose widths match
+# Calibri's and Cambria's, so a document written on Windows keeps its line
+# and page breaks.
 fontconfig noto-fonts noto-fonts-extra noto-emoji ttf-dejavu terminus-font terminus-ttf
-nerd-fonts-symbols ttf-jetbrains-mono font-liberation
+nerd-fonts-symbols ttf-jetbrains-mono font-liberation font-carlito font-caladea

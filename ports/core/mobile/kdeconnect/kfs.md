@@ -46,6 +46,16 @@ Upstream installs its logo, `icons/app/sc-apps-kdeconnect.svg`, as the scalable 
 `kdeconnect`. hicolor is the fallback every icon theme shares, so the entries' icon resolves
 whatever icon theme is chosen.
 
+`build.sh` creates the empty `16x16`, `22x22` and `32x32` `status/` directories of the hicolor
+theme, so the package lists them although this release installs no status icon. The 0.2 package
+installs its status icons there, and a machine with one root slot updates in place with the `kpkg`
+it was installed with, which stays 0.2's. That `kpkg` removes every directory an upgrade leaves out of
+the package once it is empty, without asking whether another package lists it. These three are
+[hicolor-icon-theme](#port-hicolor-icon-theme)'s, so without the listing the upgrade removes them
+and `kpkg check --all` fails on hicolor-icon-theme on every machine with nothing else in them.
+`testing/updatecompat.sh` fails a release candidate with such a directory (see
+[Testing](../../../../docs/kdos/05-developer/testing.md#updatecompatsh)).
+
 The three desktop entries, the files that put a program in the application menu, are KDOS's own,
 written over upstream's. KAboutData names each window's Wayland app id from the reversed
 organisation domain and the component name. Each entry's `StartupWMClass` repeats that id, so the

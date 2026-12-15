@@ -59,7 +59,8 @@ Three details complete the picture:
 
 - Plasma also puts `~/.config/kdedefaults` in front of the system directories. Plasma writes that
   directory when a global theme is applied.
-- `/etc/profile.d/10-wayland.sh` appends `/usr/share/kdos/xdg` to every login. For the session
+- `/etc/profile.d/10-wayland.sh` appends `/usr/share/kdos/xdg` to every login and puts
+  `~/.config/kdedefaults` in front, so a console reads the global theme the desktop wears. For the session
   that [SDDM](glossary.md#sddm), the login screen's program, starts, `kdos_session_xdg_dirs` in
   `/usr/local/lib/kdos/session-common.sh` adds `/etc/xdg` when missing and the two overlays where
   they apply.
@@ -851,7 +852,7 @@ wins.
 
 | File | Sets |
 |---|---|
-| `00-kdos.conf` | Runs the [greeter](glossary.md#greeter), the program that draws the login screen, on Wayland, under `kwin_wayland --no-global-shortcuts --no-lockscreen --inputmethod plasma-keyboard --locale1`. Sets the greeter's environment (`GreeterEnvironment`), which its KWin and the on-screen keyboard KWin starts inherit: the layer-shell Wayland shell integration (`QT_WAYLAND_SHELL_INTEGRATION=layer-shell`); KDOS's `XDG_CONFIG_DIRS`; `QT_QPA_PLATFORMTHEME=kde`, so plasma-keyboard takes the `sddm` account's KDOS colours rather than Qt's light palette; greyscale Qt Quick text; `QML_XHR_ALLOW_FILE_READ=1`, so the theme's footer can read the release from `/etc/kdos-release`; and `KDOS_ALSA_DEFAULT=kdos_card`, so the screen reader the greeter starts on `Meta+Alt+S` speaks straight to the sound card, as the `sddm` account runs no PipeWire. Leaves `InputMethod` empty, so SDDM does not load the Qt virtual keyboard into the greeter as a second on-screen keyboard beside plasma-keyboard, and sets `Numlock=none`. Makes `kdos-session-wrapper` every session's command. Allows Wayland sessions only, and accounts from UID 1000 to 60000. Remembers the last user and session. Selects the theme `kdos`, the Breeze cursor at 24 and Noto Sans 10 |
+| `00-kdos.conf` | Runs the [greeter](glossary.md#greeter), the program that draws the login screen, on Wayland, under `kwin_wayland --no-global-shortcuts --no-lockscreen --inputmethod plasma-keyboard --locale1`. Sets the greeter's environment (`GreeterEnvironment`), which its KWin and the on-screen keyboard KWin starts inherit: the layer-shell Wayland shell integration (`QT_WAYLAND_SHELL_INTEGRATION=layer-shell`); KDOS's `XDG_CONFIG_DIRS`; `QT_QPA_PLATFORMTHEME=kde`, so plasma-keyboard takes the `sddm` account's KDOS colours rather than Qt's light palette; greyscale Qt Quick text; `QML_XHR_ALLOW_FILE_READ=1`, so the theme can read the release from `/etc/kdos-release` for its footer and the `sddm` account's `/var/lib/sddm/.config/kaccessrc` to start Orca as the greeter appears; and `KDOS_ALSA_DEFAULT=kdos_card`, so the screen reader the greeter starts on `Meta+Alt+S` speaks straight to the sound card, as the `sddm` account runs no PipeWire. Leaves `InputMethod` empty, so SDDM does not load the Qt virtual keyboard into the greeter as a second on-screen keyboard beside plasma-keyboard, and sets `Numlock=none`. Makes `kdos-session-wrapper` every session's command. Allows Wayland sessions only, and accounts from UID 1000 to 60000. Remembers the last user and session. Selects the theme `kdos`, the Breeze cursor at 24 and Noto Sans 10 |
 | `kde_settings.conf` | Autologin: `[Autologin]` `User`, `Session=plasma` and `Relogin=true`. Ships naming `kdos`, the live medium's account |
 
 `kde_settings.conf` is the file System Settings' Login Screen page writes, and the installer

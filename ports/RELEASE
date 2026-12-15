@@ -65,9 +65,11 @@ group with `sudo kdos update install`.
   on the medium is not signed for Secure Boot.
 - 4 GB of memory or more. The live session keeps everything it installs in
   memory.
-- For an install, about 24.5 GiB of disk for the two system slots updates
-  switch between, with the default 4 GiB swap (20.5 GiB with none). A smaller
-  disk gets one slot and no rollback, down to about 8 GiB with no swap.
+- For an install, about 30.5 GiB of disk for the two system slots updates
+  switch between, with the default 4 GiB swap (26.5 GiB with none). A smaller
+  disk gets one slot and no rollback, down to about 8 GiB with no swap. Each
+  of the two slots is at least 11 GiB, room for the next release with the
+  office group.
 - The medium carries Intel, AMD, MediaTek and Realtek firmware and the
   Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops. NVIDIA
   GPUs from the GeForce GTX 950 on, the Cirrus and TI speaker amplifiers of
@@ -150,19 +152,28 @@ notes`, or Release Notes in the menu, shows them at any time.
   place, with no previous version to go back to; copy your home folder
   somewhere safe first. That update installs no package 0.3 added to
   another's dependencies, and Elisa does not start until one is installed.
-  Afterwards run
-  `sudo kdos update install dragon-media-backend networkmanager-openconnect
-  networkmanager-vpnc python3-yt-dlp-ejs quickjs-ng cdparanoia` for Elisa,
-  those VPNs, YouTube in yt-dlp and audio CDs, and
+  `kdos update install` takes one name a command, so afterwards run
+  `for p in dragon-media-backend networkmanager-openconnect
+  networkmanager-vpnc python3-yt-dlp-ejs quickjs-ng cdparanoia; do sudo
+  kdos update install "$p"; done` for Elisa, those VPNs, YouTube in yt-dlp
+  and audio CDs, and
   `sudo mkdir -p /etc/yt-dlp && echo '--js-runtimes quickjs' | sudo tee
   /etc/yt-dlp/config` for yt-dlp.
-  Add those of these you use: libayatana-appindicator for wxWidgets
-  programs such as FileZilla; virglrenderer for QEMU; libid3tag, libsbsms,
-  soundtouch and suil for Audacity; onnxruntime for calibre; minizip-ng
-  for swayimg; clipper2 for PDF4QT; python3-pyparsing for IfcOpenShell;
-  spice-gtk for KRDC's SPICE connections. Such a machine keeps 0.2's
+  Install the same way those of these you use: libayatana-appindicator
+  for wxWidgets programs such as FileZilla; virglrenderer for QEMU;
+  libid3tag, libsbsms, soundtouch and suil for Audacity; onnxruntime for
+  calibre; minizip-ng for swayimg; clipper2 for PDF4QT; python3-pyparsing
+  for IfcOpenShell; spice-gtk for KRDC's SPICE connections. Such a machine
+  keeps 0.2's
   system files (it still calls itself 0.2) and does not get the programs
   new to 0.3's base set; a reinstall brings the whole of 0.3.
+- On a machine 0.2 installed with two slots of 8 or 9 GiB (`df -h /` shows
+  a size under 9.5G; a disk under about 30.5 GiB, or 34.5 GiB with a 4 GiB
+  swap), 0.3 fits but can leave the slot nearly full, and the update after
+  it may not fit. Before then, remove the programs you do not use (`kdos
+  update removable` lists them, `sudo kdos update remove <name>` takes one
+  out) and run `sudo kdos update prune`, or reinstall 0.3, which gives a
+  disk under 26.5 GiB one slot that updates in place.
 - On UEFI, Windows or another system on the same computer joins the boot
   menu during the first start of 0.3, once its desktop has stayed up for a
   minute; `sudo kdos-bootctl loaders` looks again after a system is

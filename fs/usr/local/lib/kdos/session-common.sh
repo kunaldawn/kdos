@@ -62,8 +62,24 @@ kdos_session_open() {
 #
 # Each is added once, so a second call — the wrapper's, then the environment
 # script's — changes nothing.
+#
+# THE ACCOUNT'S ~/.config/kdedefaults IS TAKEN OUT, FOR STARTPLASMA TO PUT
+# BACK FIRST. The login shell names it (/etc/profile.d/10-wayland.sh), so a
+# console reads the global theme the desktop wears; startplasma puts it in
+# front of the list once more after its environment scripts have run, and a
+# copy left here would stand twice in the session's list. Both callers run
+# before that: a call after it would take the directory out of the session,
+# and every program would read the image's accent.
 kdos_session_xdg_dirs() {
-	_xd=${XDG_CONFIG_DIRS:-/etc/xdg}
+	_xd=
+	_xk=${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults
+	_xr=${XDG_CONFIG_DIRS:-/etc/xdg}:
+	while [ -n "$_xr" ]; do
+		_xe=${_xr%%:*}
+		_xr=${_xr#*:}
+		[ -n "$_xe" ] && [ "$_xe" != "$_xk" ] && _xd=${_xd:+$_xd:}$_xe
+	done
+	_xd=${_xd:-/etc/xdg}
 	case ":$_xd:" in
 		*:/etc/xdg:*) ;;
 		*) _xd=$_xd:/etc/xdg ;;
@@ -92,7 +108,7 @@ kdos_session_xdg_dirs() {
 	esac
 	XDG_CONFIG_DIRS=$_xd
 	export XDG_CONFIG_DIRS
-	unset _xd
+	unset _xd _xe _xk _xr
 }
 
 # THE LIVE MEDIUM'S DESKTOP ENTRIES GO IN FRONT OF THE IMAGE'S, THERE ALONE.

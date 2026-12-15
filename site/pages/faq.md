@@ -206,7 +206,9 @@ new system when it has a network; see
 
 No. Secure Boot is a firmware feature that starts only boot loaders signed with a key it trusts.
 KDOS's boot loader is not signed and KDOS enrols no keys, so a machine with Secure Boot on refuses
-the medium before anything of KDOS appears. Turn Secure Boot off in the firmware setup first;
+the medium before anything of KDOS appears. If Windows on the same computer uses BitLocker, find
+its recovery key first: Windows asks for it at its next start after Secure Boot is turned off. Then
+turn Secure Boot off in the firmware setup;
 [Known gaps](book:06-reference/known-gaps.md#secure-boot-is-not-supported) has the
 messages to expect.
 

@@ -70,3 +70,7 @@ DESKTOP
 chmod 644 "$_apps/org.kde.kdeconnect.app.desktop" \
 	"$_apps/org.kde.kdeconnect.sms.desktop" \
 	"$_apps/org.kde.kdeconnect.nonplasma.desktop"
+
+install -d "$PKG/usr/share/icons/hicolor/16x16/status" \
+	"$PKG/usr/share/icons/hicolor/22x22/status" \
+	"$PKG/usr/share/icons/hicolor/32x32/status"

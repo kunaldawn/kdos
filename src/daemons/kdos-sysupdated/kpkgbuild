@@ -10,7 +10,7 @@
 
 name        = kdos-sysupdated
 version     = 0.1.0
-release     = 1
+release     = 2
 description = org.freedesktop.sysupdate1 and io.kdos.Slots1 over the A/B root slots, for Discover
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

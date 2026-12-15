@@ -2034,6 +2034,18 @@ static void rewrite_subid(const char *file, const char *oldu, const char *newu)
 	logf_("updated %s", path);
 }
 
+/* Stop the install when newu is not oldu and the target's passwd or group
+ * already holds a line of that name: renaming oldu would leave two entries of
+ * one name, and every lookup finds the system's first. */
+static void refuse_clash(const char *oldu, const char *newu)
+{
+	const char *db = ki_account_clash(TARGET, oldu, newu);
+
+	if (db)
+		fail("%s already names an account of the system in %s — "
+		     "choose another user name", newu, db);
+}
+
 /* Rewrite one colon-separated database in place, field by field. Renaming
  * the live user touches passwd, shadow, group (as a member AND as the
  * primary group name) and the subordinate-ID ranges — miss any one of them
@@ -2058,6 +2070,13 @@ static void rewrite_accounts(const char *oldu, const char *newu,
 {
 	char buf[65536], out[65536];
 	char path[256];
+
+	/* A NAME THE TARGET ALREADY HOLDS STOPS THE RENAME before any
+	 * database is written: the account would be a second line of that
+	 * name, and the first, the system's, is the one every login finds.
+	 * The answers check refuses the same names from the live root; this
+	 * reads the files the installed system logs in with. */
+	refuse_clash(oldu, newu);
 
 	/* passwd */
 	snprintf(path, sizeof(path), "%s/etc/passwd", TARGET);
@@ -3606,7 +3625,8 @@ static void do_accounts(void)
 	else
 		rhash = "!";
 
-	if (strcmp(cfg.username, "kdos")) {
+	refuse_clash(KI_LIVE_USER, cfg.username);
+	if (strcmp(cfg.username, KI_LIVE_USER)) {
 		emit('N', "renaming kdos -> %s", cfg.username);
 		char from[256], to[256];
 		snprintf(from, sizeof(from), "%s/home/kdos", TARGET);
@@ -3631,7 +3651,8 @@ static int run_seed(const KbArgv *a)
 /*
  * THE ACCENT AND THE DESK. The machine's half is files the first login reads:
  * the global theme and the desk in /etc/xdg, the splash's and the console's
- * accent, and the login screen's; startplasma applies the global theme in
+ * accent, and the login screen's, with the screen reader on at the login
+ * screen and the first login when the install was made with it on; startplasma applies the global theme in
  * Defaults mode at the first login, and the theme's layout script lays out the
  * desk. The account's half is ki_seed_accent's two runs of `kdos theme
  * --account`: into /etc/skel, so every account made later starts in the
@@ -3648,6 +3669,9 @@ static void do_theme(void)
 	emit('N', "%s, %s desk", cfg.theme, cfg.desk);
 	if (ki_write_look(TARGET, why, sizeof(why)))
 		fail("%s", why);
+	if (ki_write_screen_reader(TARGET, why, sizeof(why)))
+		emit('W', "%s; Meta+Alt+S starts the screen reader on the "
+			  "installed machine", why);
 	emit('P', "0.4");
 	if (ki_seed_accent(TARGET, "kdos", run_seed))
 		emit('W', "a home did not get all of the %s accent; the first "

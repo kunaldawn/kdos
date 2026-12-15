@@ -42,7 +42,10 @@ Check this list before you download, so you know your computer can run KDOS:
   built into the computer that starts it. **Secure Boot must be turned off** in the firmware
   settings. Secure Boot is a firmware feature that starts only boot loaders signed with a key it
   trusts. A boot loader is the program that loads and starts the operating system, and KDOS's is
-  not signed for Secure Boot.
+  not signed for Secure Boot. If Windows is on the same computer and uses BitLocker, find its
+  recovery key before you change this setting: Windows asks for the key at its next start after
+  Secure Boot is turned off. It is usually saved in the Microsoft account, at
+  `account.microsoft.com/devices/recoverykey`.
 - 4 GB of memory or more. The live session runs from memory, and what you install there takes
   memory too.
 - A USB stick of {{ISO_LIMIT}} or more, or a virtual machine.

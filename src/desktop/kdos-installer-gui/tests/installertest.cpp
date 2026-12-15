@@ -590,6 +590,11 @@ private Q_SLOTS:
         QVERIFY(Answers::fullnameOk(QStringLiteral("José Álvarez, Room 4")));
         QVERIFY(!Answers::fullnameOk(QStringLiteral("Ann:0:0")));
         QVERIFY(!Answers::fullnameOk(QStringLiteral("Ann\tLee")));
+        QVERIFY(Answers::secretFits(QString(127, QLatin1Char('a'))));
+        QVERIFY(!Answers::secretFits(QString(128, QLatin1Char('a'))));
+        QVERIFY(!Answers::secretFits(QString(64, QChar(0xe9))));
+        QVERIFY(Answers::fullnameFits(QString(31, QChar(0xe9)) + QLatin1Char('a')));
+        QVERIFY(!Answers::fullnameFits(QString(32, QChar(0xe9))));
         QVERIFY(Answers::fitsAnswerFile(QStringLiteral("correct horse")));
         QVERIFY(!Answers::fitsAnswerFile(QStringLiteral(" leading")));
         QVERIFY(!Answers::fitsAnswerFile(QStringLiteral("trailing ")));
@@ -2517,9 +2522,11 @@ private Q_SLOTS:
               "pragma Singleton\n"
               "import QtQuick\n"
               "QtObject {\n"
+              "    property var plan: ({ab: false})\n"
               "    property QtObject answers: QtObject {\n"
               "        property bool luks: true\n"
               "        property string plan: \"wipe\"\n"
+              "        property string swap: \"file\"\n"
               "        property bool autologin: false\n"
               "        property bool autologinLock: false\n"
               "        property bool oem: false\n"
@@ -2534,6 +2541,8 @@ private Q_SLOTS:
               "        function fitsAnswerFile(s) { return true; }\n"
               "        function hostnameOk(s) { return true; }\n"
               "        function fullnameOk(s) { return true; }\n"
+              "        function fullnameFits(s) { return true; }\n"
+              "        function secretFits(s) { return unescape(encodeURIComponent(s)).length <= 127; }\n"
               "        function usernameOk(s) { return true; }\n"
               "        function usernameReserved(s) { return false; }\n"
               "        function suggestUsername(s) { return \"ann\"; }\n"
@@ -2554,6 +2563,7 @@ private Q_SLOTS:
                     "    function topOf(item) { return item.mapToItem(null, 0, 0).y; }\n"
                     "    property real pageWidth: pageItem.width\n"
                     "    property string problem: pageItem.problem\n"
+                    "    function setSwap(s) { Backend.answers.swap = s; }\n"
                     "    "
                   + page.toUtf8()
                   + " { id: pageItem; x: Kirigami.Units.gridUnit * 11; width: parent.width - x; height: parent.height }\n"
@@ -2666,6 +2676,25 @@ private Q_SLOTS:
         QTest::keyClick(window, Qt::Key_Space);
         QVERIFY(first->property("showPassword").toBool());
         QCOMPARE(first->property("text").toString(), QStringLiteral("abcd"));
+
+        /* Over kinstall's 127 bytes the pair is refused with the limit,
+         * here 64 two-byte letters, never cut; at the limit it passes this
+         * rule. */
+        const QString longest = QString(63, QChar(0xe9)) + QLatin1Char('a');
+        const QString over = QString(64, QChar(0xe9));
+        for (const QString &s : {over, longest}) {
+            first->setProperty("text", s);
+            second->setProperty("text", s);
+            const QString why = window->property("problem").toString();
+            QCOMPARE(why.contains(QStringLiteral("at most 127 bytes")), s == over);
+        }
+        /* A swap partition beside one encrypted root is refused on the
+         * Encryption page, before the Summary. */
+        if (page == QStringLiteral("EncryptionPage")) {
+            QVERIFY(QMetaObject::invokeMethod(window, "setSwap", Q_ARG(QVariant, QStringLiteral("partition"))));
+            QVERIFY(window->property("problem").toString().contains(QStringLiteral("cannot have a swap partition")));
+            QVERIFY(QMetaObject::invokeMethod(window, "setSwap", Q_ARG(QVariant, QStringLiteral("file"))));
+        }
     }
 
     /* The Keyboard page's search: Alt with a letter types nothing into

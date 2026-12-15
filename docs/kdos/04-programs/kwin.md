@@ -389,9 +389,10 @@ Run-or-raise gives a program one key that brings you to it whether or not it is 
 | Meta+Shift+G | `iamb`, chat |
 | Meta+Shift+W | `micro`, the editor |
 
-Only `lynx` is on the installation medium. The command
-`sudo kdos update install mc aerc rmpc khal iamb micro` installs the other six; `ikhal` comes with
-`khal`. The command needs `sudo` because it writes to the running system. Until a program is
+Only `lynx` is on the installation medium.
+`for p in mc aerc rmpc khal iamb micro; do sudo kdos update install "$p"; done` installs the other
+six, one name a command as `kdos update install` takes them; `ikhal` comes with `khal`. The
+command needs `sudo` because it writes to the running system. Until a program is
 installed its key opens a Konsole window titled after the program and holding a shell. Konsole's
 "could not find" line comes before the shell's greeting, which scrolls it out of view.
 

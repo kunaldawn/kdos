@@ -65,8 +65,10 @@ normal quit keeps its caption, so the key raises it until it is closed.
 
 **Programs that are not installed.** No program here is a dependency of the port: each is a
 terminal program a person may remove without losing the rest. The port is on the installation
-medium and of its seven programs only `lynx` is, through `xdg-utils`. The other six install with
-`sudo kdos update install mc aerc rmpc khal iamb micro` (`ikhal` is `khal`'s).
+medium and of its seven programs only `lynx` is, through `xdg-utils`. The other six install one
+name a command, as `kdos update install` takes them:
+`for p in mc aerc rmpc khal iamb micro; do sudo kdos update install "$p"; done` (`ikhal` is
+`khal`'s).
 
 A program that is not installed still has its key. The key opens a Konsole window titled after the
 program, holding a shell. Konsole's "could not find" line comes before the shell's greeting, which

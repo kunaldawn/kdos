@@ -53,7 +53,9 @@ Rust. It uses the GTK 3 toolkit with both its Wayland and X11 backends, and the 
   name, so the panel finds the entry for the window.
 - `--enable-official-branding` — Build with the Firefox name and logo from
   `browser/branding/official` rather than the unbranded artwork. Mozilla's help text for the switch
-  asks that such builds be distributed only with permission under its trademark policy.
+  asks that such builds be distributed only with permission under its trademark policy; KDOS
+  distributes this patched build under the name without that permission, as
+  [Known gaps](../../../../docs/kdos/06-reference/known-gaps.md#firefox-esr-and-thunderbird-carry-mozillas-names-without-its-permission) records.
 - `--enable-update-channel=esr` — Build for the ESR channel rather than `default`.
 - `--with-distribution-id=org.kdos` — The distribution id, which is `org.mozilla` by default.
 - `MOZ_TELEMETRY_REPORTING=` — Left empty, so telemetry reporting is compiled out.

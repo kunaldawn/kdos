@@ -80,7 +80,7 @@ wins.
 
 This part comes from `fs/etc/sddm.conf.d/00-kdos.conf`:
 
-<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=73-86 pin=8cac08410de7 -->
+<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=76-89 pin=8cac08410de7 -->
 
 [`kde_settings.conf`]{.idx term="/etc/sddm.conf.d/kde_settings.conf"} is the one home of
 `[Autologin]`, the group of keys that decides whether somebody is logged in automatically. The

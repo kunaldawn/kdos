@@ -10,7 +10,7 @@
 
 name        = kdos-discover
 version     = 0.1.0
-release     = 1
+release     = 2
 description = Discover backend for packs, boxes and ports, and the A/B update tray notifier
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

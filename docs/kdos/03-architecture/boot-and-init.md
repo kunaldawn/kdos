@@ -2441,11 +2441,10 @@ field is free of shell metacharacters, so init executes each one directly rather
      medium's overlay, which has no line, is left alone.
    - It then mounts `efivarfs` on a UEFI boot, creates `/run/lock` with mode `1777`, brings the
      loopback interface up, runs `chmod 1777 /tmp`, creates the X11 and ICE socket directories
-     and `/run/media` (see [Mount points that must be
-     right](#mount-points-that-must-be-right)), runs `swapon -a`, and links `/etc/localtime` to
-     UTC when nothing is there. The `tzdata` package does not own `/etc/localtime`, so a `tzdata`
-     upgrade leaves a chosen time zone alone, and a link that is already there, dangling or not,
-     is left as it is.
+     (see [Mount points that must be right](#mount-points-that-must-be-right)), runs
+     `swapon -a`, and links `/etc/localtime` to UTC when nothing is there. The `tzdata` package
+     does not own `/etc/localtime`, so a `tzdata` upgrade leaves a chosen time zone alone, and a
+     link that is already there, dangling or not, is left as it is.
 5. **Makes the root mount recursively shared** (`mount --make-rshared /`), which rootless
    containers need for mount propagation.
 6. **Runs the service scripts.** It runs each executable `/etc/init.d/NN_name.sh` with `start`, in
@@ -2626,6 +2625,7 @@ and its `build.sh` is the script that builds it.)
 
 | Script | Installed by |
 |---|---|
+| `16_run-media` | `kdos-appbox`; it starts nothing and makes `/run/media` (see [Mount points that must be right](#mount-points-that-must-be-right)) |
 | `31_babeld` | `babeld` |
 | `43_boltd` | `bolt` |
 | `44_switcheroo-control` | `switcheroo-control` |
@@ -3081,12 +3081,16 @@ nothing else makes them on a fresh tmpfs.
 - The second holds the session manager's ICE sockets. A directory made by the first session's
   `ksmserver` belongs to that user, and libICE refuses it to every other account.
 
-**`/run/media`.** `rcS` makes it, root-owned with mode `0755`. udisks mounts a removable device
-under `/run/media/<user>/<label>`, and every box with a shared home binds the directory in when the
-box is created, so a file on a USB stick has the same path inside a box as outside. crun checks
-every bind source at each start of a box, and `/run` is a tmpfs that starts empty. Were the
-directory left to udisks, which makes it at the first mount, a box created after one would not
-start after a reboot until a stick was mounted again.
+**`/run/media`.** `16_run-media`, a service script the `kdos-appbox` package installs, makes it,
+root-owned with mode `0755`. udisks mounts a removable device under `/run/media/<user>/<label>`,
+and every box with a shared home binds the directory in when the box is created, so a file on a
+USB stick has the same path inside a box as outside. crun checks every bind source at each start
+of a box, and `/run` is a tmpfs that starts empty. Were the directory left to udisks, which makes
+it at the first mount, a box created after one would not start after a reboot until a stick was
+mounted again. The step is in the package that binds the directory, not in `rcS`: a machine
+updated in place keeps the `rcS` it was installed with (see
+[Known gaps](../06-reference/known-gaps.md#an-update-in-place-leaves-the-files-kdos-ships-from-fs-at-the-installed-releases)),
+and every `rcS` runs each numbered script in `/etc/init.d`.
 
 **`/var/run` and `/var/lock`.** Both are symlinks into `/run`, created by the build's bootstrap
 phase. Several libraries compile in the path `/var/run/dbus/system_bus_socket`. If `/var/run` were
@@ -3190,9 +3194,14 @@ variables the greeter starts with:
 - It sets `QT_QPA_PLATFORMTHEME=kde`, the session's platform theme.
 - It sets `QSG_DISTANCEFIELD_ANTIALIASING=gray`, so the greeter's Qt Quick text is greyscale like
   the session's.
-- It sets `QML_XHR_ALLOW_FILE_READ=1`, so the theme's footer can read the release from
-  `/etc/kdos-release` and show `KDOS 0.3 · Plasma by KDE`.
-- It sets `KDOS_ALSA_DEFAULT=kdos_card`, so the Orca screen reader that `Meta+Alt+S` starts there
+- It sets `QML_XHR_ALLOW_FILE_READ=1`, so the theme can read two local files: the release
+  from `/etc/kdos-release`, for the footer's `KDOS 0.3 · Plasma by KDE`, and the `sddm`
+  account's `/var/lib/sddm/.config/kaccessrc`, which says whether Orca starts as the greeter
+  appears. Without it the footer names no release and the greeter stays silent on a machine
+  installed with Orca on.
+- It sets `KDOS_ALSA_DEFAULT=kdos_card`, so the Orca screen reader that `Meta+Alt+S` starts there,
+  or that the theme starts as the greeter appears when the `sddm` account's `kaccessrc` has
+  `[ScreenReader] Enabled=true` (which the installer writes on a machine installed with Orca on),
   speaks straight to the sound card. There is no PipeWire for the `sddm` account (see
   [Session](session.md#audio)).
 

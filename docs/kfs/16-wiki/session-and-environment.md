@@ -74,7 +74,7 @@ Wayland and X11 are the two display systems a Linux desktop can run on, and a KD
 on Wayland. The file's `[Wayland]` group names the greeter's compositor and the command a session
 is started with. Its `[X11]` group offers no X session at all:
 
-<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=54-72 pin=4e0a28063e89 -->
+<!-- kfs:include fs/etc/sddm.conf.d/00-kdos.conf lines=57-75 pin=4e0a28063e89 -->
 
 SDDM runs `kdos-session-wrapper` as the user, after PAM has opened the session. It passes the
 wrapper one argument: the `Exec=` line of `plasma.desktop`, which is the command that starts
@@ -95,7 +95,7 @@ Plasma. The wrapper then does these things:
 
 The end of the wrapper, from `fs/usr/local/bin/kdos-session-wrapper`:
 
-<!-- kfs:include fs/usr/local/bin/kdos-session-wrapper lines=271-289 pin=2bcd5ab2b77c -->
+<!-- kfs:include fs/usr/local/bin/kdos-session-wrapper lines=273-291 pin=2bcd5ab2b77c -->
 
 What those lines do:
 
@@ -156,10 +156,12 @@ The order is set in two places, so that a session started by SDDM and a shell st
 way agree:
 
 - `kdos_session_xdg_dirs` in `/usr/local/lib/kdos/session-common.sh`, which also adds the two
-  overlays;
-- every login shell's profile, from `fs/etc/profile.d/10-wayland.sh`:
+  overlays, and takes out `~/.config/kdedefaults`, which `startplasma` then puts first;
+- every login shell's profile, from `fs/etc/profile.d/10-wayland.sh`, which puts
+  `~/.config/kdedefaults` first itself, so a console reads the colour scheme, icons and fonts the
+  account's global theme applied, as the desktop does:
 
-<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=64-67 pin=1a5ef55bd582 -->
+<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=64-81 pin=d13cc430b73d -->
 
 ### The environment every program inherits
 
@@ -177,7 +179,7 @@ three things:
 - It chooses the toolkits' back ends. A toolkit is the library a program draws its windows with,
   such as Qt or GTK. Its back end is the display system it draws through:
 
-<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=82-110 pin=8c3778ce8934 -->
+<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=96-124 pin=8c3778ce8934 -->
 
 `/usr/share/kdos/xdg/plasma-workspace/env/kdos.sh` is the environment script Plasma itself
 reads. `startplasma` sources every `plasma-workspace/env/*.sh` along `XDG_CONFIG_DIRS`. To source

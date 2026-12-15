@@ -20,9 +20,12 @@
 #     --window ERE       a window line must match ERE (repeatable). A line is
 #                        class<TAB>desktop-file<TAB>geometry<TAB>state<TAB>
 #                        sandbox-engine<TAB>sandbox-app-id<TAB>caption
-#     --box ID           a window of box ID is mapped, tagged as the box, and
-#                        the portal's accent colour inside the box is the
-#                        session's
+#     --box NAME         a window of the box NAME (its whole name, as
+#                        `kdos-box ls` prints it: app.hugin for a store box)
+#                        is mapped, tagged as the box, and the portal's accent
+#                        colour inside the box is the session's
+#     --self-test        check the --box window match on fixture lines, on
+#                        any machine, and exit
 #
 # RUNS IN THE GUEST, AS ROOT, on the serial console vnc-shot.py logs into, once
 # its readiness gate has passed. Every check prints one line, `ok` or `FAIL`
@@ -52,6 +55,7 @@ checkdesk=1
 phosphor=0
 box=""
 windows=""
+selftest=0
 while [ $# -gt 0 ]; do
 	case $1 in
 	--user) user=$2; shift ;;
@@ -61,11 +65,45 @@ while [ $# -gt 0 ]; do
 	--window) windows="$windows$2
 "; shift ;;
 	--box) box=$2; shift ;;
+	--self-test) selftest=1 ;;
 	-h | --help) sed -n '9,28p' "$0"; exit 0 ;;
 	*) echo "plasma-probe: unknown option $1" >&2; exit 64 ;;
 	esac
 	shift
 done
+
+# The first window line of box $1 in the window list $2. A boxed window's
+# desktop file and security-context app id are its launcher id, `<box>` or
+# `<box>.<stem>`, with the box name whole; a match on a bare prefix would give
+# app.hugin the window of app.huginx.
+box_window() {
+	awk -F'\t' -v b="$1" '$2 == b || index($2, b ".") == 1 || $6 == b || index($6, b ".") == 1 {
+		print; exit }' "$2"
+}
+
+if [ "$selftest" = 1 ]; then
+	t=$(mktemp) || exit 1
+	T=$(printf '\t')
+	cat > "$t" <<-EOF
+	org.kde.konsole${T}org.kde.konsole${T}0,0 800x600${T}${T}${T}${T}Konsole
+	app.huginx${T}app.huginx${T}0,0 800x600${T}${T}io.kdos.appbox+private${T}app.huginx${T}Huginx
+	app.mesa-utils${T}app.mesa-utils${T}0,0 300x300${T}${T}io.kdos.appbox+private${T}app.mesa-utils${T}glxgears
+	app.hugin.hugin_stitch_project${T}app.hugin.hugin_stitch_project${T}0,0 800x600${T}${T}io.kdos.appbox+private${T}app.hugin.hugin_stitch_project${T}Stitcher
+	${T}${T}0,0 640x480${T}${T}io.kdos.appbox+tagged${T}work.firefox${T}Firefox
+	EOF
+	n=0
+	for want in 'app.mesa-utils glxgears' 'app.hugin Stitcher' 'work Firefox' 'mesa-utils -' \
+		'app.hug -' 'app.mesa -'; do
+		b=${want% *} c=${want#* }
+		got=$(box_window "$b" "$t" | awk -F'\t' '{ print $7 }')
+		[ -n "$got" ] || got=-
+		if [ "$got" = "$c" ]; then echo "ok    --box $b: $c"
+		else echo "FAIL  --box $b: $got, want $c"; n=$((n + 1)); fi
+	done
+	rm -f "$t"
+	echo "plasma-probe: --box self-test, $n failed"
+	exit "$n"
+fi
 
 checks=0
 fails=0
@@ -388,15 +426,15 @@ if [ -n "$windows" ]; then
 fi
 
 # ── a box ───────────────────────────────────────────────────────────────
-# A boxed window carries the box's security-context app id, app.<box>, as its
-# desktop file name, which is what the task manager matches its launcher by;
-# KDOS's KWin also gives it the engine that confined it. The portal's accent
+# A boxed window carries the box's launcher id, `<box>` or `<box>.<stem>`, as
+# its security-context app id and its desktop file name, which is what the
+# task manager matches its launcher by (box_window); KDOS's KWin also gives it
+# the engine that confined it. The portal's accent
 # is read inside the box over the box's proxied bus and must be the one the
 # session's portal answers outside it.
 if [ -n "$box" ]; then
 	section "box $box"
-	line=$(awk -F'\t' -v b="app.$box" '$2 == b || index($2, b ".") == 1 || $6 == b { print; exit }' \
-		"$work/windows")
+	line=$(box_window "$box" "$work/windows")
 	if [ -n "$line" ]; then
 		ok "a window of box $box is mapped"
 		engine=$(echo "$line" | awk -F'\t' '{ print $5 }')
@@ -406,7 +444,7 @@ if [ -n "$box" ]; then
 		*) bad "the window's sandbox engine is '$engine', not KDOS's" ;;
 		esac
 	else
-		bad "no window of box $box (desktop file app.$box)"
+		bad "no window of box $box (desktop file or app id $box or $box.<stem>)"
 	fi
 	outside=$(sbus org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
 		org.freedesktop.portal.Settings.ReadOne string:org.freedesktop.appearance \

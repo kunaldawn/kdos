@@ -32,11 +32,11 @@ The installation medium, and every system installed from it, carries the Orca sc
 BRLTTY and the liblouis braille tables, with Speech Dispatcher and eSpeak NG as their voice.
 
 Dasher, KMouth, Kontrast and the Piper speech synthesiser are
-[ports](../06-reference/glossary.md#port) installed on demand. This command installs all four.
-`sudo` runs it as the administrator:
+[ports](../06-reference/glossary.md#port) installed on demand. `kdos update install` takes one
+name a command, so this loop installs all four. `sudo` runs each as the administrator:
 
 ```sh
-sudo kdos update install dasher kmouth kontrast piper
+for p in dasher kmouth kontrast piper; do sudo kdos update install "$p"; done
 ```
 
 ## What is available
@@ -93,7 +93,9 @@ it reads to a braille display.
 `Meta+Alt+S` starts and stops Orca, from the first login. So do the Screen Reader page of System
 Settings → Accessibility and the Welcome tour's Accessibility page.
 
-The same chord starts Orca on the login screen. There Orca speaks straight to the sound card,
+The same chord starts Orca on the login screen, and on a machine installed with Orca on the login
+screen starts it by itself (see [Installing with speech](#installing-with-speech)). There Orca
+speaks straight to the sound card,
 because no sound server runs before a login. A few seconds after you log in, the card belongs to
 the session again.
 
@@ -116,6 +118,23 @@ The entry writes the same setting for the live account before the session starts
 from the first moment of the desktop. A persistence store is a part of the medium that keeps a
 live session's changes. On a medium that has one, the setting is kept for later boots, and
 `Meta+Alt+S` turns it off.
+
+### Installing with speech
+
+The installer carries Orca over. When Orca is on in the live session the install is made from, by
+the screen-reader entry or `Meta+Alt+S`, the installed machine:
+
+- starts Orca on its login screen as the screen appears, with nothing pressed;
+- logs your account in with Orca on, as the same setting in your `~/.config/kaccessrc` says (on a
+  machine prepared for someone else, the account made at its first start);
+- speaks nothing at the passphrase prompt of an encrypted disk, which comes before any of it:
+  type the passphrase and press Enter when the machine has started (see
+  [Known gaps](../06-reference/known-gaps.md#the-disk-passphrase-prompt-is-silent)).
+
+With Orca off in the live session, the installed machine starts silent, and `Meta+Alt+S` starts it
+there as anywhere. `Meta+Alt+S` in your session turns your setting off; the login screen's is
+switched off with
+`sudo kwriteconfig6 --file /var/lib/sddm/.config/kaccessrc --group ScreenReader --key Enabled false`.
 
 ### What Orca can read
 
@@ -450,7 +469,7 @@ Accessibility page. The speed and acceleration are set there.
 
 This section covers two programs for people who cannot type or cannot speak: Dasher, which writes
 text, and KMouth, which speaks it. Dasher and KMouth are not on the image;
-`sudo kdos update install dasher kmouth` installs both.
+`sudo kdos update install dasher` and `sudo kdos update install kmouth` install them.
 
 Dasher writes text without a keyboard. Letters stream towards the pointer in boxes sized by how
 likely each one is to come next, and steering into a box writes its letter. A mouse, a head

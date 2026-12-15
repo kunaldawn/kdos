@@ -10,7 +10,7 @@
 
 name        = kdos-runner
 version     = 0.1.0
-release     = 1
+release     = 2
 description = KDOS in KRunner: kdos verbs, favourites, routes, packs on the boot medium, shortcuts, the offline library and the local model
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

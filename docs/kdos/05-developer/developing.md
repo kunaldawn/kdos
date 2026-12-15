@@ -377,7 +377,7 @@ targets take.
 | `release` | Create or update `TAG`'s system release as a draft: the ISO, `SHA256SUMS`, its signature, `sources.sha256` and the binhost and slot image lanes, and with `PUBLISH_ARGS="--full-iso <path>"` the [full offline ISO](#the-full-offline-iso) in parts; it refuses a missing lane or a binhost that is not the tag's | Network, the archive token, a finished build |
 | `release-publish` | Make `TAG`'s release public and Latest, then check Latest and every release's title and tag | Network, the archive token |
 | `snapshots` | List the phase snapshots, compiling `build/.kdosbuild` with your machine's compiler when your compiler did not build it | A C compiler |
-| `run` | Boot the ISO in a virtual machine, with `build/kdos.qcow2` attached as a disk. A missing disk is created as a sparse qcow2 of `KDOS_DISK`, 192 GB by default. That is above the install `kinstall` checks the disk against and the least the two A/B slots need, about 24.5 GiB with the default 4 GiB swap and 20.5 GiB with none, so an install to it gets both, with room in each slot for native groups | QEMU, OVMF |
+| `run` | Boot the ISO in a virtual machine, with `build/kdos.qcow2` attached as a disk. A missing disk is created as a sparse qcow2 of `KDOS_DISK`, 192 GB by default. That is above the install `kinstall` checks the disk against and the least the two A/B slots need, about 30.5 GiB with the default 4 GiB swap and 26.5 GiB with none, so an install to it gets both, with room in each slot for native groups | QEMU, OVMF |
 | `rundisk` | Boot `build/kdos.qcow2` instead of the ISO | QEMU, OVMF, an existing disk image |
 | `run-hw` | Boot the ISO with hardware-accelerated graphics | Docker, the NVIDIA Container Toolkit |
 | `rundisk-hw` | The same, from the disk image | Docker, the NVIDIA Container Toolkit |
@@ -393,7 +393,7 @@ targets take.
 | `clicheck` | Prove the command-line check can fail, then hold `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` to one convention (help on standard output and exit 0, a usage error on standard error and exit 2), each `kdos update` verb's and `kinstall`'s bash completion to the options its source parses, every bash and zsh completion to the verbs its program has, and the `kdos` subcommands to [The kdos command](../04-programs/kdos-command.md#finding-a-subcommand)'s table. See [Testing](testing.md#clicheckpy) | A C compiler, Python 3; `pkg-config` with `wayland-client` and `wayland-protocols` for `kdos-boxsock` |
 | `defaultscheck`, `xdgcheck` | Read every KDOS default for a KDE program back through the XDG configuration cascade against `testing/fixtures/defaultscheck/defaults.tsv`; check that KDOS's defaults stay in `/usr/share/kdos/xdg` and out of `/etc/xdg`. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
 | `lnfcheck`, `aboutcheck` | Hold the KDOS global themes and desks to what Plasma reads, and prove each of that check's verdicts can fail; prove each verdict of the About-page check can fail, the check itself needing a booted tree. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
-| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes, and pass, saying so, when there is none and the holds are right (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
+| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, and every port at v0.2's version and release with another recipe against `ports/kept-v0.3`, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes, and pass, saying so, when there is none and those hold (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
 | `plasmatest` | The Qt half of the checks: build every KDOS Qt port with its QtTest suites, load its plugins, install its Plasma packages into a scratch root and lint its QML (`PLASMATEST_ARGS` reaches it, e.g. `--selftest`). Not part of `check`; it refuses on a host without the tools. See [Testing](testing.md#plasmatestsh) | The development image: `testing/devdeps-image.sh plasmatest` |
 | `anchorcheck`, `booknav`, `kfscheck` | Check every `#fragment` link in both books and the port notes; every chapter footer and *KDOS from Scratch*'s contents; that book's port notes, includes, patch headers, kernel option table and recipe stamp against the tree, and that its whole source generates without a warning (`KFSCHECK_ARGS` reaches it, e.g. `--strict`). See [Testing](testing.md#kfscheckpy) | Python 3 |
 | `booknav-write` | Rewrite every chapter footer of both books, and *KDOS from Scratch*'s contents | Python 3 |
@@ -1978,7 +1978,7 @@ that link each offered library (see
    - The disk two slots need. It is worked out from the ISO's `system.sfs` and the tag's
      `src/system/kinstall-core` (the limits, `KI_DISK_MARGIN` and `KI_ROOT_FREE_MB` of
      `kinstall-core.h`, and `KI_VOLUME_META_MB` and the default `cfg.swap_mb` of `conf.c`). For
-     the current base it is about 24.5 GiB with the default 4 GiB swap, 20.5 GiB with none and
+     the current base it is about 30.5 GiB with the default 4 GiB swap, 26.5 GiB with none and
      7.5 GiB for one root. It is left out, with a `FAILED` line, when a figure cannot be read.
    - Links to the tag's Getting started and Installation guides.
    - The check: the `sha256sum -c` command for the download.
@@ -2123,7 +2123,11 @@ on anything a v0.2 machine would refuse or break on:
 - a slot v0.2's `kpkg check` fails;
 - an argument vector of v0.2's `update.c` the candidate's `kpkg` refuses;
 - a boot menu line v0.2's `kdos-bootctl` never writes;
-- a v0.2 port missing from the tree without a line in `ports/removed-v0.3`.
+- a v0.2 port missing from the tree without a line in `ports/removed-v0.3`;
+- a port at v0.2's version and release with another recipe, under `src/` or not named in
+  `ports/kept-v0.3`, whose v0.2 build a one-slot machine would keep;
+- a kept v0.2 build that links a soname the candidate lacks or binds a moved Qt's private API;
+- an upgrade that empties a directory another package lists, which v0.2's `kpkg` removes.
 
 See [updatecompat.sh](testing.md#updatecompatsh).
 

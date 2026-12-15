@@ -29,12 +29,21 @@ WizardPage {
     heading: i18nc("@title", "Encryption")
     readonly property var answers: Backend.answers
 
+    /* A swap partition beside one root lies outside the container, where
+     * the memory paged out to it, the disk's key among it, is written
+     * unencrypted; kinstall refuses the pair, and the page says so first.
+     * On two slots the swap is a volume inside the container. */
+    readonly property bool plainSwap: answers.luks && answers.plan === "wipe" && answers.swap === "partition"
+                                      && Backend.plan.ab !== true
     complete: !answers.luks
-              || (pass.text.length > 0 && pass.text === again.text && page.answers.fitsAnswerFile(pass.text))
+              || (pass.text.length > 0 && pass.text === again.text && page.answers.fitsAnswerFile(pass.text)
+                  && page.answers.secretFits(pass.text) && !plainSwap)
     problem: !answers.luks ? ""
+           : plainSwap ? i18n("An encrypted disk cannot have a swap partition, which would hold memory unencrypted: choose a swap file or none on the Disk page.")
            : pass.text.length === 0 ? i18n("Type a passphrase, or turn encryption off.")
            : again.text.length === 0 ? i18n("Type the passphrase again.")
            : pass.text !== again.text ? i18n("The two passphrases do not match.")
+           : !page.answers.secretFits(pass.text) ? i18n("A passphrase can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.")
            : i18n("A passphrase cannot start or end with a space here.")
 
     /* A check box, not a switch: Breeze draws a switch's track the same

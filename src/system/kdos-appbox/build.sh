@@ -24,6 +24,7 @@ gcc $CFLAGS -O2 -std=c11 -D_GNU_SOURCE -Wall -Wextra \
 	"$LIBS"/libkbase/*.c "$LIBS"/libktui/*.c "$LIBS"/libkcolor/*.c \
 	"$LIBS"/libkxdg/*.c $LDFLAGS
 install -Dm755 kdos-appbox "$PKG/usr/local/bin/kdos-appbox"
+install -Dm755 "$PORT_SRC/run-media.sh" "$PKG/etc/init.d/16_run-media.sh"
 install -Dm644 "$PORT_SRC/catalogue" \
 	"$PKG/usr/share/kdos/appstore/catalogue"
 ln -s kdos-appbox "$PKG/usr/local/bin/kdos-box"

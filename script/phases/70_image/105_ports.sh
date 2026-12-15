@@ -19,7 +19,9 @@
 # release notes `kdos update notes` and What's New read), ports/buildonly (the
 # build-only ports `kdos update` keeps out of a prebuilt plan),
 # ports/buildheaders (the build-only ports a build here installs prebuilt
-# because installed packages' headers include them), and src/, the two books
+# because installed packages' headers include them), ports/accounts (every
+# account name a port makes, which the installer refuses as a user name),
+# and src/, the two books
 # under docs/ and script/book for the programs of our own, whose sources no
 # archive holds. A shipped machine updates by building from this tree, and
 # kpkg fetches each source over the network from the sources-<N> archive or
@@ -65,7 +67,7 @@ echo "Staging the recipe tree for /ports..."
 rm -rf "$STAGE"
 mkdir -p "$TREE/core"
 
-for f in shelves sources.idx groups RELEASE buildonly buildheaders; do
+for f in shelves sources.idx groups RELEASE buildonly buildheaders accounts; do
     [ -f "/ports/$f" ] || { echo "FATAL: /ports/$f is missing" >&2; exit 1; }
     cp "/ports/$f" "$TREE/$f"
 done

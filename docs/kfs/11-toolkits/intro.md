@@ -117,7 +117,7 @@ Which backend an application uses at run time is not decided by its recipe. The 
 [`fs/etc/profile.d/10-wayland.sh`]{.idx term="/etc/profile.d/10-wayland.sh"}, sets the preference.
 It is a shell script that sets environment variables, and these are its lines for the toolkits:
 
-<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=82-93 pin=a3a54207979f -->
+<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=96-107 pin=a3a54207979f -->
 
 Three other pages take this further:
 

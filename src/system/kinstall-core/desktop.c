@@ -521,6 +521,124 @@ static void greeter_set(const char *root, const KcolScheme *sc)
 		say("cannot copy %s: %s", src, strerror(errno));
 }
 
+/* ── the screen reader ─────────────────────────────────────────────────── */
+
+#define KACCESSRC "/.config/kaccessrc"
+
+/* Whether `key` in group `g` of an INI text reads `true`, as KConfig writes
+ * a boolean; the last line that sets it wins, as KConfig reads it. */
+static int ini_true(const char *text, const char *g, const char *k)
+{
+	const char *s = text, *line;
+	size_t len;
+	int in = 0, on = 0;
+
+	while (next_line(&s, &line, &len)) {
+		if (is_any_header(line, len)) {
+			in = is_header(line, len, g);
+			continue;
+		}
+		if (in && is_key(line, len, k)) {
+			const char *v = memchr(line, '=', len) + 1;
+			size_t vl = len - (size_t)(v - line);
+
+			while (vl && (*v == ' ' || *v == '\t')) {
+				v++;
+				vl--;
+			}
+			while (vl && (v[vl - 1] == ' ' || v[vl - 1] == '\t' ||
+				      v[vl - 1] == '\r'))
+				vl--;
+			on = vl == 4 && !strncmp(v, "true", 4);
+		}
+	}
+	return on;
+}
+
+int ki_live_screen_reader(const char *root)
+{
+	char home[256], rel[300];
+	char *text;
+	uid_t uid;
+	gid_t gid;
+	int on;
+
+	if (target_account(root, KI_LIVE_USER, &uid, &gid, home,
+			   sizeof(home)) < 0 || home[0] != '/')
+		return 0;
+	snprintf(rel, sizeof(rel), "%s" KACCESSRC, home);
+	text = slurp(root, rel);
+	on = ini_true(text, "ScreenReader", "Enabled");
+	free(text);
+	return on;
+}
+
+/* [ScreenReader] Enabled=true into <root><home>/.config/kaccessrc, the
+ * file's other keys kept, handed to uid:gid unless `own` is 0. */
+static int reader_on(const char *root, const char *home, int own, uid_t uid,
+		     gid_t gid, char *err, size_t n)
+{
+	char rel[300], path[1400];
+	char *old;
+	KbBuf out = { 0 };
+	int rc;
+
+	snprintf(rel, sizeof(rel), "%s" KACCESSRC, home);
+	old = slurp(root, rel);
+	ini_key(old, "ScreenReader", "Enabled", "true", &out);
+	free(old);
+	rc = put(root, rel, out.p, 0644, err, n);
+	kb_buf_free(&out);
+	if (rc || cfg.dry_run || !own)
+		return rc;
+	if (under(path, sizeof(path), root, rel) < 0 ||
+	    hand_over(path, uid, gid) < 0)
+		return oops(err, n, "cannot hand %s%s to its account: %s", root,
+			    rel, strerror(errno));
+	snprintf(rel, sizeof(rel), "%s/.config", home);
+	if (under(path, sizeof(path), root, rel) == 0 &&
+	    hand_over(path, uid, gid) < 0)
+		return oops(err, n, "cannot hand %s to its account: %s", path,
+			    strerror(errno));
+	return 0;
+}
+
+/*
+ * THE MACHINE SPEAKS FROM ITS FIRST SCREEN when the install was made with Orca
+ * on. The greeter has no session of its own to remember the setting in: the
+ * KDOS login screen reads the sddm account's kaccessrc and starts Orca as it
+ * appears, as Meta+Alt+S there would. The person's account takes the same key
+ * a session's chord writes, so Plasma's screen reader module starts Orca at
+ * the first login; an OEM install has no account yet, and /etc/skel carries
+ * the key to the one plasma-setup makes. Meta+Alt+S turns either off as on any
+ * machine. A DRY RUN ASKS THE LIVE ROOT for the greeter's account, as the
+ * look's set does.
+ */
+int ki_write_screen_reader(const char *root, char *err, size_t n)
+{
+	const char *facts = cfg.dry_run ? "" : root;
+	char home[256];
+	uid_t uid = 0;
+	gid_t gid = 0;
+
+	if (!cfg.screen_reader)
+		return 0;
+	if (target_account(facts, GREETER_USER, &uid, &gid, home,
+			   sizeof(home)) == 0 &&
+	    uid && greeter_home_ok(home)) {
+		if (reader_on(root, home, 1, uid, gid, err, n))
+			return -1;
+	} else {
+		say("no %s account with a home under /var/lib; the login "
+		    "screen does not start Orca by itself", GREETER_USER);
+	}
+	if (cfg.oem)
+		return reader_on(root, "/etc/skel", 0, 0, 0, err, n);
+	snprintf(home, sizeof(home), "/home/%s", cfg.username);
+	ki_account_ids(root, cfg.username, &uid, &gid);
+	return reader_on(root, home, 1, uid, gid, err, n);
+}
+
 /*
  * THE ACCENT AND THE DESK, as the first login takes them.
  *
@@ -686,6 +804,33 @@ void ki_account_ids(const char *root, const char *user, uid_t *uid,
 		}
 		break;
 	}
+}
+
+const char *ki_account_clash(const char *root, const char *oldu,
+			     const char *newu)
+{
+	static const char *const dbs[] = { "/etc/passwd", "/etc/group" };
+	size_t nl = strlen(newu);
+
+	if (!strcmp(oldu, newu))
+		return NULL;
+	for (size_t i = 0; i < sizeof(dbs) / sizeof(dbs[0]); i++) {
+		char path[1024], *text, *save = NULL;
+		int found = 0;
+
+		if (under(path, sizeof(path), root, dbs[i]) < 0)
+			continue;
+		text = kb_read_whole(path, NULL);
+		if (!text)
+			continue;
+		for (char *l = strtok_r(text, "\n", &save); l && !found;
+		     l = strtok_r(NULL, "\n", &save))
+			found = !strncmp(l, newu, nl) && l[nl] == ':';
+		free(text);
+		if (found)
+			return dbs[i];
+	}
+	return NULL;
 }
 
 /*

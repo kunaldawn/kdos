@@ -234,6 +234,7 @@ recipes without their upstream sources:
 | `/ports/shelves`, `/ports/sources.idx` | The list of shelves, and the index of the source archive each source is fetched from |
 | `/ports/groups` | The native application groups `kdos update install` and the installer offer |
 | `/ports/buildonly`, `/ports/buildheaders` | The ports needed only to build others, which a prebuilt update leaves out, and those of them a build on the machine installs prebuilt anyway, because installed packages' headers include them |
+| `/ports/accounts` | Every account a port makes, by name and number; on the medium the installer refuses each as a user name. A tree `kdos update fetch` installs does not carry it |
 | `/ports/RELEASE` | The release notes `kdos update notes` and What's New show |
 | `/ports/TREE` | The commit the tree is, that commit's time, and `version <tag>` when it is a published tree or the image was built from a clean checkout of a tagged commit |
 | `/ports/docs/`, `/ports/script/book/` | The two books and the renderer of *KDOS from Scratch*, for the ports that build them |
@@ -293,7 +294,7 @@ State and logs that live outside the directories above.
 
 | Path | Holds |
 |---|---|
-| `/var/lib/sddm/` | The `sddm` account's home: the greeter's `kdeglobals`, `plasmarc` and `kcminputrc` in the accent, and `kdos-background.png`. The image ships the default accent's; the installer and `kdos-powerd` (as that account) replace them |
+| `/var/lib/sddm/` | The `sddm` account's home: the greeter's `kdeglobals`, `plasmarc` and `kcminputrc` in the accent, and `kdos-background.png`. The image ships the default accent's; the installer and `kdos-powerd` (as that account) replace them. On a machine installed with Orca on, `.config/kaccessrc` with `[ScreenReader] Enabled=true`, which the login screen reads to start Orca as it appears |
 | `/var/log/kdos-build/<port>.log` | Every line of the last `kdos update install --source <port>` Discover's `kdos-ports-builder` ran, kept when it failed or was cancelled and readable by everyone; a run that succeeds removes it |
 | `/var/log/kdos-update-check.log` | Every line of the last slot check `kdos update apply` ran (`kpkg check --all --log`), each `config` and `unowned` file included; the apply itself prints only the faults and the summary |
 | `/var/log/sddm.log`, `sddm.log.old` | SDDM's own log; a session's output is in its user's `~/.local/share/sddm/wayland-session.log` |

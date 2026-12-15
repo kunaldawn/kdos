@@ -10,7 +10,7 @@
 
 name        = kcm-kdos-health
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Health page of Info Center and System Settings, and the KDOS rows of About this System
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

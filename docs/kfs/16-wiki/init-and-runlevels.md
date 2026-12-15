@@ -90,7 +90,7 @@ It first mounts the filesystems, and then it runs every numbered service script.
 files in `/etc/init.d` whose names have the form `NN_name.sh`, where `NN` is two digits. This is
 the loop that runs them:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=199-239 pin=5e326058e8e1 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=192-232 pin=5e326058e8e1 -->
 
 The [splash](../../kdos/06-reference/glossary.md#splash), the boot animation, shows a list of
 boot stages, and each stage gets a mark. The mark comes from `stage_verdict`, a function defined

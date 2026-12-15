@@ -129,7 +129,7 @@ make on the Input Method page stand.
 The code is in `fs/usr/local/lib/kdos/session-common.sh`, which `kdos-session-wrapper` and the
 Plasma environment script both call:
 
-<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=154-253 pin=67f3803ac8d2 -->
+<!-- kfs:include fs/usr/local/lib/kdos/session-common.sh lines=170-269 pin=67f3803ac8d2 -->
 
 The first item is the *inactive* state, plain typing in the layout. The others are what turning
 the [input method]{.idx} on can reach. The Input Method page edits this file, and fcitx5 writes

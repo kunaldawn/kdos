@@ -100,7 +100,9 @@ their licences. {{LICENCE_MIXED}} also include files from other projects, under 
 licences. Every other port is its upstream's code under its upstream's terms.
 
 On a KDOS machine, `kpkg info <port>` names a package's licence and
-`/usr/share/licenses/<port>/` holds the texts.
+`/usr/share/licenses/<port>/` holds the texts. A few components on the ISO are under licences that
+limit selling it or passing it on modified; the spec sheet
+[lists them](page:specs#components-with-redistribution-limits).
 
 ::: html
 Headings, labels and all of Phosphor mode are set in Terminus, and code otherwise in JetBrains

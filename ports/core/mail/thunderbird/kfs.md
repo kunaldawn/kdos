@@ -54,6 +54,8 @@ switch where one exists, and by default prefs (preferences) and policies where n
   Wayland only. GDK tries Wayland first; the X11 backend serves Xwayland.
 - `--enable-official-branding` — use the Thunderbird name and artwork under
   `comm/mail/branding/thunderbird`, which `build.sh` installs the icons and AppStream file from.
+  KDOS distributes this patched build under the name without Mozilla's trademark permission, as
+  [Known gaps](../../../../docs/kdos/06-reference/known-gaps.md#firefox-esr-and-thunderbird-carry-mozillas-names-without-its-permission) records.
   `--enable-update-channel=release` sets the update channel to `release` in place of upstream's
   `default`.
 - `--with-distribution-id=org.kdos` — the distribution id compiled into the build, in place of

@@ -15,8 +15,9 @@
 #              default: tree/ (kdos-ports.tar.xz and its .sig), binhost/ (a
 #              binhost with its kdos-update.idx) and image/ (what
 #              script/release-image.sh writes). With none named and no
-#              build/rc the check says so and exits 0 when the holds pass;
-#              a CANDIDATE named that is no directory is a usage error.
+#              build/rc the check says so and exits 0 when the recipes
+#              pass ports/holds-v0.3 and ports/kept-v0.3; a CANDIDATE named
+#              that is no directory is a usage error.
 #   --ref      the published v0.2 artefacts: kdos.iso and PACKAGES, each
 #              taken only when its SHA-256 is the published one. Default
 #              $KDOS_V02_REF, else ~/.cache/kdos-portwork/v0.3/v0.2-artefacts;
@@ -86,7 +87,11 @@
 #     must find every DT_NEEDED soname in the candidate's root (build/fs,
 #     where every port is installed, or $KDOS_UPDATECOMPAT_ROOT) or in the
 #     package itself; a soname that is gone needs the consumer's `release`
-#     raised;
+#     raised. An ELF file of that build that binds Qt's private API (a
+#     Qt_6_PRIVATE_API version reference) fails too when the candidate's
+#     qt6-qtbase is at another version than v0.2's: that API carries no
+#     compatibility promise from one Qt release to the next, and nothing
+#     checks it at load time;
 #   - /etc: the candidate slot's usr/share/kdos/etc-pristine/v0.2 names
 #     each file with the bytes the ISO's /etc holds; v0.2's `kdos image
 #     carry` from the unedited v0.2 root into a copy of the slot's /etc,
@@ -116,16 +121,41 @@
 #     file and nothing installs it again. A file the candidate ships in no
 #     package is upstream's to drop and passes. A dependency a package
 #     gained that a v0.2 root holding it may lack is named on a `--` line.
+#     v0.2's kpkg also removes every directory P's upgrade leaves out of
+#     P's manifest once it is empty, without asking whether another package
+#     lists it. So a directory P's v0.2 package lists and its candidate does
+#     not, that a package Q lists, must hold a file of a package other than
+#     P on every v0.2 root that holds P and Q; otherwise the upgrade removes
+#     a directory Q's entry names and `kpkg check` fails on Q;
+#   - programs v0.2's fs/ runs: a root with one slot keeps v0.2's fs/, its
+#     service scripts among it, so a program a v0.2 package shipped under
+#     a bin, sbin or libexec directory that no candidate package ships
+#     fails when a line of v0.2's fs/ that is not a comment names it, by
+#     its path or as a word of its own: the update removes it from under
+#     the script that runs it. The candidate keeps the old name, as a link
+#     if need be.
 #
-# Before any of that, and with no candidate too, the holds: every line
-# `<port> <version> <reason>` of ports/holds-v0.3 names a port of this
-# checkout (ports/core/<shelf>/<port>/ or src/<area>/<port>/) whose recipe's
-# `version =` is that version, carries a reason, and is the port's only
-# line. A line naming another version is a hold the recipe has already moved
-# past or a recipe bumped without its hold dropped, and the next release
-# would retry the wrong one.
+# Before any of that, and with no candidate too, two checks of this
+# checkout's recipes:
+#   - the holds: every line `<port> <version> <reason>` of ports/holds-v0.3
+#     names a port of this checkout (ports/core/<shelf>/<port>/ or
+#     src/<area>/<port>/) whose recipe's `version =` is that version,
+#     carries a reason, and is the port's only line. A line naming another
+#     version is a hold the recipe has already moved past or a recipe bumped
+#     without its hold dropped, and the next release would retry the wrong
+#     one;
+#   - the builds a one-slot machine keeps: a port at the version and release
+#     v0.2's PACKAGES gives its package whose recipe hash is not that
+#     stanza's E: leaves every one-slot machine v0.2's build of it, since
+#     v0.2's client takes a package only when its version or release moved.
+#     A port under src/ fails, and so does any other that ports/kept-v0.3
+#     does not name, one `<port> <reason>` line each saying why v0.2's
+#     build still serves; a line of that file for a port not in that state,
+#     for a port under src/, with no reason or naming a port twice fails
+#     too. The hash is kp_recipe_hash's, from script/book/kfsgen.py. With
+#     no published PACKAGES found this is a `--` line.
 #
-# Exit 0 when everything holds, or when the holds do and there is no
+# Exit 0 when everything holds, or when both of those do and there is no
 # candidate; 1 on any FAIL; 2 for a usage error.
 # ---------------------------------
 
@@ -150,7 +180,7 @@ RELEASE_CAP=1000
 NOTES_MAX=16384
 
 usage() {
-    sed -n '11,35p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '11,36p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -214,12 +244,97 @@ else
     note "no ports/holds-v0.3"
 fi
 
+echo
+echo "==> builds a one-slot machine keeps, against this checkout's recipes"
+# v0.2's survey() counts a package behind only when its version, or at that
+# version its release, is older than the recipe's, and a machine with one
+# slot updates from the binhost package by package. A package rebuilt at the
+# same version and release is never taken there: the machine keeps v0.2's
+# build beside everything else at the new release's.
+EPKGS=""
+for f in "$REF/PACKAGES" "$REF/binhost/PACKAGES" build/binhost/PACKAGES; do
+    [ -f "$f" ] && [ "$(sha256sum < "$f" | cut -d' ' -f1)" = "$V02_PACKAGES_SHA" ] && { EPKGS=$f; break; }
+done
+if [ -z "$EPKGS" ]; then
+    note "no published v0.2 PACKAGES (sha256 ${V02_PACKAGES_SHA:0:16}…) at $REF or build/binhost: the builds a one-slot machine keeps are not checked"
+else
+    kfails=$fails kdone="" kother=""
+    while IFS= read -r l; do
+        case $l in
+            "F "*) fail "${l#F }" ;;
+            "DONE "*) kdone=${l#DONE } ;;
+            *) kother+="        $l"$'\n' ;;
+        esac
+    done < <(python3 -I - "$REPO" "$EPKGS" "$REPO/ports/kept-v0.3" 2>&1 <<'PY'
+import glob, os, sys
+repo, pk02, keptf = sys.argv[1:]
+sys.path.insert(0, os.path.join(repo, "script/book"))
+from kfsgen import parse_recipe, recipe_hash
+old, cur, p = {}, {}, None
+for line in open(pk02, encoding="utf-8", errors="replace"):
+    line = line.rstrip("\n")
+    if line.startswith("P:"):
+        p = line[2:]
+        old[p] = {}
+    elif p and line[1:2] == ":":
+        old[p].setdefault(line[0], line[2:])
+# The repositories v0.2's kpkg.conf names, as port continuity reads them.
+for a in ("ports/core/*", "src/system", "src/art", "src/desktop", "src/daemons"):
+    for k in sorted(glob.glob(f"{repo}/{a}/*/kpkgbuild")):
+        r = parse_recipe(k)
+        d = os.path.dirname(k)
+        cur[r["name"]] = (r["version"], r["release"] or "0", os.path.relpath(d, repo), d)
+kept = {}
+if os.path.isfile(keptf):
+    for n, line in enumerate(open(keptf, encoding="utf-8"), 1):
+        w = line.split(None, 1)
+        if not w or w[0].startswith("#"):
+            continue
+        if w[0] in kept:
+            print(f"F ports/kept-v0.3:{n}: {w[0]} is named on an earlier line too")
+            continue
+        if len(w) < 2 or not w[1].strip():
+            print(f"F ports/kept-v0.3:{n}: {w[0]} is not <port> <reason>")
+        kept[w[0]] = n
+same = nkept = 0
+seen = set()
+for p, s in sorted(old.items()):
+    c = cur.get(p)
+    if not c or (s.get("V"), s.get("R") or "0") != c[:2]:
+        continue
+    same += 1
+    if s.get("E") == recipe_hash(c[3]):
+        continue
+    seen.add(p)
+    if c[2].startswith("src/"):
+        print(f"F {c[2]} is at v0.2's {c[0]}-{c[1]} with another recipe: a one-slot machine keeps v0.2's build of KDOS's own code; raise its release")
+    elif p not in kept:
+        print(f"F {c[2]} is at v0.2's {c[0]}-{c[1]} with another recipe: a one-slot machine keeps v0.2's build; raise its release, or name it in ports/kept-v0.3 with why that build serves")
+    else:
+        nkept += 1
+for p, n in sorted(kept.items(), key=lambda x: x[1]):
+    if p in cur and cur[p][2].startswith("src/"):
+        print(f"F ports/kept-v0.3:{n}: {p} is under src/, whose builds a one-slot machine always takes")
+    elif p not in seen:
+        print(f"F ports/kept-v0.3:{n}: {p} is not a port at v0.2's version and release with another recipe; drop the line")
+print(f"DONE {same} {nkept}")
+PY
+)
+    if [ -z "$kdone" ]; then
+        printf '%s' "$kother"
+        fail "the check of the builds a one-slot machine keeps did not run"
+    elif [ "$fails" = "$kfails" ]; then
+        set -- $kdone
+        ok "of the $1 ports at v0.2's version and release, $2 keep v0.2's build with another recipe, each named in ports/kept-v0.3"
+    fi
+fi
+
 if [ -z "$CAND" ]; then
     CAND=build/rc
     if [ ! -d "$CAND" ]; then
         echo
         if [ "$fails" != 0 ]; then
-            echo "updatecompat: $fails FAILED in ports/holds-v0.3; no release candidate at $CAND"
+            echo "updatecompat: $fails FAILED against this checkout's recipes; no release candidate at $CAND"
             exit 1
         fi
         echo "updatecompat: no release candidate at $CAND (testing/rclanes.sh $CAND writes one); skipped"
@@ -521,6 +636,7 @@ have = set()
 for d in ("lib", "usr/lib"):
     for top, _, files in os.walk(os.path.join(root, d)):
         have.update(f for f in files if ".so" in f)
+qt = (old.get("qt6-qtbase", {}).get("V"), new.get("qt6-qtbase", {}).get("V"))
 kept = bad = 0
 for name in sorted(old):
     o, n = old[name], new.get(name)
@@ -533,7 +649,7 @@ for name in sorted(old):
         print(f"{name} {o['V']}-{o['R']}: its v0.2 package {o['F']} is not under {ref}")
         bad += 1
         continue
-    missing = {}
+    missing, private = {}, None
     with tarfile.open(f) as t:
         members = t.getmembers()
         own = {os.path.basename(m.name) for m in members}
@@ -543,22 +659,27 @@ for name in sorted(old):
             data = t.extractfile(m).read()
             if data[:4] != b"\x7fELF":
                 continue
+            if qt[0] != qt[1] and not private and b"Qt_6_PRIVATE_API" in data:
+                private = m.name
             with open(tmp, "wb") as out:
                 out.write(data)
             r = subprocess.run(["readelf", "-d", "-W", tmp], capture_output=True, text=True, errors="replace")
             for so in re.findall(r"\(NEEDED\)\s+Shared library: \[([^\]]+)\]", r.stdout):
                 if so not in have and so not in own:
                     missing.setdefault(so, m.name)
-    if missing:
+    if missing or private:
         bad += 1
-        print(f"{name} {o['V']}-{o['R']}: " + ", ".join(f"{so} ({p})" for so, p in sorted(missing.items())))
+        why = [f"{so} ({p})" for so, p in sorted(missing.items())]
+        if private:
+            why.append(f"Qt {qt[0]}'s private API, and the candidate's Qt is {qt[1]} ({private})")
+        print(f"{name} {o['V']}-{o['R']}: " + ", ".join(why))
 print(f"KEPT {kept} BAD {bad}")
 PY
     sum=$(tail -n1 "$W/oneslot.out")
     case $sum in
-        "KEPT "*" BAD 0") kept=${sum#KEPT }; ok "none of the ${kept%% *} v0.2 builds a one-slot machine keeps links a soname the candidate lacks" ;;
+        "KEPT "*" BAD 0") kept=${sum#KEPT }; ok "none of the ${kept%% *} v0.2 builds a one-slot machine keeps links a soname the candidate lacks or a moved Qt's private API" ;;
         KEPT*) head -n -1 "$W/oneslot.out" | head -n 40 | sed 's/^/        /'
-               fail "${sum##* } v0.2 build(s) a one-slot machine keeps link a soname the candidate lacks: raise each port's release" ;;
+               fail "${sum##* } v0.2 build(s) a one-slot machine keeps link a soname the candidate lacks or a moved Qt's private API: raise each port's release" ;;
         *) sed 's/^/        /' "$W/oneslot.out" | tail -n 20; fail "the one-slot continuity check did not run" ;;
     esac
 fi
@@ -886,7 +1007,34 @@ for p in sorted(d02):
                   and (d not in boc or p not in nc or d in nc[p]))
     if lack:
         print(f"GAINED {p}: {' '.join(lack)}")
-print(f"DONE {len(o02)} {len(moved)}")
+def dirs(path):
+    own = collections.defaultdict(set)
+    for line in open(path, encoding="utf-8", errors="surrogateescape"):
+        p, _, f = line.rstrip("\n").partition("\t")
+        if f.endswith("/") and f != "./":
+            own[p].add(canon(f))
+    return own
+ds02, dsc = dirs(w + "/v02.files"), dirs(w + "/cand.files")
+listers = collections.defaultdict(set)
+for q, ds in dsc.items():
+    for d in ds:
+        listers[d].add(q)
+dropped = {(p, d) for p in ds02 if p in dsc for d in ds02[p] - dsc[p]
+           if listers.get(d, set()) - {p}}
+filled = collections.defaultdict(set)
+want = {d for _, d in dropped}
+for f, ps in oc.items():
+    for i in range(len(f)):
+        if f[i] == "/" and f[:i + 1] in want:
+            filled[f[:i + 1]] |= ps
+emptied = collections.defaultdict(list)
+for p, d in sorted(dropped):
+    for q in sorted(listers[d] - {p}):
+        if not filled[d] & ((holds(p) | {q}) - {p}):
+            emptied[(p, q)].append(d)
+for (p, q), ds in sorted(emptied.items()):
+    print(f"DIR {p} -> {q}: {len(ds)} directory(s), {ds[0]}")
+print(f"DONE {len(o02)} {len(moved) + len(emptied)}")
 PY
     sum=$(tail -n1 "$W/moved.out")
     case $sum in
@@ -894,12 +1042,91 @@ PY
             while IFS= read -r l; do
                 fail "${l#MOVED }: a v0.2 root holding the first may lack the second, and its in-place update deletes the files"
             done < <(grep '^MOVED ' "$W/moved.out")
+            while IFS= read -r l; do
+                fail "${l#DIR }: the first's upgrade empties a directory the second lists, and v0.2's kpkg removes it"
+            done < <(grep '^DIR ' "$W/moved.out")
             ngain=$(grep -c '^GAINED ' "$W/moved.out")
             [ "$ngain" = 0 ] ||
                 note "$ngain package(s) gained a dependency a v0.2 root holding them may lack, which v0.2's in-place update does not install: $(grep '^GAINED ' "$W/moved.out" | cut -c8- | tr '\n' ';')"
             set -- $sum
-            [ "$3" != 0 ] || ok "every one of the $2 paths v0.2's packages shipped stays in its package, in one a v0.2 root holding it keeps, or in none" ;;
+            [ "$3" != 0 ] || ok "every one of the $2 paths v0.2's packages shipped stays in its package, in one a v0.2 root holding it keeps, or in none, and no upgrade removes a directory another package lists" ;;
         *) tail -n 20 "$W/moved.out" | sed 's/^/        /'; fail "the check of files that change package did not run" ;;
+    esac
+fi
+
+echo
+echo "==> programs v0.2's fs/ runs"
+if [ -s "$W/moved/v02.files.missing" ] || [ -s "$W/moved/cand.files.missing" ]; then
+    fail "the package files of both binhosts are not all here: which programs v0.2's fs/ runs cannot be checked"
+else
+    rm -rf "$W/v02fs" && mkdir -p "$W/v02fs" &&
+        git -C "$REPO" archive "$V02_TAG" fs | tar -x -C "$W/v02fs"
+    python3 -I - "$W/moved" "$W/v02fs/fs" > "$W/fsprog.out" 2>&1 <<'PY'
+import collections, os, re, sys
+w, fsroot = sys.argv[1:]
+def canon(f):
+    f = f[2:] if f.startswith("./") else f
+    for a in ("bin", "sbin", "lib", "lib64", "lib32"):
+        if f.startswith(a + "/"):
+            return "usr/" + f
+    return f
+def owners(path):
+    own = collections.defaultdict(set)
+    for line in open(path, encoding="utf-8", errors="surrogateescape"):
+        p, _, f = line.rstrip("\n").partition("\t")
+        if f and not f.endswith("/") and f != "./.POSTINSTALL":
+            own[canon(f)].add(p)
+    return own
+o02, oc = owners(w + "/v02.files"), owners(w + "/cand.files")
+# A program a v0.2 package shipped and no candidate package ships.
+prog = re.compile(r"^usr/(?:local/)?(?:s?bin|libexec|lib/libexec)/[^/]+$")
+gone = {f: ps for f, ps in o02.items() if prog.match(f) and f not in oc}
+names = collections.defaultdict(set)
+for f in gone:
+    names[os.path.basename(f)].add(f)
+# Named by its absolute path, or by its bare name as a word of its own, on a
+# line that is not a comment.
+word = re.compile(r"(?<![\w.$@/-])(/?(?:usr/|bin/|sbin/)?[\w.+-]+(?:/[\w.+-]+)*)(?![\w.+-])")
+hits = collections.defaultdict(set)
+for d, _, fs in os.walk(fsroot):
+    for n in fs:
+        p = os.path.join(d, n)
+        rel = os.path.relpath(p, fsroot)
+        if os.path.islink(p):
+            continue
+        try:
+            text = open(p, encoding="utf-8", errors="surrogateescape").read()
+        except OSError:
+            continue
+        if "\0" in text:
+            continue
+        for i, line in enumerate(text.split("\n"), 1):
+            s = line.lstrip()
+            if not s or s[0] in "#;*" or s.startswith(("//", "/*")):
+                continue
+            for m in word.finditer(line):
+                t = m.group(1)
+                if t.startswith("/"):
+                    f = canon(t[1:])
+                    if f in gone:
+                        hits[f].add(f"{rel}:{i}")
+                elif "/" not in t and t in names:
+                    for f in names[t]:
+                        hits[f].add(f"{rel}:{i}")
+for f in sorted(hits):
+    at = sorted(hits[f])
+    print(f"RUNS /{f} ({','.join(sorted(gone[f]))}) {len(at)} line(s), {at[0]}")
+print(f"DONE {len(gone)} {len(hits)}")
+PY
+    sum=$(tail -n1 "$W/fsprog.out")
+    case $sum in
+        "DONE "*)
+            while IFS= read -r l; do
+                fail "v0.2's fs/ runs ${l#RUNS }, which no candidate package ships: a one-slot machine keeps v0.2's fs/, and the update removes the program from under it"
+            done < <(grep '^RUNS ' "$W/fsprog.out")
+            set -- $sum
+            [ "$3" != 0 ] || ok "none of the $2 programs v0.2's packages shipped and the candidate's do not is named in v0.2's fs/" ;;
+        *) tail -n 20 "$W/fsprog.out" | sed 's/^/        /'; fail "the check of the programs v0.2's fs/ runs did not run" ;;
     esac
 fi
 

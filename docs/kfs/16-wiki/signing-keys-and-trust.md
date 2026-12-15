@@ -65,7 +65,7 @@ One step of the image build fills this ring. It removes any keys already there, 
 of the build's two public keys that it finds. The step is in
 `script/phases/70_image/105_ports.sh`:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=195-203 pin=d1eaf4c2d7e4 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=197-205 pin=d1eaf4c2d7e4 -->
 
 A program loads a ring like this:
 
@@ -101,7 +101,7 @@ This is the tree ring. A published ports tree comes with a signature file,
 
 The image step that fills the ring is in `script/phases/70_image/105_ports.sh`:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=185-194 pin=68e72034c604 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=187-196 pin=68e72034c604 -->
 
 `fetch` learns where to look for the tree from [`/etc/kdos/update.conf`]{.idx}. That file is not
 shipped; see [/etc/kdos/update.conf](../../kdos/06-reference/configuration.md#etckdosupdateconf).

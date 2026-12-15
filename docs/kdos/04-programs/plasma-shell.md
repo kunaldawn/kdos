@@ -576,7 +576,7 @@ It is KDOS's own C, a client of `org.freedesktop.Notifications` linked to basu.
 | Notice | From | Stays until dismissed |
 |---|---|---|
 | "Firefox ESR and Konsole were updated", or "The desktop was updated" with Log Out | `kdos restarts --json` | yes |
-| "3 known vulnerabilities in installed packages" | `kdos cve --json` | yes |
+| "3 known vulnerabilities in installed packages", on an installed system only | `kdos cve --json` | yes |
 | "Running KDOS 0.3.1 on trial" | `kdos-bootctl status --json` | no |
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
@@ -658,13 +658,21 @@ unless the variable is set to another directory), with these results:
 - The file is read when kdos-notice starts, so deleting it announces everything once more at the
   next login.
 
+**No vulnerability notice on the live medium.** The live medium's findings are the image's, an
+update installed there lasts until the machine restarts, and every boot would open with the same
+notice. kdos-notice therefore does not ask `kdos cve` when `/` is an overlay, the test
+`kdos-bootctl`, Discover and the session's `kdos_session_live` make of `/proc/mounts`, and
+withdraws a vulnerability notice that is still up. Every other notice is posted there as on an
+installed system, which keeps the vulnerability notice. `kdos cve` itself still answers on the live
+medium.
+
 **When it looks.** Nothing polls a command. kdos-notice waits to be told that something changed.
 For files it uses inotify, the kernel facility that tells a program when a file or directory
 changes. These are the moments it looks:
 
 - An inotify watch on `/var/lib/kpkg/db` (which sees a package entry written, created, moved in or
-  deleted) and on `/var/lib/kdos/update.json` asks `kdos restarts`, `kdos cve` and
-  `kdos firmware sync --dry-run`, and re-reads the installer's `apps-pending` and `groups-pending`,
+  deleted) and on `/var/lib/kdos/update.json` asks `kdos restarts`, `kdos cve` (not on the live
+  medium) and `kdos firmware sync --dry-run`, and re-reads the installer's `apps-pending` and `groups-pending`,
   ten seconds after the last change. The firmware and pending-software notices are therefore
   withdrawn once what they name is installed.
 - A watch on `/run/kdos/bootstate.json` asks `kdos-bootctl`.
@@ -1175,8 +1183,9 @@ menu opens. It appears only while all of these hold:
 - a speech model is where `kdos speech` looks for one.
 
 Neither whisper.cpp nor a model is on the image: they are the ports `whisper.cpp` and
-`whisper-model-base-en`, installed with `sudo kdos update install whisper.cpp
-whisper-model-base-en`, and until both are there the entry does not appear.
+`whisper-model-base-en`, installed with `sudo kdos update install whisper.cpp` and then
+`sudo kdos update install whisper-model-base-en`, and until both are there the entry does not
+appear.
 
 ## Add-ons
 

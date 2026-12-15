@@ -984,7 +984,11 @@ installed. Until then, and after its application is removed, a row falls through
 installed application that claims the type.
 
 The office rows name Calligra, which the base carries, behind LibreOffice. So a document opens in
-Calligra until LibreOffice is installed.
+Calligra until LibreOffice is installed. Calligra opens Word's `.docx`, Excel's `.xlsx` and
+PowerPoint's `.pptx`, and saves back only `.docx`: a spreadsheet or presentation from Office is
+saved as OpenDocument (`.ods`, `.odp`), which Office opens. To keep an Office file in its own
+format, install LibreOffice. The base carries Carlito and Caladea, whose letters are as wide as
+Calibri's and Cambria's, so a document written in those fonts keeps its line and page breaks.
 
 The base carries no mail program and no calendar. Three kinds of file or link behave accordingly
 until you install one:

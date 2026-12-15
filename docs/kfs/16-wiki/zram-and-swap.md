@@ -71,7 +71,7 @@ that sizes the device, makes it swap at priority 100 and then changes the two ke
 installer writes its own lines, swap among them, ahead of the image's. A swap line takes one of
 these two forms, from `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3293-3302 pin=62a1ee6651cc -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3312-3321 pin=62a1ee6651cc -->
 
 The first form is a swap partition, or on the A/B layout the `swap` volume beside the two root
 slots. A [slot](../17-appendices/glossary.md#slot) is one of the two copies of the system that an
@@ -88,7 +88,7 @@ written only when the file was made whole. A file that could not be made is dele
 `rcS` turns on every swap line of `/etc/fstab` once the filesystems are mounted, from
 `fs/etc/init.d/rcS`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=171-174 pin=99061a33a0a0 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=164-167 pin=99061a33a0a0 -->
 
 `/etc/inittab`, from `fs/etc/inittab`, turns all swap off again at power-off and reboot. It does
 so after the services are stopped, and before the persistence store is made read-only and the

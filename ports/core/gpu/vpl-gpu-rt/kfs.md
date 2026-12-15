@@ -12,8 +12,8 @@ graphics are served by VA-API alone.
 Two dispatchers load it: [libvpl](#port-libvpl), and the copy GStreamer's `qsv` plugin in
 [gst-plugins-bad](#port-gst-plugins-bad) compiles in, so the `qsvh264enc`, `qsvh265enc`,
 `qsvav1enc` and the other `qsv*` elements work once this port and intel-media-driver are installed.
-Neither is on the installation medium: `sudo kdos update install vpl-gpu-rt intel-media-driver`
-adds them.
+Neither is on the installation medium: `sudo kdos update install vpl-gpu-rt` and then
+`sudo kdos update install intel-media-driver` add them.
 
 ## Flags
 

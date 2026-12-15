@@ -52,6 +52,16 @@ printf '/dev/sda2 / ext4 rw 0 0\n' > "$OUT/mounts"
 KDOS_MOUNTS="$OUT/mounts"
 export KDOS_MOUNTS
 
+# THE LIVE ROOT kinstall checks a user name against, and reads the live
+# account's screen-reader setting from: the image's own passwd, group and
+# accounts table, never the machine running the suite, whose accounts would
+# refuse or pass a name by where the suite happened to run.
+mkdir -p "$OUT/liveroot/etc" "$OUT/liveroot/ports"
+cp fs/etc/passwd fs/etc/group "$OUT/liveroot/etc/"
+cp ports/accounts "$OUT/liveroot/ports/"
+KDOS_LIVE_ROOT="$OUT/liveroot"
+export KDOS_LIVE_ROOT
+
 # A PORT IS FOUND BY ITS NAME, NEVER BY A PATH SPELLED WITH ITS SHELF.
 # ports/core files every port one shelf down, ports/core/<shelf>/<name>/, and
 # a port changes shelf with one `git mv`: a path written out here would then
@@ -460,6 +470,18 @@ $CC $STD $WARN $INC -Isrc/system/kinstall-core -Isrc/system/kdos-installer \
     testing/fixtures/kinstall/pagedraw.c src/system/kdos-installer/pages.c \
     src/system/kinstall-core/*.c src/system/kdos-appbox/catalogue.c \
     src/libs/libkbase/*.c src/libs/libktui/*.c src/libs/libkcolor/*.c -lcrypt
+# EVERY PAGE IS DRAWN WITH EVERY mkfs PRESENT, as on the medium: the Layout
+# page names a filesystem's strengths only when its mkfs is installed, and
+# "no mkfs on this image" is shorter, so a page that fits a machine without
+# them can overflow the medium's 80x33. pagedraw runs through a wrapper that
+# puts stand-ins first on PATH.
+mkdir -p "$OUT/pgd/mkfs"
+for t in ext4 btrfs xfs f2fs vfat; do
+    printf '#!/bin/sh\nexit 1\n' > "$OUT/pgd/mkfs/mkfs.$t" && chmod +x "$OUT/pgd/mkfs/mkfs.$t"
+done
+mv "$OUT/pagedraw" "$OUT/pagedraw.bin"
+printf '#!/bin/sh\nPATH="%s:$PATH" exec "%s" "$@"\n' "$OUT/pgd/mkfs" "$OUT/pagedraw.bin" > "$OUT/pagedraw"
+chmod +x "$OUT/pagedraw"
 mkdir -p "$OUT/pgd" && cp ports/groups "$OUT/pgd/groups"
 cat > "$OUT/pgd/catalogue" <<'CAT'
 snapshot = 20260824T000000Z
@@ -655,6 +677,14 @@ def joined(name):
     return " ".join(" ".join(r.split()) for r in body(name) if r.strip())
 def tz(name):
     return open("%s.%s" % (pg, name)).read().split("\n# tz ")[1].strip()
+# Each filesystem's row is one line at 80 columns with its mkfs present: a
+# wrapped note pushes WHAT WILL BE WRITTEN below the 80x33 body.
+lay = body("layout.30.plain")
+fsrows = [i for i, r in enumerate(lay) if re.match(r"\s*\(.\) (ext4|btrfs|xfs|f2fs) ", r)]
+if len(fsrows) != 4 or fsrows != list(range(fsrows[0], fsrows[0] + 4)) \
+        or "no mkfs" in "\n".join(lay):
+    sys.exit("  kinstall's Layout filesystem rows are not one line each with "
+             "every mkfs present:\n" + "\n".join(lay))
 for name, want in (("layout.30.plain", "GPT: 512M EFI system"),
                    ("layout.12.plain", "Swap file on the root filesystem"),
                    ("layout.12.plain", "have no second root"),
@@ -3882,7 +3912,9 @@ echo "==> updatecompat.sh holds each hold to its recipe's version"
 # of the checkout the script sits in, so a copy in a scratch tree reads that
 # tree. A recipe bumped past its hold, a hold for no port, a hold with no
 # reason and a second hold for one port each fail the run; a hold at its
-# recipe's version passes.
+# recipe's version passes. The reference directory is empty, so the check of
+# the builds a one-slot machine keeps, which reads the published v0.2
+# PACKAGES only, says it is not checked rather than reading this host's.
 HD="$OUT/holds"
 rm -rf "$HD"
 mkdir -p "$HD/testing" "$HD/ports/core/s/foo" "$HD/src/desktop/bar"
@@ -3890,8 +3922,11 @@ cp testing/updatecompat.sh "$HD/testing/"
 printf 'name        = foo\nversion     = 1.0\nrelease     = 1\n' > "$HD/ports/core/s/foo/kpkgbuild"
 printf 'name        = bar\nversion     = 6.2.1\nrelease     = 1\n' > "$HD/src/desktop/bar/kpkgbuild"
 printf '# <port> <version> <reason>\n\nfoo 1.0 fails to build\nbar 6.2.1 moves with foo\n' > "$HD/ports/holds-v0.3"
+mkdir -p "$HD/noref"
+export KDOS_V02_REF="$HD/noref"
 bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1 &&
-    grep -q '^  ok    2 holds, each at its recipe' "$OUT/holds.out" || {
+    grep -q '^  ok    2 holds, each at its recipe' "$OUT/holds.out" &&
+    grep -q '^  --    no published v0.2 PACKAGES .*: the builds a one-slot machine keeps are not checked' "$OUT/holds.out" || {
     echo "  holds at their recipes' versions were not passed"; cat "$OUT/holds.out"; exit 1; }
 _holds_fails() {
     if bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1; then
@@ -3908,8 +3943,26 @@ printf 'foo 1.1\n' > "$HD/ports/holds-v0.3"
 _holds_fails "a hold with no reason" "1: foo is not"
 printf 'foo 1.1 a\nfoo 1.1 b\n' > "$HD/ports/holds-v0.3"
 _holds_fails "a port held twice" "2: foo is held on an earlier line too"
+unset KDOS_V02_REF
 rm -rf "$HD"
 echo "  a hold at its recipe's version passes; a stale one, one for no port, one with no reason and a second one fail"
+
+echo
+echo "==> a testing script's --help prints whole paragraphs of its header"
+# A script that prints its own header for --help names the lines by number,
+# so a line added to an option's entry moves the end out from under the
+# range. It must end on a bare `#` or just before one, or --help stops in the
+# middle of a sentence.
+_hr=0
+for f in testing/*.sh; do
+    r=$(grep -oE "sed -n '[0-9]+,[0-9]+p' \"[\$]0\"" "$f") || continue
+    b=${r#*,}; b=${b%%p*}
+    if [ "$(sed -n "${b}p" "$f")" != "#" ] && [ "$(sed -n "$((b + 1))p" "$f")" != "#" ]; then
+        echo "  $f: --help prints through line $b, in the middle of a paragraph"; _hr=1
+    fi
+done
+[ "$_hr" = 0 ] || exit 1
+echo "  ok"
 
 echo
 echo "==> kpkgdepends still agrees with the ports tree"
@@ -14765,8 +14818,48 @@ assert d["desks"] == ["kdos", "dock", "tiling"], d["desks"]' \
 printf 'disk = /dev/x\noem = 1\nautologin = yes\nluks = 1\nluks_passphrase = q\n' > "$OUT/kc1.conf"
 "$KC" check "$OUT/kc1.conf" | grep -q 'OEM' || { echo "  OEM with autologin was accepted"; exit 1; }
 printf 'disk = /dev/x\nusername = sddm\npassword = p\n' > "$OUT/kc2.conf"
-"$KC" check "$OUT/kc2.conf" | grep -q 'cannot be a user name' \
+"$KC" check "$OUT/kc2.conf" | grep -q 'belongs to the system' \
     || { echo "  a system account's name was accepted"; exit 1; }
+# EVERY ACCOUNT THE MEDIUM HOLDS OR A PORT MAKES IS REFUSED as a user name:
+# the live root's users and groups and ports/accounts, never the live
+# account, which is the one renamed. The Accounts step refuses renaming onto
+# a name the target's passwd or group already holds.
+for u in tor avahi postgres wheel users lp bin plasma-setup; do
+    printf 'disk = /dev/x\nusername = %s\npassword = p\n' "$u" > "$OUT/kc2.conf"
+    "$KC" check "$OUT/kc2.conf" | grep -q "^$u belongs to the system" \
+        || { echo "  the system's name $u was accepted as a user name"; exit 1; }
+done
+"$KC" reserved | grep -qx kdos && { echo "  the live account's own name is refused"; exit 1; }
+"$KC" reserved | sort -c || { echo "  --dump look's reserved names are not sorted"; exit 1; }
+test "$("$KC" clash "$OUT/liveroot" kdos sddm)" = /etc/passwd \
+    && test "$("$KC" clash "$OUT/liveroot" kdos wheel)" = /etc/group \
+    && test "$("$KC" clash "$OUT/liveroot" kdos ann)" = none \
+    && test "$("$KC" clash "$OUT/liveroot" kdos kdos)" = none \
+    || { echo "  the Accounts step's clash check reads the target's passwd and group wrongly"; exit 1; }
+# A VALUE OVER ITS LIMIT IS REFUSED WITH IT, NEVER CUT: 127 bytes of a
+# password or the passphrase, 63 of the host and full names, 32 of the user
+# name, whether ASCII or UTF-8; at the limit each passes. A full name that is
+# not UTF-8 is refused.
+kclen() { printf 'disk = /dev/x\npassword = p\n%s\n' "$1" > "$OUT/kcl.conf"; "$KC" check "$OUT/kcl.conf"; }
+rep_() { printf "%${2}s" '' | sed "s/ /$1/g"; }
+for t in "password = $(rep_ a 128)|the password is longer than 127 bytes" \
+         "password = $(rep_ é 64)|the password is longer than 127 bytes" \
+         "root_locked = 0\nroot_password = $(rep_ r 128)|root's password is longer than 127 bytes" \
+         "luks = 1\nluks_passphrase = $(rep_ p 128)|the passphrase is longer than 127 bytes" \
+         "hostname = $(rep_ h 64)|the host name is longer than 63 bytes" \
+         "username = $(rep_ u 33)|the user name is longer than 32 bytes" \
+         "fullname = $(rep_ é 32)|the full name is longer than 63 bytes" \
+         "fullname = $(printf 'Ann \377')|not UTF-8" \
+         "password = $(rep_ a 127)|ok" "fullname = $(rep_ é 31)a|ok" \
+         "hostname = $(rep_ h 63)|ok" "username = $(rep_ u 32)|ok"; do
+    got=$(kclen "$(printf "${t%%|*}")") || true
+    case "$got" in *"${t##*|}"*) ;; *) echo "  answers '${t%%|*}' read '$got', not '${t##*|}'" | cut -c1-200; exit 1 ;; esac
+done
+# --save names a file it cannot write, and why.
+"$KI" --save "$OUT/no-such-dir/a.conf" 2>"$OUT/save.err" \
+    && { echo "  --save to a missing directory succeeded"; exit 1; }
+grep -q "^kinstall: cannot write $OUT/no-such-dir/a.conf: No such file or directory$" "$OUT/save.err" \
+    || { echo "  --save failed in silence:"; cat "$OUT/save.err"; exit 1; }
 printf 'disk = /dev/x\npassword = p\ndesk = cubes\n' > "$OUT/kc3.conf"
 "$KC" check "$OUT/kc3.conf" | grep -q 'not a desk' || { echo "  an unknown desk was accepted"; exit 1; }
 # An OEM install makes no account, and still must not unlock root with an
@@ -14808,20 +14901,41 @@ echo "  answers on stdin, the look the backend takes, the rules every front end 
 # THE A/B LAYOUT. Two slots, the swap and a home of their own fit, or slot A
 # takes the whole disk and the swap stays where the person asked for it. The
 # slot is the system and half again, or 30% of the room past the swap,
-# whichever is larger, never under 8 GiB, a whole GiB; the box store lives in
-# the home, so it is not counted into a slot.
+# whichever is larger, never under 11 GiB, a whole GiB; the box store lives in
+# the home, so it is not counted into a slot. 0.3's 5.1 GiB system gets two
+# slots from 27 GiB with no swap and from 31 GiB with the default 4 GiB swap;
+# 0.2's smallest two-slot disk, 21025 MiB with no swap, gets one.
 "$KC" ab 256 12000000 2000000 4096 | grep -qx 'ab=1 slot=77824 swap=4096 part_swap=0 part_root=3' \
     || { echo "  a 256 GiB disk's slots are not 30% of the room each"; "$KC" ab 256 12000000 2000000 4096; exit 1; }
 "$KC" ab 40 4200000 0 0 | grep -qx 'ab=1 slot=12288 swap=0 part_swap=0 part_root=3' \
     || { echo "  a 40 GiB disk does not give a 4 GB base 12 GiB slots"; "$KC" ab 40 4200000 0 0; exit 1; }
 "$KC" ab 40 12000000 0 4096 | grep -qx 'ab=0 slot=18432 swap=4096 part_swap=3 part_root=4' \
     || { echo "  a disk too small for two slots was laid out for them"; exit 1; }
-"$KC" ab 24 1000000 0 0 | grep -qx 'ab=1 slot=8192 swap=0 part_swap=0 part_root=3' \
-    || { echo "  a small disk's slot is not the 8 GiB floor"; exit 1; }
+"$KC" ab 27 5335040 0 0 | grep -qx 'ab=1 slot=11264 swap=0 part_swap=0 part_root=3' \
+    || { echo "  a small disk's slot is not the 11 GiB floor"; "$KC" ab 27 5335040 0 0; exit 1; }
+"$KC" ab 26 5335040 0 0 | grep -q '^ab=0 ' \
+    && "$KC" ab 20 5335040 0 0 | grep -q '^ab=0 ' \
+    || { echo "  a disk under two 11 GiB slots and the least home got two slots"; exit 1; }
+"$KC" ab 31 5335040 0 4096 | grep -qx 'ab=1 slot=11264 swap=4096 part_swap=0 part_root=3' \
+    && "$KC" ab 30 5335040 0 4096 | grep -q '^ab=0 ' \
+    || { echo "  31 GiB with the default swap is not the least two-slot disk"; "$KC" ab 31 5335040 0 4096; exit 1; }
 "$KC" ab 256 12000000 0 4096 0 | grep -q '^ab=0 ' \
     || { echo "  A/B was laid out without LVM"; exit 1; }
 echo "  A/B: two slots, the swap and /home where they fit, one root where not"
 
+# NO PLAIN SWAP BESIDE AN ENCRYPTED ROOT: a swap partition beside one root
+# is outside the container and refused; on two slots the swap is a volume
+# inside it, and a swap file is in the encrypted root, so both pass the rule
+# (and reach the next one, cryptsetup on this host or ok).
+for t in "lvm = 0|partition|refused" "lvm = 1|partition|passes" "lvm = 0|file|passes"; do
+    printf 'password = p\nluks = 1\nluks_passphrase = q\n%s\nswap = %s\nswap_mb = 1024\n' \
+        "${t%%|*}" "$(echo "$t" | cut -d'|' -f2)" > "$OUT/sec.conf"
+    got=$("$KC" target 65536 4963328 "$OUT/sec.conf") || true
+    case "${t##*|}:$got" in
+        refused:"an encrypted root cannot have a swap partition outside it"*) ;;
+        passes:"an encrypted root"*|refused:*) echo "  LUKS with ${t%|*}: $got"; exit 1 ;;
+    esac
+done
 # THE SWAP BESIDE ONE ROOT is counted before the disk is erased: a 7748 MiB
 # disk holds a 4847 MiB install with the 768 MiB margin and the 2048 MiB the
 # root keeps free, and not the default 4096 MiB swap file beside them; the
@@ -15614,6 +15728,39 @@ test "$(cat "$KR/etc/xdg/kxkbrc")" = "$(printf '[Layout]\nLayoutList=de\nVariant
 cmp -s "$KR/var/lib/sddm/.config/plasmarc" testing/fixtures/kinstall/root/usr/share/kdos/greeter/amber/plasmarc \
     && cmp -s "$KR/var/lib/sddm/kdos-background.png" testing/fixtures/kinstall/root/usr/share/kdos/greeter/amber/background.png \
     || { echo "  the login screen did not get the accent's set"; exit 1; }
+# THE SCREEN READER FOLLOWS THE LIVE SESSION INTO THE INSTALL: off unless the
+# live account's kaccessrc has it on, and then on at the login screen (the
+# sddm account's kaccessrc, which the KDOS greeter reads) and for the
+# account, every other key of an existing file kept; on an OEM install skel
+# carries it to the account plasma-setup makes. `screen_reader =` overrides.
+find "$KR" -name kaccessrc | grep -q . && { echo "  the screen reader was written with Orca off"; exit 1; }
+"$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": false' \
+    || { echo "  the plan has the screen reader on with Orca off in the live session"; exit 1; }
+SR="$OUT/srlive" && rm -rf "$SR" && cp -a "$OUT/liveroot" "$SR" && mkdir -p "$SR/home/kdos/.config"
+printf '[ScreenReader]\nEnabled=false\nEnabled = true\n' > "$SR/home/kdos/.config/kaccessrc"
+KDOS_LIVE_ROOT="$SR" "$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": true' \
+    && KDOS_LIVE_ROOT="$SR" "$KI" --dump plan 2>/dev/null | grep -q '^screen reader on, from the login screen$' \
+    || { echo "  the plan does not carry Orca on from the live session"; exit 1; }
+for t in '[ScreenReader]\nEnabled=true\nEnabled=false' '[Other]\nEnabled=true\n[ScreenReader]\nEnabled=false'; do
+    printf "$t\n" > "$SR/home/kdos/.config/kaccessrc"
+    KDOS_LIVE_ROOT="$SR" "$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": false' \
+        || { echo "  Orca read on from a live kaccessrc that has it off: $t"; exit 1; }
+done
+mkdir -p "$KR/home/ann/.config"
+printf '[Keyboard]\nStickyKeys=true\n' > "$KR/home/ann/.config/kaccessrc"
+printf 'screen_reader = yes\n' | cat "$OUT/kw1.conf" - > "$OUT/kw1sr.conf"
+"$KC" write "$OUT/kw1sr.conf" "$KR" >/dev/null || { echo "  the screen-reader writer failed"; exit 1; }
+test "$(cat "$KR/var/lib/sddm/.config/kaccessrc")" = "$(printf '[ScreenReader]\nEnabled=true')" \
+    && grep -qx 'StickyKeys=true' "$KR/home/ann/.config/kaccessrc" \
+    && test "$(sed -n '/^\[ScreenReader\]$/,/^\[/p' "$KR/home/ann/.config/kaccessrc" | grep -c '^Enabled=true$')" = 1 \
+    || { echo "  Orca is not on for the login screen and the account, other keys kept"; cat "$KR/home/ann/.config/kaccessrc"; exit 1; }
+printf 'oem = 1\nscreen_reader = yes\n' > "$OUT/kwsr.conf"
+rm -rf "$KR" && cp -a testing/fixtures/kinstall/root "$KR"
+"$KC" write "$OUT/kwsr.conf" "$KR" >/dev/null || exit 1
+grep -qx 'Enabled=true' "$KR/etc/skel/.config/kaccessrc" && test ! -e "$KR/home" \
+    || { echo "  an OEM install with Orca on does not carry it in skel"; exit 1; }
+rm -rf "$KR" && cp -a testing/fixtures/kinstall/root "$KR"
+"$KC" write "$OUT/kw1.conf" "$KR" >/dev/null || exit 1
 # The lock left out is "no password after the disk passphrase"; autologin off
 # leaves no group at all; OEM leaves plasma-setup armed and no autologin.
 printf 'autologin_lock = 0\n' >> "$OUT/kw1.conf"
@@ -17830,6 +17977,39 @@ twmake
     || { cat "$TW/log/create.argv"; twfail "a host with no /run/media binds none"; }
 echo "  ok    removable media under /run/media reach a box with a shared home, and only when there"
 kill $TWPACKD $FAKE_CONMON; wait $TWPACKD $FAKE_CONMON 2>/dev/null || true
+# /run/media AT EVERY BOOT COMES WITH THE PACKAGE THAT BINDS IT. A box made
+# with the bind does not start after a reboot until the directory is back, and
+# a one-slot machine updated in place keeps its fs/ and so its rcS, so the
+# boot step is in kdos-appbox's package: a numbered init.d script, which every
+# rcS runs with `start`. build.sh runs for real with a stub compiler, and every
+# script it installs runs with stub mkdir, chown and chmod that log their
+# arguments.
+RM="$SOCKD/runmedia"
+rm -rf "$RM"; mkdir -p "$RM/bin" "$RM/stub" "$RM/build" "$RM/pkg"
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && : > "$2"; shift; done\nexit 0\n' > "$RM/bin/gcc"
+for _t in mkdir chown chmod; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$_t" "$RM" > "$RM/stub/$_t"
+done
+chmod +x "$RM/bin/gcc" "$RM/stub/"*
+_rmsrc="$PWD/src/system/kdos-appbox"
+(cd "$RM/build" && env -i PATH="$RM/bin:/usr/bin:/bin" PORT_SRC="$_rmsrc" PKG="$RM/pkg" \
+    bash "$_rmsrc/build.sh") > "$RM/build.log" 2>&1 \
+    || { echo "  FAIL  kdos-appbox's build.sh runs with a stub compiler"; cat "$RM/build.log"; exit 1; }
+_rmn=0
+for _s in "$RM/pkg/etc/init.d/"[0-9][0-9]_*.sh; do
+    [ -x "$_s" ] || continue
+    _rmn=$((_rmn + 1))
+    env -i PATH="$RM/stub:/usr/bin:/bin" bash "$_s" start >/dev/null \
+        || { echo "  FAIL  $(basename "$_s") start exits 0"; exit 1; }
+done
+[ "$_rmn" -gt 0 ] && grep -qx 'mkdir -p /run/media' "$RM/calls" \
+    && grep -qx 'chown root:root /run/media' "$RM/calls" \
+    && grep -qx 'chmod 0755 /run/media' "$RM/calls" \
+    || { echo "  FAIL  kdos-appbox's package makes /run/media, root's at 0755, from a script rcS runs"
+         ls -l "$RM/pkg/etc/init.d" 2>&1; cat "$RM/calls" 2>/dev/null; exit 1; }
+grep -q '/run/media' fs/etc/init.d/rcS \
+    && { echo "  FAIL  rcS leaves /run/media to kdos-appbox's script"; exit 1; }
+echo "  ok    kdos-appbox's package makes /run/media at every boot, from a script every rcS runs"
 # A STORE IMAGE'S ENTRY THAT IS A LINK names a file in the image: Discord's
 # discord.desktop is `../discord/discord.desktop`. Copied out as a link it
 # dangles on the host and the application gets no launcher, so the file it
@@ -20532,6 +20712,71 @@ if fail:
     sys.exit(1)
 print('  three releases newest first, markup carried as text, a lost entry and broken XML refused')
 EOS
+
+echo
+echo "==> kdos.dev's licence limits: the ISO's ports by the terms their licences set"
+# The spec sheet and the press kit name every port of the ISO whose licence
+# limits passing it on, read from ports/base's closure. Here a made-up tree
+# holds one port of each kind in the closure, one behind ports/buildonly and
+# one outside it, and a licence id nobody has read must stop the run.
+_ll=$(mktemp -d)
+python3 -B -I - "$PWD/script/site" "$_ll" <<'EOS' || { rm -rf "$_ll"; exit 1; }
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import mksite
+tree = sys.argv[2]
+def port(name, lic, deps=''):
+    d = os.path.join(tree, 'ports', 'core', 'shelf', name)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, 'kpkgbuild'), 'w') as f:
+        f.write('name = %s\nversion = 1\nrelease = 1\nlicense = %s\ndepends = %s\n'
+                % (name, lic, deps))
+def lists(base, buildonly=''):
+    with open(os.path.join(tree, 'ports', 'base'), 'w') as f:
+        f.write('# seeds\n%s\n' % base)
+    with open(os.path.join(tree, 'ports', 'buildonly'), 'w') as f:
+        f.write(buildonly + '\n')
+port('top', 'MIT AND LicenseRef-KDE-Accepted-GPL', 'core9x fw aac tool')
+port('core9x', 'LicenseRef-Snes9x')
+port('fw', 'LicenseRef-linux-firmware')
+port('aac', 'FDK-AAC')
+port('tool', 'GPL-2.0-or-later', 'buildgx')
+port('buildgx', 'LicenseRef-Genesis-Plus-GX')
+port('elsewhere', 'CC-BY-NC-4.0')
+lists('top', 'buildgx')
+fail = []
+got = mksite.licence_limits(tree)
+want = {'sale': ['core9x'], 'binary': ['fw'], 'other': ['aac']}
+if got != want:
+    fail.append('limits %s, want %s' % (got, want))
+for name, lic in (('mystery', 'LicenseRef-Made-Up'), ('noncom', 'CC-BY-NC-SA-4.0'),
+                  ('noderiv', 'MIT OR CC-BY-ND-4.0')):
+    port(name, lic)
+    lists('top ' + name, 'buildgx')
+    try:
+        mksite.licence_limits(tree)
+        fail.append('%s (%s) in the closure was let through unread' % (name, lic))
+    except mksite.SiteError as e:
+        if name not in str(e) or lic.split()[-1] not in str(e):
+            fail.append('%s refused without naming it and its licence: %s' % (name, e))
+lists('top', 'buildgx')
+if fail:
+    print('  ' + '\n  '.join(fail))
+    sys.exit(1)
+print('  one port per kind found through depends, ports/buildonly and the rest of the tree '
+      'left out, an unread LicenseRef, NC or ND id refused')
+EOS
+rm -rf "$_ll"
+
+echo
+echo "==> plasma-probe.sh --box finds a box's windows by the box's own name"
+# A boxed window's desktop file and security-context app id are its launcher
+# id, `<box>` or `<box>.<stem>`, with the box name whole (a store box is
+# `app.<id>`). The probe's self-test holds that on window lines of each kind,
+# and a box whose name only begins another's must not take its window.
+sh testing/plasma-probe.sh --self-test > "$OUT/plasmaprobe" 2>&1 \
+    || { echo "  FAIL  plasma-probe.sh --self-test"; cat "$OUT/plasmaprobe"; exit 1; }
+echo "  $(tail -n 1 "$OUT/plasmaprobe")"
 
 # The boot-art generators rewrite committed pictures in place, so any
 # argument but none and --check must leave both pictures untouched: --help

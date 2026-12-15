@@ -11,7 +11,8 @@
  *       the A/B decision for an erase plan on a disk of that size:
  *       `ab=<0|1> slot=<MiB> swap=<MiB> part_swap=<n> part_root=<n>`
  *   harness write <answers> <root>
- *       the login, look, keyboard and formats writers into a fixture root
+ *       the login, look, screen-reader, keyboard and formats writers into
+ *       a fixture root
  *   harness zone <zoneinfo> <zone>
  *       the country ki_zone_country gives <zone>, and exit 0; exit 1 with
  *       nothing printed for none
@@ -71,6 +72,12 @@
  *   harness udevmodel <udev-data-file> <sysfs-model>
  *       the model the probe shows for a disk whose sysfs model is
  *       <sysfs-model> and whose udev record is the file
+ *   harness clash <root> <old-name> <new-name>
+ *       the database under <root> the Accounts step refuses renaming
+ *       <old-name> onto, `/etc/passwd` or `/etc/group`, or `none`
+ *   harness reserved
+ *       the user names the answers check refuses, one per line, read as
+ *       kinstall reads them ($KDOS_LIVE_ROOT for /)
  *   harness copyfile <src> <dst>
  *       ki_copy_file, as the Bootloader step places a file on the ESP:
  *       exit 0 for a whole copy, 1 when it reports a failure
@@ -208,7 +215,8 @@ int main(int argc, char **argv)
 		if (ki_write_keyboard(argv[3], err, sizeof(err)) ||
 		    ki_write_formats(argv[3], err, sizeof(err)) ||
 		    ki_write_login(argv[3], err, sizeof(err)) ||
-		    ki_write_look(argv[3], err, sizeof(err))) {
+		    ki_write_look(argv[3], err, sizeof(err)) ||
+		    ki_write_screen_reader(argv[3], err, sizeof(err))) {
 			fprintf(stderr, "harness: %s\n", err);
 			return 1;
 		}
@@ -522,6 +530,17 @@ int main(int argc, char **argv)
 			if (ki_nvram_stale(line, argv[2], argv[3], num))
 				printf("%s\n", num);
 		}
+		return 0;
+	}
+	if (argc == 5 && !strcmp(argv[1], "clash")) {
+		const char *db = ki_account_clash(argv[2], argv[3], argv[4]);
+
+		printf("%s\n", db ? db : "none");
+		return 0;
+	}
+	if (argc == 2 && !strcmp(argv[1], "reserved")) {
+		for (const char *const *r = ki_reserved_names(); *r; r++)
+			printf("%s\n", *r);
 		return 0;
 	}
 	if (argc == 4 && !strcmp(argv[1], "copyfile"))

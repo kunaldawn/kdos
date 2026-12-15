@@ -39,7 +39,7 @@ Each row answers one question a review or a listing asks about the system.
 | Kernel | Linux {{LINUX}} |
 | Package management | `kpkg`, KDOS's own package manager, written in C, with `kdos update` and Discover over it. There are {{PORTS}} native packages, called *ports*. Every one is prebuilt for the release, and you can also build it on the machine from its recipe, the files that describe its build. Packages are `.tar.xz` files |
 | Release model | Fixed releases, not rolling: a machine changes version only when it takes the next release |
-| Licence | MIT for KDOS's own code, except {{LICENCE_OTHER}}, which derive from other projects and keep their licences; each upstream project's own licence for the rest ([Licence](page:build#licence)) |
+| Licence | MIT for KDOS's own code, except {{LICENCE_OTHER}}, which derive from other projects and keep their licences; each upstream project's own licence for the rest ([Licence](page:build#licence)). A few components on the ISO may not be sold ([Components with redistribution limits](#components-with-redistribution-limits)) |
 | Developer | {{AUTHOR}} |
 | Support | [GitHub issues]({{ISSUES}}), for bugs and questions alike; there is no forum or mailing list |
 | Release | {{VERSION}}, a live ISO under {{ISO_LIMIT}} that installs to disk. A live ISO is a disc image that starts the system without installing it |
@@ -112,3 +112,23 @@ Know these before you try it:
 
 [Known gaps](book:06-reference/known-gaps.md) lists every gap, and
 [Status](book:06-reference/status.md) how mature each part is, with the evidence.
+
+## Components with redistribution limits
+
+Anyone may download KDOS {{VERSION}}, copy it and give it away. A few components on the ISO are
+under licences that limit how they may be passed on, and so limit how a copy of the ISO may be
+passed on. They fall into three kinds:
+
+- **Not for sale:** {{LIMIT_SALE}}. Their licences let anyone copy them and give them away, but
+  not sell them, charge a fee for distributing them or put them in a commercial product. A copy
+  of the ISO that is sold, or that comes with something sold, has to leave them out.
+- **Unmodified binaries:** {{LIMIT_BINARY}}. These carry firmware from the linux-firmware
+  collection and Intel's processor microcode. Many of their files may be passed on only as the
+  unmodified binary files, and some may not be reverse engineered.
+- **Conditions on use:** {{LIMIT_OTHER}}. They may be passed on freely, but their licences grant
+  no patent licence, or license the specification files a package is built from only for
+  implementing and evaluating that specification.
+
+Every other component is under its upstream project's licence, and none of those forbids selling
+it or passing it on. On a KDOS machine, `kpkg info <port>` names a package's licence and
+`/usr/share/licenses/<port>/` holds the texts.

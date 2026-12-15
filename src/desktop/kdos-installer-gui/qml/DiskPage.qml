@@ -489,7 +489,9 @@ WizardPage {
             Layout.fillWidth: true
             Layout.maximumWidth: page.noteWidth
             wrapMode: Text.Wrap
-            text: i18n("This disk holds two slots.")
+            text: page.plan.lvm && page.plan.lvm.slot_mb
+                  ? i18n("This disk holds two slots of %1 each.", Backend.formatSize(page.plan.lvm.slot_mb * 1048576))
+                  : i18n("This disk holds two slots.")
         }
         Kirigami.InlineMessage {
             visible: page.answers.plan === "wipe" && page.parts.length > 0

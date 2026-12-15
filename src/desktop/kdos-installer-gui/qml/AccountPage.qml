@@ -37,6 +37,9 @@ WizardPage {
         if (answers.hostname.length === 0) {
             return i18n("Give the computer a name.");
         }
+        if (answers.hostname.length > 63) {
+            return i18n("The computer's name can be at most 63 characters long.");
+        }
         if (!answers.hostnameOk(answers.hostname)) {
             return i18n("The computer's name may hold letters a–z, digits and dashes, and not start or end with a dash.");
         }
@@ -49,6 +52,9 @@ WizardPage {
         if (!answers.rootLocked && rootPass.text !== rootAgain.text) {
             return i18n("Give root a password, typed twice the same, or lock root.");
         }
+        if (!answers.rootLocked && !answers.secretFits(rootPass.text)) {
+            return i18n("Root's password can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.");
+        }
         if (!answers.rootLocked && !answers.fitsAnswerFile(rootPass.text)) {
             return i18n("Root's password cannot start or end with a space here.");
         }
@@ -58,8 +64,14 @@ WizardPage {
         if (fullname.text.trim().length === 0) {
             return i18n("Type your name.");
         }
+        if (!answers.fullnameFits(fullname.text)) {
+            return i18n("Your name can be at most 63 bytes long: 63 letters a–z, fewer in other scripts.");
+        }
         if (!answers.fullnameOk(fullname.text)) {
             return i18n("Your name cannot hold a colon.");
+        }
+        if (answers.username.length > 32) {
+            return i18n("The user name can be at most 32 characters long.");
         }
         if (!answers.usernameOk(answers.username)) {
             return i18n("The user name may hold lowercase letters, digits, - and _, and start with a letter or _.");
@@ -75,6 +87,9 @@ WizardPage {
         }
         if (pass.text !== again.text) {
             return i18n("The two passwords do not match.");
+        }
+        if (!answers.secretFits(pass.text)) {
+            return i18n("A password can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.");
         }
         if (!answers.fitsAnswerFile(pass.text)) {
             return i18n("A password cannot start or end with a space here.");

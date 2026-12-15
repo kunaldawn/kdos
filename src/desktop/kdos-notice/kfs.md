@@ -13,7 +13,7 @@ The session's autostart starts it at login (`/usr/share/kdos/xdg/autostart/kdos-
 | Notice | From | Stays until dismissed |
 |---|---|---|
 | "Firefox ESR and Konsole were updated", or "The desktop was updated" with Log Out | `kdos restarts --json` | yes |
-| "3 known vulnerabilities in installed packages" | `kdos cve --json` | yes |
+| "3 known vulnerabilities in installed packages", on an installed system only | `kdos cve --json` | yes |
 | "Running KDOS 0.3 on trial" | `kdos-bootctl status --json` | no |
 | "Your last update didn't start" | `kdos-bootctl status --json` | no |
 | "firefox-esr in the box www was closed to free memory" | `status` on `/run/kdos-oomd.sock` | no |
@@ -41,6 +41,13 @@ and its whole CVE list), the boot and its slot, or the failed slot. It posts onl
 - A command that did not answer changes nothing, so a missing secdb never withdraws a CVE notice.
 - The state file is read when kdos-notice starts, so deleting it announces everything once more at
   the next login.
+
+**The live medium gets no vulnerability notice.** Its findings are the image's, an update installed
+there lasts until the restart, and every live boot would open on the same notice. When `/` is an
+overlay in `/proc/mounts`, the test `kdos-bootctl` and Discover make, kdos-notice does not run
+`kdos cve` and treats the answer as no findings, which withdraws a notice still up. A mount table
+it cannot read is an installed system's. `KDOS_MOUNTS` names another table for the tests, which
+set an installed system's by default, because a container's own root is an overlay too.
 
 **Nothing polls a command.** kdos-notice watches files with inotify, the kernel's way of telling a
 program that a file or directory changed, and asks a command when a watch reports a change.

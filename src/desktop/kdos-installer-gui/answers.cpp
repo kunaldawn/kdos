@@ -136,6 +136,16 @@ void Answers::setReservedNames(const QStringList &names)
     }
 }
 
+bool Answers::secretFits(const QString &secret)
+{
+    return secret.toUtf8().size() <= 127;
+}
+
+bool Answers::fullnameFits(const QString &name)
+{
+    return name.toUtf8().size() <= 63;
+}
+
 bool Answers::fullnameOk(const QString &name)
 {
     for (const QChar c : name) {

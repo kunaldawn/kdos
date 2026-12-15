@@ -398,11 +398,12 @@ you close that window, the key raises it and does not start the program again.
 | `Meta+Shift+G` | `iamb`, chat |
 | `Meta+Shift+W` | `micro`, the editor |
 
-Only `lynx` is on every machine. One command installs the other six; the `khal` package brings
-`ikhal`. `sudo` runs the command with administrator rights:
+Only `lynx` is on every machine. `kdos update install` takes one name a command, so this loop
+installs the other six; the `khal` package brings `ikhal`. `sudo` runs each command with
+administrator rights:
 
 ```sh
-sudo kdos update install mc aerc rmpc khal iamb micro
+for p in mc aerc rmpc khal iamb micro; do sudo kdos update install "$p"; done
 ```
 
 Until a program is installed, its key opens a Konsole window titled after it, holding a shell.
@@ -514,7 +515,7 @@ KDOS posts a few notices of its own, through `kdos-notice`, a small program the 
 | Notice | Stays until dismissed |
 |---|---|
 | Programs or the desktop were updated and are still running the old version of a library or program, with Log Out for the desktop. Installing an application raises none | yes |
-| Known vulnerabilities in installed packages | yes |
+| Known vulnerabilities in installed packages, on an installed system: the live medium shows none, since an update installed there lasts only until the restart | yes |
 | Applications chosen during the install that are not installed yet, with Open Discover, which lists them under *Selected during install* | yes |
 | A device on this machine needs firmware that is not installed, naming the firmware package and the `kdos firmware sync` that installs it | yes |
 | This version is running on trial after an update | no |
@@ -566,7 +567,7 @@ are always there. Each of the other three appears once what it runs is installed
 | **Send with a Code Word** | Sends the selected files or folders to another machine over one code word, with [`kdos share`](../04-programs/kdos-command.md#kdos-share), in a Konsole window that shows the code and its QR code |
 | **Git Status Here** | On a folder: opens lazygit in Konsole there. Offered once `lazygit` is installed (`sudo kdos update install lazygit`) |
 | **Verify** | On any file: checks it against a `.sha256`, `.sha512`, `SHA256SUMS` or `SHA512SUMS` beside it, and a `.kpack`'s or a package's KDOS signature, with [`kdos verify`](../04-programs/kdos-command.md#kdos-verify), and says in a notification whether it matched |
-| **Transcribe** | On a local audio or video file: writes its speech as text beside it, with the local Whisper model. Offered only while `whisper-cli` and a model are installed, which the image carries neither of: `sudo kdos update install whisper.cpp whisper-model-base-en` brings both |
+| **Transcribe** | On a local audio or video file: writes its speech as text beside it, with the local Whisper model. Offered only while `whisper-cli` and a model are installed, which the image carries neither of: `sudo kdos update install whisper.cpp` and `sudo kdos update install whisper-model-base-en` bring them |
 
 Double-clicking a `.ktar` application set or a `.kpack` pack opens it in Discover, which installs it
 offline (see [Carrying a set to another machine](applications.md#carrying-a-set-to-another-machine)).

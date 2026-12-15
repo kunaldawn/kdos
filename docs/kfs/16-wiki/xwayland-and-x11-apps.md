@@ -86,7 +86,7 @@ two back ends, one for Wayland and one for X11, and an environment variable tell
 use. Every login shell exports the toolkits' back ends, and [Wayland]{.idx} comes first in each
 that has one:
 
-<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=82-93 pin=a3a54207979f -->
+<!-- kfs:include fs/etc/profile.d/10-wayland.sh lines=96-107 pin=a3a54207979f -->
 
 What that means for each toolkit:
 

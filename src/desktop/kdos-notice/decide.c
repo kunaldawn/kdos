@@ -230,7 +230,9 @@ int kn_decide_cve(const KnCve *c, const KnState *s, KnPost *out)
 
 	if (!c->ok)
 		return 0;
-	if (!c->n) {
+	/* The live medium posts none: as with no findings, a key the state
+	 * file holds is cleared, and a notice still up is withdrawn. */
+	if (c->live || !c->n) {
 		if (!s->key[KN_CVE][0])
 			return 0;
 		post_close(KN_CVE, out);

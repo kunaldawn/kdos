@@ -75,7 +75,7 @@ script that brings the system up at boot. The service scripts are run by this lo
 writes each script's output to a log and skips any script with a marker under
 `/etc/service.disabled/`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=199-239 pin=5e326058e8e1 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=192-232 pin=5e326058e8e1 -->
 
 ## Usage
 

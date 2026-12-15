@@ -778,6 +778,16 @@ def selftest():
             expect(True, "surfaces/%s.json loads" % n)
         except (SystemExit, ValueError) as e:
             expect(False, "surfaces/%s.json loads: %s" % (n, e))
+    # A clock on a page is masked, or its golden fails the next minute: the
+    # installer's Welcome page names the zone's local time.
+    for n in ("installer", "installer-pages"):
+        m = load_surface(n)["mask"]
+        for clock in ("Local time in UTC: 13:42",
+                      "Local time in America/New_York: 9:05 PM"):
+            expect(masked("label", clock, m) == "<masked>",
+                   "surfaces/%s.json masks %r" % (n, clock))
+        expect(masked("label", "Next", m) == "Next",
+               "surfaces/%s.json leaves a plain label" % n)
     print("atspi selftest: %d failed" % fails)
     return 1 if fails else 0
 

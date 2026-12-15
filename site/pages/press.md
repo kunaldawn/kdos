@@ -21,7 +21,10 @@ a software listing. It gathers what you need in one place:
 - every screenshot at full size;
 - how to reach the author.
 
-You may use any of it to write about KDOS.
+You may quote the descriptions and the facts, and use the artwork and the screenshots, to write
+about KDOS. [Using the artwork](#using-the-artwork) gives the licences of the pictures, and
+[Components with redistribution limits](#components-with-redistribution-limits) names the parts
+of KDOS itself that may not be sold.
 
 ## Descriptions
 
@@ -93,7 +96,7 @@ release ships.
 | Status | An early release by one person, tested in virtual machines; [what does not work yet](page:specs#status-and-limits) |
 | Documentation | Two books: the KDOS book, {{PARTS}} parts and {{CHAPTERS}} chapters, and *KDOS from Scratch* |
 | Developer | {{AUTHOR}}, India |
-| Licence | MIT for KDOS's own code, with [named exceptions](page:build#licence); each upstream project's own licence for the rest |
+| Licence | MIT for KDOS's own code, with [named exceptions](page:build#licence); each upstream project's own licence for the rest. A few components on the ISO [may not be sold](#components-with-redistribution-limits) |
 :::
 
 For more detail, [the spec sheet](page:specs) has every fact, and
@@ -192,8 +195,23 @@ licence is stated for them.
 
 The screenshots also show KDE Plasma and other upstream programs, which keep their own licences.
 
-If you want to use any of it for something other than writing about KDOS, ask first in an
-[issue on GitHub]({{ISSUES}}).
+If you want to use the artwork or the screenshots for something other than writing about KDOS,
+ask first in an [issue on GitHub]({{ISSUES}}).
+
+## Components with redistribution limits
+
+Anyone may download KDOS, copy it and give it away. A few components on the ISO are under
+licences that limit how they, and so a copy of the ISO, may be passed on:
+
+- **Not for sale:** {{LIMIT_SALE}}. Their licences forbid selling them, charging a fee for
+  distributing them or putting them in a commercial product, so a copy of the ISO that is sold
+  has to leave them out.
+- **Unmodified binaries:** {{LIMIT_BINARY}}, the firmware and processor microcode. Many of their
+  files may be passed on only unmodified.
+- **Conditions on use:** {{LIMIT_OTHER}}. Their licences grant no patent licence, or license the
+  files a package is built from for a stated purpose only.
+
+The [spec sheet](page:specs#components-with-redistribution-limits) says more about each kind.
 
 ## Contact
 

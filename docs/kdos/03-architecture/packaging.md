@@ -181,6 +181,7 @@ tools that work on the whole tree and not on one recipe:
 | `shelves` | The closed list of shelves |
 | `base`, `buildonly`, `groups` | What the installation medium carries, which ports only a build needs, and the named sets of applications a machine installs in one step (see [The base image](#the-base-image)) |
 | `buildheaders` | The build-only ports whose headers other packages' headers include, which a build on an installed machine installs first (see [Building here](#building-here)) |
+| `accounts` | The number every account of the image keeps, and every account a port makes, which the image carries as `/ports/accounts` for the installer's user-name check (see [Account numbers](../05-developer/build-system.md#account-numbers)) |
 | `unbuilt` | The recipes no phase builds on purpose (see [Phases, package lists and shelves](#phases-package-lists-and-shelves)) |
 | `RELEASE` | The release notes the image carries as `/ports/RELEASE` (see [Updating a machine](#updating-a-machine)) |
 | `sources.idx` | The source index (see [Where sources come from](#where-sources-come-from)) |
@@ -3227,7 +3228,19 @@ What a fetch checks:
 
 A package is **behind** when its installed version, or at an equal version its release, is older
 than what its recipe pins. A recipe changed without a `version =` or `release =` bump is not an
-update.
+update. A machine with one slot takes nothing else: it updates in place, package by package, and
+keeps its build of every package that is not behind. So a port whose package installs or does
+something the previous release's did not raises its `release` at an unchanged version, and every
+port under `src/` changed since that release does. `testing/updatecompat.sh` fails a port at the
+previous release's version and release with another recipe hash, unless the port is outside
+`src/` and `ports/kept-v0.3` gives the reason the kept build serves (see
+[Testing](../05-developer/testing.md#updatecompatsh)). Such a machine also keeps the files KDOS
+ships from `fs/`, `rcS` and the service scripts among them, at the release it was installed from
+(see [Known gaps](../06-reference/known-gaps.md#an-update-in-place-leaves-the-files-kdos-ships-from-fs-at-the-installed-releases)).
+So a step a package needs at boot ships in that package, as a numbered script in `/etc/init.d`,
+which every `rcS` runs, and a program the previous release's `fs/` runs keeps its name in the
+package that ships it, as a link if upstream renamed it; `updatecompat.sh` fails a candidate that
+drops one.
 
 ### The three lanes
 

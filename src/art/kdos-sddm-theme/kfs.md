@@ -55,7 +55,7 @@ no KDOS palette made.
 ## Notes
 
 `kdos-sddm.patch` makes the Breeze greeter the KDOS one. It is KDOS's own and not for upstream.
-It changes six things:
+It changes seven things:
 
 - **The mark and background.** `theme.conf` shows the KDOS mark (`distributor-logo-kdos` from
   [kdos-icons](#port-kdos-icons)) and takes its background from
@@ -72,6 +72,11 @@ It changes six things:
 - **Meta+Alt+S starts Orca**, the screen reader, as it does in a session. The greeter's KWin,
   the compositor that puts its window on the screen, runs without global shortcuts, so the greeter
   binds the chord itself.
+- **Orca starts by itself** as the greeter appears when the `sddm` account's
+  `/var/lib/sddm/.config/kaccessrc` has `[ScreenReader] Enabled=true`, the key a session's
+  chord writes. `kinstall` writes it on a machine installed with Orca on. The theme reads the file
+  with XMLHttpRequest, as it reads the release, and the last `Enabled` line of the group decides,
+  as in KConfig; a file it cannot read leaves Orca to the chord.
 - **A fade through black.** The screen fades in out of black, and back to black on a login. The
   display mode set on either side of the greeter then falls inside a black frame.
 - **No Hibernate button where hibernation is impossible.** Hibernation saves the contents of
@@ -89,10 +94,11 @@ splash give. The release comes from one of two places:
 - On a root with no such record, `/etc/os-release`'s `VERSION_ID`, with `+BUILD_ID` when it has
   one.
 
-The theme is written in QML, Qt's language for describing interfaces, and QML reads these files
-with `XMLHttpRequest`. Qt refuses that for a local file unless `QML_XHR_ALLOW_FILE_READ=1` is in
-the environment, so `/etc/sddm.conf.d/00-kdos.conf` puts it in `GreeterEnvironment`. A file that
-cannot be read leaves "KDOS · Plasma by KDE". `genpreview.py` draws that release-free credit,
+The theme is written in QML, Qt's language for describing interfaces, and QML reads these files,
+and the `sddm` account's `kaccessrc` that starts Orca, with `XMLHttpRequest`. Qt refuses that for
+a local file unless `QML_XHR_ALLOW_FILE_READ=1` is in the environment, so
+`/etc/sddm.conf.d/00-kdos.conf` puts it in `GreeterEnvironment`; without it the greeter starts no
+Orca by itself. A release file that cannot be read leaves "KDOS · Plasma by KDE". `genpreview.py` draws that release-free credit,
 since the preview stands for the theme and not one image.
 
 **The lock screen as the login.** On a machine that logs in automatically into a locked session,

@@ -1086,6 +1086,7 @@ staged tree holds:
 - `ports/buildonly` (the build-only ports `kdos update` keeps out of a prebuilt plan);
 - `ports/buildheaders` (the build-only ports it installs prebuilt anyway, because installed
   packages' headers include them);
+- `ports/accounts` (every account a port makes, which the installer refuses as a user name);
 - `src/` at `/ports/src` for the programs of our own, whose sources no archive holds;
 - `docs/kdos`, `docs/screenshots` and `docs/kfs` under `/ports/docs`, and `script/book` at
   `/ports/script/book`.

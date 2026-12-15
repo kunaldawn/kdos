@@ -601,7 +601,8 @@ from strongest to weakest:
 
 1. the account's own file in `~/.config`;
 2. the account's Plasma defaults in `~/.config/kdedefaults`, written from the global theme, inside a
-   Plasma session only;
+   Plasma session and in every login shell, where `/etc/profile.d/10-wayland.sh` puts the directory
+   first so that a console reads the accent the desktop wears;
 3. the administrator's `/etc/xdg`;
 4. KDOS's `/usr/share/kdos/xdg`.
 

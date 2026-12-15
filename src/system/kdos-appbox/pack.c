@@ -610,8 +610,9 @@ int pack_box_create(const Profile *p, const char *merged,
 	 * reaches the box as it is made and leaves it when it is unmounted. The
 	 * source is /run/media itself, never one stick's mount, because crun
 	 * stats every bind source at each start and a box whose source is gone
-	 * never starts again; rcS makes /run/media at every boot, before any
-	 * login. A host without it binds nothing. A private home is a box kept
+	 * never starts again; this package's /etc/init.d/16_run-media.sh makes
+	 * /run/media at every boot, before any login. A host without it binds
+	 * nothing. A private home is a box kept
 	 * away from the user's files, and gets none of them.
 	 */
 	if (!p->privhome && kb_is_dir(run_media())) {

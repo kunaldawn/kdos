@@ -161,13 +161,6 @@ chmod 1777 /tmp
 mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
 chown root:root /tmp/.X11-unix /tmp/.ICE-unix
 chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
-# /run/media, root's at 0755, where udisks mounts a removable device under
-# /run/media/<user>. Every box with a shared home binds it in when the box is
-# made, and crun refuses to start a box whose bind source is missing, so it
-# exists from boot on, before the first login can make or start a box.
-mkdir -p /run/media
-chown root:root /run/media
-chmod 0755 /run/media
 # fstab may carry a swap entry (the installer writes one for a swap partition
 # or a /swapfile). `mount -a` ignores swap lines, and inittab already has the
 # matching swapoff on shutdown, so this is the only place it gets turned on.

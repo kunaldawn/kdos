@@ -19,7 +19,8 @@
  * WHEN IT LOOKS. Nothing here polls a command:
  *
  *   /var/lib/kpkg/db changes       a package was installed or removed: ask
- *   /var/lib/kdos/update.json      `kdos restarts`, `kdos cve` and `kdos
+ *   /var/lib/kdos/update.json      `kdos restarts`, `kdos cve` (not on the
+ *                                  live medium, facts.c) and `kdos
  *                                  firmware sync --dry-run`, and read the
  *                                  installer's records, once the database
  *                                  has been quiet for ten seconds, so an

@@ -26,7 +26,7 @@ The work is done by one script, `script/phases/70_image/105_ports.sh`. It does f
 The step starts by making an empty staging directory and copying the top-level files of `ports/`
 into it.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=57-76 pin=d96c32dc8c6f -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=59-78 pin=367b4ecb8f9e -->
 
 The build runs in the [chroot](../17-appendices/glossary.md#chroot): the root directory being
 built, entered as if it were `/`. There, `/ports` is a bind mount of the repository's `ports/`
@@ -43,7 +43,7 @@ Two details of the opening lines:
 - `umask 022` keeps the group and other write bits off everything the step creates. The umask is
   the shell setting that says which permission bits a new file does not get.
 
-Six files at the top of `ports/` are copied. If one is missing, the phase stops.
+Seven files at the top of `ports/` are copied. If one is missing, the phase stops.
 
 | File | What it is |
 |:--|:--|
@@ -53,13 +53,14 @@ Six files at the top of `ports/` are copied. If one is missing, the phase stops.
 | `ports/RELEASE` | the release notes that `kdos update notes` prints and What's New shows |
 | `ports/buildonly` | the build-only ports `kdos update` keeps out of a prebuilt plan |
 | `ports/buildheaders` | the build-only ports a build on the machine installs prebuilt, because installed packages' headers include them |
+| `ports/accounts` | every account name a port makes, with its number, which the installer refuses as a user name |
 
 A `RELEASE` over 16 KiB stops the phase, because `kdos update notes` reads only the first 16 KiB
 and would cut the rest off.
 
 Next the step copies the ports themselves, one directory at a time.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=78-104 pin=005ab5a0ade2 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=80-106 pin=005ab5a0ade2 -->
 
 A port lives at `/ports/core/<shelf>/<name>`, where the
 [shelf](../17-appendices/glossary.md#shelf) is the subject directory it is filed under. For each
@@ -87,7 +88,7 @@ ships. If the step finds no recipe at all under `/ports/core`, the phase stops.
 
 The step then copies KDOS's own programs and the two books.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=106-114 pin=ffe47f64821a -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=108-116 pin=ffe47f64821a -->
 
 `src/` is copied whole to `/ports/src`, because the programs of KDOS's own are built from it and no
 archive holds their sources. Its [areas](../17-appendices/glossary.md#area), the directories under
@@ -116,7 +117,7 @@ readable by all.
 
 The last part of the staging is a check that no source slipped through.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=116-124 pin=2ae9719ff407 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=118-126 pin=2ae9719ff407 -->
 
 A file over 16 MB under the copied `core/` is a source the filters above missed. It stops the
 phase, and the message names up to five such files. The staging then logs the number of ports,
@@ -127,7 +128,7 @@ files and programs of our own, and the size of the staged tree.
 This part of the step records which commit the tree is, and tells the image whose signatures to
 trust when it updates.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=161-194 pin=971c5de60f2f -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=163-196 pin=971c5de60f2f -->
 
 ### The stamp
 
@@ -195,7 +196,7 @@ The source offer tells whoever holds the image where to get the source of every 
 The step first works out which releases of the
 [source archive](../17-appendices/glossary.md#source-archive) hold those sources.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=213-233 pin=959efcc4c4c7 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=215-235 pin=959efcc4c4c7 -->
 
 The step reads every installed package's recipe, under `/ports/core` or `/kdos/src`, and collects
 the hash of every source it names. `/kdos` is the repository as the chroot sees it, so `/kdos/src`
@@ -207,7 +208,7 @@ The hashes the index does not hold are counted.
 
 Then it writes the file.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=235-261 pin=2ea75f8df3d3 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=237-263 pin=2ea75f8df3d3 -->
 
 `SOURCES` names:
 
@@ -254,6 +255,7 @@ appends it to `system.sfs`:
 /ports/RELEASE                the release notes
 /ports/buildonly
 /ports/buildheaders
+/ports/accounts               every account a port makes, by name and number
 /ports/TREE                   the commit, and the release on a clean tagged build
 /ports/src/                   the programs of KDOS's own
 /ports/docs/kdos/  /ports/docs/screenshots/  /ports/docs/kfs/

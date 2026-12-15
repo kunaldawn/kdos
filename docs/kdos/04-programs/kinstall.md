@@ -145,7 +145,7 @@ kinstall [options]
 | Option | Does |
 |---|---|
 | `--config FILE` | Read answers from `FILE`; `-` reads them from standard input, which is how the graphical installer passes the passwords without a file. Options later on the command line still apply |
-| `--save FILE` | Write the current answers (the defaults, any `--config` file and any `--theme`) to `FILE` and exit |
+| `--save FILE` | Write the current answers (the defaults, any `--config` file and any `--theme`) to `FILE` and exit; a file it cannot write is named on standard error with the reason ("kinstall: cannot write <FILE>: No such file or directory") and the exit status is 1 |
 | `--unattended` | Skip the wizard and install from the answers |
 | `--events json` | With `--unattended`: draw nothing, and write one JSON event per line on standard output. See [The event stream](#the-event-stream) |
 | `--dry-run` | Log every install command and execute none. The header shows **DRY RUN**, and the Layout page's **Open cfdisk** is disabled: see [Trying it without installing](#trying-it-without-installing) |
@@ -424,7 +424,10 @@ shows. (A hard-linked file is one file stored once under several names.) Three p
   - swap (none, a file or a partition, with its size in MiB). Swap is disk space the kernel uses
     when memory runs short;
   - **Two system slots for safe updates (LVM)**, which is ticked by default and is what gives the
-    machine two root slots (see [A root on LVM](#a-root-on-lvm));
+    machine two root slots (see [A root on LVM](#a-root-on-lvm)). The line under it gives each
+    slot's size on a disk that holds two ("slots A and B, 11G each; the swap and /home are shared
+    by both"), and on one that does not what two would need ("two slots need 29G; this disk holds
+    one only — updates will have no second root");
   - **Encrypt the root filesystem (LUKS2)** with its passphrase typed twice.
 
   A bar and a table show exactly what will be written. The bar numbers each partition in its
@@ -487,8 +490,11 @@ the erase plan if the reused root is to stay unencrypted.
 Under the passphrase pair the page names the console keymap the boot prompt types with, the one
 chosen on the Keyboard page, and says that a character it has no key for cannot be typed there.
 
-**What the Layout page refuses.** The page first refuses four things of its own:
+**What the Layout page refuses.** The page first refuses five things of its own:
 
+- a passphrase longer than 127 bytes ("the passphrase is longer than 127 bytes — make it
+  shorter"), which is refused rather than cut, since a cut passphrase is not the one typed at the
+  boot prompt;
 - an empty or mismatched passphrase;
 - a swap size of zero;
 - the `manual` plan before `cfdisk` has run;
@@ -497,6 +503,11 @@ chosen on the Keyboard page, and says that a character it has no key for cannot 
 It then asks `ki_target_check()`, the target check every install shares (see [Fallbacks, and how
 an unattended run ends](#fallbacks-and-how-an-unattended-run-ends)). That check refuses:
 
+- encryption with a swap partition beside one root ("an encrypted root cannot have a swap partition
+  outside it, where memory is written unencrypted — choose a swap file, or none"). That partition
+  lies outside the LUKS container, and memory paged out to it, the open container's key among it,
+  would be on the disk unencrypted. On the A/B layout the swap is a volume inside the container,
+  and a swap file is inside the encrypted root, so both are accepted;
 - encryption on an image without `cryptsetup`;
 - LVM on an image without `lvm`;
 - a volume-group name clash (see [A root on LVM](#a-root-on-lvm));
@@ -538,15 +549,22 @@ password is asked for twice.
 
 The page refuses:
 
+- a value longer than its limit, before any other rule, with the limit named ("the password is
+  longer than 127 bytes — make it shorter"): 63 bytes for the hostname and the full name, 32 for
+  the user name, 127 for the password and root's password. A limit counts bytes of UTF-8, so a
+  letter outside a–z takes two to four of them. A longer value is never cut: a cut password is not
+  the one typed at the login. Each field takes a few bytes past its limit, so what is typed past
+  it is kept and refused rather than dropped;
 - a malformed hostname ("a host name is letters a–z, digits and dashes, and does not start or end
   with a dash");
 - a malformed user name ("a user name is lowercase letters, digits, - and _, and starts with a
   letter or _");
-- a full name holding `:` or a control character, because it would split the `/etc/passwd` line;
+- a full name holding `:`, a control character or bytes that are not UTF-8: the first two would
+  split the `/etc/passwd` line, and every program that shows the name reads it as UTF-8;
 - an empty or mismatched password;
 - an empty or mismatched root password while root is unlocked (whether or not the install is OEM);
-- a user name that belongs to one of the accounts the image carries (`root`, `sddm`,
-  `plasma-setup` and the rest of `ki_reserved_names`, flagged beside the field as you type);
+- a user name the system already holds ("<name> belongs to the system — choose another user
+  name"), flagged beside the field as you type. See [Names the system holds](#names-the-system-holds);
 - a non-administrator while root is locked ("root is locked and <user> is not an administrator —
   nobody could ever gain privileges").
 
@@ -739,7 +757,7 @@ rather than run.
 | 7 | Firmware | Installs the firmware this machine's devices need and the medium does not carry, with `kdos firmware sync --root /mnt/kinstall` ([The firmware step](#the-firmware-step)) | — |
 | 8 | Configure | The swap file, `fstab`, hostname, time zone, keyboard, login screen, services, serial console | — |
 | 9 | Accounts | Users, passwords, groups, the new account's home | — |
-| 10 | Theme | Writes the accent and the desk the first login takes, the splash's and console's accent, and the login screen's look, and seeds `/etc/skel` and the new home in the accent | — |
+| 10 | Theme | Writes the accent and the desk the first login takes, the splash's and console's accent, and the login screen's look, seeds `/etc/skel` and the new home in the accent, and with `screen_reader` on turns Orca on for the login screen and the account (see [The screen reader](#the-screen-reader)) | — |
 | 11 | Slot B | Copies slot A, as it now stands, into the second root | The machine has one root |
 | 12 | Bootloader | Limine on the ESP, kernel and initramfs for each slot, the menu, the BIOS boot code ([Both firmwares](#both-firmwares)), and on UEFI firmware the NVRAM entry. The plan's line for the step names what this firmware gets: "Limine on the ESP, the BIOS boot code, the UEFI boot entry" on UEFI, "Limine on the ESP and the BIOS boot code" on BIOS | — |
 | 13 | Finish | Flushes and unmounts; on the erase plan, lets go of the disk's volume group and LUKS container | — |
@@ -1155,6 +1173,9 @@ A yes-or-no key is on when it is written `yes`, `true` or `1`, and off for anyth
 are read as a number instead (`format_esp`, `luks`, `lvm`, `root_locked`, `alien_apps`, `reboot`),
 and for those `1` is on.
 
+A text value longer than its limit in the table is refused by the answers check with the limit
+named, never cut. The limits count bytes of UTF-8.
+
 The table lists every key. LUKS is Linux's disk encryption, LVM is its logical volume manager, and
 XKB is the keyboard layout system the graphical session uses.
 
@@ -1173,19 +1194,20 @@ XKB is the keyboard layout system the graphical session uses.
 | `fstype` | `ext4`, `btrfs`, `xfs` or `f2fs` | `ext4` | An unknown name falls back to `ext4` |
 | `swap` | `file`, `partition` or `none` | `file` | **Any other value means `none`**. A swap partition is made only on the `wipe` plan; on `reuse`, `partition` means no swap at all. On the A/B layout either is a swap volume |
 | `swap_mb` | Megabytes | `4096` | |
-| `luks` | `1` or `0` | `0` | Encrypt the root with LUKS2. The wizard offers it only on the `wipe` plan; an answer file applies it to whichever root the plan names |
-| `luks_passphrase` | Text | none | Never written by `--save` |
+| `luks` | `1` or `0` | `0` | Encrypt the root with LUKS2. The wizard offers it only on the `wipe` plan; an answer file applies it to whichever root the plan names. Refused with `swap = partition` beside one root, whose swap partition would be outside the container |
+| `luks_passphrase` | Text, at most 127 bytes | none | Never written by `--save` |
 | `lvm` | `1` or `0` | `1` | Put the root on LVM, with the `wipe` plan. This is what gives the machine two root slots; see [A root on LVM](#a-root-on-lvm) |
-| `hostname` | Text | `kdos` | |
+| `hostname` | Text, at most 63 bytes | `kdos` | |
 | `oem` | yes or no | no | Make no account; the first person to start the machine makes one. See [An OEM install](#an-oem-install) |
-| `username` | Text | `kdos` | The live account is renamed to this |
-| `fullname` | Text | `KDOS User` | No `:` and no control character |
-| `password` | Text | none | The user's password. Never written by `--save`. **See the warning below** |
+| `username` | Text, at most 32 bytes | `kdos` | The live account is renamed to this. A name the system holds is refused; see [Names the system holds](#names-the-system-holds) |
+| `fullname` | UTF-8 text, at most 63 bytes | `KDOS User` | No `:` and no control character |
+| `password` | Text, at most 127 bytes | none | The user's password. Never written by `--save`. **See the warning below** |
 | `admin` | yes or no | yes | Keep the user in `wheel` |
-| `root_password` | Text | none | Used only when `root_locked = 0`. Never written by `--save` |
+| `root_password` | Text, at most 127 bytes | none | Used only when `root_locked = 0`. Never written by `--save` |
 | `root_locked` | `1` or `0` | `1` | A locked root has no password and cannot log in |
 | `autologin` | yes or no | no | See [The login](#the-login). Refused unless `luks = 1`, and on an OEM install |
 | `autologin_lock` | yes or no | yes | With `autologin`: the session starts behind the lock screen |
+| `screen_reader` | yes or no | the live session's | Orca speaks from the login screen and the first login. The default is whether Orca is on in the live session; see [The screen reader](#the-screen-reader) |
 | `theme` | An accent name | `bone` | One of the eight `libkcolor` schemes. The answers check refuses any other name; the terminal wizard given one draws itself in `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` | The panel layout the first login lays out. The answers check refuses any other name |
 | `alien_apps` | `1` or `0` | `1` | Copy the boxed-application container library |
@@ -1342,6 +1364,31 @@ The wizard then:
 
 The next boot shows the login screen, and the boot step does nothing.
 
+### The screen reader
+
+An install made with Orca on lands on a machine that speaks from its first screen. `screen_reader`
+defaults to the live session's own setting: on when the live account's `~/.config/kaccessrc` has
+`[ScreenReader] Enabled=true`, which the medium's **KDOS Live (screen reader)** entry and
+`Meta+Alt+S` both write (the last `Enabled` line of that group decides, as in KConfig). An answer
+file's `screen_reader = yes` or `no` overrides it, and `--dump plan` says which (`screen reader`,
+`"screen_reader"`).
+
+With it on, the Theme step writes `[ScreenReader] Enabled=true`, keeping every other key of an
+existing file, into:
+
+- the `sddm` account's `~/.config/kaccessrc` (`/var/lib/sddm`), which the KDOS login screen reads
+  as it appears, starting Orca as `Meta+Alt+S` there would;
+- the new account's `~/.config/kaccessrc`, the key Plasma's screen reader module reads at login to
+  start Orca;
+- on an OEM install, `/etc/skel/.config/kaccessrc` instead, so the account plasma-setup makes
+  starts with it.
+
+Each file is handed to its account. `Meta+Alt+S` turns Orca off in a session as on any machine; the
+login screen's file is root's to change (`sudo kwriteconfig6 --file
+/var/lib/sddm/.config/kaccessrc --group ScreenReader --key Enabled false`). A file that cannot be
+written is a warning, not a failed install. With it off nothing is written, and the login screen
+and the session start silent until `Meta+Alt+S`.
+
 ### Fallbacks, and how an unattended run ends
 
 This section covers what happens to a wrong answer: which mistakes are refused, which are quietly
@@ -1353,6 +1400,10 @@ replaced by a default, and how a run with nobody watching finishes.
 - no disk, or a disk path too long to hold;
 - an accent or a desk that is not one of the names above;
 - an XKB layout or variant holding a character XKB does not use;
+- a value longer than its limit: 127 bytes for the disk passphrase and the root password, 63 for
+  the hostname. Each field holds a few bytes past its limit, so a longer value is still longer
+  when it is checked and is refused with the limit named rather than cut short. This comes before
+  every rule below, which would otherwise judge a shortened value;
 - a malformed hostname;
 - a time zone that is not a zone name: `..`, an absolute path, a quote or a control character.
   The reason is that the `TZ` value is written between single quotes into a script every login
@@ -1360,13 +1411,16 @@ replaced by a default, and how a run with nobody watching finishes.
 - a missing or mismatched passphrase on an encrypted root;
 - a reuse plan with no ESP or root;
 - a swap size of zero;
-- an unlocked root with no root password or two that differ.
+- an unlocked root with no root password or two that differ;
+- an OEM install with automatic login, since it makes no account to log in.
 
 Unless the install is OEM, it also refuses:
 
-- a malformed user name or one of the accounts the image carries (such as `root`, `sddm`,
-  `polkitd` or `plasma-setup`);
-- a full name with `:` or a control character;
+- a user name, full name or password longer than its limit: 32, 63 and 127 bytes;
+- a malformed user name, or a name the system holds: every user and group of the live root, every
+  account `/ports/accounts` numbers and a fixed set (see
+  [Names the system holds](#names-the-system-holds));
+- a full name with `:`, a control character or bytes that are not UTF-8;
 - a missing or mismatched password;
 - a non-administrator with root locked;
 - automatic login on an unencrypted root.
@@ -1376,6 +1430,9 @@ machine as the probe saw it. It passes when:
 
 - the disk is one the probe found, and by `ki_disk_check()` it is not the boot medium, not
   read-only and at least the payload plus 768 MiB plus 2 GiB;
+- an encrypted root has no swap partition: on the erase plan with one root a swap partition lies
+  outside the LUKS container, and memory paged out to it is written unencrypted, so only a swap
+  file or none passes (on the two-slot layout the swap is a volume inside the container);
 - the tools the plan needs (`cryptsetup` for an encrypted root, `lvm` for the erase plan on LVM)
   are on the image;
 - no volume group named `kdos` has a physical volume or an active volume on another disk;
@@ -1392,9 +1449,28 @@ machine as the probe saw it. It passes when:
 - `--dump plan` prints the first refusal of either. That is how the graphical installer's Summary
   page refuses what the install would.
 
-A user name the answers check refuses because the image already carries an account of that name
-is listed as `reserved_names` in `--dump look`. The window's Account page reads that list and
-refuses the name too.
+### Names the system holds
+
+The install renames the live account `kdos` to the person's account in place. A name that
+`/etc/passwd` or `/etc/group` already holds would leave two lines of that name, and the first, the
+system account's, with its locked password and `/sbin/nologin`, is the one every login finds: the
+person could never log in. The answers check therefore refuses as a user name:
+
+- every user and group of the live root the copy is made from (`/`);
+- every name `/ports/accounts` gives a number to, which covers the accounts of ports installed
+  after the install: `useradd -r` would fail on a name a person holds;
+- `root`, `bin`, `daemon`, `sys`, `adm`, `nobody`, `messagebus`, `sddm`, `polkitd`, `sshd` and
+  `plasma-setup` on any machine.
+
+`kdos`, the live account, is left out, since it is the account renamed. The list is read once per
+run, sorted, and printed as `reserved_names` by `--dump look`. The window's Account page reads that
+list and refuses the name too. The Accounts step checks the target's own `passwd` and `group`
+again before it rewrites either, and fails with "<name> already names an account of the system in
+/etc/passwd — choose another user name" rather than write a second line.
+
+`$KDOS_LIVE_ROOT` names a directory to read in place of `/`, for a test: its `etc/passwd`,
+`etc/group`, `ports/accounts` and the live account's `kaccessrc` (see
+[The screen reader](#the-screen-reader)).
 
 **The fallbacks.** Three kinds of mistake fall back rather than fail. Each is read before the
 point of no return, and refusing there would leave nothing installed over a spelling mistake:
@@ -1560,7 +1636,9 @@ The rest of this section describes each dump in turn.
     first, and the graphical installer's Disk page shows it where the swap is chosen;
   - `root_free_bytes`, what one root keeps free after the copy and a swap file in it (null on the
     A/B layout). The text form prints it as `root free`;
-  - `root_low_bytes`, the 4 GiB under which a front end warns of it.
+  - `root_low_bytes`, the 4 GiB under which a front end warns of it;
+  - `screen_reader`, whether Orca will speak from the login screen and the first login (see
+    [The screen reader](#the-screen-reader)). The text form prints it as `screen reader`.
 
   *The filesystem and services.* The plan prints the `mkfs` command and the root's `fstab` line
   that the filesystem choice becomes, and the services turned off.
@@ -1674,7 +1752,7 @@ The rest of this section describes each dump in turn.
   to work out the room.
 - **`look`** lists the accents, each with its label and its global theme `org.kdos.<name>.desktop`,
   the desks, the default of each marked, and the user names the answers check refuses
-  (`reserved_names`).
+  (`reserved_names`, sorted; see [Names the system holds](#names-the-system-holds)).
 
 ## Trying it without installing
 
@@ -1720,10 +1798,14 @@ step all read the same row.
 
 | Filesystem | `mkfs` | Mount options | `fstab` pass | Swap file made with | Offered for |
 |---|---|---|---|---|---|
-| `ext4` | `mkfs.ext4 -F` | `defaults,noatime` | 1 | `fallocate` | The default: journalled, well understood, built into the kernel |
+| `ext4` | `mkfs.ext4 -F` | `defaults,noatime` | 1 | `fallocate` | The default: journalled, built into the kernel |
 | `btrfs` | `mkfs.btrfs -f` | `defaults,noatime,compress=zstd:3` | 0 | `btrfs filesystem mkswapfile` | Snapshots and transparent zstd compression |
-| `xfs` | `mkfs.xfs -f` | `defaults,noatime` | 0 | `dd` | Large files and parallel I/O; it cannot be shrunk |
-| `f2fs` | `mkfs.f2fs -f` | `defaults,noatime` | 0 | `dd` | Log-structured, for flash: a USB stick, an SD card or cheap eMMC |
+| `xfs` | `mkfs.xfs -f` | `defaults,noatime` | 0 | `dd` | Large files, parallel I/O; it cannot be shrunk |
+| `f2fs` | `mkfs.f2fs -f` | `defaults,noatime` | 0 | `dd` | Log-structured, for flash: a stick, an SD card, eMMC |
+
+The Layout page draws each row as the radio, the name and the note on one line of the 54-cell body
+an 80-column console leaves, so each note is at most 43 cells. A longer one wraps, and with every
+`mkfs` present, as on the medium, the page's diagram falls below an 80x33 screen.
 
 Three columns each prevent a failure that would only show up later:
 
@@ -1796,7 +1878,17 @@ version. Its size (`ki_slot_mb()`) is the larger of two figures:
 - the live system less the container library, plus half as much again for an update to grow into;
 - 30% (`KI_SLOT_SHARE`) of the group's room after the metadata and the swap.
 
-It is never less than 8 GiB, and it is rounded up to a whole GiB.
+It is never less than 11 GiB (`KI_SLOT_MIN_MB`), and it is rounded up to a whole GiB. The floor is
+the next release with the largest native group. 0.3's system copies 5.1 GiB and the `office` group
+adds 2.2 GiB in the slot, 7.3 GiB together. With a sixth more for a release's growth, the next
+release with the same group is about 8.5 GiB, which ext4 on 11 GiB holds with about 2 GiB left for
+the logs and the package cache. Half again the system alone leaves no room for a group, so a slot
+sized by it alone fills on the update after a group is installed (the measurement is in
+[Known gaps](../06-reference/known-gaps.md#a-v02-machine-with-small-slots-may-have-no-room-for-the-update-after-03)).
+
+With the floor, two slots, the least home and the ESP need a disk of about 26.5 GiB with no swap
+and 30.5 GiB with the default 4 GiB swap (`ab_need_bytes` in `--dump probe`). A smaller disk gets
+one root.
 
 The share is there because the medium carries the base alone. Every native group a person
 installs, at the install or later, goes into the slot, and its downloaded packages stay in the
@@ -1914,7 +2006,9 @@ which reads and writes in the clear.
 **What the Format step does.** With encryption on, whatever the plan (see the Layout page in
 [The pages](#the-pages)), the Format step runs
 `cryptsetup luksFormat --type luks2 --batch-mode --key-file=-` on the root partition and opens it
-as `/dev/mapper/kdosroot`.
+as `/dev/mapper/kdosroot`. It names no cipher, key size or key derivation, so the container takes
+`cryptsetup`'s compiled-in defaults, listed in
+[How the disk is encrypted](../02-user-guide/installation.md#how-the-disk-is-encrypted).
 
 The passphrase goes to `cryptsetup` on its standard input both times, never as an argument. An
 argument is readable through `/proc/<pid>/cmdline` by every process on the machine while the
@@ -1934,6 +2028,11 @@ unlocks first and looks second. The container's UUID is also recorded as `crypt_
 state, and on the A/B layout as `crypt_b` too, because both slots are volumes of the one group
 inside the one container (see
 [What the bootloader step writes](#what-the-bootloader-step-writes)).
+
+**The swap stays inside.** Beside one root a swap partition is a partition of its own, outside the
+container, so encryption with `swap = partition` there is refused (see the Layout page in
+[The pages](#the-pages)). On the A/B layout the swap is a volume of the group inside the container,
+and a swap file lives in the encrypted root.
 
 **The passphrase.** The passphrase is asked for at every boot; there is no recovery key. It is
 typed with the console keymap the install chose, which the bootloader step writes to the ESP as
@@ -2746,9 +2845,10 @@ probes them at once, for a disk attached since (see below for what it runs).
 *Erase the disk and install KDOS* lays the disk out with `kinstall`, with **Two system slots**
 ticked.
 
-- On a disk that holds two slots, a line says how an update uses them.
-- On a disk that does not, the box stays and a warning says that two slots need more room, that
-  this disk gets one, and that an update then cannot be undone. With the box left ticked the system
+- On a disk that holds two slots, a line says how an update uses them and another the size of each
+  slot ("This disk holds two slots of 11 GiB each.").
+- On a disk that does not, the box stays and a warning says how much two slots need, that this
+  disk gets one, and that an update then cannot be undone. With the box left ticked the system
   still goes on an LVM volume group, so a second slot can be added later.
 - Erasing a disk with partitions adds a warning naming each by type, label and size ("Erasing this
   disk destroys: …"), and erasing a physical volume a warning naming its group.
@@ -2799,6 +2899,9 @@ until the swap fits.
 - It also says the boot prompt types with the console keymap nearest the Keyboard page's layout,
   so a character that keymap has no key for cannot be typed there, and that a layout with no
   console keymap of its own types with the US map.
+- It refuses a passphrase over 127 bytes, the backend's limit, and a swap partition chosen on the
+  Disk page beside one root, which would lie outside the container ("An encrypted disk cannot have
+  a swap partition…"); on two slots the swap is a volume inside it.
 
 **Account.** Asks for your account (full name, user name, password twice, administrator) or an OEM
 install, automatic login on an encrypted root, the hostname, and whether root is locked or, if not,
@@ -2811,9 +2914,13 @@ root's password twice.
 - Tab from a first password field goes to its second, past the first field's reveal button;
   Shift+Tab from the second field reaches that button, and Space there shows or hides the text.
 - The page applies the backend's name rules. A user name is lowercase letters, digits, `-` and
-  `_`, starting with a letter or `_`, and must not be one of the image's own accounts. A hostname
-  is letters a–z, digits and dashes, not starting or ending with a dash; an empty one reads "Give
-  the computer a name."
+  `_`, starting with a letter or `_`, at most 32 characters, and must not be a name the system
+  holds (`--dump look`'s `reserved_names`). A hostname is letters a–z, digits and dashes, not
+  starting or ending with a dash, at most 63 characters; an empty one reads "Give the computer a
+  name."
+- It applies the backend's byte limits too, each refusal naming its limit: a full name of at most
+  63 bytes and each password of at most 127, counted in UTF-8, where a letter outside a–z takes
+  two to four bytes.
 
 **Look.** Asks for the accent and the desk. Each desk is drawn as a small screen in the colour
 scheme's roles: KDOS's panel along the bottom, Dock's top bar and floating dock, and Tiling's top

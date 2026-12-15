@@ -92,6 +92,9 @@ kdos/
 │   ├── removed-v0.3           the ports 0.3 drops from 0.2's tree, one `<name> <reason>` per line
 │   ├── holds-v0.3             the ports 0.3 keeps below their newest release, one
 │   │                          `<name> <version> <reason>` per line
+│   ├── kept-v0.3              the ports whose 0.2 build a one-slot machine keeps, at 0.2's
+│   │                          version and release with a changed recipe, one
+│   │                          `<name> <reason>` per line
 │   ├── base                   the seeds of what the installation medium carries
 │   ├── accounts               the uid or gid every account of the image keeps, one
 │   │                          `user|group <name> <number>` per line
@@ -266,7 +269,8 @@ kdos/
 │   │                         tree built from it
 │   ├── rclanes.sh            a built tree's tree, binhost and slot image, as a release candidate
 │   ├── updatecompat.sh       the published v0.2 update client against a release candidate,
-│   │                         and each hold in ports/holds-v0.3 against its recipe
+│   │                         each hold in ports/holds-v0.3 against its recipe, and the
+│   │                         builds a one-slot machine keeps against ports/kept-v0.3
 │   ├── recipemeta.py         every recipe's description, homepage and licence, and its catalogue row
 │   ├── optdeps.py            features a recipe switches off although a port provides them
 │   ├── visible-entries.allow the visible desktop entries preflight accepts though they read

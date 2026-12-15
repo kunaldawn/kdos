@@ -74,6 +74,13 @@ It ships in this package for the same reason as the link. With the file missing:
 
 Editing the catalogue is editing this port, and it rebuilds it.
 
+**The boot script.** `run-media.sh` installs as `/etc/init.d/16_run-media.sh`, which `rcS` runs
+with `start` at every boot. It makes `/run/media`, root's at mode `0755`, which every pack and
+store box with a shared home binds in when it is created; crun refuses to start a box whose bind
+source is missing, and `/run` starts empty. It ships here rather than in `fs/` because a machine
+updated in place keeps the `rcS` it was installed with, and takes this package (see
+[Mount points that must be right](../../../docs/kdos/03-architecture/boot-and-init.md#mount-points-that-must-be-right)).
+
 **Programs it runs.** Three of its `depends` are programs it runs rather than libraries it links:
 
 - `kdos-boxsock`, for every launch's tagged socket;

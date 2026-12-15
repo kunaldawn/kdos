@@ -10,7 +10,7 @@
 
 name        = kwin-script-kdos-window-memory
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS window memory for KWin — a program's window opens where its last one closed
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

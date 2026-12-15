@@ -495,8 +495,16 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (save_to)
-		return conf_save(save_to) == 0 ? 0 : 1;
+	/* A refused write is named with its cause: an exit status alone leaves
+	 * a script, or the person at the prompt, with an answer file that does
+	 * not exist and nothing saying so. */
+	if (save_to) {
+		if (conf_save(save_to) == 0)
+			return 0;
+		fprintf(stderr, "kinstall: cannot write %s: %s\n", save_to,
+			strerror(errno));
+		return 1;
+	}
 
 	/* A front end's own measurement, for a dump alone: an install that took
 	 * a size it did not measure would check the disk against a number

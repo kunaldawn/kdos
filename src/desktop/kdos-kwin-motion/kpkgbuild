@@ -10,7 +10,7 @@
 
 name        = kdos-kwin-motion
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS CRT motion for KWin — windows unfold and fold, the splash powers on, logout powers down
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

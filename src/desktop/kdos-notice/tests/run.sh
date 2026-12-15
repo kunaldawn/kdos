@@ -24,6 +24,12 @@ rm -rf "$D"
 mkdir -p "$D/state" "$D/data/applications"
 export XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data XDG_DATA_DIRS=$D/none
 export KDOS_NOTICE_BOOT_ID=boot-1
+# An installed system's mount table unless a step says otherwise: a test run
+# in a container has an overlay root, which is the live medium's test.
+printf '/dev/sda2 / ext4 rw,relatime 0 0\nproc /proc proc rw 0 0\n' > "$D/mounts-installed"
+printf '/dev/loop0 /run/kdos/medium squashfs ro 0 0\noverlay / overlay rw,lowerdir=/run/kdos/medium,upperdir=/run/kdos/upper/upper,workdir=/run/kdos/upper/work 0 0\n' \
+	> "$D/mounts-live"
+export KDOS_MOUNTS=$D/mounts-installed
 # An administrator's notices unless a step says otherwise: the account's own
 # primary group stands for wheel, whatever groups the host gives it.
 ADMIN=$(id -gn) NOADMIN=kdos-notice-nosuch-group
@@ -100,6 +106,16 @@ step cve "$F/cve-long-more.json"
 has "post cve replaces=1" "an id added past the first 511 bytes of a finding's list"
 has "summary 113 known vulnerabilities" "the count with the added id"
 ok "cve: once per set of findings, replaced, withdrawn, every id counted and compared"
+KDOS_MOUNTS=$D/mounts-live step cve "$F/cve-3.json"
+has "close cve" "the live medium withdraws a CVE notice already posted"
+KDOS_MOUNTS=$D/mounts-live step cve "$F/cve-3.json"
+has "none cve" "the live medium posts no CVE notice"
+hasnt "cves 3" "the live medium reads no findings"
+step cve "$F/cve-3.json"
+has "post cve" "an installed root posts the same findings"
+KDOS_MOUNTS=$D/missing-mounts step cve "$F/cve-2.json"
+has "post cve replaces=" "an unreadable mount table is an installed system's"
+ok "cve: none on the live medium, whatever the findings; an installed root still posts them"
 
 # ── the trial and the rollback ─────────────────────────────────────────
 step boot "$F/boot-trial.json"

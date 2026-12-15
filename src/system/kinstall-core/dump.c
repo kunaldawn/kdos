@@ -532,6 +532,8 @@ static void plan_dump(int json)
 		       : !cfg.autologin ? "the login screen"
 		       : cfg.autologin_lock ? "automatic, into a locked session"
 					    : "automatic");
+		printf("screen reader %s\n",
+		       cfg.screen_reader ? "on, from the login screen" : "off");
 		printf("keyboard      %s%s%s%s%s\n", cfg.keymap,
 		       cfg.xkb_layout[0] ? ", session " : "", cfg.xkb_layout,
 		       cfg.xkb_variant[0] ? " " : "", cfg.xkb_variant);
@@ -648,6 +650,8 @@ static void plan_dump(int json)
 	kb_buf_printf(&b, ", \"wheel\": %s, \"root_locked\": %s",
 		      cfg.user_wheel ? "true" : "false",
 		      cfg.root_locked ? "true" : "false");
+	kb_buf_printf(&b, ", \"screen_reader\": %s",
+		      cfg.screen_reader ? "true" : "false");
 	kb_buf_printf(&b, ", \"autologin\": %s, \"autologin_lock\": %s",
 		      cfg.autologin && !cfg.oem ? "true" : "false",
 		      cfg.autologin_lock ? "true" : "false");
@@ -1062,8 +1066,8 @@ static void look_dump(int json)
 			printf("desk          %s%s\n", ki_desks[i],
 			       i ? "" : "  (default)");
 		printf("reserved      ");
-		for (int i = 0; ki_reserved_names[i]; i++)
-			printf("%s%s", i ? " " : "", ki_reserved_names[i]);
+		for (int i = 0; ki_reserved_names()[i]; i++)
+			printf("%s%s", i ? " " : "", ki_reserved_names()[i]);
 		printf("\n");
 		return;
 	}
@@ -1092,9 +1096,9 @@ static void look_dump(int json)
 		kb_json_str(&b, ki_desks[i]);
 	}
 	kb_buf_str(&b, "],\n  \"reserved_names\": [");
-	for (int i = 0; ki_reserved_names[i]; i++) {
+	for (int i = 0; ki_reserved_names()[i]; i++) {
 		kb_buf_str(&b, i ? ", " : "");
-		kb_json_str(&b, ki_reserved_names[i]);
+		kb_json_str(&b, ki_reserved_names()[i]);
 	}
 	kb_buf_str(&b, "]\n}\n");
 	fwrite(b.p, 1, b.n, stdout);

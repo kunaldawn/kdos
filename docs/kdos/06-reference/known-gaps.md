@@ -1917,6 +1917,16 @@ The container the installer made on a 6 GB machine also opened on a 2 GB one.
 On hardware, keep the live medium at hand the first time an encrypted install boots. See
 [Encrypting the root](../02-user-guide/installation.md#encrypting-the-root).
 
+### The disk passphrase prompt is silent
+
+An encrypted root asks for its passphrase in the initramfs, before the root is open, as text on
+the splash (`DISK PASSPHRASE (attempt 1 of 3)`) or on `tty1`. No speech and no braille run there:
+Orca, Speech Dispatcher and BRLTTY live on the root. A person installing by ear gets a login screen
+and a session that speak (see
+[Installing with speech](../02-user-guide/accessibility.md#installing-with-speech)), but nothing
+says when the prompt is waiting. Type the passphrase and press Enter once the machine has had time
+to start; a wrong one is asked again up to three times.
+
 ### A disk-encryption key is typed, not sealed in the TPM
 
 A TPM is a security chip that can hold a key and release it only when the machine starts in a
@@ -1969,12 +1979,14 @@ makes `root_a` and `root_b`, copies the finished system into slot B, and records
 must hold:
 
 - two slots, each the largest of 1.5 times the installed system, 30% of the space left after the
-  swap, and 8 GiB;
+  swap, and 11 GiB;
 - the swap;
 - a home of 4 GiB plus the box store, which the copy puts in the home rather than in a slot.
 
-For the base system that is about 24.5 GiB with the default 4 GiB swap and 20.5 GiB with none:
-two 8 GiB slots, the swap, the 4 GiB home, the box store and a few megabytes of volume metadata.
+For the base system that is about 30.5 GiB with the default 4 GiB swap and 26.5 GiB with none:
+two 11 GiB slots, the swap, the 4 GiB home, the box store and a few megabytes of volume metadata.
+The 11 GiB floor holds the next release with the largest native group, `office`, and about 2 GiB
+more.
 
 Two figures for the system's size appear, and they differ:
 
@@ -1993,6 +2005,27 @@ a virtual machine. A second slot in a LUKS container of its own, recorded by han
 `set-slot`, has never been booted. What is measured for it is on the build host: rolling back from
 slot B to A hands back A's container and not B's, which is the failure the mechanism exists to
 prevent.
+
+### A v0.2 machine with small slots may have no room for the update after 0.3
+
+v0.2's installer made slots of at least 8 GiB, and of 8 or 9 GiB on a disk under about 30.5 GiB
+with no swap, or 34.5 GiB with the default 4 GiB swap; `df -h /` shows a size under 9.5G on such a
+slot. 0.3 fits it: the update was measured on 21025 MiB, the smallest two-slot disk v0.2 laid out,
+whose slot A held 0.2 and the `office` group, and slot B ended 99% full, 7.2 GiB of its 7.8 GiB
+filesystem used. The release after 0.3, a sixth larger if it grows as 0.3 did, does not fit an
+8 GiB slot and may not fit a 9 GiB one, and its update into the slot is then refused for room.
+0.3's installer makes each slot at least 11 GiB, so a fresh install of 0.3 does not meet this; an
+update does not resize v0.2's slots.
+
+On such a machine, before the update after 0.3:
+
+- make the update smaller: it writes the new system and every program installed into the other
+  slot, so remove the programs not used (`sudo kdos update remove <port>`; `kdos update
+  removable` lists what can go), and empty the package cache with `sudo kdos update prune`;
+- or reinstall 0.3 on the same disk. Under 26.5 GiB (30.5 GiB with the default swap) its
+  installer gives it one root of the whole disk, which updates in place from then on
+  (`sudo kdos update fetch`, then `sudo kdos update apply`), with no rollback. Copy the home
+  folder somewhere safe first.
 
 ### A one-slot v0.2 machine's update leaves out the dependencies a package gained
 
@@ -2023,17 +2056,21 @@ candidate: it boots to the login screen and Plasma with its firmware in place an
 behind, and of the programs it had, only Elisa fails. On the rows below them the failures were
 measured on the machine and its programs' links.
 
-The repair, after the update, installs the missing packages and adds each to the world set:
+The repair, after the update, installs the missing packages and adds each to the world set.
+`kdos update install` takes one port or group a command, v0.2's and v0.3's alike, so a list of
+several names is a usage error (exit 2) and the repair is one command per name:
 
 ```sh
-sudo kdos update install dragon-media-backend networkmanager-openconnect networkmanager-vpnc \
-    python3-yt-dlp-ejs quickjs-ng cdparanoia
+for p in dragon-media-backend networkmanager-openconnect networkmanager-vpnc \
+         python3-yt-dlp-ejs quickjs-ng cdparanoia; do
+    sudo kdos update install "$p"
+done
 ```
 
 On the v0.2 image that is 8 packages with their dependencies, 1.2 MiB to download. A machine that
-holds a program from the lower rows adds the names beside it. yt-dlp also reads the JavaScript
-engine from `/etc/yt-dlp/config`, which such a machine does not get (see the next entry), so it
-needs that file's one line, in a directory the machine does not have:
+holds a program from the lower rows adds the names beside it to the list. yt-dlp also reads the
+JavaScript engine from `/etc/yt-dlp/config`, which such a machine does not get (see the next
+entry), so it needs that file's one line, in a directory the machine does not have:
 
 ```sh
 sudo mkdir -p /etc/yt-dlp
@@ -2043,6 +2080,18 @@ echo '--js-runtimes quickjs' | sudo tee /etc/yt-dlp/config
 A machine with two slots takes the release's slot image instead, and its world step installs each
 world package the image lacks with every dependency the slot lacks. v0.3's own client installs a
 gained dependency with the package.
+
+### A one-slot v0.2 machine keeps v0.2's build of 33 ports
+
+The same in-place update takes a package only when its version or release moved. Every port
+whose 0.3 package installs or does something 0.2's does not has a raised `release`: all of
+KDOS's own under `src/`, and those of `ports/core` whose 0.3 build changed what they ship or that
+bind a private API of a library that moved (Qt, OCaml). The 33 ports `ports/kept-v0.3` names are
+at 0.2's version and release with a recipe 0.3 changed, and a one-slot machine keeps 0.2's build
+of each. The file gives each one's reason: a version-checker key, a patch description, debug
+information, or a flag that lets the newer toolchain build the same code. A new install or a
+machine with two slots has 0.3's builds. `testing/updatecompat.sh` holds the list to the recipes
+(see [Testing](../05-developer/testing.md#updatecompatsh)).
 
 ### An update with --root compiles against the running system
 
@@ -2174,11 +2223,25 @@ machine updated to the v0.3 candidate:
 - `/etc/os-release` still names 0.2, and so do the boot menu's entries.
   `/etc/kdos-release` follows the update.
 - `inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration and
-  `/usr/local/lib/kdos/session-common.sh` stay at 0.2's.
+  `/usr/local/lib/kdos/session-common.sh` stay at 0.2's. So what a 0.3 package needs at boot
+  ships in a package: `kdos-appbox` installs `16_run-media`, which makes the `/run/media` its
+  boxes bind, where 0.3's `rcS` would not reach such a machine. The script first runs at the
+  next boot, so a pack or store box first made between the update and that boot, with no stick
+  mounted since the machine started, is made without `/run/media` and shows no stick or second
+  disk. `kdos-box remove <name>` and the next launch make it again with it; a store box loses
+  what it wrote inside its container. And a program 0.2's scripts run keeps its name: 0.2's
+  `06_utmps` runs `/usr/bin/execline-cd`, which execline 2.10 calls `cd`, and the 0.3 `execline`
+  package links the old name to it.
 - What 0.3 added under `fs/` is absent: the service scripts for the virtual-machine guest tools,
   `/etc/yt-dlp/config`, and the list of 0.2's `/etc` files that
   [the settle](../03-architecture/boot-and-init.md#settling-a-slots-etc) reads, so the settle has
   nothing to act on.
+- `kpkg`, which `10_bootstrap` compiles into the root and no package owns, stays 0.2's, and every
+  later in-place update installs with it. It removes a directory an upgrade leaves out of a
+  package once the directory is empty, without asking whether another package lists it, which is
+  why the 0.3 `kdeconnect` package lists three of `hicolor-icon-theme`'s directories although it
+  installs nothing in them, where 0.2's installs its status icons. `kdos update` itself is
+  `kdos-tools`, a package, and is 0.3's after the update.
 - The packages new to the 0.3 base image are not installed, since the in-place update installs
   only what the machine holds and its world set. Each one is a `sudo kdos update install` away.
 
@@ -2995,11 +3058,13 @@ publishes such a copy. See [Developing](../05-developer/developing.md#where-sour
 
 ### Some packages may not go on sold media
 
-Six packages in the [binhost](glossary.md#binhost) are under terms that forbid commercial
+Seven packages in the [binhost](glossary.md#binhost) are under terms that forbid commercial
 distribution. An image or a medium that is sold must leave them out:
 
 - `libretro-snes9x`: the Snes9x licence forbids commercial distribution.
 - `libretro-genesis-plus-gx`: its licence forbids selling it or using it in a commercial product.
+- `7zip`: its RAR decoder is under the unRAR licence, which forbids charging a fee for
+  distributing it.
 - `devilutionx`: the Sustainable Use License allows distribution "only if you do so free of charge
   for non-commercial purposes".
 - `sideband`: under CC BY-NC-SA 4.0 and CC BY-NC-ND 4.0.
@@ -3010,8 +3075,18 @@ distribution. An image or a medium that is sold must leave them out:
 `mafft`'s ViennaRNA-based extensions (`license.extensions`) ask that anyone including them in a
 commercial product contact their authors first.
 
-The base image carries none of these packages. Only a medium that also carries the binhost or the
-source archive is affected.
+The installation medium carries the first three, since `ports/base` names them, so a copy of the
+ISO that is sold must be built without them. The other four reach only a medium that also carries
+the binhost or the source archive. The spec sheet on kdos.dev lists every component of the ISO
+whose licence limits passing it on, read from `ports/base` by `script/site/mksite.py`, which stops
+on a licence of the ISO it has not classified.
+
+### Firefox ESR and Thunderbird carry Mozilla's names without its permission
+
+Both ports are built with `--enable-official-branding`, so the browser and the mail program carry
+the Firefox and Thunderbird names and logos, with KDOS's patches applied. Mozilla's trademark
+policy asks that a modified build distributed under those names have its permission, and KDOS has
+none. Built without that flag, the two ports carry Mozilla's unbranded names and artwork instead.
 
 ### A clone does not check what it pushes unless you enable the hook
 

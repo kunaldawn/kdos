@@ -8,7 +8,9 @@
  *   decidetest — kdos-notice's facts and decisions with no bus
  *
  *   decidetest restarts FILE      `kdos restarts --json` as FILE says
- *   decidetest cve FILE           `kdos cve --json`
+ *   decidetest cve FILE           `kdos cve --json`, or the live
+ *                                 medium's answer when $KDOS_MOUNTS
+ *                                 names an overlay root
  *   decidetest boot FILE          `kdos-bootctl status --json`, both the
  *                                 rollback and the trial
  *   decidetest oom LINE PREV      a kdos-oomd status line, PREV kills seen
@@ -613,8 +615,10 @@ int main(int argc, char **argv)
 		KnCve *c = kb_calloc(1, sizeof(*c));
 		char *j = slurp(argv[2]);
 
-		kn_parse_cve(j, c);
-		printf("cves %d in %d\n", c->ncve, c->n);
+		if (!kn_cve_live(c))
+			kn_parse_cve(j, c);
+		printf("cves %d in %d%s\n", c->ncve, c->n,
+		       c->live ? " live" : "");
 		apply(kn_decide_cve(c, &st, &p), KN_CVE, &p);
 		free(j);
 		free(c);

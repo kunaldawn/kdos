@@ -78,6 +78,7 @@ typedef struct {
 
 typedef struct {
 	int ok;
+	int live;		/* the root is the live medium's      */
 	int n;
 	int ncve;		/* CVE ids across every finding       */
 	KnFinding f[KN_FINDINGS];
@@ -148,6 +149,11 @@ int kn_parse_season(const char *json, KnSeason *out);
  * empty file. */
 void kn_parse_pending(const char *apps, const char *groups,
 		      const char *titles, KnPending *out);
+
+/* 1 when `/` is the live medium's overlay, with `out` filled as the live
+ * medium's answer to `kdos cve`: answered, live, no findings. 0, touching
+ * nothing, on any other root. $KDOS_MOUNTS names another mount table. */
+int kn_cve_live(KnCve *out);
 
 /* Run the command and parse it. */
 void kn_read_restarts(KnRestarts *out);

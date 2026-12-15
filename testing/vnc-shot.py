@@ -248,7 +248,7 @@ def rfb_pointer(host, port, moves):
     # The server processes what it has been sent before the socket closes, and
     # a close with the last event still in flight loses it.
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
 
 
 # THE SOCKET A HELD DRAG LIVES ON.
@@ -308,7 +308,7 @@ def rfb_sweep(host, port, x0, y0, x1, y1, n, mask, gap):
     # the socket closes — see rfb_pointer.
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
 
 
 def rfb_drop(host, port, x, y):
@@ -321,7 +321,7 @@ def rfb_drop(host, port, x, y):
     s.sendall(struct.pack(">BBHH", 5, 0, x, y))
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
     _held["sock"] = None
     _held["mask"] = 0
 
@@ -338,21 +338,11 @@ for _i in range(1, 13):
     CHORD_KEYS["f%d" % _i] = 0xffbd + _i
 
 
-def rfb_chord(host, port, spec):
-    """Hold the modifiers, tap the key, let go — over RFB.
-
-    WHY NOT `sendkey`. qemu's monitor presses and releases a whole combination
-    in one command, and a chord with TWO modifiers in it does not arrive:
-    KWin sees Ctrl+Alt+F2 or Meta+Shift+T as nothing at all. RFB's KeyEvent is
-    one key and one direction, so the modifiers are genuinely DOWN while the
-    key is tapped — which is what a keyboard does and what xkb's modifier state
-    is built to see. Ctrl+Alt+F<n> reaches xkb as XF86Switch_VT_<n>, which KWin
-    turns into a logind VT switch.
-    """
+def chord_syms(spec, shifted=False):
+    """The keysyms of a `+`-joined key list, in order, for --chord and
+    --hold-keys. `shifted` says Shift is already down on the keyboard."""
     names = [n.strip().lower() for n in spec.split("+") if n.strip()]
-    if not names:
-        return
-    shifted = "shift" in names
+    shifted = shifted or "shift" in names
     syms = []
     for n in names:
         if n in CHORD_KEYS:
@@ -365,8 +355,86 @@ def rfb_chord(host, port, spec):
             # into whatever had the focus.
             syms.append(ord(n.upper() if shifted else n))
         else:
-            raise SystemExit("--chord: no keysym named %r" % n)
-    s, _w, _h, _pf = rfb_handshake(host, port)
+            raise SystemExit("no keysym named %r in %r" % (n, spec))
+    return syms
+
+
+# THE SOCKETS HELD KEYS LIVE ON.
+#
+# ANY CLIENT'S DISCONNECT LETS GO OF THE MODIFIERS. qemu's VNC server keeps
+# one keyboard state for the display and releases Shift, Ctrl and Alt in it
+# whenever a client disconnects — not only the client that pressed them. So
+# held keys need a connection of their own that outlives the step that
+# pressed them, a --chord tapped while they are held travels that same
+# connection, and every other connection a step opens meanwhile (a --shot, a
+# --click) is parked open by rfb_close until --release-keys rather than
+# closed: one closing mid-hold drops Alt, and the second --shot of a held
+# Alt+Tab finds the switcher gone. That is what a surface shown only while a
+# modifier is down needs — Alt+Tab's switcher closes the moment Alt comes up,
+# so --chord alt+tab can never be photographed, and --hold-keys alt,
+# --chord tab, --shot can.
+_keys = {"sock": None, "syms": [], "parked": []}
+
+
+def rfb_close(s):
+    """Close a step's connection, or park it open while keys are held."""
+    if _keys["sock"] is not None:
+        _keys["parked"].append(s)
+    else:
+        s.close()
+
+
+def rfb_key_hold(host, port, spec):
+    """Press these keys and keep them down, on the held keys' connection."""
+    if _keys["sock"] is None:
+        _keys["sock"] = rfb_handshake(host, port)[0]
+    s = _keys["sock"]
+    for sym in chord_syms(spec, CHORD_KEYS["shift"] in _keys["syms"]):
+        if sym in _keys["syms"]:
+            continue
+        s.sendall(struct.pack(">BBHI", 4, 1, 0, sym))
+        _keys["syms"].append(sym)
+        time.sleep(0.05)
+    s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
+    time.sleep(0.2)
+
+
+def rfb_key_drop():
+    """Let go of every held key, last pressed first, and close their
+    connection; with none held, nothing."""
+    s = _keys["sock"]
+    if s is None:
+        return
+    for sym in reversed(_keys["syms"]):
+        s.sendall(struct.pack(">BBHI", 4, 0, 0, sym))
+        time.sleep(0.05)
+    s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
+    time.sleep(0.5)
+    s.close()
+    for p in _keys["parked"]:
+        p.close()
+    _keys["sock"] = None
+    _keys["syms"] = []
+    _keys["parked"] = []
+
+
+def rfb_chord(host, port, spec):
+    """Hold the modifiers, tap the key, let go — over RFB.
+
+    WHY NOT `sendkey`. qemu's monitor presses and releases a whole combination
+    in one command, and a chord with TWO modifiers in it does not arrive:
+    KWin sees Ctrl+Alt+F2 or Meta+Shift+T as nothing at all. RFB's KeyEvent is
+    one key and one direction, so the modifiers are genuinely DOWN while the
+    key is tapped — which is what a keyboard does and what xkb's modifier state
+    is built to see. Ctrl+Alt+F<n> reaches xkb as XF86Switch_VT_<n>, which KWin
+    turns into a logind VT switch. While --hold-keys holds keys the chord goes
+    down their connection and leaves it open.
+    """
+    held = _keys["sock"]
+    syms = chord_syms(spec, held is not None and CHORD_KEYS["shift"] in _keys["syms"])
+    if not syms:
+        return
+    s = held if held is not None else rfb_handshake(host, port)[0]
     for sym in syms:
         s.sendall(struct.pack(">BBHI", 4, 1, 0, sym))
         time.sleep(0.05)
@@ -378,7 +446,8 @@ def rfb_chord(host, port, spec):
     # before it has read them throws the chord away.
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.2)
-    s.close()
+    if held is None:
+        s.close()
 
 
 def rfb_handshake(host, port):
@@ -513,7 +582,7 @@ def rfb_shot(host, port, out):
                     row[j + 1] = g
                     row[j + 2] = b
             got += rw * rh
-    s.close()
+    rfb_close(s)
 
     with open(out, "wb") as f:
         f.write(b"P6\n%d %d\n255\n" % (w, h))
@@ -804,6 +873,14 @@ def main():
                          "anything with two modifiers in it: qemu's sendkey "
                          "presses and releases the whole combination at once "
                          "and such a chord never arrives")
+    ap.add_argument("--hold-keys", action=Step,
+                    help="press these keys and HOLD them, on a connection "
+                         "that stays open — `alt`, `ctrl+shift`. A --chord "
+                         "while they are held taps over the same connection, "
+                         "so --hold-keys alt --chord tab --shot photographs "
+                         "Alt+Tab's switcher; --release-keys lets go")
+    ap.add_argument("--release-keys", action=Step, nargs=0,
+                    help="let go of every key --hold-keys holds")
     ap.add_argument("--type", action=Step,
                     help="type this into whatever has the focus, then Return "
                          "— the greeter's password field, KRunner, a Konsole "
@@ -1376,6 +1453,12 @@ def main():
             elif kind == "chord":
                 rfb_chord("127.0.0.1", args.vnc_port, value)
                 time.sleep(3)
+            elif kind == "hold_keys":
+                rfb_key_hold("127.0.0.1", args.vnc_port, value)
+                time.sleep(1.0)
+            elif kind == "release_keys":
+                rfb_key_drop()
+                time.sleep(2.0)
             elif kind == "type":
                 # TYPED AS A STEP, so it reaches whatever has the focus AT
                 # THIS POINT of the run — a window the run has just opened,

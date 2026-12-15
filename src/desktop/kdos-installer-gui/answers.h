@@ -85,6 +85,12 @@ public:
     /* conf.c's ki_fullname_ok: passwd's GECOS field holds no ':' and no
      * control character. */
     Q_INVOKABLE static bool fullnameOk(const QString &name);
+    /* kinstall-core's limits (KI_SECRET_MAX and KI_FULLNAME_MAX), in bytes
+     * of UTF-8: a password or the passphrase at most 127, a full name at
+     * most 63. A longer value is refused by the backend, never cut, so a
+     * page refuses it first and says so. */
+    Q_INVOKABLE static bool secretFits(const QString &secret);
+    Q_INVOKABLE static bool fullnameFits(const QString &name);
     /* One of the accounts the image carries, which the answers check
      * refuses. The list is kinstall's own (`--dump look`'s
      * `reserved_names`), handed over by Backend, so the page and the
