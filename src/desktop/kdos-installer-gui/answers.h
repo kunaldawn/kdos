@@ -71,6 +71,8 @@ class Answers : public QObject
     Q_PROPERTY(QStringList groups MEMBER m_groups NOTIFY changed)
     /* Single native ports, outside any group picked whole: `ports =`. */
     Q_PROPERTY(QStringList ports MEMBER m_ports NOTIFY changed)
+    /* storeUndecided(), for the Disk page. */
+    Q_PROPERTY(bool storeUndecided READ storeUndecided NOTIFY changed)
 
 public:
     explicit Answers(QObject *parent = nullptr);
@@ -115,6 +117,11 @@ public:
      * alien app library wanted, no OEM install and the account named kdos,
      * the home every box in it was made for. */
     bool storeKept() const;
+    /* Whether the live box store is kept still waits on the account's
+     * name: the alien app library wanted, no OEM install, and no name yet.
+     * The Disk page comes before the Account page, so its probe sizes the
+     * disk without the store, and the page says the store would add to it. */
+    bool storeUndecided() const;
     /* The answers kinstall's probe sizes a disk by: the swap and
      * storeKept(). The Account page comes after the Disk page, so a name
      * or an OEM choice made there changes the key, and the probe runs

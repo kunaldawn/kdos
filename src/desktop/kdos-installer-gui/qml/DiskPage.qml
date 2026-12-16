@@ -17,9 +17,11 @@
  * Each disk's row names what it holds, so two disks of one size are told
  * apart before one is erased: its partitions, or for a disk with none the
  * signature on the whole device (an LVM physical volume and its group, a
- * filesystem), or "Empty". The rows take keyboard focus: Tab reaches them,
- * Space chooses one, and the focused row is framed in the focus colour
- * round both its lines. Choosing a disk with no partitions turns to the
+ * filesystem), or "Empty". The rows take keyboard focus: Tab or a click
+ * reaches them, Up and Down move between the rows that can be chosen, Home
+ * and End to the first and the last (the list is shown whole, so Page Up
+ * and Page Down go there too), Space chooses one, and the focused row is
+ * framed in the focus colour round both its lines. Choosing a disk with no partitions turns to the
  * erase plan, since the reuse plan has nothing on it to use. The one disk
  * that can take the install is chosen on arrival, and on the reuse plan the
  * one EFI system partition; a choice already made is never replaced.
@@ -82,6 +84,13 @@ WizardPage {
         }
         return false;
     }
+    /* The live box store the two slots' need leaves out while the account
+     * is not named (Answers.storeUndecided): kinstall counts it in the
+     * volume group when the account is kdos. A store under 1 MiB, the
+     * probe's own precision, is the store's empty skeleton and is not
+     * named. */
+    readonly property double storeBytes: answers.storeUndecided && (Backend.probe.appbox_kb || 0) >= 1024
+                                         ? Backend.probe.appbox_kb * 1024 : 0
     /* The text column of a form: wrapped notes stay this wide, so their
      * one-line width never widens the form past the page. */
     readonly property real noteWidth: Kirigami.Units.gridUnit * 24
@@ -275,6 +284,39 @@ WizardPage {
         answers.plan = Backend.planForDisk(answers.plan, (d.partitions || []).length);
     }
 
+    /* The keyboard from the disk row `radio` to another that can be
+     * chosen, by the key; Space then chooses it. The rows are neighbours
+     * in the focus chain, which leaves out a row that is not enabled. */
+    function diskKey(event, radio) {
+        const next = (item, forward) => {
+            const n = item.nextItemInFocusChain(forward);
+            return n && n !== radio && n.objectName === "diskRadio" ? n : null;
+        };
+        let forward;
+        let steps = 1;
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+            forward = event.key === Qt.Key_Down;
+        } else if (event.key === Qt.Key_Home || event.key === Qt.Key_PageUp
+                   || event.key === Qt.Key_End || event.key === Qt.Key_PageDown) {
+            forward = event.key === Qt.Key_End || event.key === Qt.Key_PageDown;
+            steps = disks.length;
+        } else {
+            return;
+        }
+        event.accepted = true;
+        let to = radio;
+        for (let i = 0; i < steps; i++) {
+            const n = next(to, forward);
+            if (!n) {
+                break;
+            }
+            to = n;
+        }
+        if (to !== radio) {
+            to.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+
     function useReuse() {
         answers.plan = "reuse";
         /* The reuse plan makes no partition, so a swap partition would be
@@ -400,6 +442,7 @@ WizardPage {
                          * keyboard no way to choose the disk. */
                         QQC2.RadioDelegate {
                             id: diskRadio
+                            objectName: "diskRadio"
                             Layout.fillWidth: true
                             focusPolicy: Qt.StrongFocus
                             checked: row.modelData.path === page.answers.disk
@@ -410,6 +453,7 @@ WizardPage {
                             Accessible.name: enabled ? text : i18nc("@info:whatsthis %1 disk %2 reason", "%1, not offered: %2", text, page.why(row.modelData))
                             Accessible.description: page.holds(row.modelData)
                             onToggled: page.chooseDisk(row.modelData)
+                            Keys.onPressed: event => page.diskKey(event, diskRadio)
                         }
                         QQC2.Label {
                             Layout.fillWidth: true
@@ -514,7 +558,10 @@ WizardPage {
             Layout.fillWidth: true
             Layout.maximumWidth: page.noteWidth
             type: Kirigami.MessageType.Warning
-            text: i18n("Two slots need %1; this disk gets one, and an update cannot be undone. Left ticked, the box still puts the system on an LVM volume group, so a second slot can be added later.",
+            text: page.storeBytes > 0
+                ? i18n("Two slots need %1, and %2 more to keep the live session's boxed-app store, which is kept when the account is named kdos; this disk gets one, and an update cannot be undone. Left ticked, the box still puts the system on an LVM volume group, so a second slot can be added later.",
+                       Backend.formatSize(Backend.probe.ab_need_bytes || 0), Backend.formatSize(page.storeBytes))
+                : i18n("Two slots need %1; this disk gets one, and an update cannot be undone. Left ticked, the box still puts the system on an LVM volume group, so a second slot can be added later.",
                        Backend.formatSize(Backend.probe.ab_need_bytes || 0))
         }
 

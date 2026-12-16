@@ -363,7 +363,8 @@ perform an action. (A daemon is a program that runs in the background.) The acti
 covers a program in a console login or a background job as well as one in the desktop (see
 [The security model](../03-architecture/security-model.md#polkit-and-the-authentication-agent)).
 
-Installing BRLTTY creates the `brlapi` group and adds the desktop account, `kdos`, to it. That
+Installing BRLTTY creates the `brlapi` group and adds the desktop account to it: the account
+numbered 1000, which is `kdos` on the live system and your own on an installed one. That
 happens only when the group is first created, so an account removed from the group stays out
 across reinstalls. You add any other account that needs braille, through Orca or otherwise, by
 hand. This command adds `<user>` to the group:

@@ -436,7 +436,9 @@ When that test passes, the script does the following in order:
    `/etc` file an update kept from an earlier release in place, before `init` reads `inittab` or
    `rcS`: each `.kdos-new` whose kept file still holds bytes a list in
    `/usr/share/kdos/etc-pristine/` names replaces it, and the other pairs are listed in
-   `/var/lib/kdos/etc-kept`. `|| true` keeps a failure from stopping the boot; a root it could not
+   `/var/lib/kdos/etc-kept`. On a root with no account `kdos`, each group membership of `kdos`
+   goes to the account numbered 1000, the owner, so a group an update added is the owner's.
+   `|| true` keeps a failure from stopping the boot; a root it could not
    write is settled at the next boot. See
    [Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc).
 2. The splash draws `SWITCHING ROOT` and marks it done while `/dev` is still the initramfs's: its

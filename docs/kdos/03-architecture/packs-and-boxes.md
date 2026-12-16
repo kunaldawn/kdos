@@ -837,8 +837,8 @@ no `..`, only `[A-Za-z0-9._-]`. The reason is that the daemon acts as root. A da
 
 ### Which index an import is judged on
 
-`kdos-appbox import` stages the archive's `PACKAGES` and `PACKAGES.sig` as `PACKAGES.<pid>` and
-`PACKAGES.<pid>.sig` when both exist, and names that index in every `install` it sends. A set
+`kdos-appbox import` stages the archive's `PACKAGES` and `PACKAGES.sig` as `<tag>.PACKAGES` and
+`<tag>.PACKAGES.sig` when both exist, `<tag>` being the name of the import's own unpack directory, and names that index in every `install` it sends. A set
 exported with `KDOS_PACK_KEY` and signed by a key the machine trusts is therefore accepted on step
 2. Without both files a pack is accepted on step 3: its own payload hash and its own signature
 block.
@@ -993,7 +993,9 @@ would get `EPERM` on each pack file whose mode, owner, times or name it changed.
 box, the daemon walks the upper, without following a link, for files marked
 `trusted.overlay.metacopy`; when there are any, it mounts the layer once more with `metacopy` on,
 detached where nothing else can see it, and opens each marked file for writing through it, which
-copies its data up and drops the mark. It logs how many it copied, and how many it could not
+copies its data up and drops the mark. That copy-up stamps the file with the moment of the
+conversion, so the daemon sets its access and modification times back to the ones it showed
+before. It logs how many it copied, and how many it could not
 because their pack data is gone. The one marker a copy still loses,
 the opaque mark on a directory deleted and made again, is a
 [known gap](../06-reference/known-gaps.md#a-boxs-snapshot-does-not-keep-the-directories-it-replaced).
@@ -1325,6 +1327,17 @@ A graft never replaces something that is not a symlink: an existing real file or
 destination is left alone and logged. The destination's parent directories are made where the root
 lacks them, as `/usr/share/kicad` is on a root without the native KiCad, and they stay when the
 link is removed.
+
+A box graft is written as root into your home, which is yours to rearrange, so it is made the way a
+box's layer directory is. The daemon walks from the home one directory at a time and follows no
+link. It makes each missing directory, gives every directory it owns to you and your primary group,
+and makes, checks and replaces the link through the directory it opened, then gives the link to you
+as well. If `~/.local/share/kdos/packs`, or any directory above it, has been replaced with a link,
+the graft stops there with an error, so a root-owned link and a chown never land in the directory
+the link points at. An `ungraft` reaches a box graft the same way. It follows a link on the way
+only out of a directory that root owns and nobody else may write. Once below your home it follows
+none, not even out of a directory that root owns there, so a link of the same name that a swapped
+directory now leads to is left in place.
 
 Every graft made is recorded in `pack-manifest` inside the pack store,
 `/var/lib/kdos/packs/pack-manifest`, one `<id><TAB><path>` line each and never the same line twice.

@@ -11,6 +11,7 @@
 
 patch -p1 -i "$PORT_SRC/disable-update-check.patch"
 patch -p1 -i "$PORT_SRC/local-no-web-link.patch"
+patch -p1 -i "$PORT_SRC/receive-command.patch"
 
 tar xf $PORT_SRC/${name}-vendor-${version}.tar.xz
 

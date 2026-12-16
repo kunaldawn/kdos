@@ -3295,12 +3295,192 @@ static int settle_dir(const char *root, const char *rel, const Pristine *p,
 }
 
 /*
- * Settle `root` (above). The number of files that took the new default into
- * *nrep and of pairs kept into *nkept; 0 done, -1 with why when a pair
- * could not be replaced or the list not written.
+ * THE LIVE ACCOUNT'S GROUPS ARE THE OWNER'S. The image makes the live account
+ * `kdos` (LIVE_USER) a member of each group the desktop account joins, and
+ * the installer renames it to the owner's name in every member list, so an
+ * installed machine's owner holds them. A group a release adds comes into
+ * the slot as the image wrote it, because both clients' carry adds each
+ * group only the slot has unchanged (0.2's client included, whose code no
+ * update reaches), and on a machine with no account `kdos` it names one
+ * that is not there while the owner is left out.
+ *
+ * So each member list of /etc/group and each admin and member list of
+ * /etc/gshadow that names `kdos`, on a root whose passwd has no `kdos`,
+ * names in its place the account passwd numbers OWNER_UID, or nobody when
+ * there is none (an OEM machine before its first account). The installer's
+ * rename keeps the live account's number, ports/accounts' `user kdos 1000`,
+ * and plasma-setup's first account takes the same number, UID_MIN. `wheel`
+ * only loses the name: being an administrator is the installer's answer,
+ * never a group's arrival. Nothing changes once no list names `kdos`, so it
+ * runs on every boot with the rest of the settle, and an owner who later
+ * leaves such a group stays out. A root that keeps `kdos` keeps every list.
  */
-int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
-		     size_t wcap)
+#define LIVE_USER "kdos"
+#define OWNER_UID "1000"
+
+/* A comma list with every LIVE_USER as `owner`, or dropped where `owner` is
+ * empty or the list already names it. 1 when the list changed. */
+static int list_owner(KbBuf *out, const char *list, size_t n,
+		      const char *owner)
+{
+	int changed = 0, first = 1, have_owner = 0;
+
+	for (size_t i = 0; i < n;) {
+		size_t e = i;
+		while (e < n && list[e] != ',')
+			e++;
+		if (*owner && e - i == strlen(owner) &&
+		    !strncmp(list + i, owner, e - i))
+			have_owner = 1;
+		i = e + 1;
+	}
+	for (size_t i = 0; i < n;) {
+		size_t e = i;
+		const char *put = list + i;
+		size_t pl;
+		while (e < n && list[e] != ',')
+			e++;
+		pl = e - i;
+		if (pl == strlen(LIVE_USER) && !strncmp(put, LIVE_USER, pl)) {
+			changed = 1;
+			put = have_owner ? "" : owner;
+			pl = strlen(put);
+			have_owner = 1;
+		}
+		if (pl) {
+			if (!first)
+				kb_buf_add(out, ",", 1);
+			kb_buf_add(out, put, pl);
+			first = 0;
+		}
+		i = e + 1;
+	}
+	return changed;
+}
+
+/* One account file with LIVE_USER's memberships given to `owner`: the lists
+ * are field `from` on of each line, the last field `last` (group: the
+ * members alone; gshadow: the admins and the members). The file is written
+ * only when a list changed, with its own mode and owner. 1 a line changed,
+ * 0 none or no file, -1 not written. */
+static int owner_file(const char *path, int from, int last, const char *owner)
+{
+	struct stat st;
+	char *data = kb_read_all(path, NULL);
+	KbBuf b = {0};
+	int changed = 0, rc = 0;
+
+	if (!data)
+		return 0;
+	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+		free(data);
+		return 0;
+	}
+	for (char *l = data; *l;) {
+		char *nl = strchr(l, '\n');
+		size_t ll = nl ? (size_t)(nl - l) : strlen(l);
+		const char *f[8];
+		size_t fl[8];
+		int nf = 0;
+		for (size_t i = 0, s = 0; i <= ll && nf < 8; i++)
+			if (i == ll || l[i] == ':') {
+				f[nf] = l + s;
+				fl[nf++] = i - s;
+				s = i + 1;
+			}
+		int line = 0;
+		KbBuf o = {0};
+		if (nf == last + 1) {
+			int wheel = fl[0] == 5 && !strncmp(f[0], "wheel", 5);
+			for (int k = 0; k < nf; k++) {
+				if (k)
+					kb_buf_add(&o, ":", 1);
+				if (k >= from)
+					line |= list_owner(&o, f[k], fl[k],
+							   wheel ? "" : owner);
+				else
+					kb_buf_add(&o, f[k], fl[k]);
+			}
+		}
+		if (line) {
+			kb_buf_add(&b, o.p, o.n);
+			changed = 1;
+		} else
+			kb_buf_add(&b, l, ll);
+		kb_buf_add(&b, "\n", 1);
+		kb_buf_free(&o);
+		l = nl ? nl + 1 : l + ll;
+	}
+	if (changed) {
+		char tmp[4300];
+		tmp_beside(tmp, sizeof(tmp), path, "members");
+		if (write_private(tmp, b.p, b.n) != 0 ||
+		    (geteuid() == 0 && chown(tmp, st.st_uid, st.st_gid) != 0) ||
+		    chmod(tmp, st.st_mode & 07777) != 0 ||
+		    rename(tmp, path) != 0) {
+			unlink(tmp);
+			rc = -1;
+		}
+	}
+	free(data);
+	kb_buf_free(&b);
+	return rc ? rc : changed;
+}
+
+/* The live account's groups to the owner (above): the account files changed
+ * into *nmem and the owner's name into `owner`, "" with none; 0 done, -1
+ * when a file could not be written. */
+static int settle_owner(const char *root, int *nmem, char *owner, size_t ocap)
+{
+	char pw[4200], path[4200];
+	char *data;
+	int rc = 0;
+
+	*nmem = 0;
+	owner[0] = 0;
+	join(pw, sizeof(pw), root, "etc/passwd");
+	data = kb_read_all(pw, NULL);
+	if (!data)
+		return 0;
+	for (char *l = data; l && *l;) {
+		char *nl = strchr(l, '\n');
+		size_t ll = nl ? (size_t)(nl - l) : strlen(l);
+		size_t kl = strcspn(l, ":\n");
+		if (kl == strlen(LIVE_USER) && !strncmp(l, LIVE_USER, kl) &&
+		    l[kl] == ':') {
+			free(data);
+			owner[0] = 0;
+			return 0;
+		}
+		/* name:password:uid: */
+		const char *u = memchr(l, ':', ll);
+		u = u ? memchr(u + 1, ':', ll - (size_t)(u + 1 - l)) : NULL;
+		if (u && !owner[0] && kl < ocap &&
+		    !strncmp(u + 1, OWNER_UID ":", strlen(OWNER_UID) + 1) &&
+		    (size_t)(u + 1 - l) + strlen(OWNER_UID) < ll)
+			snprintf(owner, ocap, "%.*s", (int)kl, l);
+		l = nl ? nl + 1 : NULL;
+	}
+	free(data);
+	join(path, sizeof(path), root, "etc/group");
+	int g = owner_file(path, 3, 3, owner);
+	join(path, sizeof(path), root, "etc/gshadow");
+	int s = owner_file(path, 2, 3, owner);
+	if (g < 0 || s < 0)
+		rc = -1;
+	*nmem = (g > 0) + (s > 0);
+	return rc;
+}
+
+/*
+ * Settle `root` (above). The number of files that took the new default into
+ * *nrep and of pairs kept into *nkept, the account files that gave the live
+ * account's groups to the owner into *nmem and that owner into `owner` ("" for
+ * none); 0 done, -1 with why when a pair could not be replaced, the list not
+ * written or an account file not written.
+ */
+int kdt_image_settle(const char *root, int *nrep, int *nkept, int *nmem,
+		     char *owner, size_t ocap, char *why, size_t wcap)
 {
 	Pristine p;
 	KbBuf kept = {0};
@@ -3340,7 +3520,12 @@ int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
 	}
 	free(old);
 	kb_buf_free(&kept);
-	if (*nrep) {
+	if (settle_owner(root, nmem, owner, ocap) != 0 && !rc) {
+		snprintf(why, wcap, "the groups of %s under %s could not be "
+			 "given to its owner", LIVE_USER, etc);
+		rc = -1;
+	}
+	if (*nrep || *nmem) {
 		int fd = open(etc, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 		if (fd >= 0) {
 			syncfs(fd);
@@ -3609,15 +3794,23 @@ static int cmd_carry(int argc, char **argv)
 }
 
 /* `kdos image settle ROOT` and `kdos-bootctl settle ROOT`: what
- * kdt_image_settle did, in one line; 1 when it could not do all of it. */
+ * kdt_image_settle did, a line for each kind of change; 1 when it could not
+ * do all of it. */
 int kdt_image_settle_cmd(const char *root)
 {
-	char why[512];
-	int nrep = 0, nkept = 0;
-	int rc = kdt_image_settle(root, &nrep, &nkept, why, sizeof(why));
+	char why[512], owner[256];
+	int nrep = 0, nkept = 0, nmem = 0;
+	int rc = kdt_image_settle(root, &nrep, &nkept, &nmem, owner,
+				  sizeof(owner), why, sizeof(why));
 	if (nrep)
 		printf("%d configuration file%s took the new default\n", nrep,
 		       nrep == 1 ? "" : "s");
+	if (nmem && owner[0])
+		printf("the groups a release gave the live account %s are "
+		       "%s's\n", LIVE_USER, owner);
+	else if (nmem)
+		printf("the live account %s, which this machine does not have, "
+		       "left the groups a release gave it\n", LIVE_USER);
 	if (nkept)
 		printf("%d configuration file%s kept, the new default beside "
 		       "%s; listed in /%s\n", nkept, nkept == 1 ? "" : "s",

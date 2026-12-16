@@ -569,7 +569,7 @@ may land, and the daemon publishes its location so clients do not derive it.
 | Daemon | Refuses |
 |---|---|
 | `kdos-powerd` | Anything but `ping`, `firewall list`, `firewall knocks`, and three verbs whose argument is checked before use: `firewall` (a service name from a table compiled into the daemon, then `on` or `off`), `accent` (one of the eight colour schemes in `libkcolor`'s table), `splash` (`phosphor` or `modern`) |
-| `kdos-packd` | Paths as arguments; a staged name outside `[A-Za-z0-9._-]`; a pack whose hash or signature fails; replacing or removing a pack that is composed into a running box |
+| `kdos-packd` | Paths as arguments; a staged name outside `[A-Za-z0-9._-]`; a pack whose hash or signature fails; replacing or removing a pack that is composed into a running box; making, chowning, linking or unlinking anything in a home through a link the home holds (a box's layer and a box graft are walked one directory at a time from the home, and an ungraft follows no link below the home) |
 | `kdos-oomd` | Any argument at all: killing is its own decision or it does not happen |
 | `kdos-energyd` | Republishing the raw energy counter; a client-chosen sampling interval |
 | `kdos-settingsd` | A hostname, zone, locale or keymap that does not parse, before polkit is asked; switching network time on where there is no `chrony` |
@@ -1575,7 +1575,8 @@ staged pack into its pack directory (`/var/lib/kdos/packs`):
 How an index reaches the staging directory for step 1:
 
 - `kdos-appbox import` (behind `kdos app import`) copies a set's `PACKAGES` and `PACKAGES.sig`
-  into the staging directory as `PACKAGES.<pid>` and its `.sig`, when the archive holds both.
+  into the staging directory as `<tag>.PACKAGES` and its `.sig`, `<tag>` being the import's own
+  unpack directory's name, when the archive holds both.
 - It names that index in each `install` it sends, and takes it away when the import ends. So the
   packs of a set whose index was signed with a trusted key are checked at step 1.
 - The daemon reads no index a request does not name.

@@ -72,6 +72,11 @@
 # leaves its launch helper unusable, and without prosody prosody's makes the
 # account again at another account's number. A system account an owner
 # removed therefore comes back, locked, on an update through 0.2's client.
+# A group's member list keeps `kdos`: a group the machine lacks arrives through
+# either client's carry as the slot wrote it, and the new root's
+# `kdos-bootctl settle` gives each membership of a `kdos` the machine has no
+# account for to the account numbered 1000, its owner (image.c,
+# settle_owner); a list without it would leave the owner out.
 #
 # THE RENUMBERING READS EVERY OWNER BEFORE IT WRITES ONE. The table may
 # swap two accounts' numbers, so a file re-owned early must not be read

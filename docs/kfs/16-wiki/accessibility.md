@@ -81,10 +81,11 @@ talks to a running BRLTTY goes through BrlAPI, which asks polkit. polkit is the 
 that decides whether a program may carry out a privileged action.
 
 The rule BRLTTY installs, `/usr/share/polkit-1/rules.d/org.a11y.brlapi.rules`, grants the action
-to the `brlapi` group. The port's install hook creates the group and adds the `kdos` account the
-first time:
+to the `brlapi` group. The port's install hook creates the group the first time and adds the
+account numbered 1000: `kdos` on the live system, and the owner on an installed one, whose
+installer renamed `kdos` and kept its number:
 
-<!-- kfs:include ports/core/accessibility/brltty/postinstall.sh lines=22-27 pin=7426fd1e7455 -->
+<!-- kfs:include ports/core/accessibility/brltty/postinstall.sh lines=25-40 pin=33a81419b6d0 -->
 
 ### The screen reader's chord
 

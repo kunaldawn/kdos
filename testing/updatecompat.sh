@@ -115,8 +115,10 @@
 #     a machine whose installer renamed kdos to its owner's name, one
 #     installed OEM (kdos dropped) and one whose owner also removed a
 #     system account, neither v0.2's carry nor the candidate's own gives
-#     back kdos or names a number twice, and the candidate's gives back no
-#     account the machine removed (script/lib/accounts.py gained);
+#     back kdos or names a number twice, the candidate's gives back no
+#     account the machine removed (script/lib/accounts.py gained), and
+#     after either carry the candidate's settle leaves every group only the
+#     slot brought, whose image line names kdos, ada's and without kdos;
 #   - port continuity: every package name v0.2 published is a port of the
 #     candidate tree, or a line `<port> <reason>` of ports/removed-v0.3, and
 #     no firmware-* port is on that list; every port of the candidate tree
@@ -1391,6 +1393,35 @@ PY
         else
             sed 's/^accounts: /        /' "$M/gained.log"
             fail "$client's carry gives the $how machine back an account it removed${dup:+, numbers named twice: $(echo $dup)}"
+        fi
+        # The new root's own settle, as its initramfs runs it before init:
+        # every group only the slot brought whose image line names kdos is
+        # ada's, the account numbered 1000, and names no kdos.
+        if ! "$SLOT/usr/lib/libc.so" --library-path "$SLOT/usr/lib" "$W/kdos" image settle "$M/slot" > "$M/settle.log" 2>&1; then
+            sed 's/^/        /' "$M/settle.log"
+            fail "the candidate's settle failed after $client's carry on the $how machine"
+        elif bad=$(python3 -I - "$M/run/etc/group" "$SLOT/etc/group" "$M/slot/etc/group" <<'PY'
+import sys
+def groups(p):
+    out = {}
+    for l in open(p, encoding="utf-8", errors="surrogateescape"):
+        f = l.rstrip("\n").split(":")
+        if len(f) == 4:
+            out[f[0]] = [m for m in f[3].split(",") if m]
+    return out
+run, image, slot = (groups(p) for p in sys.argv[1:])
+bad = []
+for g, members in slot.items():
+    if g in run or "kdos" not in image.get(g, []):
+        continue
+    if "kdos" in members or (g != "wheel" and "ada" not in members):
+        bad.append(f"{g}:{','.join(members)}")
+print(" ".join(bad))
+PY
+); [ -n "$bad" ]; then
+            fail "after $client's carry and the candidate's settle, the $how machine's new groups are not ada's: $bad"
+        else
+            ok "$client's carry and the candidate's settle on the $how machine: the groups the slot brings are ada's"
         fi
     done
 done

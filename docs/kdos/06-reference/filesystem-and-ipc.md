@@ -93,7 +93,7 @@ the last update found. The *Written by* column names what changes each one.
 |---|---|---|
 | `packs/` | Installed application packs, `<id>.kpack`, owned by root, mode 0644. On an installed machine `/home/.kdos/packs` is bound here by `fstab`, so both root slots share one store | The pack daemon, as root |
 | `packs/mnt/` | Mount points for packs | The pack daemon |
-| `packs/staging/` | The one place an unprivileged download may land, mode 01777; a staged pack is removed once it is installed, and an import's signed index sits there as `PACKAGES.<pid>` with `PACKAGES.<pid>.sig` while that import runs | Any user, and the application store |
+| `packs/staging/` | The one place an unprivileged download may land, mode 01777; a staged pack is removed once it is installed. A set import unpacks into `kdos-import-XXXXXX/` there and stages its packs and signed index as `kdos-import-XXXXXX.<id>.kpack` and `kdos-import-XXXXXX.PACKAGES` (with `.sig`); it removes them when it exits, and what a killed import left is removed by that account's next import or login | Any user, and the application store |
 | `packs/pack-manifest` | Every graft made, so removing one is exact. It is in the shared store, so both slots read one record. At start, the daemon makes every host graft the record names that this root lacks. `packs/pack-manifest.lock` serialises its writes | The pack daemon |
 | `packs/pack-manifest.ungrafted` | The paths an ungraft dropped from the record, which the other slot's daemon unlinks at its next start while each is still a link into the store's mountpoints | The pack daemon |
 | `fs-manifest` | Every path the build's static tree (`fs/`) provided | The build |

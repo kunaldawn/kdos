@@ -551,6 +551,9 @@ its look from that account's `~/.config/kdeglobals`, `plasmarc` and `kcminputrc`
 - While the snow splash is chosen (see [splash](#splash)) the picture copied is the set's
   `winter.png`, the accent's winter picture from kdos-addons dimmed like the rest, in place of
   `background.png`; a set without one keeps `background.png`.
+- The `sddm` home, which must be under `/var/lib`, is made when it is missing and given to the
+  account, mode `0750`. The owner and mode are set through the directory the daemon opened, and the
+  open follows no link, so a link at that path is left as it is.
 - The copy runs in a child with the `sddm` account's uid and gid and no other group, so a link the
   account left in place of a file is never followed as root.
 - A set missing a file leaves the greeter as it was, and each file is replaced by a rename.
@@ -940,7 +943,11 @@ scans.
   memory of each box's processes, and when a box is over its budget the largest process in that box
   is the victim. Budgets come from each user's own box profiles,
   `/home/<user>/.config/kdos/boxes/<box>.conf`; `KDOS_BOX_PROFILES`, when set, replaces that search
-  with one directory (the test suite uses it).
+  with one directory (the test suite uses it). The daemon reads a profile as root out of a tree its
+  owner controls. It opens each directory below `/home` without following a link, and reads the
+  file only when it is a regular file, opened without blocking. A profile reached through a link,
+  or one that is a FIFO (which would hold the daemon at the moment it has to act), counts as no
+  budget.
 - Otherwise boxed processes are preferred, but not absolutely. A boxed application is the likely
   culprit, is supervised, and relaunches in seconds, while a host process is more often session
   state. The largest boxed process is chosen when it holds at least half the resident memory of the
@@ -1248,8 +1255,9 @@ tool reads it in normal use, to choose the ring its `verify` and `info` check ag
 
 Two more flags test grafting over a scratch store:
 
-- `kdos-packd --fixture-graft <store> <id>` is the `graft` verb, and
-  `kdos-packd --fixture-ungraft <store> <id>` the `ungraft` verb.
+- `kdos-packd --fixture-graft <store> <id> [<uid>]` is the `graft` verb, from `<uid>` when it is
+  given and from the caller otherwise, and `kdos-packd --fixture-ungraft <store> <id>` the
+  `ungraft` verb.
 - `kdos-packd --fixture-start <store>` is the start-up re-graft.
 
 Each mounts nothing but writes the links and the record for real, under `KDOS_PACK_SHARE` (instead

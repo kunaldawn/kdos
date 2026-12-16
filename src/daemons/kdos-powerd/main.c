@@ -887,21 +887,21 @@ static bool greeter_home_ok(const char *h)
 
 static void greeter_home(const char *home, uid_t uid, gid_t gid)
 {
-	struct stat sb;
+	int fd;
 
 	if (!greeter_home_ok(home))
 		return;
-	if (lstat(home, &sb) != 0) {
-		if (errno != ENOENT || mkdir(home, 0750) != 0)
-			return;
-	} else if (!S_ISDIR(sb.st_mode)) {
+	if (mkdir(home, 0750) != 0 && errno != EEXIST)
 		return;
-	}
-	/* The path was just checked to be a directory and no link, under a
-	 * /var/lib only root writes, so the account cannot swap it between
-	 * the check and the chown. */
-	if (chown(home, uid, gid) == 0)
-		(void)chmod(home, 0750);
+	/* The owner and mode are set through a descriptor opened as a
+	 * directory and not through a link, so whatever stands at the path
+	 * after the open, the directory that was opened is the one changed. */
+	fd = open(home, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0)
+		return;
+	if (fchown(fd, uid, gid) == 0)
+		(void)fchmod(fd, 0750);
+	close(fd);
 }
 
 static bool season_on(void)

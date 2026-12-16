@@ -1374,6 +1374,14 @@ After the initramfs mounts an installed root, and before `switch_root` hands it 
   [`kdos update notes`](../04-programs/kdos-command.md#kdos-update) prints after the release
   notes.
 
+The same step gives the owner the groups a release gave the live account. On a root whose
+`/etc/passwd` has no account `kdos`, each member list of `/etc/group`, and each admin and member
+list of `/etc/gshadow`, that names `kdos` names the account numbered 1000 in its place, or nobody
+when there is none; `wheel` only loses the name. Such a list arrives with a group the machine did
+not have, which both clients' arm adds as the image wrote it (see
+[Account lists](packaging.md#account-lists)). Once no list names `kdos` nothing changes, so an
+owner who leaves such a group stays out.
+
 A directory is entered, and a file hashed or replaced, only when it is one, so no link is followed
 out of the root. The step changes nothing on a root it has already settled. It writes the list
 only when the list changes and removes the list when no pair is left, so a pair you resolve by
@@ -1415,7 +1423,7 @@ of its names. Its verbs:
 | `kdos-bootctl cancel` | Forget a trial that has not had its boot yet; the next boot starts the confirmed slot. A trial the running boot is already in is refused: it ends by being confirmed or rolled back |
 | `kdos-bootctl deploy <root> [<a\|b>]` | Put that root's kernel and initramfs in its slot's directory on the ESP, with the root's version as its `release` record; a deploy into the `unfilled` slot clears the mark and rewrites the menu, which brings the slot's entry back |
 | `kdos-bootctl select [<a\|b>]` | Decide which root to boot and spend an attempt (run by the initramfs); the argument is the entry's `kdos_slot=` |
-| `kdos-bootctl settle <root>` | Put the new default in place of every `/etc` file of that root that holds a release's default with the new one beside it as `.kdos-new`, and list the other pairs in its `/var/lib/kdos/etc-kept` (run by the initramfs on every boot from a disk; see [Settling a slot's `/etc`](#settling-a-slots-etc)). It reads and writes no boot state, and exits 1 when a file could not be replaced or the list not written |
+| `kdos-bootctl settle <root>` | Put the new default in place of every `/etc` file of that root that holds a release's default with the new one beside it as `.kdos-new`, and list the other pairs in its `/var/lib/kdos/etc-kept`; on a root with no account `kdos`, give each group membership of `kdos` to the account numbered 1000 (run by the initramfs on every boot from a disk; see [Settling a slot's `/etc`](#settling-a-slots-etc)). It reads and writes no boot state, and exits 1 when a file could not be replaced, the list not written or an account file not written |
 | `kdos-bootctl mark-good` | Confirm that this boot worked (run by `kdos-sysupdated` once both boot marks exist; see [Counting and confirming](#counting-and-confirming)), and at a root's first confirmed boot search for the other systems' loaders, printing `<n> other systems in the boot menu` when the menu changed. It exits 1 when the command line names `bootstate=` and the state file cannot be read |
 | `kdos-bootctl theme <accent>` | Repaint the boot menu and the text consoles in that scheme |
 | `kdos-bootctl theme --print [<accent>]` | Print the menu's theme block to standard output |

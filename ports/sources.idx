@@ -213,6 +213,7 @@
 0b32ae352d186ae66a619b58c0cf8046a998772b679ae0e9cb8248292ee7cd92 sources-1 chat--konversation-26.08.2.tar.xz konversation/konversation-26.08.2.tar.xz
 0b47b62e8d0d99b24bcdd32f4f2120425e5019c3bee2ad69a0e1d75737487a96 sources-4 python-libs--python3-zope-interface-8.7.tar.gz python3-zope-interface/python3-zope-interface-8.7.tar.gz
 0b4a3649ee8d683b9cce2ef094df4fb039d276c0cef7e49337c43d3b297b9f42 sources-2 gpu--libva-2.24.1.tar.gz libva/libva-2.24.1.tar.gz
+0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae sources-5 boot--linux-7.3.9.tar.xz linux/linux-7.3.9.tar.xz
 0b6737514ba08f68750263c5198ee0e36597ffbbe241ced89c9dd90bd99b05d3 sources-2 fabrication--scripta-b96045cd9b531d97f42dec8c9a0ef52f773f6b90.tar.gz curaengine/scripta-b96045cd9b531d97f42dec8c9a0ef52f773f6b90.tar.gz
 0ba812724148200a738e063989467412082285f08c93178288cc447a6c64027a sources-1 browsers--angelfish-26.08.2.tar.xz angelfish/angelfish-26.08.2.tar.xz
 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79 sources-2 graphics--face_recognition_sface_2021dec.onnx digikam/face_recognition_sface_2021dec.onnx
@@ -3210,6 +3211,7 @@ b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f sources-2 forma
 b3ee9e6cdfdb3dec7c7df8e7f66ace6a94e73a531ba4f1d8f7b74360e7201e05 sources-1 kf6--threadweaver-6.32.0.tar.xz threadweaver/threadweaver-6.32.0.tar.xz
 b40f419c8ac5d16a36c39001b477b0a88d19ef1abd0c2671b47dc64d846a96e3 sources-5 video-players--dragon-26.08.3.tar.xz dragon/dragon-26.08.3.tar.xz
 b415ccbab70d41bb8f8289ba240387abdf41b3017d7b05e68237b36343b766a9 sources-4 python-libs--python3-markupsafe-vendor-3.0.3.tar.xz python3-markupsafe/python3-markupsafe-vendor-3.0.3.tar.xz
+b41e7fba2d7ecb25d3a6155bb6a4308023ac1df783e05ae078d3e24340235f4b sources-5 lang--nodejs-26.15.0.tar.xz nodejs/nodejs-26.15.0.tar.xz
 b420576bb7c03bf5cda17f97b0e6cf5486c8e36b4924aa872972b78f0b53c0bf sources-5 files--filelight-26.12.0.tar.xz filelight/filelight-26.12.0.tar.xz
 b426a7a6d6d53189d318f2b6236ab5d6429eaf09259f1ca33eb716eed10d2905 sources-4 python-libs--python3-lark-1.3.1.tar.gz python3-lark/python3-lark-1.3.1.tar.gz
 b45f598643ffbd8e363ff24d61166ccec4836fea6d3888881b8df53e3bb55f6c sources-1 audio-dsp--sox-14.4.2.tar.gz sox/sox-14.4.2.tar.gz
@@ -4377,6 +4379,7 @@ f5afcdb6823c570760be9692f33d0642a20cd86925b4cab721d108050d0f8201 sources-2 forma
 f5b166a115db5b7a526e2cd810941e6bd72e8697b23c57c487a05258dee52a6f sources-4 security--ksshaskpass-6.8.4.tar.xz ksshaskpass/ksshaskpass-6.8.4.tar.xz
 f5bb0bc17ea4509ec783a5ea8c214e2fddb4bc8b236c33c515ce800622806bbf sources-1 disk--thin-provisioning-tools-vendor-1.3.4.tar.xz thin-provisioning-tools/thin-provisioning-tools-vendor-1.3.4.tar.xz
 f5dc30e7b1fda856ee4d392be457642c1f0c259264a9b9bfbcb680302ce88fc2 sources-2 editors--lua-compat-5.3-v0.13.tar.gz neovim/lua-compat-5.3-v0.13.tar.gz
+f5e132ab96875c4baeadaa14073ee90c10af30da69c1be931a19410fd47cd06d sources-5 auth--krb5-1.22.4.tar.gz krb5/krb5-1.22.4.tar.gz
 f5e66a9457e0efac26fdfe2f6ab94cc7007f702b5ce6f6da9ec667d8df7d7818 sources-2 devtools--hyperfine-vendor-2.0.0.tar.xz hyperfine/hyperfine-vendor-2.0.0.tar.xz
 f616d3aff9b2034547894ccb8ab56c36cf1a4acb0d922c5d7119f97bbe58642c sources-1 audio-codecs--libopusenc-0.3.tar.gz libopusenc/libopusenc-0.3.tar.gz
 f61cf6f1e9bbcb4cefb30b70cafaf1c4df54c6961e65cfa63830e8ad0e220134 sources-1 crypto--swtpm-0.10.2.tar.gz swtpm/swtpm-0.10.2.tar.gz

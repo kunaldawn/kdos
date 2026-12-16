@@ -9,7 +9,8 @@ The init script `58_vboxservice` starts two daemons, only in a VirtualBox guest.
 keeps the guest's clock with the host's, gives the host the guest's name, addresses, OS and
 logged-in users as guest properties, answers the host's guest control, and mounts the shared
 folders marked *Auto-mount* at `/media/sf_<name>`, owned by root and the group `vboxsf`, which
-`postinstall.sh` creates and puts the desktop account in. `VBoxDRMClient`, started only on the
+`postinstall.sh` creates and puts the desktop account in, the one the root's `passwd` numbers
+1000 (`kdos` in the image, the owner on an installed machine). `VBoxDRMClient`, started only on the
 VMSVGA controller, tells the host the guest can follow its window, so *Auto-resize Guest
 Display* is offered, and hands each size the host asks for to `vmwgfx`, which reports it to KWin
 as the output's preferred mode, as QEMU's virtio GPU does. None of this has been run in a

@@ -1722,7 +1722,8 @@ Two slots need a disk that holds all of these:
 - the two slots, each half again the install or 30% of the room past the swap, whichever is
   larger, rounded up to a whole GiB, at least 11 GiB;
 - the swap;
-- a 4 GiB home;
+- a 4 GiB home, and in it the live session's boxed-app store when the install keeps it (the
+  account named `kdos`, the box images wanted, no OEM install);
 - the ESP and the BIOS boot partition.
 
 That comes to about 30.5 GiB with the default 4 GiB swap and 26.5 GiB with none, while half again
@@ -1730,7 +1731,8 @@ the install stays under 11 GiB, as it does for the base the medium installs. A d
 holds 29.8 GiB: it gets two slots with a swap of 2 GiB or none, and one with the default 4 GiB.
 `kinstall --dump probe`
 prints the figure for the medium in hand (`ab_need_bytes`), and the window's Disk page says beside
-the disk whether it holds two.
+the disk whether it holds two. The Disk page comes before the account is named, so on a disk that
+holds one it names the store's size beside the need, as what it adds if the account is `kdos`.
 
 A disk too small for two slots, the reuse plan, and an install with the slots unticked all get one
 slot. Such a machine has nowhere to write an update but over itself: `sudo kdos update fetch`, then

@@ -396,6 +396,53 @@ static const char *profiles_root(void)
 	return p && *p ? p : "";
 }
 
+/*
+ * A profile, read as root out of a tree its owner controls: each directory
+ * below `base` opened without following a link, and the file read only when
+ * it is a regular file, opened without blocking. A component swapped for a
+ * link to a file root may read, or a FIFO that would hold this daemon at the
+ * moment it has to act, is no profile. The bytes read, or -1.
+ */
+static int profile_read(const char *base, const char *rel, char *buf,
+			size_t cap)
+{
+	char comp[256];
+	const char *s = rel;
+	struct stat st;
+	ssize_t n = -1;
+	int fd = open(base, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+
+	while (fd >= 0) {
+		size_t len = strcspn(s, "/");
+		int last = !s[len], nfd;
+
+		if (!len || len >= sizeof(comp)) {
+			close(fd);
+			return -1;
+		}
+		memcpy(comp, s, len);
+		comp[len] = 0;
+		s += len + !last;
+		nfd = openat(fd, comp, last ? O_RDONLY | O_NOFOLLOW | O_NONBLOCK |
+					      O_CLOEXEC
+					    : O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
+					      O_CLOEXEC);
+		close(fd);
+		fd = nfd;
+		if (last)
+			break;
+	}
+	if (fd < 0)
+		return -1;
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+		n = read(fd, buf, cap - 1);
+	close(fd);
+	if (n < 0)
+		return -1;
+	buf[n] = 0;
+	return (int)n;
+}
+
 static unsigned long long box_budget_kb(const char *box)
 {
 	char path[512], buf[4096];
@@ -412,16 +459,16 @@ static unsigned long long box_budget_kb(const char *box)
 			return 0;
 
 	if (profiles_root()[0]) {
-		snprintf(path, sizeof(path), "%s/%s.conf", profiles_root(), box);
-		if (kb_read_file(path, buf, sizeof(buf)) < 0)
+		snprintf(path, sizeof(path), "%s.conf", box);
+		if (profile_read(profiles_root(), path, buf, sizeof(buf)) < 0)
 			return 0;
 	} else {
 		char **users = kb_listdir("/home", NULL);
 		int got = 0;
 		for (char **u = users; u && *u && !got; u++) {
 			snprintf(path, sizeof(path),
-				 "/home/%s/.config/kdos/boxes/%s.conf", *u, box);
-			got = kb_read_file(path, buf, sizeof(buf)) >= 0;
+				 "%s/.config/kdos/boxes/%s.conf", *u, box);
+			got = profile_read("/home", path, buf, sizeof(buf)) >= 0;
 		}
 		kb_strv_free(users);
 		if (!got)

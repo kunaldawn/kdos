@@ -51,6 +51,7 @@
  */
 
 #include <errno.h>
+#include <fcntl.h>
 #include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,6 +199,58 @@ static int manifest_drop(const char *id, void (*each)(const char *))
 	return found;
 }
 
+static const char *share_dir(void);
+
+/*
+ * The directory that holds `path`'s last component, opened one component at
+ * a time from /, and that last component in `leaf`. A link on the way is
+ * followed only out of a directory root owns and nobody else may write,
+ * where only root can have put it, and only above the first directory
+ * anyone else owns or may write, such as a home: from there on every link
+ * is refused, even out of a directory root owns below it, which a box
+ * graft's parents can have left root's. -1 when the path is not absolute
+ * and plain, or the walk is refused.
+ */
+static int parent_nofollow(const char *path, char *leaf, size_t cap)
+{
+	const char *last = strrchr(path, '/'), *s = path;
+	char comp[KD_PATH];
+	int fd, below = 0;
+
+	if (path[0] != '/' || !last[1] || strlen(last + 1) >= cap ||
+	    !strcmp(last + 1, ".") || !strcmp(last + 1, ".."))
+		return -1;
+	kb_strlcpy(leaf, last + 1, cap);
+	fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	while (fd >= 0 && s < last) {
+		size_t len;
+		struct stat ds;
+		int nfd;
+
+		while (*s == '/')
+			s++;
+		len = strcspn(s, "/");
+		if (s >= last || !len)
+			break;
+		if (len >= sizeof(comp) || (len == 1 && s[0] == '.') ||
+		    (len == 2 && s[0] == '.' && s[1] == '.')) {
+			close(fd);
+			return -1;
+		}
+		memcpy(comp, s, len);
+		comp[len] = 0;
+		s += len;
+		if (fstat(fd, &ds) != 0 || ds.st_uid != 0 ||
+		    (ds.st_mode & (S_IWGRP | S_IWOTH)))
+			below = 1;
+		nfd = openat(fd, comp, O_RDONLY | O_DIRECTORY | O_CLOEXEC |
+				       (below ? O_NOFOLLOW : 0));
+		close(fd);
+		fd = nfd;
+	}
+	return fd;
+}
+
 static void unlink_one(const char *path)
 {
 	/*
@@ -205,9 +258,33 @@ static void unlink_one(const char *path)
 	 * created, and if what is there now is a real directory then somebody
 	 * else owns it — removing it would be the manifest deleting something
 	 * it did not put there.
+	 *
+	 * A host graft is under the share directory, root's own tree. Any
+	 * other path is a box graft in somebody's home, which is theirs to
+	 * rearrange: it is reached by a walk that follows no link the home
+	 * holds, so a parent swapped for a link to a system directory cannot
+	 * have a link of the same name removed there.
 	 */
-	if (kb_is_link(path))
-		unlink(path);
+	char sharep[KD_PATH + 2], leaf[KD_PATH];
+	struct stat st;
+	int fd;
+
+	snprintf(sharep, sizeof(sharep), "%s/", share_dir());
+	if (!strncmp(path, sharep, strlen(sharep))) {
+		if (kb_is_link(path))
+			unlink(path);
+		return;
+	}
+	fd = parent_nofollow(path, leaf, sizeof(leaf));
+	if (fd < 0) {
+		kd_log("ungraft %s: not reached without following a link",
+		       path);
+		return;
+	}
+	if (fstatat(fd, leaf, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+	    S_ISLNK(st.st_mode))
+		unlinkat(fd, leaf, 0);
+	close(fd);
 }
 
 static const char *share_dir(void)
@@ -271,11 +348,53 @@ static int graft_host(int idx, int missing_only, char *msg, size_t n)
 	return made;
 }
 
+/*
+ * One box graft: the link `leaf` to `src` in the directory `rel` below
+ * `home`. THE HOME IS THE USER'S, so every directory on the way is made and
+ * walked by kd_user_dir, one component at a time without following a link,
+ * and handed to the user and their group when this daemon made it; the link
+ * is made, checked and replaced through that walk's descriptor, and given to
+ * the user too. A packs directory, or any parent of it, that the user
+ * replaced with a link to a system directory stops the graft there, rather
+ * than taking a chown and a link written as root into that directory. 1
+ * made, 0 left alone (a real file is there), -1 refused with `msg`.
+ */
+static int graft_box(const char *home, const char *rel, const char *leaf,
+		     const char *src, uid_t uid, gid_t gid, char *msg,
+		     size_t n)
+{
+	struct stat st;
+	int fd, rc = 1;
+
+	if (!*leaf || !strcmp(leaf, ".") || !strcmp(leaf, "..")) {
+		snprintf(msg, n, "%s: not a name to link", leaf);
+		return -1;
+	}
+	if (kd_user_dir(home, rel, uid, gid, 1, &fd, msg, n) != 0)
+		return -1;
+	if (fstatat(fd, leaf, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+	    !S_ISLNK(st.st_mode)) {
+		close(fd);
+		return 0;
+	}
+	unlinkat(fd, leaf, 0);
+	if (symlinkat(src, fd, leaf) != 0) {
+		snprintf(msg, n, "%s/%s/%s: %s", home, rel, leaf,
+			 strerror(errno));
+		rc = -1;
+	} else if (geteuid() != uid) {
+		(void)!fchownat(fd, leaf, uid, gid, AT_SYMLINK_NOFOLLOW);
+	}
+	close(fd);
+	return rc;
+}
+
 int kd_graft(int idx, uid_t uid, char *msg, size_t n)
 {
 	KdPack *p = &kd_pack[idx];
 	struct passwd *pw;
 	char home[KD_PATH];
+	gid_t gid;
 	int made;
 
 	if (p->meta.kind != KPK_KIND_DATA) {
@@ -286,6 +405,7 @@ int kd_graft(int idx, uid_t uid, char *msg, size_t n)
 		return -1;
 
 	pw = getpwuid(uid);
+	gid = pw ? pw->pw_gid : (gid_t)-1;
 	kb_strlcpy(home, pw && pw->pw_dir ? pw->pw_dir : "/root", sizeof(home));
 	{
 		const char *h = getenv("KDOS_PACK_HOME");
@@ -298,7 +418,9 @@ int kd_graft(int idx, uid_t uid, char *msg, size_t n)
 		return -1;
 
 	for (int i = 0; i < p->meta.nboxgraft; i++) {
-		char src[KD_PATH * 3], dst[KD_PATH * 3], dir[KD_PATH * 2];
+		char src[KD_PATH * 3], dst[KD_PATH * 3], rel[KD_PATH];
+		const char *to = p->meta.boxgraft[i].to, *leaf;
+		int r;
 
 		snprintf(src, sizeof(src), "%s/%s", p->mnt,
 			 p->meta.boxgraft[i].from);
@@ -310,34 +432,28 @@ int kd_graft(int idx, uid_t uid, char *msg, size_t n)
 		 * naming another directory. The parent is made; the link is
 		 * the only thing written, and only a link is ever removed.
 		 */
-		if (!strncmp(p->meta.boxgraft[i].to, "~/", 2)) {
-			char *slash;
-			snprintf(dst, sizeof(dst), "%s/%s", home,
-				 p->meta.boxgraft[i].to + 2);
-			kb_strlcpy(dir, dst, sizeof(dir));
-			slash = strrchr(dir, '/');
-			if (slash)
-				*slash = 0;
+		if (!strncmp(to, "~/", 2)) {
+			const char *slash = strrchr(to + 2, '/');
+
+			leaf = slash ? slash + 1 : to + 2;
+			snprintf(rel, sizeof(rel), "%.*s",
+				 slash ? (int)(slash - (to + 2)) : 0, to + 2);
 		} else {
-			snprintf(dir, sizeof(dir), "%s/.local/share/kdos/packs",
-				 home);
-			snprintf(dst, sizeof(dst), "%s/%s", dir,
-				 p->meta.boxgraft[i].to);
+			leaf = to;
+			kb_strlcpy(rel, ".local/share/kdos/packs", sizeof(rel));
 		}
+		snprintf(dst, sizeof(dst), "%s/%s%s%s", home, rel,
+			 *rel ? "/" : "", leaf);
 		if (kd_dry) {
 			kd_log("boxgraft %s -> %s", src, dst);
 			made++;
 			continue;
 		}
-		kb_mkdir_p(dir);
-		(void)!chown(dir, uid, (gid_t)-1);
-		if (kb_path_exists(dst) && !kb_is_link(dst))
-			continue;
-		unlink(dst);
-		if (symlink(src, dst) != 0) {
-			snprintf(msg, n, "%s: %s", dst, strerror(errno));
+		r = graft_box(home, rel, leaf, src, uid, gid, msg, n);
+		if (r < 0)
 			return -1;
-		}
+		if (r == 0)
+			continue;
 		manifest_add(p->meta.id, dst);
 		made++;
 	}

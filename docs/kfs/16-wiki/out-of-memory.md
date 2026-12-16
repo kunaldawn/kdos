@@ -87,7 +87,8 @@ Two settings outside the daemon change its choice:
   `memory` key of that profile sets a budget, such as `memory = 4G`. A box whose processes together
   hold more than its budget is the first to lose one. The daemon reads the profile each time it
   chooses, from every `/home/<user>/.config/kdos/boxes/`. An edited budget therefore counts from
-  the next choice, with nothing restarted. The key is described in
+  the next choice, with nothing restarted. A profile that is a link, sits below a directory that
+  is a link, or is not a regular file is not read, and its box has no budget. The key is described in
   [`~/.config/kdos/boxes/<name>.conf`](../../kdos/06-reference/configuration.md#configkdosboxesnameconf).
 - **A process's `oom_score_adj`.** Every process has a value in `/proc/<pid>/oom_score_adj` that
   makes the kernel's own killer more or less likely to pick it. The daemon never chooses a

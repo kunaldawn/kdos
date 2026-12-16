@@ -46,9 +46,11 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -2911,6 +2913,23 @@ int store_export(const char *out, const char *const *ids, int n)
 /* ── import ────────────────────────────────────────────────────────────── */
 
 /*
+ * EVERYTHING AN IMPORT PUTS IN THE STAGING DIRECTORY CARRIES ITS TAG: the
+ * name of the directory it unpacks into, `kdos-import-XXXXXX`, which mkdtemp
+ * made unique. The packs are staged as `<tag>.<id>.kpack` and the index as
+ * `<tag>.PACKAGES`, so two imports never stage under one name, and what a
+ * killed import left is found by its tag alone (store_import_sweep).
+ */
+#define IMPORT_PREFIX "kdos-import-"
+#define IMPORT_HELD ".held"
+
+static char import_tag[32];
+
+static void staged_name(char *out, size_t n, const char *base)
+{
+	snprintf(out, n, "%s.%s", import_tag, base);
+}
+
+/*
  * EVERY PACK GOES THROUGH kdos-packd's `install`, which hashes its payload
  * against its own footer and checks a signature block when the pack carries
  * one — so a damaged pack is refused rather than installed. The packs
@@ -2932,25 +2951,29 @@ static int stage_and_install(const char *file, const char *index,
 			     char *idout, size_t idn)
 {
 	char *staging, *dst;
-	char req[512], msg[512] = "";
+	char req[512], msg[512] = "", name[256];
 	const char *base;
 	int rc;
 
 	staging = kb_path_join(pack_store(), "staging");
 	base = kb_basename(file);
-	dst = kb_path_join(staging, base);
+	staged_name(name, sizeof(name), base);
+	dst = kb_path_join(staging, name);
 	free(staging);
 
-	if (kb_copy_file(file, dst) != 0) {
+	/* The set unpacks inside the staging directory (store_import), so
+	 * staging a pack is a rename on one filesystem; a copy is the
+	 * fallback for a file that is elsewhere. */
+	if (rename(file, dst) != 0 && kb_copy_file(file, dst) != 0) {
 		fprintf(stderr, "  %s: cannot stage it (is kdos-packd "
 				"running?)\n", base);
 		free(dst);
 		return -1;
 	}
 	if (index)
-		snprintf(req, sizeof(req), "install %s %s", base, index);
+		snprintf(req, sizeof(req), "install %s %s", name, index);
 	else
-		snprintf(req, sizeof(req), "install %s", base);
+		snprintf(req, sizeof(req), "install %s", name);
 	rc = packd_ask(req, msg, sizeof(msg));
 	if (rc != 0) {
 		unlink(dst);
@@ -3006,8 +3029,8 @@ static int graft_if_data(const char *id)
  * THE SET'S INDEX GOES INTO STAGING WITH ITS PACKS, under a name this import
  * owns. A pack whose hash a signed index lists is accepted on that signature,
  * and staged alone every pack of a signed set would be installed as unsigned,
- * so each `install` names the index (`PACKAGES.<pid>`, its signature beside
- * it as `PACKAGES.<pid>.sig`). The daemon reads only an index a request
+ * so each `install` names the index (`<tag>.PACKAGES`, its signature beside
+ * it as `<tag>.PACKAGES.sig`). The daemon reads only an index a request
  * names: another import, or a single `kdos-box import`, running meanwhile is
  * judged on its own index or none. Only a signed index is staged — an
  * unsigned one vouches for nothing — and it is taken away when the import
@@ -3017,7 +3040,7 @@ static const char *const index_files[2] = { "PACKAGES", "PACKAGES.sig" };
 
 static void index_name(char *out, size_t n, int sig)
 {
-	snprintf(out, n, "PACKAGES.%u%s", (unsigned)getpid(), sig ? ".sig" : "");
+	staged_name(out, n, sig ? "PACKAGES.sig" : "PACKAGES");
 }
 
 static void unstage_index(void)
@@ -3068,33 +3091,161 @@ static int stage_index(const char *root, char *name, size_t n)
 	return 1;
 }
 
+/*
+ * A SET UNPACKS BESIDE THE STORE IT INSTALLS INTO, AND ONLY WHAT IS ASKED
+ * FOR. The members are read from the archive's listing and extracted by
+ * name: its SELECTION when no id was given, its index and signature, and the
+ * pack of each id wanted. They land in a directory of the pack store's
+ * staging directory, made with a name nobody can have chosen first, which is
+ * on the filesystem the packs are installed to: a set the size of the
+ * runtime directory's tmpfs imports, and each pack is staged by a rename.
+ * An import that returns removes that directory and everything it staged; one
+ * that is killed leaves them, on disk and across reboots, until the sweep
+ * below runs.
+ *
+ * `want` names a member without its directory; the archive `export` writes
+ * spells each `./<name>`, and either spelling is taken. Appends each member
+ * found to `found` (NUL-separated, as tar reads it back).
+ */
+static int set_member(const char *list, const char *want, KbBuf *found)
+{
+	size_t wl = strlen(want);
+
+	for (const char *l = list; l && *l;) {
+		size_t len = strcspn(l, "\n");
+		const char *nm = l;
+		size_t nl = len;
+
+		if (nl > 2 && nm[0] == '.' && nm[1] == '/') {
+			nm += 2;
+			nl -= 2;
+		}
+		if (nl == wl && !strncmp(nm, want, wl)) {
+			kb_buf_add(found, l, len);
+			kb_buf_add(found, "", 1);
+			return 1;
+		}
+		l += len + (l[len] == '\n');
+	}
+	return 0;
+}
+
+static int set_extract(const char *archive, const char *root,
+		       const KbBuf *members)
+{
+	KbArgv t = {0};
+
+	if (!members->n)
+		return 0;
+	kb_argv_add(&t, "tar");
+	kb_argv_add(&t, "-x");
+	kb_argv_add(&t, "-f");
+	kb_argv_add(&t, archive);
+	kb_argv_add(&t, "-C");
+	kb_argv_add(&t, root);
+	kb_argv_add(&t, "--no-wildcards");
+	kb_argv_add(&t, "--null");
+	kb_argv_add(&t, "--verbatim-files-from");
+	kb_argv_add(&t, "-T");
+	kb_argv_add(&t, "-");
+	kb_argv_end(&t);
+	return kb_run_feed(&t, members->p, members->n);
+}
+
+/*
+ * WHAT A KILLED IMPORT LEFT IS TAKEN BACK BY THE NEXT IMPORT AND AT LOGIN
+ * (`session restore`), for the account that runs it; another account's
+ * leftovers are not this one's to remove, and the sticky staging directory
+ * would refuse it. An import holds an flock on its directory for its whole
+ * life and writes IMPORT_HELD into it once it holds it, so a directory that
+ * has the marker and whose lock can be taken belongs to an import that has
+ * died: the kernel drops the lock with the process, however it ended. One
+ * without the marker is an import between mkdtemp and its lock, and is left.
+ */
+void store_import_sweep(void)
+{
+	char *staging = kb_path_join(pack_store(), "staging");
+	char **names = kb_listdir(staging, NULL);
+	uid_t me = geteuid();
+
+	for (char **p = names; p && *p; p++) {
+		size_t tl = strlen(*p);
+		struct stat st;
+		char *dir;
+		int fd;
+
+		if (strncmp(*p, IMPORT_PREFIX, strlen(IMPORT_PREFIX)) ||
+		    strchr(*p, '.'))
+			continue;
+		dir = kb_path_join(staging, *p);
+		fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd >= 0 && fstat(fd, &st) == 0 && st.st_uid == me &&
+		    fstatat(fd, IMPORT_HELD, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+		    flock(fd, LOCK_EX | LOCK_NB) == 0) {
+			for (char **q = names; *q; q++) {
+				char *f;
+
+				if (strncmp(*q, *p, tl) || (*q)[tl] != '.')
+					continue;
+				f = kb_path_join(staging, *q);
+				if (lstat(f, &st) == 0 && st.st_uid == me)
+					unlink(f);
+				free(f);
+			}
+			kb_rmtree(dir);
+		}
+		if (fd >= 0)
+			close(fd);
+		free(dir);
+	}
+	kb_strv_free(names);
+	free(staging);
+}
+
 int store_import(const char *archive, const char *const *ids, int n)
 {
 	char root[MAX_LINE], selp[MAX_LINE + 32], index[64] = "";
 	char want[CAT_MAX_PACKS][CAT_ID_MAX];
-	char *sel;
+	char *sel, *staging;
 	size_t sn = 0;
 	KbArgv t = {0};
-	int nw = 0, done = 0, failed = 0, skipped = 0, staged_index;
+	KbBuf list = {0}, members = {0};
+	int nw = 0, done = 0, failed = 0, skipped = 0, staged_index = 0;
+	int rc = 1, held, lock;
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	if (!kb_path_exists(archive)) {
 		fprintf(stderr, "kdos-appbox: %s is not here\n", archive);
 		return 1;
 	}
-	snprintf(root, sizeof(root), "%s/kdos-import-%u", kb_runtime_dir(),
-		 (unsigned)getpid());
-	kb_mkdir_p(root);
+	store_import_sweep();
+	staging = kb_path_join(pack_store(), "staging");
+	snprintf(root, sizeof(root), "%s/" IMPORT_PREFIX "XXXXXX", staging);
+	free(staging);
+	if (!mkdtemp(root)) {
+		fprintf(stderr, "kdos-appbox: cannot unpack beside the pack "
+				"store (%s): %s\n", root, strerror(errno));
+		return 1;
+	}
+	kb_strlcpy(import_tag, kb_basename(root), sizeof(import_tag));
+	lock = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	held = lock >= 0 && flock(lock, LOCK_EX) == 0 ?
+		openat(lock, IMPORT_HELD, O_WRONLY | O_CREAT | O_EXCL |
+		       O_CLOEXEC, 0600) : -1;
+	if (held < 0) {
+		fprintf(stderr, "kdos-appbox: cannot hold %s: %s\n", root,
+			strerror(errno));
+		goto out;
+	}
+	close(held);
 
 	kb_argv_add(&t, "tar");
-	kb_argv_add(&t, "-xf");
+	kb_argv_add(&t, "-tf");
 	kb_argv_add(&t, archive);
-	kb_argv_add(&t, "-C");
-	kb_argv_add(&t, root);
 	kb_argv_end(&t);
-	if (kb_run(&t) != 0) {
+	if (kb_run_capture_buf(&t, &list) != 0) {
 		fprintf(stderr, "kdos-appbox: %s does not unpack\n", archive);
-		return 1;
+		goto out;
 	}
 
 	/* The caller's narrowing, or the whole manifest. */
@@ -3103,14 +3254,29 @@ int store_import(const char *archive, const char *const *ids, int n)
 			kb_strlcpy(want[nw++], ids[i], CAT_ID_MAX);
 	} else {
 		snprintf(selp, sizeof(selp), "%s/SELECTION", root);
-		sel = kb_read_all(selp, &sn);
+		sel = set_member(list.p, "SELECTION", &members) &&
+		      set_extract(archive, root, &members) == 0
+			      ? kb_read_all(selp, &sn) : NULL;
+		kb_buf_free(&members);
 		if (!sel) {
 			fprintf(stderr, "kdos-appbox: %s has no SELECTION\n",
 				archive);
-			return 1;
+			goto out;
 		}
 		nw = store_selection_parse(sel, want, CAT_MAX_PACKS);
 		free(sel);
+	}
+	for (int i = 0; i < 2; i++)
+		set_member(list.p, index_files[i], &members);
+	for (int i = 0; i < nw; i++) {
+		char name[CAT_ID_MAX + 8];
+
+		snprintf(name, sizeof(name), "%.63s.kpack", want[i]);
+		set_member(list.p, name, &members);
+	}
+	if (set_extract(archive, root, &members) != 0) {
+		fprintf(stderr, "kdos-appbox: %s does not unpack\n", archive);
+		goto out;
 	}
 
 	staged_index = stage_index(root, index, sizeof(index));
@@ -3185,20 +3351,19 @@ int store_import(const char *archive, const char *const *ids, int n)
 
 	if (done)
 		store_launchers(0);
-	{
-		KbArgv rm = {0};
-		kb_argv_add(&rm, "rm");
-		kb_argv_add(&rm, "-rf");
-		kb_argv_add(&rm, root);
-		kb_argv_end(&rm);
-		kb_run(&rm);
-	}
 	if (skipped)
 		printf("==> %d imported, %d already installed, %d failed\n",
 		       done, skipped, failed);
 	else
 		printf("==> %d imported, %d failed\n", done, failed);
-	return failed ? 1 : 0;
+	rc = failed ? 1 : 0;
+out:
+	kb_buf_free(&list);
+	kb_buf_free(&members);
+	kb_rmtree(root);
+	if (lock >= 0)
+		close(lock);
+	return rc;
 }
 
 /* ── --selftest ────────────────────────────────────────────────────────── */

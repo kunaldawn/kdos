@@ -3512,6 +3512,19 @@ owner's uid 1000, with the live system's public password. The image keeps 0.2's 
 so a system account an owner removed comes back on an update that 0.2's client arms, with a
 locked password and its own number; an update the later client arms leaves it out.
 
+**A group a release adds is the owner's.** The image makes the live account `kdos` a member of
+every group the desktop account joins, and the installer renames it to the owner's name in every
+member list, so an installed machine's owner holds them. A group the machine does not have yet
+(`vboxsf`, new in 0.3) comes into the slot as the image wrote it, by either client's
+arm, naming `kdos`; the slot image's files keep that member, which is how the new root knows the
+group was the live account's. On a machine with no account `kdos`, the new root's first boot gives
+each such membership in `/etc/group` and `/etc/gshadow` to the account numbered 1000 (the
+installer keeps the live account's number when it renames it, and the first account Plasma Setup
+makes takes it too), or drops it where there is none, before init starts (see
+[Settling a slot's `/etc`](boot-and-init.md#settling-a-slots-etc)). `wheel` only loses the name:
+being an administrator is the installer's answer. A machine that kept the name `kdos` keeps every
+list as it is.
+
 Machine state under `/var` follows as whole trees:
 
 - the world set and the origin file;

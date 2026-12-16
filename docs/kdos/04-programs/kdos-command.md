@@ -1251,9 +1251,15 @@ kdos share                   # a file dialog asks for a file
 this command is the desktop around it. There is no account and no server: the two ends derive a
 key from the code word.
 
-- The other machine receives with `croc <code>` in a terminal, and the sending window says so.
-  It has to be another machine: croc's local discovery ignores its own machine's announcements,
-  so `croc <code>` on the machine that is sending finds no sender.
+- The other machine receives with `CROC_SECRET=<code> croc --local` in a terminal, the command
+  the sending window and its notification show. On Linux and macOS croc refuses a code given on
+  its command line, where every other process could read it, and takes it from the `CROC_SECRET`
+  variable; `croc --local` alone asks for the code. For a Windows machine the window also shows
+  `croc --local <code>`, the form croc accepts there.
+- A machine that is not KDOS needs `--local`: the sender is found only on the local network, and
+  croc without it also tries the public relay. On KDOS the `croc` wrapper passes it anyway.
+- It has to be another machine: croc's local discovery ignores its own machine's announcements,
+  so a receive on the machine that is sending finds no sender.
 - Up to 32 files go in one transfer.
 - A `file://` URI is accepted wherever a path is.
 - With no file, KDE's own file dialog (`kdialog`) asks for one.
@@ -1263,7 +1269,9 @@ transfer stays on the local network and reaches no relay. `croc-relay` is the sa
 binary with upstream's default, for when you mean to use the public relay. The `getcroc.com`
 link upstream's croc prints beside the code word finds the sender through that relay, so croc is
 patched (`local-no-web-link.patch`) to leave it out of a `--local` send, and the sending window
-shows the code word alone.
+shows the receive commands alone. Upstream's croc prints `croc <code>` as the receive command,
+which croc on Linux and macOS refuses, so croc is also patched (`receive-command.patch`) to print
+`CROC_SECRET=<code> croc --local`, with `croc --local <code>` under it for Windows.
 
 **The firewall.** The sender announces itself by multicast on UDP port 9999, and the receiver
 then connects to the sender on TCP ports 9009 to 9013. The shipped firewall accepts both from
@@ -1286,8 +1294,9 @@ visible unchanged. At the end that window waits for `Enter`, so the result stays
 at a prompt, it runs where it was typed. Outside a Plasma session there is no terminal emulator
 to open, so it also runs in place.
 
-**The code word.** When croc prints the code word, the command also raises a notification naming
-it and draws the code as a QR code, in full blocks, so a phone can scan it. The QR is drawn only
+**The code word.** When croc prints the receive command, the command also raises a notification
+naming it (`on the other machine: CROC_SECRET=<code> croc --local`) and draws the code word as a
+QR code, in full blocks, so a phone can scan it. The QR is drawn only
 when it fits the window whole, because a partial QR cannot be read. The code is fed to `qrencode`
 on standard input rather than as an argument, because it is the transfer's whole secret and a
 process's command line is readable by every other process.
@@ -3232,7 +3241,7 @@ and why a slot is not one patch are in [Slot images](../03-architecture/packagin
 | `verify` | Checks the manifest's signature against `/etc/kdos/keys` (or `--keys`) and every object the manifest names, in a local directory; a URL is a usage error |
 | `unpack` | Reads the release index at `DIR` or `URL` first and takes the manifest and every bundle where it says. It writes an image into `TARGET`, synchronising rather than formatting: a file the target already holds with the right hash stays, one the seed root (`--seed`, the running root) holds is copied, and only the rest comes from a bundle. Entries the manifest does not name are removed, except `lost+found` and anything on another filesystem. The slot keeps its filesystem and its UUID |
 | `carry` | Copies a running root's configuration and state into a slot, which is what `kdos update apply --arm` does before a slot is tried; `--root-dev` names the slot's own root device for its `fstab` |
-| `settle` | Puts the `.kdos-new` beside each `/etc` file of `ROOT` in that file's place when the file holds the bytes one of `ROOT`'s release lists gives for its path, and writes the other pairs' paths to `ROOT`'s `/var/lib/kdos/etc-kept`. The initramfs runs the same step as `kdos-bootctl settle` on every boot from a disk (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
+| `settle` | Puts the `.kdos-new` beside each `/etc` file of `ROOT` in that file's place when the file holds the bytes one of `ROOT`'s release lists gives for its path, and writes the other pairs' paths to `ROOT`'s `/var/lib/kdos/etc-kept`. On a `ROOT` with no account `kdos`, each group list in its `/etc/group` and `/etc/gshadow` naming `kdos` names the account numbered 1000 instead, or nobody, never in `wheel`. The initramfs runs the same step as `kdos-bootctl settle` on every boot from a disk (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
 
 **Options of `make`.**
 

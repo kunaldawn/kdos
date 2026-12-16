@@ -194,7 +194,7 @@ is none:
 transfer to `croc`, and `/usr/bin/croc` is a wrapper that keeps every transfer on the local
 network. `croc-relay` is the same program with upstream's default relay:
 
-<!-- kfs:include ports/core/transfer/croc/build.sh lines=24-29 pin=316ed867bd46 -->
+<!-- kfs:include ports/core/transfer/croc/build.sh lines=25-30 pin=316ed867bd46 -->
 
 ## Usage
 
@@ -373,14 +373,19 @@ An export below `/` on an installed system, whose root is a real filesystem, has
    kdos share report.pdf
    ```
 
-   The window shows a code word, and the same code as a QR code when the window is large enough
-   to hold it whole.
+   The window shows the command that receives it, with its code word, and the code as a QR code
+   when the window is large enough to hold it whole. A notification names the same command.
 
 2. On the other machine, receive it:
 
    ```bash
-   croc <code>
+   CROC_SECRET=<code> croc --local
    ```
+
+   croc on Linux and macOS refuses a code given on its command line and reads it from
+   `CROC_SECRET`; `croc --local` alone asks for it. On Windows the command is
+   `croc --local <code>`, which the window also shows. A machine that is not KDOS needs the
+   `--local`, because the sender is found only on the local network.
 
    It has to be another machine on the same local network: croc's local discovery ignores its own
    machine. The shipped firewall lets croc's announcement (UDP 9999) and its connections (TCP 9009
@@ -448,7 +453,7 @@ are two ways out:
 **An NFSv3 mount is refused when it asks for locking.** There is no `rpcbind` for `rpc.statd` to
 register with. Mount with `-o nolock`.
 
-**`croc <code>` ends with `found no relay addresses`.** It heard no sender. The sender must be
+**The receive ends with `found no relay addresses`.** It heard no sender. The sender must be
 another machine, on the same network, with `kdos share` still waiting in its window; a firewall
 on a machine that is not KDOS has to let in UDP 9999 and TCP 9009 to 9013 from the local network.
 

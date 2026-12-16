@@ -820,6 +820,8 @@ int store_selection_parse(const char *text, char out[][CAT_ID_MAX], int max);
 /* Stage each pack through kdos-packd — which verifies it where it MOUNTS it —
  * and create a box per id. `n == 0` imports the whole SELECTION. */
 int store_import(const char *archive, const char *const *ids, int n);
+/* Remove what an import of this account that was killed left in staging. */
+void store_import_sweep(void);
 int store_selftest(void);
 
 /* ---------------------------------------------------------------- main.c */

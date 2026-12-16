@@ -38,10 +38,20 @@ build uses it with `-mod=vendor` (see
 The binary is built as `croc.bin` and installed under its other name, `croc-relay`. The manual
 page, `croc.1`, describes the command as upstream ships it.
 
-A `--local` send prints the code word and the `croc <code>` line, and no `getcroc.com` link. That
-link, and the QR code `--qr` draws of it, find the sender through the public relay, which a
-`--local` sender never connects to, so the page it opens would find no sender.
-`local-no-web-link.patch` leaves the link out when `--local` is given; `croc-relay` prints it.
+A `--local` send prints the receive command, and no `getcroc.com` link. That link, and the QR
+code `--qr` draws of it, find the sender through the public relay, which a `--local` sender never
+connects to, so the page it opens would find no sender. `local-no-web-link.patch` leaves the link
+out when `--local` is given; `croc-relay` prints it.
+
+On Linux and macOS a receiver refuses a code given on its command line, so that it never shows in
+the process list, unless classic mode (`croc --classic`) is on; it takes the code from the
+`CROC_SECRET` variable or asks for it. Upstream's sender still prints `croc <code>`, which such a
+receiver rejects. `receive-command.patch` makes the sender print `CROC_SECRET=<code> croc` and,
+under `On Windows:`, `croc <code>`, the form Windows accepts. A `--local` sender is found only by
+local discovery, and a receiver without `--local` also tries the public relay, so the patch adds
+`--local` to both commands when the sender has it: a `--local` send prints
+`CROC_SECRET=<code> croc --local`. On KDOS the wrapper passes `--local` a second time, which croc
+takes as the same flag. `kdos share` reads its code word out of the `CROC_SECRET=` line.
 
 croc's local discovery ignores announcements from its own machine's addresses, so with `--local`
 a receive on the machine that is sending finds no sender. The firewall rules `kdos share` needs

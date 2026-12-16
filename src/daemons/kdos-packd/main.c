@@ -455,13 +455,14 @@ static int fixture(int argc, char **argv)
 
 /*
  * The graft record over a store, with every mount pretended and every link
- * and record line real: `--fixture-graft STORE ID` is the `graft` verb,
+ * and record line real: `--fixture-graft STORE ID [UID]` is the `graft`
+ * verb from UID (the caller's own when not given),
  * `--fixture-ungraft STORE ID` the `ungraft` verb, and `--fixture-start
  * STORE` is what the daemon does to a root before its first request.
  * $KDOS_PACK_SHARE and $KDOS_PACK_HOME say where the links go, so two share
  * directories over one store are two slots over one shared store.
  */
-static int fixture_graft(const char *store, const char *id, int un)
+static int fixture_graft(const char *store, const char *id, int un, uid_t uid)
 {
 	char msg[512];
 	int i;
@@ -483,7 +484,7 @@ static int fixture_graft(const char *store, const char *id, int un)
 		return 0;
 	}
 	i = kd_id_ok(id) ? kd_find(id) : -1;
-	if (i < 0 || kd_graft(i, getuid(), msg, sizeof(msg)) != 0) {
+	if (i < 0 || kd_graft(i, uid, msg, sizeof(msg)) != 0) {
 		fprintf(stderr, "kdos-packd: %s\n", i < 0 ? "no such pack" : msg);
 		return 1;
 	}
@@ -632,17 +633,19 @@ int main(int argc, char **argv)
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
 		return fixture(argc - 2, argv + 2);
 	}
-	if (argc == 4 && !strcmp(argv[1], "--fixture-graft")) {
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--fixture-graft")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], argv[3], 0);
+		return fixture_graft(argv[2], argv[3], 0,
+				     argc == 5 ? (uid_t)strtoul(argv[4], NULL, 10)
+					       : getuid());
 	}
 	if (argc == 4 && !strcmp(argv[1], "--fixture-ungraft")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], argv[3], 1);
+		return fixture_graft(argv[2], argv[3], 1, getuid());
 	}
 	if (argc == 3 && !strcmp(argv[1], "--fixture-start")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], NULL, 0);
+		return fixture_graft(argv[2], NULL, 0, getuid());
 	}
 	if (argc == 5 && !strcmp(argv[1], "--fixture-userdir")) {
 		quiet = 1;
@@ -663,7 +666,7 @@ int main(int argc, char **argv)
 	}
 	if (argc > 1) {
 		fprintf(stderr, "usage: kdos-packd [--fixture STORE [MEDIUM]]\n"
-				"       kdos-packd --fixture-graft STORE ID\n"
+				"       kdos-packd --fixture-graft STORE ID [UID]\n"
 				"       kdos-packd --fixture-ungraft STORE ID\n"
 				"       kdos-packd --fixture-start STORE\n"
 				"       kdos-packd --fixture-userdir BASE REL UID\n"

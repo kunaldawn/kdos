@@ -849,8 +849,9 @@ Four choices shape the format:
 
 **How a set is signed.** The packs an export builds carry no signature block of their own; a signed
 set is vouched for by its index. When the archive holds both `PACKAGES` and `PACKAGES.sig`, import
-copies them into the daemon's staging directory as `PACKAGES.<pid>` and `PACKAGES.<pid>.sig`, names
-that index in each `install` it sends, and removes both when the import ends. The daemon reads only
+copies them into the daemon's staging directory as `<tag>.PACKAGES` and `<tag>.PACKAGES.sig`, names
+that index in each `install` it sends, and removes both when the import ends. `<tag>` is the name of
+the directory the import unpacks into (below). The daemon reads only
 an index a request names, so another install running at the same time is judged on its own index
 or none.
 
@@ -861,9 +862,15 @@ whose payload and footer were rewritten together. The daemon accepts them as uns
 started with `KDOS_REQUIRE_SIG` refuses every one of them. A pack in the store is not hashed again
 when it is mounted.
 
-**What import does.** Import unpacks the archive. It then stages each selected pack into the pack
-daemon's staging directory (`$KDOS_PACK_STORE/staging`, by default `/var/lib/kdos/packs/staging`)
-and asks the daemon to install it by file name, never by path. That rule is what stops a request
+**What import does.** Import unpacks only the members it needs: the archive's `SELECTION` when no
+id is named, its `PACKAGES` and `PACKAGES.sig`, and the pack of each selected id. It reads their
+names from the archive's listing and extracts them by name into a directory it makes, under a
+random name, `kdos-import-XXXXXX`, inside the pack daemon's staging directory
+(`$KDOS_PACK_STORE/staging`, by default `/var/lib/kdos/packs/staging`). That directory is on the
+filesystem the packs are installed to, which on an installed machine is the one that holds `/home`,
+so a set larger than the memory-backed runtime directory still imports. Import then moves each
+selected pack into the staging directory itself as `<tag>.<id>.kpack`, `<tag>` being that
+directory's name, and asks the daemon to install it by file name, never by path. That rule is what stops a request
 reachable from the `wheel` group from turning into a mount of an arbitrary device.
 
 For each pack the daemon accepts, import asks the daemon for its kind:
@@ -885,7 +892,18 @@ Three cases do not end in a new box:
   failure.
 
 The last line reports how many imported, how many were already installed (when any were) and how
-many failed, and the exit status is 1 if any failed. When at least one imported, import regenerates
+many failed, and the exit status is 1 if any failed. An import that exits, including on an archive
+that does not unpack or has no `SELECTION`, removes the directory it unpacked into and everything it
+staged under its tag.
+
+**A killed import.** An import that is killed, by Ctrl-C or by Discover's Cancel, removes nothing:
+its directory and staged files stay in the staging directory, which is on disk and survives a
+reboot. The next import by the same account removes them before it unpacks, and so does
+`session restore` at every login. An import holds a lock on its directory while it runs, so
+neither touches the directory of an import still running. Neither removes another account's
+leftovers, which wait for that account's next import or login.
+
+When at least one imported, import regenerates
 your launchers the way install does, from the store boxes and the installed packs together. The
 same limit applies on a machine that also holds store boxes: with no catalogue, or no answer from
 podman, the regeneration is the pack walk alone, which leaves the store boxes' launchers out (see
@@ -1563,7 +1581,9 @@ marked as closed during the logout and those still running. It writes them to
 `app<TAB><box><TAB><launcher-id><TAB><argument>…`.
 
 **Restoring.** `restore` is run at login by the autostart entry
-`/etc/xdg/autostart/kdos-boxes-restore.desktop`. It follows the login mode KDE's own restore
+`/etc/xdg/autostart/kdos-boxes-restore.desktop`. Before anything else, and whatever the login mode,
+it removes what a killed import of this account left in the pack staging directory (see
+[a killed import](#export-and-import)). It follows the login mode KDE's own restore
 follows:
 
 - only `loginMode=restorePreviousLogout` in `ksmserverrc` restores;

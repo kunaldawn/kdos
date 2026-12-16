@@ -108,6 +108,11 @@ KDOS 0.2's image has no list and its carry reads none, so two things stand in fo
   the update installs packages into the slot before the carry and a `postinstall.sh` reads the
   slot's own files; a system account an owner removed comes back, locked, through 0.2's carry.
   The ISO keeps its own files, so a fresh install and the live system have the live account.
+- A group's member list keeps `kdos` in the slot image's files. A group the machine lacks, such as
+  `vboxsf` on a 0.2 machine, arrives through either carry as the image wrote it, and the new root's
+  first boot gives each membership of `kdos`, on a machine with no such account, to the account
+  numbered 1000, the owner, never in `wheel` (`kdos-bootctl settle`, see
+  [Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc)).
 
 ## Why it runs here
 
@@ -133,7 +138,9 @@ account of 0.2's image has another number in the candidate's slot, or when an ac
 slot has takes a number 0.2 gives to another. It then runs 0.2's own carry, and fails when a number
 names two accounts afterwards, or when an owner in the image manifest names another account than
 it does in the slot. Last, it runs 0.2's carry and the candidate's on machines whose installer
-renamed or dropped `kdos`, and fails when either gives back an account the machine removed.
+renamed or dropped `kdos`, and fails when either gives back an account the machine removed, or
+when, after the candidate's settle, a group only the slot brought names `kdos` on such a machine
+or leaves out the owner of a machine that has one.
 
 ## What it leaves
 

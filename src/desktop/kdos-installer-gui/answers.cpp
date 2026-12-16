@@ -45,6 +45,11 @@ bool Answers::storeKept() const
     return m_alienApps && !m_oem && m_username == QLatin1String("kdos");
 }
 
+bool Answers::storeUndecided() const
+{
+    return m_alienApps && !m_oem && m_username.isEmpty();
+}
+
 QString Answers::probeKey() const
 {
     return m_swap + QLatin1Char(' ') + QString::number(m_swapMb) + QLatin1Char(' ') + QString::number(storeKept());

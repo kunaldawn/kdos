@@ -19,8 +19,8 @@
  *
  * The list opens on the chosen layout, centred, and comes back to it when
  * the search is emptied. A search that matches no layout says so in the
- * list's place. From the keyboard, Tab reaches the list and the arrow keys
- * choose as they move.
+ * list's place. Tab or a click on a row gives the list the keyboard; Up,
+ * Down, Page Up, Page Down, Home and End then choose as they move.
  *
  * The form under the list is one fixed width, so its labels stay put as the
  * layout changes: a field as wide as its text would move them with every
@@ -124,6 +124,26 @@ WizardPage {
                         currentIndex = 0;
                     }
                 }
+                /* Up and Down are the view's own; a page is as many
+                 * layouts as the list shows whole. */
+                Keys.onPressed: event => {
+                    const step = Math.max(1, Math.floor(height / (currentItem ? currentItem.height : height)));
+                    let to = currentIndex;
+                    if (event.key === Qt.Key_PageUp) {
+                        to -= step;
+                    } else if (event.key === Qt.Key_PageDown) {
+                        to += step;
+                    } else if (event.key === Qt.Key_Home) {
+                        to = 0;
+                    } else if (event.key === Qt.Key_End) {
+                        to = count - 1;
+                    } else {
+                        return;
+                    }
+                    currentIndex = Math.max(0, Math.min(to, count - 1));
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                    event.accepted = true;
+                }
                 model: KItemModels.KSortFilterProxyModel {
                     id: proxy
                     sourceModel: Backend.keyboards
@@ -142,8 +162,11 @@ WizardPage {
                     Accessible.name: highlighted
                         ? i18nc("@info:whatsthis %1 is a keyboard layout", "%1, chosen", description)
                         : description
+                    /* The row first, then the keyboard: the list given the
+                     * keyboard with no current row takes its first. */
                     onClicked: {
                         list.currentIndex = index;
+                        list.forceActiveFocus(Qt.MouseFocusReason);
                         page.choose(index);
                     }
                     /* The list's current row, framed while the list has

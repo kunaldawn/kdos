@@ -109,7 +109,8 @@ installs only the polkit half, with `make install-polkit`. That half is the acti
 `brlapi` group and tests no session.
 
 `postinstall.sh` creates that group the first time the package is installed and adds the desktop
-account, `kdos`, to it. A user who is later removed from the group stays out across reinstalls.
+account to it: the account the root's `passwd` numbers 1000, which is `kdos` in the image and the
+owner on an installed machine, whose installer renamed `kdos` and kept its number. A user who is later removed from the group stays out across reinstalls.
 Without the group every BrlAPI client is refused, Orca and `brltty-clip` included (see
 [Programs that talk to BRLTTY](../../../../docs/kdos/02-user-guide/accessibility.md#programs-that-talk-to-brltty)).
 

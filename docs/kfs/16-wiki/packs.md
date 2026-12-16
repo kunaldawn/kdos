@@ -125,7 +125,7 @@ A graft places a data pack's contents where the programs that use them will look
 filesystems on an installed disk; see
 [root slot](../../kdos/06-reference/glossary.md#root-slot).
 
-An ordinary user can write only to the staging directory, so an import begins by copying a pack
+An ordinary user can write only to the staging directory, so an import begins by putting a pack
 there. The daemon does not install the staged file itself. It works in these steps:
 
 1. It copies the staged file into a private file in the store, owned by root with mode `0644`.
@@ -246,7 +246,12 @@ other pack. Besides the packs, the archive holds:
 Import on the machine that should receive the applications. An import needs no network. It works
 in three stages:
 
-- It copies each pack into the staging directory and asks `kdos-packd` to install it by file name.
+- It unpacks the set's index and the packs it was asked for, and nothing else, into a directory
+  of its own inside the staging directory, on the filesystem the packs are installed to. It moves
+  each pack into the staging directory and asks `kdos-packd` to install it by file name. An
+  import that exits removes its directory and what it staged. One that is killed, by Ctrl-C or
+  by Discover's Cancel, leaves them on disk until the same account's next import or login
+  removes them.
 - The daemon checks the pack's payload hash and its signature. The payload hash is a checksum
   recorded in the pack over its contents, so it shows whether the file was damaged or altered.
 - `kdos-box create` then makes a box on the installed pack.

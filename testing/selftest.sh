@@ -1376,6 +1376,105 @@ if [ -n "$bad" ]; then
     echo "catalogue meta rows name categories that are not main ones: $bad" >&2
     exit 1
 fi
+# A SET IMPORT UNPACKS BESIDE THE PACK STORE, ONLY WHAT IT WAS ASKED FOR, AND
+# LEAVES NOTHING. The fake daemon writes down every file under the store's
+# staging directory and the runtime directory when an install reaches it, and
+# refuses it: the one pack asked for, staged, and nothing of the other. The runtime directory, a tmpfs
+# the size of a fraction of memory, is never written; an archive that does
+# not unpack, and one with no SELECTION, leave no partial unpack behind.
+IM="$OUT/import"
+rm -rf "$IM"; mkdir -p "$IM/set" "$IM/run" "$IM/store/staging" "$IM/bin"
+printf 'one\n' > "$IM/set/app.one.kpack"; printf 'two\n' > "$IM/set/app.two.kpack"
+printf 'app.one\napp.two\n' > "$IM/set/SELECTION"
+tar -cf "$IM/set.ktar" -C "$IM/set" .
+tar -cf "$IM/nosel.ktar" -C "$IM/set" ./app.one.kpack
+printf 'not an archive\n' > "$IM/bad.ktar"
+printf '#!/bin/sh\nexit 1\n' > "$IM/bin/podman"
+cat > "$IM/bin/packd" <<'FAKE'
+#!/usr/bin/env python3
+import os, socket, sys, threading, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1]); s.listen(8)
+log = open(sys.argv[2], "a")
+lk = threading.Lock()
+def serve(c):
+    req = c.makefile().readline().strip()
+    with lk:
+        log.write("req " + req + "\n")
+        log.flush()
+    while os.path.exists(sys.argv[2] + ".hold"):
+        time.sleep(0.1)
+    with lk:
+        for d, _, fs in os.walk(sys.argv[3]):
+            for f in fs:
+                log.write("has %s %s\n" % (f, "top" if d == sys.argv[3] else "sub"))
+        for d, _, fs in os.walk(sys.argv[4]):
+            for f in fs:
+                log.write("run %s\n" % f)
+        log.flush()
+    try:
+        c.sendall(b"err refused\n")
+    except OSError:
+        pass
+    c.close()
+while True:
+    c, _ = s.accept()
+    threading.Thread(target=serve, args=(c,), daemon=True).start()
+FAKE
+chmod +x "$IM/bin/podman" "$IM/bin/packd"
+"$IM/bin/packd" "$IM/packd.sock" "$IM/log" "$IM/store/staging" "$IM/run" & IMPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$IM/packd.sock" ] && break; sleep 0.2; done
+imp() { PATH="$IM/bin:$PATH" XDG_RUNTIME_DIR="$IM/run" KDOS_PACK_STORE="$IM/store" \
+    KDOS_PACKD_SOCKET="$IM/packd.sock" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    "$OUT/kdos-appbox" import "$@" >>"$IM/out" 2>&1; }
+imfail() { echo "  FAIL  $1"; cat "$IM/out" "$IM/log" 2>/dev/null; kill $IMPACKD; exit 1; }
+imp "$IM/set.ktar" app.two && imfail "an import the daemon refused succeeded"
+grep -qx 'req install kdos-import-[A-Za-z0-9]*\.app\.two\.kpack' "$IM/log" &&
+    grep -qx 'has kdos-import-[A-Za-z0-9]*\.app\.two\.kpack top' "$IM/log" \
+    && ! grep -q 'app.one\|^run ' "$IM/log" \
+    || imfail "a narrowed import unpacked more than the pack it asked for, or not into the staging directory"
+imp "$IM/nosel.ktar" && imfail "an archive with no SELECTION imported"
+grep -q 'has no SELECTION' "$IM/out" || imfail "an archive with no SELECTION is not named so"
+imp "$IM/bad.ktar" && imfail "an archive that does not unpack imported"
+grep -q 'does not unpack' "$IM/out" || imfail "an archive that does not unpack is not named so"
+[ -z "$(find "$IM/run" "$IM/store/staging" -mindepth 1)" ] \
+    || imfail "an import left its unpack behind: $(find "$IM/run" "$IM/store/staging" -mindepth 1 | tr '\n' ' ')"
+echo "  ok    a set import unpacks the packs it was asked for beside the store, and leaves nothing behind"
+# AN IMPORT THAT IS KILLED LEAVES ITS UNPACK IN PERSISTENT STORAGE, AND THE
+# NEXT IMPORT OR LOGIN OF THAT ACCOUNT TAKES IT BACK; ONE STILL RUNNING KEEPS
+# ITS OWN. The fake daemon holds an install while "$IM/log.hold" exists. The
+# first import is killed while held; the second, held in turn, takes back
+# what the first left; a third that fails beside it leaves the second's
+# alone; and once the second is killed, the session restore a login runs
+# takes back what it left.
+imheld() { for _ in $(seq 50); do [ "$(grep -c '^req install' "$IM/log")" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
+imbg() { PATH="$IM/bin:$PATH" XDG_RUNTIME_DIR="$IM/run" KDOS_PACK_STORE="$IM/store" \
+    KDOS_PACKD_SOCKET="$IM/packd.sock" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    exec "$OUT/kdos-appbox" import "$@" >>"$IM/out" 2>&1; }
+imleft() { find "$IM/store/staging" -mindepth 1 -maxdepth 1 -name 'kdos-import-*' -type d | wc -l; }
+: > "$IM/log"; : > "$IM/log.hold"
+imbg "$IM/set.ktar" app.one & IMK=$!
+imheld 1 || imfail "a held import never reached the daemon"
+kill -9 $IMK; wait $IMK 2>/dev/null || :
+[ "$(imleft)" = 1 ] || imfail "a killed import did not leave its unpack (the fixture does not hold)"
+IMTAG=$(basename "$(find "$IM/store/staging" -mindepth 1 -maxdepth 1 -name 'kdos-import-*' -type d)")
+[ -e "$IM/store/staging/$IMTAG.app.one.kpack" ] || imfail "a killed import's staged pack is not named by its tag"
+printf 'x\n' > "$IM/store/staging/$IMTAG.PACKAGES"
+imbg "$IM/set.ktar" app.two & IMH=$!
+imheld 2 || imfail "a second held import never reached the daemon"
+[ "$(imleft)" = 1 ] && [ -z "$(find "$IM/store/staging" -name "$IMTAG*")" ] \
+    || imfail "an import did not take back what a killed one left: $(ls -A "$IM/store/staging" | tr '\n' ' ')"
+imp "$IM/bad.ktar" || :
+[ "$(imleft)" = 1 ] || imfail "an import removed the unpack of one still running"
+kill -9 $IMH; wait $IMH 2>/dev/null || :
+rm -f "$IM/log.hold"
+mkdir -p "$IM/home/cfg"
+HOME="$IM/home" XDG_CONFIG_HOME="$IM/home/cfg" XDG_RUNTIME_DIR="$IM/run" \
+    KDOS_PACK_STORE="$IM/store" "$OUT/kdos-appbox" session restore >>"$IM/out" 2>&1
+[ -z "$(find "$IM/store/staging" -mindepth 1)" ] \
+    || imfail "a login did not take back what a killed import left: $(ls -A "$IM/store/staging" | tr '\n' ' ')"
+kill $IMPACKD
+echo "  ok    a killed import's unpack is taken back by the next import or login, and a running one's is kept"
 # An application's or data row's tagline says what it does without its name:
 # Discover draws the tagline under the name on the card and as the page's
 # heading, so one holding the name anywhere, or opening with the name's first
@@ -3303,6 +3402,56 @@ gup slot-b --fixture-graft "$GU/store" data.tiles >/dev/null
 gup slot-a --fixture-start "$GU/store" | grep -qx 'regrafted 1' && test -L "$GU/slot-a/kdos-tiles" \
     || { echo "  FAIL  a pack grafted again was not grafted in the other slot"; exit 1; }
 echo "  ok    and a pack ungrafted in one slot leaves the other slot's /usr/share when that slot starts"
+# A BOX GRAFT GOES THROUGH NO LINK IN THE HOME. The daemon makes it as root in
+# a tree the user owns: a packs directory, or a parent of it, that the user
+# replaced with a link to a system directory must stop the graft rather than
+# take the daemon's link (and its chown) there. An ungraft reaches a box
+# graft by a walk that follows no link the home holds, so a link of the same
+# name where a swapped parent now leads is left.
+GH="$OUT/grafthome"
+rm -rf "$GH"
+mkdir -p "$GH/store" "$GH/share" "$GH/a/.local/share/kdos" "$GH/b/.local" "$GH/c" \
+    "$GH/victim-a" "$GH/victim-b"
+cp "$PKS/data.tiles.kpack" "$GH/store/"
+ln -s "$GH/victim-a" "$GH/a/.local/share/kdos/packs"
+ln -s "$GH/victim-b" "$GH/b/.local/share"
+ghp() { KDOS_PACK_HOME="$GH/$1" KDOS_PACK_SHARE="$GH/share" "$OUT/kdos-packd" "${@:2}"; }
+ghp a --fixture-graft "$GH/store" data.tiles >/dev/null 2>&1 \
+    && { echo "  FAIL  a graft through a linked packs directory was made"; exit 1; }
+ghp b --fixture-graft "$GH/store" data.tiles >/dev/null 2>&1 \
+    && { echo "  FAIL  a graft through a linked parent was made"; exit 1; }
+[ -z "$(find "$GH/victim-a" "$GH/victim-b" -mindepth 1)" ] && ! grep -q "	$GH/[ab]/" "$GH/store/pack-manifest" \
+    || { echo "  FAIL  a box graft wrote through a link in the home"; ls -lR "$GH/victim-a" "$GH/victim-b"; exit 1; }
+ghp c --fixture-graft "$GH/store" data.tiles >/dev/null && test -L "$GH/c/.local/share/kdos/packs/tiles" \
+    || { echo "  FAIL  a box graft into a plain home"; exit 1; }
+# A home is its user's. The ungraft follows a link out of a directory only
+# root may write, so a home root owns, as every fixture directory is in a
+# run as root, would let the swapped link below be followed.
+[ "$(id -u)" != 0 ] || chown -hR 65534:65534 "$GH/c"
+mv "$GH/c/.local" "$GH/c/moved"
+ln -s "$GH/c/moved" "$GH/c/.local"
+ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null 2>&1
+test -L "$GH/c/moved/share/kdos/packs/tiles" && ! grep -q "	$GH/c/" "$GH/store/pack-manifest" \
+    || { echo "  FAIL  an ungraft removed a link through a link in the home"; exit 1; }
+rm "$GH/c/.local"; mv "$GH/c/moved" "$GH/c/.local"
+ghp c --fixture-graft "$GH/store" data.tiles >/dev/null && ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null \
+    && test ! -L "$GH/c/.local/share/kdos/packs/tiles" \
+    || { echo "  FAIL  an ungraft left a box graft it can reach"; exit 1; }
+echo "  ok    a box graft and its ungraft go through no link the home holds"
+# Below a home every link is refused, even out of a directory root owns
+# there: a directory a box graft's parents left root's is still in the home.
+if [ "$(id -u)" = 0 ]; then
+    ghp c --fixture-graft "$GH/store" data.tiles >/dev/null || { echo "  FAIL  a box graft into a plain home"; exit 1; }
+    mv "$GH/c/.local/share" "$GH/c/.local/moved"
+    ln -s "$GH/c/.local/moved" "$GH/c/.local/share"
+    chown -h 0:0 "$GH/c/.local"; chmod 755 "$GH/c/.local"
+    ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null 2>&1
+    test -L "$GH/c/.local/moved/kdos/packs/tiles" \
+        || { echo "  FAIL  an ungraft followed a link out of a root-owned directory in the home"; exit 1; }
+    echo "  ok    and none out of a directory root owns below the home"
+else
+    echo "  skip  not root: a root-owned directory below a home"
+fi
 
 # A RESTART KEEPS EVERY COMPOSED BOX. The mount table holds the packs and a
 # box's overlay over them, and the daemon that starts over it must count the
@@ -3378,14 +3527,26 @@ if $UDNS sh -c 'd=$1/userns-probe; mkdir -p "$d" && chown 1 "$d" && chown 0 "$d"
         "$P" --fixture-userdir "$U/l" .local/share/kdos/boxes/x/upper 1 2>/dev/null \
             && echo "link followed" || echo "link refused"
         test -e "$U/elsewhere/boxes" && echo "wrote through the link"
+        mkdir -p "$U/g/.local/share/kdos" "$U/gs" "$U/gstore"
+        cp "$3" "$U/gstore/"
+        KDOS_PACK_HOME="$U/g" KDOS_PACK_SHARE="$U/gs" "$P" --fixture-graft "$U/gstore" data.tiles 1 \
+            >/dev/null || echo "graft refused"
+        stat -c "graft %u:%g %n" "$U/g/.local" "$U/g/.local/share/kdos" "$U/g/.local/share/kdos/packs" \
+            "$U/g/.local/share/kdos/packs/tiles"
         chown -R 0:0 "$U"
-    ' sh "$OUT/kdos-packd" "$UD" > "$UD/out" 2>&1
+    ' sh "$OUT/kdos-packd" "$UD" "$PKS/data.tiles.kpack" > "$UD/out" 2>&1
+    G1=$(getent passwd 1 | cut -d: -f4)
     if grep -qx 'repaired 1' "$UD/out" && grep -qx 'link refused' "$UD/out" \
        && ! grep -q 'wrote through\|made refused' "$UD/out" \
        && [ "$(grep -c '^1 ' "$UD/out")" = 5 ]; then
         echo "  ok    a box directory and every parent it needs are the user's, never made through a link"
     else
         echo "  FAIL  a box directory under a home is not the user's"; sed 's/^/        /' "$UD/out"; exit 1
+    fi
+    if [ "$(grep -c "^graft 1:${G1:-0} " "$UD/out")" = 4 ] && ! grep -q 'graft refused' "$UD/out"; then
+        echo "  ok    a box graft's directories and link are the user's, in the user's own group"
+    else
+        echo "  FAIL  a box graft under a home is not the user's"; sed 's/^/        /' "$UD/out"; exit 1
     fi
 else
     echo "  skip  no user namespace that may chown here: the box-directory owner check"
@@ -3401,7 +3562,8 @@ fi
 # defaults and read whole: a chmod and a rename made in the box survive it.
 # A layer made under metacopy on, as every KDOS v0.2 box mount made it, holds
 # files a metacopy=off mount refuses; the daemon's mount copies them up
-# first, so a chmod, a rename and a touch of a pack's file read whole.
+# first, so a chmod, a rename and a touch of a pack's file read whole, and
+# each keeps the times it showed.
 # Needs the right to mount:
 # root, or a user namespace the host lets mount and chown.
 OVNS="unshare --mount"
@@ -3444,6 +3606,7 @@ if $OVNS sh -c 'd=$1/ovl-probe; mkdir -p "$d/l" "$d/u" "$d/w" "$d/m" && chown 1 
         E=$D/e; M=$E/run/kdos/boxes/t/root; L=$E/home/.local/share/kdos/boxes/t
         mkdir -p "$E/lower/etc" "$E/run/kdos/boxes/t/root" "$L/upper" "$L/work"
         echo conf > "$E/lower/etc/conf"; echo g > "$E/lower/etc/g"; echo h > "$E/lower/etc/h"
+        touch -d @1000 "$E/lower/etc/conf"
         mount -t overlay overlay -o "lowerdir=$E/lower,upperdir=$L/upper,workdir=$L/work,index=on,metacopy=on,redirect_dir=on" "$M" &&
             chmod 600 "$M/etc/conf" && mv "$M/etc/g" "$M/etc/g2" && touch -d @0 "$M/etc/h"
         umount "$M" 2>/dev/null
@@ -3453,6 +3616,8 @@ if $OVNS sh -c 'd=$1/ovl-probe; mkdir -p "$d/l" "$d/u" "$d/w" "$d/m" && chown 1 
         "$P" --fixture-overlay "$E" 1 plain || echo "a metadata-only layer refused"
         [ "$(cat "$M/etc/conf" 2>/dev/null)$(cat "$M/etc/g2" 2>/dev/null)$(cat "$M/etc/h" 2>/dev/null)" = confgh ] &&
             [ "$(stat -c %a "$M/etc/conf")" = 600 ] && ! test -e "$M/etc/g" && echo "a metadata-only layer reads whole"
+        [ "$(stat -c %Y "$M/etc/conf")" = 1000 ] && [ "$(stat -c %Y "$M/etc/h")" = 0 ] &&
+            echo "a metadata-only layer keeps its times"
         umount "$M" 2>/dev/null
         chown -R 0:0 "$D"
     ' sh "$OUT/kdos-packd" "$OV" > "$OV/out" 2>&1
@@ -3472,8 +3637,9 @@ if $OVNS sh -c 'd=$1/ovl-probe; mkdir -p "$d/l" "$d/u" "$d/w" "$d/m" && chown 1 
     fi
     if ! grep -qx 'a metadata-only layer' "$OV/out"; then
         echo "  skip  no metadata-only copy-up here: the conversion of a layer made with metacopy on"
-    elif grep -qx 'a metadata-only layer reads whole' "$OV/out" && ! grep -q 'metadata-only layer refused' "$OV/out"; then
-        echo "  ok    a layer made with metacopy on is copied up whole before its metacopy=off mount"
+    elif grep -qx 'a metadata-only layer reads whole' "$OV/out" && grep -qx 'a metadata-only layer keeps its times' "$OV/out" \
+         && ! grep -q 'metadata-only layer refused' "$OV/out"; then
+        echo "  ok    a layer made with metacopy on is copied up whole, with its times, before its metacopy=off mount"
     else
         echo "  FAIL  a layer made with metacopy on does not read whole"; sed 's/^/        /' "$OV/out"; exit 1
     fi
@@ -10118,9 +10284,9 @@ echo "  the text is the comment, the row carries -t, and it fires once"
 #
 # THE CODE WORD OUT OF WHAT croc PRINTS, which is the one thing in `kdos share`
 # that can go quietly wrong: croc writes the block to STDERR beside its own
-# progress, so a parser that took the wrong line would hand somebody a URL to a
-# relay this image cannot reach and a QR of it. Both programs are stubbed —
-# what is under test is this program's half.
+# progress, so a parser that took the wrong line would draw a QR of, and
+# notify, a command the receiving machine refuses. Every program it calls is
+# stubbed — what is under test is this program's half.
 #
 echo "==> kdos-share reads the code out of what croc prints"
 ln -sf kdos-tools "$OUT/kdos-share"
@@ -10132,16 +10298,16 @@ cat > "$OUT/sharebin/croc" <<'CROCEOF'
 # an error and blocks — which is the failure this line refuses on its behalf.
 [ "$1" = "--ignore-stdin" ] || { echo "argv: $*" >&2; exit 2; }
 [ "$2" = "send" ] || { echo "argv: $*" >&2; exit 2; }
-# THE TWO LINES CARRY DIFFERENT WORDS ON PURPOSE. The real croc puts the same
-# code in both, which makes them indistinguishable to a test — and the line
-# that must be read is the one a person types, because the other names a public
-# relay this image's `--local` croc cannot reach.
+# The block as the croc port prints it for a `--local` send in a session with a
+# clipboard: the notice after the command, and the Windows form under it. THE
+# TWO LINES CARRY DIFFERENT WORDS ON PURPOSE. The real croc puts the same code
+# in both, which makes them indistinguishable to a test — and the line that
+# must be read is the one a Linux or macOS receiver accepts.
 cat >&2 <<'CROCOUT'
 On the other computer, run:
-  croc test-code-here
-
-Or open:
-  https://getcroc.com/?code=relay-url-not-this
+  CROC_SECRET=test-code-here croc --local (code copied to clipboard)
+On Windows:
+  croc --local windows-line-not-this
 CROCOUT
 printf 'Sending 0 files\rSending %s\n' "$3" >&2
 CROCEOF
@@ -10153,9 +10319,18 @@ cat > "$OUT/sharebin/qrencode" <<'QRENCEOF'
 cat > "$SHARE_QR_SEEN"
 echo '##'
 QRENCEOF
-chmod +x "$OUT/sharebin/croc" "$OUT/sharebin/qrencode"
+cat > "$OUT/sharebin/gdbus" <<'GDBUSEOF'
+#!/bin/sh
+# The notification's arguments, one to a line, written whole before the rename
+# so the test never reads half of them.
+printf '%s\n' "$@" > "$SHARE_NOTE_SEEN.part"
+mv "$SHARE_NOTE_SEEN.part" "$SHARE_NOTE_SEEN"
+GDBUSEOF
+chmod +x "$OUT/sharebin/croc" "$OUT/sharebin/qrencode" "$OUT/sharebin/gdbus"
 echo hi > "$OUT/sharefile.txt"
-SHARE_QR_SEEN="$OUT/qr-payload" PATH="$OUT/sharebin:$PATH" \
+rm -f "$OUT/share-note"
+SHARE_QR_SEEN="$OUT/qr-payload" SHARE_NOTE_SEEN="$OUT/share-note" \
+    PATH="$OUT/sharebin:$PATH" \
     "$OUT/kdos-share" --here "$OUT/sharefile.txt" \
     > "$OUT/share.out" 2> "$OUT/share.err" < /dev/null
 grep -q "On the other computer" "$OUT/share.err" \
@@ -10164,20 +10339,33 @@ grep -q "sharefile.txt" "$OUT/share.err" \
     || { echo "  the file never reached croc's argv"; exit 1; }
 [ -s "$OUT/share.out" ] \
     && { echo "  something was written to stdout, which croc leaves empty"; exit 1; }
-[ "$(cat "$OUT/qr-payload")" = "test-code-here" ] \
-    || { echo "  the QR was drawn for '$(cat "$OUT/qr-payload")'"; exit 1; }
-echo "  the code word, not the relay URL, and it reaches qrencode on stdin"
+[ "$(cat "$OUT/qr-payload" 2>/dev/null)" = "test-code-here" ] \
+    || { echo "  the QR was drawn for '$(cat "$OUT/qr-payload" 2>/dev/null)'"; exit 1; }
+# The notification is sent from a detached child, so it may land after the
+# program has exited.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -e "$OUT/share-note" ] && break
+    sleep 0.2
+done
+grep -qx "on the other machine: CROC_SECRET=test-code-here croc --local" \
+    "$OUT/share-note" 2>/dev/null \
+    || { echo "  the notification does not carry the receive command:"; \
+         cat "$OUT/share-note" 2>/dev/null; exit 1; }
+echo "  the CROC_SECRET line, past croc's clipboard notice, reaches the QR and the notification"
 
 # And the guard on the flag order, which is the failure with no output at all:
 # a stub that sees the wrong argv exits 2 and prints no code, so nothing is
-# parsed and nothing is drawn.
+# parsed and nothing is drawn. The bare `croc <code>` form is no code either:
+# croc refuses a code on a Linux command line, so it is no command to hand on.
 rm -f "$OUT/qr-payload"
 cat > "$OUT/sharebin/croc" <<'CROCBAD'
 #!/bin/sh
 echo "argv: $*" >&2
+printf 'On Windows:\n  croc not-this-either\n' >&2
 CROCBAD
 chmod +x "$OUT/sharebin/croc"
-SHARE_QR_SEEN="$OUT/qr-payload" PATH="$OUT/sharebin:$PATH" \
+SHARE_QR_SEEN="$OUT/qr-payload" SHARE_NOTE_SEEN="$OUT/share-note2" \
+    PATH="$OUT/sharebin:$PATH" \
     "$OUT/kdos-share" --here "$OUT/sharefile.txt" >/dev/null 2>&1 </dev/null
 [ -e "$OUT/qr-payload" ] \
     && { echo "  a QR was drawn for output carrying no code"; exit 1; }
@@ -12457,8 +12645,84 @@ if [ "$(id -u)" != 0 ]; then
 fi
 "$OUT/kdos" image settle "$ST" >/dev/null && grep -qx 'VERSION="0.3"' "$ST/etc/os-release" \
     || { echo "  kdos image settle did not settle the root"; exit 1; }
+
+# The live account's groups are the owner's. A group the slot brings and the
+# machine lacks arrives as the image wrote it, naming kdos, whichever carry
+# armed the slot: merged by name without the account lists, as 0.2's client
+# merges, and with them, as this release's does. The settle gives each such
+# membership to the account the machine numbers 1000, never wheel, and drops
+# it where there is none; a machine that kept kdos keeps it as it is. The
+# machines: `renamed` (kdos is ada), `oem` (kdos dropped, no account made
+# yet) and `kept`.
+_members() {   # <root> <how>: the root an update armed, carried and settled
+    rm -rf "$1"
+    mkdir -p "$1/run/etc" "$1/slot/etc"
+    case $2 in
+        kept) _u=kdos ;;
+        *)    _u=ada ;;
+    esac
+    if [ "$2" = oem ]; then
+        printf 'root:x:0:0::/root:/bin/sh\n' > "$1/run/etc/passwd"
+        printf 'root:x:0:\naudio:x:12:\nwheel:x:998:\n' > "$1/run/etc/group"
+        printf 'root:!::\naudio:!::\nwheel:!::\n' > "$1/run/etc/gshadow"
+    else
+        printf 'root:x:0:0::/root:/bin/sh\n%s:x:1000:1000::/home/%s:/bin/bash\n' "$_u" "$_u" > "$1/run/etc/passwd"
+        printf 'root:x:0:\naudio:x:12:%s\nwheel:x:998:%s\n%s:x:1000:\n' "$_u" "$_u" "$_u" > "$1/run/etc/group"
+        printf 'root:!::\naudio:!::%s\nwheel:!::%s\n%s:!::\n' "$_u" "$_u" "$_u" > "$1/run/etc/gshadow"
+    fi
+    printf 'root:x:0:0::/root:/bin/sh\n' > "$1/slot/etc/passwd"
+    printf 'root:x:0:\naudio:x:12:kdos\nwheel:x:998:kdos\nbrlapi:x:979:kdos\nvboxsf:x:74:kdos,ada\nadmins:x:75:root,kdos\ntor:x:70:\n' \
+        > "$1/slot/etc/group"
+    printf 'root:!::\naudio:!::kdos\nwheel:!::kdos\nbrlapi:!:kdos:kdos\nvboxsf:!::kdos,ada\nadmins:!::root,kdos\ntor:!::\n' \
+        > "$1/slot/etc/gshadow"
+    chmod 600 "$1/slot/etc/gshadow"
+}
+MB="$OUT/members"
+for _lists in without with; do
+    for _how in renamed oem kept; do
+        _members "$MB" "$_how"
+        if [ "$_lists" = with ]; then
+            mkdir -p "$MB/run/usr/share/kdos/accounts-pristine"
+            printf 'user root\nuser kdos\ngroup root\ngroup audio\ngroup wheel\ngroup kdos\n' \
+                > "$MB/run/usr/share/kdos/accounts-pristine/v0.2"
+        fi
+        "$OUT/kdos" image carry "$MB/run" "$MB/slot" >/dev/null \
+            || { echo "  the carry $_lists account lists failed on the $_how machine"; exit 1; }
+        grep -qx 'brlapi:x:979:kdos' "$MB/slot/etc/group" \
+            || { echo "  the carry $_lists lists did not bring brlapi as the image wrote it:"; cat "$MB/slot/etc/group"; exit 1; }
+        "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" > "$MB/log" \
+            || { echo "  the settle failed on the $_how machine:"; cat "$MB/log"; exit 1; }
+        case $_how in
+            renamed) _want='root:x:0:|audio:x:12:ada|wheel:x:998:ada|ada:x:1000:|brlapi:x:979:ada|vboxsf:x:74:ada|admins:x:75:root,ada|tor:x:70:'
+                     _wsh='root:!::|audio:!::ada|wheel:!::ada|ada:!::|brlapi:!:ada:ada|vboxsf:!::ada|admins:!::root,ada|tor:!::' ;;
+            oem)     _want='root:x:0:|audio:x:12:|wheel:x:998:|brlapi:x:979:|vboxsf:x:74:ada|admins:x:75:root|tor:x:70:'
+                     _wsh='root:!::|audio:!::|wheel:!::|brlapi:!::|vboxsf:!::ada|admins:!::root|tor:!::' ;;
+            kept)    _want='root:x:0:|audio:x:12:kdos|wheel:x:998:kdos|kdos:x:1000:|brlapi:x:979:kdos|vboxsf:x:74:kdos,ada|admins:x:75:root,kdos|tor:x:70:'
+                     _wsh='root:!::|audio:!::kdos|wheel:!::kdos|kdos:!::|brlapi:!:kdos:kdos|vboxsf:!::kdos,ada|admins:!::root,kdos|tor:!::' ;;
+        esac
+        test "$(tr '\n' '|' < "$MB/slot/etc/group")" = "$_want|" && \
+            test "$(tr '\n' '|' < "$MB/slot/etc/gshadow")" = "$_wsh|" \
+            || { echo "  after the carry $_lists account lists and the settle, the $_how machine's groups are not its owner's:"
+                 cat "$MB/slot/etc/group" "$MB/slot/etc/gshadow"; exit 1; }
+        test "$(stat -c %a "$MB/slot/etc/gshadow")" = "$(stat -c %a "$MB/run/etc/gshadow")" \
+            || { echo "  the settle changed gshadow's mode"; exit 1; }
+        _ino=$(stat -c %i "$MB/slot/etc/group")
+        "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" > "$MB/log2" && \
+            test "$(stat -c %i "$MB/slot/etc/group")" = "$_ino" && ! grep -q kdos "$MB/log2" \
+            || { echo "  a second settle changed the $_how machine's groups:"; cat "$MB/log2"; exit 1; }
+    done
+done
+# A wheel the slot alone holds gives the owner nothing: being an
+# administrator is the installer's answer.
+_members "$MB" renamed
+sed -i '/^wheel:/d' "$MB/run/etc/group" "$MB/run/etc/gshadow"
+"$OUT/kdos" image carry "$MB/run" "$MB/slot" >/dev/null && \
+    "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" >/dev/null && \
+    grep -qx 'wheel:x:998:' "$MB/slot/etc/group" && grep -qx 'wheel:!::' "$MB/slot/etc/gshadow" \
+    || { echo "  the settle made the owner an administrator:"; cat "$MB/slot/etc/group"; exit 1; }
+rm -rf "$MB"
 rm -rf "$CY" "$ST" "$OUT/settle-out"
-echo "  a listed release default takes the new copy at the arm and at boot; edited, unlisted and linked files kept and listed; settled once is settled"
+echo "  a listed release default takes the new copy at the arm and at boot; edited, unlisted and linked files kept and listed; settled once is settled; the live account's new groups are the owner's after either carry"
 
 echo
 echo "==> kdos update offers a newer slot image and writes it into the inactive slot"
@@ -17602,6 +17866,21 @@ grep -q "would kill kdosbuild" "$OUT/oomd4.txt" \
     || { echo "  without the profiles the answer should be the larger host process"
          cat "$OUT/oomd4.txt"; exit 1; }
 echo "  a box over its own declared budget is preferred, and the check is load-bearing"
+# A profile is read as root out of a tree its owner controls: one that is a
+# FIFO, or a link, is no budget, and the daemon answers at once rather than
+# waiting on a writer that never comes.
+mkdir -p "$OUT/oomd-prof/real" "$OUT/oomd-prof/fifo" "$OUT/oomd-prof/link"
+cp testing/fixtures/oomd/overbudget/profiles/arch.conf "$OUT/oomd-prof/real/"
+mkfifo "$OUT/oomd-prof/fifo/arch.conf"
+ln -s ../real/arch.conf "$OUT/oomd-prof/link/arch.conf"
+for pr in fifo link; do
+    rc=0; KDOS_BOX_PROFILES="$OUT/oomd-prof/$pr" timeout 10 \
+        "$OUT/kdos-oomd" --fixture testing/fixtures/oomd/overbudget > "$OUT/oomd-prof.txt" || rc=$?
+    [ "$rc" = 0 ] && grep -q "would kill kdosbuild" "$OUT/oomd-prof.txt" \
+        || { echo "  a profile that is a $pr was read as a budget, or held the daemon (exit $rc)"
+             cat "$OUT/oomd-prof.txt"; exit 1; }
+done
+echo "  a profile that is a FIFO or a link is no budget, and holds nothing up"
 
 # …and a stall is not a shortage. One copy streaming through the page cache
 # stalls every task that wants to run — itself — with most of memory still

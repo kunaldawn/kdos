@@ -2879,6 +2879,9 @@ table gives the layout (see [The keyboard](#the-keyboard)).
   shift rather than `Alt`, so `AltGr+Q` is `@` on German. An option mapping right Alt to Alt, such
   as `lv3:ralt_alt`, would make it type nothing there.
 - **What is listed.** A layout with no file under `xkb/symbols` (such as `custom`) is not listed.
+- **The list and the keyboard.** Tab, or a click on a layout, gives the list the keyboard. Up and
+  Down then move a layout, Page Up and Page Down as many as the list shows whole, and Home and End
+  to the ends, each choosing the layout it lands on.
 - **The form.** The layout's name and the variant list sit in a form of fixed width, so the
   labels do not move as the layout changes.
 - **Trying the keys.** A **Test** field under the form ("Type here to try the layout") tries the
@@ -2913,7 +2916,9 @@ apart:
 
 How the rows behave:
 
-- The rows take keyboard focus. Tab reaches them, Space chooses one, and the focused row is framed
+- The rows take keyboard focus. Tab or a click reaches them. Up and Down move between the rows
+  that can be chosen, and Home and End to the first and the last; the list is shown whole, so
+  Page Up and Page Down go there too. None of them chooses: Space does. The focused row is framed
   in `Kirigami.Theme.focusColor` round both its lines.
 - Each disk that cannot take the install says why on its row, from the probe's `problem`. A disk
   too small says so in the page's own units, from the probe's `need_bytes`, with as many decimals
@@ -2934,7 +2939,11 @@ ticked.
 - On a disk that holds two slots, a line says how an update uses them and another the size of each
   slot ("This disk holds two slots of 11 GiB each.").
 - On a disk that does not, the box stays and a warning says how much two slots need, that this
-  disk gets one, and that an update then cannot be undone. With the box left ticked the system
+  disk gets one, and that an update then cannot be undone. The need is the probe's
+  `ab_need_bytes`, which counts a kept live box store only once the account is named. Before the
+  Account page names it (`Answers::storeUndecided()`: the box-images answer on, no OEM install,
+  no user name yet), a live store of 1 MiB or more is named beside the need as what it adds when
+  the account is `kdos`. With the box left ticked the system
   still goes on an LVM volume group, so a second slot can be added later.
 - Erasing a disk with partitions adds a warning naming each by type, label and size ("Erasing this
   disk destroys: …"), and erasing a physical volume a warning naming its group.
@@ -3082,8 +3091,9 @@ resolve` what the choice brings:
 
 The tree is one Tab stop, the row the keyboard is on, framed in the focus colour. Up and Down move
 between the rows shown, Right expands a group or steps into it, Left collapses it or steps out to
-its group, Home and End go to the first and last rows, and Space ticks. Down from the search field
-enters the tree. Each row's accessible name says what it is, whether it is ticked and why, what it
+its group, Page Up and Page Down move as many rows as the page shows, Home and End go to the first
+and last rows, and Space ticks. A click on a row gives it the keyboard as well as the tick. Down
+from the search field enters the tree. Each row's accessible name says what it is, whether it is ticked and why, what it
 brings, its size, and whether a group is expanded.
 
 The panel's package list is one Tab stop after the tree, framed in the focus colour while it holds

@@ -287,9 +287,12 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		    const char *root_dev, char *why, size_t wcap);
 /* Every `.kdos-new` under ROOT's /etc whose file still holds bytes an
  * earlier release shipped takes that file's place; the other pairs are
- * listed in ROOT's /var/lib/kdos/etc-kept. */
-int kdt_image_settle(const char *root, int *nrep, int *nkept, char *why,
-		     size_t wcap);
+ * listed in ROOT's /var/lib/kdos/etc-kept. On a root with no account
+ * `kdos`, each group list naming it names the account numbered 1000
+ * instead (`owner`), never in wheel; *nmem counts the account files that
+ * changed. */
+int kdt_image_settle(const char *root, int *nrep, int *nkept, int *nmem,
+		     char *owner, size_t ocap, char *why, size_t wcap);
 int kdt_image_settle_cmd(const char *root);
 
 /* $XDG_CONFIG_HOME/<rest>, falling back to ~/.config. Shared rather than

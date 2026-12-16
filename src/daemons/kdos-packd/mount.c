@@ -782,7 +782,9 @@ const char *kd_ovl_defaults;
  * following a link; when it holds a marked file, the layer is mounted once
  * more with metacopy on, as a detached mount nothing else can see, and each
  * marked file is opened for writing through it, which makes overlayfs copy
- * its data up and drop the mark. Only regular files are opened, never
+ * its data up and drop the mark, and the file's access and modification
+ * times are set back to what it showed before, which that copy-up moves to
+ * the moment of the conversion. Only regular files are opened, never
  * truncated. A file whose pack data cannot be found any longer stays as it
  * is and is counted in the log line.
  */
@@ -850,6 +852,10 @@ static void meta_walk(int ufd, int mfd, int depth, unsigned *found,
 					 O_CLOEXEC)) < 0) {
 			(*bad)++;
 			continue;
+		}
+		{
+			const struct timespec t[2] = { st.st_atim, st.st_mtim };
+			(void)!futimens(f, t);
 		}
 		close(f);
 	}

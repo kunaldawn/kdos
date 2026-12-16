@@ -41,8 +41,9 @@
  *
  * THE TREE IS ONE TAB STOP, the row the keyboard is on. Up and Down move
  * between the rows shown, Right expands a group or steps into it, Left
- * collapses it or steps out to its group, Home and End go to the ends, and
- * Space ticks. Each row's accessible name says what it is, whether it is
+ * collapses it or steps out to its group, Page Up and Page Down move as many
+ * rows as the page shows, Home and End go to the ends, and Space ticks. A
+ * click on a row gives it the keyboard as well as the tick. Each row's accessible name says what it is, whether it is
  * ticked and why, what it brings and its size. The tree is as tall as its
  * rows and the page scrolls it, so the row with the keyboard is scrolled
  * into view like any other field; a row expanded or collapsed rebuilds the
@@ -415,6 +416,10 @@ WizardPage {
                             page.focusRow(0);
                         } else if (event.key === Qt.Key_End) {
                             page.focusRow(node.treeView.rows - 1);
+                        } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                            const step = Math.max(1, Math.floor(page.availableHeight / node.height));
+                            const to = node.row + (event.key === Qt.Key_PageUp ? -step : step);
+                            page.focusRow(Math.max(0, Math.min(to, node.treeView.rows - 1)));
                         } else if (event.key === forward && node.hasChildren) {
                             if (node.expanded) {
                                 page.focusRow(node.row + 1);

@@ -40,6 +40,8 @@
 #include "keyboardmodel.h"
 #include "logmodel.h"
 
+#include <algorithm>
+
 #include <KConfig>
 #include <KConfigGroup>
 #include <KConfigWatcher>
@@ -598,6 +600,25 @@ private Q_SLOTS:
         a.setProperty("alienApps", true);
         a.setProperty("username", QStringLiteral("bob"));
         QCOMPARE(a.probeKey(), unnamed);
+    }
+
+    /* Whether the store is kept waits on the account's name only while no
+     * name is given, the alien app library is wanted and the install is
+     * not OEM. */
+    void storeUndecidedUntilNamed()
+    {
+        Answers a;
+        QVERIFY(a.storeUndecided());
+        a.setProperty("username", QStringLiteral("kdos"));
+        QVERIFY(!a.storeUndecided());
+        a.setProperty("username", QStringLiteral("ann"));
+        QVERIFY(!a.storeUndecided());
+        a.setProperty("username", QString());
+        a.setProperty("oem", true);
+        QVERIFY(!a.storeUndecided());
+        a.setProperty("oem", false);
+        a.setProperty("alienApps", false);
+        QVERIFY(!a.storeUndecided());
     }
 
     /* kb_keymap_misses' rule, on a dump's `differ` and `same`: ASCII in
@@ -2853,23 +2874,26 @@ private Q_SLOTS:
         }
     }
 
-    /* The Keyboard page's search: Alt with a letter types nothing into
-     * it, a search that matches no layout says so where the list was, and
-     * emptying the search comes back to the chosen layout. The page reads
-     * a row's layout by KeyboardModel's role, which the application's QML
-     * module registers; this module is the page's QML alone, so the test
-     * registers the type under the module's name. */
-    void keyboardSearch()
+    /* The Keyboard page from the source tree, in a window 800 by 752,
+     * under a Backend whose keyboards are `keyboards` and whose answers
+     * are `answers`. The page reads a row's layout by KeyboardModel's
+     * role, which the application's QML module registers; this module is
+     * the page's QML alone, so the type is registered under the module's
+     * name. */
+    static QWindow *loadKeyboardPage(QQmlApplicationEngine &engine, PageStrings &strings, const QTemporaryDir &dir, KeyboardModel &keyboards,
+                                     Answers &answers)
     {
         qmlRegisterUncreatableType<KeyboardModel>("org.kdos.installer", 1, 0, "KeyboardModel",
                                                   QStringLiteral("The keyboard list belongs to the Backend"));
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
-        QVERIFY(QDir().mkpath(mod));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
         const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
         for (const char *f : {"WizardPage.qml", "KeyboardPage.qml"}) {
-            QVERIFY(QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f)));
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
         }
         write(mod + QStringLiteral("/qmldir"),
               "module org.kdos.installer\n"
@@ -2881,10 +2905,7 @@ private Q_SLOTS:
               "import QtQuick\n"
               "QtObject {\n"
               "    property var keyboards: testKeyboards\n"
-              "    property QtObject answers: QtObject {\n"
-              "        property string xkbLayout: \"us\"\n"
-              "        property string xkbVariant\n"
-              "    }\n"
+              "    property QtObject answers: testAnswers\n"
               "    function applyLiveLayout(l, v) {}\n"
               "}\n");
         write(dir.filePath(QStringLiteral("main.qml")),
@@ -2897,17 +2918,45 @@ private Q_SLOTS:
               "    visible: true\n"
               "    KeyboardPage { anchors.fill: parent }\n"
               "}\n");
-
-        KeyboardModel keyboards;
-        keyboards.parse(fixture("evdev.lst"));
-        QQmlApplicationEngine engine;
-        PageStrings strings;
         engine.rootContext()->setContextObject(&strings);
         engine.rootContext()->setContextProperty(QStringLiteral("testKeyboards"), &keyboards);
+        engine.rootContext()->setContextProperty(QStringLiteral("testAnswers"), &answers);
         engine.addImportPath(dir.path());
         engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
-        QCOMPARE(engine.rootObjects().size(), 1);
-        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        if (engine.rootObjects().size() != 1) {
+            return nullptr;
+        }
+        return qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+    }
+
+    /* A view's delegate for row `row`, where the view has made one. */
+    static QQuickItem *rowItem(QObject *view, int row)
+    {
+        QQuickItem *item = nullptr;
+        QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, item), Q_ARG(int, row));
+        return item;
+    }
+
+    /* A click in the middle of `item`. */
+    static void clickOn(QWindow *window, QQuickItem *item)
+    {
+        const QPointF c = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+        QTest::mouseClick(window, Qt::LeftButton, {}, c.toPoint());
+    }
+
+    /* The Keyboard page's search: Alt with a letter types nothing into
+     * it, a search that matches no layout says so where the list was, and
+     * emptying the search comes back to the chosen layout. */
+    void keyboardSearch()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        KeyboardModel keyboards;
+        keyboards.parse(fixture("evdev.lst"));
+        Answers answers;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadKeyboardPage(engine, strings, dir, keyboards, answers);
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
@@ -2950,6 +2999,239 @@ private Q_SLOTS:
         // English (US), the chosen layout, is the second of the three in
         // the order of their descriptions.
         QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
+    }
+
+    /* A click on a layout gives the list the keyboard as well as the
+     * choice, and the keys then choose as they move: Up and Down a row,
+     * Page Up and Page Down as many as the list shows whole, Home and End
+     * the ends. */
+    void keyboardListByPointerAndPages()
+    {
+        QByteArray lst = "! model\n  pc105           Generic 105-key PC\n\n! layout\n";
+        for (int i = 0; i < 60; ++i) {
+            lst += QByteArray("  l") + QByteArray::number(i).rightJustified(2, '0') + "             Layout "
+                + QByteArray::number(i).rightJustified(2, '0') + "\n";
+        }
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        KeyboardModel keyboards;
+        keyboards.parse(lst);
+        QCOMPARE(keyboards.rowCount(), 60);
+        Answers answers;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadKeyboardPage(engine, strings, dir, keyboards, answers);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QObject *list = window->findChild<QObject *>(QStringLiteral("layouts"));
+        QVERIFY(list);
+        QTRY_COMPARE(list->property("count").toInt(), 60);
+        const auto layout = [&answers]() {
+            return answers.property("xkbLayout").toString();
+        };
+        QTRY_VERIFY(rowItem(list, 3));
+        clickOn(window, rowItem(list, 3));
+        QTRY_VERIFY(list->property("activeFocus").toBool());
+        QCOMPARE(list->property("currentIndex").toInt(), 3);
+        QCOMPARE(layout(), QStringLiteral("l03"));
+
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(list->property("currentIndex").toInt(), 2);
+        QCOMPARE(layout(), QStringLiteral("l02"));
+        QTest::keyClick(window, Qt::Key_PageDown);
+        const int paged = list->property("currentIndex").toInt();
+        QVERIFY2(paged > 3, qPrintable(QString::number(paged)));
+        QCOMPARE(layout(), QStringLiteral("l%1").arg(paged, 2, 10, QLatin1Char('0')));
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QCOMPARE(list->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(list->property("currentIndex").toInt(), 59);
+        QCOMPARE(layout(), QStringLiteral("l59"));
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QCOMPARE(list->property("currentIndex").toInt(), 59);
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QCOMPARE(layout(), QStringLiteral("l00"));
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+    }
+
+    /* The Disk page from the source tree in a window 1000 by 900, under a
+     * Backend whose answers are `answers` and whose probe is `probe`. */
+    static QWindow *loadDiskPage(QQmlApplicationEngine &engine, PageStrings &strings, const QTemporaryDir &dir, Answers &answers,
+                                 const QVariantMap &probe)
+    {
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
+        const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
+        for (const char *f : {"WizardPage.qml", "DiskPage.qml"}) {
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
+        }
+        write(mod + QStringLiteral("/qmldir"),
+              "module org.kdos.installer\n"
+              "WizardPage 1.0 WizardPage.qml\n"
+              "DiskPage 1.0 DiskPage.qml\n"
+              "singleton Backend 1.0 Backend.qml\n");
+        write(mod + QStringLiteral("/Backend.qml"),
+              "pragma Singleton\n"
+              "import QtQuick\n"
+              "QtObject {\n"
+              "    readonly property QtObject answers: testAnswers\n"
+              "    property var probe: testProbe\n"
+              "    readonly property var plan: ({})\n"
+              "    readonly property bool busy: false\n"
+              "    readonly property bool partitionManagerRunning: false\n"
+              "    readonly property bool partitionManagerAvailable: false\n"
+              "    signal partitionManagerClosed()\n"
+              "    function refreshProbe() {}\n"
+              "    function checkPlan() {}\n"
+              "    function lookAgain() {}\n"
+              "    function openPartitionManager() {}\n"
+              "    function formatSize(b, p) { return Math.round(b / 1048576) + \" MiB\"; }\n"
+              "    function holds(d) { return \"Empty\"; }\n"
+              "    function diskErased(p) { return \"\"; }\n"
+              "    function onlyEsp(l) { return \"\"; }\n"
+              "    function planForDisk(plan, n) { return n > 0 ? plan : \"wipe\"; }\n"
+              "}\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: 1000\n"
+              "    height: 900\n"
+              "    visible: true\n"
+              "    DiskPage { anchors.fill: parent }\n"
+              "}\n");
+        engine.rootContext()->setContextObject(&strings);
+        engine.rootContext()->setContextProperty(QStringLiteral("testAnswers"), &answers);
+        engine.rootContext()->setContextProperty(QStringLiteral("testProbe"), probe);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        if (engine.rootObjects().size() != 1) {
+            return nullptr;
+        }
+        return qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+    }
+
+    /* Four disks, the third of which cannot take the install; the first
+     * holds one slot only. The live box store is 555 MiB. */
+    static QVariantMap diskProbe()
+    {
+        const auto disk = [](const char *path, const char *model, bool fits, bool ab) {
+            return QVariantMap{{QStringLiteral("path"), QLatin1String(path)},
+                               {QStringLiteral("model"), QLatin1String(model)},
+                               {QStringLiteral("bytes"), 64.0 * 1073741824},
+                               {QStringLiteral("fits"), fits},
+                               {QStringLiteral("ab_fits"), ab},
+                               {QStringLiteral("problem"), fits ? QString() : QStringLiteral("it is the boot medium")},
+                               {QStringLiteral("partitions"), QVariantList{}}};
+        };
+        return QVariantMap{{QStringLiteral("disks"),
+                            QVariantList{disk("/dev/vda", "A", true, false), disk("/dev/vdb", "B", true, true),
+                                         disk("/dev/vdc", "C", false, false), disk("/dev/vdd", "D", true, true)}},
+                           {QStringLiteral("ab_need_bytes"), 31232.0 * 1048576},
+                           {QStringLiteral("appbox_kb"), 555.0 * 1024},
+                           {QStringLiteral("live"), true}};
+    }
+
+    /* The disk rows by pointer and keyboard: a click gives a row the
+     * keyboard, Up and Down move it between the rows that can be chosen,
+     * Home, End, Page Up and Page Down to the ends, without choosing; Space
+     * chooses. */
+    void diskRowsByKeyboard()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        Answers answers;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadDiskPage(engine, strings, dir, answers, diskProbe());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QList<QQuickItem *> radios;
+        for (QQuickItem *item : drawn(window)) {
+            if (item->inherits("QQuickRadioDelegate")) {
+                radios << item;
+            }
+        }
+        QCOMPARE(radios.size(), 4);
+        std::sort(radios.begin(), radios.end(), [](QQuickItem *a, QQuickItem *b) {
+            return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y();
+        });
+        const auto focused = [window]() {
+            return window->property("activeFocusItem").value<QQuickItem *>();
+        };
+        clickOn(window, radios[0]);
+        QTRY_COMPARE(focused(), radios[0]);
+        QCOMPARE(answers.property("disk").toString(), QStringLiteral("/dev/vda"));
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(focused(), radios[1]);
+        QVERIFY(radios[1]->property("visualFocus").toBool());
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(focused(), radios[3]);
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(focused(), radios[3]);
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(focused(), radios[0]);
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QCOMPARE(focused(), radios[3]);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QCOMPARE(focused(), radios[0]);
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(focused(), radios[3]);
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(focused(), radios[1]);
+        QCOMPARE(answers.property("disk").toString(), QStringLiteral("/dev/vda"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(answers.property("disk").toString(), QStringLiteral("/dev/vdb"));
+    }
+
+    /* Two slots' need, on a disk that holds one: kinstall counts a kept
+     * live box store in it, and before the account is named the page says
+     * what the store would add. */
+    void diskTwoSlotsNeedNamesStore()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        Answers answers;
+        answers.setProperty("disk", QStringLiteral("/dev/vda"));
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadDiskPage(engine, strings, dir, answers, diskProbe());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        /* The message's own text: an InlineMessage draws it in a text
+         * item shownTexts() does not read. */
+        const auto need = [window]() {
+            for (QQuickItem *item : drawn(window)) {
+                const QString t = item->property("text").toString();
+                if (item->isVisible() && t.startsWith(QStringLiteral("Two slots need"))) {
+                    return t;
+                }
+            }
+            return QString();
+        };
+        QTRY_VERIFY2(need().startsWith(QStringLiteral("Two slots need 31232 MiB, and 555 MiB more to keep the live session's boxed-app store, "
+                                                      "which is kept when the account is named kdos; this disk gets one")),
+                     qPrintable(need()));
+        answers.setProperty("username", QStringLiteral("ada"));
+        QTRY_VERIFY2(need().startsWith(QStringLiteral("Two slots need 31232 MiB; this disk gets one")), qPrintable(need()));
+        answers.setProperty("username", QStringLiteral("kdos"));
+        QTRY_VERIFY2(need().startsWith(QStringLiteral("Two slots need 31232 MiB; this disk gets one")), qPrintable(need()));
+        answers.setProperty("username", QString());
+        answers.setProperty("alienApps", false);
+        QTRY_VERIFY2(need().startsWith(QStringLiteral("Two slots need 31232 MiB; this disk gets one")), qPrintable(need()));
     }
 
     /* The Applications tree is one Tab stop, the row the keyboard is on,
@@ -3095,6 +3377,51 @@ private Q_SLOTS:
         QVERIFY(!at().startsWith(QStringLiteral("row:")));
         QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
         QCOMPARE(at(), QStringLiteral("row:native:noto-cjk"));
+    }
+
+    /* A click on a row gives it the keyboard; Page Up and Page Down move
+     * the keyboard as many rows as the page shows, stopping at the ends. */
+    void appsTreeByPointerAndPages()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1044, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *page = named(window, QStringLiteral("page"));
+        QObject *tree = named(window, QStringLiteral("tree"));
+        QVERIFY(page && tree);
+        const auto focused = [window]() {
+            return window->property("activeFocusItem").value<QQuickItem *>();
+        };
+
+        QTRY_VERIFY(named(window, QStringLiteral("row:native:graphics")));
+        QQuickItem *graphics = named(window, QStringLiteral("row:native:graphics"));
+        clickOn(window, graphics);
+        QTRY_COMPARE(focused(), graphics);
+        const int start = page->property("currentRow").toInt();
+        const int rows = tree->property("rows").toInt();
+        const int step = qMax(1, int(page->property("availableHeight").toReal() / graphics->height()));
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTRY_COMPARE(page->property("currentRow").toInt(), qMin(start + step, rows - 1));
+        QVERIFY(focused() && focused()->objectName().startsWith(QStringLiteral("row:")));
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTRY_COMPARE(page->property("currentRow").toInt(), qMin(start + 2 * step, rows - 1));
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTRY_COMPARE(page->property("currentRow").toInt(), 0);
+        QCOMPARE(focused()->objectName(), QStringLiteral("row:branch:native"));
     }
 
     /* Where the "Will be installed" panel sits: beside the tree on a wide
