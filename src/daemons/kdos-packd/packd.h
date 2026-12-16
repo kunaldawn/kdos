@@ -71,7 +71,8 @@ typedef struct {
 	char merged[KD_PATH];
 	char upper[KD_PATH];
 	char work[KD_PATH];
-	int stack[KD_STACK];		/* indices into the pack table      */
+	int stack[KD_STACK];		/* indices into the pack table, kept
+					 * by id across a rescan; -1 gone   */
 	int nstack;
 	int ephemeral;			/* the upper is on tmpfs            */
 	uid_t uid;
@@ -121,19 +122,45 @@ const char *kd_route_name(void);
 int kd_mount(int idx, char *msg, size_t n);
 int kd_unmount(int idx, char *msg, size_t n);
 
-/* Adopt what is already mounted. The daemon can be restarted while boxes are
+/* Adopt what is already mounted: the packs, and every box's overlay with the
+ * references it holds on them. The daemon can be restarted while boxes are
  * running, and a table rebuilt from /proc/mounts is the only honest answer —
  * the alternative is a daemon that unmounts a live box's root because it does
- * not remember mounting it. */
+ * not remember mounting it, and lets an install replace a pack under it.
+ * kd_adopt_from reads another copy of the mount table, for the fixture. */
 void kd_adopt(void);
+void kd_adopt_from(const char *path);
 
 extern KdBox kd_box[KD_BOXES];
 extern int kd_nbox;
 
 int kd_compose(const char *box, char *const *ids, int nids, uid_t uid,
 	       char *msg, size_t n);
-int kd_decompose(const char *box, char *msg, size_t n);
-int kd_box_find(const char *name);
+int kd_decompose(const char *box, uid_t uid, char *msg, size_t n);
+int kd_box_find(const char *name, uid_t uid);
+
+/* `rel` below `base`, made (`create`) or only walked, every component that
+ * this daemon's uid owns handed to `uid`; never through a link. 0 made, 1 a
+ * component is missing (create 0), -1 refused, with `msg`. */
+int kd_user_dir(const char *base, const char *rel, uid_t uid, gid_t gid,
+		int create, int *out, char *msg, size_t n);
+/* A box's overlay: its upper and work under `ubase`/`urel`, its root at
+ * `rbase`/kdos/boxes/<box>/root, each made by kd_user_dir and mounted
+ * through the descriptor that walk took. kd_before_mount, when set, runs
+ * between the walk and the mount, and kd_ovl_defaults, when set, is put
+ * ahead of the daemon's own options as a kernel's defaults would be: both
+ * for the fixture. */
+int kd_box_mount(const char *ubase, const char *urel, const char *rbase,
+		 const char *box, const char *lower, uid_t uid, gid_t gid,
+		 char *msg, size_t n);
+extern void (*kd_before_mount)(void);
+extern const char *kd_ovl_defaults;
+int kd_box_unmount(const char *rbase, const char *box, uid_t uid, gid_t gid,
+		   char *msg, size_t n);
+/* Box layer directories in a home that root owns, given back to the home's
+ * user: kdos-appbox cannot make a box's bin and home in one. */
+int kd_repair_home(const char *home, uid_t uid, gid_t gid);
+void kd_repair_homes(void);
 
 /* Is `$HOME`'s filesystem one an overlay upper may live on? */
 int kd_fs_takes_upper(const char *path);

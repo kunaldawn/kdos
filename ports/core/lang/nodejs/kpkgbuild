@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = nodejs
-version     = 26.14.0
+version     = 26.15.0
 release     = 1
 source      = https://nodejs.org/dist/v$version/node-v$version.tar.xz
-sha256      = 41986f2c0cca26730f1861865b4f2ef51b15abc16865f564ca20f87010aad622  nodejs-26.14.0.tar.xz
+sha256      = b41e7fba2d7ecb25d3a6155bb6a4308023ac1df783e05ae078d3e24340235f4b  nodejs-26.15.0.tar.xz
 description = JavaScript runtime built on Chrome's V8 JavaScript engine
 homepage    = https://nodejs.org/
 license     = MIT AND BSD-3-Clause AND Artistic-2.0

@@ -26,7 +26,7 @@ case "$1" in
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
-        supervise "$NAME" setpriv --reuid=nobody --regid=nobody --clear-groups \
+        supervise "$NAME" setpriv --reuid=nobody --regid=nobody --clear-groups --reset-env \
             "$DAEMON" --address=127.0.0.1 --port=8080 --monitorLibrary \
             --library "$LIBRARY"
         ;;

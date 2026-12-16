@@ -414,7 +414,7 @@ The file-system build step merges these files and does not overwrite them, so ac
 added survive a rebuild of `fs/`. Where the repository and the image disagree about an entry, the
 repository wins.
 
-Three rules keep the tables consistent:
+Four rules keep the tables consistent:
 
 - Every id a shipped account uses has its own line in both `/etc/passwd` and `/etc/group`. A
   primary gid with no `/etc/group` line looks free to `groupadd -r`, which would hand it to another
@@ -428,6 +428,12 @@ Three rules keep the tables consistent:
   package records the account; `libwebsockets` carries a patch that stops its install doing so.
   `testing/accountcheck.py` checks every account, and a finding stops the image (see
   [accountcheck.py](../05-developer/testing.md#accountcheckpy)).
+- An update never gives a machine back an account it removed. The live account `kdos` has a
+  published password, and the installer renames it or, on an OEM install, removes it; an update
+  that added it again would give anyone who knows that password a login at the owner's uid 1000.
+  The update's carry leaves out every account a list of the running root names and the root lacks,
+  and the slot image holds no `kdos`, since 0.2's carry reads no list (see
+  [Account lists](packaging.md#account-lists)).
 
 ### The groups of the desktop account
 
@@ -604,7 +610,7 @@ The *policy* is what happens to a packet no rule accepts:
 
 | Chain | Policy | Accepted |
 |---|---|---|
-| `input` | drop | Established and related traffic; loopback; the ICMP and ICMPv6 types that keep a network working (unreachable, too big, time exceeded, parameter problem, echo request, and IPv6 neighbour and router discovery); mDNS (UDP 5353); NetBIOS name service answers (UDP from port 137 to port 137); WS-Discovery answers (UDP from port 3702, from a private or link-local address, to the kernel's ephemeral port range); the DHCPv6 client (UDP 546); DNS and DHCP from `10.42.0.0/16`, the range NetworkManager gives a hotspot's clients |
+| `input` | drop | Established and related traffic; loopback; the ICMP and ICMPv6 types that keep a network working (unreachable, too big, time exceeded, parameter problem, echo request, and IPv6 neighbour and router discovery); mDNS (UDP 5353); NetBIOS name service answers (UDP from port 137 to port 137); WS-Discovery answers (UDP from port 3702, from a private or link-local address, to the kernel's ephemeral port range); croc's local discovery (UDP 9999) and connections (TCP 9009 to 9013), from a private or link-local address; the DHCPv6 client (UDP 546); DNS and DHCP from `10.42.0.0/16`, the range NetworkManager gives a hotspot's clients |
 | `forward` | drop | Established and related traffic, and anything to or from `10.42.0.0/16` |
 | `output` | accept | Everything |
 
@@ -613,6 +619,12 @@ machines on the local network. A NetBIOS name query is a broadcast and a WS-Disc
 multicast, and each host answers from its own address. Connection tracking therefore holds no
 entry for the answers, and the first rule does not match them. Each rule is scoped to the shape of
 an answer and does not open the service: nothing on the image listens on 137 or 3702.
+
+The croc rules exist for `kdos share`, whose `croc` always runs with `--local`. The sender
+announces itself by multicast on UDP 9999, and the receiver connects to the sender's own relay on
+TCP 9009 to 9013; neither is an answer to a connection. They accept only private and link-local
+sources. croc is the only program on the image that listens on those ports, and only while a
+transfer runs, and the transfer is encrypted with the key both ends derive from the code word.
 
 ### Drop-in files
 

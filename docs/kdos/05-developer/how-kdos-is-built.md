@@ -411,7 +411,7 @@ second-to-last thing it builds. Its twenty-two scripts run in this order:
 | Script | Builds or does | Why here |
 |---|---|---|
 | `000_file_system.sh` | The directory skeleton, the merged-`/usr` links (`/bin`, `/sbin`, `/lib` and `/lib64` point into `/usr`), `/var/run` as a link to `/run`, and a copy of the repository's `fs/` overlay, which makes `/usr/lib64` a link to `lib` | Everything later installs into these directories; the overlay carries KDOS's own configuration |
-| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.3.8) into `/usr/include` | The C library is compiled against them |
+| `010_linux_headers.sh` | The kernel's user-space headers (Linux 7.3.9) into `/usr/include` | The C library is compiled against them |
 | `020_musl_libc.sh` | musl 1.2.6, the C library | With it, the cross compiler can link a complete program |
 | `030_libstdc++.sh` | The C++ standard library, from the GCC sources | C++ programs, the native GCC among them, need it |
 | `040_ncurses.sh` | ncurses 6.6, after first building a `tic` for the container to compile terminal descriptions | readline and bash link it |
@@ -888,7 +888,7 @@ session and KDOS's part in it are described in
 ## The kernel: `60_kernel`
 
 The kernel is the program that runs the hardware and every other program on the machine.
-`60_kernel` builds it. The phase names two ports, `dwarves` and `linux` (Linux 7.3.8), and is the
+`60_kernel` builds it. The phase names two ports, `dwarves` and `linux` (Linux 7.3.9), and is the
 last port phase before the image.
 
 The kernel's recipe depends on `bc`, `bison`, `flex`, `perl`, `openssl`, `elfutils`, `zstd`,
@@ -996,7 +996,7 @@ The phase has twenty-two scripts. They run inside the chroot in the order their 
 | `010_binhost.sh` | With `KDOS_MAKE_BINHOST=1`, copies the packages this build made into a signed binhost under `build/binhost/`, every name flat, with its AppStream catalogue and its signed release index `kdos-update.idx`, and fails when a port of the tree has no current package there or one other than the build installed; otherwise does nothing |
 | `015_pkgstore.sh` | With the package store on, evicts `build/pkgstore` down to `KDOS_PKG_STORE_MAX`, least recently used first; otherwise does nothing |
 | `017_stage.sh` | Trims the image stage to the base: `kpkg remove`s every installed package outside the closure of `ports/base` (`script/lib/imageset.py`), refusing to run unless `/` is the stage's overlay; records the build's compilers and flags in `/etc/kdos/chroot.env` (with the autoconf site file and build wrappers under `/usr/share/kdos/build`), so `kdos update` on an installed machine builds and matches prebuilt packages as the binhost did; strips every package's development and documentation facets with `kpkg facets --strip` and sets `FACETS=run` in `/etc/kpkg.conf`; then writes `build/image-stage.ok`. Under `KDOS_IMAGE=full` it records the environment and does nothing else |
-| `018_accounts.sh` | Gives every account the uid and gid `ports/accounts` fixes for it, and re-owns every file of the stage whose owner moved (`script/lib/accounts.py`), so an account has the same number in every release and an A/B update, which keeps the machine's numbers, leaves each file to the account the image gave it to. See [Account numbers](build-system.md#account-numbers) |
+| `018_accounts.sh` | Gives every account the uid and gid `ports/accounts` fixes for it, and re-owns every file of the stage whose owner moved (`script/lib/accounts.py`), so an account has the same number in every release and an A/B update, which keeps the machine's numbers, leaves each file to the account the image gave it to. Writes the image's account list, `/usr/share/kdos/accounts-pristine/image`, by which a later update tells an account the machine removed (see [Account lists](../03-architecture/packaging.md#account-lists)). See [Account numbers](build-system.md#account-numbers) |
 | `020_cleanup.sh` | Removes build-only files: the build user's caches, the kpkg work and package caches, podman's stores, and Python bytecode no package owns, then fails if a packaged Python module has no bytecode (each package carries its own, compiled by `kpkg` as hash-checked bytecode); removes the translations and HTML manuals no package owns, which the packages themselves never carry; resets `/root` to what `fs/root` holds, mode 0700 |
 | `030_launchers.sh` | Reconciles the generated application launchers in `/etc/skel` with the packs the image carries; with none, it removes every one |
 | `040_orphans.sh` | Removes every installed package that has no recipe in the tree, or whose port `ports/unbuilt` lists |

@@ -52,7 +52,7 @@ saves them at shutdown. The mixer levels are the volume and mute settings of the
 itself. The script is part of the base filesystem. The installer offers it as a choice, on by
 default:
 
-<!-- kfs:include src/system/kinstall-core/conf.c lines=29-35 pin=09936ab49b18 -->
+<!-- kfs:include src/system/kinstall-core/conf.c lines=69-75 pin=09936ab49b18 -->
 
 There is no [JACK]{.idx} server and no PulseAudio daemon. JACK is another sound server, made for
 music production. Programs written for either still work: JACK programs load PipeWire's

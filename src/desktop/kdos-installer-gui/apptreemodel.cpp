@@ -87,8 +87,9 @@ AppTreeModel::AppTreeModel(QObject *parent)
 AppTreeModel::~AppTreeModel() = default;
 
 /*
- * THE DUMP'S TWO LISTS. `native`: {id, title, chosen, why, members: [{name,
- * desc, present}]}, `present` true for a port the live system holds.
+ * THE DUMP'S TWO LISTS. `native`: {id, title, chosen, why, bytes, members:
+ * [{name, desc, bytes, present}]}, `present` true for a port the live
+ * system holds and `bytes` null with no index in kinstall's cache.
  * `groups`, the catalogue's: {id, desc, bytes, chosen, members: [{id, name,
  * runtime, bytes}]}. A branch with no group is left out, so a medium with
  * no catalogue shows one branch.
@@ -601,8 +602,9 @@ Qt::CheckState AppTreeModel::state(const Node *n) const
  * A SIZE IS KNOWN OR IT IS -1. A leaf the live system holds adds 0. Any
  * other leaf's is the dump's, else what a resolution learnt of it; a
  * resolution never lists a present one, so without the 0 its size and
- * every sum over it would stay unknown. A group's is the dump's estimate where the
- * catalogue gives one, else the sum of its programs when every one is
+ * every sum over it would stay unknown. A group's is the dump's where it
+ * gives one (the catalogue's estimate, or the index's sum of a native
+ * group's programs), else the sum of its programs when every one is
  * known; a branch's the sum of its groups on the same terms. A sum over an
  * unknown would read as a size it is not.
  */

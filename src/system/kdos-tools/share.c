@@ -13,9 +13,11 @@
  *
  * IT IS `--local` ON THIS IMAGE. `/usr/bin/croc` is a wrapper that pins the
  * flag, so a transfer stays on this network and never reaches the public
- * relay. That is why the code word is offered and the `getcroc.com` link croc
- * also prints is not: that page is the public relay's, and on this image there
- * is no public relay to reach.
+ * relay. That is why the code word is what is offered: the croc port prints no
+ * `getcroc.com` link under `--local`, as that page finds a sender only through
+ * the public relay. The receiver is another machine, since croc's discovery
+ * ignores its own machine, and /etc/nftables.conf lets its announcement and
+ * its connections in from the local network.
  *
  * THE TRANSFER STAYS IN FRONT OF THE PERSON. croc runs in the foreground of a
  * terminal window and prints its own progress; this program relays every byte
@@ -122,8 +124,7 @@ static char *clip_file(void)
  * THE CODE WORD OUT OF ONE LINE, or NULL.
  *
  * croc writes `  croc <code>` under `On the other computer, run:` — the line a
- * person is meant to type, which is the line worth reading. The `getcroc.com`
- * line beside it is the public relay's and this image has none.
+ * person is meant to type, which is the line worth reading.
  */
 static const char *code_of(const char *line)
 {

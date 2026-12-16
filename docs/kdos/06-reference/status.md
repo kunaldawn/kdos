@@ -332,7 +332,7 @@ checkout and you should get the same number.
 | Catalogue base packs | 2 | `grep -c '^base ' src/system/kdos-appbox/catalogue` |
 | Catalogue `group` lines | 15 | `grep -c '^group ' src/system/kdos-appbox/catalogue` |
 | Catalogue groups | 6 | `awk '$1=="group"{print $2}' src/system/kdos-appbox/catalogue \| sort -u \| wc -l` |
-| Kernel | 7.3.8 | `grep '^version' ports/core/*/linux/kpkgbuild` |
+| Kernel | 7.3.9 | `grep '^version' ports/core/*/linux/kpkgbuild` |
 | C libraries written here | 9 | `ls -d src/libs/*/ \| wc -l` |
 | `kdos` subcommands | 47 | the verbs `kdos_dispatch()` in `src/system/kdos-tools/kdos.c` answers, counting `help` and each spelling once |
 | Names `kdos-tools` answers to | 12 | the `TOOLS[]` table in `src/system/kdos-tools/main.c` |

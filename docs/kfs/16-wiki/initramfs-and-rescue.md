@@ -65,9 +65,9 @@ script and the `linux` postinstall, and by one file on the machine. The four lis
 each part.
 
 The first is the module list in the build script. It decides which disks and filesystems can hold
-a root:
+a root, and which keyboards can type a disk passphrase:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-520 pin=a1a533a3f08d -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-539 pin=a6ab8df5a237 -->
 
 The last line writes the same list to the image as [`/boot/initramfs.modules`]{.idx}. That file is
 the one setting on the machine. The [`linux`]{.idx} postinstall reads it to decide which modules
@@ -86,11 +86,11 @@ line of settings the boot menu passes to the kernel. Three notes help when readi
 Every word is explained in
 [Command-line parameters KDOS reads](../../kdos/03-architecture/boot-and-init.md#command-line-parameters-kdos-reads):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=748-778 pin=2d484d0f7c3e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=767-797 pin=2d484d0f7c3e -->
 
 The rescue helper, which every failure ends in:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=597-683 pin=475060a6513e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=616-702 pin=475060a6513e -->
 
 The new kernel's initramfs and its deploy, in the `linux` postinstall:
 

@@ -172,7 +172,8 @@ the session bus or the runtime directory. See
 **The session starts with no panel.** plasmashell failed. Run `plasmashell` in Konsole and read
 what it prints. The KDOS [kded](../../kdos/06-reference/glossary.md#kded) module starts
 plasmashell again when it stops, but gives up after five starts in a minute and says so in a
-notification ("Desktop shell keeps stopping"). A broken layout is fixed with `kdos desk kdos`.
+window ("Desktop shell keeps stopping") whose **Start Again** button tries once more. A broken
+layout is fixed with `kdos desk kdos`.
 
 **Everything is very slow and Phosphor mode refuses.** KWin is on software rendering. Check the
 renderer as in [Tips](#tips) and see [Graphics drivers](graphics-drivers.md).

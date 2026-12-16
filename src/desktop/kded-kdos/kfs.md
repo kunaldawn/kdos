@@ -52,7 +52,10 @@ panels and desktop. plasma_session starts it once and supervises nothing. plasma
 normally when KWin crashes or is replaced, and KCrash restarts it only after a crash signal. The
 module watches `org.kde.plasmashell` on the session bus. Once the name has been gone for three
 seconds and ksmserver's `isShuttingDown()` answers false, it starts `plasmashell`, at most five
-times in any minute. Past that it raises one `shellRespawnLimit` notification. See
+times in any minute. Past that it shows one `kdialog` warning window, "Desktop shell keeps
+stopping", whose **Start Again** button starts plasmashell. A notification would wait for the
+notification server, which is plasmashell itself, so the module sends `shellRespawnLimit` only
+where `kdialog` is missing. See
 [How plasmashell is kept running](../../../docs/kdos/04-programs/plasma-shell.md#how-plasmashell-is-kept-running).
 
 A settings page or a script can ask what the last accent run did and start another. The module's

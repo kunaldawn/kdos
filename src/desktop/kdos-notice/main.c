@@ -31,6 +31,12 @@
  *                                  or port's packages, inside that quiet
  *                                  time
  *   /run/kdos/bootstate.json       the slots changed: ask `kdos-bootctl`
+ *   /var/lib/kdos/apps-pending     a second after the installer's records
+ *   /var/lib/kdos/groups-pending   change: read them again, which withdraws
+ *                                  the pending notice once they name
+ *                                  nothing (`kdos app install --pending`
+ *                                  empties apps-pending and touches no
+ *                                  other watched path)
  *   every ten seconds              kdos-oomd's kill count, one line over its
  *                                  socket, which is what a kill is visible by
  *   twenty seconds after login     everything, once the session has settled
@@ -40,9 +46,7 @@
  *                                  that were waiting for a person
  *   every six hours                everything, for a secdb or a trial that
  *                                  changed under a watch that missed it, for
- *                                  the installer's apps-pending file, which
- *                                  Discover empties, for a record emptied
- *                                  by hand, for a firmware load the kernel
+ *                                  a firmware load the kernel
  *                                  logged since, and for `kdos season
  *                                  status` past Twelfth Night
  *
@@ -434,18 +438,29 @@ static const sd_bus_vtable vtable[] = {
 
 /* ── watches ───────────────────────────────────────────────────────────── */
 
+/* What a change to a watched path asks for. */
+enum { W_PKGS, W_BOOT, W_PENDING };
+
 typedef struct {
 	const char *var, *def;	/* the path, overridable for tests */
 	int dir_itself;		/* watch the path, not its parent  */
-	int boot;		/* a change asks kdos-bootctl      */
+	int asks;		/* W_*                             */
 	char path[512], dir[512], name[128];
 	int wd;
 } Watch;
 
+/* apps-pending and groups-pending share update.json's directory, so the
+ * three rows get one inotify watch descriptor and each event is told apart
+ * by its name. The installer's records have rows of their own because
+ * `kdos app install --pending` empties apps-pending and touches neither the
+ * package database nor update.json: without them the notice would stay up
+ * until the six-hour look. */
 static Watch watches[] = {
-	{ "KDOS_NOTICE_PKGDB", "/var/lib/kpkg/db", 1, 0, "", "", "", -1 },
-	{ "KDOS_NOTICE_UPDATE_JSON", "/var/lib/kdos/update.json", 0, 0, "", "", "", -1 },
-	{ "KDOS_NOTICE_BOOTSTATE", "/run/kdos/bootstate.json", 0, 1, "", "", "", -1 },
+	{ "KDOS_NOTICE_PKGDB", "/var/lib/kpkg/db", 1, W_PKGS, "", "", "", -1 },
+	{ "KDOS_NOTICE_UPDATE_JSON", "/var/lib/kdos/update.json", 0, W_PKGS, "", "", "", -1 },
+	{ "KDOS_NOTICE_BOOTSTATE", "/run/kdos/bootstate.json", 0, W_BOOT, "", "", "", -1 },
+	{ "KDOS_APPS_PENDING", "/var/lib/kdos/apps-pending", 0, W_PENDING, "", "", "", -1 },
+	{ "KDOS_GROUPS_PENDING", "/var/lib/kdos/groups-pending", 0, W_PENDING, "", "", "", -1 },
 };
 
 #define NWATCH ((int)(sizeof(watches) / sizeof(watches[0])))
@@ -477,7 +492,7 @@ static int serve(int once)
 	long long settle = env_ms("KDOS_NOTICE_SETTLE_MS", 20000);
 	long long quiet = env_ms("KDOS_NOTICE_QUIET_MS", 10000);
 	long long oom_every = env_ms("KDOS_NOTICE_OOM_MS", OOM_MS);
-	long long t_pkgs = -1, t_boot = -1, t_full, t_oom, t_rewatch;
+	long long t_pkgs = -1, t_boot = -1, t_pend = -1, t_full, t_oom, t_rewatch;
 	int r, ifd;
 
 	signal(SIGPIPE, SIG_IGN);
@@ -554,7 +569,7 @@ static int serve(int once)
 		if (now >= t_full) {
 			look_all();
 			t_full = now + FULL_MS;
-			t_pkgs = t_boot = -1;
+			t_pkgs = t_boot = t_pend = -1;
 			t_oom = now + oom_every;
 		}
 		if (t_boot >= 0 && now >= t_boot) {
@@ -566,6 +581,10 @@ static int serve(int once)
 			look_firmware();
 			look_pending();
 			t_pkgs = -1;
+		}
+		if (t_pend >= 0 && now >= t_pend) {
+			look_pending();
+			t_pend = -1;
 		}
 		if (now >= t_oom) {
 			look_oom();
@@ -581,6 +600,8 @@ static int serve(int once)
 			next = t_boot;
 		if (t_pkgs >= 0 && t_pkgs < next)
 			next = t_pkgs;
+		if (t_pend >= 0 && t_pend < next)
+			next = t_pend;
 		if (t_oom < next)
 			next = t_oom;
 		if (ifd >= 0 && t_rewatch < next)
@@ -628,8 +649,10 @@ static int serve(int once)
 						/* The quiet time restarts with
 						 * each change: one look after
 						 * the last of them. */
-						if (w->boot)
+						if (w->asks == W_BOOT)
 							t_boot = now_ms() + 1000;
+						else if (w->asks == W_PENDING)
+							t_pend = now_ms() + 1000;
 						else
 							t_pkgs = now_ms() + quiet;
 					}

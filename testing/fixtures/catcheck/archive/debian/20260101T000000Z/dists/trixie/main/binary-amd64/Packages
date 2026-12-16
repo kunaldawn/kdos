@@ -140,3 +140,16 @@ Version: 2.1-1
 Architecture: amd64
 Depends: libgtk-3-0t64
 
+Package: vorta
+Version: 0.10.3-1
+Architecture: all
+Recommends: borgbackup, openssh-client
+
+Package: borgbackup
+Version: 1.4.0-5
+Architecture: amd64
+
+Package: openssh-client
+Version: 1:10.0p1-7
+Architecture: amd64
+

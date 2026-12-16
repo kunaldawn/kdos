@@ -9,7 +9,8 @@
  *
  * An XKB layout and variant, which the installed machine's login screen reads
  * through locale1 and the Keyboard page of System Settings shows; the text
- * consoles get the console map nearest it. On the live medium the choice is
+ * consoles get its console map from libkbase's table, which the Encryption
+ * page judges the disk passphrase against. On the live medium the choice is
  * also this session's layout from that moment (Backend.applyLiveLayout), so
  * the full name and the passwords typed on the later pages hold the
  * characters the same keys type at the installed machine's greeter. The

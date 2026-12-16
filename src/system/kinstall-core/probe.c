@@ -1499,7 +1499,6 @@ void probe_disks(void)
 
 static unsigned long long walk_kb, walk_appbox_kb;
 static unsigned long long walk_link_bytes, walk_link_appbox_bytes;
-static size_t appbox_len;
 /* Whether the walk is of the live tree, whose live account's home is left
  * on the medium and whose box store is counted apart (walk_entry). */
 static int walk_live;
@@ -1548,9 +1547,22 @@ static int walk_ino_seen(dev_t dev, ino_t ino)
 	walk_ino_n++;
 	return 0;
 }
-static const char appbox_path[] = "/home/kdos/.local/share/containers";
-static const char livehome_path[] = "/home/kdos/";
-static const char batcache_path[] = "/home/kdos/.cache/bat";
+static const char livehome_path[] = "/home/" KI_LIVE_USER "/";
+static const char batcache_path[] = "/home/" KI_LIVE_USER "/.cache/bat";
+
+/* Whether `rel`, a path under the live home, is one of ki_store_paths or
+ * under one. */
+static int store_path(const char *rel)
+{
+	for (int i = 0; ki_store_paths[i]; i++) {
+		size_t n = strlen(ki_store_paths[i]);
+
+		if (!strncmp(rel, ki_store_paths[i], n) &&
+		    (rel[n] == '\0' || rel[n] == '/'))
+			return 1;
+	}
+	return 0;
+}
 
 /* The kind of each entry the copy carries, in rsync's order (KI_ENT_*). */
 static unsigned char *walk_kind;
@@ -1574,11 +1586,12 @@ static void walk_kind_add(unsigned char k)
 static void walk_entry(const char *path, const struct stat *st)
 {
 	unsigned long long kb = (unsigned long long)st->st_blocks / 2;
-	int store = walk_live && !strncmp(path, appbox_path, appbox_len);
+	int home = walk_live && !strncmp(path, livehome_path,
+					 sizeof(livehome_path) - 1);
+	int store = home && store_path(path + sizeof(livehome_path) - 1);
 	int later = 0;
 
-	if (walk_live && !store &&
-	    !strncmp(path, livehome_path, sizeof(livehome_path) - 1) &&
+	if (home && !store &&
 	    strncmp(path, batcache_path, sizeof(batcache_path) - 1))
 		return;
 	walk_kb += kb;
@@ -1684,7 +1697,6 @@ static void walk_tree(const char *root, int live)
 	walk_link_bytes = walk_link_appbox_bytes = 0;
 	walk_nkind = 0;
 	walk_live = live;
-	appbox_len = sizeof(appbox_path) - 1;
 	kb_strlcpy(path, root, sizeof(path));
 	fd = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	if (fd >= 0 && !fstat(fd, &st)) {
@@ -2252,7 +2264,7 @@ void ki_apps_enter(void)
 	 * an id the catalogue does not have is dropped rather than refused:
 	 * this runs before the point of no return, and refusing there would
 	 * leave a machine with no operating system on it over one misspelling.
-	 * The dropped id is named on standard error, as ki_ports_enter() names
+	 * The dropped id is named (ki_answer_note()), as ki_ports_enter() names
 	 * a port, so the person who typed it learns the pick was lost; cfg.apps
 	 * is then rewritten without it, so a later call names it no more.
 	 */
@@ -2276,9 +2288,8 @@ void ki_apps_enter(void)
 					break;
 				}
 			if (!hit && !app_pick(tok))
-				fprintf(stderr, "kinstall: apps: no group or "
-						"application named '%s'; "
-						"dropped\n", tok);
+				ki_answer_note("apps: no group or application "
+					       "named '%s'; dropped", tok);
 		}
 	}
 	/* A group every member of which was named singly is the group: what
@@ -2706,8 +2717,9 @@ void ki_ports_collect(void)
  * stands in is the one `kdos update install` resolves a name against, and a
  * name it has no recipe for would be refused there, after the point of no
  * return, as a warning nobody asked for. Dropped here instead, before
- * anything is planned, and named on standard error as an unknown answer key
- * is; the install goes on without it, as it would without a misspelt group.
+ * anything is planned, and named (ki_answer_note()) as an unknown answer
+ * key is; the install goes on without it, as it would without a misspelt
+ * group.
  */
 void ki_ports_enter(void)
 {
@@ -2729,17 +2741,17 @@ void ki_ports_enter(void)
 		int dup = 0;
 
 		if (!r) {
-			fprintf(stderr, "kinstall: ports: no port named '%s' "
-					"in %s; dropped\n", tok, dir);
+			ki_answer_note("ports: no port named '%s' in %s; "
+				       "dropped", tok, dir);
 			continue;
 		}
 		free(r);
 		for (int i = 0; i < nport_pick && !dup; i++)
 			dup = !strcmp(port_pick[i], tok);
 		if (!dup && nport_pick == MAX_PORT_PICKS)
-			fprintf(stderr, "kinstall: ports: '%s' is past the %d "
-					"ports one answer picks; dropped\n",
-				tok, MAX_PORT_PICKS);
+			ki_answer_note("ports: '%s' is past the %d ports one "
+				       "answer picks; dropped", tok,
+				       MAX_PORT_PICKS);
 		else if (!dup)
 			kb_strlcpy(port_pick[nport_pick++], tok,
 				   sizeof(port_pick[0]));
@@ -2902,12 +2914,21 @@ void ki_groups_enter(void)
 		ki_lang_why(ki_native[i].id, ki_native[i].why,
 			    sizeof(ki_native[i].why));
 	}
+	/* An id no group has is dropped and named (ki_answer_note()), as
+	 * ki_ports_enter() names a port: the system installs without it, and
+	 * the log says which pick is missing. */
 	kb_strlcpy(want, cfg.groups, sizeof(want));
 	for (tok = strtok_r(want, " ", &save); tok;
-	     tok = strtok_r(NULL, " ", &save))
+	     tok = strtok_r(NULL, " ", &save)) {
+		int known = !strcmp(tok, "none");
+
 		for (int i = 0; i < ki_nnative; i++)
 			if (!strcmp(ki_native[i].id, tok))
-				ki_native[i].chosen = 1;
+				ki_native[i].chosen = known = 1;
+		if (!known)
+			ki_answer_note("groups: no group named '%s'; dropped",
+				       tok);
+	}
 	if (!cfg.groups_set) {
 		for (int i = 0; i < ki_nnative; i++) {
 			KiNative *g = &ki_native[i];

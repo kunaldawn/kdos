@@ -11,7 +11,8 @@
 # first would need both in memory. With no model there is nothing to serve,
 # and the service is skipped. It runs as nobody, since it only reads, with the
 # render group so the Vulkan backend can open a GPU; with none it computes on
-# the CPU.
+# the CPU. --reset-env gives it nobody's own HOME (/) and nothing of the
+# caller's: an XDG_CACHE_HOME it may not open stops the router from starting.
 
 NAME="llama-server"
 DAEMON="/usr/bin/llama-server"
@@ -25,7 +26,7 @@ case "$1" in
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
-        supervise "$NAME" setpriv --reuid=nobody --regid=nobody --groups=render \
+        supervise "$NAME" setpriv --reuid=nobody --regid=nobody --groups=render --reset-env \
             "$DAEMON" --host 127.0.0.1 --port 8082 \
             --models-dir "$MODELS" --models-max 1
         ;;

@@ -12,8 +12,9 @@
 # Frameworks 5 row on rt-kde with its own gtk3 platform theme, a row whose
 # launcher the generator writes (surf, in launchers.c's ENTRIES) though its
 # package ships no desktop entry, a GTK row off rt-gtk on a runtime that
-# carries GTK itself, and a data row whose graft sources, a directory and a
-# file, its package ships.
+# carries GTK itself, a row naming what its package only recommends and
+# cannot work without (catcheck.py's NEEDED), and a data row whose graft
+# sources, a directory and a file, its package ships.
 snapshot = 20260101T000000Z
 
 image   base       debian:trixie-20260101-slim
@@ -33,6 +34,7 @@ app app.kf5ok       rt-kde     kf5app2
 app app.cross       rt-mixed   plainapp mesa:i386
 app app.written     rt-gtk     surf
 app app.webgtk      rt-web     gtkapp2
+app app.recommended base       vorta borgbackup openssh-client
 release app.cross   trixie-backports
 env app.kf5ok       QT_QPA_PLATFORMTHEME=gtk3
 data data.full      base       fulldata
@@ -48,6 +50,7 @@ app app.nocmd       base       clitool
 cmd app.nocmd       clitool
 cmd app.nocmd       notthere
 app app.nolauncher  base       clitool2
+app app.unrecommended base     vorta openssh-client
 data data.empty     base       emptydata
 graft data.empty    usr/share/nothing  nothing
 data data.crowded   base       fulldata
@@ -85,6 +88,7 @@ meta app.kf5ok       Kf5ok|Utility|1|A clean row
 meta app.cross       Cross|Utility|1|A clean row
 meta app.written     Written|Network|1|A clean row
 meta app.webgtk      Webgtk|Network|1|A clean row
+meta app.recommended Recommended|Utility|1|A clean row
 meta data.full       Full|Utility|1|A clean row
 meta app.missing     Missing|Utility|1|A planted fault
 meta app.brokendep   Brokendep|Utility|1|A planted fault
@@ -93,6 +97,7 @@ meta app.virtual     Virtual|Utility|1|A planted fault
 meta app.skew        Skew|Utility|1|A planted fault
 meta app.nocmd       Nocmd|Utility|1|A planted fault
 meta app.nolauncher  Nolauncher|Utility|1|A planted fault
+meta app.unrecommended Unrecommended|Utility|1|A planted fault
 meta data.empty      Empty|Utility|1|A planted fault
 meta data.crowded    Crowded|Utility|1|A planted fault
 meta app.qtonbase    Qtonbase|Utility|1|A planted fault

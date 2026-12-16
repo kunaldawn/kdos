@@ -27,7 +27,10 @@
  * OFF PUTS BACK WHAT ON FOUND, KEY FOR KEY. Before it changes anything, `on`
  * records in $XDG_CONFIG_HOME/kdos/phosphor the raw value of every key it is
  * about to change AS THE PERSON'S OWN FILE HAD IT, and `off` writes each back
- * (keyrec.c), so a file KConfig last wrote comes back byte for byte.
+ * (keyrec.c), so a file KConfig last wrote comes back byte for byte. A paired
+ * accent's switch writes a whole colour scheme, so its keys are recorded from
+ * the scheme files, and `off` writes the records back after switching bone or
+ * paper back, which would otherwise leave the scheme's keys behind.
  *
  * SOFTWARE RENDERING IS REFUSED BEFORE ANYTHING IS WRITTEN. The effect's
  * supported() is false on llvmpipe, where a full-screen pass per frame would
@@ -439,6 +442,53 @@ static void unload_effects(KdtBus *b)
 	}
 }
 
+/* The kdeglobals keys an accent switch writes from a colour scheme: every key
+ * of its KDOS<Title>.colors. The global theme
+ * writes them whole, so keys the person's kdeglobals never held (a [WM]
+ * group, a Color= under [ColorEffects:*]) appear on the switch; recorded
+ * before it, `off` deletes them again. */
+static void save_scheme_keys(KdtRec *s, const KcolScheme *sc)
+{
+	char rel[160], *path, *data, *line, *next, group[160] = "";
+
+	if (!sc)
+		return;
+	snprintf(rel, sizeof(rel), "color-schemes/KDOS%s.colors",
+		 kdt_accent_title(sc));
+	path = kdt_data_find(rel);
+	data = path ? kb_read_all(path, NULL) : NULL;
+	free(path);
+	for (line = data; line && *line; line = next) {
+		char *nl = strchr(line, '\n'), *eq;
+
+		next = nl ? nl + 1 : NULL;
+		if (nl)
+			*nl = '\0';
+		if (line[0] == '[') {
+			size_t n = strlen(line);
+
+			group[0] = '\0';
+			if (n > 2 && line[n - 1] == ']' && n - 2 < sizeof(group))
+				snprintf(group, sizeof(group), "%.*s",
+					 (int)(n - 2), line + 1);
+			continue;
+		}
+		if (!*group || !(eq = strchr(line, '=')) || eq == line)
+			continue;
+		*eq = '\0';
+		kdt_rec_save_key(s, "kdeglobals", group, line);
+	}
+	free(data);
+}
+
+/* The records save_scheme_keys made, and the global theme keys: an accent
+ * the person picked while the mode was on owns all of them. */
+static const char *const SCHEME_RECORDS[] = {
+	"kdeglobals/KDE/", "kdeglobals/Colors:", "kdeglobals/ColorEffects:",
+	"kdeglobals/WM/", "kdeglobals/General/ColorScheme",
+	"kdeglobals/General/Name", "kdeglobals/General/shadeSortColumn",
+};
+
 static int cmd_on(int argc, char **argv)
 {
 	const char *preset = NULL;
@@ -513,6 +563,8 @@ static int cmd_on(int argc, char **argv)
 	if (pair) {
 		kdt_rec_save_key(&s, "kdeglobals", "KDE", "DefaultDarkLookAndFeel");
 		kdt_rec_save_key(&s, "kdeglobals", "KDE", "LookAndFeelPackage");
+		save_scheme_keys(&s, kcol_find(accent));
+		save_scheme_keys(&s, kcol_find("phosphor"));
 	}
 	if (st_terminus(&s))
 		kdt_rec_save_key(&s, "kdeglobals", "General", "fixed");
@@ -617,9 +669,15 @@ static int cmd_off(int argc, char **argv)
 	 * Konsole keys follow the accent in force below. */
 	paired_back = *prev && !strcmp(kdt_current_accent(), "phosphor");
 	if (*prev && !paired_back)
-		kdt_rec_forget(&s, "kdeglobals/KDE/");
+		for (size_t i = 0; i < sizeof(SCHEME_RECORDS) /
+				       sizeof(SCHEME_RECORDS[0]); i++)
+			kdt_rec_forget(&s, SCHEME_RECORDS[i]);
 
-	if (kdt_rec_restore(&s, "", 1) != 0)
+	/* A paired accent's switch below writes the whole scheme and its
+	 * Konsole keys, so those records go back after it, not before. The
+	 * kwinrc ones go back first: unload_effects reads them to load
+	 * KWin's own effects back. */
+	if (kdt_rec_restore(&s, paired_back ? "kwinrc/" : "", 1) != 0)
 		rc = 1;
 	if (kdt_rec_save(&s) != 0)
 		rc = 1;
@@ -641,6 +699,8 @@ static int cmd_off(int argc, char **argv)
 
 		if (sc)
 			kdt_theme_set(sc, 0);
+		if (kdt_rec_restore(&s, "", 1) != 0)
+			rc = 1;
 	} else if (kdt_theme_konsole_follow(b) != 0) {
 		rc = 1;
 	}

@@ -520,7 +520,7 @@ The exact recipe counts are kept in [Status](../06-reference/status.md#scale) an
 | C libraries written for this system, under `src/libs` | 9 |
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
-| Kernel | Linux 7.3.8 |
+| Kernel | Linux 7.3.9 |
 | Applications in the catalogue | 98 |
 | Shared runtimes beneath them | 8 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |

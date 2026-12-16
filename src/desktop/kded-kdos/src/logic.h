@@ -55,6 +55,11 @@ QStringList ktarSets(const QString &dir, int max, int scanLimit);
  * are dropped from it, and `now` is added when the answer is yes. */
 bool startAllowed(QList<qint64> &starts, qint64 now, int max, qint64 windowMs);
 
+/* kdialog's arguments for the window that says plasmashell keeps stopping:
+ * a warning question titled `title` saying `text`, whose yes button,
+ * `startLabel`, starts the shell again. One vector, run with no shell. */
+QStringList limitDialogArgs(const QString &title, const QString &text, const QString &startLabel, const QString &closeLabel);
+
 /* Whether an evaluation brings only this account into step: the session's
  * first evaluation, not forced, in an account with no `markerPath` yet. The
  * accent file cannot decide it, because /etc/skel seeds one in every home;

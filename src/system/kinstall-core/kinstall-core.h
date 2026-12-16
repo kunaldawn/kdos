@@ -545,6 +545,12 @@ void ki_resolution_free(KiResolution *r);
  * live medium and resolves as the session's user, who cannot fetch. As any
  * other user, or with an index there or none to be had, it does nothing. */
 void ki_resolve_prefetch(void);
+/* The installed size (`I:`) of the whole package `name` in the cache's
+ * index, which is read once a process; -1 with no index in the cache, or
+ * none of that name in it. The Applications page sizes its native rows by
+ * it before anything is picked: a package's own size, not its closure,
+ * which only a resolution of the picks gives. */
+long long ki_index_size(const char *name);
 
 void probe_part(const char *path, Part *p);
 /* The facts of partition p (p->path its node) for the probe, given the
@@ -635,7 +641,8 @@ enum { SWAP_NONE = 0, SWAP_FILE, SWAP_PART };
 typedef struct {
 	char keymap[64];
 	/* The answer named a console keymap. When it did not and it named an
-	 * XKB layout, the console keymap is the one nearest that layout. */
+	 * XKB layout, the console keymap is that layout's in libkbase's table
+	 * (ki_xkb_to_vt). */
 	int keymap_set;
 	/* The graphical session's layout, as XKB spells it, or "" for the one
 	 * nearest the console keymap (kdos-settingsd derives it at run time).
@@ -686,6 +693,11 @@ typedef struct {
 	int luks;
 	char luks_pass[KI_SECRET_MAX + KI_FIELD_SLACK];
 	char luks_pass2[KI_SECRET_MAX + KI_FIELD_SLACK];
+	/* `luks_console_ack`: whoever answered has said the passphrase can be
+	 * typed at the boot prompt, which ki_answers_check otherwise asks for
+	 * when ki_console_misses is not 0. Never written back, like the
+	 * passphrase it vouches for. */
+	int luks_console_ack;
 
 	char hostname[KI_HOSTNAME_MAX + KI_FIELD_SLACK];
 	/*
@@ -765,6 +777,7 @@ typedef struct {
 	const char *name;	/* ext4                                    */
 	const char *mkfs;	/* mkfs.ext4                               */
 	const char *force;	/* -F or -f: overwrite an existing fs      */
+	const char *label;	/* -L, or f2fs's -l: the volume label      */
 	const char *opts;	/* fstab mount options                     */
 	int passno;		/* fstab fs_passno                         */
 	int swapfile;		/* how a swap FILE has to be made here     */
@@ -774,6 +787,10 @@ typedef struct {
 extern const Filesystem ki_filesystems[];
 extern int ki_nfilesystems;
 const Filesystem *ki_fs(const char *name);
+/* The Format step's command that makes a `fstype` filesystem labelled
+ * `label` on `dev`, over whatever the device held, ended. */
+void ki_mkfs_argv(KbArgv *a, const char *fstype, const char *label,
+		  const char *dev);
 
 /* The three panel layouts a first login can lay out, by the names
  * `kdosrc [Desk] Layout` and `kdos desk` take. ki_desks[0] is the default. */
@@ -848,6 +865,28 @@ int ki_wipe_part_root(void);	/* the last partition: 4 or 3          */
  */
 int ki_bios_boot_part(void);
 
+/*
+ * THE BOX STORE: what a boxed application of the live session stands on,
+ * each a path under the live account's home, NULL-ended. The images and
+ * containers, the engine's settings, each box's own directory (its writable
+ * layer and the `bin` bound over ~/.local/bin, which the box cannot start
+ * without), each profile, the launcher table, and the launchers, icons and
+ * shims `kdos app install` wrote. The Copy step carries every one of them
+ * when ki_store_kept() and none otherwise, and the live walk counts them as
+ * the store: a path missing here is a box that will not start on the
+ * installed machine, and one counted but not copied leaves the copy's
+ * total short of its bytes.
+ */
+extern const char *const ki_store_paths[];
+/*
+ * Whether the box store is carried: the alien app library is wanted, the
+ * install is not OEM, and the account keeps the live account's name. Every
+ * container in the store was made for /home/kdos — bound at that path, its
+ * home and user given it at creation — and the engine's database refuses a
+ * store whose recorded paths are not the home it is opened from, so under a
+ * renamed account a carried store starts no box at all, a new one included.
+ */
+int ki_store_kept(void);
 /* Bytes this install copies onto the root, as the Disk page states it. */
 unsigned long long ki_need_bytes(void);
 /* The headroom a whole disk must have beyond ki_need_bytes(): the ESP, the
@@ -916,18 +955,42 @@ int ki_xkb_word_ok(const char *s);
 /* A kbd keymap name: letters, digits and _ . + -, not starting with . or -,
  * at most 63 bytes. What the installer writes to EFI/kdos/keymap. */
 int ki_keymap_name_ok(const char *s);
-/* The console keymap nearest an XKB layout, out of the keymaps under
- * `share` (the live root's /usr/share), or "us" when none is installed.
- * `<layout>-latin1` is tried before `<layout>`, which kbd gives the 7-bit
- * national map. */
+/* The console keymap of an XKB layout's first layout and variant, from
+ * libkbase's table (kb_keymap_for), when it is installed under `share` (the
+ * live root's /usr/share); "us" otherwise. */
 void ki_xkb_to_vt(const char *share, const char *layout, const char *variant,
 		  char *out, size_t cap);
+/* The console keymap these answers give the boot prompt: `keymap =` when
+ * named, else the table's map for the layout, else "us". */
+const char *ki_console_keymap(void);
+/*
+ * HOW MANY CHARACTERS OF THE PASSPHRASE `s` THE BOOT PROMPT TYPES DIFFERENTLY
+ * from the answers' XKB layout, the layout the session typed it on
+ * (kb_keymap_misses); 0 with no layout, whose session follows the console
+ * map. -1 when it cannot be judged: a layout the table does not hold, one
+ * that is not Latin, or a `keymap =` other than the layout's own map. It
+ * names no character: whatever it feeds reaches dumps and the log.
+ */
+int ki_console_misses(const char *s);
 
 void conf_defaults(void);
 /* "-" reads the answers from standard input, which is how a privileged
  * install is handed passwords without a file on disk holding them. */
 int conf_load(const char *path);
 int conf_save(const char *path);
+/* WHAT THE ANSWERS LOST: an unknown key, a name in ports, apps or groups
+ * that names nothing, or a word of one of them that does not fit the key
+ * and is dropped. Each is named on standard error as it is found, for the
+ * person running a dump or a terminal install, and kept, once, until the
+ * install starts, which writes each into /var/log/kinstall.log and the
+ * event stream as a log line: an unattended or graphical install's
+ * standard error is read by nobody, and a pick lost with no line in the
+ * log is a program missing from the new system with no sign why. */
+__attribute__((format(printf, 1, 2)))
+void ki_answer_note(const char *fmt, ...);
+int  ki_answer_notes(void);
+const char *ki_answer_note_at(int i);
+void ki_answer_notes_clear(void);
 
 /* A user name and a host name as useradd and hostname1 take them. */
 int ki_name_ok(const char *s);
@@ -1183,6 +1246,9 @@ int ki_packs_run(int fd, const char *root);
  * program's exit status, 0 for success.
  */
 int ki_copy_run(int fd, char *const argv[]);
+/* The Copy step's rsync command from `src` into `dst`, its filter rules as
+ * the answers decide them (the box store by ki_store_kept()), ended. */
+void ki_copy_argv(KbArgv *a, const char *src, const char *dst);
 /*
  * HOW LONG A PACKS OR FIRMWARE COMMAND MAY PRINT NOTHING before it is
  * stopped, in seconds: `kdos update fetch --binhost-only` (the first), and
@@ -1199,6 +1265,29 @@ int ki_copy_run(int fd, char *const argv[]);
 #define KI_FETCH_TIMEOUT_S 300
 #define KI_NATIVE_TIMEOUT_S 1800
 extern int ki_fetch_timeout_s, ki_native_timeout_s;
+/*
+ * A COMMAND'S LINE AS A TERMINAL DRAWS IT, built a byte at a time from what
+ * the command prints: a backspace moves back one character and a carriage
+ * return to the line's start, and what comes after either is drawn over
+ * what was there. mke2fs counts its groups in place with backspaces, and a
+ * line kept with them in it is a run of unprintable bytes in the log, in
+ * the event stream and in every console that shows them. `cr_ends` makes a
+ * carriage return end the line instead, for a reader that takes each
+ * progress update as a line of its own (rsync's, `kdos update`'s). The line
+ * is kept to sizeof(s) - 1 bytes, the rest of it dropped; its trailing
+ * blanks, which a terminal shows as nothing, are dropped when it ends.
+ */
+typedef struct {
+	char s[1024];
+	size_t len;	/* the bytes drawn                       */
+	size_t cur;	/* where the next byte is drawn          */
+} KiTermLine;
+/* Byte `c` into `t`: 1 when it ends the line, which t->s then holds,
+ * NUL-terminated (it may be empty), and the next byte starts a new one. */
+int  ki_term_feed(KiTermLine *t, unsigned char c, int cr_ends);
+/* The line drawn so far, ended as a newline would end it: for a command's
+ * last line, which no newline ends. */
+void ki_term_end(KiTermLine *t);
 void install_log(const char *line);
 const char *ki_state_name(int st);
 /* <src> to <dst>, 0644, as the Bootloader step places a file on the ESP: 0,

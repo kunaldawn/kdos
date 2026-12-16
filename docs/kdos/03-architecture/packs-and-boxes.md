@@ -968,6 +968,41 @@ is marked `persistent` and still loses the layer at the next boot.
 The merged root is mounted at `$XDG_RUNTIME_DIR/kdos/boxes/<box>/root`. The daemon composes at most
 32 boxes, each a stack of at most 32 packs.
 
+Every directory the daemon makes for a box under your home or runtime directory is yours, the box's
+own directory `~/.local/share/kdos/boxes/<box>` and each one above it included. It walks the path
+one component at a time and refuses a symbolic link anywhere in it. The overlay is then mounted
+through the descriptors that walk took, for the root, the upper and the work directory alike, and
+the unmount walks to the box's directory the same way and does not follow its `root`: the tree is
+yours, and a directory swapped for a link between the walk and the mount would otherwise move the
+mount, or the kernel's emptying of the work directory, anywhere on the machine. In the mount table
+the root appears by its path, and the upper and work directory as `/proc/self/fd/<n>`; a restart
+finds a box's upper from where the box's layer belongs, not from those names.
+
+The overlay is mounted with `index=off,metacopy=off,redirect_dir=follow`, against the KDOS
+kernel's defaults, so the upper holds nothing that only overlayfs's `trusted.*` attributes make whole.
+`kdos-box` snapshots, rolls back and clones the upper with `podman unshare cp -a`, which can read
+no `trusted.*` attribute, and a rollback swaps the copy in for the upper directory itself. With
+`index` on, the work directory records the upper's file handle and refuses the next mount over the
+swapped-in copy as stale; with `metacopy` on, a changed mode or owner of a pack's file is an empty
+upper file that reads as zeros once copied; with `redirect_dir` on, a renamed pack directory is an
+empty upper one. With none of them made, a changed mode copies the whole file up and renaming a
+pack's directory fails with `EXDEV`, which `mv` answers by copying it; a redirect already in a
+layer is still followed. A layer made under the kernel's defaults, which is every layer a KDOS v0.2
+box wrote, can hold metadata-only files, which a `metacopy=off` mount refuses to look up: the box
+would get `EPERM` on each pack file whose mode, owner, times or name it changed. Before it mounts a
+box, the daemon walks the upper, without following a link, for files marked
+`trusted.overlay.metacopy`; when there are any, it mounts the layer once more with `metacopy` on,
+detached where nothing else can see it, and opens each marked file for writing through it, which
+copies its data up and drops the mark. It logs how many it copied, and how many it could not
+because their pack data is gone. The one marker a copy still loses,
+the opaque mark on a directory deleted and made again, is a
+[known gap](../06-reference/known-gaps.md#a-boxs-snapshot-does-not-keep-the-directories-it-replaced).
+
+`kdos-appbox` makes the box's private
+`bin` and `home` in that directory as you; a box whose `bin` or `home` cannot be made is not
+created, because without its own `~/.local/bin` a command it wrote there would land on your
+`PATH`, and a container that was made without one is made again at its next start.
+
 There is one box per application, named after the pack. One box composing every installed
 application would hit two limits at once:
 
@@ -1078,7 +1113,8 @@ creates at `/usr/libexec/kdos-boxinit`, where it runs as process 1. It:
    locked password into `/etc/shadow`, since nothing logs in to a box;
 2. creates your home directory if it is missing, which only happens for a box with a private home;
 3. writes `/usr/local/bin/xdg-open`, which hands links and files to the host's OpenURI
-   [portal](../06-reference/glossary.md#portal) over the box's session bus, and links `x-www-browser` and `sensible-browser` to it;
+   [portal](../06-reference/glossary.md#portal) over the box's session bus (a file by descriptor,
+   through `OpenFile`), and links `x-www-browser` and `sensible-browser` to it;
 4. writes `/etc/asound.conf` where the PulseAudio ALSA plugin exists, so ALSA's `default` in the box
    is the host's sound server;
 5. sets a search path that includes `/usr/games`, and `HOME` to your home directory;

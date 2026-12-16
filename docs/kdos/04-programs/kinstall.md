@@ -154,6 +154,7 @@ kinstall [options]
 | `--dump apps` | Print the boxed application groups and the native groups, ticked as the answers tick them, and the route the boxed ones would take, and exit |
 | `--dump resolve` | Print the packages the chosen native groups and ports would install, what needs each and what they cost, and exit |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
+| `--dump keymap` | Print the console keymap the boot prompt types with for the answers' layout, whether a passphrase on that layout can be judged, and the characters the keymap types on other keys (`differ`) or alike (`same`), and exit |
 | `--json` | Print `--dump` as JSON instead of text |
 | `--payload-kb N` | With `--dump`: take `N` KiB as the size of the system the install copies instead of walking the tree, for the probe's sizes and the plan's checks. The graphical installer passes the figure its last root probe measured; see [The graphical installer](#the-graphical-installer). Without `--dump` it is refused: the install always measures its own |
 | `--appbox-kb N` | With `--payload-kb`: of which `N` KiB is the box store |
@@ -202,7 +203,7 @@ script can test.
 |---|---|
 | 0 | Finished: help, version, a dump, a saved answer file, a completed install, or the wizard quit |
 | 1 | An unknown option, an unreadable `--config` file, a `--save` that could not be written, `--events` without `--unattended` or with anything but `json`, or an `--unattended` install that failed |
-| 2 | `--dump` given something other than `probe`, `plan`, `apps`, `resolve` or `look`, or, under `--events`, answers refused before anything was written |
+| 2 | `--dump` given something other than `probe`, `plan`, `apps`, `resolve`, `look` or `keymap`, or, under `--events`, answers refused before anything was written |
 
 ## Keys
 
@@ -283,8 +284,9 @@ answer anything:
   runs out" in the warning colour. It refuses nothing (`ki_mem_low()`);
 - the number of disks;
 - the install size. This is what the copy writes, `ki_copy_bytes()`, split into the system and the
-  box store when there is a store. The box store is the live user's container storage, under
-  `.local/share/containers` in the live account's home; a
+  box store when there is a store. The box store is what a boxed application installed in the live
+  session stands on, under the live account's home (**Copy system** under [The install
+  steps](#the-install-steps) lists it); a
   [box](../06-reference/glossary.md#box) is the container a boxed application runs in;
 - the firmware, the software built into the machine that starts the operating system: `UEFI` or
   `legacy BIOS`, with "32-bit firmware" and "Secure Boot enabled" added when they apply. A
@@ -404,15 +406,23 @@ The page refuses four kinds of disk:
 A disk the page would refuse is drawn in the warning colour in the list, and the **install needs**
 line is drawn in the error colour exactly when the selected disk is too small.
 
+The page does not check which controller a disk is behind. A disk on a Fibre Channel, FCoE or
+iSCSI adapter, or on one of the four old SCSI cards whose drivers need firmware, takes an install
+whose root the initramfs never finds; see
+[Known gaps](../06-reference/known-gaps.md#a-disk-behind-a-network-storage-adapter-or-a-firmware-loading-scsi-card-installs-and-never-boots).
+
 The **payload** is the amount the size check above counts. It is what the live root holds, with
 every name of a hard-linked file counted, so it is larger than the install size the Welcome page
 shows. (A hard-linked file is one file stored once under several names.) Three points about it:
 
-- It is the whole live root, less the container library when **Install the alien app library** is
-  unticked.
+- It is the whole live root, less the box store when the store is not carried: **Install the alien
+  app library** unticked, an OEM install, or a user name other than `kdos`.
 - A native group ticked on the Applications page is downloaded into the target and is not counted.
-- The alien-app box is on the System page, after this one, so unticking it lowers the requirement
-  only when you pass the Disk page again.
+- The answers that decide whether the store is carried come after this page: the user name and
+  the OEM choice on the Accounts page, the alien-app box on the System page. The page counts the
+  store as they stand when it is drawn (the default name `kdos` and the box ticked carry it), so a
+  change there moves the requirement only when you pass the Disk page again. The install's own
+  target check counts it with the final answers before anything is written.
 
 **Layout.** This page decides how the chosen disk is divided. It offers the three plans:
 
@@ -489,6 +499,8 @@ the erase plan if the reused root is to stay unencrypted.
 
 Under the passphrase pair the page names the console keymap the boot prompt types with, the one
 chosen on the Keyboard page, and says that a character it has no key for cannot be typed there.
+The passphrase is typed here on that keymap itself, so nothing else is checked; an answer file
+that also names an XKB layout is judged as [The keyboard](#the-keyboard) describes.
 
 **What the Layout page refuses.** The page first refuses five things of its own:
 
@@ -579,8 +591,9 @@ has these parts:
 - **The desk**, the panel layout the first login lays out: `kdos` (the default), `dock` or
   `tiling`, the last with KWin's auto-tiling script on from the first login. Each radio names the
   desk and its description wraps under it.
-- **Install the alien app library** (the live user's container storage, with its size), ticked by
-  default.
+- **Install the alien app library** (the live session's box store, with its size), ticked by
+  default. The store is carried only when the account keeps the name `kdos`, which the paragraph
+  under the box says.
 - **The five services** of [the service table](#answer-files). Each is a checkbox named by the
   service, with the name `service` takes in brackets (`NetworkManager (networkmanager)`) and what
   it is wrapped under it. A note says that each can be changed later with
@@ -690,7 +703,13 @@ How long lines are fitted:
   failed step's reason wrap under the column they start in.
 - A log line wider than the page ends in an ellipsis, and **L** shows it whole.
 - A line on the page has each tab set as spaces to the next multiple of 8 and every other control
-  character dropped. `/var/log/kinstall.log` keeps the line as the program wrote it.
+  character dropped. `/var/log/kinstall.log` and the event stream keep every command's line as a
+  terminal draws it: a backspace steps back one character and a carriage return to the line's
+  start, and what follows is written over what was there, so a count mke2fs keeps in place
+  (`0/144` and its backspaces) is logged as what it ends on. For a command whose lines are read
+  as progress (rsync, `kdos update`), a carriage return ends the line instead. Blanks at a line's
+  end are dropped, a line left empty is not logged, and tabs and other control characters stay
+  as the program wrote them.
 
 When a step fails, four buttons appear:
 
@@ -841,10 +860,18 @@ The copy leaves out:
 - **the live session.** The live account's home is the desktop that ran the install: its panel
   layout, its wallet, its file index, the welcome tour marked as seen, its recent files and
   history. Carried over, the installed account's first login would find a layout already laid out,
-  the desk chosen here never applied, and the tour already shown. Two things the image built into
-  it are kept: bat's syntax cache, and the box store under `.local/share/containers` when the
-  alien app library is wanted and the install is not OEM. The Accounts step fills the rest of the
-  home as a new account's is;
+  the desk chosen here never applied, and the tour already shown. Two things are kept: bat's
+  syntax cache, which the image built, and the box store (`ki_store_paths`). The store is kept when
+  the alien app library is wanted, the install is not OEM and the account keeps the name `kdos`.
+  It is `.local/share/containers` and `.config/containers` (the images and containers and the
+  engine's settings), `.local/share/kdos/boxes` (each box's writable layer and the `bin` the box
+  binds over `~/.local/bin`, without which it does not start), `.config/kdos/boxes` (the
+  profiles), `.local/share/kdos/alien-apps` (the launcher table), and the launchers, icons and
+  shims under `.local/share/applications`, `.local/share/icons`, `.local/share/pixmaps` and
+  `.local/bin`. Under any other name none of it is copied: every container in the store was made
+  for `/home/kdos`, bound at that path and given that home, and Podman refuses a store whose
+  recorded paths are not the home it is opened from, so a renamed account could start no box at
+  all, a new one included. The Accounts step fills the rest of the home as a new account's is;
 - what the live boot step `63_live-installer.sh` added: the **Install KDOS** entry in
   `/usr/share/applications` and the polkit rule `/etc/polkit-1/rules.d/49-kdos-installer-live.rules`.
   On an installed system the entry would offer to rerun the installer over the disk the machine
@@ -1006,6 +1033,8 @@ Two files hold the detail. `testing/fixtures/kinstall/README` lists each trace, 
 the selftest holds and which copy sets each of them. `kinstall-core.h` names the range in which
 each constant keeps every replay passing, and what fails past it. A disk or a tree unlike these
 copies can still read low, and because a figure never rises, a low start stays low to the end.
+Slot B's copy on a recorded A/B install of 0.3 is one ([Known
+gaps](../06-reference/known-gaps.md#the-installers-slot-b-time-left-reads-low-and-its-overall-bar-weighs-it-by-the-live-system)).
 
 **The copy and low memory.** The copy streams the tree through the page cache and can fire
 `kdos-oomd`'s pressure trigger on a machine with little memory. `kdos-oomd` is the KDOS daemon
@@ -1167,7 +1196,11 @@ kinstall --config answers.conf --unattended  # do it
 
 A key the installer does not recognise is ignored. The installer names it on standard error,
 `kinstall: <file>: unknown key '<key>' ignored`, before anything else runs. A misspelt key
-therefore shows up in `--dump plan`, and does not install that key's default unnoticed.
+therefore shows up in `--dump plan`, and does not install that key's default unnoticed. The
+install writes the same line, without its `kinstall: `, into `/var/log/kinstall.log` before its
+first step, and sends it as a log line of `--events json`. An unattended or graphical install's
+standard error is read by nobody, and the log is where a missing program is looked for. Every
+name the fallbacks below drop is logged the same way, each once.
 
 A yes-or-no key is on when it is written `yes`, `true` or `1`, and off for anything else. Six keys
 are read as a number instead (`format_esp`, `luks`, `lvm`, `root_locked`, `alien_apps`, `reboot`),
@@ -1196,6 +1229,7 @@ XKB is the keyboard layout system the graphical session uses.
 | `swap_mb` | Megabytes | `4096` | |
 | `luks` | `1` or `0` | `0` | Encrypt the root with LUKS2. The wizard offers it only on the `wipe` plan; an answer file applies it to whichever root the plan names. Refused with `swap = partition` beside one root, whose swap partition would be outside the container |
 | `luks_passphrase` | Text, at most 127 bytes | none | Never written by `--save` |
+| `luks_console_ack` | `yes`, `true` or `1` | off | The passphrase can be typed at the boot prompt. Without it a passphrase the console keymap types differently is refused; see [The keyboard](#the-keyboard). Never written by `--save` |
 | `lvm` | `1` or `0` | `1` | Put the root on LVM, with the `wipe` plan. This is what gives the machine two root slots; see [A root on LVM](#a-root-on-lvm) |
 | `hostname` | Text, at most 63 bytes | `kdos` | |
 | `oem` | yes or no | no | Make no account; the first person to start the machine makes one. See [An OEM install](#an-oem-install) |
@@ -1210,10 +1244,10 @@ XKB is the keyboard layout system the graphical session uses.
 | `screen_reader` | yes or no | the live session's | Orca speaks from the login screen and the first login. The default is whether Orca is on in the live session; see [The screen reader](#the-screen-reader) |
 | `theme` | An accent name | `bone` | One of the eight `libkcolor` schemes. The answers check refuses any other name; the terminal wizard given one draws itself in `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` | The panel layout the first login lays out. The answers check refuses any other name |
-| `alien_apps` | `1` or `0` | `1` | Copy the boxed-application container library |
-| `apps` | Space-separated group ids and application ids, or `none` | `none` | The catalogue's boxed groups, and single applications by id (`app.scribus`). Empty or absent means `none`, and an id the catalogue does not have is dropped. See [The applications step](#the-applications-step) |
-| `groups` | Space-separated native group ids, or `none` | `none` | The groups of `/ports/groups`, installed during the install. Empty means `none`, and an id no group has is ignored. See [Native groups](#native-groups) |
-| `ports` | Space-separated native port names, or `none` | `none` | Single ports of the tree `/ports/groups` stands in, installed beside the groups. Empty means `none`, and a name the tree has no recipe for is dropped and named on standard error. See [Native groups](#native-groups) |
+| `alien_apps` | `1` or `0` | `1` | Copy the live session's box store; it is carried only when `username` is `kdos` and the install is not OEM |
+| `apps` | Space-separated group ids and application ids, or `none` | `none` | The catalogue's boxed groups, and single applications by id (`app.scribus`). Empty or absent means `none`, and an id the catalogue does not have is dropped and named on standard error and in `/var/log/kinstall.log`. See [The applications step](#the-applications-step) |
+| `groups` | Space-separated native group ids, or `none` | `none` | The groups of `/ports/groups`, installed during the install. Empty means `none`, and an id no group has is dropped and named on standard error and in `/var/log/kinstall.log`. See [Native groups](#native-groups) |
+| `ports` | Space-separated native port names, or `none` | `none` | Single ports of the tree `/ports/groups` stands in, installed beside the groups. Empty means `none`, and a name the tree has no recipe for is dropped and named on standard error and in `/var/log/kinstall.log`. See [Native groups](#native-groups) |
 | `reboot` | `1` or `0` | `1` | Reboot when an unattended terminal install ends |
 | `services` | Space-separated service names | `networkmanager bluetooth alsa cups` | A listed service is on when its name appears anywhere in the value; every other listed service is disabled |
 
@@ -1302,12 +1336,31 @@ the graphical session. The installer asks once, and that one choice sets both. T
 turn, sets the regional formats.
 
 **The console.** `/etc/keymap` is the console's keymap, which `kdos-getty` loads on every text
-console. An answer that named only an XKB layout gets the console keymap nearest it. The installer
-looks in a table first, then tries `<layout>-latin1`, then `<layout>`. The order matters because
-of kbd, the package that supplies the console keymaps: kbd's bare `de`, `dk`, `no`, `fr`, `sg` and
-`fr_CH` are 7-bit maps with no ü ö ä ß, and its bare `pt` is the OLPC laptop's. German gives
-`de-latin1`. The Bootloader step copies the name to the ESP as `EFI/kdos/keymap`, for the disk
-passphrase prompt.
+console. An answer that named only an XKB layout gets the console keymap of its first layout and
+variant from `libkbase`'s table, the one `kdos-settingsd` uses too (see
+[Console keymaps](../05-developer/c-libraries.md#console-keymaps)): the kbd map that types the
+most of the layout's characters on the same keys. German gives `de-latin1-nodeadkeys`, Turkish
+`trq`. A pair the table does not hold, or a map that is not installed, gives `us`. The Bootloader
+step copies the name to the ESP as `EFI/kdos/keymap`, for the disk passphrase prompt.
+
+**The passphrase at the boot prompt.** That prompt types with this console keymap, and a
+passphrase it types differently from the layout the passphrase was typed on cannot be entered
+there; with no recovery key the machine never opens. So with an XKB layout and `luks = 1`, the
+answers check refuses the install, unless `luks_console_ack` is set, when:
+
+- a character of the passphrase is one the table row says the keymap types on another key, or has
+  no key for, or is a non-ASCII character it does not type alike ("the boot prompt's console
+  keymap de-latin1-nodeadkeys types the passphrase differently from the layout de; choose one it
+  types alike, or set luks_console_ack once it can be typed there"). The refusal reaches the plan
+  dump, the install log and the `--events` line, so it names no character of the passphrase;
+  `--dump keymap` lists the characters the keymap types differently;
+- the layout is not Latin (Russian, Greek, the Indian scripts), the table holds no row for it, or
+  `keymap =` names another map than the row's ("…which cannot be matched to the layout ru; set
+  luks_console_ack once it can be typed there").
+
+With no XKB layout the passphrase is typed on the console keymap itself, as in the wizard, and
+nothing is refused. `kinstall --dump keymap --json` gives the keymap and the row's sets, which the
+graphical installer judges a passphrase by as it is typed.
 
 **The session, with an XKB layout.** Two files carry the layout:
 
@@ -1476,9 +1529,10 @@ again before it rewrites either, and fails with "<name> already names an account
 point of no return, and refusing there would leave nothing installed over a spelling mistake:
 
 - an unknown filesystem becomes `ext4`;
-- an `apps` id that names no group or application is dropped and named on standard error
-  (`kinstall: apps: no group or application named '<id>'; dropped`), a `ports` name the tree has
-  no recipe for likewise, and a `groups` id that names no group is dropped;
+- an `apps` id that names no group or application is dropped and named on standard error and in
+  the install's log (`kinstall: apps: no group or application named '<id>'; dropped`), a `ports`
+  name the tree has no recipe for likewise, and a `groups` id that names no group likewise
+  (`kinstall: groups: no group named '<id>'; dropped`);
 - an `apps`, `groups` or `ports` value longer than the key holds (1 KiB, 1 KiB and 8 KiB; every
   native member of the tree picked singly is 2.4 KiB) keeps its whole words, and each word left
   off is named, `kinstall: <key>: '<word>' does not fit; dropped`. A word is never cut into
@@ -1509,13 +1563,15 @@ kinstall --dump plan  [--json]
 kinstall --dump apps  [--json]
 kinstall --dump resolve [--json]
 kinstall --dump look  [--json]
+kinstall --dump keymap [--json]
 ```
 
 A dump prints what the installer knows or would do, and installs nothing. Use one to check an
 answer file before you run it, to see why a disk is refused, or to collect details for a bug
-report. There are five: `probe` shows the machine, `plan` shows what the answers would do, `apps`
+report. There are six: `probe` shows the machine, `plan` shows what the answers would do, `apps`
 lists the application groups, `resolve` lists the packages the chosen groups and ports bring,
-and `look` lists the accents and desks.
+`look` lists the accents and desks, and `keymap` shows the console keymap the boot prompt types
+with.
 
 None needs a terminal, none writes to a disk, and each prints to standard output only. Run as root,
 `--dump probe` and `--dump plan` first activate the machine's LVM volume groups, so that the volumes
@@ -1689,12 +1745,18 @@ The rest of this section describes each dump in turn.
   keyboard)` after a language group the answers point at. A member that is a meta port, a recipe
   with no `source =` such as `kde-gear-games`, counts as the ports in its `depends`, read from
   `core/<shelf>/<name>/kpkgbuild` beside the groups file. The JSON carries a `"native"` array of
-  `{"id", "title", "ports", "chosen", "why", "members"}`, `why` being that reason (`the Japanese
-  keyboard`, `the time zone Asia/Tokyo`) or empty, and `members` the ports counted, each
-  `{"name", "desc", "present"}`: its recipe's description, and whether the live root's package
-  database already holds it. A present port is copied with the system, so `resolve` never lists
-  it and a pick of it brings nothing. A `"ports"` array of the ports the answers
-  pick alone follows; the text form prints them as its last line, `ports`.
+  `{"id", "title", "ports", "chosen", "why", "bytes", "members"}`, `why` being that reason (`the
+  Japanese keyboard`, `the time zone Asia/Tokyo`) or empty, and `members` the ports counted, each
+  `{"name", "desc", "bytes", "present"}`: its recipe's description, its package's installed size,
+  and whether the live root's package database already holds it. A present port is copied with
+  the system, so `resolve` never lists it and a pick of it brings nothing. The sizes come from the
+  release's package index in the resolution's cache (`$KDOS_UPDATE_CACHE`, or
+  `/run/kinstall/binhost`): a member's is its own package's `I:`, and a group's is the sum of its
+  members' with a present member counting 0. That is what the group's programs take themselves;
+  what they need besides only `resolve` can say, for what is picked. A member the index does not
+  hold is `null`, and so is its group's sum. With no index in the cache every native size is
+  `null`. A `"ports"` array of the ports the answers pick alone follows; the text form prints
+  them as its last line, `ports`.
 - **`resolve`** lists every package the chosen native groups and ports would install, once each,
   with what needs it and what it costs. The release's own solver decides the list. `kinstall`
   runs `kdos update install --dry-run --prebuilt <port>` for each port the Packs step would hand
@@ -1753,6 +1815,16 @@ The rest of this section describes each dump in turn.
 - **`look`** lists the accents, each with its label and its global theme `org.kdos.<name>.desktop`,
   the desks, the default of each marked, and the user names the answers check refuses
   (`reserved_names`, sorted; see [Names the system holds](#names-the-system-holds)).
+- **`keymap`** is the console keymap the disk passphrase prompt types with for the answers' first
+  XKB layout and variant (`keymap`, `layout`, `variant`), and what a passphrase is judged by
+  against it (see [The keyboard](#the-keyboard)). `latin` is false for a layout that is not Latin.
+  `judged` is false when no passphrase on the layout can be judged: a layout that is not Latin,
+  a pair the table does not hold, or a `keymap =` other than the table's. Otherwise `differ` holds
+  the printable ASCII characters the keymap types on other keys than the layout, or has no key
+  for, and `same` the non-ASCII characters it types alike; both are empty when `judged` is false,
+  and when the answers name no XKB layout, whose passphrase is typed on the keymap itself.
+  It reads no passphrase, and prints none. The text form prints `differ` and `same` only when
+  `judged` is.
 
 ## Trying it without installing
 
@@ -1798,10 +1870,16 @@ step all read the same row.
 
 | Filesystem | `mkfs` | Mount options | `fstab` pass | Swap file made with | Offered for |
 |---|---|---|---|---|---|
-| `ext4` | `mkfs.ext4 -F` | `defaults,noatime` | 1 | `fallocate` | The default: journalled, built into the kernel |
-| `btrfs` | `mkfs.btrfs -f` | `defaults,noatime,compress=zstd:3` | 0 | `btrfs filesystem mkswapfile` | Snapshots and transparent zstd compression |
-| `xfs` | `mkfs.xfs -f` | `defaults,noatime` | 0 | `dd` | Large files, parallel I/O; it cannot be shrunk |
-| `f2fs` | `mkfs.f2fs -f` | `defaults,noatime` | 0 | `dd` | Log-structured, for flash: a stick, an SD card, eMMC |
+| `ext4` | `mkfs.ext4 -F -L` | `defaults,noatime` | 1 | `fallocate` | The default: journalled, built into the kernel |
+| `btrfs` | `mkfs.btrfs -f -L` | `defaults,noatime,compress=zstd:3` | 0 | `btrfs filesystem mkswapfile` | Snapshots and transparent zstd compression |
+| `xfs` | `mkfs.xfs -f -L` | `defaults,noatime` | 0 | `dd` | Large files, parallel I/O; it cannot be shrunk |
+| `f2fs` | `mkfs.f2fs -f -l` | `defaults,noatime` | 0 | `dd` | Log-structured, for flash: a stick, an SD card, eMMC |
+
+The `mkfs` column is the tool's force flag, which writes over whatever the partition held, and its
+label flag, which names the filesystem (`KDOS`, `KDOS_B`, `KDOS_HOME`). f2fs-tools takes `-l`
+where the others take `-L`, and a flag a tool does not take fails the Format step after the disk
+has been partitioned. The selftest runs each row's command against a stand-in that takes only its
+tool's flags, and against the real tool where it is installed.
 
 The Layout page draws each row as the radio, the name and the note on one line of the 54-cell body
 an 80-column console leaves, so each note is at most 43 cells. A longer one wraps, and with every
@@ -2107,8 +2185,9 @@ applications at all:
   in no group.
 - An application inside a group the same answer ticks is that group's, and an answer that names
   every application of a group singly is that group.
-- A name the catalogue does not have is dropped rather than refused, and named on standard error:
-  `kinstall: apps: no group or application named '<id>'; dropped`. The terminal wizard reads
+- A name the catalogue does not have is dropped rather than refused, and named on standard error
+  and in `/var/log/kinstall.log`: `kinstall: apps: no group or application named '<id>';
+  dropped`. The terminal wizard reads
   `apps` before it takes the screen, so the line is readable there too.
 - With no `apps` key, or an empty one, nothing is ticked.
 
@@ -2143,7 +2222,8 @@ writes it.
 **Single ports.** `ports` names native ports one by one (`ports = gimp krita`), or `none`. A name
 is taken when the tree the groups file stands in has its recipe,
 `<dir>/core/<shelf>/<name>/kpkgbuild`, the tree `kdos update install` resolves a name against. Any
-other name is dropped, each once, and named on standard error before anything is planned:
+other name is dropped, each once, and named on standard error before anything is planned, and in
+`/var/log/kinstall.log` when the install starts:
 `kinstall: ports: no port named '<name>' in /ports; dropped`. One answer picks at most 1,024
 ports, and a name past that is named the same way (`… is past the 1024 ports one answer picks;
 dropped`). The terminal wizard reads it before
@@ -2245,8 +2325,9 @@ where `<how>` says how `kdos update install` ended:
 The fetch of the index gets the same treatment after 5 minutes of silence (`printed nothing for 5
 minutes and was stopped`; its cache is not watched), and its warning names every chosen group.
 Whatever the command prints, however long its lines and whatever bytes they hold, goes into the
-install log: a line is cut at 1,023 bytes, and a byte that starts no whole UTF-8 character becomes
-`?`, so every line of [the event stream](#the-event-stream) is valid JSON.
+install log, each line as a terminal draws it (see [The pages](#the-pages)). A line is cut at
+1,023 bytes, and a byte that starts no whole UTF-8 character becomes `?`, so every line of
+[the event stream](#the-event-stream) is valid JSON.
 
 Each of these warnings, and the header, names the root command in the form the new account can
 run (`ki_root_cmd`):
@@ -2759,8 +2840,11 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   when neither file names a release.
 - **The time zone.** The list comes from `/usr/share/zoneinfo/zone1970.tab`, with UTC first, and
   a typed filter narrows it. A filter with one match chooses it. A filter that matches nothing
-  keeps the chosen zone, shown as "<zone> (no zone matches the filter)". The local time in the
-  zone is shown with it.
+  keeps the chosen zone in the list, with "No zone matches the filter; <zone> stays chosen." on a
+  wrapped line under it; a filter whose matches leave out the chosen zone keeps it in the list
+  too, no match highlighted, and says "<zone> is not among the matches; choose one to change
+  it." there. The local time in the zone is shown with
+  it.
 - **The machine.** Beside the banner, the machine is a readout titled "This computer", as a
   system-information tool prints one: CPU (the processor and its threads), Memory, Disks (how many
   of the disks found can take the install), Boot (the firmware) and Install size. On a page with
@@ -2785,8 +2869,8 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   first refused disk's `problem` as a sentence ("/dev/sda is the medium this runs from.").
 
 **Keyboard.** Asks for the XKB layout and variant, from `xkeyboard-config`'s `evdev.lst`. XKB is
-the keyboard-layout system the graphical session uses. The console keymap is the one nearest the
-layout.
+the keyboard-layout system the graphical session uses. The console keymap is the one `libkbase`'s
+table gives the layout (see [The keyboard](#the-keyboard)).
 
 - **Searching.** A search field filters the layouts by their English names. A search that matches
   none shows *No layout matches "…"* in the list's place.
@@ -2839,7 +2923,9 @@ How the rows behave:
   to use.
 
 The page probes the disks again on every visit. It also probes them after a pause whenever the
-swap or the box-images answer changes, since both move what a disk must hold. **Look Again**
+swap changes or whether the box store is kept does (`Answers::storeKept()`: the box-images
+answer, an OEM install, and the user name becoming or ceasing to be `kdos` on the Account page,
+which comes after this one), since both move what a disk must hold. **Look Again**
 probes them at once, for a disk attached since (see below for what it runs).
 
 *Erase the disk and install KDOS* lays the disk out with `kinstall`, with **Two system slots**
@@ -2896,9 +2982,15 @@ until the swap fits.
   side by side, as at the window's minimum width, the form stacks them and the advice wraps.
 - The page says, before anyone types, that there is no recovery key. With two system slots the
   whole volume group is inside the one container, so one passphrase at every boot opens all of it.
-- It also says the boot prompt types with the console keymap nearest the Keyboard page's layout,
-  so a character that keymap has no key for cannot be typed there, and that a layout with no
-  console keymap of its own types with the US map.
+- It also names the console keymap the boot prompt types with for the Keyboard page's layout
+  (`kinstall --dump keymap`), and that a character it puts on another key, or has no key for,
+  cannot be typed the same way there.
+- As the passphrase is typed, the page judges it against that keymap by `libkbase`'s rule. A
+  passphrase holding a character the keymap types differently is named in a warning ("At the boot
+  prompt the console keymap de-latin1-nodeadkeys types ^ on other keys than this layout…"), and
+  on a layout that is not Latin every passphrase is. **Next** then waits for the passphrase to
+  change, or for *I can type this passphrase at the boot prompt* to be ticked, which the answers
+  carry as `luks_console_ack`. A new passphrase, or a new layout, unticks it.
 - It refuses a passphrase over 127 bytes, the backend's limit, and a swap partition chosen on the
   Disk page beside one root, which would lie outside the container ("An encrypted disk cannot have
   a swap partition…"); on two slots the swap is a volume inside it.
@@ -2945,10 +3037,19 @@ resolve` what the choice brings:
 - **The language group** the keyboard or time zone points at starts ticked and says "Ticked for
   the Japanese keyboard" (or the matching reason). As in the terminal wizard, the page applies
   only what changed in that answer since its last dump.
-- **What a row says.** Each row gives its size, or "size unknown". A ticked program or group says
-  "+N packages", what it brings beyond the base and the other picks. A program another ticked
-  program needs is ticked and locked, "needed by X", and Space or a click leaves it ticked until X
-  is unticked. A boxed application names the runtime it comes with ("with rt-qt"), which is
+- **What a row says.** Each row gives its size, or "size unknown". A native row's size is the apps
+  dump's, read from the release's package index, so every row has one before anything is ticked
+  while an index is in the cache, and none while there is none. The page asks for the dump and
+  the resolution again on entry and whenever the plan changes, so an index the first root
+  probe's detached fetch has written since is read then. Only a root probe fetches the index
+  (see `resolve` under
+  [Checking before installing: the dumps](#checking-before-installing-the-dumps)): a network
+  joined while the wizard is open brings none to this page, whose native sizes stay unknown and
+  whose resolution comes from the recipes, until **Look Again** on the Disk page probes as root
+  and its fetch has landed. The Packs step fetches the index itself either way. A ticked program
+  or group says "+N packages", what it brings beyond the base and the other picks. A program
+  another ticked program needs is ticked and locked, "needed by X", and Space or a click leaves it
+  ticked until X is unticked. A boxed application names the runtime it comes with ("with rt-qt"), which is
   information and not a row. A boxed size is the catalogue's estimate, marked "~".
 - **The picks.** The tree's picks go into the answers the moment they change, as kinstall's keys:
   a group whose programs are all ticked as its id in `groups` (native) or `apps` (boxed), and
@@ -2963,7 +3064,13 @@ resolve` what the choice brings:
   hold it) is named under **Not installed now** with the solver's own line, and the panel says the
   install warns about each and records it for `kdos update install --pending`. Under it are the
   boxed applications with their runtimes, then the totals: Download, On disk, and Free after, the
-  room left on the target after the system and the picks. A total not known reads "unknown",
+  room left on the target after the system and the picks. Beside the tree the panel is as tall as
+  the part of the tree the page shows, and stays over it while the page scrolls the tree, so the
+  totals stay in sight; its package list takes what the rest of the panel leaves, down to 4 grid
+  units. The rest is never squeezed: when the refusals, the boxed applications and the totals
+  leave the list less than that, the panel is as tall as they need, scrolls with the page until
+  its bottom meets the view's, and stays there, so the totals come into view and stay. Under the
+  tree the list is kept to 16 grid units. A total not known reads "unknown",
   never 0. Where the resolution came from the recipes, because no package index was on the medium
   or could be fetched, the panel says so and no size is known. A failed resolution is the panel's
   own line and never holds Next back: the picks still install, with what they need.
@@ -3057,10 +3164,14 @@ refuses answers the backend would refuse (the answers check, then the target che
 - **The console** (`ConsoleView`, fed by `EventStream`'s `LogModel`) shows every line the stream
   carries, in the fixed-width font (`Kirigami.Theme.fixedWidthFont`), one kind per colour role:
   - each command, the `L` lines starting `$ `, in `textColor`;
-  - what the commands printed, the other `L` lines, in `disabledTextColor`;
+  - what the commands printed, the other `L` lines, in `disabledTextColor`; `kinstall` sends each
+    as a terminal draws it, so mke2fs's counters redrawn with backspaces arrive as the line they
+    end as;
   - each step begun as `==> <step>`, in bold, and a skipped one as `==> <step>: skipped`;
   - the step's note in `neutralTextColor`; the notes come several a second during a copy, so a
-    note that follows a note replaces it, as a terminal's carriage return would;
+    note that follows a note replaces it, as a terminal's carriage return would, and a note that
+    restates the printed line just before it (the Packs step's `<group>: downloading …` after
+    `==> downloading …`) is not a line of its own;
   - each warning as `warning: …`, once, in `neutralTextColor`;
   - the failure as `failed: …`, in bold `negativeTextColor`, whether it came in an `F` line, as an
     exit status with no reason, or as the backend stopping with no exit line.

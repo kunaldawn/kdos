@@ -135,6 +135,11 @@ QVariant KdosResource::icon() const
 
 AbstractResource::State KdosResource::state()
 {
+    // A file that is no set or no pack has nothing to install: Broken is the
+    // state Discover's Install button is disabled on, which the page's
+    // error notice explains.
+    if ((m_entry.lane == Lane::PackFile || m_entry.lane == Lane::Archive) && m_entry.signature == "refused"_L1)
+        return Broken;
     switch (m_entry.state) {
     case EntryState::None:
         return None;

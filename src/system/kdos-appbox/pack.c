@@ -313,6 +313,28 @@ int pack_decompose(const char *box)
 }
 
 /*
+ * A PACK BOX THAT IS DOWN HOLDS NO STACK. Its overlay is released when it
+ * stops, so an install, a `rollback` or a `remove` of a pack under it is
+ * accepted once nothing runs on it, and its next start composes the packs
+ * installed then rather than starting over the stack it was stopped on. Only
+ * a box that is neither running nor stopping is released: the overlay is
+ * the root of the one that is.
+ */
+void pack_box_release(const char *box)
+{
+	char state[64];
+	Profile p;
+
+	profile_load(&p, box);
+	if (strncmp(p.base, "pack:", 5))
+		return;
+	box_state(box, state, sizeof(state));
+	if (!strcmp(state, "running") || !strcmp(state, "stopping"))
+		return;
+	pack_decompose(box);
+}
+
+/*
  * `podman create --rootfs`, with the flags distrobox passes for the same job.
  * Each group is here because something breaks without it:
  *
@@ -526,26 +548,51 @@ int pack_box_create(const Profile *p, const char *merged,
 	if (p->privhome) {
 		char *h = profile_home(p->name);
 		char *ph = kb_path_join(h, "home");
+		int bad = kb_mkdir_p(ph) != 0;
 
-		kb_mkdir_p(ph);
-		kb_argv_add(&a, "--volume");
-		kb_argv_addf(&a, "%s:%s:rslave", ph, home);
+		if (bad)
+			pack_box_set_error("its private home %s could not be made "
+					   "(%s)", ph, strerror(errno));
+		else {
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s:rslave", ph, home);
+		}
 		free(ph);
 		free(h);
+		if (bad) {
+			kb_warn("%s: %s", p->name, g_box_err);
+			return 1;
+		}
 	} else {
 		char *h = profile_home(p->name);
 		char *bb = kb_path_join(h, "bin");
 		char *lb = kb_path_join(home, ".local/bin");
+		int bad = 0;
 
-		kb_argv_add(&a, "--volume");
-		kb_argv_addf(&a, "%s:%s:rslave", home, home);
-		if (kb_mkdir_p(bb) == 0 && kb_mkdir_p(lb) == 0) {
+		/* NO BOX STARTS OVER THE HOST'S ~/.local/bin. A bin directory
+		 * that cannot be made is a refusal, never a box made without
+		 * it. */
+		if (kb_mkdir_p(bb) != 0) {
+			pack_box_set_error("its private ~/.local/bin %s could not "
+					   "be made (%s)", bb, strerror(errno));
+			bad = 1;
+		} else if (kb_mkdir_p(lb) != 0) {
+			pack_box_set_error("%s could not be made (%s)", lb,
+					   strerror(errno));
+			bad = 1;
+		} else {
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s:rslave", home, home);
 			kb_argv_add(&a, "--volume");
 			kb_argv_addf(&a, "%s:%s", bb, lb);
 		}
 		free(lb);
 		free(bb);
 		free(h);
+		if (bad) {
+			kb_warn("%s: %s", p->name, g_box_err);
+			return 1;
+		}
 	}
 
 	/*
@@ -707,11 +754,40 @@ int pack_box_create(const Profile *p, const char *merged,
 }
 
 /*
+ * Whether the container has the mount its profile's home asks for: the box's
+ * own `home` at $HOME for a private home, its own `bin` over ~/.local/bin for
+ * a shared one. A container made while that directory could not be made has
+ * neither, and runs over the host's ~/.local/bin.
+ */
+static int pack_box_home_bound(const char *box, const Profile *p)
+{
+	const char *home = kb_home_dir();
+	char *h = profile_home(box);
+	char *want = kb_path_join(h, p->privhome ? "home" : "bin");
+	char *dest = p->privhome ? kb_strdup(home)
+				 : kb_path_join(home, ".local/bin");
+	char src[MAX_LINE];
+	struct stat a, b;
+	/* By inode as well as by name: the engine may record the source with
+	 * a link in the path resolved. */
+	int ok = box_mount_source(box, dest, src, sizeof(src)) == 1 &&
+		 (!strcmp(src, want) ||
+		  (stat(src, &a) == 0 && stat(want, &b) == 0 &&
+		   a.st_dev == b.st_dev && a.st_ino == b.st_ino));
+
+	free(dest);
+	free(want);
+	free(h);
+	return ok;
+}
+
+/*
  * A CONTAINER THAT CAN NO LONGER BE WHAT ITS PROFILE ASKS FOR. A pack box
  * keeps nothing in its container — the writes are kdos-packd's upper — so one
- * created over the session's runtime directory, or under a cgroup scope whose
- * login session has ended (which podman can never start again), is removed
- * here and made again by the caller. Only a box whose profile's base is
+ * created over the session's runtime directory, under a cgroup scope whose
+ * login session has ended (which podman can never start again), or without
+ * its own home or ~/.local/bin, is removed here and made again by the
+ * caller. Only a box whose profile's base is
  * `pack:<id>` is a pack box here, the rule box_unstick keeps: a box with no
  * profile — a distrobox somebody made with `distrobox create`, kdos-fetch-app's
  * among them — shares the session's runtime directory by design and keeps
@@ -721,16 +797,22 @@ int pack_box_create(const Profile *p, const char *merged,
 static int pack_box_outdated(const char *box, const Profile *p)
 {
 	KbArgv r = {0};
+	const char *why;
 	int layout;
 
 	if (strncmp(p->base, "pack:", 5))
 		return 0;
 	layout = box_layout_private(box);
-	if (layout != 0 && !box_cgroup_stale(box))
+	if (layout == 0)
+		why = "created over the session's runtime directory";
+	else if (box_cgroup_stale(box))
+		why = "its cgroup went with an ended login session";
+	else if (layout > 0 && !pack_box_home_bound(box, p))
+		why = p->privhome ? "created without its private home"
+				  : "created over the host's ~/.local/bin";
+	else
 		return 0;
-	tracef("%s: %s — making it again", box,
-	       layout == 0 ? "created over the session's runtime directory"
-			   : "its cgroup went with an ended login session");
+	tracef("%s: %s — making it again", box, why);
 	kb_argv_add(&r, "podman");
 	kb_argv_add(&r, "rm");
 	kb_argv_add(&r, "-f");
@@ -958,13 +1040,24 @@ int pack_box_start(const char *box)
 	 * end. Composing is idempotent: the daemon reference-counts its mounts,
 	 * so a box that IS composed costs one round trip and nothing else.
 	 */
-	{
+	if (!strncmp(p.base, "pack:", 5)) {
 		char merged[MAX_LINE];
+		int rc = pack_compose(box, p.base + 5, merged, sizeof(merged));
 
-		if (!strncmp(p.base, "pack:", 5) &&
-		    pack_compose(box, p.base + 5, merged, sizeof(merged)) != 0)
-			kb_warn("%s: could not compose its packs: %s", box,
-				merged);
+		/* A ROOT THAT COULD NOT BE COMPOSED IS NOT STARTED. Over what
+		 * the container was made with, podman would run a stale root
+		 * left mounted by an earlier compose, or none at all. */
+		if (rc < 0)
+			pack_box_set_error("kdos-packd is not running — no pack "
+					   "can be mounted");
+		else if (rc > 0)
+			pack_box_set_error("its packs could not be composed: %s",
+					   merged[0] ? merged : "kdos-packd gave "
+					   "no reason");
+		if (rc != 0) {
+			kb_warn("%s: %s", box, g_box_err);
+			return 1;
+		}
 	}
 
 	kb_argv_add(&a, "podman");

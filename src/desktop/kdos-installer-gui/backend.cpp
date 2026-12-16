@@ -78,8 +78,9 @@ Backend::Backend(const QString &kinstall, QObject *parent)
     m_keyboards->load();
     m_answers->setProperty("timezone", systemTimeZone());
 
-    /* The probe's sizes follow the swap and the box-store answers, so a
-     * change to either asks again. The timer gathers a spin box's steps
+    /* The probe's sizes follow the swap and whether the box store is kept
+     * (Answers::storeKept(): the alien-app box, OEM and the user name), so
+     * a change to either asks again. The timer gathers a spin box's steps
      * into one dump. */
     m_probeTimer.setSingleShot(true);
     m_probeTimer.setInterval(400);
@@ -87,6 +88,9 @@ Backend::Backend(const QString &kinstall, QObject *parent)
     connect(m_answers, &Answers::changed, this, [this]() {
         if (m_answers->probeKey() != m_probeKey) {
             m_probeTimer.start();
+        }
+        if (!m_consoleKey.isNull() && m_answers->xkbLayout() + QLatin1Char('(') + m_answers->xkbVariant() + QLatin1Char(')') != m_consoleKey) {
+            refreshConsoleKeymap();
         }
     });
 
@@ -261,7 +265,7 @@ QStringList Backend::dumpArgs(const QString &what, bool withAnswers, const QVari
 }
 
 /* With the answers: whether a disk fits, and holds two slots, depends on
- * the swap and on whether the box store is copied. */
+ * the swap and on whether the box store is kept (Answers::storeKept()). */
 void Backend::runProbe(bool asRoot)
 {
     m_probeTimer.stop();
@@ -312,6 +316,43 @@ void Backend::refreshLook()
         m_answers->setReservedNames(m.value(QStringLiteral("reserved_names")).toStringList());
         Q_EMIT lookChanged();
     });
+}
+
+void Backend::refreshConsoleKeymap()
+{
+    m_consoleKey = m_answers->xkbLayout() + QLatin1Char('(') + m_answers->xkbVariant() + QLatin1Char(')');
+    m_answers->setProperty("luksConsoleAck", false);
+    if (!m_console.isEmpty()) {
+        m_console.clear();
+        Q_EMIT consoleKeymapChanged();
+    }
+    runDump(QStringLiteral("keymap"), true, [this](const QVariantMap &m) {
+        m_console = m;
+        Q_EMIT consoleKeymapChanged();
+    });
+}
+
+QString Backend::keymapMisses(const QVariantMap &console, const QString &secret)
+{
+    const QString differ = console.value(QStringLiteral("differ")).toString();
+    const QString same = console.value(QStringLiteral("same")).toString();
+    QString out;
+    for (const char32_t c : secret.toUcs4()) {
+        const QString ch = QString::fromUcs4(&c, 1);
+        bool ok;
+        if (c < 0x20 || c == 0x7f) {
+            ok = false;
+        } else if (c < 0x80) {
+            ok = !differ.contains(ch);
+        } else {
+            ok = same.contains(ch);
+        }
+        const QString named = c < 0x20 || c == 0x7f ? QString(QChar(0xfffd)) : ch;
+        if (!ok && !out.contains(named)) {
+            out += named;
+        }
+    }
+    return out;
 }
 
 /* The first answer, read without the answers, gives the tree the

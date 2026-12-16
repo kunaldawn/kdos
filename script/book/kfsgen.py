@@ -1071,6 +1071,9 @@ def resolve_phases(root, ports):
 
 
 def read_sources_idx(root):
+    """<sha256> -> (tag, asset, port/file, parts). parts is 0 for a file stored
+    whole and N for one stored as <asset>.part01 … .partNN, which has no asset
+    under its own name: a link to the bare asset is a 404."""
     idx = {}
     try:
         with open(os.path.join(root, "ports/sources.idx"), encoding="utf-8") as f:
@@ -1079,7 +1082,8 @@ def read_sources_idx(root):
                     continue
                 t = line.split()
                 if len(t) >= 4:
-                    idx[t[0]] = (t[1], t[2], t[3])
+                    m = re.match(r"parts=(\d+):", t[4]) if len(t) > 4 else None
+                    idx[t[0]] = (t[1], t[2], t[3], int(m.group(1)) if m else 0)
     except OSError:
         pass
     return idx
@@ -1609,8 +1613,13 @@ class Gen:
                             if p.decl["vendoring"] == "haskell" else
                             "  a vendor bundle: the dependencies upstream's own tool would download, packed once")
             if hx in self.idx:
-                tag, asset, _ = self.idx[hx]
-                item.append("  archive copy: %s" % link(esc("%s/%s" % (tag, asset)), RELEASES + tag + "/" + asset))
+                tag, asset, _, nparts = self.idx[hx]
+                if nparts:
+                    item.append("  archive copy, in %d parts joined in order: %s" % (nparts, ", ".join(
+                        link(esc("%s/%s.part%02d" % (tag, asset, i)), RELEASES + tag + "/%s.part%02d" % (asset, i))
+                        for i in range(1, nparts + 1))))
+                else:
+                    item.append("  archive copy: %s" % link(esc("%s/%s" % (tag, asset)), RELEASES + tag + "/" + asset))
             out.append(" \\\n".join(item))
         for f, url in urls.items():
             if f not in dict((b, a) for a, b in pairs):

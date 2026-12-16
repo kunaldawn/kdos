@@ -11,7 +11,7 @@ group with `sudo kdos update install`.
 
 ## What's new in 0.3
 
-- Every port at its newest stable release: Linux 7.3.8, Plasma 6.8.4, KDE
+- Every port at its newest stable release: Linux 7.3.9, Plasma 6.8.4, KDE
   Frameworks 6.32, KDE Gear 26.12.0, Qt 6.12.1 and Firefox ESR 153. A few
   stay one line back where the newest does not build yet, among them Python
   3.14, ICU 78 and QtWebEngine 6.11.

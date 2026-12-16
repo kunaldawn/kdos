@@ -117,10 +117,13 @@ because everything a root daemon links is code running as root.
   a temporary file, its `fsync`, the rename, the file's `fsync` and a `syncfs`, without an
   `fchmod`, which vfat refuses. Without the copy a passphrase set on any layout but US cannot be
   typed at boot.
-- **The console map nearest a layout is `<layout>-latin1` before `<layout>`.** kbd's bare `de`,
-  `dk`, `no`, `fr`, `sg` and `fr_CH` are the 7-bit ISO-646 maps, with no ü ö ä ß, and its bare
-  `pt` is the OLPC laptop's. So `convert` names the 8-bit maps in its table and takes the bare
-  name last.
+- **A layout's console map comes from `libkbase`'s table, never from the layout's name.** kbd's
+  bare `de`, `dk`, `no`, `fr`, `sg` and `fr_CH` are the 7-bit ISO-646 maps, with no ü ö ä ß, and
+  a map named after a layout can type its punctuation on other keys, so a name guessed from the
+  layout types a passphrase differently from the session. `convert` takes the map
+  `kb_keymap_for` gives the first layout and variant (German `de-latin1-nodeadkeys`, see
+  [Console keymaps](../../../docs/kdos/05-developer/c-libraries.md#console-keymaps)), and leaves
+  the console as it was for a pair the table does not hold or a map that is not installed.
 - **The RTC is UTC.** The RTC is the real-time clock, the hardware clock that keeps time while
   the machine is off. The kernel reads the RTC as UTC at boot and writes it back every eleven
   minutes while chrony has the clock synchronised. For that reason `LocalRTC` is false and

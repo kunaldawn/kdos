@@ -522,8 +522,10 @@ static int drop_field_code(const char *w)
  *
  * The split keeps field codes verbatim (`nfiles < 0`) because this REWRITES an
  * Exec line rather than running one — the placeholders have to survive into
- * the file — and the join re-quotes anything that would not read back as one
- * argument.
+ * the file — and the join re-quotes every word through kxdg_exec_quote, which
+ * quotes anything Plasma's KIO would otherwise hand to `/bin/sh -c`. The entry
+ * comes from a box, so a word left bare here is a command the box runs on the
+ * host.
  */
 static void clean_exec(const char *in, char *out, size_t cap)
 {

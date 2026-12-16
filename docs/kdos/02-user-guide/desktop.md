@@ -701,6 +701,10 @@ In a live session the medium the system is running from is not listed. It is in 
 session and cannot be removed, and its files stay at `/mnt/iso`. The RAM root of the live session,
 the top-level filesystem the live system runs on, is not listed as a device either.
 
+An NTFS stick that Windows did not shut down cleanly, as Windows' fast startup leaves it, does not
+open, not even read-only, until Windows shuts down fully or `sudo ntfsfix -d` clears its mark; see
+[Known gaps](../06-reference/known-gaps.md#a-usb-stick-windows-left-in-use-opens-only-after-ntfsfix).
+
 When a stick holds an application set (a `.ktar` file at its top level), a notification offers to
 open it in Discover, KDE's software centre, which installs it offline.
 

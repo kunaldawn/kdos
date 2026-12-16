@@ -107,7 +107,8 @@ A smaller disk is refused, and the refusal gives both figures in MiB.
 A live session that holds a container store (the container images the session has pulled or built
 for boxed applications) adds it to the install size. The Welcome page gives the split, such as
 `6.5 GiB — 4.6 GiB system and 1.9 GiB boxed-app store`. The system alone is copied when the store
-is left out.
+is left out: unticked, under an account not named `kdos`, or on an OEM install (see
+[the alien app library](#the-alien-app-library)).
 
 **The least for two copies of the system** is about 30.5 GiB with the default 4 GiB swap and
 26.5 GiB with none. Two copies are the default layout, and they are what lets an update be undone
@@ -186,8 +187,9 @@ The pages, in order, and what each one shows or asks:
   and the boot splash use.
 - The time zone, from tzdata's list with UTC first. (tzdata is the standard database of the
   world's time zones.) Type part of a name to narrow the list. A single match is chosen, and the
-  local time there is shown. A filter that matches nothing keeps the zone already chosen, shown as
-  `<zone> (no zone matches the filter)`.
+  local time there is shown. A filter that leaves the chosen zone out keeps it chosen until you
+  pick a match, and the line under the list says so: `No zone matches the filter; <zone> stays
+  chosen.` or `<zone> is not among the matches; choose one to change it.`
 - What the installer measured about this machine, beside the banner under *This computer*: CPU,
   Memory, Disks (how many of the disks it found can take the install), Boot (the firmware) and
   Install size.
@@ -206,8 +208,9 @@ The pages, in order, and what each one shows or asks:
 
 - The keyboard layout, found with a search field by its English name, and its variant. A search
   that matches nothing says *No layout matches*.
-- The console keymap nearest the layout is chosen for the text consoles. (A *keymap* is the table
-  that says which character each key types.)
+- The console keymap for the layout is chosen for the text consoles: the one that types the most of
+  the layout's characters on the same keys. (A *keymap* is the table that says which character
+  each key types.)
 - The choice switches the live session to that layout at once, with US kept second. The names and
   passwords you type on the later pages therefore hold the same characters the same keys will type
   at the installed machine's login screen.
@@ -279,8 +282,11 @@ volume groups of a disk attached after the boot. (LVM is Linux's logical volume 
 
 - Whether to encrypt, and the passphrase twice, with a strength hint. The eye button beside the
   first field shows or hides it.
-- The page says that the passphrase prompt at boot types with the console keymap nearest the
-  Keyboard page's layout (see [Encrypting the root](#encrypting-the-root)).
+- The page names the console keymap the passphrase prompt at boot types with for the Keyboard
+  page's layout (see [Encrypting the root](#encrypting-the-root)).
+- When the passphrase holds a character that keymap types on another key, or cannot type, the page
+  names it, and on a layout that is not Latin it warns about every passphrase. **Next** then waits
+  until you change the passphrase or tick *I can type this passphrase at the boot prompt*.
 - On an erased disk everything KDOS writes is inside the encrypted container. On partitions you
   made, the root is.
 - A passphrase is at most 127 bytes: 127 letters a–z, fewer in other scripts, whose letters take
@@ -332,11 +338,19 @@ One list holds everything you can add, as a tree you can search:
 
 Tick a whole group, or open it and tick single programs; a group you have ticked only part of
 shows a partly filled box. A program already in the live system says so and is installed anyway.
+Every row gives its size, read from the release's package list, before you tick anything; with
+no network and no package server on the medium, the sizes of KDOS applications are not known.
+The installer fetches that list once, when it first looks at the disks, so a network you join
+later brings no sizes to this page until you press **Look Again** on the Disk page and come back;
+the install itself fetches the list either way.
 Type in the search field to find a program by name or description. With the keyboard, Up and Down
 move through the list, Right opens a group, Left closes it, and Space ticks.
 
 The **Will be installed** panel beside the list (under it on a screen 1024 pixels wide, or in a
-window narrower than about 1,060 pixels) shows what your choice brings. It lists every package that
+window narrower than about 1,060 pixels) shows what your choice brings. Beside the list it is as
+tall as the window allows and stays in view while you scroll the list; when your boxed picks make
+it taller than the window, scrolling down brings its bottom, with the totals, into view and keeps
+it there. It lists every package that
 will be installed, each with its size and why: picked by you, or needed by something you picked.
 Each ticked row says how many more packages it brings ("+3 packages"). A program in the list that
 something you ticked needs is ticked for you, says "needed by" what needs it, and cannot be
@@ -545,6 +559,7 @@ These options change what `kinstall` does when you add them to the command.
 | `--dump apps` | Print the application groups, ticked as the answers have them, and exit |
 | `--dump resolve` | Print the packages the chosen native groups and ports would install, what needs each and their sizes, and exit |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
+| `--dump keymap` | Print the console keymap the disk passphrase prompt types with for the answers' layout, and the characters a passphrase on that layout would be typed differently there, and exit |
 | `--json` | Print `--dump` output as JSON |
 | `--payload-kb N`, `--appbox-kb N` | With `--dump` only: take `N` KiB as the size of the tree an install copies, and of the box store within it, instead of measuring. The desktop window passes the figures it has already measured |
 | `--theme NAME` | Draw the installer in this accent and preselect it for the installed system: `phosphor`, `amber`, `ice`, `bone`, `norton`, `borland`, `perfect` or `paper` |
@@ -666,7 +681,8 @@ The login screen takes its layout from that service before anybody types, and ev
 with it.
 
 An answer file, or the window's Keyboard page, can name the graphical layout itself (`xkb_layout`,
-`xkb_variant`). The console keymap is then the one nearest it. You can change the layout later on
+`xkb_variant`). The console keymap is then the one that types the most of its characters on the
+same keys. You can change the layout later on
 System Settings' Keyboard page.
 
 ### 3. Time
@@ -980,16 +996,19 @@ on the firmware:
 #### Taking KDOS off a Windows machine
 
 On UEFI, KDOS leaves these behind on a disk it shares with Windows: a firmware boot entry named
-`KDOS`; on the ESP, the folder `EFI\kdos`, the file `limine.conf` and its own copy of the
-removable-media loader `EFI\BOOT\BOOTX64.EFI` (with `BOOTIA32.EFI` where the firmware is 32-bit);
-and its root partition, plus the ESP or *BIOS boot* partition you made for it, if you made one. To
-give the disk back to Windows:
+`KDOS`; on the ESP, the folder `EFI\kdos`, the files `limine.conf` and `limine-bios.sys` (Limine's
+second stage for a legacy BIOS boot), its own copy of the removable-media loader
+`EFI\BOOT\BOOTX64.EFI`, and `EFI\BOOT\BOOTIA32.EFI`, the same loader for 32-bit firmware, which
+is written whatever the machine's firmware is; and its root partition, plus the ESP or *BIOS boot*
+partition you made for it, if you made one. To give the disk back to Windows:
 
 1. Start Windows, from its entry in KDOS's boot menu or from the firmware's boot menu.
 2. In a Command Prompt run as administrator, `bcdedit /enum firmware` lists the firmware's boot
    entries; delete the one described `KDOS` with `bcdedit /delete {its identifier}`.
-3. `mountvol S: /s` mounts the ESP as `S:`. Delete `S:\EFI\kdos` and `S:\limine.conf`, then put
-   Windows' own loader back as the removable-media one:
+3. `mountvol S: /s` mounts the ESP as `S:`. Delete the folder `S:\EFI\kdos` (`rmdir /s /q
+   S:\EFI\kdos`) and the files `S:\limine.conf`, `S:\limine-bios.sys` and
+   `S:\EFI\BOOT\BOOTIA32.EFI` (`del`), then put Windows' own loader back as the removable-media
+   one:
    `copy S:\EFI\Microsoft\Boot\bootmgfw.efi S:\EFI\BOOT\BOOTX64.EFI`. `mountvol S: /d`
    unmounts it. Skip this step if KDOS had an ESP of its own, which goes in the next step instead.
 4. In Disk Management, delete KDOS's root partition, and its own ESP or *BIOS boot* partition if it
@@ -1094,10 +1113,18 @@ The checkbox is `Install the alien app library`. An *alien app* is a graphical a
 KDOS does not compile itself and runs in a container instead; see
 [Applications](applications.md#what-an-alien-app-is).
 
-This checkbox, shown with its size, decides whether the live account's container store,
-`/home/kdos/.local/share/containers` (the images Podman keeps), is copied to the disk. The medium
-ships no prebuilt container images, so the store holds only what the live session has itself
-pulled or built, often nothing.
+This checkbox, shown with its size, decides whether the boxed applications the live session
+installed are copied to the disk: the live account's container store,
+`/home/kdos/.local/share/containers` (the images Podman keeps), with each box's own directory and
+profile and the launchers that start it. The medium ships no prebuilt container images, so the
+store holds only what the live session has itself pulled or built, often nothing.
+
+The store is copied only when your account keeps the live account's name, `kdos`. Every box in it
+was made for `/home/kdos`, and Podman refuses a store moved to another home, so under any other
+name it stays on the medium and the Summary says `left out: the account is not kdos`. An OEM
+install makes no account, so it leaves the store out too, and the Summary says `left out: OEM, no
+account yet`. Install those applications again from Discover or with `kdos app install` after the
+first login.
 
 Leaving it out does not stop you installing applications later. The natively built applications
 are part of the system itself and are copied with it whatever this checkbox says.
@@ -1552,22 +1579,27 @@ reason `Wrong passphrase three times. Ctrl+Alt+Del restarts and asks again.` `Ct
 restarts the computer at once and gives three more tries.
 
 **Which keys the prompt uses.** The prompt types with the console keymap the installer chose for
-the layout on the Keyboard page (`de-latin1` for German). A keymap is the table that says which
+the layout on the Keyboard page (`de-latin1-nodeadkeys` for German, `trq` for Turkish). A keymap is the table that says which
 character each key types. The installer writes it to the ESP as `EFI/kdos/keymap`, because the
 initramfs cannot read `/etc/keymap` before the root is unlocked. `kdos keymap <map>` rewrites that
 copy, as does the first-boot setup of an OEM install, both through
 [kdos-settingsd](../04-programs/daemons.md#kdos-settingsd).
 
-A passphrase is therefore typed on the same keys at boot as in the installer, with one limit: a
-character the console map has no key for cannot be typed there. What that means depends on the
-layout, and on kbd, the package that supplies the console keymaps:
+The keymap is the one that types the most of the layout's characters on the same keys, measured
+key by key against kbd, the package that supplies the console keymaps. Most of a passphrase is
+therefore typed on the same keys at boot as in the installer, but not always all of it:
 
-- A layout for which kbd has a console map of the same name (Greek `gr`, Russian `ru`, Hebrew
-  `il`) gets that map, which starts on Latin letters and changes script on its own switch key.
-- A layout for which kbd has no console map (Arabic, the Asian scripts) gets the US map, so its
-  passphrase is best kept to what a US keyboard types.
+- On many Latin layouts kbd's map puts a few characters on other keys, or has no key for them:
+  often `^`, `` ` `` or `~`, which the layout itself types with a dead key, and on some layouts a
+  few AltGr symbols. The installer knows which, and a passphrase holding one is installed only
+  after you tick *I can type this passphrase at the boot prompt* on the Encryption page.
+- A layout that is not Latin (Greek, Russian, Hebrew, Arabic, the Indian and Asian scripts) gets
+  kbd's map of its own where there is one, which starts on Latin letters and changes script on its
+  own switch key, and the US map otherwise. The installer cannot check a passphrase typed on it, so
+  every passphrase on such a layout needs the same tick. One of Latin letters and digits, typed
+  with a Latin layout chosen for the installer, is the safe choice.
 
-The Encryption page says the same.
+An answer file says the same with `luks_console_ack = yes`, and is refused without it.
 
 ## A/B root slots
 
@@ -1615,7 +1647,9 @@ An update carries this machine's state into the new slot when it is armed:
   `<file>.kdos-new`. Inside a directory whose name ends in `.d`, it is left as the hidden
   `.<file>.kdos-new` instead, because a program reading every file of the directory would
   otherwise read the new default too. `kdos update notes` lists these files.
-- The account databases are merged by name.
+- The account databases are merged by name. An account the new version adds comes in, and one
+  this machine removed stays removed: the live account `kdos`, which the installer renamed to the
+  name you chose, never comes back.
 - Machine state such as the network connections, Bluetooth pairings, the login screen's state and
   the crontabs follows.
 
@@ -1757,7 +1791,7 @@ on. A misspelt key therefore installs that setting's default.
 | Key | Value | Default |
 |---|---|---|
 | `keymap` | A console keymap name, as `/etc/keymap` holds it | `us` |
-| `xkb_layout`, `xkb_variant` | The graphical keyboard layout and variant. With a layout and no `keymap`, the console keymap is the one nearest it | none: the layout nearest the keymap |
+| `xkb_layout`, `xkb_variant` | The graphical keyboard layout and variant. With a layout and no `keymap`, the console keymap is the one that types the most of its characters on the same keys | none: the layout nearest the keymap |
 | `timezone` | The `TZ` value. The wizard always writes `:/etc/localtime` | `:/etc/localtime` |
 | `timezone_label` | The zone name `/etc/localtime` links to, such as `Europe/Berlin` | `UTC` |
 | `disk` | The whole-disk device, such as `/dev/sda` | none |
@@ -1770,6 +1804,7 @@ on. A misspelt key therefore installs that setting's default.
 | `luks` | `1` for an encrypted root | `0` |
 | `lvm` | `1` for the two-slot layout on LVM, `0` for one plain root; honoured on the `wipe` plan only | `1` |
 | `luks_passphrase` | The encryption passphrase, in plain text, at most 127 bytes | none |
+| `luks_console_ack` | `yes`, `true` or `1`: the passphrase can be typed at the boot prompt. With an XKB layout, a passphrase the console keymap types differently, or any passphrase on a layout that is not Latin, is refused without it (see [Encrypting the root](#encrypting-the-root)) | off |
 | `hostname` | The machine's name, at most 63 bytes | `kdos` |
 | `oem` | `yes`, `true` or `1` to make no account and let the first person to start the machine set it up | off |
 | `username`, `fullname` | The account: at most 32 and 63 bytes | `kdos`, `KDOS User` |
@@ -1782,7 +1817,7 @@ on. A misspelt key therefore installs that setting's default.
 | `root_password` | The root password, in plain text, at most 127 bytes | none |
 | `theme` | An accent name, such as `bone` | `bone` |
 | `desk` | `kdos`, `dock` or `tiling` | `kdos` |
-| `alien_apps` | `1` to copy the live container store, `0` to leave it out | `1` |
+| `alien_apps` | `1` to copy the live session's box store (its container images, boxes and their launchers), `0` to leave it out. `1` copies it only when `username` is `kdos` and `oem` is not set; see [the alien app library](#the-alien-app-library) | `1` |
 | `groups` | Space-separated native group ids from `/ports/groups`, such as `office kde-pim`, or `none`; empty reads as `none` | `none` |
 | `ports` | Space-separated native ports, such as `gimp krita`, or `none`; empty reads as `none` | `none` |
 | `apps` | Space-separated boxed group ids and application ids from the catalogue, such as `office app.scribus`, or `none`; empty reads as `none` | `none` |
@@ -1795,18 +1830,21 @@ Things to watch for:
   encrypted root is refused. The live medium logs in automatically; an installed machine shows the
   login screen.
 - **`groups` and `apps` are separate keys**, because ids such as `office` and `science` name a
-  native group and a boxed one. An id `groups` does not know is ignored.
+  native group and a boxed one. An id `groups` does not know is dropped (see below).
 - **`ports` and `apps` take single programs.** `ports` names native ports one by one, installed
   beside the groups; a port that a chosen group already holds goes in once. `apps` takes a boxed
   application's id, such as `app.scribus`, as well as a group id, and an answer that names every
   application of a group is that group.
 - **A name the installer does not know is dropped, not refused.** A misspelt group, port or
   application id is left out rather than failing the install over it, and the ids that match are
-  still chosen. A port the tree has no recipe for is named on standard error, `kinstall: ports: no
-  port named '<name>' in /ports; dropped`. A list longer than its key holds (8 KiB for `ports`,
+  still chosen. Each is named on standard error: a port the tree has no recipe for as
+  `kinstall: ports: no port named '<name>' in /ports; dropped`, a group as `kinstall: groups: no
+  group named '<id>'; dropped`, and an application as `kinstall: apps: no group or application
+  named '<id>'; dropped`. A list longer than its key holds (8 KiB for `ports`,
   room for every port the groups offer several times over; 1 KiB for `apps` and `groups`) keeps
   its whole names, and each one left off is named, `kinstall: ports: '<name>' does not fit;
-  dropped`.
+  dropped`. The install writes each such line into `/var/log/kinstall.log` too, before its first
+  step, so a program missing from the new system is explained in the log.
 - **`luks = 1` is honoured on the `reuse` plan as well.** The wizard draws the checkbox on the
   erase plan only, but an answer file that sets `luks = 1` with `plan = reuse` encrypts the chosen
   root, destroying what was on it.
@@ -2000,16 +2038,18 @@ and stay on the medium.
 `/run`, `/mnt` and `/media`. The directories themselves are created, `/tmp` with mode 1777. It
 also leaves out `/lost+found`.
 
-**The live container store** is left out when you unticked it or chose an OEM install, which
-removes the live account.
+**The live box store** (the container images, each box's directory and profile, and the
+launchers, icons and commands that start them) is copied only when the alien app library is
+ticked, the account keeps the name `kdos` and the install is not OEM; otherwise it is left out
+(see [the alien app library](#the-alien-app-library)).
 
 **The traces of the live session:**
 
 - Every file under `/var/log` and `/var/cache` (the directories are kept), the installer's own log
   among them. The installed system's log and `last` therefore start at its first boot.
 - Root's shell and atuin history and its caches.
-- The whole live home, `/home/kdos`, apart from the container store when it is copied and the
-  `bat` cache the image ships.
+- The whole live home, `/home/kdos`, apart from the box store when it is copied and the `bat`
+  cache the image ships.
 
 The live home holds the desktop that ran the install: its panels, its wallet, its file index, the
 Welcome tour marked as seen. Carried over, the installed account would find the desk already laid

@@ -112,6 +112,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "kinstall-core.h"
 
@@ -593,10 +594,29 @@ int main(int argc, char **argv)
 		ki_dump_payload_set(1048576, 0);
 		return ki_dump("probe", 1);
 	}
+	if (argc == 5 && !strcmp(argv[1], "copyargv")) {
+		KbArgv a = { 0 };
+
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		ki_copy_argv(&a, argv[3], argv[4]);
+		for (int i = 0; i < a.n; i++)
+			printf("%s\n", a.v[i]);
+		return 0;
+	}
+	if (argc == 5 && !strcmp(argv[1], "mkfs")) {
+		KbArgv a = { 0 };
+
+		ki_mkfs_argv(&a, argv[2], argv[3], argv[4]);
+		fflush(stdout);
+		execvp(a.v[0], (char *const *)a.v);
+		perror(a.v[0]);
+		return 127;
+	}
 	if (argc >= 3 && !strcmp(argv[1], "rsync")) {
 		fflush(stdout);
 		return ki_copy_run(1, argv + 2);
 	}
-	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync ...\n");
+	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync|copyargv|mkfs ...\n");
 	return 2;
 }

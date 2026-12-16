@@ -63,9 +63,8 @@ no switch to leave it out, and then removed from the package. See also
 
 - **The TLS module, SPAKE, PKINIT and the keyring are named, not probed.** Left to `configure`,
   each is dropped without an error when its probe misses.
-- **The configure script is in `src`.** Everything above it in the tarball is documentation. The
-  patch is written against the top of the tarball, so `build.sh` applies it first and changes
-  directory afterwards.
+- **The configure script is in `src`.** Everything above it in the tarball is documentation, so
+  `build.sh` changes directory before it configures.
 - **What is removed after the install.** The whole tree is built, because a partial `make` in a
   tree with this many inter-library dependencies fails in places that have nothing to do with the
   KDC. `build.sh` then takes these back out: the server programs (`krb5kdc`, `kadmind`,

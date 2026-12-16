@@ -15,16 +15,17 @@ the next.
 `KDOS_IMAGE=full`\
 **Reads:** `ports/accounts`, at `/ports`; the root's `/etc/passwd` and `/etc/group`; the owner and
 group of every file of the root\
-**Writes:** the root's `/etc/passwd` and `/etc/group`, and the owner and group of every file whose
-account was renumbered
+**Writes:** the root's `/etc/passwd` and `/etc/group`, the owner and group of every file whose
+account was renumbered, and the image's account list `/usr/share/kdos/accounts-pristine/image`
 
 ## Why the numbers are fixed
 
 An [A/B update](../16-wiki/ab-slots-and-rollback.md#updating-through-the-inactive-slot) writes the
 new release into the inactive [slot](../17-appendices/glossary.md#slot) and then carries the
 machine's accounts into it. The carry merges `/etc/passwd` and `/etc/group` by name: every line of
-the running machine, then every line only the slot has. The machine keeps its own numbers, while
-each file of the slot keeps the number the image gave it.
+the running machine, then every line only the slot has, less the accounts the machine removed (see
+[The account list](#the-account-list)). The machine keeps its own numbers, while each file of the
+slot keeps the number the image gave it.
 
 So a number that moved between releases hands a file to another account. Take `/var/lib/postgres`,
 which the image gives to `postgres`:
@@ -61,7 +62,7 @@ Three rules keep it right:
 
 `script/phases/70_image/018_accounts.sh` hands the stage to `script/lib/accounts.py`:
 
-<!-- kfs:include script/phases/70_image/018_accounts.sh lines=44-44 pin=3c76a1874f2c -->
+<!-- kfs:include script/phases/70_image/018_accounts.sh lines=50-50 pin=3c76a1874f2c -->
 
 `apply` works in this order:
 
@@ -80,6 +81,33 @@ Three rules keep it right:
 
 It prints each account it renumbered and each path it re-owned. A stage that already has the
 table's numbers prints `every account of / has its number already`.
+
+## The account list
+
+The step then writes the image's [account list]{.idx}, the names of every account the image holds:
+
+<!-- kfs:include script/phases/70_image/018_accounts.sh lines=52-56 pin=a0771455cbbe -->
+
+`accounts.py names` writes one `user <name>` line for each line of `/etc/passwd` and one
+`group <name>` for each line of `/etc/group`, after three `#` lines. The list goes into every root
+installed from the ISO and every slot written from the release's slot image. An account a list of
+the running root names and the running root lacks is one the machine removed: the installer
+renames the live account `kdos` to the owner's name, or drops it on an OEM install, and an owner
+may remove any other. When an update arms the next slot, the carry adds no entry for such an
+account to any of the six account files.
+
+KDOS 0.2's image has no list and its carry reads none, so two things stand in for it:
+
+- 0.2's list is committed as `fs/usr/share/kdos/accounts-pristine/v0.2`, written once from the
+  published 0.2 image with `script/lib/accounts.py names --root <its root> --release v0.2`;
+- `script/release-image.sh` writes the slot image's account files without the person's accounts
+  that list names, a user or group numbered in `login.defs`' range from 1000 to 60000, which is
+  `kdos` and its group (`accounts.py slot`). 0.2's carry adds every entry only the slot has, so
+  without that every 0.2 machine whose owner chose another name would gain a second `kdos` at the
+  owner's uid 1000, with the live system's public password. The system accounts stay, because
+  the update installs packages into the slot before the carry and a `postinstall.sh` reads the
+  slot's own files; a system account an owner removed comes back, locked, through 0.2's carry.
+  The ISO keeps its own files, so a fresh install and the live system have the live account.
 
 ## Why it runs here
 
@@ -104,12 +132,13 @@ or that disagrees with `fs/etc`.
 account of 0.2's image has another number in the candidate's slot, or when an account only the
 slot has takes a number 0.2 gives to another. It then runs 0.2's own carry, and fails when a number
 names two accounts afterwards, or when an owner in the image manifest names another account than
-it does in the slot.
+it does in the slot. Last, it runs 0.2's carry and the candidate's on machines whose installer
+renamed or dropped `kdos`, and fails when either gives back an account the machine removed.
 
 ## What it leaves
 
-The stage's `/etc/passwd` and `/etc/group` with the table's numbers, and every file of the stage
-owned by the account the build gave it to.
+The stage's `/etc/passwd` and `/etc/group` with the table's numbers, every file of the stage
+owned by the account the build gave it to, and `/usr/share/kdos/accounts-pristine/image`.
 
 ## See also
 

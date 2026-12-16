@@ -40,6 +40,9 @@
 #              same package picked at two versions is reported, as dpkg
 #              refuses it, and so is a Conflicts or Breaks a package the
 #              layer installs declares and apt would leave standing;
+#   recommends a row that names a package NEEDED lists names, or pulls,
+#              each package it lists: what the program only recommends and
+#              cannot work without, which a store build does not install;
 #   ships      every `cmd` names a file under a bin directory of a package in
 #              the row's closure, every `args` program likewise, every
 #              `graft` and `boxgraft` source is a file or a directory the
@@ -118,6 +121,13 @@ BIN_DIRS = ("usr/bin/", "usr/games/", "usr/sbin/", "bin/", "sbin/",
 TOOLKITS = (("kf5", ("libkf5",)), ("kf6", ("libkf6",)),
             ("qt", ("libqt5widgets5", "libqt6widgets6")),
             ("gtk", ("libgtk-3-0", "libgtk-4-1")))
+# What a Debian package only recommends and its program cannot work without.
+# A store build installs no recommends, so the row that names the package must
+# name these too, or the application opens and fails at its first real use.
+NEEDED = {
+    "vorta": ("borgbackup", "openssh-client"),
+    "maxima": ("maxima-share", "gnuplot-x11"),
+}
 LAUNCHERS = os.path.join(ROOT, "src", "system", "kdos-appbox", "launchers.c")
 KPACK_H = os.path.join(ROOT, "src", "libs", "libkpack", "kpack.h")
 
@@ -1110,6 +1120,19 @@ def check_archive(cat, rep, want, vendor, verbose, mirror):
         for e in errors:
             rep.fail(row, "chain", e)
 
+    # recommends
+    for row in want_rows:
+        kind, parent, pk, _ = cat.rows[row]
+        if kind != "app" or row in unresolved:
+            continue
+        have = {n for n, a in layer(row)[0].have}
+        for p in pk:
+            for need in NEEDED.get(p.split(":")[0], ()):
+                if need not in have:
+                    rep.fail(row, "recommends", "%s needs %s, which it only "
+                             "recommends and a store build does not install: "
+                             "name it in the row" % (p, need))
+
     # ships
     prefixes = list(BIN_DIRS) + ["usr/share/applications/"]
     for key in ("graft", "boxgraft"):
@@ -1305,6 +1328,7 @@ EXPECT = {
     ("FAIL", "app.skew", "chain"): "Multi-Arch: same",
     ("FAIL", "app.nocmd", "ships"): "cmd notthere",
     ("FAIL", "app.nolauncher", "ships"): "no desktop entry",
+    ("FAIL", "app.unrecommended", "recommends"): "needs borgbackup",
     ("FAIL", "data.empty", "ships"): "graft from usr/share/nothing",
     ("FAIL", "data.crowded", "structure"): "9 graft rows",
     ("FAIL", "app.qtonbase", "toolkit"): "Qt widgets with no rt-qt",

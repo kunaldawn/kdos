@@ -461,6 +461,47 @@ fi
 [ -z "$acct_bad" ] && note "account renumbering" "the 0.3 build's numbers fail both checks and pass once renumbered" ||
     bad "account renumbering" "$acct_bad"
 
+# fs/usr/share/kdos/accounts-pristine/v0.2 names the accounts 0.2's image
+# held: the slot image leaves its person's accounts (the live account kdos
+# and its group) out of its account files (script/release-image.sh), since
+# 0.2's carry adds every entry only the slot has, and a 0.3 root's carry adds
+# none a list names that the machine lacks. The list must be the fixture's
+# names; `slot` must leave the renumbered build every account but kdos, so a
+# postinstall.sh run in the slot still finds messagebus and prosody, and
+# refuse a list that names nothing;
+# the stripped slot must still pass `compare` with the table; `gained` must
+# fail a carry that brings back the live account a renamed machine dropped.
+acct_bad=""
+python3 script/lib/accounts.py names --root "$AF/v0.2" --release v0.2 |
+    cmp -s - fs/usr/share/kdos/accounts-pristine/v0.2 ||
+    acct_bad="$acct_bad fs/usr/share/kdos/accounts-pristine/v0.2 is not the 0.2 image's names;"
+rm -rf "$SP/acct-slot" "$SP/acct-run" "$SP/acct-merged"
+if ! python3 script/lib/accounts.py slot --root "$SP/acct" --list fs/usr/share/kdos/accounts-pristine/v0.2 \
+        --out "$SP/acct-slot" > "$SP/acct-slot.log" 2>&1; then
+    acct_bad="$acct_bad slot fails: $(tail -n1 "$SP/acct-slot.log");"
+else
+    _left=$(cut -d: -f1 "$SP/acct-slot/etc/passwd" "$SP/acct-slot/etc/group" | LC_ALL=C sort -u | tr '\n' ' ')
+    _want=$(cat "$SP/acct/etc/passwd" "$SP/acct/etc/group" | cut -d: -f1 | LC_ALL=C sort -u |
+        grep -vx kdos | tr '\n' ' ')
+    [ -n "$_left" ] && [ "$_left" = "$_want" ] ||
+        acct_bad="$acct_bad slot left '$_left', not every account but kdos '$_want';"
+    python3 script/lib/accounts.py compare --table ports/accounts "$AF/v0.2" "$SP/acct-slot" > /dev/null 2>&1 ||
+        acct_bad="$acct_bad the stripped slot fails compare with the table;"
+fi
+python3 script/lib/accounts.py slot --root "$SP/acct" --list /dev/null --out "$SP/acct-none" > /dev/null 2>&1 &&
+    acct_bad="$acct_bad slot takes a list that names nothing;"
+mkdir -p "$SP/acct-run/etc" "$SP/acct-merged/etc" "$SP/acct-lists"
+cp fs/usr/share/kdos/accounts-pristine/v0.2 "$SP/acct-lists/"
+sed 's/^kdos:/ada:/' "$AF/v0.2/etc/passwd" > "$SP/acct-run/etc/passwd"
+cp "$SP/acct-run/etc/passwd" "$SP/acct-merged/etc/passwd"
+python3 script/lib/accounts.py gained --lists "$SP/acct-lists" "$SP/acct-run" "$SP/acct-merged" > /dev/null 2>&1 ||
+    acct_bad="$acct_bad gained fails a carry that added nothing;"
+grep '^kdos:' "$AF/v0.2/etc/passwd" >> "$SP/acct-merged/etc/passwd"
+python3 script/lib/accounts.py gained --lists "$SP/acct-lists" "$SP/acct-run" "$SP/acct-merged" > /dev/null 2>&1 &&
+    acct_bad="$acct_bad gained passes the live account back beside the renamed one;"
+[ -z "$acct_bad" ] && note "slot image accounts" "the slot leaves out 0.2's live account; gained refuses one the machine removed" ||
+    bad "slot image accounts" "$acct_bad"
+
 echo
 echo "==> every package named in a phase list has a port"
 for f in $PHASE_LISTS; do
@@ -3046,13 +3087,14 @@ fi
 # A DISK CONTROLLER THE INITRAMFS HAS NO DRIVER FOR INSTALLS AND NEVER BOOTS.
 # The installer writes to any sd* disk the running kernel sees, and the live
 # system loads every module the image has; the installed root is found only
-# through what the initramfs carries. Each row is a controller a hypervisor
-# offers by default or a PC ships, the module that drives it, and the
-# kdos.config symbol that builds it (`-` where Kconfig's default does): the
-# module must be in MODULES, and the symbol =m or =y, or copy_module warns
-# and the initramfs goes without it.
+# through what the initramfs carries. A KEYBOARD IT HAS NO DRIVER FOR draws
+# the LUKS prompt and types nothing into it. Each row is a controller or
+# keyboard a hypervisor offers by default or a PC ships, the module that
+# drives it, and the kdos.config symbol that builds it (`-` where Kconfig's
+# default does): the module must be in MODULES, and the symbol =m or =y, or
+# copy_module warns and the initramfs goes without it.
 echo
-echo "==> every default disk controller's driver is in the initramfs"
+echo "==> every default disk controller's and keyboard's driver is in the initramfs"
 hba_cfg=ports/core/boot/linux/kdos.config
 if [ -f "$fs_ini" ] && [ -f "$hba_cfg" ]; then
     hba_mods=" $(grep -E '^MODULES=' "$fs_ini" | sed -E 's/^MODULES="(\$MODULES )?//; s/"$//' | tr '\n' ' ') "
@@ -3076,11 +3118,18 @@ megaraid megaraid_sas MEGARAID_SAS
 lsi-sas3 mpt3sas -
 hyper-v hv_storvsc -
 xen xen-blkfront XEN_BLKDEV_FRONTEND
+intel-ufs ufshcd-pci SCSI_UFSHCD_PCI
+qemu-am53c974 am53c974 SCSI_AM53C974
+hyper-v-keyboard hyperv-keyboard -
+i2c-hid-keyboard i2c-hid-acpi I2C_HID_ACPI
+intel-lpss-i2c intel-lpss-pci MFD_INTEL_LPSS_PCI
+intel-pinctrl-tgl pinctrl-tigerlake PINCTRL_TIGERLAKE
+intel-pinctrl-adl pinctrl-alderlake PINCTRL_ALDERLAKE
 HBA
     if [ -n "$hba_bad" ]; then
-        bad "090_initramfs.sh" "the initramfs cannot reach a root behind:$hba_bad"
+        bad "090_initramfs.sh" "the initramfs cannot reach a root or a keyboard behind:$hba_bad"
     else
-        note "disk controllers" "every default controller's driver is carried"
+        note "disk controllers" "every default controller's and keyboard's driver is carried"
     fi
 else
     note "disk controllers" "skipped — 090_initramfs.sh or kdos.config not found"

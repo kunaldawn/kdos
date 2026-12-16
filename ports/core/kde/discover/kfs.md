@@ -192,6 +192,15 @@ so without the patch no list says which applications are boxed and the page read
 app". It applies after `ratings-need-reviews.patch`, which changes the same page, and is to be
 offered upstream.
 
+`broken-install-label.patch` makes the Install/Remove button of a resource in the `Broken` state
+say Install or Remove, still disabled. Upstream labels it "Loading…" in that state, because its
+PackageKit backend marks a local file `Broken` while the file is still being resolved. The KDOS
+backend marks a `.ktar` or `.kpack` file it refuses `Broken` (see
+[Discover](../../../../docs/kdos/04-programs/discover.md#installing-and-removing)), and that state never changes.
+Without the patch the page shows a greyed "Loading…" beside the notice that the file cannot be
+installed. It applies after `origin-beside-install.patch`, which changes the same text, and is
+KDOS-only, because KDOS builds no PackageKit backend.
+
 `sysupdate-call-timeout.patch` makes the system-update backend call `org.freedesktop.sysupdate1`
 with no timeout, on the target proxy and on the job proxy that cancels. Upstream calls with
 D-Bus's default of 25 seconds. [kdos-sysupdated](#port-kdos-sysupdated) answers `Acquire`,

@@ -800,8 +800,12 @@ dialogs call it "an unidentifiable application". See
 downloaded file is clicked. The front end resolves the host's handlers itself and launches the
 chosen one from the host's own desktop entries, so a link in a boxed application opens in the
 host's browser. Inside a pack box, `kdos-boxinit` writes `/usr/local/bin/xdg-open` (with
-`x-www-browser` and `sensible-browser` linked to it). That script sends the URI to the portal with
-`gdbus`; a relative or absolute path is turned into a `file://` URI first.
+`x-www-browser` and `sensible-browser` linked to it). That script calls the portal with `gdbus`.
+A URL goes to `OpenURI`. A path, relative or absolute, or a `file://` URL unwrapped to its path,
+goes to `OpenFile` as a descriptor the script opens: the portal refuses a `file://` URI on
+`OpenURI` from every caller, so a file sent that way would open nothing. The script decodes a
+`file://` URL's percent escapes, the form Qt and GLib give a name with a space or a non-ASCII
+letter in it. A plain path is taken as it is, `%` included.
 
 ### Access, and what it unlocks
 

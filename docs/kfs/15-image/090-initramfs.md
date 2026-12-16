@@ -368,7 +368,7 @@ stops.
 
 ### The module list
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-513 pin=02b61dd00939 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-532 pin=75a6f7d6a849 -->
 
 The list grows in groups:
 
@@ -377,6 +377,12 @@ The list grows in groups:
 - the disk transports the installer can install to;
 - the SCSI controllers hypervisors offer in place of AHCI or virtio (VMware's LSI Logic and
   BusLogic, and the LSI 53C895A of QEMU and Proxmox);
+- every other local-disk controller the kernel builds a driver for: Intel UFS, the SATA and PATA
+  chipsets AHCI and PIIX do not drive, and the RAID, SAS and parallel SCSI adapters. The Fibre
+  Channel, FCoE and iSCSI adapters stay out, and so do `advansys`, `aic94xx`, `qla1280` and
+  `wd719x`, which load firmware the initramfs does not hold;
+- the keyboards beyond USB and PS/2, which are built in: Hyper-V's synthetic keyboard, and an
+  I2C-HID laptop keyboard with Intel LPSS and the Intel pinctrl drivers;
 - `vfat` and its two code pages for the ESP;
 - the root filesystems the installer offers beyond [ext4]{.idx} and btrfs (`xfs` and `f2fs`);
 - device-mapper and the LUKS ciphers (LUKS is the on-disk format `cryptsetup` uses for an
@@ -392,19 +398,19 @@ each group is there is in
 A name in the list that is built into the kernel costs nothing. So the list names what a boot
 needs rather than what this kernel happens to build as modules.
 
-Two other parts of the tree have to agree with the list:
+Three other parts of the tree have to agree with the list:
 
 - Every root filesystem `ki_filesystems[]` in the installer offers must be in it.
   `testing/preflight.sh` checks that, with ext4 and btrfs exempt; xfs is held to the list although
   this kernel builds it in.
-- The driver of every disk controller a hypervisor or a PC offers by default must be in it, and
-  built by `kdos.config`. `testing/preflight.sh` holds that list of controllers and checks both.
+- The driver of every disk controller and keyboard a hypervisor or a PC offers by default must be
+  in it, and built by `kdos.config`. `testing/preflight.sh` holds that list and checks both.
 - `modprobe` in `init` loads modules by these names, so a module `init` asks for must be in the
   list to be in the tree at all.
 
 ### The list on the image, and the module index
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=515-536 pin=28265998fce2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=534-555 pin=28265998fce2 -->
 
 The list is written to `/boot/initramfs.modules` in the root, one name per line. The `linux` port's
 `postinstall.sh` reads it when a later kernel is installed and builds that kernel's initramfs from
@@ -421,7 +427,7 @@ symbols against, and this call passes no `-e`.
 
 ## The init script
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=538-541 pin=1ad9e2d8fa1a -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=557-560 pin=1ad9e2d8fa1a -->
 
 The step holds the whole of `init` inside itself and writes it out as a file. How it does that
 explains the backslashes you will see in the next chapter.
@@ -438,11 +444,11 @@ The next chapter shows the script piece by piece as it stands in the step, backs
 `build/initramfs/init` is the same text with those escapes undone, and with every line that ends
 in a backslash joined to the next one, which an unquoted here-document also does.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1623-1624 pin=612d39e844dc -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1642-1643 pin=612d39e844dc -->
 
 ## Microcode
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1626-1662 pin=2374498df0b8 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1645-1681 pin=2374498df0b8 -->
 
 Microcode updates have to reach the processor very early in a boot. This part collects the Intel
 and AMD files and packs them so that the kernel finds them.
@@ -457,7 +463,7 @@ name the loader wants. An empty bundle stops the step, and so does an installed 
 package with no bundle. With neither, Intel processors keep the microcode their firmware loaded,
 and the step says so.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1664-1690 pin=1677e9d765a0 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1683-1709 pin=1677e9d765a0 -->
 
 The AMD containers come from [firmware-amd](#port-firmware-amd), one per processor family, and
 are concatenated into one file in the order the shell's glob sorts them (a glob is a file-name
@@ -471,7 +477,7 @@ least one vendor's file is in it. Why the archive must be uncompressed and first
 
 ## The udev check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1692-1751 pin=8d290eaeb14f -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1711-1770 pin=8d290eaeb14f -->
 
 This check removes the udev helpers and rules that cannot run in the initramfs, and stops the
 build if that would remove a rule the boot depends on.
@@ -501,7 +507,7 @@ If one of them would be removed, or is on the root and not in the initramfs, the
 
 ## The closure check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1753-1771 pin=efc9486cc771 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1772-1790 pin=efc9486cc771 -->
 
 This is the check every hand-written list above relies on. It makes sure that no program in the
 initramfs is missing a library.
@@ -518,7 +524,7 @@ Any gap stops the step with one line per program and library, in the form
 
 ## Packing
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1773-1781 pin=0b7432e9b2d1 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1792-1800 pin=0b7432e9b2d1 -->
 
 The last part turns the tree into one file.
 

@@ -105,7 +105,18 @@
 #     other than root in the image manifest names the same account as in
 #     the slot's own files. The carry keeps the machine's numbers and the
 #     slot's files keep the image's, so a number that moved gives the file
-#     to another account (script/lib/accounts.py compare and carried);
+#     to another account (script/lib/accounts.py compare and carried, each
+#     with the slot's table for the accounts the slot's files leave out);
+#   - removed accounts: the slot's account files hold no person's account
+#     v0.2's image held (the live account kdos and its group) and every
+#     system account of the ISO the slot's table still numbers, its
+#     usr/share/kdos/accounts-pristine/v0.2 names exactly the ISO's
+#     accounts, a machine that kept the live account kdos keeps it, and on
+#     a machine whose installer renamed kdos to its owner's name, one
+#     installed OEM (kdos dropped) and one whose owner also removed a
+#     system account, neither v0.2's carry nor the candidate's own gives
+#     back kdos or names a number twice, and the candidate's gives back no
+#     account the machine removed (script/lib/accounts.py gained);
 #   - port continuity: every package name v0.2 published is a port of the
 #     candidate tree, or a line `<port> <reason>` of ports/removed-v0.3, and
 #     no firmware-* port is on that list; every port of the candidate tree
@@ -337,7 +348,7 @@ if [ -z "$CAND" ]; then
             echo "updatecompat: $fails FAILED against this checkout's recipes; no release candidate at $CAND"
             exit 1
         fi
-        echo "updatecompat: no release candidate at $CAND (testing/rclanes.sh $CAND writes one); skipped"
+        echo "updatecompat: no release candidate at $CAND (testing/rclanes.sh $CAND writes one); the v0.2 update client was not run, and this pass says nothing about it"
         exit 0
     fi
 fi
@@ -795,13 +806,49 @@ echo "==> the slot's account numbers against v0.2's"
 # v0.2's carry merges the machine's /etc/passwd and /etc/group into the slot
 # by name and keeps the machine's numbers, while every file of the slot keeps
 # the number the image gave it; the candidate's numbers are ports/accounts',
-# which 70_image/018_accounts.sh gives the image.
-if python3 "$REPO/script/lib/accounts.py" compare "$SR" "$SLOT" > "$W/accounts.log" 2>&1; then
+# which 70_image/018_accounts.sh gives the image. The slot's account files
+# leave out the live account kdos and its group (script/release-image.sh),
+# so the slot's accounts are its files' and, for those, its table's.
+if python3 "$REPO/script/lib/accounts.py" compare --table "$SLOT/ports/accounts" "$SR" "$SLOT" \
+        > "$W/accounts.log" 2>&1; then
     ok "$(sed 's/^accounts: //' "$W/accounts.log")"
 else
     grep -v ' numbered otherwise than ' "$W/accounts.log" | head -n 30 | sed 's/^accounts: /        /'
     fail "$(tail -n1 "$W/accounts.log" | sed 's/^accounts: //'): their files belong to another account after the update"
 fi
+AL=$SLOT/usr/share/kdos/accounts-pristine/v0.2
+if [ ! -f "$AL" ]; then
+    fail "the candidate has no /usr/share/kdos/accounts-pristine/v0.2: no update can tell an account a v0.2 machine removed"
+elif python3 "$REPO/script/lib/accounts.py" names --root "$SR" --release v0.2 | cmp -s - "$AL"; then
+    ok "the v0.2 account list names the ISO's $(grep -vc '^#' "$AL") accounts and groups"
+else
+    fail "the candidate's /usr/share/kdos/accounts-pristine/v0.2 is not the ISO's account names"
+fi
+# A person's account of the ISO (uid or gid from 1000 to 60000, the range
+# of its login.defs) must be out of every account file of the slot, and
+# every other account of the ISO the slot's table still numbers must be in
+# the slot's passwd or group: both update clients install packages into the
+# slot before the carry, and a postinstall.sh reads the slot's own files.
+person=$(awk -F: '$3 >= 1000 && $3 <= 60000 { print FILENAME ":" $1 }' "$SR/etc/passwd" "$SR/etc/group" |
+    sed 's|.*/||')
+left=$(for f in passwd group shadow gshadow subuid subgid; do
+           [ -r "$SLOT/etc/$f" ] || continue
+           k=passwd; case $f in group|gshadow) k=group ;; esac
+           cut -d: -f1 "$SLOT/etc/$f" | while read -r n; do
+               echo "$person" | grep -qx "$k:$n" && echo "$f:$n"
+           done
+       done | sort -u)
+[ -n "$person" ] && [ -z "$left" ] && ok "the slot's account files hold no person's account of v0.2's image ($(echo $person))" ||
+    fail "the slot's account files hold v0.2's person's accounts, which v0.2's carry gives back beside the owner a machine renamed them to: $(echo ${left:-the ISO names none})"
+lost=$(for f in passwd group; do
+           k=user; [ $f = group ] && k=group
+           awk -F: '$3 < 1000 || $3 > 60000 { print $1 }' "$SR/etc/$f" | while read -r n; do
+               awk -v k=$k -v n="$n" '$1 == k && $2 == n { f = 1 } END { exit !f }' "$SLOT/ports/accounts" || continue
+               grep -q "^$n:" "$SLOT/etc/$f" || echo "$f:$n"
+           done
+       done)
+[ -z "$lost" ] && ok "the slot's account files hold every system account of v0.2's image its table still numbers" ||
+    fail "the slot's account files lack system accounts a postinstall.sh run in the slot looks for: $(echo $lost | cut -c1-400)"
 
 echo
 echo "==> the candidate's kpkg, with v0.2's argument vectors"
@@ -1237,15 +1284,116 @@ else
         cmp -s "$CS/etc/os-release" "$SLOT/etc/os-release" &&
             ok "os-release is the candidate's: $(grep -m1 '^PRETTY_NAME=' "$CS/etc/os-release")" ||
             fail "after the settle, /etc/os-release is not the candidate's"
-        if python3 "$REPO/script/lib/accounts.py" carried --manifest "$CAND/image/kdos-image.manifest" \
-                "$SLOT" "$CS" > "$W/carried.log" 2>&1; then
+        if python3 "$REPO/script/lib/accounts.py" carried --table "$SLOT/ports/accounts" \
+                --manifest "$CAND/image/kdos-image.manifest" "$SLOT" "$CS" > "$W/carried.log" 2>&1; then
             ok "$(sed 's/^accounts: //' "$W/carried.log")"
         else
             head -n 30 "$W/carried.log" | sed 's/^accounts: /        /'
             fail "after v0.2's carry, $(grep -c . "$W/carried.log") owner(s) of the image name another account or share a number"
         fi
+        grep -q '^kdos:' "$CS/etc/passwd" && ok "a machine that kept the live account's name keeps it" ||
+            fail "after v0.2's carry, a machine that kept the live account kdos has none"
     fi
     rm -rf "$CS"
 fi
+
+echo
+echo "==> accounts a v0.2 machine removed, carried by v0.2 and by the candidate"
+# The installer renames the live account kdos to the owner's name, or drops it
+# on an OEM install, and an owner may remove a system account. v0.2's carry
+# adds to the slot every account file entry only the slot has, and the
+# candidate's adds none that a list of the running root names; so on each
+# machine below neither carry may bring back an account the machine removed
+# (kdos, at the owner's uid 1000 with the public live password, first), or
+# give two accounts one number. The machines are the ISO's /etc as the
+# installer leaves it: `renamed` (kdos is ada), `oem` (kdos dropped, ada made
+# at 1000 by the first-boot wizard) and `pruned` (renamed, and mosquitto
+# removed). v0.2's carry is held to the accounts the slot's files leave out,
+# kdos and its group: the slot keeps every system account, so it gives the
+# pruned machine mosquitto back, locked. The candidate's carry runs from a
+# copy of the slot made the same way, with the slot's account lists, as on
+# a machine installed from it, and is held to every account a list names.
+AM=$W/accounts-machines
+mkdir -p "$AM/lists"
+for f in passwd group; do
+    k=user; [ $f = group ] && k=group
+    awk -v k=$k '$1 == k { print $2 }' "$SLOT/usr/share/kdos/accounts-pristine/v0.2" 2>/dev/null |
+        while read -r n; do grep -q "^$n:" "$SLOT/etc/$f" || echo "$k $n"; done
+done > "$AM/lists/v0.2-left-out"
+ln -sf "$(in_slot /usr/bin/kdos-bootctl)" "$W/kdos"
+machine() {   # <etc dir> renamed|oem|pruned
+    python3 -I - "$1" "$2" <<'PY'
+import os, sys
+etc, how = sys.argv[1], sys.argv[2]
+for k in ("passwd", "group", "shadow", "gshadow", "subuid", "subgid"):
+    p = os.path.join(etc, k)
+    if not os.path.isfile(p):
+        continue
+    out = []
+    for line in open(p, encoding="utf-8", errors="surrogateescape").read().splitlines():
+        f = line.split(":")
+        if how == "pruned" and f[0] == "mosquitto":
+            continue
+        if f[0] == "kdos":
+            if how == "oem":
+                continue
+            f[0] = "ada"
+            if k == "passwd" and len(f) > 5:
+                f[5] = "/home/ada"
+        if k in ("group", "gshadow") and len(f) >= 4:
+            m = [x for x in f[-1].split(",") if x and not (how == "oem" and x == "kdos")]
+            f[-1] = ",".join("ada" if x == "kdos" else x for x in m)
+        out.append(":".join(f))
+    if how == "oem":
+        out += {"passwd": ["ada:x:1000:1000::/home/ada:/bin/bash"], "group": ["ada:x:1000:"],
+                "shadow": ["ada:!:20000::::::"]}.get(k, [])
+    open(p, "w", encoding="utf-8", errors="surrogateescape").write("\n".join(out) + "\n")
+PY
+}
+for client in v0.2 candidate; do
+    for how in renamed oem pruned; do
+        M=$AM/$client-$how
+        mkdir -p "$M/run" "$M/slot"
+        if [ "$client" = v0.2 ]; then
+            cp -a "$SR/etc" "$M/run/etc"
+        else
+            cp -a "$SLOT/etc" "$M/run/etc"
+            for f in passwd group shadow gshadow subuid subgid; do
+                [ -f "$SLOT/etc/$f" ] && [ -f "$SR/etc/$f" ] || continue
+                cp "$SR/etc/$f" "$M/run/etc/$f"
+                python3 -I - "$SLOT/etc/$f" "$M/run/etc/$f" <<'PY'
+import sys
+new, run = sys.argv[1], sys.argv[2]
+have = {l.split(":", 1)[0] for l in open(run, errors="surrogateescape") if ":" in l}
+with open(run, "a", errors="surrogateescape") as o:
+    for l in open(new, errors="surrogateescape"):
+        if ":" in l and l.split(":", 1)[0] not in have:
+            o.write(l)
+PY
+            done
+            mkdir -p "$M/run/usr/share/kdos"
+            cp -a "$SLOT/usr/share/kdos/accounts-pristine" "$M/run/usr/share/kdos/"
+        fi
+        machine "$M/run/etc" "$how"
+        cp -a "$SLOT/etc" "$M/slot/etc"
+        if [ "$client" = v0.2 ]; then
+            "$BIN/kdos" image carry "$M/run" "$M/slot" > "$M/carry.log" 2>&1
+        else
+            "$SLOT/usr/lib/libc.so" --library-path "$SLOT/usr/lib" "$W/kdos" image carry "$M/run" "$M/slot" \
+                > "$M/carry.log" 2>&1
+        fi || { sed 's/^/        /' "$M/carry.log"; fail "$client's carry failed on the $how machine"; continue; }
+        lists=$AM/lists
+        [ "$client" = v0.2 ] || lists=$M/run/usr/share/kdos/accounts-pristine
+        dup=$(for f in passwd group; do cut -d: -f3 "$M/slot/etc/$f" | sort | uniq -d | sed "s|^|$f:|"; done)
+        if python3 "$REPO/script/lib/accounts.py" gained --lists "$lists" "$M/run" "$M/slot" > "$M/gained.log" 2>&1 &&
+                [ -z "$dup" ]; then
+            ok "$client's carry on the $how machine: no account it removed, no number named twice"
+        else
+            sed 's/^accounts: /        /' "$M/gained.log"
+            fail "$client's carry gives the $how machine back an account it removed${dup:+, numbers named twice: $(echo $dup)}"
+        fi
+    done
+done
+rm -rf "$AM"
 
 finish

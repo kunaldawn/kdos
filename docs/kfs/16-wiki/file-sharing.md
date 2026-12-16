@@ -75,7 +75,7 @@ Kerberos is a network sign-in system that proves who you are with a ticket in pl
 A Kerberos mount needs the kernel to ask [`cifs.upcall`]{.idx} for a ticket. The krb5 port
 installs the rule that joins them:
 
-<!-- kfs:include ports/core/auth/krb5/build.sh lines=60-62 pin=866a2c35ec7c -->
+<!-- kfs:include ports/core/auth/krb5/build.sh lines=58-60 pin=866a2c35ec7c -->
 
 ### /etc/samba/smb.conf
 
@@ -194,7 +194,7 @@ is none:
 transfer to `croc`, and `/usr/bin/croc` is a wrapper that keeps every transfer on the local
 network. `croc-relay` is the same program with upstream's default relay:
 
-<!-- kfs:include ports/core/transfer/croc/build.sh lines=23-28 pin=316ed867bd46 -->
+<!-- kfs:include ports/core/transfer/croc/build.sh lines=24-29 pin=316ed867bd46 -->
 
 ## Usage
 
@@ -382,6 +382,11 @@ An export below `/` on an installed system, whose root is a real filesystem, has
    croc <code>
    ```
 
+   It has to be another machine on the same local network: croc's local discovery ignores its own
+   machine. The shipped firewall lets croc's announcement (UDP 9999) and its connections (TCP 9009
+   to 9013) in from private and link-local addresses, so two KDOS machines need no firewall name
+   turned on.
+
 **Send with a Code Word** in a file's context menu in Dolphin runs the same command in a terminal
 of its own. Every option is in [kdos share](../../kdos/04-programs/kdos-command.md#kdos-share).
 
@@ -442,6 +447,10 @@ are two ways out:
 
 **An NFSv3 mount is refused when it asks for locking.** There is no `rpcbind` for `rpc.statd` to
 register with. Mount with `-o nolock`.
+
+**`croc <code>` ends with `found no relay addresses`.** It heard no sender. The sender must be
+another machine, on the same network, with `kdos share` still waiting in its window; a firewall
+on a machine that is not KDOS has to let in UDP 9999 and TCP 9009 to 9013 from the local network.
 
 **Two Syncthing machines do not find each other.** Both need the `syncthing` firewall name on, and
 both must be on the same network: global discovery and relays are off in the configuration

@@ -1866,8 +1866,10 @@ static void system_draw(KRect b)
 	y += ktui_para(b.x + 4, y, b.w - 4,
 		  "The live session's Podman store: the container images "
 		  "this session has pulled or built, often none — the medium "
-		  "ships no ready-made images. Leaving it out does not stop "
-		  "applications being installed later.", KT_MID);
+		  "ships no ready-made images. Its boxes are made for the "
+		  "account kdos, so it is kept only when the account keeps "
+		  "that name, never on an OEM install. Leaving it out does not stop applications "
+		  "being installed later.", KT_MID);
 	y++;
 
 	ktui_section(b.x, y, b.w, "SERVICES AT BOOT");
@@ -2300,8 +2302,11 @@ static void summary_draw(KRect b)
 	snprintf(v, sizeof(v), "%s, %s desk", cfg.theme, cfg.desk);
 	y += kv_wrap(b, y, "look", v, KT_TEXT);
 	y += kv_wrap(b, y, "alien apps",
-	      cfg.with_appbox ? "installed" : "left out",
-	      cfg.with_appbox ? KT_TEXT : KT_WARN);
+	      ki_store_kept()     ? "installed"
+	      : !cfg.with_appbox ? "left out"
+	      : cfg.oem          ? "left out: OEM, no account yet"
+				 : "left out: the account is not kdos",
+	      ki_store_kept() ? KT_TEXT : KT_WARN);
 	if (ki_apps_present) {
 		static const char *const HOW[] = { "nothing chosen",
 						   "at first login" };

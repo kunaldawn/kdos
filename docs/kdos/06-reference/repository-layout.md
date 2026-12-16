@@ -224,8 +224,9 @@ kdos/
 │   │                        the image ledger 088_ledger.sh writes; --seeds ports/sdk is
 │   │                        the SDK image's
 │   ├── lib/accounts.py      renumbers a root's accounts to ports/accounts and re-owns their
-│   │                        files (018_accounts.sh); checks the table, and a candidate's
-│   │                        numbers against 0.2's
+│   │                        files (018_accounts.sh); the account lists, and the slot image's
+│   │                        account files without 0.2's live account (release-image.sh); checks
+│   │                        the table, and a candidate's accounts against 0.2's
 │   ├── lib/ociimage.py      the SDK container image, written byte for byte the same with
 │   │                        no engine by 115_sdk.sh
 │   ├── lib/imagerecord.sh   writes a release's signed slot image manifest into the image
@@ -306,6 +307,7 @@ kdos/
 │   ├── devdeps               the ports the development image adds to the SDK
 │   ├── Dockerfile.qemu, Dockerfile.devdeps   what those two images are
 │   ├── install-to-disk.sh    run the installer into a disk image
+│   ├── install-fail.sh       make the next install on the live medium fail on purpose
 │   ├── packlane.sh           exercise the pack lane (installing a signed pack into a box)
 │   │                         on a booted machine
 │   ├── appsweep.sh, appreport.sh   launch catalogue applications and report
@@ -541,7 +543,10 @@ These are the helpers under `script/lib/` and `script/chroot/`:
 - `script/lib/accounts.py` gives a root's accounts the numbers `ports/accounts` fixes. `apply`
   rewrites `/etc/passwd` and `/etc/group` and re-owns every file whose owner or group moved, which
   `70_image/018_accounts.sh` runs on the stage; `check` holds the table to itself and to `fs/etc`;
-  `compare` and `carried` are the account checks of `testing/updatecompat.sh`. See
+  `names` writes an [account list](../03-architecture/packaging.md#account-lists), which
+  `018_accounts.sh` runs for the image's own; `slot` writes the slot image's account files
+  without the accounts a list names, which `script/release-image.sh` runs with 0.2's; `compare`,
+  `carried` and `gained` are the account checks of `testing/updatecompat.sh`. See
   [Account numbers](../05-developer/build-system.md#account-numbers).
 - `script/lib/ociimage.py` writes the files `115_sdk.sh` hands it as the
   [SDK image](../05-developer/build-system.md#the-sdk-image), a docker archive that is also an OCI

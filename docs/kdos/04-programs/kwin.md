@@ -582,7 +582,8 @@ Either global still passes the filter every other interface does, so a profile's
 grants apply to it unchanged. What a box gives up is version 6's sampling flag and
 `set_sampling_device`, which tell a client that more than one card can read its buffers. Version
 5's main device names the one card KWin reads them with. A GTK 4.18 program that reaches KWin
-untagged still gets version 6 and still crashes; see
+untagged, an application `kdos-fetch-app` put in a distrobox among them, still gets version 6 and
+still crashes; see
 [known gaps](../06-reference/known-gaps.md#a-gtk-418-program-outside-a-box-crashes-as-it-opens-its-display).
 
 The profile file and the rest of its keys are in [kdos-appbox](kdos-appbox.md), and System

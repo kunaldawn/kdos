@@ -351,6 +351,8 @@ static int open_log(void)
 	return fd;
 }
 
+static void handle_line(char *s);
+
 void install_start(int from_step)
 {
 	int fds[2];
@@ -370,6 +372,15 @@ void install_start(int from_step)
 		inst.logfd = open_log();
 	if (inst.logfd <= 0)
 		inst.logfd = -1;
+	/* What the answers lost, before the steps: each once, as a log line
+	 * (ki_answer_note()). */
+	for (int i = 0; i < ki_answer_notes(); i++) {
+		char line[300];
+
+		snprintf(line, sizeof(line), "L%s", ki_answer_note_at(i));
+		handle_line(line);
+	}
+	ki_answer_notes_clear();
 
 	for (int i = from_step; i < S_COUNT; i++) {
 		inst.step[i].state = step_skipped(i) ? ST_SKIP : ST_PENDING;
@@ -739,6 +750,60 @@ static void run_stop(pid_t pid, int *status)
 	waitpid(pid, status, 0);
 }
 
+/* ── a line as a terminal draws it (KiTermLine, kinstall-core.h) ─────── */
+
+/* The bytes of the UTF-8 character that starts at s[i], at least 1. */
+static size_t term_char_len(const KiTermLine *t, size_t i)
+{
+	size_t n = 1;
+
+	while (i + n < t->len && ((unsigned char)t->s[i + n] & 0xc0) == 0x80)
+		n++;
+	return n;
+}
+
+void ki_term_end(KiTermLine *t)
+{
+	while (t->len && (t->s[t->len - 1] == ' ' || t->s[t->len - 1] == '\t'))
+		t->len--;
+	t->s[t->len] = 0;
+	t->cur = 0;
+}
+
+int ki_term_feed(KiTermLine *t, unsigned char c, int cr_ends)
+{
+	if (c == '\n' || (c == '\r' && cr_ends)) {
+		ki_term_end(t);
+		t->len = 0;
+		return 1;
+	}
+	if (c == '\r') {
+		t->cur = 0;
+		return 0;
+	}
+	if (c == '\b') {
+		while (t->cur > 0 &&
+		       ((unsigned char)t->s[--t->cur] & 0xc0) == 0x80)
+			;
+		return 0;
+	}
+	/* A character's first byte drawn over another takes that one's place
+	 * whole; its continuation bytes follow it in. */
+	if ((c & 0xc0) != 0x80 && t->cur < t->len) {
+		size_t old = term_char_len(t, t->cur);
+
+		memmove(t->s + t->cur, t->s + t->cur + old,
+			t->len - t->cur - old);
+		t->len -= old;
+	}
+	if (t->len + 1 >= sizeof(t->s))
+		return 0;
+	memmove(t->s + t->cur + 1, t->s + t->cur, t->len - t->cur);
+	t->s[t->cur++] = (char)c;
+	t->len++;
+	return 0;
+}
+
 /* The bytes of the regular files directly in `dir`, -1 when it cannot be
  * read: what a download into it changes while its program prints nothing. */
 static long long dir_bytes(const char *dir)
@@ -838,12 +903,14 @@ static int run_limit(char *const argv[], const char *stdin_data,
 		close(in[1]);
 	}
 
-	/* rsync reports progress with \r, everything else with \n; treat both
-	 * as terminators or a 4 GB copy arrives as one enormous line. A line
-	 * longer than `line` is cut there, and the rest of it up to its end
-	 * dropped. */
-	char buf[4096], line[1024];
-	size_t ll = 0;
+	/* Each line as a terminal draws it (KiTermLine): a backspace or a
+	 * carriage return draws over what came before, so a counter redrawn in
+	 * place is logged as it ends. A program whose lines a parser reads
+	 * reports progress with \r (rsync, `kdos update`), and there a \r ends
+	 * the line, or the parser sees no update until the copy is done. An
+	 * empty line is not logged. */
+	char buf[4096];
+	KiTermLine line = { .len = 0 };
 	ssize_t n;
 	struct pollfd pfd = { .fd = out[0], .events = POLLIN };
 	double heard = kb_now_s();
@@ -894,27 +961,21 @@ static int run_limit(char *const argv[], const char *stdin_data,
 		if (quiet_s > 0 && watch)
 			seen = dir_bytes(watch);
 		for (ssize_t i = 0; i < n; i++) {
-			char c = buf[i];
-			if (c == '\n' || c == '\r') {
-				line[ll] = 0;
-				if (ll) {
-					if (parse)
-						parse(line);
-					else
-						logf_("%s", line);
-				}
-				ll = 0;
-			} else if (ll + 1 < sizeof(line)) {
-				line[ll++] = c;
-			}
+			if (!ki_term_feed(&line, (unsigned char)buf[i],
+					  parse != NULL) || !line.s[0])
+				continue;
+			if (parse)
+				parse(line.s);
+			else
+				logf_("%s", line.s);
 		}
 	}
-	if (ll) {
-		line[ll] = 0;
+	ki_term_end(&line);
+	if (line.s[0]) {
 		if (parse)
-			parse(line);
+			parse(line.s);
 		else
-			logf_("%s", line);
+			logf_("%s", line.s);
 	}
 	close(out[0]);
 
@@ -2559,6 +2620,19 @@ static void make_volume_group(void)
 	emit('P', "0.5");
 }
 
+void ki_mkfs_argv(KbArgv *a, const char *fstype, const char *label,
+		  const char *dev)
+{
+	const Filesystem *fs = ki_fs(fstype);
+
+	kb_argv_add(a, fs->mkfs);
+	kb_argv_add(a, fs->force);
+	kb_argv_add(a, fs->label);
+	kb_argv_add(a, label);
+	kb_argv_add(a, dev);
+	kb_argv_end(a);
+}
+
 static void do_format(void)
 {
 	resolve_parts();
@@ -2609,10 +2683,9 @@ static void do_format(void)
 		make_volume_group();
 
 	emit('N', "mkfs %s on %s", cfg.fstype, part_root);
-	const Filesystem *fs = ki_fs(cfg.fstype);
-	char *mk[] = { (char *)fs->mkfs, (char *)fs->force, "-L", "KDOS",
-		       part_root, NULL };
-	must(mk);
+	KbArgv mk = { 0 };
+	ki_mkfs_argv(&mk, cfg.fstype, "KDOS", part_root);
+	must((char *const *)mk.v);
 	emit('P', "0.6");
 
 	if (cfg.format_esp && part_esp[0]) {
@@ -2635,15 +2708,15 @@ static void do_format(void)
 	 * UUID the boot state and fstab name exists before either is written. */
 	if (part_b[0]) {
 		emit('N', "mkfs %s on %s", cfg.fstype, part_b);
-		char *mb[] = { (char *)fs->mkfs, (char *)fs->force, "-L",
-			       "KDOS_B", part_b, NULL };
-		must(mb);
+		KbArgv mb = { 0 };
+		ki_mkfs_argv(&mb, cfg.fstype, "KDOS_B", part_b);
+		must((char *const *)mb.v);
 	}
 	if (part_home[0]) {
 		emit('N', "mkfs %s on %s", cfg.fstype, part_home);
-		char *mh[] = { (char *)fs->mkfs, (char *)fs->force, "-L",
-			       "KDOS_HOME", part_home, NULL };
-		must(mh);
+		KbArgv mh = { 0 };
+		ki_mkfs_argv(&mh, cfg.fstype, "KDOS_HOME", part_home);
+		must((char *const *)mh.v);
 	}
 	if (part_swaplv[0]) {
 		emit('N', "mkswap %s", part_swaplv);
@@ -2687,25 +2760,22 @@ static void do_mount(void)
 	emit('P', "1");
 }
 
-static void do_copy(void)
+void ki_copy_argv(KbArgv *a, const char *src, const char *dst)
 {
-	char *argv[48];
-	int n = 0;
-
-	argv[n++] = "rsync";
-	argv[n++] = "-aHAX";
-	argv[n++] = "-x";		/* never cross into /proc or /sys   */
-	argv[n++] = "--numeric-ids";
-	argv[n++] = "--info=progress2";
-	argv[n++] = "--no-inc-recursive";
-	argv[n++] = "--exclude=/dev/*";
-	argv[n++] = "--exclude=/proc/*";
-	argv[n++] = "--exclude=/sys/*";
-	argv[n++] = "--exclude=/tmp/*";
-	argv[n++] = "--exclude=/run/*";
-	argv[n++] = "--exclude=/mnt/*";
-	argv[n++] = "--exclude=/media/*";
-	argv[n++] = "--exclude=/lost+found";
+	kb_argv_add(a, "rsync");
+	kb_argv_add(a, "-aHAX");
+	kb_argv_add(a, "-x");		/* never cross into /proc or /sys   */
+	kb_argv_add(a, "--numeric-ids");
+	kb_argv_add(a, "--info=progress2");
+	kb_argv_add(a, "--no-inc-recursive");
+	kb_argv_add(a, "--exclude=/dev/*");
+	kb_argv_add(a, "--exclude=/proc/*");
+	kb_argv_add(a, "--exclude=/sys/*");
+	kb_argv_add(a, "--exclude=/tmp/*");
+	kb_argv_add(a, "--exclude=/run/*");
+	kb_argv_add(a, "--exclude=/mnt/*");
+	kb_argv_add(a, "--exclude=/media/*");
+	kb_argv_add(a, "--exclude=/lost+found");
 	/*
 	 * THE LIVE SESSION'S RECORD STAYS ON THE MEDIUM. Every file under
 	 * /var/log and /var/cache was written by the live boot — the image
@@ -2715,40 +2785,48 @@ static void do_copy(void)
 	 * packages own them, and `kpkg check` reports a missing one. Rules
 	 * match in order, so the directory include comes before the exclude.
 	 */
-	argv[n++] = "--include=/var/log/**/";
-	argv[n++] = "--exclude=/var/log/**";
-	argv[n++] = "--include=/var/cache/**/";
-	argv[n++] = "--exclude=/var/cache/**";
+	kb_argv_add(a, "--include=/var/log/**/");
+	kb_argv_add(a, "--exclude=/var/log/**");
+	kb_argv_add(a, "--include=/var/cache/**/");
+	kb_argv_add(a, "--exclude=/var/cache/**");
 	/*
 	 * NOR ROOT'S HISTORY. Shell and atuin history, and root's caches, are
 	 * what was typed and run before the install — a password passed on a
 	 * command line among it.
 	 */
-	argv[n++] = "--exclude=/root/.bash_history";
-	argv[n++] = "--exclude=/root/.cache/***";
-	argv[n++] = "--exclude=/root/.local/share/atuin/***";
+	kb_argv_add(a, "--exclude=/root/.bash_history");
+	kb_argv_add(a, "--exclude=/root/.cache/***");
+	kb_argv_add(a, "--exclude=/root/.local/share/atuin/***");
 	/*
 	 * NOR THE LIVE SESSION. The live account's home is the desktop that ran
 	 * this install: its panel layout, its wallet, its file index, the
 	 * welcome tour marked as seen, its recent files and history. Carried
 	 * over, the installed account's first login would find a layout already
 	 * laid out — the desk chosen here never applied — and the tour already
-	 * shown. Two things the image built into it are kept: the box store,
-	 * when asked for, and bat's syntax cache. The Accounts step fills the
-	 * rest of the home from /etc/skel, as a new account's is.
+	 * shown. Two things are kept: bat's syntax cache, which the image
+	 * built, and the box store (ki_store_paths) when ki_store_kept(). The
+	 * Accounts step fills the rest of the home from /etc/skel, as a new
+	 * account's is.
 	 *
 	 * Rules match in order and a directory must be included for anything
-	 * under it to be reached, so each kept tree's parents come first.
+	 * under it to be reached, so each kept path's parents come first. A
+	 * kept path is named bare, which matches it as a file or a directory,
+	 * and followed by a slash and three stars, which match everything
+	 * under a directory.
 	 */
-	argv[n++] = "--include=/home/kdos/";
-	argv[n++] = "--include=/home/kdos/.cache/";
-	argv[n++] = "--include=/home/kdos/.cache/bat/***";
-	if (cfg.with_appbox && !cfg.oem) {
-		argv[n++] = "--include=/home/kdos/.local/";
-		argv[n++] = "--include=/home/kdos/.local/share/";
-		argv[n++] = "--include=/home/kdos/.local/share/containers/***";
+	kb_argv_add(a, "--include=/home/" KI_LIVE_USER "/");
+	kb_argv_add(a, "--include=/home/" KI_LIVE_USER "/.cache/");
+	kb_argv_add(a, "--include=/home/" KI_LIVE_USER "/.cache/bat/***");
+	for (int i = 0; ki_store_kept() && ki_store_paths[i]; i++) {
+		const char *p = ki_store_paths[i];
+
+		for (const char *c = strchr(p, '/'); c; c = strchr(c + 1, '/'))
+			kb_argv_addf(a, "--include=/home/" KI_LIVE_USER "/%.*s/",
+				     (int)(c - p), p);
+		kb_argv_addf(a, "--include=/home/" KI_LIVE_USER "/%s", p);
+		kb_argv_addf(a, "--include=/home/" KI_LIVE_USER "/%s/***", p);
 	}
-	argv[n++] = "--exclude=/home/kdos/**";
+	kb_argv_add(a, "--exclude=/home/" KI_LIVE_USER "/**");
 	/*
 	 * NOR WHAT THE LIVE BOOT STEP ADDED. The "Install KDOS" entry and the
 	 * polkit rule that lets the live session start an install without a
@@ -2757,8 +2835,8 @@ static void do_copy(void)
 	 * to rerun the installer over the disk the machine boots from, and the
 	 * rule would let any session do it unasked.
 	 */
-	argv[n++] = "--exclude=/usr/share/applications/kdos-installer.desktop";
-	argv[n++] = "--exclude=/etc/polkit-1/rules.d/49-kdos-installer-live.rules";
+	kb_argv_add(a, "--exclude=/usr/share/applications/kdos-installer.desktop");
+	kb_argv_add(a, "--exclude=/etc/polkit-1/rules.d/49-kdos-installer-live.rules");
 	/*
 	 * PER-MACHINE IDENTITY IS NOT COPIED. Both of these are generated on
 	 * first boot only when absent (fs/etc/init.d/40_dbus.sh,
@@ -2767,35 +2845,42 @@ static void do_copy(void)
 	 * installed from one medium would answer GetMachineId with the same
 	 * UUID and present the same SSH host keys.
 	 */
-	argv[n++] = "--exclude=/var/lib/dbus/machine-id";
-	argv[n++] = "--exclude=/etc/ssh/ssh_host_*";
+	kb_argv_add(a, "--exclude=/var/lib/dbus/machine-id");
+	kb_argv_add(a, "--exclude=/etc/ssh/ssh_host_*");
 	/*
 	 * NOR ARE THE LIVE ACCOUNTS' BACKUP FILES. shadow's tools write
 	 * passwd-, group-, shadow- and gshadow- beside each file they change,
 	 * and a password set in the live session lands in them; the installer
 	 * writes the accounts themselves, never these copies.
 	 */
-	argv[n++] = "--exclude=/etc/passwd-";
-	argv[n++] = "--exclude=/etc/group-";
-	argv[n++] = "--exclude=/etc/shadow-";
-	argv[n++] = "--exclude=/etc/gshadow-";
-	argv[n++] = "/";
-	argv[n++] = TARGET "/";
-	argv[n] = NULL;
+	kb_argv_add(a, "--exclude=/etc/passwd-");
+	kb_argv_add(a, "--exclude=/etc/group-");
+	kb_argv_add(a, "--exclude=/etc/shadow-");
+	kb_argv_add(a, "--exclude=/etc/gshadow-");
+	kb_argv_add(a, src);
+	kb_argv_add(a, dst);
+	kb_argv_end(a);
+}
+
+static void do_copy(void)
+{
+	KbArgv argv = { 0 };
+
+	ki_copy_argv(&argv, "/", TARGET "/");
 
 	emit('N', "copying the live tree");
 	emit('P', "0");
 	rsync_total_bytes = ki_need_bytes();
-	rsync_link_bytes = cfg.with_appbox ? ki_sys.link_extra_bytes
+	rsync_link_bytes = ki_store_kept() ? ki_sys.link_extra_bytes
 					   : ki_sys.link_extra_bytes -
 						     ki_sys.link_extra_appbox_bytes;
-	rsync_prof = cfg.with_appbox ? &ki_sys.copy_prof : &ki_sys.copy_prof_sys;
+	rsync_prof = ki_store_kept() ? &ki_sys.copy_prof : &ki_sys.copy_prof_sys;
 	copy_trace_start("root");
 
 	/* 24 is "some files vanished before transfer" — on a live system with
 	 * a running session that is the normal case, not a failure. */
 	static const int ok[] = { 0, 24 };
-	int rc = rsync_run(argv, ok, 2);
+	int rc = rsync_run((char *const *)argv.v, ok, 2);
 	copy_trace_end();
 	if (rc)
 		fail("rsync failed (exit %d)", rc);

@@ -459,7 +459,7 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `kaccounts-integration` | 26.12.0 | Online accounts for KDE: the KAccounts library, its QML module, the Online Accounts settings page and the kded module | `43_toolkits` |
 | `kaccounts-providers` | 26.12.0 | Online account providers for KAccounts — Google, ownCloud and Nextcloud | `43_toolkits` |
 | `kldap` | 26.12.0 | KDE PIM LDAP client libraries for address lookup, and the ldap:// KIO worker | `43_toolkits` |
-| `krb5` | 1.22.3 | Kerberos 5 authentication libraries and tools | `41_system` |
+| `krb5` | 1.22.4 | Kerberos 5 authentication libraries and tools | `41_system` |
 | `kwallet-pam` | 6.8.4 | PAM module that unlocks the KDE wallet with the login password | `50_desktop` |
 | `libaccounts-glib` | 1.27.git20250603 | Accounts database library for GLib — accounts, providers and services that applications share | `41_system` |
 | `libaccounts-qt` | 1.17 | Accounts database library for Qt 6 — the Qt interface to libaccounts-glib | `43_toolkits` |
@@ -523,10 +523,10 @@ tooling; and perf, built from the kernel's source. 25 ports, under `ports/core/b
 | `gnu-efi` | 4.0.4 | GNU EFI library | `41_system` |
 | `intel-ucode` | 20261110 | Intel processor microcode, bundled for early loading | `41_system` |
 | `limine` | 12.11.3 | BIOS and UEFI bootloader and boot manager | `41_system` |
-| `linux` | 7.3.8 | Linux kernel | `60_kernel` |
+| `linux` | 7.3.9 | Linux kernel | `60_kernel` |
 | `linux-firmware` | 20261124 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
 | `memtest86plus` | 9.10 | Standalone memory tester that runs outside the operating system | `41_system` |
-| `perf` | 7.3.8 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
+| `perf` | 7.3.9 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
 | `sof-firmware` | 2026.09.2 | Intel Sound Open Firmware DSP firmware and topologies | `41_system` |
 | `wireless-regdb` | 2026.09.03 | Signed wireless regulatory database — without it the kernel applies the restrictive world domain | `41_system` |
 
@@ -719,7 +719,7 @@ ports, under `ports/core/lang/`.
 | `lua54-luasec` | 1.3.2 | TLS for LuaSocket on Lua 5.4 — Prosody encrypts its connections with it | `30_foundation` |
 | `lua54-luasocket` | 3.1.0 | TCP, UDP and DNS for Lua 5.4 — Prosody's transport | `30_foundation` |
 | `luajit` | 20261117 | Just-in-time compiler and drop-in replacement for Lua | `40_lang` |
-| `nodejs` | 26.14.0 | JavaScript runtime built on Chrome's V8 JavaScript engine | `31_compilers` |
+| `nodejs` | 26.15.0 | JavaScript runtime built on Chrome's V8 JavaScript engine | `31_compilers` |
 | `ocaml` | 5.5.2 | The OCaml native and bytecode compilers, runtime and standard library | `40_lang` |
 | `ocaml-facile` | 1.1.4 | Constraint programming library for OCaml, the solver behind Kalzium's equation balancer | `40_lang` |
 | `openjdk` | 25.0.5.1 | OpenJDK, the Java Development Kit: the JVM, the compiler and the class library (LTS) | `42_graphics` |
@@ -1164,7 +1164,9 @@ Notes:
   `int`, compiling; without it a failed probe reads as a missing feature.
 - `duckdb`: extension autoloading and autoinstall are off, so the extensions in `BUILD_EXTENSIONS`
   are all there are; with them on, a query that needs another one downloads it from duckdb.org and
-  fails offline.
+  fails offline. `DUCKDB_OPTIMIZATION_PROFILE=NONE` builds the shell and `libduckdb.so` for the
+  x86-64 baseline; upstream's default compiles both with `-march=x86-64-v3`, which `usql` would
+  inherit.
 - `postgresql`: `--with-icu` is what makes collation agree with other machines; musl's collation is
   byte order. `--without-llvm` stays until the JIT provider's version guards accept the llvm port's
   major version.
@@ -2805,6 +2807,7 @@ Notes:
   is missing, so every `ON` is a feature the package has. glog and gflags stay bundled: libmv
   includes glog's headers without the definitions glog 0.7's CMake target supplies. The desktop
   entry passes `--offline-mode`, which keeps the extensions platform from offering online access.
+  Upstream compiles it with `-march=x86-64-v2`, so it needs a processor with SSE4.2.
 - `draco`: the transcoder stays off, because the release archive carries its tinygltf, Eigen and
   filesystem submodules empty.
 - `goxel`: scons defaults to a debug build linked against the address and undefined-behaviour
@@ -4301,8 +4304,9 @@ Notes:
   without `/usr/share/dict/words`, and no port ships a word list. libbsd is in `depends` for its
   `<sys/cdefs.h>`, which bsd-games' own wrapper includes and musl lacks; nothing links it. The
   tree's flags go in through `other_cflags`/`other_ldflags`, because `Makeconfig` assigns `CFLAGS`
-  with `:=` and drops the environment's. The tetris score file is `0666` and the binary carries no
-  setgid bit: tetris exits when it cannot write the file.
+  with `:=` and drops the environment's. The binary carries no setgid bit, and a patch keeps each
+  player's tetris scores in `~/.local/share/tetris-bsd.scores`, so the package installs no shared,
+  world-writable score file.
 - `ksudoku`: Roxdoku is compiled in only when OpenGL and GLU are both found, and is otherwise
   dropped silently; GLU comes from the `glu` port in `depends`.
 - `stockfish`: the evaluation network is a recipe source copied into `src/`, so the build fetches

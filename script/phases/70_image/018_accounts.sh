@@ -37,8 +37,20 @@
 # /etc (the theme's greeter home, the homes, the initramfs's copy of the
 # account files, the /etc release list). Under KDOS_IMAGE=full the stage is
 # build/fs, which then keeps the table's numbers for the rest of the build.
+#
+# THE IMAGE'S ACCOUNT LIST, /usr/share/kdos/accounts-pristine/image, names
+# every account the stage holds. A root installed from this image, or written
+# from its slot image, keeps the list, and its carry adds to the next slot no
+# account the list names and the machine lacks: one the installer or the
+# owner removed (the live account `kdos` first, whose password is public).
 
 set -e
 source script/phases/70_image/phase.env
 
 python3 /kdos/script/lib/accounts.py apply --root / --table /ports/accounts
+
+install -d -m 0755 /usr/share/kdos/accounts-pristine
+python3 /kdos/script/lib/accounts.py names --root / > /usr/share/kdos/accounts-pristine/image.new
+mv /usr/share/kdos/accounts-pristine/image.new /usr/share/kdos/accounts-pristine/image
+chmod 0644 /usr/share/kdos/accounts-pristine/image
+echo "Listed $(grep -vc '^#' /usr/share/kdos/accounts-pristine/image) accounts in /usr/share/kdos/accounts-pristine/image"

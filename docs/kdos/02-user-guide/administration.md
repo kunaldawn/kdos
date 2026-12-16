@@ -164,6 +164,7 @@ read. It lives in `/run`, a tmpfs (a filesystem held in memory), and is gone aft
 | `10_sysctl` | Kernel parameters from `/etc/sysctl.conf`: unprivileged `ping`; the name of the fatal signal in the kernel log when a program crashes; the `fs.protected_*` link protections, which stop a user redirecting a root job's write in `/tmp` onto another file; per-task delay accounting, which `iotop`'s IO% and `htop`'s delay columns read, at a small cost on every wait the kernel accounts; no ICMP redirect accepted or sent; the loose reverse-path filter; and kernel addresses hidden from every account but root |
 | `12_zram` | Compressed swap in RAM — see [Storage](#storage) |
 | `15_cgroups` | Enables the `cpu`, `memory` and `pids` controllers at the root of the cgroup tree, so each login's delegated cgroup can offer them, which is what lets rootless podman apply a *box*'s memory, CPU and process limits (a box is the rootless container one application runs in; see [the glossary](../06-reference/glossary.md)) |
+| `16_mqueue` *(kdos-appbox)* | Nothing: mounts the POSIX message queue filesystem at `/dev/mqueue`, without which a box with `devices = private` and `ipc = shared` cannot be created |
 | `16_run-media` *(kdos-appbox)* | Nothing: makes `/run/media`, where a USB stick or a second disk is mounted, before the first login, so every box that binds it in starts after a reboot with no stick in |
 | `18_timers` | Periodic jobs: one supervised `snooze` per line of `/etc/kdos/timers.d` — see [Periodic jobs](#periodic-jobs) |
 | `20_dmesg`, `22_syslog` | Kernel and system logging. On a boot with `quiet`, `20_dmesg` lowers the console log level to 3, so only critical, alert and emergency kernel messages reach the screen; once `syslogd` is running it turns the kernel's console logging down further, to emergencies only, and restores it when it exits. On a boot without `quiet` (the verbose and single-user entries) the level stays the one `loglevel=` set: `20_dmesg` leaves it, and `22_syslog` runs `syslogd -l`, which keeps the kernel's console logging on. `22_syslog` runs `syslogd`, whose `/etc/syslog.conf` sets `secure_mode 2`, so it opens no network socket: it neither accepts messages from other hosts nor forwards to one. `secure_mode 1` allows forwarding to an `@host` action without listening. See [Logs](#logs) |
@@ -291,7 +292,7 @@ How the supervisor tells that exit from a crash is in
 
 Some services have no running process to show, so their status reads differently. Several scripts
 leave nothing for the supervisor to watch: `01_udev`, `02_modules`, `03_lvm`, `04_live-root`,
-`05_hostname`, `10_sysctl`, `12_zram`, `15_cgroups`, `16_run-media`, `20_dmesg`, `25_nftables`, `43_boltd`,
+`05_hostname`, `10_sysctl`, `12_zram`, `15_cgroups`, `16_mqueue`, `16_run-media`, `20_dmesg`, `25_nftables`, `43_boltd`,
 `50_alsa`, `55_tlp`, `62_plasma-setup`, `63_live-installer` and `64_live-screenreader`. Most apply a
 setting and exit. `25_nftables` and `12_zram` hand their result to the kernel, which keeps it.
 
@@ -995,6 +996,8 @@ What the shipped policy does:
 | ICMP | Accepted: destination-unreachable, time-exceeded, parameter-problem, echo-request |
 | mDNS (UDP 5353), DHCPv6 client (UDP 546) | Accepted |
 | NetBIOS name replies (UDP 137 to 137) | Accepted |
+| WS-Discovery replies (from UDP 3702 to UDP 32768 to 60999) from private and link-local addresses | Accepted |
+| `kdos share` (UDP 9999 and TCP 9009 to 9013) from private and link-local addresses | Accepted |
 | DNS (UDP and TCP 53) and DHCP (UDP 67) from `10.42.0.0/16` | Accepted |
 | Anything to or from `10.42.0.0/16` | Forwarded |
 | DNS (UDP and TCP 53) from a `podman*` bridge | Accepted |
@@ -1024,6 +1027,10 @@ Why the less obvious rows are there:
   connection. Without this rule the network place in Dolphin finds no Windows file servers.
   Nothing on the image listens on port 137. WS-Discovery answers (from UDP port 3702, from private
   and link-local addresses) are accepted for the same reason.
+- **`kdos share`** finds the other machine by a multicast announcement on UDP port 9999, and the
+  receiver then connects to the sender on TCP ports 9009 to 9013. Both are accepted from private
+  and link-local addresses only. croc is the only program on the image that listens there, and
+  only while a transfer runs.
 
 ### Opening a service
 
@@ -1822,7 +1829,9 @@ lane, arming carries this machine's own state into the slot:
 - **A configuration file you did not edit** takes the new default. That includes the files KDOS
   itself puts in `/etc`, such as `/etc/os-release` and the service scripts. On a slot armed by
   KDOS 0.2 those are corrected when the new slot first starts, before anything reads them.
-- **The account databases** are merged by name.
+- **The account databases** are merged by name. An account the new release adds comes in. An
+  account this machine removed stays removed, the live account `kdos` that the installer renamed
+  or dropped among them.
 - **These follow as they are:** the machine's network connections, Bluetooth pairings, crontabs,
   the login screen's state, the packages you added with `kdos update install`, and the paths named
   by `carry =` lines in `/etc/kdos/update.conf`. The added packages are recorded as the world set,

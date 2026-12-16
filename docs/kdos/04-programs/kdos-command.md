@@ -292,6 +292,8 @@ blocks:
     parentheses, `(kwin)`, to say whose shortcut it is.
   - An action with several keys prints them joined by ` / `. A list wider than the 28-column key
     field takes a line of its own, with the description on the next line.
+  - A description that would run past column 80 wraps at a space, and its next line starts under
+    the description column, so a long description fits an 80-column console.
   - A program's launch key reads `Start <Name>` (`Print`, `Start Spectacle`). For a launch key you
     bound in System Settings to a program with no `kglobalaccel/` entry, the name comes from the
     program's entry under `applications/`, or else its desktop id without `.desktop`. KDOS's own
@@ -411,7 +413,7 @@ kdos -V
 ```
 KDOS — Kool Desktop Operating System
   release  0.3
-  kernel   7.3.8
+  kernel   7.3.9
   libc     musl
   userland GNU
   session  Plasma 6.8.4 (Wayland)
@@ -691,9 +693,13 @@ It is off by default for every new user, and no key is bound to it. What the eff
 **Off puts back what on found, key for key.** Before it changes anything, `on` writes
 `~/.config/kdos/phosphor`. That file holds the raw value of every key it is about to change as
 your own file had it, under `[Saved]`, or the key's name under `[Unset]` when the file had none.
-`off` writes each back through `kwriteconfig6`, so a file KConfig last wrote comes back byte for
-byte. When you picked another accent while the mode was on, `off` keeps your accent and drops only
-the pairing's records, and the Konsole keys follow the accent in force.
+`off` writes each back through `kwriteconfig6`, and deletes each `[Unset]` key, so a file KConfig
+last wrote comes back byte for byte; a file left with no key is removed. Pairing bone or paper
+switches the global theme, which writes the whole colour scheme into `kdeglobals`, so `on` also
+records every key of both accents' `KDOS<Accent>.colors`, and `off` writes the records back after
+it has switched the paired accent back. When you picked another accent while the mode was on,
+`off` keeps your accent and drops the pairing's records, the colour scheme's among them, and the
+Konsole keys follow the accent in force.
 
 **Software rendering is refused before anything is written.** Software rendering means the
 processor draws the screen with no graphics card helping. The effect is unsupported on a software
@@ -1151,8 +1157,10 @@ differently makes a thumbnail nothing else can find.
 
 It writes nothing: KDE's thumbnailers fill the cache the first time a file manager or a viewer
 shows a file. A thumbnail carries the file's modification time in a `Thumb::MTime` text chunk. One
-whose time differs from the file's is reported as missing rather than handed out. Exit 0 when
-every file had a current thumbnail, 1 when any had none, 2 on bad usage.
+whose time differs from the file's is reported as missing rather than handed out. `--path` names
+where the thumbnail of a file that exists is, or would be once one is made; a file that does not
+exist has no such name and is reported as `kdos thumb: <file>: no such file`. Exit 0 when every
+file had a current thumbnail, 1 when any had none or does not exist, 2 on bad usage.
 
 ### kdos trash
 
@@ -1244,14 +1252,23 @@ this command is the desktop around it. There is no account and no server: the tw
 key from the code word.
 
 - The other machine receives with `croc <code>` in a terminal, and the sending window says so.
+  It has to be another machine: croc's local discovery ignores its own machine's announcements,
+  so `croc <code>` on the machine that is sending finds no sender.
 - Up to 32 files go in one transfer.
 - A `file://` URI is accepted wherever a path is.
 - With no file, KDE's own file dialog (`kdialog`) asks for one.
 
 **The local network.** On KDOS, `/usr/bin/croc` is a wrapper that always passes `--local`, so a
 transfer stays on the local network and reaches no relay. `croc-relay` is the same
-binary with upstream's default, for when you mean to use the public relay. The sending window
-therefore shows the code word and not the `getcroc.com` link croc prints beside it.
+binary with upstream's default, for when you mean to use the public relay. The `getcroc.com`
+link upstream's croc prints beside the code word finds the sender through that relay, so croc is
+patched (`local-no-web-link.patch`) to leave it out of a `--local` send, and the sending window
+shows the code word alone.
+
+**The firewall.** The sender announces itself by multicast on UDP port 9999, and the receiver
+then connects to the sender on TCP ports 9009 to 9013. The shipped firewall accepts both from
+private and link-local addresses, so two KDOS machines on one local network find each other with
+no rule added; a firewall on the other machine has to let the same traffic in.
 
 Two more build choices keep a transfer from making any connection but its own:
 
@@ -1462,7 +1479,7 @@ Each verb does one job:
 | `install` | Builds the application on this machine, which needs a network. `--dry-run` shows what would be built. An application whose catalogue row names its licence says it before anything is downloaded, `<id>: licence <licence>, from <author>`; a proprietary one says instead that it is proprietary software, downloaded from its vendor onto this computer under the vendor's licence (the terms' URL), and that KDOS does not host or redistribute it. Installing an application that is already installed rebuilds nothing, prints `==> <id> is already installed` and counts as installed, exit 0; a box of that name over another base, one you made yourself, stops that application with a line naming it. `deb:<package>` builds a Debian package the catalogue does not name into a box of its own, `deb.<package>` ([kdos-appbox](kdos-appbox.md#install-and-uninstall)). A newer build is `update`'s |
 | `update` | Builds an installed application again from today's catalogue and makes its box again over the new image, keeping its profile and the files it wrote; a running copy is closed first. Only the rows whose image is out of date are built, and the application's own row every time when its download follows its publisher's newest release (a `deb github` row, a `deb url` or `bin` row with no `sha256`, or a `repo` row). A group updates its installed members and skips the rest; `deb:<package>` names a Debian-lane box; `--all` updates every store box that is out of date or follows a publisher's release. `--dry-run` says which rows would be built again. Runs `kdos-appbox update`; see [kdos-appbox](kdos-appbox.md#update) |
 | `install --pending` | Builds the boxed applications chosen in the installer, which records them and builds none, listed in `/var/lib/kdos/apps-pending`. After a clean run the command clears the file: it removes it when run as root, and otherwise empties it, which it can because the installer hands the file to the account it creates; an empty file is nothing pending. After a failure the file is kept, and a second run installs the rest, reporting the applications already there as installed. On an OEM install the file stays root's and `sudo rm` clears it |
-| `launch` | Installs the application if needed, then runs it from the rows of `~/.local/share/kdos/alien-apps` whose pack column is the id. A row with a launcher column runs as its Start-menu entry does, `kdos-appbox -b <pack> -l <launcher> run <command>`, the command split as a desktop entry's `Exec` (a quoted word stays one argument, field codes such as `%F` dropped), so its window takes the launcher id; of several, the one whose launcher id is the pack id or whose name is the id less `app.` goes first, the two names compared without their `-` and `_` (`sonic-pi` is `app.sonicpi`'s own). An application with only command rows runs its shim from `~/.local/bin` |
+| `launch` | Installs the application if needed, then runs it from the rows of `~/.local/share/kdos/alien-apps` whose pack column is the id. A row with a launcher column runs as its Start-menu entry does, `kdos-appbox -b <pack> -l <launcher> run <command>`, the command split as a desktop entry's `Exec` (a quoted word stays one argument, field codes such as `%F` dropped), so its window takes the launcher id; of several, the one whose launcher id is the pack id or whose name is the id less `app.` goes first, the two names compared without their `-` and `_` (`sonic-pi` is `app.sonicpi`'s own). An application with only command rows runs its shim from `~/.local/bin`. A `deb.<package>` id that no catalogue row names is a Debian-lane box and is never installed by `launch`: it runs the `Exec` of `$XDG_DATA_HOME/applications/deb.<package>.desktop` (`~/.local/share/applications` when `XDG_DATA_HOME` is unset) as `kdos-appbox` with that entry's arguments, refuses an entry whose `Exec` does not run `kdos-appbox`, and with no entry exits 1 with ``deb.<package> is not installed — `kdos app install deb:<package>` installs it`` |
 | `remove` | Uninstalls. An id with no box, no profile and no image prints `==> <id> is not installed` and exits 0, and a group's members that are not installed are skipped the same way. `deb:<package>` removes the Debian-lane box `deb.<package>` |
 | `export` | Writes the named applications into one `.ktar` set for another machine |
 | `import` | Installs from a `.ktar` set, offline, verified by kdos-packd as it installs each pack; name ids to take only some |
@@ -2660,7 +2677,9 @@ cached index, so what it offers is exactly what `apply` will take.
    while the index in place came from another base.
 4. The slot image's `image-no-key`, `image-no-network`, `image-fetch-failed` or
    `image-unverified`.
-5. The last apply's `no-network`, `fetch-failed` or `build-failed`.
+5. The last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed` or
+   `build-failed`. A package file that did not download is `fetch-failed`, and one whose hash is
+   not the one the signed indexes name is `unverified`; neither is `build-failed`.
 6. Last, the fetch's `fetch-failed` that refused the published tree as older than this machine's.
    That refusal is no cut-off: the machine is ahead of the release, so it ranks below every other
    problem and never hides a binary-host one.
@@ -4507,6 +4526,12 @@ the Task Manager find a window's icon by the desktop file named after its app id
 The copy is then the one entry the menu lists, a pin names and the Task Manager resolves the
 window to, so a pinned launcher and its running window are one task. When the host already has an
 entry of that name, it is left to the host's application, and the export stays the visible one.
+
+**A GTK 4 application in the default box crashes as it opens.** A distrobox reaches KWin
+untagged, and the GTK 4.18 that `debian:stable` ships dies on the Wayland interface KWin offers an
+untagged client. The cause and the `GDK_BACKEND=x11` workaround are in
+[known gaps](../06-reference/known-gaps.md#a-gtk-418-program-outside-a-box-crashes-as-it-opens-its-display).
+The catalogue's GTK 4 applications (`kdos app install`) are not affected.
 
 **The first run needs the network**, even when the image is already in the image store. On a
 box's first start distrobox installs `sudo` and the rest of its dependencies into it.

@@ -40,6 +40,16 @@ Answers::Answers(QObject *parent)
 {
 }
 
+bool Answers::storeKept() const
+{
+    return m_alienApps && !m_oem && m_username == QLatin1String("kdos");
+}
+
+QString Answers::probeKey() const
+{
+    return m_swap + QLatin1Char(' ') + QString::number(m_swapMb) + QLatin1Char(' ') + QString::number(storeKept());
+}
+
 /*
  * THE KEYS kinstall-core's conf.c reads, and only those: an unknown key is
  * named on kinstall's standard error and installs that setting's default.
@@ -47,11 +57,6 @@ Answers::Answers(QObject *parent)
  * from the XKB layout. `reboot = 0`: the Done page offers the restart, and an
  * install that rebooted by itself would take the page with it.
  */
-QString Answers::probeKey() const
-{
-    return m_swap + QLatin1Char(' ') + QString::number(m_swapMb) + QLatin1Char(' ') + QString::number(m_alienApps);
-}
-
 QString Answers::toText() const
 {
     QString t;
@@ -73,6 +78,7 @@ QString Answers::toText() const
     t += line("luks", flag(m_luks));
     if (m_luks) {
         t += line("luks_passphrase", m_luksPassphrase);
+        t += line("luks_console_ack", flag(m_luksConsoleAck));
     }
     t += line("hostname", m_hostname);
     t += line("oem", flag(m_oem));

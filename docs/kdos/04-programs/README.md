@@ -237,9 +237,9 @@ start the login. Each row links to the page that documents the command.
 | `kdos-sfx` | Plays the machine's sounds, and renders them into the `kdos` sound theme at build time | [The kdos command](kdos-command.md#kdos-sfx) |
 | `kdos-fetch-app`, `kdos-fetch-static` | Install an [alien application](../06-reference/glossary.md#alien-app) (one not compiled by this repository) into a distrobox container from its distribution's packages, and export it to your desktop; fetch one upstream binary, checked against a SHA-256 you give it, into `/usr/local/bin` | [The kdos command](kdos-command.md#kdos-fetch-app-and-kdos-fetch-static) |
 | `kdos-bb` | A hard fork of bb 1.3rc1, the AAlib ASCII-art demo | [kdos-bb](kdos-bb.md) |
-| `kdos-openarchive` | Extracts an archive with `ouch` into the directory the archive is in: the default handler for comic books packed as 7z or rar. A shell script | [Applications](../02-user-guide/applications.md) |
+| `kdos-openarchive` | Extracts an archive with 7-Zip's `7zz` into a new directory beside it, named after the archive: the default handler for comic books packed as 7z or rar. A shell script | [Applications](../02-user-guide/applications.md) |
 | `kdos-updatedb` | Rebuilds your own `plocate` index, scoped to your home directory. A shell script | [Administration](../02-user-guide/administration.md#finding-a-file-by-name) |
-| `xdg-terminal-exec` | The first terminal name GLib looks for when it wraps a `Terminal=true` entry. It drops a leading `-e` or `--` and runs `konsole -e` with the rest. A shell script | [kdos-appbox](kdos-appbox.md#terminal-entries) |
+| `xdg-terminal-exec` | The first terminal name GLib looks for when it wraps a `Terminal=true` entry. It drops a leading `-e`, `--` or `-e --` and runs `konsole -e` with the rest. A shell script | [kdos-appbox](kdos-appbox.md#terminal-entries) |
 
 ## Build and development tools
 

@@ -20,6 +20,7 @@ patch -p1 -i "$PORT_SRC/sysupdate-licenses.patch"
 patch -p1 -i "$PORT_SRC/notifyrc-update-restart.patch"
 patch -p1 -i "$PORT_SRC/notifier-restart-labels.patch"
 patch -p1 -i "$PORT_SRC/origin-beside-install.patch"
+patch -p1 -i "$PORT_SRC/broken-install-label.patch"
 patch -p1 -i "$PORT_SRC/sysupdate-call-timeout.patch"
 
 cmake -S . -B build -G Ninja \

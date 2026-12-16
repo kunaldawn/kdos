@@ -2447,7 +2447,11 @@ out:
  *   accounts    passwd, group, shadow, gshadow, subuid, subgid: merged by
  *               name — every running entry, then every entry only the
  *               slot has, so an account made since the slot was filled
- *               and a system account a new version adds both survive
+ *               and a system account a new version adds both survive;
+ *               less every entry an account list of the running root
+ *               (ACCT_PRISTINE) names, which the machine removed: the
+ *               installer renames or drops the live account `kdos`, whose
+ *               password is public, and an owner may remove any other
  *   fstab       the running root's, with the slot's own root line; every
  *               absolute mount point it names is then made in the slot
  *               (0755, root) where the slot has none, since an image root
@@ -2481,6 +2485,75 @@ typedef struct {
 	char **path, **sha;
 	int n, cap;
 } Pristine;
+
+/* Where a root keeps its account lists: `user <name>` and `group <name>`
+ * lines, one file per release image the root descends from: `image`, which
+ * 70_image's 018_accounts.sh writes with script/lib/accounts.py names, and
+ * `v0.2`, which fs/ carries because that image had none. Every
+ * installed root began as one of those images, so an entry a list names and
+ * the root lacks is one the machine removed. */
+#define ACCT_PRISTINE "usr/share/kdos/accounts-pristine"
+
+/* Each name as `user:<name>` or `group:<name>`. */
+typedef struct {
+	char **name;
+	int n, cap;
+} Shipped;
+
+static void shipped_load(Shipped *sh, const char *root)
+{
+	char dir[4200];
+	int n = 0;
+	join(dir, sizeof(dir), root, ACCT_PRISTINE);
+	char **names = kb_listdir(dir, &n);
+	for (int i = 0; names && i < n; i++) {
+		char *fp = kb_path_join(dir, names[i]);
+		char *d = kb_read_all(fp, NULL);
+		free(fp);
+		for (char *l = d; l && *l;) {
+			char *nl = strchr(l, '\n');
+			if (nl)
+				*nl = 0;
+			char kind[8], name[256];
+			if (l[0] != '#' &&
+			    sscanf(l, "%7s %255s", kind, name) == 2 &&
+			    (!strcmp(kind, "user") || !strcmp(kind, "group"))) {
+				if (sh->n == sh->cap) {
+					sh->cap = sh->cap ? sh->cap * 2 : 128;
+					sh->name = kb_realloc(sh->name,
+						(size_t)sh->cap * sizeof(char *));
+				}
+				char e[300];
+				snprintf(e, sizeof(e), "%s:%s", kind, name);
+				sh->name[sh->n++] = kb_strdup(e);
+			}
+			l = nl ? nl + 1 : NULL;
+		}
+		free(d);
+	}
+	kb_strv_free(names);
+}
+
+/* 1 when a list names `name` (its `len` bytes) as an account of `kind`. */
+static int shipped_has(const Shipped *sh, const char *kind, const char *name,
+		       size_t len)
+{
+	size_t kl = strlen(kind);
+	for (int i = 0; i < sh->n; i++) {
+		const char *e = sh->name[i];
+		if (!strncmp(e, kind, kl) && e[kl] == ':' &&
+		    strlen(e + kl + 1) == len && !strncmp(e + kl + 1, name, len))
+			return 1;
+	}
+	return 0;
+}
+
+static void shipped_free(Shipped *sh)
+{
+	for (int i = 0; i < sh->n; i++)
+		free(sh->name[i]);
+	free(sh->name);
+}
 
 /* Where a root keeps the release lists: `<sha256>  etc/<path>` lines, one
  * file per release (script/etc-pristine.sh, 70_image's etc-pristine step). */
@@ -2747,8 +2820,11 @@ static int write_private(const char *path, const char *data, size_t n)
 	return rc;
 }
 
-/* Account lines merged by their first field. */
-static int merge_accounts(const char *rp, const char *sp)
+/* Account lines merged by their first field: the running file whole, then
+ * each line of the slot's whose name it lacks and no account list of the
+ * running root names. `kind` is the lists' word for the file's entries. */
+static int merge_accounts(const char *rp, const char *sp, const Shipped *sh,
+			  const char *kind)
 {
 	struct stat st;
 	char *r = kb_read_all(rp, NULL), *s = kb_read_all(sp, NULL);
@@ -2774,7 +2850,7 @@ static int merge_accounts(const char *rp, const char *sp)
 				if (q)
 					q++;
 			}
-			if (!have)
+			if (!have && !shipped_has(sh, kind, l, kl))
 				kb_buf_printf(&b, "%s\n", l);
 		}
 		l = nl ? nl + 1 : NULL;
@@ -2869,7 +2945,8 @@ static int carry_fstab(const char *rp, const char *sp, const char *root_dev)
 }
 
 static int carry_etc(const char *run, const char *slot, const char *rel,
-		     const Pristine *p, const char *root_dev, int *nnew)
+		     const Pristine *p, const Shipped *sh,
+		     const char *root_dev, int *nnew)
 {
 	char rdir[4200];
 	int n = 0, rc = 0;
@@ -2891,13 +2968,17 @@ static int carry_etc(const char *run, const char *slot, const char *rel,
 		if (S_ISDIR(st.st_mode)) {
 			if (have && !S_ISDIR(ss.st_mode))
 				continue;	/* the slot made it a file */
-			if (carry_etc(run, slot, crel, p, root_dev, nnew) != 0)
+			if (carry_etc(run, slot, crel, p, sh, root_dev,
+				      nnew) != 0)
 				rc = -1;
 			continue;
 		}
 		if (in_list(CARRY_ACCOUNTS, crel)) {
+			const char *kind = strcmp(crel, "etc/group") &&
+					   strcmp(crel, "etc/gshadow")
+					   ? "user" : "group";
 			if (S_ISREG(st.st_mode) && have &&
-			    merge_accounts(rp, sp) != 0)
+			    merge_accounts(rp, sp, sh, kind) != 0)
 				rc = -1;
 			else if (!have && (parents(run, slot, crel),
 					   copy_tree(rp, sp) != 0))
@@ -3070,6 +3151,7 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		    const char *root_dev, char *why, size_t wcap)
 {
 	Pristine p;
+	Shipped sh;
 	int nnew = 0, rc = 0, nx = 0;
 	char rp[4200], sp[4200];
 	struct stat st;
@@ -3089,12 +3171,15 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 	pristine_load(&p, db);
 	pristine_lists(&p, run);
 	pristine_lists(&p, slot);
-	if (carry_etc(run, slot, "etc", &p, root_dev, &nnew) != 0) {
+	memset(&sh, 0, sizeof(sh));
+	shipped_load(&sh, run);
+	if (carry_etc(run, slot, "etc", &p, &sh, root_dev, &nnew) != 0) {
 		snprintf(why, wcap, "the configuration under /etc could not "
 			 "all be carried into %s", slot);
 		rc = -1;
 	}
 	pristine_free(&p);
+	shipped_free(&sh);
 
 	char **extra = carry_extra(run, &nx);
 	for (int pass = 0; pass < 2; pass++) {

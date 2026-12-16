@@ -51,6 +51,7 @@ compgen -G "$PKG/usr/lib/python3*/site-packages/brlapi*.so" >/dev/null || {
 }
 
 make install-polkit INSTALL_ROOT=$PKG
+chmod 0755 "$PKG/var/lib/BrlAPI"
 
 install -d "$PKG/etc/init.d"
 cat > "$PKG/etc/init.d/65_brltty.sh" <<'KDOS_SH'

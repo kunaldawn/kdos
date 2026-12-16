@@ -71,7 +71,7 @@ that sizes the device, makes it swap at priority 100 and then changes the two ke
 installer writes its own lines, swap among them, ahead of the image's. A swap line takes one of
 these two forms, from `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3312-3321 pin=62a1ee6651cc -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3397-3406 pin=62a1ee6651cc -->
 
 The first form is a swap partition, or on the A/B layout the `swap` volume beside the two root
 slots. A [slot](../17-appendices/glossary.md#slot) is one of the two copies of the system that an

@@ -58,6 +58,11 @@ program that a file or directory changed, and asks a command when a watch report
   the ports it named are installed.
 - One watch is on `/run/kdos/bootstate.json`, the copy of the boot state `kdos-bootctl` publishes
   for users. A change there asks `kdos-bootctl`.
+- One watch is on `/var/lib/kdos/apps-pending` and `/var/lib/kdos/groups-pending`, the
+  installer's records of software still to install. A second after either changes, is emptied or
+  is removed, both are read again. `kdos app install --pending` empties `apps-pending` and touches
+  neither the package database nor `update.json`, so without this watch the notice would stay up
+  until the six-hour look.
 - The one thing read on a timer is kdos-oomd's kill count, a single line over its socket every ten
   seconds. The count when the session first asks is the baseline, so a kill before the login is
   not this session's news.
@@ -132,8 +137,9 @@ go as entities.
 
 **When it changes.** The notice is keyed on both files' ids, not on the titles, so a tree whose
 title changed posts nothing new. It is withdrawn when neither file names anything. Both files are
-read again once the package database has been quiet for ten seconds, so the notice changes or
-goes within seconds of a `--pending` run. `KDOS_APPS_PENDING`, `KDOS_GROUPS_PENDING` and
+read again a second after either changes, and once the package database has been quiet for ten
+seconds, so the notice changes or goes within seconds of a `kdos app install --pending` or
+`kdos update install --pending` run. `KDOS_APPS_PENDING`, `KDOS_GROUPS_PENDING` and
 `KDOS_NOTICE_GROUPS` move the three files for the tests.
 
 **The actions are fixed argument vectors.** An argument vector is a program's name and its

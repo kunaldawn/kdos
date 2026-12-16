@@ -69,6 +69,11 @@ class Backend : public QObject
     Q_PROPERTY(QVariantMap look READ look NOTIFY lookChanged)
     Q_PROPERTY(QVariantMap apps READ apps NOTIFY appsChanged)
     Q_PROPERTY(QVariantMap plan READ plan NOTIFY planChanged)
+    /* `kinstall --dump keymap --json` for the answers' layout: the boot
+     * prompt's console keymap (`keymap`), whether the layout is Latin
+     * (`latin`), whether a passphrase typed on it can be judged (`judged`),
+     * and the row's `differ` and `same`; empty until the first answer. */
+    Q_PROPERTY(QVariantMap consoleKeymap READ consoleKeymap NOTIFY consoleKeymapChanged)
     /* A dump is being read; the page that asked waits for it. */
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     /* The last dump's failure, or "". */
@@ -112,6 +117,7 @@ public:
     QVariantMap look() const { return m_look; }
     QVariantMap apps() const { return m_apps; }
     QVariantMap plan() const { return m_plan; }
+    QVariantMap consoleKeymap() const { return m_console; }
     bool busy() const { return !m_dumps.isEmpty(); }
     QString error() const { return m_error; }
     QStringList timeZones() const;
@@ -268,6 +274,20 @@ public:
      * request would. */
     Q_INVOKABLE void reboot();
 
+    /* The console keymap for the answers' layout, and again each time the
+     * layout or its variant changes from then on. Every new answer takes
+     * back the person's word that the passphrase can be typed at the boot
+     * prompt (Answers::luksConsoleAck), which was given for the old one. */
+    Q_INVOKABLE void refreshConsoleKeymap();
+    /* The characters of `secret` the boot prompt types differently from
+     * the layout it is typed on, each once, by the rule of libkbase's
+     * kb_keymap_misses, from `console` (consoleKeymap's form): a printable
+     * ASCII character in `differ`, any other character not in `same`, and
+     * a control character as U+FFFD. "" when the prompt types it the same;
+     * meaningful only while `judged` is true. */
+    static QString keymapMisses(const QVariantMap &console, const QString &secret);
+    Q_INVOKABLE QString consoleMisses(const QString &secret) const { return keymapMisses(m_console, secret); }
+
     /* An accent's colours out of its KDOS<Label> colour scheme, for a
      * swatch: window, view, text, highlight, highlightedText, and accent,
      * the view's focus decoration. The accent is the colour itself; a dark
@@ -302,6 +322,7 @@ Q_SIGNALS:
     void lookChanged();
     void appsChanged();
     void planChanged();
+    void consoleKeymapChanged();
     void busyChanged();
     void errorChanged();
     void partitionManagerRunningChanged();
@@ -328,7 +349,10 @@ private:
     KeyboardModel *m_keyboards;
     AppTreeModel *m_appTree;
 
-    QVariantMap m_probe, m_look, m_apps, m_plan;
+    QVariantMap m_probe, m_look, m_apps, m_plan, m_console;
+    /* The layout and variant m_console was asked for; null until a page
+     * first asks. */
+    QString m_consoleKey;
     /* payload_kb, appbox_kb and the copy figures from the last probe that
      * ran as root. */
     QVariantMap m_rootPayload;

@@ -297,6 +297,8 @@ int kdt_image_settle_cmd(const char *root);
 char *kdt_cfg_home(const char *rest);
 char *kdt_data_home(const char *rest);
 char *kdt_cache_home(const char *rest);
+/* The first <dir>/<rel> that exists along $XDG_DATA_DIRS, or NULL. */
+char *kdt_data_find(const char *rel);
 void kdt_mkparent(const char *path);
 
 /* ── the session bus (bus.c) ──────────────────────────────────────────────
@@ -383,7 +385,8 @@ char *kdt_kcfg_user(const char *file, const char *group, const char *key);
 char *kdt_kcfg_cascade(const char *file, const char *group, const char *key);
 int kdt_kcfg_bool(const char *value, int dflt);
 /* kwriteconfig6; `value` NULL takes the key out of the person's own file, so
- * the cascade's value applies again. 0, or -1 when it failed. */
+ * the cascade's value applies again, and removes a file left with no key.
+ * 0, or -1 when it failed. */
 int kdt_kcfg_set(const char *file, const char *group, const char *key,
 		 const char *value, int notify);
 /* One key in one section of a plain INI file, everything else kept: for the

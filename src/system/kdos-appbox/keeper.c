@@ -621,10 +621,10 @@ int cmd_keeper(const char *box)
 		unlink(sock);
 	}
 	box_state_clear(box);
-	/* An ephemeral box was created --rm and podman has removed it; its
-	 * stack goes too, which is the last of it. */
-	if (p.persist == PERSIST_EPHEMERAL)
-		pack_decompose(box);
+	/* Its stack goes with it, whatever stopped it (pack_box_release). An
+	 * ephemeral box was created --rm and podman has removed it, so this is
+	 * the last of it. */
+	pack_box_release(box);
 	if (cfd >= 0)
 		close(cfd);
 	close(lock);

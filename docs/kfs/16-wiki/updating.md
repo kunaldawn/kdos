@@ -866,7 +866,8 @@ Discover offers no system update, or `kdos update check` reports a problem
      `$KDOS_UPDATE_BINHOST` names publishes none (a result recorded for another base than the one
      named now is passed over);
   4. the image's `image-<code>` other than `image-absent`;
-  5. the last apply's `no-network`, `fetch-failed` or `build-failed`.
+  5. the last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed` or
+     `build-failed`.
 
   The sentence beside it is in `/var/lib/kdos/update.state`, which also has the `binhost` and
   `image` lines. Print the file:
@@ -925,10 +926,16 @@ Discover offers no system update, or `kdos update check` reports a problem
   archive that is not a ports tree. In each of these `/ports` keeps the tree it had.
 
 `fetch-failed` or `no-network` after `apply`
-: `apply` fetches every source before building anything, and stopped there. It prints
-  `nothing was built`, and `update.state` lists the packages whose sources neither the archive nor
-  upstream had, or says the network could not be reached. Fetch one by hand to see why:
-  `sudo kpkg fetch <port>`.
+: `apply` downloads every source and every package file before it builds or installs anything,
+  and stopped there. The sentence in `update.state` says which download failed:
+
+  - Sources. It ends `nothing was built` or `nothing was installed`, and lists the packages whose
+    sources neither the archive nor upstream had, or says the network could not be reached. Fetch
+    one by hand to see why: `sudo kpkg fetch <port>`.
+  - A package file from the binhost, taken by the binhost lane or as the development files a
+    build here compiles against. It names the file: `binhost/<file> could not be downloaded`, or
+    a file cut off or stalled part way. The part that arrived is kept, and the next `apply`
+    continues it.
 
 `unverified` on the `binhost` or `image` line
 : Nothing was kept, and Discover offers nothing. One of these is true:
@@ -938,6 +945,13 @@ Discover offers no system update, or `kdos update check` reports a problem
   - the index is for another release.
 
   Add the key that signed the release, or update with `--source`.
+
+`unverified` after `apply`
+: A package file `apply` downloaded is not the one the signed indexes name: the sentence reads
+  `<file> does not match the signed release index` (or `the signed index`). The file was deleted
+  before anything was built or installed from the downloads, and no slot is marked to be tried. A
+  second run downloads it again. When it is refused again, the binhost or a proxy between serves another file than the
+  one the release signed, and `--source` builds the update here instead.
 
 `N packages need a source build`
 : The binhost does not cover every package behind (another architecture, another build

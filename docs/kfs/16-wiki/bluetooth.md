@@ -52,7 +52,7 @@ The service script, which starts and stops the daemon, is part of the base files
 `bluetoothd`. It is on by default on both the live medium and an installed system. The installer
 lists it among its service choices, on unless you turn it off:
 
-<!-- kfs:include src/system/kinstall-core/conf.c lines=29-35 pin=09936ab49b18 -->
+<!-- kfs:include src/system/kinstall-core/conf.c lines=69-75 pin=09936ab49b18 -->
 
 ## Configuration
 

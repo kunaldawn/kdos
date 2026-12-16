@@ -149,7 +149,7 @@ change to a library reaches. Its columns are:
 
 | Library | Header | Prefix | Owns | Built on | Used by |
 |---|---|---|---|---|---|
-| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, and the freedesktop trash | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb`, `kdos-doc` and the key card's build-time generator `kdos-keycard-gen`; this includes `kpkg`, `kdosbuild` and `kdos-portup` |
+| `libkbase` | `kbase.h` | `kb_` | Allocation and its failure hook, fatal and warning output, strings, files, paths, locking, monotonic time, SHA-256 and MD5, JSON string escaping, `file://` URIs, state paths, group membership and the root-daemon authorisation gate, the argument-vector builder and process helpers, desktop notifications, Landlock self-sandboxing, the fuzzy matcher, the freedesktop trash, and the console keymap of every XKB layout | — | Every C program of KDOS's own except `kdos-splash`, `kdos-bb`, `kdos-doc` and the key card's build-time generator `kdos-keycard-gen`; this includes `kpkg`, `kdosbuild` and `kdos-portup` |
 | `libkcolor` | `kcolor.h` | `kcol_` | The palette table, colour-space conversion, mixing, contrast, the readable muted colour, a scheme's sixteen terminal colours, the hue-family classifier, the nearest of the 256 indexed colours, and the generated boot-menu look and console palette | `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox`, `kdos-tools`, `kdos-theme`, `kdos-powerd`, `kdos-runner`; its header alone is used by `kdos-splash` and read by `kdos-addons` |
 | `libktui` | `ktui.h` | `ktui_` | Terminal ownership, the cell buffer and its diff, key and mouse decoding, character width, paste, immediate-mode widgets, the draw-and-key views, menus, modals, the selection rule rows are drawn with, the three glyph tiers, charts, the sprite table, offscreen rendering, and announcements | `libkcolor` (its palette macro and `kcol_theme_name()`), `libkbase` | `kinstall`, `kdosbuild`, `kdos-appbox` |
 | `libkxdg` | `kxdg.h` | `kxdg_` | Desktop entries, the MIME glob table, what handles a type, the one correct way to turn a command line into an argument vector, and recent files | `libkbase` | `kdos-appbox`, `kdos-tools`, `kdos-runner`, `kdos-notice` |
@@ -402,6 +402,42 @@ No program outside the self-test calls it; KRunner does the desktop's searching.
 sorts on it must sort descending. A sort written for a lower-is-better matcher ranks a correct list
 backwards, which reads as bad ranking rather than as a bug.
 
+### Console keymaps
+
+`kb_keymap_for(layout, variant)` gives the console keymap, the kbd map the text consoles and the
+initramfs's disk passphrase prompt load, for one XKB layout and variant. The installer and
+`kdos-settingsd` both write `/etc/keymap` and `EFI/kdos/keymap` from it, so the two cannot name
+different maps for one layout. It is one table, `kb_keymaps.c`, with a row for every layout and
+variant in xkeyboard-config's `evdev.lst` and NULL for any other pair.
+
+The table is generated, never edited. `genkeymaps.py`, beside it, chroots into a built tree in a
+container with no network. For every row it compiles the XKB keymap with the tree's
+`libxkbcommon` and reads every kbd map under `keymaps/i386` with the tree's `loadkeys -m -u`, by
+name, as the initramfs loads one. It then compares the character each key types at each level
+(plain, Shift, AltGr, Shift+AltGr). A row takes the map that types the fewest of the layout's
+printable ASCII characters and its own plain and Shift non-ASCII characters on other keys, the two
+counted together. A tie keeps the map with fewer ASCII misses, then the map the generator's list
+of preferred maps names, then a map named after the layout, then `us`. A layout with fewer than 20
+of a–z on its plain and Shift levels is not Latin. It is not scored, and takes its map from that
+list, else `us`; no name is guessed from the layout's, because kbd's `et` and `la-latin1` are not
+XKB's `et` and `la`.
+
+Each row also says which printable ASCII characters its map types on another key than the layout,
+or the layout has no key for (`differ`), and which non-ASCII characters it types alike (`same`).
+`kb_keymap_misses(row, s, …)` counts the characters of `s` the boot prompt would type differently
+and names each once: an ASCII one in `differ`, any other one not in `same`, every character on a
+layout that is not Latin or with no row, and every control character or stray byte. The installer
+refuses a passphrase with a miss unless the person has said it can be typed there, and its refusal
+names no character, because it reaches the install log.
+
+Run `python3 src/libs/libkbase/genkeymaps.py --fs build/fs` after a build that moves kbd or
+xkeyboard-config, and commit what it writes; `--check` exits 1 while the file differs from what
+the tree gives, and `--report` prints each row with its counts. A change to which file a kbd name
+loads changes the table. kbd's `i386/olpc` maps shadow the PC keyboards' `es` (and are the only
+`pt`), so the Spanish layout takes `es-cp850`; they stay installed, because a machine whose
+`/etc/keymap` names `es` or `pt` typed its disk passphrase on them (see
+[kbd's note](../../../ports/core/base/kbd/kfs.md)).
+
 ## libkcolor
 
 `libkcolor` holds the one palette table for the whole distribution and the only copy of the colour
@@ -595,9 +631,11 @@ a Tab.
 
 **The console's colours.** On the Linux VT the library sets the console's colour map to the theme's
 eight [slots](../06-reference/glossary.md#slot) for as long as it owns the screen. When it hands
-the screen back, it puts back the map it found, which is the `/etc/vtrgb` palette `kdos-getty`
-loaded. The map is console-wide, so it is set through the VT descriptor above; with no VT, the
-palette is left alone. Without the map, the screen keeps the login palette, whose blue, magenta and
+the screen back, at a quit or a suspend, it puts back the map it found, which is the `/etc/vtrgb`
+palette `kdos-getty` loaded, and only then resets the attributes and clears the screen. fbcon on a
+truecolour framebuffer does not repaint the cells already drawn when the map changes, so a clear
+made under the theme's map would leave the theme's background on every cell. The map is
+console-wide, so it is set through the VT descriptor above; with no VT, the palette is left alone. Without the map, the screen keeps the login palette, whose blue, magenta and
 cyan sit where the theme's rules and hints belong.
 
 **The frame bracket.** A frame is bracketed where the `KT_CAP_SYNC` bit is set: `CSI ? 2026 h`
@@ -1080,8 +1118,9 @@ command lines, and keeps recent files. Its consumers are:
 **Splitting a command line.** The splitter, `kxdg_exec_split`, is the single implementation of
 turning a desktop entry's command into an argument vector. An argument vector is the list of
 separate words a program is started with, with no shell in between to interpret them. The splitter
-does four things:
+does five things:
 
+- it decodes the desktop-entry string escapes, such as `\s` and `\\`;
 - it unquotes;
 - it substitutes the file-argument codes, which are placeholders such as `%f` that stand for the
   files being opened;
@@ -1089,8 +1128,10 @@ does four things:
 - given a negative count, it keeps every code verbatim, for a tool that rewrites a line rather
   than running one.
 
-Its inverse, `kxdg_exec_quote`, re-quotes, so a generator's output round-trips. Every launch path
-in KDOS's C code goes through it. See [kdos-appbox](../04-programs/kdos-appbox.md#exec-lines).
+Its inverse, `kxdg_exec_quote`, re-quotes, so a generator's output round-trips. It double-quotes
+any word holding a shell metacharacter or a desktop-entry reserved character, because Plasma runs
+an `Exec=` line with one of those left bare through `/bin/sh -c`. Every launch path in KDOS's C
+code goes through it. See [kdos-appbox](../04-programs/kdos-appbox.md#exec-lines).
 
 **Reading how to start an entry.** `kxdg_launch_read()` is the single reader of the keys that
 decide how to start something: `Exec`, `Name` and `Terminal`. It is the "can this entry be started

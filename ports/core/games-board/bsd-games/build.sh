@@ -9,6 +9,7 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/adventure-linkdata-bounds.patch"
+patch -p1 -i "$PORT_SRC/tetris-user-scorefile.patch"
 
 cat > config.params <<PARAMS
 bsd_games_cfg_non_interactive=y
@@ -24,7 +25,7 @@ bsd_games_cfg_binary_perms=0755
 bsd_games_cfg_score_game_perms=0755
 bsd_games_cfg_manpage_perms=0644
 bsd_games_cfg_constdata_perms=0644
-bsd_games_cfg_vardata_perms=0666
+bsd_games_cfg_vardata_perms=0644
 bsd_games_cfg_vardata_perms_priv=0660
 bsd_games_cfg_use_dot_so=.so
 bsd_games_cfg_gzip_manpages=n
@@ -44,6 +45,8 @@ PARAMS
 ./configure
 make
 make install
+rm -r "$PKG/var/games"
+rmdir "$PKG/var"
 
 install -d "$PKG/usr/share/applications"
 

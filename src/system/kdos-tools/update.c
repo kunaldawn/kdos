@@ -484,7 +484,10 @@ static int same_commit(const char *a, const char *b)
  * `no-key` (as for `binhost`), `no-network`, `fetch-failed`, `unverified`.
  * `apply` codes: `ok`, `acquired` (a slot filled and checked, detail
  * `slot <x> <version>`, waiting for `--arm`), `cancelled`, `needs-source`,
- * `unverified`, `no-network`, `fetch-failed`, `build-failed`.
+ * `unverified` (as for `binhost`, and a package file whose hash is not the
+ * one the signed indexes name), `no-network`, `fetch-failed` (a package
+ * file or a source that did not arrive), `build-failed` (a package that did
+ * not build or install).
  *
  * Each step replaces only its own line, so a fetch tonight does not erase
  * the build that failed yesterday. kdos-sysupdated reads the `fetch` line's
@@ -4610,7 +4613,8 @@ static int fetch_delta(const BhIndex *ix, const BhStanza *s, int say)
  * file the cache lacks is announced on stdout before its download starts,
  * and a cut download's words end by saying the same command continues it,
  * or, under front_discover(), pressing Install again.
- * 0, -1 with `why` set, -2 when the network could not be reached. */
+ * 0, -1 with `why` set, -2 when the network could not be reached, -3 with
+ * `why` set when a file is not the one the signed indexes name. */
 static int fetch_package(const BhIndex *ix, const BhStanza *s, int say,
 			 char *why, size_t wcap)
 {
@@ -4649,14 +4653,15 @@ static int fetch_package(const BhIndex *ix, const BhStanza *s, int say,
 				 : "run the same command again to continue the "
 				   "download");
 		unlink(sig);
-		return got == KDT_GOT_OFFLINE ? -2 : -1;
+		return got == KDT_GOT_OFFLINE ? -2
+		       : got == KDT_GOT_UNVERIFIED ? -3 : -1;
 	}
 	if (kb_sha256_file(dst, sha) != 0 || strcmp(sha, s->sha)) {
 		unlink(dst);
 		unlink(sig);
 		snprintf(why, wcap, "%s does not match the signed index",
 			 s->file);
-		return -1;
+		return -3;
 	}
 	return 0;
 }
@@ -5468,7 +5473,7 @@ static void dev_lines(const BhIndex *ix, const DevPlan *p)
 
 /* Every package file of the plan into the cache, each the cache lacks
  * announced on stdout as its download starts, and the keyring beside them.
- * 0, -1 with `why` set, -2 when the network could not be reached. */
+ * fetch_package's 0, -1, -2 and -3. */
 static int dev_fetch(const BhIndex *ix, const DevPlan *p, char *why,
 		     size_t wcap)
 {
@@ -5850,6 +5855,11 @@ static int bh_fill(Apply *ap, int after_image)
 
 	int total = 2 * n, done = 0, rc = AP_OK;
 	char msg[512] = "";
+	/* A package file that did not arrive is a fetch that failed, and one
+	 * the signed indexes do not vouch for an update that did not verify;
+	 * neither is a build that failed, which is what Discover would then
+	 * say. */
+	const char *fcode = NULL;
 	for (int i = 0; i < n && rc == AP_OK; i++) {
 		if (g_stop) {
 			rc = AP_CANCELLED;
@@ -5890,6 +5900,7 @@ static int bh_fill(Apply *ap, int after_image)
 				return fail(ap, "no-network", msg);
 			}
 			if (fr != 0) {
+				fcode = fr == -3 ? "unverified" : "fetch-failed";
 				rc = AP_FAIL;
 				break;
 			}
@@ -5911,8 +5922,10 @@ static int bh_fill(Apply *ap, int after_image)
 			bh_free(&ix);
 			return fail(ap, "no-network", msg);
 		}
-		if (fr != 0)
+		if (fr != 0) {
+			fcode = fr == -3 ? "unverified" : "fetch-failed";
 			rc = AP_FAIL;
+		}
 	}
 	if (rc == AP_OK && apply_build_fit(ap, v, route, n, &dp, &rp, 0, bwhy,
 					   sizeof(bwhy)) != 0) {
@@ -6028,8 +6041,9 @@ static int bh_fill(Apply *ap, int after_image)
 	if (rc == AP_CANCELLED)
 		return cancelled(ap, "stopped between packages");
 	if (rc != AP_OK)
-		return fail(ap, msg[0] && strstr(msg, "fetched") ? "fetch-failed"
-							       : "build-failed",
+		return fail(ap, fcode ? fcode
+				: msg[0] && strstr(msg, "fetched") ? "fetch-failed"
+								   : "build-failed",
 			    msg);
 	return AP_OK;
 }
@@ -6145,11 +6159,11 @@ static int fill_source(Apply *ap)
 		offline = 1;
 	if (have_ix)
 		bh_free(&ix);
-	if (dfr == -1) {
+	if (dfr != 0 && dfr != -2) {
 		dev_free(&dp);
 		free(bad);
 		free(v);
-		return fail(ap, "fetch-failed", dwhy);
+		return fail(ap, dfr == -3 ? "unverified" : "fetch-failed", dwhy);
 	}
 	if (offline || nbad) {
 		dev_free(&dp);
@@ -7532,14 +7546,16 @@ static int install_dev(const KpConf *c, char **names, int nnames, int dry,
 		int nb;
 		const char **bn = built_names(&dp, NULL, 0, &nb);
 		const char *tail = "; nothing was built";
-		int fr = build_check(c, bn, nb, 0, tail) != 0 ? -3
-			 : dev_fetch(&ix, &dp, why, sizeof(why));
-		if (fr == 0 && build_check(c, bn, nb, 0, tail) != 0)
-			fr = -3;
+		/* build_check prints its own refusal; every other failure is
+		 * said from `why`. */
+		int refused = build_check(c, bn, nb, 0, tail) != 0;
+		int fr = refused ? 0 : dev_fetch(&ix, &dp, why, sizeof(why));
+		if (!refused && fr == 0 && build_check(c, bn, nb, 0, tail) != 0)
+			refused = 1;
 		free(bn);
-		if (fr == 0 && dp.nsrc)
+		if (!refused && fr == 0 && dp.nsrc)
 			setenv("KPKG_FETCH", "1", 1);
-		if (fr == -3)
+		if (refused)
 			rc = 1;
 		else if (fr != 0 ||
 			 dev_install(&dp, root, why, sizeof(why)) != 0) {

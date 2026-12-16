@@ -399,6 +399,8 @@ static void usage(void)
 	       "  --dump resolve    the packages the chosen groups and ports\n"
 	       "                    bring, why each comes and what it costs\n"
 	       "  --dump look       the accents and desks the answers may name\n"
+	       "  --dump keymap     the boot prompt's console keymap for the\n"
+	       "                    answers' layout, and the keys it types alike\n"
 	       "  --json            render --dump as JSON instead of text\n"
 	       "  --payload-kb N    with --dump: take N KiB as the size of the\n"
 	       "                    tree an install copies, instead of measuring\n"
@@ -550,11 +552,15 @@ int main(int argc, char **argv)
 	probe_system();
 	probe_payload();
 	probe_disks();
-	/* The answer file's applications and ports, taken before the screen
-	 * is: a name the catalogue or the tree has not is named on standard
-	 * error here, where it can be read, and every later call finds
-	 * nothing to drop. */
+	/* The answer file's applications, groups and ports, taken before the
+	 * screen is: a name the catalogue or the tree has not is named on
+	 * standard error here, where it can be read, and every later call
+	 * finds nothing to drop. Groups only when the file names them: with
+	 * none the language rule ticks them when the Applications page is
+	 * reached, from the keyboard chosen by then. */
 	ki_apps_enter();
+	if (cfg.groups_set)
+		ki_groups_enter();
 	ki_ports_enter();
 
 	ktui_term_init(want_mouse);

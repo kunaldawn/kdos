@@ -195,7 +195,9 @@ grep ^5326ed7e ports/sources.idx
 
 so its archive copy is the asset `cli--pv-1.12.7.tar.gz` of the release `sources-2`, at
 `https://github.com/kunaldawn/kdos/releases/download/sources-2/cli--pv-1.12.7.tar.gz`. A port's
-package page lists this address beside the upstream one.
+package page lists this address beside the upstream one. For a file stored in parts, whose line
+ends in `parts=<N>:…`, there is no asset under the bare name, and the page lists the addresses of
+`<asset>.part01` to `<asset>.partNN`, to be joined in that order.
 
 The hash GitHub computes for an asset is the recipe's hash, so the copy is verified the same way
 as one from upstream. The exact addressing rules, including names GitHub rewrote and files too

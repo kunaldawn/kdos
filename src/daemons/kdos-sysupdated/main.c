@@ -40,6 +40,7 @@
  *
  *   kdos-sysupdated [--session] [--root DIR] [--proc DIR]
  *                   [--bless-after S] [--tick S] [--refresh-after S]
+ *                   [--sync-limit S]
  *
  * `--session` serves the session bus, which is where Discover looks with
  * DISCOVER_TEST_SYSUPDATE=1, and `--root` puts every file it reads and writes
@@ -82,6 +83,21 @@ void su_log(const char *fmt, ...)
 	fflush(stderr);
 }
 
+/*
+ * Seconds on the boot clock, from 1. Every interval and deadline here is
+ * timed on it, never on the wall clock: chrony steps the wall clock back by
+ * hours on a machine whose hardware clock keeps local time east of UTC, and
+ * a minute or a poll measured across that step would last until the clock
+ * caught up. 0 stays free for the fields that mean "never" by it.
+ */
+time_t su_now(void)
+{
+	struct timespec ts;
+	if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0)
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec + 1;
+}
+
 /* A system path under --root. */
 void su_path(const char *rel, char *out, size_t cap)
 {
@@ -93,7 +109,7 @@ static void usage(void)
 	fprintf(stderr,
 		"usage: kdos-sysupdated [--session] [--root DIR] [--proc DIR]\n"
 		"                       [--bless-after SECONDS] [--tick SECONDS]\n"
-		"                       [--refresh-after SECONDS]\n");
+		"                       [--refresh-after SECONDS] [--sync-limit SECONDS]\n");
 }
 
 static int num_arg(const char *s, int lo, int hi, int *out)
@@ -111,6 +127,7 @@ static int parse_args(int argc, char **argv)
 	su.bless_after = 60;
 	su.tick = 5;
 	su.refresh_after = 3600;
+	su.sync_limit = 20;
 	kb_strlcpy(su.proc, "/proc", sizeof(su.proc));
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i];
@@ -139,6 +156,10 @@ static int parse_args(int argc, char **argv)
 			i++;
 		} else if (!strcmp(a, "--tick") && v) {
 			if (num_arg(v, 1, 300, &su.tick))
+				return -1;
+			i++;
+		} else if (!strcmp(a, "--sync-limit") && v) {
+			if (num_arg(v, 1, 300, &su.sync_limit))
 				return -1;
 			i++;
 		} else if (!strcmp(a, "--refresh-after") && v) {
@@ -266,7 +287,7 @@ int main(int argc, char **argv)
 		bus_refresh(0);
 	}
 
-	time_t next_tick = time(NULL) + su.tick;
+	time_t next_tick = su_now() + su.tick;
 	int quit = 0;
 	while (!quit) {
 		int r;
@@ -299,7 +320,7 @@ int main(int argc, char **argv)
 		child_poll_fds(pfd, &n, 64);
 
 		uint64_t usec = 0;
-		int timeout = (int)((next_tick - time(NULL)) * 1000);
+		int timeout = (int)((next_tick - su_now()) * 1000);
 		if (timeout < 0)
 			timeout = 0;
 		if (sd_bus_get_timeout(su.bus, &usec) >= 0 && usec != UINT64_MAX) {
@@ -338,8 +359,8 @@ int main(int argc, char **argv)
 				child_on_readable(pfd[i].fd);
 		child_reap();
 
-		if (time(NULL) >= next_tick) {
-			next_tick = time(NULL) + su.tick;
+		if (su_now() >= next_tick) {
+			next_tick = su_now() + su.tick;
 			bless_tick();
 		}
 	}

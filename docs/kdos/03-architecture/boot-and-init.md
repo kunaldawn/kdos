@@ -684,6 +684,17 @@ disk transports    vmd mmc_block sdhci-pci sdhci-acpi cqhci
                    rtsx_pci_sdmmc hv_storvsc xen-blkfront vmw_pvscsi
                    megaraid_sas mpt3sas
                    mptbase mptspi mptsas BusLogic sym53c8xx
+other local disks  ufshcd-pci mtip32xx via-sdmmc toshsd
+                   acard-ahci pdc_adma sata_* (12 drivers)
+                   pata_* (39 drivers)
+                   3w-9xxx 3w-sas 3w-xxxx aacraid arcmsr esas2r
+                   hpsa hptiop ipr ips isci megaraid megaraid_mbox
+                   mpi3mr mvsas mvumi myrb myrs pm80xx pmcraid
+                   smartpqi stex
+                   a100u2w am53c974 atp870u dc395x dmx3191d
+                   fdomain_pci initio aic7xxx aic79xx
+keyboards          hyperv-keyboard i2c-hid-acpi intel-lpss-pci
+                   intel-lpss-acpi pinctrl-* (18 Intel drivers)
 the ESP            vfat nls_cp437 nls_iso8859-1
 root filesystems   xfs f2fs
 LUKS               dm-crypt dm-mod aesni-intel xts crypto_null
@@ -719,6 +730,20 @@ Notes on the groups in the list:
   Logic for many guest types, and the installer writes to such a disk like any other.
   `testing/preflight.sh` holds the list of default controllers, and fails while a driver on it is
   missing here or unbuilt in `kdos.config`.
+- **Other local disks.** Every other driver this kernel builds for a disk inside the machine is
+  carried too: Intel UFS storage on laptops (`ufshcd-pci`), the SATA and PATA chipsets that AHCI
+  and PIIX do not drive, the RAID, SAS and parallel SCSI host adapters, and QEMU's `am53c974`. They
+  add about 2.7 MB to the compressed initramfs, and each loads only where udev finds its device.
+  Two kinds are left out: the Fibre Channel, FCoE and iSCSI adapters, whose disks are on a storage
+  network, and four old SCSI cards whose drivers load firmware the initramfs does not hold
+  (`advansys`, `aic94xx`, `qla1280`, `wd719x`). The installer does not check a disk's controller,
+  so it installs to a disk behind one of them and that root is not found; see
+  [Known gaps](../06-reference/known-gaps.md#a-disk-behind-a-network-storage-adapter-or-a-firmware-loading-scsi-card-installs-and-never-boots).
+- **Keyboards.** USB and PS/2 keyboards are built into the kernel. The others a disk passphrase
+  can be typed on are modules carried here: Hyper-V's synthetic keyboard (`hyperv-keyboard`), and
+  a laptop's internal I2C-HID keyboard (`i2c-hid-acpi`) with the Intel LPSS I2C controller it
+  sits behind and the Intel pinctrl driver its interrupt is routed through, one per chipset
+  generation. Without them the passphrase prompt is drawn and no key reaches it.
 - **AHCI.** The SATA driver (`CONFIG_SATA_AHCI=m`) is a module too, so that its probe runs under
   the splash's `DEVICE MANAGER` stage and not before `/init`. A controller that advertises
   staggered spin-up probes its ports one at a time, and VirtualBox's answers each empty port's
@@ -1320,7 +1345,8 @@ configuration:
   kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole
   (SDDM's `sddm.conf.d`, cron's `cron.d`) would otherwise read the slot's copy too, after the
   machine's.
-- **The account files** are merged by name.
+- **The account files** are merged by name, less every account the machine removed (see
+  [Account lists](packaging.md#account-lists)).
 - **`fstab`** is the running machine's with the slot's own root line. Every absolute mount point
   it names (`/boot/efi` among them) is created in the slot where missing, at every arm, because a
   slot written from an image holds only what the image names.
@@ -1478,10 +1504,18 @@ the one at the machine.
 
 A machine SDDM does not log in automatically is handled differently:
 
-- While SDDM is not set to log anyone in, and no user session has existed this boot, the login
-  screen staying up for a minute writes the `graphical` mark instead.
-- Once any user session has existed, a console login included, only a session's call counts. A
-  login screen that came back after a crashed session must not confirm the slot that crashed it.
+- While SDDM is not set to log anyone in, and no graphical user session has existed this boot,
+  the login screen staying up for a minute writes the `graphical` mark instead.
+- Once a graphical user session has existed, only a session's call counts. A login screen that
+  came back after a crashed session must not confirm the slot that crashed it.
+- A console login, on a text or serial terminal (an elogind session of type `tty`), is not a
+  graphical session. The login screen still confirms the boot after one, so a trial that an
+  administrator checked from the console is not rolled back for it.
+
+The login screen's minute is timed on the boot clock (`CLOCK_BOOTTIME`), never on the wall clock.
+chrony steps the wall clock back by hours on a machine whose hardware clock keeps local time east
+of UTC, as Windows keeps it, and a minute measured across that step would not end until the clock
+caught up.
 
 On such a machine the login screen is the graphical check, so a desktop that breaks only after a
 login is kept. System Versions > Start This Version Next Time on the other slot is the way back.
@@ -1763,7 +1797,7 @@ kernel.
 This section follows a kernel update from the package to the ESP: what the package installs, who
 copies it to where the boot loader reads it, and when that copy is refused.
 
-The `linux` package (kernel 7.3.8) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
+The `linux` package (kernel 7.3.9) installs its kernel as `/boot/vmlinuz-kdos`. Nothing boots
 that file until `kdos-bootctl deploy` copies it into its slot's directory on the ESP. Each root
 slot boots its own kernel from `EFI/kdos/<slot>/`, because a kernel's modules exist only in the
 root it was installed into.
@@ -2625,6 +2659,7 @@ and its `build.sh` is the script that builds it.)
 
 | Script | Installed by |
 |---|---|
+| `16_mqueue` | `kdos-appbox`; it starts nothing and mounts the POSIX message queue filesystem at `/dev/mqueue` (see [Mount points that must be right](#mount-points-that-must-be-right)) |
 | `16_run-media` | `kdos-appbox`; it starts nothing and makes `/run/media` (see [Mount points that must be right](#mount-points-that-must-be-right)) |
 | `31_babeld` | `babeld` |
 | `43_boltd` | `bolt` |
@@ -3080,6 +3115,12 @@ nothing else makes them on a fresh tmpfs.
   then stays empty and no X11 program opens, boxed ones included.
 - The second holds the session manager's ICE sockets. A directory made by the first session's
   `ksmserver` belongs to that user, and libICE refuses it to every other account.
+
+**`/dev/mqueue`.** `16_mqueue`, a service script the `kdos-appbox` package installs, mounts the
+POSIX message queue filesystem there. A box with a `/dev` of its own and the host's IPC namespace
+(`devices = private`, `ipc = shared`) is given the host's `/dev/mqueue` by podman, which refuses to
+create the box when nothing is mounted there. Like `/run/media` below, the step is in the package
+whose boxes need it, not in `rcS`.
 
 **`/run/media`.** `16_run-media`, a service script the `kdos-appbox` package installs, makes it,
 root-owned with mode `0755`. udisks mounts a removable device under `/run/media/<user>/<label>`,

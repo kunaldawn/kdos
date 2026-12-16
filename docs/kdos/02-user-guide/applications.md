@@ -809,7 +809,7 @@ The Meshtastic and RNode firmware images are ported as well, to flash a LoRa rad
 | Qucs-S | Circuit simulation over ngspice |
 | Digital, Logisim-evolution | Digital logic design and simulation for teaching |
 | PrusaSlicer, OrcaSlicer, Cura | Slice 3D models into G-code for a printer |
-| Blender | 3D modelling, sculpting, animation and rendering |
+| Blender | 3D modelling, sculpting, animation and rendering. Needs a processor with SSE4.2 ([Known gaps](../06-reference/known-gaps.md#blender-needs-a-processor-with-sse42)) |
 | LinuxCNC, bCNC, Candle, CNCjs | Drive a CNC machine or a laser |
 
 ### Science, data and development
@@ -1318,8 +1318,14 @@ live session keeps over its read-only medium.
 But the images and the box are written under `$HOME`, which on a live session is that overlay.
 It is held in memory and lost at power-off, unless the session has a persistence store
 (`kdos persist`; see
-[Boot and init](../03-architecture/boot-and-init.md#the-live-medium-and-persistence)). Install
-KDOS to disk to keep them.
+[Boot and init](../03-architecture/boot-and-init.md#the-live-medium-and-persistence)).
+
+Installing KDOS to disk keeps them only when the installed account keeps the live account's name,
+`kdos`, and the install is not an OEM one: every box was made for `/home/kdos`, and Podman refuses
+a store moved to another home. Under any other name the installer leaves them on the medium, and
+they are installed again after the first login; see
+[the alien app library](installation.md#the-alien-app-library) and
+[the known gap](../06-reference/known-gaps.md#boxed-applications-installed-in-the-live-session-reach-the-disk-only-under-the-name-kdos).
 
 Two commands report the situation. `kdos doctor` lists a `$HOME` on an overlay as a skipped check,
 and `kdos-box profile` prints a `!` line under such a box's `persistence`.
@@ -1442,6 +1448,11 @@ in its box.
 
 Some applications have no launcher, because they are command-line tools. `kdos app launch` on one
 of those says so and names `kdos app info`.
+
+A Debian package Discover installed in a box of its own, `deb.<package>`, is in no catalogue row.
+`kdos app launch deb.<package>` runs the launcher the install wrote for it,
+`~/.local/share/applications/deb.<package>.desktop`; a box with no such file is reported as not
+installed.
 
 **The first launch is slow.** A container has to be created or started, and its first process has
 to finish setting the box up before anything runs in it. A cold launch, with no container at all,
@@ -1812,6 +1823,14 @@ kdos-box rollback app.scribus before-plugin        # put one back
 kdos-box clone app.scribus scribus-test            # a new box on the same base, with the work copied
 kdos-box freeze app.scribus                        # what the box changed, captured as one pack
 ```
+
+A snapshot and a rollback copy the layer inside the box's own user namespace, where the files the
+box's root wrote can be read, so they run `podman unshare`. A snapshot whose copy fails is
+removed, and a rollback copies the snapshot beside the layer before it swaps the two, so one that
+fails leaves the layer as it was. A rollback refuses a box that is running, and releases the
+stopped box's stack first. `kdos-box clone` copies the layer the same way, and fails, leaving the
+new box with an empty layer, when the copy does. A directory the box deleted and made again comes
+back as an ordinary one; see [Known gaps](../06-reference/known-gaps.md#a-boxs-snapshot-does-not-keep-the-directories-it-replaced).
 
 `kdos-box freeze` packs only what the box has *written* over its base, which on a real working box
 is a small fraction of its whole root. A pack box is created over mounted packs rather than a

@@ -55,7 +55,7 @@ starts them too, unless you turn printing off in the installer. The installer ke
 service choices. The last field of each entry says whether the choice starts ticked, and CUPS
 starts ticked:
 
-<!-- kfs:include src/system/kinstall-core/conf.c lines=29-35 pin=09936ab49b18 -->
+<!-- kfs:include src/system/kinstall-core/conf.c lines=69-75 pin=09936ab49b18 -->
 
 Unticking it writes [`/etc/service.disabled/cups`]{.idx}, a marker file that tells the system not
 to start the service. That one marker covers the two companions as well. `81_cups-browsed` and

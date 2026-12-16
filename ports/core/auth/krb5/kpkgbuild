@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = krb5
-version     = 1.22.3
-release     = 2
+version     = 1.22.4
+release     = 1
 source      = https://kerberos.org/dist/krb5/${version%.*}/$name-$version.tar.gz
-sha256      = fe90af8441ad9fa9b064b8e53077cefb782a96f8a68276b031dc54af1789ff0b  krb5-1.22.3.tar.gz
+sha256      = f5e132ab96875c4baeadaa14073ee90c10af30da69c1be931a19410fd47cd06d  krb5-1.22.4.tar.gz
 description = Kerberos 5 authentication libraries and tools
 homepage    = https://web.mit.edu/kerberos/
 license     = MIT

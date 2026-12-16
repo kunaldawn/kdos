@@ -424,7 +424,10 @@ resource.
 
 A link is answered once the backend has read the machine, and an `appstream://` link once the
 AppStream pool has loaded as well. So when Discover is started on a link, or with its featured list
-cached, it opens the application rather than "No entry".
+cached, it opens the application rather than "No entry". An id the pool does not hold as written
+is looked up among Debian's desktop applications case-folded and without a trailing `.desktop`:
+the link's id is the URL's host, which Qt lowercases, and Debian's catalogue keeps legacy ids such
+as `org.gnome.SwellFoop.desktop`, so `appstream://org.gnome.SwellFoop` opens Swell Foop.
 
 ### Installing and removing
 
@@ -518,12 +521,22 @@ How a box is built and launched is in [kdos-appbox](kdos-appbox.md), and the pac
 **Opening a set or pack file.** You can open a `.ktar` set or a `.kpack` from Dolphin, from the
 stick offer of [kded-kdos](plasma-shell.md#kded-kdos) or from KRunner's medium rows. It opens in
 Discover through the hidden desktop entry, and the backend imports it offline and verifies every
-pack. Two kinds of file open as a page that installs nothing:
+pack. Four kinds of file open as a page that installs nothing. The backend reports each as
+`Broken`, and its Install button is greyed out:
 
 - A tar whose `SELECTION` names no application opens as a page that says "This file is not a KDOS
   set.".
+- A `.ktar` that is no readable tar opens as one that says "This file is not a readable .ktar
+  archive.".
 - A file `kdos-pack extract-meta` cannot read opens as one that says "This file is not a KDOS
   pack, or it is damaged.".
+- A pack `kdos-pack extract-meta` reads but `kdos-pack verify` refuses, because its payload or its
+  signature does not verify, opens under its own name, with a notice that says "kdos-pack refused
+  this file".
+
+Upstream Discover labels the button of a `Broken` resource "Loading…".
+`broken-install-label.patch` makes it read Install, so the page does not promise a result that
+never comes.
 
 ### Debian applications
 
@@ -540,7 +553,10 @@ search or a category asks for it, or when its box exists.
 **Search.** A search offers a Debian application only when every word of the query, case-folded,
 occurs in its name, its component id, its package name or one of its keywords. (Case-folded means
 compared without regard to capital letters.) AppStream's own search also matches summaries and
-descriptions, which over thousands of applications answers almost any query.
+descriptions, which over thousands of applications answers almost any query. A search or a
+category that reaches the Debian lane is answered once the AppStream pool has loaded, which takes a
+few seconds after Discover starts: Discover asks once, so an answer given before then would hold
+the host's applications alone.
 
 **Install.** Installing one runs `kdos-appbox install deb:<package>`, which builds a box named
 `deb.<package>` (each `+` in the package name spelled `_`). The backend reads that name back to
@@ -966,10 +982,13 @@ got.
 - **At the password.** Cancel in the password dialog ends it Cancelled too, with no error on the
   page. Before the helper's first line, pkexec answers for itself, with an exit code (the number a
   program returns when it ends):
-  - 126 when its dialog is dismissed, which ends the install Cancelled with nothing said;
-  - 127 with "Error executing command as another user: Not authorized", which ends it Cancelled
-    with a passive message that the password was not given or the account may not change the
-    system. KDE's agent answers Cancel with the same line polkit gives an account it refuses.
+  - 126 when its dialog is dismissed;
+  - 127 with "Error executing command as another user: Not authorized", which is how KDE's agent
+    answers Cancel, and an agent that gives up after wrong passwords.
+
+  Either ends the install Cancelled with nothing said: no message, no error sheet. Every
+  `io.kdos.ports` action asks for the administrator password, so polkit never refuses an account
+  without showing the dialog first.
 
   Any other pkexec exit, "No authentication agent found." among them, fails the install with
   pkexec's line, and so does a 126 or 127 the helper itself exits with after its first line.
@@ -1371,9 +1390,11 @@ When both exist, `kdos-sysupdated` runs `kdos-bootctl mark-good` once and writes
 desktop that crashes is the failure a trial exists to catch. polkit grants `io.kdos.slots.bless` to
 the active local session alone, with no password.
 
-**When the login screen counts.** The login screen counts only where nobody has logged in this boot
-and SDDM (the display manager, which shows the login screen) logs nobody in automatically. A login
-screen that came back because a session crashed therefore never confirms the slot that crashed it.
+**When the login screen counts.** The login screen counts only where nobody has logged in to a
+graphical session this boot and SDDM (the display manager, which shows the login screen) logs nobody
+in automatically. A login screen that came back because a session crashed therefore never confirms
+the slot that crashed it. A console login, on a text or serial terminal (an elogind session of type
+`tty`), is not a graphical session, so the login screen still confirms the boot after one.
 
 On such a machine the login screen is the graphical check, and a desktop that fails only after a
 login is kept. System Settings › System Versions › Start This Version Next Time on the other slot

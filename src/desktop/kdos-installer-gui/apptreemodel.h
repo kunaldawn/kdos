@@ -16,10 +16,13 @@
  * once. A port the live system holds (the dump's `present`) is installed
  * whatever is picked: it stays ticked, is never a pick, and adds nothing.
  *
- * NOTHING HERE RESOLVES A DEPENDENCY. The locks, the "needed by" names, the
- * "+N packages" counts and the native sizes come from `kinstall --dump
- * resolve --json` (applyResolution), the release's own solver; without one
- * they are unknown, and an unknown size or count is -1, never 0.
+ * NOTHING HERE RESOLVES A DEPENDENCY. A native row's size before any pick
+ * is the apps dump's, from the release's index (a program's own package, a
+ * group's the sum of its programs); the locks, the "needed by" names, the
+ * "+N packages" counts and the sizes the dump did not give come from
+ * `kinstall --dump resolve --json` (applyResolution), the release's own
+ * solver. Without an index they are unknown, and an unknown size or count
+ * is -1, never 0.
  */
 
 #pragma once

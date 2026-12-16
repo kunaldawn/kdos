@@ -175,6 +175,7 @@ private:
     PlanContext m_context;
     QHash<QString, KdosResource *> m_resources; // by KdosResource::key()
     QHash<QString, AppStream::Component> m_debianByPackage;
+    QHash<QString, QString> m_debianIdByKey; // each Debian desktop application's id, by its case-folded id without a trailing .desktop
     QHash<QString, AppStream::Component> m_portsByPackage;
     QHash<QString, AppStream::Component> m_binhostByPackage;
     QSet<QString> m_hostIds; // every component id and desktop-id launchable of the kdos-ports and kdos-binhost catalogues, without a trailing .desktop

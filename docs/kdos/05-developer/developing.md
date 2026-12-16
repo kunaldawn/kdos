@@ -393,7 +393,7 @@ targets take.
 | `clicheck` | Prove the command-line check can fail, then hold `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` to one convention (help on standard output and exit 0, a usage error on standard error and exit 2), each `kdos update` verb's and `kinstall`'s bash completion to the options its source parses, every bash and zsh completion to the verbs its program has, and the `kdos` subcommands to [The kdos command](../04-programs/kdos-command.md#finding-a-subcommand)'s table. See [Testing](testing.md#clicheckpy) | A C compiler, Python 3; `pkg-config` with `wayland-client` and `wayland-protocols` for `kdos-boxsock` |
 | `defaultscheck`, `xdgcheck` | Read every KDOS default for a KDE program back through the XDG configuration cascade against `testing/fixtures/defaultscheck/defaults.tsv`; check that KDOS's defaults stay in `/usr/share/kdos/xdg` and out of `/etc/xdg`. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
 | `lnfcheck`, `aboutcheck` | Hold the KDOS global themes and desks to what Plasma reads, and prove each of that check's verdicts can fail; prove each verdict of the About-page check can fail, the check itself needing a booted tree. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
-| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, and every port at v0.2's version and release with another recipe against `ports/kept-v0.3`, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes, and pass, saying so, when there is none and those hold (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
+| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, and every port at v0.2's version and release with another recipe against `ports/kept-v0.3`, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes. With none it passes when those hold and says the client was not run, so that pass is no evidence about the v0.2 client (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
 | `plasmatest` | The Qt half of the checks: build every KDOS Qt port with its QtTest suites, load its plugins, install its Plasma packages into a scratch root and lint its QML (`PLASMATEST_ARGS` reaches it, e.g. `--selftest`). Not part of `check`; it refuses on a host without the tools. See [Testing](testing.md#plasmatestsh) | The development image: `testing/devdeps-image.sh plasmatest` |
 | `anchorcheck`, `booknav`, `kfscheck` | Check every `#fragment` link in both books and the port notes; every chapter footer and *KDOS from Scratch*'s contents; that book's port notes, includes, patch headers, kernel option table and recipe stamp against the tree, and that its whole source generates without a warning (`KFSCHECK_ARGS` reaches it, e.g. `--strict`). See [Testing](testing.md#kfscheckpy) | Python 3 |
 | `booknav-write` | Rewrite every chapter footer of both books, and *KDOS from Scratch*'s contents | Python 3 |
@@ -1722,6 +1722,9 @@ How it runs matters in a few ways:
   user. Under a rootless one the output is already yours.
 - Run it under the engine that built `build/fs`. A rootless container sees a tree a rootful build
   made as nobody's, and the image stops at the first file only root may read.
+- It stops on a `build/fs` without `/usr/share/kdos/accounts-pristine/v0.2`, which the
+  `10_bootstrap:000_file_system.sh` step installs from `fs/`; the image's account files are made
+  from it (see the slot image, below).
 - It passes no `--prev`, so the image carries no
   [delta](../06-reference/glossary.md#delta) from an earlier release. For one, run the script by
   hand, as root (see the slot image, below).
@@ -2009,8 +2012,11 @@ that link each offered library (see
       `https://github.com/kunaldawn/kdos/releases/latest` answers must end in
       `/releases/tag/<tag>`. That costs no API quota, which the anonymous API spends per address.
     - Then every release of the repository is listed with the token, page by page. The run
-      refuses a draft still named `untagged-<hex>`, a release GitHub has detached from its tag,
-      and a second release titled `KDOS <tag>`, with or without its edition.
+      refuses a draft still named `untagged-<hex>` (a release GitHub has detached from its tag)
+      whose title is the tag's, `KDOS <tag>` with or without its edition or `KDOS <tag>: …`, and
+      a second release titled `KDOS <tag>`. A detached draft titled for any other release is
+      printed as a `WARNING` and does not change the exit status, because the release this run
+      published is already public and Latest; delete it on the releases page.
 
 The draft is visible only to the repository's writers, so the assets go out together when you
 publish it. Once it is Latest, an installed machine takes its tree the next time someone asks for
@@ -2041,9 +2047,19 @@ build/image-upper` has the script mount that layer read-only over `--root build/
 - Without `--upper` the root is `build/fs` itself. That is right for a `KDOS_IMAGE=full` build,
   and makes an image of every package for a base one.
 
-A layer of the run's own goes on top with `/mnt`, `/media` and an empty `/boot/efi`. The manifest
-therefore names the [ESP](../06-reference/glossary.md#esp) mount point. A v0.2 machine's apply
-makes no fstab mount points, and would otherwise delete it.
+A layer of the run's own goes on top with `/mnt`, `/media`, an empty `/boot/efi` and the account
+files. The manifest therefore names the [ESP](../06-reference/glossary.md#esp) mount point. A v0.2
+machine's apply makes no fstab mount points, and would otherwise delete it.
+
+The layer's `/etc/passwd`, `group`, `shadow`, `gshadow`, `subuid` and `subgid` are the root's less
+every person's account `/usr/share/kdos/accounts-pristine/v0.2` names (a number in the root's
+`login.defs` range for one), which is the live account `kdos` and its group, so the image's account
+files differ from the ISO's. A v0.2 machine's apply adds every account only the slot has, and would
+otherwise give a machine whose installer renamed or dropped `kdos` a second account at the owner's
+uid 1000. The system accounts stay, because a `postinstall.sh` the update runs in the slot reads
+the slot's own files (see [Account lists](../03-architecture/packaging.md#account-lists)). The run stops on a root without
+that list, which `build/fs` has once `fs/` has been installed into it
+(`10_bootstrap:000_file_system.sh`).
 
 ```sh
 script/release-image.sh --root build/fs --upper build/image-upper --out build/release/<tag>/image \
@@ -2132,11 +2148,13 @@ on anything a v0.2 machine would refuse or break on:
 See [updatecompat.sh](testing.md#updatecompatsh).
 
 **How a download is checked.** Someone who downloads the release checks it, in the directory
-holding the ISO and `SHA256SUMS`, with the command below. It hashes each downloaded file and
-compares the result with the list:
+holding the ISO and `SHA256SUMS`, with the command below. It takes the ISO's line from the list
+and checks the file against it. GNU's `--ignore-missing` would do the same for every downloaded
+file, but BusyBox's `sha256sum` refuses that option, so the published command selects the line
+instead:
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing
+grep ' kdos-<tag>.iso$' SHA256SUMS | sha256sum -c
 ```
 
 A release whose ISO is stored as `kdos-<tag>.iso.part01`, `.part02`, … is joined first, in a

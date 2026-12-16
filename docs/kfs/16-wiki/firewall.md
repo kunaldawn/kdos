@@ -8,7 +8,8 @@ The policy has three parts:
 
 - **Incoming traffic that nobody asked for is dropped**, apart from the few things a workstation
   has to receive: ICMP, mDNS, DHCPv6, NetBIOS name replies, WS-Discovery replies from the local
-  network, and a [hotspot]{.idx}'s DHCP and DNS requests.
+  network, `kdos share`'s croc announcement and connections from the local network, and a
+  [hotspot]{.idx}'s DHCP and DNS requests.
 - **Nothing is forwarded** (passed from one network to another through this machine) but the
   traffic of a hotspot, rootful containers and libvirt guests. A rootful container is one that
   root started.

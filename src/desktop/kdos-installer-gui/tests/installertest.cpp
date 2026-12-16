@@ -551,6 +551,10 @@ private Q_SLOTS:
         QCOMPARE(parse(a.toText()).value(QStringLiteral("autologin")), QStringLiteral("yes"));
         QCOMPARE(parse(a.toText()).value(QStringLiteral("luks_passphrase")), QStringLiteral("pp"));
 
+        QCOMPARE(parse(a.toText()).value(QStringLiteral("luks_console_ack")), QStringLiteral("0"));
+        a.setProperty("luksConsoleAck", true);
+        QCOMPARE(parse(a.toText()).value(QStringLiteral("luks_console_ack")), QStringLiteral("1"));
+
         a.setProperty("oem", true);
         const auto o = parse(a.toText());
         QCOMPARE(o.value(QStringLiteral("oem")), QStringLiteral("1"));
@@ -566,6 +570,47 @@ private Q_SLOTS:
         QCOMPARE(p.value(QStringLiteral("groups")), QStringLiteral("office"));
         QCOMPARE(p.value(QStringLiteral("ports")), QStringLiteral("krita gimp"));
         QCOMPARE(p.value(QStringLiteral("apps")), QStringLiteral("dev app.scribus"));
+    }
+
+    /* The probe is asked again whenever the box store's fate changes: the
+     * alien-app box, OEM, and a user name becoming or ceasing to be kdos,
+     * the Account page's answers coming after the Disk page's probe. Any
+     * other name change leaves the key alone. */
+    void probeKeyFollowsStoreKept()
+    {
+        Answers a;
+        QVERIFY(!a.storeKept());
+        const QString unnamed = a.probeKey();
+        a.setProperty("username", QStringLiteral("ann"));
+        QCOMPARE(a.probeKey(), unnamed);
+        a.setProperty("username", QStringLiteral("kdos"));
+        QVERIFY(a.storeKept());
+        const QString kept = a.probeKey();
+        QVERIFY(kept != unnamed);
+        a.setProperty("oem", true);
+        QVERIFY(!a.storeKept());
+        QCOMPARE(a.probeKey(), unnamed);
+        a.setProperty("oem", false);
+        QCOMPARE(a.probeKey(), kept);
+        a.setProperty("alienApps", false);
+        QVERIFY(!a.storeKept());
+        QCOMPARE(a.probeKey(), unnamed);
+        a.setProperty("alienApps", true);
+        a.setProperty("username", QStringLiteral("bob"));
+        QCOMPARE(a.probeKey(), unnamed);
+    }
+
+    /* kb_keymap_misses' rule, on a dump's `differ` and `same`: ASCII in
+     * `differ` and anything else outside `same` is a miss, each named once,
+     * a control character as U+FFFD. */
+    void consoleMisses()
+    {
+        const QVariantMap de{{QStringLiteral("differ"), QStringLiteral("^`")}, {QStringLiteral("same"), QStringLiteral("äöüß")}};
+        QCOMPARE(Backend::keymapMisses(de, QStringLiteral("Grüße-zZ~")), QString());
+        QCOMPARE(Backend::keymapMisses(de, QStringLiteral("a^b^€")), QStringLiteral("^€"));
+        QCOMPARE(Backend::keymapMisses(de, QStringLiteral("a\tb")), QString(QChar(0xfffd)));
+        QCOMPARE(Backend::keymapMisses(QVariantMap(), QStringLiteral("abc")), QString());
+        QCOMPARE(Backend::keymapMisses(QVariantMap(), QStringLiteral("é𝄞")), QStringLiteral("é𝄞"));
     }
 
     void names()
@@ -900,6 +945,41 @@ private Q_SLOTS:
         h.toggle(row(h, "kde-games"));
         QCOMPARE(check(row(h, "kde-games")), Qt::Checked);
         QVERIFY(h.picks().value(QStringLiteral("groups")).toStringList().isEmpty());
+    }
+
+    /* With the index in the cache the apps dump sizes every native row,
+     * and the tree shows those sizes before anything is ticked: a member's
+     * its own package's, a group's the dump's sum. A member the dump does
+     * not size stays unknown until a resolution learns it. */
+    void nativeSizesBeforeAnyPick()
+    {
+        AppTreeModel m;
+        QVariantMap dump = appsDump();
+        QVariantMap g = dump.value(QStringLiteral("native")).toList().at(1).toMap();
+        QVariantList members = g.value(QStringLiteral("members")).toList();
+        const qint64 sizes[] = {500000, 4000000, -1};
+        for (int i = 0; i < members.size(); ++i) {
+            QVariantMap mm = members.at(i).toMap();
+            mm[QStringLiteral("bytes")] = sizes[i] < 0 ? QVariant::fromValue(nullptr) : QVariant(sizes[i]);
+            members[i] = mm;
+        }
+        g[QStringLiteral("members")] = members;
+        g[QStringLiteral("bytes")] = QVariant::fromValue(nullptr);
+        QVariantMap sized = g;
+        sized[QStringLiteral("id")] = QStringLiteral("sized");
+        QVariantList two = members.mid(0, 2);
+        sized[QStringLiteral("members")] = two;
+        sized[QStringLiteral("bytes")] = 4000000;
+        dump[QStringLiteral("native")] = QVariantList{g, sized};
+        dump.remove(QStringLiteral("groups"));
+        m.load(dump);
+
+        QCOMPARE(check(row(m, "kbounce")), Qt::Unchecked);
+        QCOMPARE(row(m, "kbounce").data(AppTreeModel::SizeRole).toLongLong(), 4000000);
+        QCOMPARE(row(m, "kgoldrunner").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "kpat").data(AppTreeModel::SizeRole).toLongLong(), 0);
+        QCOMPARE(row(m, "kde-games").data(AppTreeModel::SizeRole).toLongLong(), -1);
+        QCOMPARE(row(m, "sized").data(AppTreeModel::SizeRole).toLongLong(), 4000000);
     }
 
     void languageGroupStartsTickedWithWhy()
@@ -1577,6 +1657,36 @@ private Q_SLOTS:
         QVERIFY(log->all().isEmpty());
     }
 
+    /* The Packs step's notes restate the line `kdos update install` just
+     * printed, the group's id before it: in the console and the saved log
+     * each is one row, the line's. A note that says something new is kept. */
+    void logModelNoteRestatingLineIsOneRow()
+    {
+        EventStream s;
+        LogModel *log = s.log();
+        QVERIFY(s.feed(QByteArrayLiteral(
+            "{\"t\":\"plan\",\"steps\":[{\"index\":0,\"title\":\"Packs\",\"detail\":\"\",\"state\":\"pending\"}]}\n"
+            "{\"t\":\"S\",\"step\":0,\"title\":\"Packs\"}\n"
+            "{\"t\":\"L\",\"text\":\"$ kdos update install --prebuilt kde-games\"}\n"
+            "{\"t\":\"L\",\"text\":\"==> kde-games: kpat (1 of 2)\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"kde-games: kpat (1 of 2)\"}\n"
+            "{\"t\":\"L\",\"text\":\"==> downloading kpat-26.12.0-1.tar.xz (1.3M)\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"kde-games: downloading kpat-26.12.0-1.tar.xz (1.3M)\"}\n"
+            "{\"t\":\"L\",\"text\":\"==> downloading bovo-26.12.0-1.tar.xz (187K)\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"kde-games: downloading bovo-26.12.0-1.tar.xz (187K)\"}\n"
+            "{\"t\":\"N\",\"step\":0,\"text\":\"kde-games: 2 of 2\"}\n"
+            "{\"t\":\"exit\",\"status\":0}\n")));
+        QCOMPARE(log->all(),
+                 (QStringList{
+                     QStringLiteral("==> Packs"),
+                     QStringLiteral("$ kdos update install --prebuilt kde-games"),
+                     QStringLiteral("==> kde-games: kpat (1 of 2)"),
+                     QStringLiteral("==> downloading kpat-26.12.0-1.tar.xz (1.3M)"),
+                     QStringLiteral("==> downloading bovo-26.12.0-1.tar.xz (187K)"),
+                     QStringLiteral("kde-games: 2 of 2"),
+                 }));
+    }
+
     /* A hundred thousand lines, as a copy that cannot read a tree of files
      * sends them: the view is offered the newest DisplayCap, the saved log
      * keeps every one, and reading them stays quick. */
@@ -2176,7 +2286,7 @@ private Q_SLOTS:
               "    property bool busy: false\n"
               "    property string release: \"0.3\"\n"
               "    property string releaseName: \"KDOS 0.3 — Winter edition\"\n"
-              "    property var timeZones: [\"UTC\"]\n"
+              "    property var timeZones: [\"UTC\", \"Europe/Berlin\", \"Europe/Paris\"]\n"
               "    property QtObject answers: QtObject {\n"
               "        signal changed()\n"
               "        property string timezone: \"UTC\"\n"
@@ -2261,6 +2371,30 @@ private Q_SLOTS:
         QVERIFY(machine->property("visible").toBool());
         window->setWidth(900);
         QTRY_VERIFY(banner->property("visible").toBool());
+
+        /* A filter that leaves the chosen zone out keeps it chosen: the
+         * combo shows the zone alone, whole, and the line under it says
+         * what the filter did; with the zone among the matches the line
+         * is gone. */
+        QObject *filter = page->findChild<QObject *>(QStringLiteral("zoneFilter"));
+        QObject *zone = page->findChild<QObject *>(QStringLiteral("zone"));
+        QObject *hint = page->findChild<QObject *>(QStringLiteral("zoneHint"));
+        QVERIFY(filter && zone && hint);
+        QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
+        QCOMPARE(hint->property("visible").toBool(), false);
+        filter->setProperty("text", QStringLiteral("zzz"));
+        QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
+        QCOMPARE(hint->property("visible").toBool(), true);
+        QCOMPARE(hint->property("text").toString(), QStringLiteral("No zone matches the filter; UTC stays chosen."));
+        filter->setProperty("text", QStringLiteral("europe"));
+        QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
+        QCOMPARE(zone->property("currentIndex").toInt(), -1);
+        QCOMPARE(hint->property("visible").toBool(), true);
+        QCOMPARE(hint->property("text").toString(), QStringLiteral("UTC is not among the matches; choose one to change it."));
+        filter->setProperty("text", QString());
+        QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
+        QCOMPARE(zone->property("currentIndex").toInt(), 0);
+        QCOMPARE(hint->property("visible").toBool(), false);
     }
 
     /* A disk and what an erase destroys, in the words the Disk page's row,
@@ -2523,8 +2657,12 @@ private Q_SLOTS:
               "import QtQuick\n"
               "QtObject {\n"
               "    property var plan: ({ab: false})\n"
+              "    property var consoleKeymap: ({keymap: \"de-latin1-nodeadkeys\", latin: true, judged: true})\n"
+              "    function refreshConsoleKeymap() {}\n"
+              "    function consoleMisses(s) { return s.indexOf(\"^\") >= 0 ? \"^\" : \"\"; }\n"
               "    property QtObject answers: QtObject {\n"
               "        property bool luks: true\n"
+              "        property bool luksConsoleAck: false\n"
               "        property string plan: \"wipe\"\n"
               "        property string swap: \"file\"\n"
               "        property bool autologin: false\n"
@@ -2563,7 +2701,9 @@ private Q_SLOTS:
                     "    function topOf(item) { return item.mapToItem(null, 0, 0).y; }\n"
                     "    property real pageWidth: pageItem.width\n"
                     "    property string problem: pageItem.problem\n"
+                    "    property bool complete: pageItem.complete\n"
                     "    function setSwap(s) { Backend.answers.swap = s; }\n"
+                    "    function setAck(on) { Backend.answers.luksConsoleAck = on; }\n"
                     "    "
                   + page.toUtf8()
                   + " { id: pageItem; x: Kirigami.Units.gridUnit * 11; width: parent.width - x; height: parent.height }\n"
@@ -2694,6 +2834,22 @@ private Q_SLOTS:
             QVERIFY(QMetaObject::invokeMethod(window, "setSwap", Q_ARG(QVariant, QStringLiteral("partition"))));
             QVERIFY(window->property("problem").toString().contains(QStringLiteral("cannot have a swap partition")));
             QVERIFY(QMetaObject::invokeMethod(window, "setSwap", Q_ARG(QVariant, QStringLiteral("file"))));
+
+            /* A character the boot prompt's keymap types on another key
+             * holds the page until the person says the passphrase can be
+             * typed there; a new passphrase takes that word back. */
+            first->setProperty("text", QStringLiteral("a^b"));
+            second->setProperty("text", QStringLiteral("a^b"));
+            QVERIFY(!window->property("complete").toBool());
+            QVERIFY(window->property("problem").toString().contains(QStringLiteral("confirm that you can type it at the boot prompt")));
+            QVERIFY(QMetaObject::invokeMethod(window, "setAck", Q_ARG(QVariant, true)));
+            QVERIFY(window->property("complete").toBool());
+            first->setProperty("text", QStringLiteral("a^bc"));
+            second->setProperty("text", QStringLiteral("a^bc"));
+            QVERIFY(!window->property("complete").toBool());
+            first->setProperty("text", QStringLiteral("abc"));
+            second->setProperty("text", QStringLiteral("abc"));
+            QVERIFY(window->property("complete").toBool());
         }
     }
 
@@ -2995,6 +3151,114 @@ private Q_SLOTS:
         } else {
             QVERIFY2(p.top() >= t.bottom(), qPrintable(where));
         }
+    }
+
+    /* The panel's height. Beside the tree it is as tall as the page's view
+     * leaves it, its list taking what the rest of it does not, and it
+     * stays in the view while the page scrolls the tree under it, the
+     * totals with it. Under the tree its list is kept to the cap it has
+     * there, so the totals follow close below. */
+    void appsPanelHeight()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve-many.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        b.appTree()->toggle(row(*b.appTree(), "kde-games"));
+        QTRY_VERIFY_WITH_TIMEOUT(resolved.count() > 0 && !b.resolving(), 5000);
+        const auto rect = [](QQuickItem *item) {
+            return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        };
+
+        qreal capped = 0;
+        for (const int px : {1024, 1366}) {
+            QTemporaryDir pages;
+            QVERIFY(pages.isValid());
+            QQmlApplicationEngine engine;
+            PageStrings strings;
+            QWindow *window = loadAppsPage(engine, strings, pages, b, px, "({ binhost: true })");
+            QVERIFY(window);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QQuickItem *page = named(window, QStringLiteral("page"));
+            QQuickItem *panel = named(window, QStringLiteral("willInstall"));
+            QQuickItem *list = named(window, QStringLiteral("packages"));
+            QQuickItem *tree = named(window, QStringLiteral("tree"));
+            QVERIFY(page && panel && list && tree);
+            QTRY_COMPARE(list->property("count").toInt(), 44);
+            QTRY_VERIFY(list->height() > 0);
+            if (px == 1024) {
+                capped = list->height();
+                QVERIFY2(list->property("contentHeight").toReal() > capped, "44 packages fit under the cap");
+                continue;
+            }
+            /* Grow the tree past the view, so the page scrolls. */
+            QMetaObject::invokeMethod(tree, "expandRecursively");
+            auto *view = qobject_cast<QQuickItem *>(page->property("contentItem").value<QObject *>());
+            QVERIFY(view);
+            QTRY_VERIFY(view->property("contentHeight").toReal() > view->height() + 100);
+
+            const QRectF pg = rect(page);
+            QTRY_VERIFY2(list->height() > capped + 100, qPrintable(QStringLiteral("list %1 high, %2 under the tree").arg(list->height()).arg(capped)));
+            QTRY_VERIFY2(rect(panel).bottom() <= pg.bottom() + 0.5,
+                         qPrintable(QStringLiteral("panel ends at %1, the page at %2").arg(rect(panel).bottom()).arg(pg.bottom())));
+            QVERIFY2(rect(panel).bottom() > pg.bottom() - 100,
+                     qPrintable(QStringLiteral("panel ends at %1, the page at %2").arg(rect(panel).bottom()).arg(pg.bottom())));
+
+            view->setProperty("contentY", view->property("contentHeight").toReal() - view->height());
+            QTRY_VERIFY2(rect(panel).top() >= pg.top() - 0.5 && rect(panel).bottom() <= pg.bottom() + 0.5,
+                         qPrintable(QStringLiteral("scrolled, the panel is at %1..%2, the page %3..%4")
+                                        .arg(rect(panel).top()).arg(rect(panel).bottom()).arg(pg.top()).arg(pg.bottom())));
+            QVERIFY(rect(panel).left() >= rect(tree).right());
+        }
+    }
+
+    /* Beside the tree, a panel whose boxed picks leave its list no room in
+     * the view is taller than the view: its totals still come into view,
+     * inside the panel, once the page is scrolled to its end. */
+    void appsPanelTotalsReachable()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront path(dir);
+        Backend b(fakeKinstall(dir, "resolve-many-boxed.json"));
+        QSignalSpy apps(&b, &Backend::appsChanged);
+        QSignalSpy resolved(&b, &Backend::resolutionChanged);
+        b.refreshApps();
+        QTRY_COMPARE_WITH_TIMEOUT(apps.count(), 2, 5000);
+        b.appTree()->toggle(row(*b.appTree(), "kde-games"));
+        QTRY_VERIFY_WITH_TIMEOUT(resolved.count() > 0 && !b.resolving(), 5000);
+        const auto rect = [](QQuickItem *item) {
+            return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        };
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadAppsPage(engine, strings, dir, b, 1366, "({ binhost: true })");
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem *page = named(window, QStringLiteral("page"));
+        QQuickItem *panel = named(window, QStringLiteral("willInstall"));
+        QQuickItem *list = named(window, QStringLiteral("packages"));
+        QQuickItem *tree = named(window, QStringLiteral("tree"));
+        QQuickItem *free = named(window, QStringLiteral("freeAfter"));
+        QVERIFY(page && panel && list && tree && free);
+        QTRY_COMPARE(list->property("count").toInt(), 44);
+        QMetaObject::invokeMethod(tree, "expandRecursively");
+        auto *view = qobject_cast<QQuickItem *>(page->property("contentItem").value<QObject *>());
+        QVERIFY(view);
+        QTRY_VERIFY(view->property("contentHeight").toReal() > view->height() + 100);
+        QVERIFY(list->height() > 0);
+
+        view->setProperty("contentY", view->property("contentHeight").toReal() - view->height());
+        const QRectF pg = rect(page);
+        QTRY_VERIFY2(rect(free).bottom() <= rect(panel).bottom() + 0.5 && rect(free).top() >= pg.top() - 0.5 && rect(free).bottom() <= pg.bottom() + 0.5,
+                     qPrintable(QStringLiteral("free after at %1..%2, the panel ends at %3, the page %4..%5")
+                                    .arg(rect(free).top()).arg(rect(free).bottom()).arg(rect(panel).bottom()).arg(pg.top()).arg(pg.bottom())));
+        QVERIFY(rect(panel).left() >= rect(tree).right());
     }
 
     /* The "Will be installed" list is one Tab stop, framed while it holds

@@ -404,7 +404,11 @@ graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/hin.trainedda
 graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/chi_sim.traineddata  tessdata/chi_sim.traineddata
 graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/jpn.traineddata      tessdata/jpn.traineddata
 boxgraft data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tessdata
-app app.maxima       rt-sci       maxima wxmaxima
+# Maxima's share library (draw, distrib and the rest that wxMaxima's menus
+# load) and the gnuplot every plot is drawn by are only recommended, and a
+# store build installs no recommends: without them nothing plots and no share
+# package loads.
+app app.maxima       rt-sci       maxima wxmaxima maxima-share gnuplot-x11
 # VSCodium is MIT, has no telemetry, and is not in Debian — it is published as
 # a .deb on its own releases page. `deb` fetches it; apt resolves what it needs.
 app app.vscodium     rt-electron  ca-certificates curl
@@ -574,7 +578,9 @@ app app.audio-plugins   rt-media     lsp-plugins-jack lsp-plugins-lv2 x42-plugin
 # rt-media's route to the host's PipeWire itself, pipewire-jack and the env
 # line above.
 app app.sonicpi          rt-qt        sonic-pi supercollider csound puredata pipewire-jack
-app app.vorta            rt-qt        vorta
+# Vorta drives borg, over ssh for a remote repository; trixie's package only
+# recommends both, and without borg it opens on 'No Borg Binary Found'.
+app app.vorta            rt-qt        vorta borgbackup openssh-client
 
 # C5/C6 — home, records, education, the professions
 app app.claws-mail       rt-gtk       claws-mail
@@ -890,7 +896,7 @@ about app.logseq              AGPL-3.0-only|Logseq|https://logseq.com/|Logseq is
 meta app.luminance-hdr        Luminance HDR|Graphics|321761280|Merge bracketed exposures into one high dynamic range image and tone-map it
 meta app.lutris               Lutris|Game|350403051|Install and run Windows and emulated games, through Wine and more
 about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris installs and runs games from many sources, Windows games through Wine among them, from scripts its community writes. It runs on the catalogue's Wine runtime. Its publisher's .deb is fetched from GitHub when it is installed.
-meta app.maxima               wxMaxima|Education|462189568|A graphical user interface for Maxima, a powerful computer algebra system
+meta app.maxima               wxMaxima|Education|505425920|A graphical user interface for Maxima, a powerful computer algebra system
 meta app.mesa-utils          mesa-utils|Development|11134976|glxgears, glxinfo and es2gears — what a GL problem is diagnosed with
 meta app.meld                 Meld|Development|36488192|Compare and merge your files
 meta app.meshlab              MeshLab|Graphics|41948160|View and process meshes
@@ -928,7 +934,7 @@ meta app.telegram             Telegram|Network|290898146|Cloud-based messaging, 
 about app.telegram            GPL-3.0-only|Telegram|https://desktop.telegram.org/|Telegram Desktop is the official client for the Telegram messaging service. Its publisher's Linux release is fetched from telegram.org when it is installed, and it updates itself inside its box.
 meta app.tor-browser          Tor Browser|Network|377243179|Browse privately through the Tor network
 about app.tor-browser         MPL-2.0|The Tor Project|https://www.torproject.org/|Tor Browser routes everything it loads through the Tor network and resists fingerprinting. The newest release is fetched from the Tor Project when it is installed and accepted only when it is signed by the Tor Browser developers' key; it updates itself inside its box.
-meta app.vorta                Vorta|Utility|52883456|Backup client
+meta app.vorta                Vorta|Utility|62262272|Backup client
 meta app.vscodium             VSCodium|Development|634330112|Code editor: VS Code built from its open-source repository, without telemetry
 about app.vscodium            MIT|VSCodium|https://vscodium.com/|VSCodium is a community-driven, freely licensed binary distribution of Microsoft's editor VS Code, built from its open source repository without Microsoft's telemetry and branding.
 meta app.joplin               Joplin|Office|652459008|Notes and to-do lists in Markdown, synchronised through a cloud of your choice

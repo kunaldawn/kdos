@@ -35,6 +35,7 @@
  * write, and a shell in the middle turns either into an injection point.
  * ---------------------------------
  */
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,15 +65,22 @@
 #define XDG_OPEN_PROG "/usr/bin/xdg-open"
 
 /*
- * THE "OPEN WITH" CHOOSER IS THE PORTAL'S. OpenURI with `ask` set puts up the
- * desktop's own application chooser — xdg-desktop-portal-kde's — and launches
- * what is picked through its desktop entry, which for a boxed application is
- * the generated launcher, so the chooser lists host and boxed handlers alike.
- * This process is not sandboxed, so the portal takes a `file://` URI from it.
+ * THE "OPEN WITH" CHOOSER IS THE PORTAL'S. OpenURI's methods with `ask` set put
+ * up the desktop's own application chooser — xdg-desktop-portal-kde's — and
+ * launch what is picked through its desktop entry, which for a boxed
+ * application is the generated launcher, so the chooser lists host and boxed
+ * handlers alike.
+ *
+ * A FILE GOES BY DESCRIPTOR. OpenURI takes a URL and refuses a `file://` one
+ * from every caller, sandboxed or not; it refuses it after the call has
+ * returned its request handle, so the refusal is a Response nobody here reads
+ * and the click opens nothing. OpenFile takes a descriptor on the file, which
+ * gdbus passes when an argument is `handle N` and N is open in it.
  */
-#define PORTAL_DEST   "org.freedesktop.portal.Desktop"
-#define PORTAL_PATH   "/org/freedesktop/portal/desktop"
-#define PORTAL_METHOD "org.freedesktop.portal.OpenURI.OpenURI"
+#define PORTAL_DEST      "org.freedesktop.portal.Desktop"
+#define PORTAL_PATH      "/org/freedesktop/portal/desktop"
+#define PORTAL_OPEN_URI  "org.freedesktop.portal.OpenURI.OpenURI"
+#define PORTAL_OPEN_FILE "org.freedesktop.portal.OpenURI.OpenFile"
 
 /* ── path -> MIME ──────────────────────────────────────────────────────── */
 
@@ -193,7 +201,8 @@ static void exec_to_argv(const char *exec, char *const *files, int nfiles,
  * Hand the whole question to the portal's chooser. It reads the same
  * associations this file does, so there is nothing to pass but the files — a
  * candidate list would be a second copy of the resolution, going stale the
- * moment an app is installed. One request per file, because OpenURI takes one.
+ * moment an app is installed. One request per file, because OpenFile and
+ * OpenURI each take one.
  * 0 when every request was accepted; the caller falls back to the first
  * candidate otherwise, because losing a dialog is a worse desktop and losing
  * the click a broken one.
@@ -201,14 +210,20 @@ static void exec_to_argv(const char *exec, char *const *files, int nfiles,
 static int portal_choose(int argc, char **argv)
 {
 	for (int i = 0; i < argc; i++) {
-		char m[MIME_MAX], uri[PATH_MAX * 3 + 16], out[256];
+		char m[MIME_MAX], handle[32], out[256];
 		const char *arg = kxdg_mime_for_arg(argv[i], m, sizeof(m));
+		int url = !strncmp(m, "x-scheme-handler/", 17);
+		int fd = -1, rc;
 		KbArgv a = {0};
 
-		if (arg[0] == '/')
-			kb_uri_file(arg, uri, sizeof(uri));
-		else
-			kb_strlcpy(uri, arg, sizeof(uri));
+		/* Not O_CLOEXEC: gdbus must inherit it to pass it on. Non-blocking,
+		 * so a FIFO named on the command line does not hang the open. */
+		if (!url) {
+			fd = open(arg, O_RDONLY | O_NOCTTY | O_NONBLOCK);
+			if (fd < 0)
+				return -1;
+			snprintf(handle, sizeof(handle), "handle %d", fd);
+		}
 		kb_argv_add(&a, "gdbus");
 		kb_argv_add(&a, "call");
 		kb_argv_add(&a, "--session");
@@ -219,12 +234,15 @@ static int portal_choose(int argc, char **argv)
 		kb_argv_add(&a, "--object-path");
 		kb_argv_add(&a, PORTAL_PATH);
 		kb_argv_add(&a, "--method");
-		kb_argv_add(&a, PORTAL_METHOD);
+		kb_argv_add(&a, url ? PORTAL_OPEN_URI : PORTAL_OPEN_FILE);
 		kb_argv_add(&a, "");
-		kb_argv_add(&a, uri);
+		kb_argv_add(&a, url ? arg : handle);
 		kb_argv_add(&a, "{'ask': <true>}");
 		kb_argv_end(&a);
-		if (kb_run_capture(&a, out, sizeof(out)) != 0)
+		rc = kb_run_capture(&a, out, sizeof(out));
+		if (fd >= 0)
+			close(fd);
+		if (rc != 0)
 			return -1;
 	}
 	return 0;

@@ -102,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4449-4461 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4534-4546 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -181,7 +181,7 @@ The `\$` in this excerpt is the generator's escaping:
 the init is written by a heredoc (a block of text inside a shell script), and the generated script
 has a plain `$`.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=901-965 pin=ea319d41ab75 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=920-984 pin=ea319d41ab75 -->
 
 The second half, confirming the boot, runs in the started system. A boot is **confirmed** (kept as
 the slot to start from now on) by two marks, both files owned by root under `/run/kdos/bless/`.
@@ -203,8 +203,10 @@ What counts as the desktop being up depends on the machine:
   automatically, the login screen staying up for a minute earns the same mark. A desktop that
   breaks only after someone logs in is therefore kept; the way back is
   **System Versions > Start This Version Next Time** on the other slot.
-- **Once anyone has logged in during a boot,** only the session's own `Bless` counts, so a login
-  screen that came back because the session crashed confirms nothing.
+- **Once someone has logged in to a graphical session during a boot,** only the session's own
+  `Bless` counts, so a login screen that came back because the session crashed confirms nothing.
+  A console login, on a text or serial terminal, is not a graphical session: the login screen
+  still earns the mark after one, so checking a trial from the console does not roll it back.
 - **With no display manager** (the program that shows the login screen) started by
   `/etc/inittab`, there is no graphical half to wait for, and the first mark alone is enough.
 
@@ -337,7 +339,7 @@ Three things about `set-slot` are useful to know:
   `The other version, for one boot; nothing changes`, once slot B has a kernel
   and the release record `deploy` writes beside it on the ESP.
 
-`deploy` reports that kernel as `slot b boots 7.3.8 from EFI/kdos/b`. Until then, `try b`
+`deploy` reports that kernel as `slot b boots 7.3.9 from EFI/kdos/b`. Until then, `try b`
 refuses with
 `` bootctl: slot b has no kernel on the ESP — run `kdos-bootctl deploy <its root> b` first ``.
 
@@ -409,7 +411,7 @@ carries the running root's configuration into it, file by file under `/etc`:
 |---|---|
 | Never edited: installed by a package, or shipped by a KDOS release that no package installed (`os-release`, `inittab`, the service scripts, the CA bundle), with the bytes the package database or the release's list in `/usr/share/kdos/etc-pristine/` gives | The slot's own copy, which is the newer default |
 | Edited, or named by neither (the hostname as the installer wrote it, host keys, network profiles) | The running root's copy; a different copy the slot held is kept beside it as `<file>.kdos-new`, or as the hidden `.<file>.kdos-new` inside a directory whose name ends in `.d`, since a program that reads such a directory whole, as SDDM reads `sddm.conf.d`, would read a visible copy as configuration too |
-| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has |
+| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, less the accounts the machine removed: those a list in `/usr/share/kdos/accounts-pristine/` names and the running root lacks. A slot armed by KDOS 0.2, which reads no list, gets no `kdos` back, because the slot image's account files leave out the live account; a system account the owner removed comes back through 0.2's carry, locked |
 | `fstab` | The running root's, with the slot's own root line; every absolute mount point it names, `/boot/efi` among them, is created in the slot where it is missing (mode 0755, owned by root), so the slot mounts the ESP and can confirm its boot |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
 
@@ -596,8 +598,8 @@ other slot is the confirmed way back, and neither is written until the trial is 
 back. Wait for the confirmation:
 
 - a minute into the session;
-- or, on a machine SDDM does not log in automatically and before anyone has logged in, a minute at
-  the login screen.
+- or, on a machine SDDM does not log in automatically and before anyone has logged in to a
+  graphical session, a minute at the login screen. A console login does not count as one.
 
 If the refusal stays, check `ls /run/kdos/bless/`: `userspace` and `graphical` both present and no
 `confirmed` means kdos-sysupdated has not run; see `service status sysupdated`.
@@ -606,8 +608,8 @@ If the refusal stays, check `ls /run/kdos/bless/`: `userspace` and `graphical` b
 has to hold for a confirmation:
 
 - The session must stay up for a minute with `kdos-session-good.desktop` in `/etc/xdg/autostart`,
-  or, on a machine SDDM does not log in automatically and before any login in that boot, the login
-  screen must.
+  or, on a machine SDDM does not log in automatically and before any graphical login in that boot,
+  the login screen must. A console login on a text or serial terminal does not stop it counting.
 - kdos-sysupdated must be running.
 - The ESP must be mounted too. With `bootstate=` on the command line and no readable state,
   `kdos-bootctl mark-good` exits 1 with

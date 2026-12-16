@@ -93,6 +93,15 @@ service list                # every service, whether it starts at boot, and its 
 service disable oomd        # do not start it at boot
 ```
 
+A script started by `service` gets the environment boot gives it, whoever runs the command:
+`HOME=/`, your `TERM` and the boot scripts' `PATH`, and nothing else from your shell. A daemon
+started by hand therefore behaves as it does at boot. Without that, a root login shell's
+`XDG_CACHE_HOME=/root/.cache` would reach a daemon a script runs as another account, which then
+cannot open it (`llama-server` running as `nobody` fails to start that way). The scripts that drop
+to another account (`86_kiwix-serve.sh`, `87_kolibri.sh`, `88_llama-server.sh`) also pass
+`setpriv --reset-env`, which gives the daemon that account's own `HOME`, `USER` and `SHELL`. `service
+--user` is the exception: a user's services are the session's, and keep its environment.
+
 `rcS` and `rcK` are the boot and shutdown scripts in `/etc/init.d`. They run every numbered
 service script in order (see [Boot and init](../03-architecture/boot-and-init.md)). `disable`
 creates a marker file, `/etc/service.disabled/<name>`, and both scripts skip a service that has
@@ -133,9 +142,11 @@ as [elogind](../06-reference/glossary.md#elogind) reports it.
 | `kdos-packd` | Every verb | Every verb | Refused | Refused |
 
 The non-administrator column of a socket is never a group. `kdos-oomd` asks elogind whether the
-caller has the active session on a seat (a seat is one set of screen, keyboard and mouse that a
-person sits at), and `kdos-powerd` asks polkit. A login that elogind does not count as active,
-such as an ssh session, gets the administrators' answer or nothing.
+caller's user has the active session on a seat (a seat is one set of screen, keyboard and mouse
+that a person sits at), and `kdos-powerd` asks polkit. `kdos-oomd`'s question is about the user,
+not the caller's own session: while you are active at the seat, any process of yours is answered,
+your ssh login or an `su - <you>` shell included. A user with no active session at a seat, such as
+one logged in only over ssh, gets the administrators' answer or nothing.
 
 To find out which row a user falls in, run the daemon with `--explain <user>`. Each daemon has
 that flag.
@@ -960,8 +971,8 @@ A trigger that finds memory not short logs nothing.
 ### The socket
 
 The socket only reports the daemon's state. Nothing in the protocol names a process, so
-there is nothing to aim. The socket takes no argument and answers root, `wheel` and a user with
-the active session on a seat:
+there is nothing to aim. The socket takes no argument and answers root, `wheel` and any process
+of a user who has the active session on a seat:
 
 | Verb | Answers |
 |---|---|
@@ -1033,19 +1044,22 @@ A client sends one of these verbs over the socket `/run/kdos-packd.sock`:
 | `list` | Every pack the machine can see: id, version, kind, state (`mounted`, `installed` or `available`), size in bytes, and origin (`store` or `medium`), tab-separated, then `ok` |
 | `info <id>` | One pack's metadata, then its `state`, `origin` and, when mounted, `mountpoint` |
 | `mount <id>`, `unmount <id>` | Mount or release a pack. A pack still used by a box is not unmounted |
-| `compose <box> <id>…` | Build a box's overlay stack from 1 to 32 packs. Ids past the 32nd are ignored rather than refused |
-| `decompose <box>` | Tear it down |
+| `compose <box> <id>…` | Build a box's overlay stack from 1 to 32 packs. Ids past the 32nd are ignored rather than refused. A box is its name and the caller's uid, so two users' boxes of one name are two stacks |
+| `decompose <box>` | Tear the caller's box of that name down |
 | `install <file> [<index>]` | Copy a pack out of the staging directory, verify the copy and move it into the store. `<index>` is a second staged file name, a signed index with its signature staged as `<index>.sig`; the daemon reads no index a request does not name |
 | `remove <id>` | Take a pack out of the store |
 | `rollback <id>` | Return to a retained earlier version |
 | `graft <id>`, `ungraft <id>` | Place a data pack's contents where its consumer looks for them, or remove them (a [graft](../06-reference/glossary.md#graft)) |
 | `ping` | `ok` |
-| `status` | Tab-separated lines: `store`, `medium` and `staging` directories, `retain` count, mount `route` (`file-backed`, `loop device`, or `not yet used`), `packs` (installed, available and mounted counts), `boxes` (how many are composed), and a `box` line for each composed box (name, merged root, `ephemeral` or `persistent`), then `ok` |
+| `status` | Tab-separated lines: `store`, `medium` and `staging` directories, `retain` count, mount `route` (`file-backed`, `loop device`, or `not yet used`), `packs` (installed, available and mounted counts), `boxes` (how many are composed, every user's), and a `box` line for each composed box (name, merged root, `ephemeral` or `persistent`), then `ok` |
 
 Every verb answers root and `wheel` only. These are the programs that send them:
 
 - Launching a boxed application sends `info` for the pack's environment and `compose` for its box.
-- `kdos-box start` sends `compose` and `kdos-box remove` sends `decompose`.
+- `kdos-box start` sends `compose`, and refuses to start a pack box the daemon does not compose:
+  with the daemon gone, the reason names it. `kdos-box stop`, the box's keeper when the box
+  stops, `kdos-box rollback` and `kdos-box remove` send `decompose`, so a pack box that is down
+  holds no stack.
 - `kdos-appbox genlaunchers --packs` sends `list` and then `mount` for each installed pack.
 - `kdos app import`, `kdos-appbox import` and `kdos-box import` copy a pack into the staging
   directory and send `install`. An import of a data pack also sends `graft`.
@@ -1143,12 +1157,18 @@ These are standard mount options: `nosuid` ignores the marks that let a program 
 user's rights, `nodev` ignores device files, and `noexec` refuses to run programs from the mount.
 
 **What the daemon does at each request and at start-up.** The list is rescanned on every request,
-so a medium pulled out between two requests is not still offered. At start-up the daemon does two
+so a medium pulled out between two requests is not still offered. At start-up the daemon does three
 things:
 
 1. It adopts whatever packs and boxes are already mounted, so a restart while boxes are running
-   does not lose track of them.
-2. It then makes every host graft the store's `pack-manifest` names for a data pack in the store
+   does not lose track of them. Each box's overlay under `/run/user/<uid>/kdos/boxes/<box>/root`
+   names its packs in `lowerdir`, and the box and the references it holds on each pack are
+   rebuilt from that: `status` lists it, and `install`, `remove` and `rollback` stay refused for
+   its packs. An overlay over a pack the daemon has not mounted is left out and logged.
+2. It gives back to its user every box directory in a home,
+   `~/.local/share/kdos/boxes/<box>`, and every directory above it, that is root's: the account
+   with a uid from 1000 to 59999 and the directory owned by root are the test.
+3. It then makes every host graft the store's `pack-manifest` names for a data pack in the store
    and this root lacks, with any parent directory the link needs. A data pack grafted from the
    other A/B slot is therefore in place in this one. (An A/B machine holds two copies of the
    system, its [root slots](../06-reference/glossary.md#root-slot), and both share the one
@@ -1160,7 +1180,7 @@ anything is using it:
 
 - If the old version is mounted but not in use, it is unmounted before the file is swapped, so the
   next compose reads the new file.
-- If it is composed into a running box, the install is refused
+- If it is composed into a box, the install is refused
   (`<id> is composed into <n> box(es) — stop them, then install`), the same rule `remove` and
   `rollback` apply.
 
@@ -1228,12 +1248,32 @@ tool reads it in normal use, to choose the ring its `verify` and `info` check ag
 
 Two more flags test grafting over a scratch store:
 
-- `kdos-packd --fixture-graft <store> <id>` is the `graft` verb.
+- `kdos-packd --fixture-graft <store> <id>` is the `graft` verb, and
+  `kdos-packd --fixture-ungraft <store> <id>` the `ungraft` verb.
 - `kdos-packd --fixture-start <store>` is the start-up re-graft.
 
 Each mounts nothing but writes the links and the record for real, under `KDOS_PACK_SHARE` (instead
 of `/usr/share`) and `KDOS_PACK_HOME` (instead of the caller's home). Two share directories over
 one store stand for the two slots of an A/B machine.
+
+Four more test what a restart and a compose do to a home:
+
+- `kdos-packd --fixture-adopt <store> <mounts>` is a restart over a copy of `/proc/mounts`: it
+  prints the `status` reply, each pack's reference count, and the refusal `rollback` gives a pack
+  an adopted box holds.
+- `kdos-packd --fixture-userdir <base> <rel> <uid>` makes `<rel>` below `<base>` the way a compose
+  makes a box's directories, each component handed to `<uid>` and none made through a link.
+- `kdos-packd --fixture-repair <home> <uid>` is the start-up repair of one home.
+- `kdos-packd --fixture-overlay <dir> <uid> [unmount|plain]` composes a box `t` over `<dir>/lower`, and
+  between the walk and the mount swaps its root, upper and work directory for links to
+  `<dir>/victim`, `victim-up` and `victim-wk`; the mount must land on the box's own directories.
+  With `unmount` it mounts with no swap and then unmounts once with the box directory a link to
+  `<dir>/victim-m`, which must be refused, and once without. With `plain` it only mounts, over
+  the KDOS kernel's overlay defaults (`index` and `metacopy` on), so a test can change the layer
+  between two mounts the way a rollback does.
+
+The last three change ownership, and `--fixture-overlay` mounts, so they mean something only as
+root or as the root of a user namespace that maps a second uid and may mount.
 
 The two mount routes, reference counting and adoption of existing mounts at start-up are described
 in [Packs and boxes](../03-architecture/packs-and-boxes.md).
@@ -1357,11 +1397,16 @@ The daemon keeps the copy in step:
   logged.
 - The daemon never reads the copy.
 
-**The console map nearest a layout is the 8-bit one.** `convert` and the installer pick the
-console map for an XKB layout from a table, then `<layout>-latin1`, and only then a map named
-`<layout>`. The bare name comes last because kbd's bare `de`, `dk`, `no`, `fr`, `sg` and `fr_CH`
-are the 7-bit ISO-646 maps, on which the keys for ü ö ä ß type `@ [ ] \`, and its `pt` is the OLPC
-laptop's. German gives `de-latin1`, Swiss German `sg-latin1`, Swiss French `fr_CH-latin1`.
+**A layout's console map comes from one table, measured key by key.** `convert` and the
+installer take the console map for the first XKB layout and its variant from the same table in
+`libkbase` (see [kb_keymap](../05-developer/c-libraries.md#console-keymaps)), so the map a layout
+gets does not depend on which of them wrote it. The table is generated from a built tree: for each
+layout and variant xkeyboard-config lists, it holds the kbd map that types the most of that
+layout's characters on the same keys, the printable ASCII ones and the layout's own letters first.
+German gives `de-latin1-nodeadkeys`, Turkish `trq`, Brazilian `br-abnt2`, Swiss French
+`fr_CH-latin1`, Spanish `es-cp850`. A layout that is not Latin takes kbd's map of its own where there is
+one (`ru`, `gr`, `il`), and `us` otherwise. A layout and variant the table does not hold, or a
+map that is not installed, leaves the console as it was.
 
 **The hardware clock is UTC.** The hardware clock is the battery-backed clock that keeps time
 while the machine is off. The kernel reads it as UTC at boot and writes it back every eleven
@@ -1656,10 +1701,28 @@ confirms, `mark-good` also searches every ESP for [other systems'
 loaders](../03-architecture/boot-and-init.md#other-systems-loaders), mounting each other ESP
 read-only, so that one run takes longer and the daemon waits for it.
 
+**Every `kdos-bootctl` run is waited for, and the wait has a limit.** `status`, `try`,
+`cancel` and `mark-good` read or write a few files on the ESP, and the daemon answers no call
+while one runs. One still running after `--sync-limit` seconds (20, under the 25 seconds a D-Bus
+caller waits by default) is killed with every process it started, and the daemon logs `kdos-bootctl
+<command> did not finish within 20 seconds: killed`. A killed `mark-good` leaves the boot
+unconfirmed and is tried again half a minute later, and a method whose run was killed is refused
+with the same words. A run stuck inside the kernel, on a disk that does not answer, outlives the
+kill; until it ends, another run of the same command is refused at once rather than stalling on
+the same disk.
+
 **When the greeter counts.** The [greeter](../06-reference/glossary.md#greeter) is the login
-screen. It counts only on a machine with no automatic login, and only before any user session has
-existed this boot. A greeter that came back after the session crashed would otherwise confirm the
-slot that crashed it.
+screen. It counts only on a machine with no automatic login, and only before a graphical user
+session has existed this boot. A greeter that came back after the session crashed would otherwise
+confirm the slot that crashed it. A console login, an elogind session of type `tty` on a text or
+serial terminal, is not one: the greeter still confirms the boot after it.
+
+**Every interval is on the boot clock.** The greeter's minute, the half-minute between tries of
+`mark-good`, the boot state's reread and the `--tick` poll are timed on `CLOCK_BOOTTIME`. On the
+wall clock, a step back after the greeter appeared would hold the mark off until the clock caught
+up, and a shutdown at the greeter would then roll the trial back. Only `--refresh-after` reads the
+wall clock, since the last fetch's time is kept across boots in `update.state`; a fetch recorded
+ahead of the clock counts as none.
 
 On such a machine the greeter is the graphical check, so a desktop that fails only after a login
 is not caught. Waiting for a session instead would roll a good release back whenever its one trial
@@ -1709,6 +1772,7 @@ The daemon takes these options. In normal use the init script starts it and you 
 ```text
 kdos-sysupdated [--session] [--root DIR] [--proc DIR]
                 [--bless-after SECONDS] [--tick SECONDS] [--refresh-after SECONDS]
+                [--sync-limit SECONDS]
 ```
 
 | Option | Default | Effect |
@@ -1719,6 +1783,7 @@ kdos-sysupdated [--session] [--root DIR] [--proc DIR]
 | `--bless-after` | 60 | Seconds the greeter must stay up to earn the graphical mark |
 | `--tick` | 5 | Seconds between checks of the boot state |
 | `--refresh-after` | 3600 | Seconds between fetches by `CheckNew` (the tree and indexes, or the binhost index alone on a machine with no second slot); `0` never fetches |
+| `--sync-limit` | 20 | Seconds a `kdos-bootctl` run may take before it is killed and counted as failed |
 
 `--session --root` together is how the whole flow runs without root. Without `--session` the
 daemon refuses to start unless it is root.
@@ -1737,7 +1802,9 @@ for `org.freedesktop.sysupdate1`.
 
 The interface is tested against Discover's own XML. `tests/org.freedesktop.sysupdate1.xml` beside
 the source is discover-6.8.4's, byte for byte. `testing/selftest.sh` diffs the daemon's
-introspection against it and against the Slots1 contract.
+introspection against it and against the Slots1 contract. The bless is tested with the wall clock
+stepped back 5.5 hours while the greeter's minute runs: `testing/fixtures/sysupdated/clockstep.c`
+is a preload that moves the daemon's wall clock alone, as chrony's step does.
 
 ## kdos-mdnsd
 

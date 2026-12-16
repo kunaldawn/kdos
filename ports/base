@@ -107,9 +107,10 @@ sof-firmware intel-ucode wireless-regdb limine
 efibootmgr efivar fwupd memtest86plus
 
 # The system's own services and commands; plocate is the `locate` index
-# kdos-updatedb rebuilds at every login and nightly.
+# kdos-updatedb rebuilds at every login and nightly, and lesspipe the filter
+# /etc/profile.d/20-lesspipe.sh names as less's LESSOPEN.
 bash bc ca-certificates coreutils cronie dbus diffutils eudev execline file
-findutils gawk grep gzip iana-etc kbd kmod less lsof musl-utils patch
+findutils gawk grep gzip iana-etc kbd kmod less lesspipe lsof musl-utils patch
 procps-ng psmisc s6 sed snooze sysklogd sysvinit tar tzdata util-linux
 util-linux-login which mandoc man-pages nano htop fastfetch git gnupg
 pinentry plocate

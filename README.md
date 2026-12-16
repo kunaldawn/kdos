@@ -130,10 +130,10 @@ The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.3) on GitHu
 
 A checksum is a short string of letters and digits computed from a file's contents. If the file changes at all, the checksum changes too, so a matching checksum shows the ISO arrived whole and unchanged.
 
-On Linux, open a terminal in the folder you downloaded to and run this command. It computes the checksum of each downloaded file that the list names and compares it with the list:
+On Linux, open a terminal in the folder you downloaded to and run this command. It takes the ISO's and the key's lines from the list, computes the checksum of those two files and compares them with it. It works with every Linux's `sha256sum`, BusyBox's among them:
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing
+grep -e ' kdos-v0.3.iso$' -e ' kdos-release.pub$' SHA256SUMS | sha256sum -c
 ```
 
 It must print `kdos-v0.3.iso: OK`, and `kdos-release.pub: OK` for the key.
@@ -309,7 +309,7 @@ To do the same by hand, download every part, `SHA256SUMS`, `SHA256SUMS.sig` and 
 
 ```sh
 cat kdos-full-v0.3.iso.part* > kdos-full-v0.3.iso
-sha256sum -c SHA256SUMS --ignore-missing
+grep ' kdos-full-v0.3.iso$' SHA256SUMS | sha256sum -c
 ```
 
 It must print `kdos-full-v0.3.iso: OK`.

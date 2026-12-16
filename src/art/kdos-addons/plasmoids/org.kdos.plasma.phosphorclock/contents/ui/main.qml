@@ -18,7 +18,10 @@
  *
  * The clock ticks on a one-second timer re-aligned to the wall clock at
  * every tick, so a suspend, a clock change or a slow frame never leaves it a
- * second behind for long.
+ * second behind for long. The timer is not triggeredOnStart: a Timer that
+ * is, restarted from its own onTriggered, fires twice a second. The lit
+ * separator is read from the time (lit on even seconds), never toggled per
+ * tick, so a tick more or less cannot stop the blink.
  *
  * SPDX-License-Identifier: MIT
  * ---------------------------------
@@ -50,7 +53,7 @@ PlasmoidItem {
         || Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
     property date now: new Date()
-    property bool separatorLit: true
+    readonly property bool separatorLit: !blinks || now.getSeconds() % 2 === 0
 
     function pad(n) {
         return n < 10 ? "0" + n : "" + n;
@@ -92,14 +95,14 @@ PlasmoidItem {
         id: tick
         repeat: false
         running: true
-        triggeredOnStart: true
         onTriggered: {
             root.now = new Date();
-            root.separatorLit = root.blinks ? !root.separatorLit : true;
             interval = 1000 - root.now.getMilliseconds();
             start();
         }
     }
+
+    Component.onCompleted: tick.interval = 1000 - now.getMilliseconds()
 
     component Digits: PlasmaComponents3.Label {
         property real size: Kirigami.Theme.defaultFont.pixelSize

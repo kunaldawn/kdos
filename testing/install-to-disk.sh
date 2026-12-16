@@ -39,6 +39,7 @@ DISK=${INSTALL_DISK:-/dev/vda}
 ANSWERS=/tmp/kdos-answers
 APPS=${INSTALL_APPS:-none}
 NATIVE=${INSTALL_GROUPS:-none}   # not GROUPS: bash's own GROUPS ignores an assignment
+PORTS=${INSTALL_PORTS:-none}
 CAP=${INSTALL_CAP:-5400}   # kinstall in a VM is slow and can run past 40 minutes; a tighter cap kills a healthy install
 # AN ENCRYPTED INSTALL IS THE SAME RUN WITH ONE KEY CHANGED, which is the
 # whole reason it is a knob here rather than a second script: what an
@@ -78,15 +79,19 @@ ls -l "$DISK" 2>&1 || { echo "no $DISK — was --disk passed?"; exit 2; }
 cat /proc/partitions
 
 # alien_apps = 0 keeps the live account's container storage out of the copy.
-# `apps` takes catalogue GROUP ids. A chosen group is written to the target's
-# /var/lib/kdos/apps-pending and built at the first login, not during the
-# install. `none` is the default because this run exercises the install, not
-# the application lane; an empty line reads back as `none` too. An application
-# id, or any id no group has, is dropped. `groups` takes native group ids
-# (ports/groups), installed prebuilt into the target during the install from
-# the binhost the live system's update.conf names, or recorded in
-# groups-pending when that fails. reboot = 0 because the rig decides when the
-# machine goes down, not the installer.
+# `apps` takes catalogue group ids and application ids (app.gimp). Each is
+# written to the target's /var/lib/kdos/apps-pending, a group whose every
+# application is named recorded as the group, and built at the first login,
+# not during the install. `none` is the default because this run exercises
+# the install, not the application lane; an empty line reads back as `none`
+# too. An id the catalogue has neither as a group nor as an application is
+# dropped, and named in /var/log/kinstall.log. `groups` takes native group ids
+# (ports/groups) and `ports` single native ports, each installed prebuilt
+# into the target during the install from the binhost the live system's
+# update.conf names, or recorded in groups-pending when that fails; a port
+# the live system's tree has no recipe for is dropped and named the same way.
+# reboot = 0 because the rig decides when the machine goes down, not the
+# installer.
 say "the answer file"
 cat > "$ANSWERS" <<EOF
 # written by testing/install-to-disk.sh
@@ -115,6 +120,7 @@ theme          = phosphor
 alien_apps     = 0
 apps           = $APPS
 groups         = $NATIVE
+ports          = $PORTS
 reboot         = 0
 EOF
 cat "$ANSWERS"
@@ -238,7 +244,7 @@ mount "$root" /mnt/target 2>&1 && {
 	grep -q '/home/.kdos/packs[[:space:]]*/var/lib/kdos/packs[[:space:]]*none[[:space:]]*bind' \
 		/mnt/target/etc/fstab 2>/dev/null \
 		&& echo "packs bind: present" || echo "packs bind: MISSING"
-	echo "--- native groups: the world set and what is pending ---"
+	echo "--- native groups and ports: the world set and what is pending ---"
 	echo "world: $(cat /mnt/target/var/lib/kdos/world 2>/dev/null | tr '\n' ' ')"
 	echo "packages: $(ls /mnt/target/var/lib/kpkg/db | wc -l)"
 	echo "pending: $(cat /mnt/target/var/lib/kdos/groups-pending 2>/dev/null | tr '\n' ' ')"

@@ -605,6 +605,15 @@ void BackendTest::debianLane()
     QVERIFY(inkLink);
     QCOMPARE(inkLink->entry().lane, Lane::Debian);
     QVERIFY(!byUrl(u"appstream://org.kde.kmag"_s));
+    // A DEP-11 component under its legacy id, org.gnome.SwellFoop.desktop,
+    // answers a link by its bare id; QUrl lowercases the host, so the link
+    // arrives as org.gnome.swellfoop.
+    KdosResource *swellLink = byUrl(u"appstream://org.gnome.SwellFoop"_s);
+    QVERIFY(swellLink);
+    QCOMPARE(swellLink->entry().lane, Lane::Debian);
+    QCOMPARE(swellLink->entry().id, u"swell-foop"_s);
+    KdosResource *swellLegacy = byUrl(u"appstream://org.gnome.SwellFoop.desktop"_s);
+    QCOMPARE(swellLegacy, swellLink);
 }
 
 void BackendTest::hostPorts()
@@ -1217,6 +1226,8 @@ void BackendTest::archiveFile()
     QCOMPARE(notSet.size(), 1);
     QVERIFY(notSet.first()->comment().contains(u"not a KDOS set"_s));
     QCOMPARE(notSet.first()->kdosNoticeType(), int(InlineMessage::Error));
+    // Broken is the state Discover's Install button is disabled on.
+    QCOMPARE(notSet.first()->state(), AbstractResource::Broken);
     QSignalSpy said(m_backend, &AbstractResourcesBackend::passiveMessage);
     QVERIFY(!m_backend->installApplication(notSet.first()));
     QCOMPARE(said.count(), 1);
@@ -1504,7 +1515,7 @@ void BackendTest::passwordRefusedIsCancel_data()
     QTest::addColumn<int>("status");
     QTest::addColumn<QString>("said");
     QTest::newRow("dismissed") << QByteArray("126") << int(Transaction::CancelledStatus) << QString();
-    QTest::newRow("not authorized") << QByteArray("127") << int(Transaction::CancelledStatus) << u"password was not given"_s;
+    QTest::newRow("not authorized") << QByteArray("127") << int(Transaction::CancelledStatus) << QString();
     QTest::newRow("no agent") << QByteArray("noagent") << int(Transaction::DoneWithErrorStatus) << u"No authentication agent found"_s;
     QTest::newRow("127 without pkexec's line") << QByteArray("other") << int(Transaction::DoneWithErrorStatus) << u"something else"_s;
     QTest::newRow("127 from the helper") << QByteArray("helper") << int(Transaction::DoneWithErrorStatus) << u"Not authorized"_s;
@@ -1514,9 +1525,10 @@ void BackendTest::passwordRefusedIsCancel_data()
 void BackendTest::passwordRefusedIsCancel()
 {
     // Cancel in the password dialog is the person's own no: the install ends
-    // Cancelled with no failure on the page, and a "Not authorized", which a
-    // refusing polkit also answers, says so in a passive message. Any other
-    // pkexec exit, or one after the helper's first line, is a failure.
+    // Cancelled with no failure on the page and no passive message, which
+    // Discover would show as an error sheet, whether pkexec exits 126 or
+    // answers "Not authorized". Any other pkexec exit, or one after the
+    // helper's first line, is a failure.
     QFETCH(QByteArray, code);
     QFETCH(int, status);
     QFETCH(QString, said);
@@ -1778,6 +1790,20 @@ void BackendTest::failedCheckIsSaid()
     QVERIFY(message->message.contains(u"package index"_s));
     QVERIFY(message->message.contains(u"does not verify"_s));
     QVERIFY(message->message.contains(u"no key verifies it"_s));
+
+    // An update whose package file is not the one the signed indexes name
+    // installed nothing because it did not verify, never because a build
+    // failed: update.c records that apply `unverified`.
+    write(R"({"problem":"unverified","detail":"binhost/kmines-26.12.0-1.tar.xz does not match the signed release index","channel":"https://kdos.example/rel","offer":null})");
+    said.clear();
+    m_backend->checkForUpdates();
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Warning);
+    QCOMPARE(message->message,
+             u"The last update installed nothing: what it fetched from https://kdos.example/rel does not verify against this computer's keys. (binhost/kmines-26.12.0-1.tar.xz does not match the signed release index)"_s);
+    QVERIFY(!message->message.contains(u"building"_s));
 
     // A machine ahead of the release is not cut off from it: the published
     // tree older than its own is no warning.

@@ -676,6 +676,10 @@ changes. These are the moments it looks:
   ten seconds after the last change. The firmware and pending-software notices are therefore
   withdrawn once what they name is installed.
 - A watch on `/run/kdos/bootstate.json` asks `kdos-bootctl`.
+- A watch on `apps-pending` and `groups-pending` re-reads them a second after either changes, so
+  the pending-software notice is withdrawn once `kdos app install --pending` empties the file,
+  which touches neither the package database nor `update.json`, or once the file is removed by
+  hand.
 - kdos-oomd's kill count is the one thing read on a timer: one line every ten seconds.
 - Everything is looked at twenty seconds after login, every six hours, and two seconds after a new
   owner takes `org.freedesktop.Notifications`. At that last point the notices still waiting for a
@@ -789,7 +793,8 @@ under KDOS and each can be silenced there:
 - `importOffer` ("Application set on a removable drive");
 - `syncFailed` ("Accent not applied everywhere");
 - `shareStartFailed` ("Folder sharing unavailable");
-- `shellRespawnLimit` ("Desktop shell keeps stopping").
+- `shellRespawnLimit` ("Desktop shell keeps stopping"), sent only where `kdialog` is missing
+  (see [How plasmashell is kept running](#how-plasmashell-is-kept-running)).
 
 The module id is the bare word `kdos`, not a dotted id, because kded registers each module at
 `/modules/<id>` and a dot is not allowed in an object path. `kdos theme` is described in
@@ -818,9 +823,13 @@ outlives the old one, so the module watches the name
 2. If the session is not ending, it starts `plasmashell`, and looks again twenty seconds later in
    case the new one exited before taking the name. A logout, and a ksmserver that does not
    answer, start nothing.
-3. It starts plasmashell at most five times in a minute. Past that it raises one notification,
-   `shellRespawnLimit` ("Desktop shell keeps stopping"), and leaves the desktop to the person,
-   whose way back is `kstart plasmashell`, or logging out and in.
+3. It starts plasmashell at most five times in a minute. Past that it leaves the desktop to the
+   person and says so once in a window, "Desktop shell keeps stopping", drawn by `kdialog`. A
+   notification would not be seen: the notification server is plasmashell, so one sent then waits
+   until the shell is back. The window's **Start Again** button starts plasmashell, and a later
+   run of stops says so again. The other ways back are `kstart plasmashell`, or logging out and
+   in. Without `kdialog` the module sends the notification `shellRespawnLimit` instead, which
+   appears once the shell is back.
 
 A second copy started while one is coming up is harmless: plasmashell is a unique D-Bus service and
 the later one exits.
@@ -1014,7 +1023,7 @@ publishes one container, `kdos`:
 | `kdos/box/<box>/{name,icon,cpu,memory,memoryLimit,ioRead,ioWrite,processes,energy}` | Each running box's cgroup scope, `app-kdos-<box>-<n>.scope`, or, for a box with none, its processes: those of the session's user, in a mount namespace other than the plugin's, whose environment carries `KDOS_BOX=<box>`; the name and icon of the launcher whose `X-KDOS-Box` names the box |
 | `kdos/box/all/{boxes,cpu,memory,ioRead,ioWrite,processes}` | The same, summed over every box |
 | `kdos/energy/<app>[@<box>]/{name,app,box,impact,cpuTime,gpu}` and `kdos/energy/all/…` | `report-json` on `/run/kdos-energyd.sock`, from [kdos-energyd](daemons.md#kdos-energyd) |
-| `kdos/slot/{status,running,runningVersion,runningState,other,otherVersion,otherState,next,trial,attempts}` | `/run/kdos/bootstate.json`, the copy of `kdos-bootctl status --json` every user may read. With no boot state the machine is the live medium (`/` an overlay in `/proc/mounts`, `kdos-bootctl`'s test) or one root, and `status` and `running` say which ("This is the live medium; it has no A/B slots", "Live medium"; "This machine boots one system; it has no A/B slots", "One root"), with `runningVersion` the `VERSION_ID` of `/etc/os-release` |
+| `kdos/slot/{status,running,runningVersion,runningState,other,otherVersion,otherState,next,trial,attempts}` | `/run/kdos/bootstate.json`, the copy of `kdos-bootctl status --json` every user may read. With no boot state, or one whose second slot is `empty` (a one-root install), the machine is the live medium (`/` an overlay in `/proc/mounts`, `kdos-bootctl`'s test) or one root, and `status` and `running` say which ("This is the live medium; it has no A/B slots", "Live medium"; "This machine boots one system; it has no A/B slots", "One root"), with `runningVersion` the `VERSION_ID` of `/etc/os-release` |
 | `kdos/look/phosphor` | `kwinrc [Plugins] kdos_crtEnabled`: 1 while Phosphor mode is on, else 0 |
 | `kdos/look/phosphorState` | The same, as the text "On" or "Off": the one the KDOS page's System card shows |
 

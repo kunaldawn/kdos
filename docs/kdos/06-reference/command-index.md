@@ -274,7 +274,7 @@ container an application runs in; see the [glossary](glossary.md).
 | `xdg-terminal-exec` | `/usr/local/bin` | Run a command in a Konsole window, for `Terminal=true` handlers launched through GLib | [kdos-appbox](../04-programs/kdos-appbox.md#terminal-entries) |
 | `kdos-boxsock` | `/usr/bin` | Open a launcher's tagged Wayland socket in a box, so KWin knows a window's box: `kdos-boxsock [-s confined\|tagged] BOX [LAUNCHER-ID]` | [The daemons](../04-programs/daemons.md#kdos-boxsock) |
 | `kdos-boxinit` | `/usr/libexec/kdos` | Process 1 inside a pack box | [Packs and boxes](../03-architecture/packs-and-boxes.md#the-box) |
-| `kdos-openarchive` | `/usr/local/bin` | Extract, with `ouch`, an archive beside itself; the default handler for comic books packed as 7z or rar | [Applications](../02-user-guide/applications.md#default-applications) |
+| `kdos-openarchive` | `/usr/local/bin` | Extract, with 7-Zip's `7zz`, an archive into a new directory beside it; the default handler for comic books packed as 7z or rar | [Applications](../02-user-guide/applications.md#default-applications) |
 | `kdos-pack` | `/usr/bin` | Build, sign, re-stamp, index and diff packs | [Packs and boxes](../03-architecture/packs-and-boxes.md#building-a-pack) |
 | `kdos-podman-api` | `/usr/bin` | Run a container client against this account's Podman API socket, starting `podman system service` when nothing answers on it | [Configuration](configuration.md#containers) |
 | `kdos-ports-helper` | `/usr/libexec/kdos-discover` | Install a port from the signed binary host, or remove one installed on request, as root for Discover: `kdos-ports-helper install\|remove PORT` | [Discover](../04-programs/discover.md#host-software) |
@@ -607,6 +607,7 @@ runs them. Square brackets in a command mark an optional part, and `|` separates
 | `testing/bios-boot.sh` | Boot the ISO with no UEFI firmware | [Testing](../05-developer/testing.md#the-other-harnesses) |
 | `testing/packlane.sh` | The [pack lane](glossary.md#lane) (installing signed packs into a box) end to end on a booted machine | [Testing](../05-developer/testing.md#the-other-harnesses) |
 | `testing/install-to-disk.sh` | Run the installer into a disk image | [Testing](../05-developer/testing.md#the-other-harnesses) |
+| `testing/install-fail.sh arm [PROGRAM] \| disarm \| --self-test` | Make the next install on the live medium fail at the step that runs PROGRAM (`mkfs.vfat`), for a shot of the installer's failure | [Testing](../05-developer/testing.md#the-other-harnesses) |
 | `testing/appsweep.sh [--dry-run] <outdev> <runtime\|all\|store[:…]> [max]` | Launch every catalogue application, off the medium's packs or (`store`) built from the catalogue, and probe each | [Testing](../05-developer/testing.md#the-store-lane) |
 | `testing/catcheck.py [--rows ID,…] [--no-vendor] [--offline] [--self-test]` | Check every catalogue row against the pinned snapshot, its vendor sources and the runtime its toolkit needs | [Testing](../05-developer/testing.md#catcheckpy) |
 | `testing/catsizes.py [--engine podman\|docker] [--write] [--rows ID,…]` | Measure what each catalogue application and data row adds over its parent, from apt's `Installed-Size` at the catalogue's snapshot, and rewrite the `meta` bytes | [Testing](../05-developer/testing.md#the-other-harnesses) |

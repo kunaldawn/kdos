@@ -562,6 +562,53 @@ static int same_name(const char *a, const char *b)
 	}
 }
 
+/*
+ * A DEBIAN LANE BOX IS LAUNCHED BY ITS OWN ENTRY. `deb.<package>` is in no
+ * catalogue row and no launcher table: the store wrote the box's launcher as
+ * `<data>/applications/<box>.desktop`, and its Exec is the launch, through
+ * kdos-appbox and nothing else. A box with no such entry is not installed, or
+ * is a command; neither is launched.
+ */
+static int launch_debian(const char *id)
+{
+	const char *data = getenv("XDG_DATA_HOME");
+	char path[512], store[LAUNCH_ROW];
+	const char *w[64];
+	const char *exec;
+	KxdgEntry e;
+	KbArgv a = {0};
+	int nw;
+
+	if (data && *data)
+		snprintf(path, sizeof(path), "%s/applications/%s.desktop", data,
+			 id);
+	else
+		snprintf(path, sizeof(path), "%s/.local/share/applications/"
+			 "%s.desktop", kb_home_dir(), id);
+	if (kxdg_load(&e, path, "Desktop Entry") != 0) {
+		fprintf(stderr, "kdos app: %s is not installed — `kdos app "
+				"install deb:%s` installs it\n", id, id + 4);
+		return 1;
+	}
+	exec = kxdg_get(&e, "Exec", "");
+	nw = kxdg_exec_split(exec, NULL, 0, store, sizeof(store), w, 64);
+	if (nw < 1 || strcmp(kb_basename(w[0]), "kdos-appbox")) {
+		fprintf(stderr, "kdos app: %s's launcher %s does not run "
+				"kdos-appbox\n", id, path);
+		kxdg_free(&e);
+		return 1;
+	}
+	kb_argv_add(&a, "kdos-appbox");
+	for (int i = 1; i < nw && a.n < KB_MAX_ARGV - 1; i++)
+		kb_argv_add(&a, w[i]);
+	kb_argv_end(&a);
+	kxdg_free(&e);
+	execvp(a.v[0], (char *const *)a.v);
+	fprintf(stderr, "kdos app: cannot run kdos-appbox: %s\n",
+		strerror(errno));
+	return 1;
+}
+
 static int cmd_launch(const char *id)
 {
 	char *text = catalogue_text(), *line, *save;
@@ -585,6 +632,8 @@ static int cmd_launch(const char *id)
 		break;
 	}
 	free(text);
+	if (!state[0] && !strncmp(id, "deb.", 4))
+		return launch_debian(id);
 	if (!state[0]) {
 		fprintf(stderr, "kdos app: %s is not in the catalogue\n", id);
 		return 1;

@@ -154,3 +154,19 @@ Categories:
   - Publishing
 Icon:
   stock: scribus-ng
+---
+Type: desktop-application
+ID: org.gnome.SwellFoop.desktop
+Package: swell-foop
+Name:
+  C: Swell Foop
+Summary:
+  C: Clear the screen by removing groups of colored and shaped tiles
+Categories:
+  - Game
+  - PuzzleGame
+Icon:
+  stock: org.gnome.SwellFoop
+Launchable:
+  desktop-id:
+    - org.gnome.SwellFoop.desktop

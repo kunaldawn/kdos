@@ -46,6 +46,10 @@ class Answers : public QObject
     Q_PROPERTY(bool lvm MEMBER m_lvm NOTIFY changed)
     Q_PROPERTY(bool luks MEMBER m_luks NOTIFY changed)
     Q_PROPERTY(QString luksPassphrase MEMBER m_luksPassphrase NOTIFY changed)
+    /* `luks_console_ack`: the person has said the passphrase can be typed
+     * at the boot prompt, which kinstall asks for when the console keymap
+     * types a character of it differently (Backend::consoleMisses). */
+    Q_PROPERTY(bool luksConsoleAck MEMBER m_luksConsoleAck NOTIFY changed)
 
     Q_PROPERTY(QString hostname MEMBER m_hostname NOTIFY changed)
     Q_PROPERTY(bool oem MEMBER m_oem NOTIFY changed)
@@ -104,9 +108,18 @@ public:
     void setPicks(const QVariantMap &picks);
 
     QString disk() const { return m_disk; }
+    QString xkbLayout() const { return m_xkbLayout; }
+    QString xkbVariant() const { return m_xkbVariant; }
     bool oem() const { return m_oem; }
-    /* The answers kinstall's probe sizes a disk by: the swap and whether
-     * the box store is copied. */
+    /* conf.c's ki_store_kept(): the live box store is copied only with the
+     * alien app library wanted, no OEM install and the account named kdos,
+     * the home every box in it was made for. */
+    bool storeKept() const;
+    /* The answers kinstall's probe sizes a disk by: the swap and
+     * storeKept(). The Account page comes after the Disk page, so a name
+     * or an OEM choice made there changes the key, and the probe runs
+     * again; a key without them keeps the Disk page's fit and A/B offer at
+     * a size the Summary's check does not use. */
     QString probeKey() const;
 
 Q_SIGNALS:
@@ -127,6 +140,7 @@ private:
     bool m_lvm = true;
     bool m_luks = false;
     QString m_luksPassphrase;
+    bool m_luksConsoleAck = false;
     QString m_hostname = QStringLiteral("kdos");
     bool m_oem = false;
     QString m_fullname;

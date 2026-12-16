@@ -73,11 +73,11 @@ configuration file makes an exception for each.
 These lines of [`/etc/nftables.conf`]{.idx}, from `fs/`, let a hotspot's clients get an address
 and a resolver, the server that answers their DNS questions:
 
-<!-- kfs:include fs/etc/nftables.conf lines=105-118 pin=de6e257bf90b -->
+<!-- kfs:include fs/etc/nftables.conf lines=125-138 pin=de6e257bf90b -->
 
 These lines let their traffic through the machine:
 
-<!-- kfs:include fs/etc/nftables.conf lines=132-146 pin=648bdf43390b -->
+<!-- kfs:include fs/etc/nftables.conf lines=152-166 pin=648bdf43390b -->
 
 Both apply only to `10.42.0.0/16`, the range of addresses NetworkManager gives shared connections.
 A network of your own made with `hostapd` gets none of this; see

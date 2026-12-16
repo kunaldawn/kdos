@@ -114,10 +114,12 @@ anything, so on a release with one whole ISO it destroys the file you downloaded
 ### Checking the ISO
 
 A *checksum* is a short fingerprint worked out from a file's contents. If the download was damaged
-or altered, its fingerprint differs from the one in the list. Check the ISO with:
+or altered, its fingerprint differs from the one in the list. Check the ISO with the command below,
+which takes the ISO's line from the list and checks the file against it. It works with every
+Linux's `sha256sum`, BusyBox's among them:
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing
+grep ' kdos-<tag>.iso$' SHA256SUMS | sha256sum -c
 ```
 
 It must print `kdos-<tag>.iso: OK`, with the tag, for example `kdos-v0.3.iso: OK`.

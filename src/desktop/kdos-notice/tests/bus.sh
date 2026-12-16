@@ -174,6 +174,19 @@ ok "dbus-monitor counts the same $n_mon Notify calls"
 grep -q 'string "KDOS Tools"' "$D/monitor" || fail "a notice is not sent as KDOS Tools"
 ! grep -q 'string "KDOS"$' "$D/monitor" || fail "a notice is sent as KDOS"
 grep -q 'string "default"' "$D/monitor" || fail "no notice offers a click on itself as its default action"
+
+# `kdos app install --pending` empties apps-pending and touches neither the
+# package database nor update.json: the file's own watch withdraws the
+# notice, with no Rescan.
+n2() { [ "$(grep -c "^$1" "$D/log2")" = "$2" ]; }
+: > "$D/var/apps-pending"
+waitfor n2 close 1 || fail "emptying apps-pending did not withdraw the pending notice"
+ok "emptying apps-pending withdraws the pending notice"
+printf 'org.kde.kate\n' > "$D/var/apps-pending"
+waitfor n2 notify 3 || fail "apps-pending naming a selection again was not announced"
+rm "$D/var/apps-pending"
+waitfor n2 close 2 || fail "removing apps-pending did not withdraw the pending notice"
+ok "a selection written again is announced, and removing the file withdraws it"
 kill $KNP 2>/dev/null; wait $KNP 2>/dev/null
 
 kill $FBP; wait $FBP 2>/dev/null

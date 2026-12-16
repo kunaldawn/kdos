@@ -573,9 +573,25 @@ A box is not affected. KWin offers a tagged client version 5
 ([What a box may bind](../04-programs/kwin.md#what-a-box-may-bind)), so the catalogue's GTK 4 and
 libadwaita applications, which the `rt-gtk` [runtime](glossary.md#runtime) gives Debian 13's GTK
 4.18, open normally. The host's own GTK 4.24 binds at most the version it implements, as does GTK
-4.20 and later anywhere. What still crashes is a GTK 4.18 program that reaches KWin untagged, such
-as an AppImage that bundles it, run on the host. No workaround for such a program has been
-measured.
+4.20 and later anywhere. What still crashes is a GTK 4.18 program that reaches KWin untagged:
+
+- **Every GTK 4 and libadwaita application `kdos-fetch-app` installs into its default box.** A
+  distrobox is not a KDOS box. It reaches KWin through the session's own Wayland socket, untagged,
+  and `kdos-debian` is made from `debian:stable`, which ships GTK 4.18. `kdos-fetch-app
+  gnome-mines` installs and exports the game, and its launcher then exits on SIGSEGV in
+  `libgtk-4.so.1` without a window.
+- An AppImage or another download that bundles GTK 4.18, run on the host.
+
+The workaround measured for the distrobox is to start the program on Xwayland, the X server KWin
+runs, where GTK does not use the interface at all:
+
+```sh
+distrobox-enter -n kdos-debian -- env GDK_BACKEND=x11 gnome-mines
+```
+
+The exported launcher in `~/.local/share/applications` takes the same change: put `env
+GDK_BACKEND=x11` after the `--` of its `Exec` line. The program then draws as an X client. The
+catalogue's own GTK 4 applications (`kdos app install`) run in tagged boxes and need none of this.
 
 ### A boxed Qt 5 program draws Qt's light palette
 
@@ -763,6 +779,37 @@ exceeds on any machine under 8 GB.
 Install the system, or give the live medium a persistent store first
 ([`kdos persist create`](../04-programs/kdos-command.md#kdos-persist)).
 
+### A box's snapshot does not keep the directories it replaced
+
+`kdos-box snapshot`, `kdos-box rollback` and `kdos-box clone` copy a pack box's writable layer
+inside the box's user namespace, where the files its root wrote can be read. The marker overlayfs
+puts on a directory the box deleted and made again, which hides the packs' files under it, is a
+`trusted.*` attribute that no user namespace can read or write. The copy therefore carries that
+directory as an ordinary one, and after a rollback, or in the clone, the packs' files under it
+show through beside the box's own. Deleted files keep their markers, which are plain device files,
+and stay deleted. Nothing else in the layer depends on such an attribute: `kdos-packd` mounts a
+box with overlayfs's `index` and `metacopy` off and `redirect_dir` only followed, so a changed
+mode or owner and a renamed directory are whole copies in the layer.
+
+### Logging out with a boxed window open can wait out Plasma's timeout
+
+Once, logging out with PDF Arranger's boxed window open stopped at Plasma's notice that a program
+did not close and that the logout would go ahead in two minutes; the logout then finished. Whether
+the boxed program is not asked to close or does not answer has not been determined. Closing boxed
+windows before logging out avoids the wait.
+
+### Boxed applications installed in the live session reach the disk only under the name `kdos`
+
+The installer's **Install the alien app library** copies the boxed applications a live session
+installed only when the account keeps the live account's name, `kdos`. Every box in the store was
+made for `/home/kdos`: bound at that path, with that home and user given it when it was created.
+Podman also records the store's paths in its database and refuses to open a store whose paths are
+not the home it is opened from. Under any other name the store therefore stays on the medium, and
+the installer's Summary says `left out: the account is not kdos`; an OEM install, which makes no
+account, leaves it out as well (`left out: OEM, no account yet`). Install the applications again
+after the first login. Moving a store to a renamed home would mean rewriting Podman's database and
+recreating every container, which nothing does.
+
 ### A boxed X11 window finds its launcher only when its class is known
 
 A boxed program that has no Wayland path draws through Xwayland, so its window carries no box tag.
@@ -852,7 +899,7 @@ request opens ksecretd's wizard to create a wallet named "Default keyring". What
 | Bruno | `deb` | Maps no window within 45 seconds, with or without its `--disable-gpu` and `--password-store` arguments. The cause is not found |
 | Discord | `deb` | Draws its log-in window |
 | Microsoft Edge | `repo` | Draws its first-run page, in its own colours |
-| Element | `repo` | Asks the Secret Service for its key, and waits at "Ensuring storage is ready" while the wallet asks to be created. Started with `--password-store=basic` instead, it opens on "System unsupported" |
+| Element | `repo` | Maps no window within 120 seconds, in three boots. It logs "Opening main window" and puts its icon in the system tray, and no wallet dialog opens; its log carries Chromium's `drmGetDeviceFromDevId() returned an error`, which programs that do map also log. The cause is not found. Started with `--password-store=basic`, it opens on "System unsupported" |
 | Google Chrome | `repo` | Draws Google's additional terms of service, a window with no app id |
 | Heroic | `deb` | Draws its library |
 | JetBrains Toolbox | `bin` | Draws its welcome window |
@@ -895,6 +942,31 @@ lists pre-releases too. When 10 command-line, web and browser releases follow th
 one, the row stops with its `no release tagged desktop-v` sentence; a desktop pre-release, when
 one is newest, is the one installed. When Bitwarden names its desktop asset other than
 `oss-Bitwarden-<version>-amd64.deb`, the download fails.
+
+### Three publishers' repository keys expire before July 2027
+
+A `repo` row of the catalogue trusts its publisher's apt repository through the keys the row pins
+(see [kdos-appbox](../04-programs/kdos-appbox.md#row-details)). On 15 Dec 2026, three of those
+keys expire before 1 July 2027:
+
+| Row | Key that signs the repository | Expires |
+|---|---|---|
+| Spotify | its only key, `E1096BCBFF6D418796DE78515384CE82BA52C83A` | 14 Feb 2027 |
+| Element | the signing subkey `75741890063E5E9A46135D01C2850B265AC085BD`; the primary key the row pins runs to 2033 | 15 Mar 2027 |
+| Opera | its primary key, `6C86BE214648376680CA957B11EE8C00B693A745`, made in May 2025 for two years | 19 May 2027 |
+
+Until each date, every one of the three repositories' release files verifies under the check
+Debian trixie's apt makes. The application already installed keeps running after the date. What
+the date can break is the next `kdos app install` or `kdos app update` of the row, which fetches
+the key again from the row's key URL:
+
+- When the publisher extends the same key, or adds a new subkey under the primary key the row
+  pins, the next build takes it, as Element's row would.
+- When the publisher signs with a new key, the key that signs is not one the row pins. The build
+  then stops, and the row needs the new fingerprint in a catalogue change of a point release. Spotify's key URL names the key, and Opera's key is replaced whole, so these
+  two rows are the ones expected to need it.
+
+What apt prints on the expired key has not been measured.
 
 ### A box is not a security boundary against you
 
@@ -1368,6 +1440,16 @@ target: the cross toolchain targets `x86_64-kdos-linux-musl`, and every later
 [phase](glossary.md#phase) of the build builds with it. A cross toolchain is a compiler that runs
 on one system and builds programs for another.
 
+### Blender needs a processor with SSE4.2
+
+Packages are built for the x86-64 baseline, which every 64-bit Intel and AMD processor has.
+Blender is built at upstream's floor instead, `x86-64-v2`, which adds SSE4.2 and `POPCNT`.
+Processors without them cannot run it: Intel's before Nehalem (2008), AMD's before Bulldozer
+(2011), and the `qemu64` virtual processor QEMU gives a machine started without `-cpu`.
+Blender's own start-up check of the processor is not built (`-DWITH_CPU_CHECK=OFF`), so on such a
+machine it does not say why; no such machine has run it. translateLocally needs SSE4.1, for the
+same reason (see [Writing ports](../05-developer/writing-ports.md#every-port)).
+
 ### Secure Boot is not supported
 
 Secure Boot is a firmware feature that refuses to start a boot program unless it is signed with a
@@ -1672,6 +1754,65 @@ needs `libcddb`, which is left out: its one job is a lookup over the network.
 
 None of the optical paths has read a disc here, because the rig has no drive.
 
+### A disk behind a network storage adapter or a firmware-loading SCSI card installs and never boots
+
+The installer writes to any disk the live kernel sees, and the installed root is found only
+through the drivers the [initramfs](glossary.md#initramfs) carries. It carries every local-disk
+controller driver the kernel builds (see
+[the kernel modules it carries](../03-architecture/boot-and-init.md#the-kernel-modules-it-carries)),
+but not these:
+
+- the Fibre Channel, FCoE and iSCSI adapters (`lpfc`, `qla2xxx`, `qla4xxx`, `bfa`, `csiostor`,
+  `be2iscsi`, `qedf`, `qedi`, `fnic`, `snic`, `efct`, `mptfc`), whose disks are on a storage
+  network;
+- four old SCSI cards whose drivers load firmware the initramfs does not hold: AdvanSys
+  (`advansys`), Adaptec AIC-94xx (`aic94xx`), QLogic ISP1x80/1x160 (`qla1280`) and Western Digital
+  WD7193/7197/7296 (`wd719x`).
+
+The installer does not check the target disk's controller, so it installs to such a disk and the
+installed machine stops in the initramfs's rescue shell, its root not found. Install to a disk on
+another controller.
+
+### Hyper-V's and I2C laptop keyboards have not typed a disk passphrase
+
+The initramfs carries the drivers for Hyper-V's synthetic keyboard (`hyperv-keyboard`) and for a
+laptop's internal I2C-HID keyboard (`i2c-hid-acpi`, Intel LPSS and the Intel pinctrl drivers), so
+the [encrypted root](#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine)'s
+passphrase prompt can be typed on them. Neither has: every passphrase on the rig was typed on a
+PS/2 or USB keyboard. A USB keyboard works at the prompt on any machine.
+
+### The console keymap `es` is the OLPC laptop's
+
+kbd ships two tables named `es`: the Spanish PC keyboard's (`qwerty/es`) and the OLPC XO laptop's
+(`olpc/es`), and `loadkeys` loads the first of its alphabetical walk, the laptop's. A Spanish PC
+keyboard on that table types `* + < > [ \ ] { } ~`, `ç`, `Ç` and `·` on other keys or on none.
+The graphical installer and the session's layout give the Spanish layout `es-cp850`, which types
+every ASCII character but `^` and `` ` `` where the keyboard shows it; the text installer's keymap
+list and `/etc/keymap` written by hand still offer `es`. The laptop's tables stay installed,
+because a machine whose `/etc/keymap` names `es` or `pt` typed its disk passphrase on them (see
+[kbd's note](../../../ports/core/base/kbd/kfs.md)).
+
+### A USB stick Windows left in use opens only after `ntfsfix`
+
+An NTFS volume that Windows did not shut down cleanly is marked dirty: Windows' fast startup
+leaves it so at every shutdown, and so does a stick pulled out without being ejected. The kernel's
+`ntfs3` driver refuses to mount a dirty volume for writing (`volume is dirty and "force" flag is
+not set!` in the kernel log), and KDOS ships no udisks setting that forces it. udisks mounts
+read-write and moves on to its next NTFS driver, `ntfs`, only when the kernel lacks the first, so
+the mount fails and the stick does not open at all, read-only included. A read-only mount from a
+terminal, `sudo mount -o ro /dev/sdb1 /mnt`, does open it.
+
+Shut Windows down fully, with fast startup off or by holding Shift while choosing Shut Down, and
+eject the stick there. Without Windows at hand, clear the mark from a terminal, where `sdb1` is the
+stick's partition and the stick is not mounted:
+
+```sh
+sudo ntfsfix -d /dev/sdb1
+```
+
+`ntfsfix` comes from `ntfs-3g`, which ships. It fixes only simple inconsistencies; a volume that
+needs more is a job for Windows' `chkdsk`.
+
 ### Burning a disc and writing an image are unproved on hardware
 
 K3b burns discs through `cdrdao`, `cdrskin` and `growisofs`, and ISO Image Writer writes an image
@@ -1739,7 +1880,7 @@ suspend:
 5. init's reboot and power-off wait on that lock until the machine is reset.
 
 This was measured on QEMU with `virtio-vga` and S3 (`deep`); s2idle runs the same driver hooks.
-Linux 7.3.8's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`),
+Linux 7.3.9's driver has both hooks (`virtgpu_freeze` and `virtgpu_restore` in `virtgpu_drv.c`),
 and no resume has been measured on it, so the refusal below stays until one is.
 
 **What KDOS does.** `40_elogind.sh` writes `AllowSuspend=no` to
@@ -1970,6 +2111,21 @@ A system installed or removed between those times leaves the menu as it was.
 
 **On legacy BIOS.** Limine replaces the disk's boot code, and the other system does not start from
 that disk at all: no BIOS chainload entry is written.
+
+### Beside Windows, the clock is off by the time zone until network time sets it
+
+KDOS reads the hardware clock, the battery-backed clock that keeps time while the machine is off,
+as UTC (see [Where each setting is kept](../04-programs/daemons.md#where-each-setting-is-kept)).
+Windows keeps it in local time unless told otherwise, and KDOS has no setting to read it that way.
+East of UTC, KDOS therefore starts ahead by the zone's offset after Windows has run, and stays so
+until chrony steps the clock back, which needs the network. KDOS then writes UTC back, and Windows
+starts behind by the same offset.
+
+An update's trial boot is still confirmed across the step: its timing is on the boot clock, not
+the wall clock (see [The graphical mark](../03-architecture/boot-and-init.md#the-graphical-mark)).
+
+The way out is to have Windows keep UTC too, with the `DWORD` value `RealTimeIsUniversal` set to
+`1` under `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\TimeZoneInformation`.
 
 ### Only an LVM erase install gets a second root slot
 
@@ -2225,7 +2381,8 @@ machine updated to the v0.3 candidate:
 - `inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration and
   `/usr/local/lib/kdos/session-common.sh` stay at 0.2's. So what a 0.3 package needs at boot
   ships in a package: `kdos-appbox` installs `16_run-media`, which makes the `/run/media` its
-  boxes bind, where 0.3's `rcS` would not reach such a machine. The script first runs at the
+  boxes bind, and `16_mqueue`, which mounts the `/dev/mqueue` a box with `devices = private` and
+  `ipc = shared` is given, where 0.3's `rcS` would not reach such a machine. The script first runs at the
   next boot, so a pack or store box first made between the update and that boot, with no stick
   mounted since the machine started, is made without `/run/media` and shows no stick or second
   disk. `kdos-box remove <name>` and the next launch make it again with it; a store box loses
@@ -2267,6 +2424,25 @@ never a deletion, so a machine that turned SSH on starts the new version with SS
 firewall's open `ssh` is an edited file and is carried, so port 22 stays open with nothing
 listening. `sudo service enable sshd` and `sudo service start sshd` on the new version turn it
 back on. See [What the slots share](../02-user-guide/installation.md#what-the-slots-share).
+
+### A wired connection can stay *unavailable* for a whole boot, with its cable connected
+
+NetworkManager can leave an Ethernet card *unavailable* for a whole boot, with no address and no
+connection, while the kernel reports the link up. `nmcli device status` shows the card
+`unavailable`, and `ip -br link` shows it `UP` with `LOWER_UP`, the kernel's sign that a cable is
+connected. NetworkManager's log for that boot, in `/var/log/messages`, has the card's
+`unmanaged -> unavailable` line and no `carrier: link connected` line after it. Every other boot
+logs that line within milliseconds and connects.
+
+This has been seen once in six boots of an updated 0.3 slot, in a virtual machine with a virtio
+network card, and on the trial boot after the update. It has not been reproduced. On that boot the
+card had its usual name, `eth0`, and NetworkManager took it over as on every other boot. The
+connection was the default *Wired connection 1* that NetworkManager makes at each start, not one
+carried from the previous version. What stays unknown is why NetworkManager did not see the carrier
+the kernel reported. Whether a first install or a physical card can hit it is not known either.
+
+`sudo service restart networkmanager` connects the card. NetworkManager reads the link's carrier
+from the kernel when it starts, so the new process sees the cable. A reboot also connects it.
 
 ### `/var`, `/opt`, `/srv` and `/usr/local` stay in the slot they were made in
 
@@ -2359,12 +2535,18 @@ room there. Only part of the cache clears itself:
 `sudo kdos update prune` removes the ones this root has installed
 ([The kdos command](../04-programs/kdos-command.md#kdos-update)). Nothing runs it on its own.
 
-### The installer's overall bar weighs Slot B by the live system
+### The installer's Slot B time left reads low, and its overall bar weighs it by the live system
 
 The installer shows an overall bar for the whole install, beside each step's own progress. During
-the Slot B step the overall bar can mislead.
+the Slot B step both can mislead.
 
-Slot B's step measures slot A after the Packs step, so its own byte line and time left are right.
+Slot B's step measures slot A after the Packs step, so its byte line is right. Its time left can
+read low: on a recorded A/B install of 0.3 the step took 29 seconds, the line said about five
+seconds left with seventeen to go, and it stood at `about 0:00:01 left` for the last eleven. The
+copy reaches most of its bytes while most of its files are still to come, and the estimate gives
+the files too little of the time. The selftest's bounds hold on the eight recorded installs it
+replays and not on this one, whose trace is the evidence for a change to the estimate.
+
 The step's share of the whole bar is set before the install, from the live tree. So with native
 groups the bar spends longer in Slot B than its share says.
 
@@ -2578,6 +2760,11 @@ program:
 
 Installing the named port by hand makes the program run, apart from the ones that need a module
 that is not a port.
+
+Two of `texlive`'s programs, `convbkmk` and `match_parens`, are Ruby scripts, and `texlive` does
+not depend on `ruby`, so `kpkg needs --resolve texlive` reports `exe /usr/bin/ruby (nothing)` and
+neither program starts. Installing the `ruby` port by hand (`sudo kdos update install ruby`) makes
+both run.
 
 ### Features whose library has no port
 

@@ -2066,7 +2066,7 @@ package file. Paths are read with the merged-`/usr` aliases folded, so `bin/x` i
 | Layout | A payload path outside `bin`, `boot`, `etc`, `lib`, `sbin`, `usr` and `var`; or under `usr/lib64`, `lib64`, `usr/etc`, `usr/var`, `usr/doc`, `usr/com`, `usr/lib/systemd`, `lib/systemd`, `etc/X11`, `etc/grub.d` or `etc/bash_completion.d` | `usr/local`, `run` and `var/run` in a `kdos-*` package only |
 | Readable | A regular file without `o+r` that is neither setuid nor setgid | `etc/shadow*`, `etc/gshadow*`, `etc/sudoers`, `etc/sudoers.dist`, `etc/sudoers.d/*`, `etc/ppp/*-secrets`, `etc/cups/*.conf*`, `usr/lib/cups/backend/*`, `etc/freeipmi/*.conf`, `etc/fwupd/fwupd.conf`, `etc/mumble/mumble-server.ini`, `etc/skel/.msmtprc`, `etc/skel/.mbsyncrc` |
 | Executable | A regular file under `usr/bin` or `usr/sbin` with no `x` bit | Modules and data upstream installs beside its programs: icestorm's `icebox.py` and `iceboxdb.py`, gmsh's `onelab.py`, brltty's `brltty-prologue.*` and `brltty-config.sh`, sdcc's `sdcdb*.el`, wsjtx's `ALLCALL7.TXT` and `sounds/` |
-| World-writable | A path with `o+w` and no sticky bit | `var/games/tetris-bsd.scores`, 0666: the game is not setgid, so a score file it cannot write as any player saves no score |
+| World-writable | A path with `o+w` and no sticky bit | Nothing |
 | Patch leftovers | A `*.orig` or `*.rej` file | `Cargo.toml.orig` and `package.json.orig`, which are upstream content; Cargo lists the first in each vendored crate's checksum file |
 | pkg-config | A `.pc` with no or an empty `Version`; `/usr/local` or `/var/cache/kpkg` anywhere in it; `--sort-common`, `-z,now` or `pack-relative-relocs` (the tree's `LDFLAGS`) in a `Libs` line; a module `pkgconf --cflags --libs` cannot resolve | A `-f*prefix-map=/var/cache/kpkg/work=` flag, which maps the work directory away |
 | ELF | An x86-64 executable or shared object with an executable stack, a `TEXTREL`, or an `RPATH`/`RUNPATH` entry under `/var/cache`, `/workspace` or `/tmp`, or neither absolute nor `$ORIGIN`-based; any ELF file naming `/usr/etc` or `/usr/var` as a path | Objects under a `testdata/` directory; `whereis` (a search-list entry), `useradd` (the `--usr-skel` default) and `orca-slicer` (a path on the printer) for the `/usr/etc` string |
@@ -2865,7 +2865,21 @@ run's own. That top layer holds:
 
 - `/mnt` and `/media` (0755, root's), as `110_iso.sh` adds them;
 - an empty `/boot/efi` (0755, root's);
+- the account files, `/etc/passwd`, `group`, `shadow`, `gshadow`, `subuid` and `subgid`, less
+  every person's account `/usr/share/kdos/accounts-pristine/v0.2` names, a user or group the
+  root numbers in its `login.defs` range from `UID_MIN` (or `GID_MIN`) to `UID_MAX` (or
+  `GID_MAX`), which is the live account `kdos` and its group (`script/lib/accounts.py slot`),
+  each with the mode and owner of the file it is made from;
 - whiteouts over `/kdos` and `/build`, which the ISO excludes.
+
+0.2's arm merges the machine's account files into the slot by name, adding every entry only the
+slot has (see [Account lists](#account-lists)), so the image leaves out the live account and the
+machine gives the slot its owner's. The system accounts stay in the image's files: both update
+clients install the world set's packages into the slot before the arm, and a `postinstall.sh`
+reads the slot's own files. Without `messagebus` there, dbus's would leave its launch helper
+unusable, and without `prosody` prosody's would make the account again at a number the table
+gives another. The ISO keeps its own files: a fresh install and the live system have the live
+account `kdos`. The run stops on a root with no 0.2 list.
 
 The image has to name `/boot/efi` because a machine running KDOS 0.2 applies it with that
 release's `kdos update`, which deletes every path the manifest does not name and creates no fstab
@@ -3120,8 +3134,9 @@ of them.
 There are two ways to join the parts:
 
 - `cat kdos-full-<tag>.iso.part* > kdos-full-<tag>.iso` followed by
-  `sha256sum -c SHA256SUMS --ignore-missing`. The first command writes the parts one after
-  another into one file, and the second checks that file against the checksums in `SHA256SUMS`.
+  `grep ' kdos-full-<tag>.iso$' SHA256SUMS | sha256sum -c`. The first command writes the parts
+  one after another into one file, and the second checks that file against its line in
+  `SHA256SUMS`.
 - `sh kdos-get-full.sh <tag>`, which also checks the signature, fetches a part that arrives
   corrupt once more, and resumes a stopped download.
 
@@ -3463,7 +3478,7 @@ arm carries them into the slot, by one rule per file:
 |---|---|
 | A file nobody edited: its hash is the one the running root's package database recorded, or the one a release list gives for its path | The slot keeps its own copy, the newer default |
 | A file somebody edited, or one neither names (the hostname as the installer wrote it, the host keys, network profiles) | The running root's copy wins, and a different copy the slot held is kept beside it as `<file>.kdos-new`; inside a directory whose name ends in `.d` it is kept as the dotfile `.<file>.kdos-new`, because a program that reads such a directory whole (SDDM's `sddm.conf.d`, `cron.d`) skips a hidden file and would otherwise read the slot's copy too, after the machine's |
-| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, so an account made since and a system account the new release adds both survive. The machine keeps its own numbers and the slot's files keep the image's, which is why every image numbers its accounts by [`ports/accounts`](../05-developer/build-system.md#account-numbers): a number that moved between releases would hand each file of the slot that account owns to whichever account holds the number on the machine |
+| `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, so an account made since and a system account the new release adds both survive. An entry only the slot has is left out when an [account list](#account-lists) of the running root names it: that account is one the machine removed. The machine keeps its own numbers and the slot's files keep the image's, which is why every image numbers its accounts by [`ports/accounts`](../05-developer/build-system.md#account-numbers): a number that moved between releases would hand each file of the slot that account owns to whichever account holds the number on the machine |
 | `fstab` | The running root's, with the slot's own root line, from the boot state. Every absolute mount point it names that the slot lacks is created (mode 0755, owned by root), at every arm and without following a symbolic link, because a slot written from an image holds only what the image names, and an image need not name every mount point the machine's fstab adds |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
 
@@ -3478,6 +3493,24 @@ committed under `fs/`, which `script/etc-pristine.sh` writes from two parts: the
 at its tag, and the files its image build wrote, measured once from its published image into
 `script/etc-measured/<tag>`. The arm reads the lists of the running root and of the slot. A slot
 that an older client armed without them is corrected on its first boot; see [Settling a slot's `/etc`](boot-and-init.md#settling-a-slots-etc).
+
+#### Account lists
+
+**An account a machine removed stays removed.** The installer renames the live account `kdos` to
+the name the owner chose, or drops it on an OEM install, and an owner may remove any other
+account. Each release's image names its accounts in `/usr/share/kdos/accounts-pristine/<release>`,
+one `user <name>` or `group <name>` line each. The image phase writes the image's own as `image`
+(`70_image/018_accounts.sh`), and 0.2's, whose image had none, is committed under `fs/`. Every
+installed root began as one of those images, so an account a list of the running root names and
+the running root lacks is one the machine removed, and the arm adds no entry for it to the slot.
+
+KDOS 0.2's arm reads no list and adds every entry only the slot has. So the slot image's account
+files hold no person's account 0.2's image held, which is the live account `kdos` and its group
+(see [The release step that makes the image](#the-release-step-that-makes-the-image)). Without
+that, every 0.2 machine whose owner chose another name would gain a second account `kdos` at the
+owner's uid 1000, with the live system's public password. The image keeps 0.2's system accounts,
+so a system account an owner removed comes back on an update that 0.2's client arms, with a
+locked password and its own number; an update the later client arms leaves it out.
 
 Machine state under `/var` follows as whole trees:
 

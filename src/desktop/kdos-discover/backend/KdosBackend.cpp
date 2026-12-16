@@ -501,6 +501,15 @@ void KdosBackend::adoptSystemJob(const SysupdateJob &job)
 // process ending then would deliver its answer to a backend half gone.
 KdosBackend::~KdosBackend()
 {
+    // AppStreamQt's loadAsync hands GLib a pointer into the Pool and takes no
+    // cancellable: a Pool deleted while it loads is written to when the load
+    // finishes, which crashes Discover closed in its first seconds. One
+    // still loading outlives the backend and deletes itself once loaded.
+    if (m_pool && !m_poolReady) {
+        AppStream::Pool *pool = m_pool.release();
+        pool->disconnect(this);
+        connect(pool, &AppStream::Pool::loadFinished, pool, &QObject::deleteLater);
+    }
     const auto requests = findChildren<PackdRequest *>(Qt::FindDirectChildrenOnly);
     for (PackdRequest *r : requests) {
         r->disconnect();
@@ -570,6 +579,8 @@ static std::tuple<bool, bool, bool> componentRichness(const AppStream::Component
             !c.description().isEmpty()};
 }
 
+static QString hostKey(const QString &id);
+
 void KdosBackend::loadPool()
 {
     m_pool = std::make_unique<AppStream::Pool>();
@@ -591,10 +602,12 @@ void KdosBackend::loadPool()
         if (!ok)
             qCWarning(LIBDISCOVER_BACKEND_KDOS_LOG) << "AppStream pool:" << m_pool->lastError();
         m_debianByPackage.clear();
+        m_debianIdByKey.clear();
         const auto all = m_pool->components();
         for (const AppStream::Component &c : all) {
             if (!c.origin().startsWith("debian"_L1) || c.kind() != AppStream::Component::KindDesktopApp)
                 continue;
+            m_debianIdByKey.insert(hostKey(c.id()).toCaseFolded(), c.id());
             for (const QString &p : c.packageNames()) {
                 const auto have = m_debianByPackage.constFind(p);
                 if (have == m_debianByPackage.constEnd() || componentRichness(c) > componentRichness(*have))
@@ -2195,8 +2208,13 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
     if (!filter.resourceUrl.isEmpty())
         return resourceForUrl(filter.resourceUrl);
 
+    // Discover deletes a stream it no longer wants, a search typed over,
+    // while the answer may still be waiting.
     auto *stream = new ResultsStream(u"KdosStream"_s);
-    auto answer = [this, stream, filter] {
+    QPointer<ResultsStream> guard(stream);
+    auto answer = [this, guard, filter] {
+        if (!guard)
+            return;
         const SearchQuery query = searchQuery(filter.search);
         QVector<StreamResult> found;
         QSet<KdosResource *> have;
@@ -2230,15 +2248,23 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
                 consider(res);
         }
         if (!found.isEmpty())
-            Q_EMIT stream->resourcesFound(found);
-        stream->finish();
+            Q_EMIT guard->resourcesFound(found);
+        guard->finish();
     };
     // Until the machine has been read once there is nothing to answer from;
-    // after that a search answers from what the last refresh saw.
-    if (!m_initialized)
-        m_afterRefresh << answer;
-    else
+    // after that a search answers from what the last refresh saw. One that
+    // walks the Debian lane (debianFor) also waits for the AppStream pool:
+    // Discover asks once, and an answer given before the pool has loaded is
+    // the host's resources alone, which no later refresh corrects.
+    const bool needsPool = filter.state < AbstractResource::Installed
+        && (filter.origin.isEmpty() || filter.origin == "kdos-store"_L1)
+        && (filter.search.size() >= 2 || (filter.search.isEmpty() && filter.category));
+    if (m_initialized && (m_poolReady || !needsPool))
         QTimer::singleShot(0, stream, answer);
+    else if (needsPool)
+        m_afterPool << answer;
+    else
+        m_afterRefresh << answer;
     return stream;
 }
 
@@ -2305,7 +2331,15 @@ QVector<StreamResult> KdosBackend::resourcesForUrl(const QUrl &url)
             for (const QString &id : ids) {
                 if (m_hostIds.contains(hostKey(id)))
                     continue;
-                const AppStream::ComponentBox box = m_pool->componentsById(id);
+                // QUrl lowercases the host a link's id is read from, and
+                // DEP-11 keeps legacy ids (org.gnome.SwellFoop.desktop):
+                // an id the pool does not hold as written is looked up
+                // case-folded and without the suffix.
+                AppStream::ComponentBox box = m_pool->componentsById(id);
+                if (box.isEmpty()) {
+                    if (const QString known = m_debianIdByKey.value(hostKey(id).toCaseFolded()); !known.isEmpty())
+                        box = m_pool->componentsById(known);
+                }
                 for (const AppStream::Component &c : box) {
                     const QString pkg = c.packageNames().value(0);
                     if (!c.origin().startsWith("debian"_L1) || !isDebianPackage(pkg))

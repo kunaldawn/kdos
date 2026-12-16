@@ -38,6 +38,15 @@ build uses it with `-mod=vendor` (see
 The binary is built as `croc.bin` and installed under its other name, `croc-relay`. The manual
 page, `croc.1`, describes the command as upstream ships it.
 
+A `--local` send prints the code word and the `croc <code>` line, and no `getcroc.com` link. That
+link, and the QR code `--qr` draws of it, find the sender through the public relay, which a
+`--local` sender never connects to, so the page it opens would find no sender.
+`local-no-web-link.patch` leaves the link out when `--local` is given; `croc-relay` prints it.
+
+croc's local discovery ignores announcements from its own machine's addresses, so with `--local`
+a receive on the machine that is sending finds no sender. The firewall rules `kdos share` needs
+on both machines are in `/etc/nftables.conf`.
+
 A `send` or a receive makes no request of its own for croc's latest release. Upstream starts a
 background check with each of them, and `--local` does not stop it, so
 `disable-update-check.patch` removes it. `croc update` answers, with no request, that the system

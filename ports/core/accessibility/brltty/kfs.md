@@ -124,3 +124,8 @@ the card for each utterance and closes it once the utterance has played, so BRLT
 only while it speaks (see
 [Turning BRLTTY on](../../../../docs/kdos/02-user-guide/accessibility.md#turning-brltty-on) and
 [Speech and the sound card](../../../../docs/kdos/02-user-guide/accessibility.md#speech-and-the-sound-card)).
+
+`make install` creates `/var/lib/BrlAPI`, the directory of BrlAPI's socket, with mode `1777`, and
+`build.sh` sets it to `0755`, so the package installs no world-writable directory. The daemon
+widens it to `1777` itself when it starts as root and the directory lacks those bits, so on a
+machine where BRLTTY runs it is sticky and world-writable, like `/tmp`.

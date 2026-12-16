@@ -538,7 +538,7 @@ static void plan_dump(int json)
 		       cfg.xkb_layout[0] ? ", session " : "", cfg.xkb_layout,
 		       cfg.xkb_variant[0] ? " " : "", cfg.xkb_variant);
 		printf("theme         %s   desk %s   appbox %s\n", cfg.theme,
-		       cfg.desk, cfg.with_appbox ? "yes" : "no");
+		       cfg.desk, ki_store_kept() ? "yes" : "no");
 		printf("services off  %s\n", svc.n ? svc.p : "-");
 		/* THE APPLICATIONS, WHAT THEY COST AND HOW THEY WILL ARRIVE.
 		 * `plan` is what somebody pastes into a bug report, and the
@@ -664,7 +664,7 @@ static void plan_dump(int json)
 	kb_buf_str(&b, ", \"desk\": ");
 	kb_json_str(&b, cfg.desk);
 	kb_buf_printf(&b, ", \"appbox\": %s, \"dry_run\": %s",
-		      cfg.with_appbox ? "true" : "false",
+		      ki_store_kept() ? "true" : "false",
 		      cfg.dry_run ? "true" : "false");
 	kb_buf_str(&b, ",\n  \"apps\": [");
 	{
@@ -771,11 +771,40 @@ static void plan_dump(int json)
 
 /* ── apps ──────────────────────────────────────────────────────────────── */
 
+/* A size in bytes, or null where it is not known: never 0 for that. */
+static void json_size(KbBuf *b, long long v)
+{
+	if (v >= 0)
+		kb_buf_printf(b, "%lld", v);
+	else
+		kb_buf_str(b, "null");
+}
+
+/* A native group's size: the sum of its members' own packages (the index's
+ * `I:`, ki_index_size()), a member the live root holds adding nothing, -1
+ * when one is not in the index. What the members need besides is the
+ * resolution's to say, and only for what is picked. */
+static long long native_bytes(const KiNative *g)
+{
+	long long t = 0;
+
+	for (int m = 0; m < g->nmembers; m++) {
+		long long v = ki_index_size(g->members[m].name);
+
+		if (v < 0)
+			return -1;
+		if (!g->members[m].present)
+			t += v;
+	}
+	return t;
+}
+
 /* Every group the medium's catalogue offers, ticked as these answers tick
  * them, with its members, and the route the ticked ones would take; then
  * the native groups, with theirs, each saying whether the live root holds
- * it already (`present`), and the ports picked alone. A member's size the
- * catalogue does not give is null, never 0. */
+ * it already (`present`), and the ports picked alone. A boxed member's size
+ * the catalogue does not give is null, never 0; a native row's is from the
+ * release's index in the cache (native_bytes()), null with none there. */
 static void apps_dump(int json)
 {
 	static const char *const ROUTE[] = { "none", "pending" };
@@ -851,12 +880,18 @@ static void apps_dump(int json)
 			      ki_native[i].nports,
 			      ki_native[i].chosen ? "true" : "false");
 		kb_json_str(&b, ki_native[i].why);
+		kb_buf_str(&b, ", \"bytes\": ");
+		json_size(&b, native_bytes(&ki_native[i]));
 		kb_buf_str(&b, ", \"members\": [");
 		for (int m = 0; m < ki_native[i].nmembers; m++) {
+			const char *name = ki_native[i].members[m].name;
+
 			kb_buf_str(&b, m ? ", {\"name\": " : "{\"name\": ");
-			kb_json_str(&b, ki_native[i].members[m].name);
+			kb_json_str(&b, name);
 			kb_buf_str(&b, ", \"desc\": ");
 			kb_json_str(&b, ki_native[i].members[m].desc);
+			kb_buf_str(&b, ", \"bytes\": ");
+			json_size(&b, ki_index_size(name));
 			kb_buf_printf(&b, ", \"present\": %s}",
 				      ki_native[i].members[m].present
 					      ? "true"
@@ -875,15 +910,6 @@ static void apps_dump(int json)
 }
 
 /* ── resolve ───────────────────────────────────────────────────────────── */
-
-/* A size in bytes, or null where it is not known: never 0 for that. */
-static void json_size(KbBuf *b, long long v)
-{
-	if (v >= 0)
-		kb_buf_printf(b, "%lld", v);
-	else
-		kb_buf_str(b, "null");
-}
 
 static const char *text_size(long long v)
 {
@@ -1106,6 +1132,54 @@ static void look_dump(int json)
 }
 
 /*
+ * THE BOOT PROMPT'S KEYMAP FOR THESE ANSWERS, and what the Encryption page
+ * needs to judge a passphrase against it as it is typed: the table row's
+ * ASCII characters typed on other keys (`differ`) and non-ASCII characters
+ * typed alike (`same`). `judged` is false when ki_console_misses would say
+ * -1, and then every passphrase needs the person's word. No passphrase is
+ * read or written here.
+ */
+static void keymap_dump(int json)
+{
+	char l[64], v[64];
+	const KbKeymap *m;
+	int judged = ki_console_misses("") == 0;
+	KbBuf b = {0};
+
+	snprintf(l, sizeof(l), "%.*s", (int)strcspn(cfg.xkb_layout, ","),
+		 cfg.xkb_layout);
+	snprintf(v, sizeof(v), "%.*s", (int)strcspn(cfg.xkb_variant, ","),
+		 cfg.xkb_variant);
+	m = kb_keymap_for(l, v);
+	if (!json) {
+		printf("keymap        %s\n", ki_console_keymap());
+		printf("layout        %s%s%s%s\n", l[0] ? l : "(none)",
+		       v[0] ? " (" : "", v, v[0] ? ")" : "");
+		printf("judged        %s\n", judged ? "yes" : "no");
+		if (judged && m) {
+			printf("differ        %s\n", m->differ);
+			printf("same          %s\n", m->same);
+		}
+		return;
+	}
+	kb_buf_str(&b, "{\n  \"keymap\": ");
+	kb_json_str(&b, ki_console_keymap());
+	kb_buf_str(&b, ",\n  \"layout\": ");
+	kb_json_str(&b, l);
+	kb_buf_str(&b, ",\n  \"variant\": ");
+	kb_json_str(&b, v);
+	kb_buf_printf(&b, ",\n  \"latin\": %s", m && !m->latin ? "false" : "true");
+	kb_buf_printf(&b, ",\n  \"judged\": %s", judged ? "true" : "false");
+	kb_buf_str(&b, ",\n  \"differ\": ");
+	kb_json_str(&b, judged && m ? m->differ : "");
+	kb_buf_str(&b, ",\n  \"same\": ");
+	kb_json_str(&b, judged && m ? m->same : "");
+	kb_buf_str(&b, "\n}\n");
+	fwrite(b.p, 1, b.n, stdout);
+	kb_buf_free(&b);
+}
+
+/*
  * NO PASSWORD REACHES EITHER FORM. cfg carries `userpass` and `rootpass` in
  * the clear — it has to, it is about to call crypt() — and a dump is the kind
  * of output that ends up pasted into a bug report or a CI log. Whether the
@@ -1140,7 +1214,11 @@ int ki_dump(const char *what, int json)
 		resolve_dump(json);
 		return 0;
 	}
+	if (!strcmp(what, "keymap")) {
+		keymap_dump(json);
+		return 0;
+	}
 	fprintf(stderr, "kinstall: --dump takes 'probe', 'plan', 'apps', "
-			"'resolve' or 'look'\n");
+			"'resolve', 'look' or 'keymap'\n");
 	return 2;
 }

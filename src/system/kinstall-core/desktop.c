@@ -886,7 +886,8 @@ int ki_seed_accent(const char *root, const char *kdos,
  * THE CONSOLE AND THE SESSION, FROM ONE CHOICE.
  *
  * /etc/keymap is the console's, which kdos-getty loads on every text console.
- * An answer that named only an XKB layout gets the console map nearest it.
+ * An answer that named only an XKB layout gets its console map from
+ * libkbase's table (ki_xkb_to_vt).
  *
  * With an XKB layout, /etc/kdos/xkb.conf is kdos-settingsd's store for
  * locale1, which the login screen's KWin reads before anybody types and which
@@ -908,7 +909,7 @@ int ki_write_keyboard(const char *root, char *err, size_t n)
 			return oops(err, n, "%s: path too long", root);
 		ki_xkb_to_vt(share, cfg.xkb_layout, cfg.xkb_variant, cfg.keymap,
 			     sizeof(cfg.keymap));
-		say("console keymap %s, nearest the layout %s%s%s%s",
+		say("console keymap %s, for the layout %s%s%s%s",
 		    cfg.keymap, cfg.xkb_layout, cfg.xkb_variant[0] ? " (" : "",
 		    cfg.xkb_variant, cfg.xkb_variant[0] ? ")" : "");
 	}

@@ -76,7 +76,7 @@ reference's [entry for the marker](../../kdos/06-reference/configuration.md#etcs
 
 The installer writes or removes the markers for the services in its table:
 
-<!-- kfs:include src/system/kinstall-core/conf.c lines=29-35 pin=09936ab49b18 -->
+<!-- kfs:include src/system/kinstall-core/conf.c lines=69-75 pin=09936ab49b18 -->
 
 The last field is whether the service is on by default.
 

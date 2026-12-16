@@ -31,14 +31,16 @@ no arguments. The flags below are the answers in that file.
 - `bsd_games_cfg_do_chown` — `n`: do not change the owner or group of what is installed. The
   install runs into `$PKG`, and the games are not installed setgid. A setgid program runs with
   the rights of the group that owns its file.
-- `bsd_games_cfg_vardata_perms` — `0666`, readable and writable by every user, for the files
-  under `/var/games`, which is the tetris score file. tetris opens it read-write at the end of
-  every game and exits through `err(1)` when it cannot. A score file the player cannot write
-  would end the program the first time a game is over. Upstream's `SECURITY` file gives two ways
-  for a game to update a system-wide score file: a setgid binary, or a world-writable file. The
-  binaries here are installed `0755` with no setgid bit, so the score file is the one that is
-  writable, and it is the only writable file in the package.
-- `bsd_games_cfg_tetris_scorefile` — Keep the score file at `/var/games/tetris-bsd.scores`.
+- `bsd_games_cfg_vardata_perms` — `0644` for the files under `/var/games`, which is the tetris
+  score file `make install` writes. `build.sh` then removes `/var/games`, and with it the only
+  file the package would install there: `tetris-user-scorefile.patch` keeps each player's scores
+  in their own `$XDG_DATA_HOME/tetris-bsd.scores` (`~/.local/share/tetris-bsd.scores`). Upstream's
+  `SECURITY` file gives two ways for a game to update a system-wide score file, a setgid binary or
+  a world-writable file, and KDOS ships neither: no setgid program, and no world-writable file
+  that every player's tetris reads. The high-score table therefore lists the player's own games.
+- `bsd_games_cfg_tetris_scorefile` — `/var/games/tetris-bsd.scores`, the path tetris falls back to
+  only when it has neither `XDG_DATA_HOME` nor `HOME`. Nothing installs a file there, so such a
+  process saves no score.
 - `bsd_games_cfg_ncurses_lib` — Link the games against `-lncurses`, the [ncurses](#port-ncurses)
   port's library.
 - `bsd_games_cfg_gzip_manpages` — `n`: install the manual pages uncompressed.

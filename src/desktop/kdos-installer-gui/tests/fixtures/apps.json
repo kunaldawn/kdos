@@ -7,23 +7,23 @@
       {"id": "app.kstars", "name": "KStars", "runtime": "rt-qt", "bytes": 200000000, "chosen": true}]}
   ],
   "native": [
-    {"id": "graphics", "title": "Graphics, photos and 3D", "ports": 3, "chosen": false, "why": "", "members": [
-      {"name": "gimp", "desc": "GNU Image Manipulation Program", "present": true},
-      {"name": "krita", "desc": "Digital painting", "present": false},
-      {"name": "inkscape", "desc": "Vector graphics editor", "present": false}]},
-    {"id": "kde-games", "title": "KDE games", "ports": 3, "chosen": false, "why": "", "members": [
-      {"name": "kpat", "desc": "Patience card games", "present": true},
-      {"name": "kbounce", "desc": "Fill the field while the balls bounce", "present": false},
-      {"name": "kgoldrunner", "desc": "Treasure hunting in a maze of ladders", "present": false}]},
-    {"id": "lang-ja", "title": "Japanese input and fonts", "ports": 4, "chosen": true, "why": "the Japanese keyboard", "members": [
-      {"name": "fcitx5-anthy", "desc": "Japanese input for Fcitx5", "present": false},
-      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "present": false},
-      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "present": false},
-      {"name": "noto-cjk-prefer-ja", "desc": "Japanese glyphs first in the CJK fonts", "present": false}]},
-    {"id": "lang-ko", "title": "Korean input and fonts", "ports": 3, "chosen": false, "why": "", "members": [
-      {"name": "fcitx5-hangul", "desc": "Korean input for Fcitx5", "present": false},
-      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "present": false},
-      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "present": false}]}
+    {"id": "graphics", "title": "Graphics, photos and 3D", "ports": 3, "chosen": false, "why": "", "bytes": null, "members": [
+      {"name": "gimp", "desc": "GNU Image Manipulation Program", "bytes": null, "present": true},
+      {"name": "krita", "desc": "Digital painting", "bytes": null, "present": false},
+      {"name": "inkscape", "desc": "Vector graphics editor", "bytes": null, "present": false}]},
+    {"id": "kde-games", "title": "KDE games", "ports": 3, "chosen": false, "why": "", "bytes": null, "members": [
+      {"name": "kpat", "desc": "Patience card games", "bytes": null, "present": true},
+      {"name": "kbounce", "desc": "Fill the field while the balls bounce", "bytes": null, "present": false},
+      {"name": "kgoldrunner", "desc": "Treasure hunting in a maze of ladders", "bytes": null, "present": false}]},
+    {"id": "lang-ja", "title": "Japanese input and fonts", "ports": 4, "chosen": true, "why": "the Japanese keyboard", "bytes": null, "members": [
+      {"name": "fcitx5-anthy", "desc": "Japanese input for Fcitx5", "bytes": null, "present": false},
+      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "bytes": null, "present": false},
+      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "bytes": null, "present": false},
+      {"name": "noto-cjk-prefer-ja", "desc": "Japanese glyphs first in the CJK fonts", "bytes": null, "present": false}]},
+    {"id": "lang-ko", "title": "Korean input and fonts", "ports": 3, "chosen": false, "why": "", "bytes": null, "members": [
+      {"name": "fcitx5-hangul", "desc": "Korean input for Fcitx5", "bytes": null, "present": false},
+      {"name": "fcitx5-gtk", "desc": "Fcitx5 in GTK programs", "bytes": null, "present": false},
+      {"name": "noto-cjk", "desc": "Noto Sans and Serif CJK fonts", "bytes": null, "present": false}]}
   ],
   "ports": []
 }

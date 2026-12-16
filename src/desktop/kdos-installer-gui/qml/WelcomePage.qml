@@ -58,6 +58,9 @@ WizardPage {
         }
         return Backend.timeZones.filter(z => z.toLowerCase().indexOf(f) >= 0);
     }
+    /* The chosen zone's row among the matches, -1 when the filter leaves
+     * it out. */
+    readonly property int zoneRow: zones.indexOf(Backend.answers.timezone)
     /* One match is the answer: typing "Kolk" chooses Asia/Kolkata. */
     onZonesChanged: {
         if (zoneFilter.text.length > 0 && zones.length === 1) {
@@ -191,23 +194,46 @@ WizardPage {
 
         Kirigami.SearchField {
             id: zoneFilter
+            objectName: "zoneFilter"
             Kirigami.FormData.label: i18nc("@label:textbox", "Time zone:")
             Layout.fillWidth: true
             placeholderText: i18nc("@info:placeholder", "Filter zones…")
             Accessible.name: i18nc("@label:textbox", "Filter time zones")
         }
+        /* The combo shows the chosen zone alone, and what the filter did
+         * is a wrapped line under it: the combo is as wide as its longest
+         * zone, and a sentence in its box is cut off at that width. A new
+         * model with no current row makes a ComboBox take its first row,
+         * so the row is put back to zoneRow: a matching zone shown, or
+         * highlighted, while another stays chosen reads as the choice. */
         QQC2.ComboBox {
             id: zone
+            objectName: "zone"
             Layout.fillWidth: true
             model: page.zones
-            currentIndex: page.zones.indexOf(Backend.answers.timezone)
-            displayText: currentIndex >= 0 ? currentText
-                       : page.zones.length === 0 ? i18nc("@item:inlistbox %1 the chosen zone", "%1 (no zone matches the filter)", Backend.answers.timezone)
-                       : i18nc("@item:inlistbox %1 the chosen zone, not among the matches", "%1 (choose a match)", Backend.answers.timezone)
+            currentIndex: page.zoneRow
+            onCurrentIndexChanged: {
+                if (currentIndex !== page.zoneRow) {
+                    currentIndex = Qt.binding(() => page.zoneRow);
+                }
+            }
+            displayText: Backend.answers.timezone
             enabled: page.zones.length > 0
             popup.width: width
             Accessible.name: i18nc("@label:listbox", "Time zone")
+            Accessible.description: zoneHint.visible ? zoneHint.text : ""
             onActivated: index => Backend.answers.timezone = page.zones[index]
+        }
+        QQC2.Label {
+            id: zoneHint
+            objectName: "zoneHint"
+            Layout.fillWidth: true
+            visible: page.zoneRow < 0
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: page.zones.length === 0
+                ? i18nc("@info %1 the chosen zone", "No zone matches the filter; %1 stays chosen.", Backend.answers.timezone)
+                : i18nc("@info %1 the chosen zone", "%1 is not among the matches; choose one to change it.", Backend.answers.timezone)
         }
         QQC2.Label {
             Kirigami.FormData.label: i18nc("@label", "Local time:")

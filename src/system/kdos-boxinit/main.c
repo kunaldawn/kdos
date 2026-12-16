@@ -175,10 +175,14 @@ static int ensure_record(const char *path, const char *name, const char *id,
  * org.freedesktop.portal.* through, so the OpenURI portal on the host is one
  * method call away. xdg-desktop-portal launches the host's default handler for
  * the type, host or boxed, and asks through xdg-desktop-portal-kde's
- * application chooser when nothing is the default. A file path is made
- * absolute and passed as file://: $HOME and /tmp are the same directories on
- * both sides for every box but one with a private home or a throwaway box,
- * whose files the host cannot open by path.
+ * application chooser when nothing is the default. A URL goes to OpenURI. A
+ * file goes to OpenFile as a descriptor the script opens on fd 3, and a
+ * file:// URL is unwrapped to its path first, its percent escapes decoded
+ * byte by byte (Qt and GLib encode a space or a non-ASCII name that way): OpenURI
+ * refuses every file:// URI, and refuses it after the call has returned, so a
+ * file sent that way opens nothing. A plain path is taken as it is, `%` and
+ * all. The descriptor crosses
+ * the keeper's proxy, and the portal opens the file it names.
  *
  * gdbus carries the call (`libglib2.0-bin` in the base pack); a base without
  * it — alpine — gets a script that says so rather than one that fails inside
@@ -191,16 +195,28 @@ static const char XDG_OPEN[] =
 "# KDOS: a box opens things on the host, through the OpenURI portal.\n"
 "[ $# -ge 1 ] || { echo \"usage: xdg-open <file|url>\" >&2; exit 1; }\n"
 "u=$1\n"
-"case \"$u\" in\n"
-"  *://*|mailto:*) ;;\n"
-"  /*) u=\"file://$u\" ;;\n"
-"  *) u=\"file://$(pwd)/$u\" ;;\n"
-"esac\n"
 "command -v gdbus >/dev/null 2>&1 ||\n"
 "  { echo \"xdg-open: no gdbus in this box, cannot reach the host portal\" >&2; exit 3; }\n"
-"exec gdbus call --session --dest org.freedesktop.portal.Desktop \\\n"
+"call() { exec gdbus call --session --dest org.freedesktop.portal.Desktop \\\n"
 "  --object-path /org/freedesktop/portal/desktop \\\n"
-"  --method org.freedesktop.portal.OpenURI.OpenURI \"\" \"$u\" \"{}\" >/dev/null\n";
+"  --method \"org.freedesktop.portal.OpenURI.$1\" \"\" \"$2\" \"{}\" >/dev/null; }\n"
+"case \"$u\" in\n"
+"  file://*) u=${u#file://} d=\n"
+"    while :; do\n"
+"      case \"$u\" in *%*) ;; *) break ;; esac\n"
+"      d=$d${u%%\\%*} u=${u#*%}\n"
+"      case \"$u\" in\n"
+"        [0-9A-Fa-f][0-9A-Fa-f]*) h=${u%\"${u#??}\"} u=${u#??}\n"
+"          x=$(printf \"\\\\$(printf %o $((0x$h)))x\") d=$d${x%x} ;;\n"
+"        *) d=$d% ;;\n"
+"      esac\n"
+"    done\n"
+"    u=$d$u ;;\n"
+"  *://*|mailto:*) call OpenURI \"$u\" ;;\n"
+"esac\n"
+"[ -e \"$u\" ] || { echo \"xdg-open: $u: no such file\" >&2; exit 2; }\n"
+"exec 3<\"$u\"\n"
+"call OpenFile \"handle 3\"\n";
 
 static void install_xdg_open(void)
 {

@@ -12,3 +12,4 @@ usr/bin/clitool2                                    utils/clitool2
 usr/share/full/data.txt                             misc/fulldata
 usr/share/doc/emptydata/copyright                   misc/emptydata
 usr/bin/surf                                        web/surf
+usr/share/applications/com.borgbase.Vorta.desktop                  utils/vorta

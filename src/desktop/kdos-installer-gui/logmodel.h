@@ -61,7 +61,10 @@ public:
     /* A step's note. Notes come many to a step (a copy's progress line
      * several times a second), so one that follows a note replaces it, as
      * a terminal's carriage return does; the console and the saved log
-     * keep the last note of each run of them. */
+     * keep the last note of each run of them. A note that restates the
+     * `out` line just before it, that line with its "==> " taken off, alone
+     * or after a "<group>: " (the Packs step's notes on what `kdos update
+     * install` prints), is no row: the line says it already. */
     void note(const QString &text);
     void warning(const QString &text);
     void failure(const QString &text);

@@ -19,6 +19,7 @@
  * ---------------------------------
  */
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -877,6 +878,79 @@ static void test_base(void)
 		 * the rest of this process. The ruleset fd is ours to close. */
 		close(ll.fd);
 	}
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+
+/*
+ * The console keymap table. A row that names a map loadkeys refuses, or
+ * whose sets hold anything but what they say, would put a wrong verdict on a
+ * passphrase the boot prompt must accept.
+ */
+static int keymap_name_ok(const char *s)
+{
+	if (!*s || *s == '.' || *s == '-' || strlen(s) > 63)
+		return 0;
+	for (; *s; s++)
+		if (!isalnum((unsigned char)*s) && !strchr("_.+-", *s))
+			return 0;
+	return 1;
+}
+
+static void test_keymaps(void)
+{
+	extern const KbKeymap kb_keymap_rows[];
+	extern const size_t kb_keymap_nrows;
+	const KbKeymap *m;
+	char out[64];
+	int rows_ok = 1;
+
+	for (size_t i = 0; i < kb_keymap_nrows; i++) {
+		const KbKeymap *r = &kb_keymap_rows[i];
+		int ok_row = keymap_name_ok(r->vt) && r->layout[0] &&
+			     kb_keymap_for(r->layout, r->variant) == r &&
+			     (r->latin || (!r->differ[0] && !r->same[0]));
+
+		for (const char *c = r->differ; *c; c++)
+			ok_row &= *c >= 0x20 && *c < 0x7f;
+		for (const unsigned char *c = (const unsigned char *)r->same;
+		     *c; c++)
+			ok_row &= *c >= 0x80;
+		if (!ok_row) {
+			printf("        row %s(%s) -> %s\n", r->layout,
+			       r->variant, r->vt);
+			rows_ok = 0;
+		}
+	}
+	ok(rows_ok && kb_keymap_nrows > 500,
+	   "keymaps: every row names a loadable map once, its sets ASCII and "
+	   "UTF-8 apart");
+	m = kb_keymap_for("tr", NULL);
+	ok(m && !strcmp(m->vt, "trq") && m->latin,
+	   "keymaps: Turkish-Q is trq, never the US map");
+	ok(m && kb_keymap_misses(m, "şifre-ıİ1", out, sizeof(out)) == 0 &&
+	   !out[0], "keymaps: a Turkish passphrase is typed alike on trq");
+	m = kb_keymap_for("de", "");
+	ok(m && kb_keymap_misses(m, "Grüße", out, sizeof(out)) == 0,
+	   "keymaps: an umlaut the map types alike is no miss");
+	ok(m && kb_keymap_misses(m, "a^b^€", out, sizeof(out)) == 3 &&
+	   !strcmp(out, "^€"),
+	   "keymaps: each miss counts, and is named once");
+	ok(m && kb_keymap_misses(m, "a\tb\377", out, sizeof(out)) == 2 &&
+	   !out[0], "keymaps: a control character or a stray byte is a miss, "
+		    "never named");
+	m = kb_keymap_for("ru", "");
+	ok(m && !m->latin && kb_keymap_misses(m, "abc", out, sizeof(out)) == 3,
+	   "keymaps: on a layout that is not Latin every character is a miss");
+	ok(kb_keymap_misses(NULL, "ab", out, sizeof(out)) == 2 &&
+	   !strcmp(out, "ab") && !kb_keymap_for("de", "nosuch") &&
+	   !kb_keymap_for(NULL, ""),
+	   "keymaps: no row, no verdict but a miss");
+	m = kb_keymap_for("us", "");
+	ok(m && kb_keymap_misses(m, "é", out, 2) == 1 && !out[0],
+	   "keymaps: a name that does not fit whole is left out");
+	ok(m && kb_keymap_misses(m, "é~", NULL, 0) == 1,
+	   "keymaps: with no buffer the misses are only counted");
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -7020,6 +7094,7 @@ int main(void)
 	test_sprite();
 
 	test_base();
+	test_keymaps();
 	test_trash();
 	test_colour();
 	test_pkg();

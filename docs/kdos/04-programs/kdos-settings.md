@@ -142,7 +142,9 @@ its `image` as `absent`. Its image is built only by installing the application, 
 `kdos-box create` cannot stand in for that. So the page offers neither Create nor Export as
 Archive (which flattens that image). It says instead: "Its application is not installed.
 Installing it again from Discover makes this box with these settings; Delete Settings removes
-them."
+them." Only a box that had a container when its application was removed keeps its settings; the
+removal of an application whose box had none (never started, or removed with its settings kept)
+deletes the settings too, and the box leaves the list.
 
 A box with a container offers **Open Terminal**, which runs `kdos-box enter <box> --window`. That
 opens a window of Konsole, KDE's terminal program, in the box's colours with a shell inside it. It
@@ -262,7 +264,8 @@ Above the list the page states the policy:
 
 > Nothing arriving from the network gets in unless its service is open below. Always let in:
 > replies to connections this computer made, ping and the error messages networking depends on,
-> discovery on the local network (mDNS, and NetBIOS and WS-Discovery replies), DHCPv6 replies,
+> discovery on the local network (mDNS, and NetBIOS and WS-Discovery replies), file transfers sent
+> with kdos share from the local network (UDP 9999 and TCP 9009 to 9013), DHCPv6 replies,
 > addresses and name lookups for devices joined to this computer's Wi-Fi hotspot, and name lookups
 > from containers run as root.
 
@@ -275,6 +278,8 @@ at this computer. The rules let in:
 - mDNS (UDP 5353);
 - NetBIOS name replies (UDP 137 to 137);
 - WS-Discovery replies (UDP 3702 from private and link-local addresses);
+- `kdos share`'s croc: its announcement (UDP 9999) and its connections (TCP 9009 to 9013), from
+  private and link-local addresses;
 - DHCPv6 replies (UDP 546);
 - DHCP and DNS from `10.42.0.0/16`, NetworkManager's shared pool for hotspot clients;
 - from `/etc/nftables.d/40-podman.nft`, DNS on `podman*` interfaces, for rootful podman bridges.

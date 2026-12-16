@@ -479,8 +479,8 @@ clean: ## wipe build/ except keys and binhost-key
 # updatecompat, ports/holds-v0.3 against the recipes and every port at v0.2's
 # version and release with another recipe against ports/kept-v0.3, then the
 # v0.2 client against the release candidate testing/rclanes.sh wrote to
-# build/rc, which says so and passes when there is none and both of those
-# hold;
+# build/rc; with none it passes when both of those hold, and says that the
+# client was not run, so that pass is no evidence about the v0.2 client;
 # UPDATECOMPAT_ARGS goes to it, e.g.
 #   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.2 build/rc0"
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
@@ -553,7 +553,7 @@ clicheck: ## one command-line convention, and every CLI's verbs and options agai
 aboutcheck: ## the proof that each About-page verdict can fail; the full run needs a booted tree
 	bash testing/aboutcheck.sh --selftest
 
-updatecompat: ## ports/holds-v0.3 and ports/kept-v0.3 against the recipes, then the v0.2 update client against build/rc; passes with no candidate when both hold
+updatecompat: ## ports/holds-v0.3 and ports/kept-v0.3 against the recipes, then the v0.2 update client against build/rc; with no candidate it passes when both hold and proves nothing about the client
 	bash testing/updatecompat.sh $(UPDATECOMPAT_ARGS)
 
 depdrift: ## undeclared same-phase link dependencies in build/fs

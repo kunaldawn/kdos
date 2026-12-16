@@ -315,6 +315,12 @@ int  rundir_inbox_path(const char *box, int private_layout, const char *leaf,
  * private directory, 0 when it is the session's, -1 when there is no such
  * container. */
 int  box_layout_private(const char *box);
+/* A tree under a box's layer directory gone: the user's own removal first,
+ * then `podman unshare` for what the box's root wrote there. */
+int  box_tree_remove(const char *path);
+/* The source of the container's mount at `dest`: 1 and `src` when there is
+ * one, 0 when there is none, -1 when there is no such container. */
+int  box_mount_source(const char *box, const char *dest, char *src, size_t n);
 /* The cgroup a new pack box is created under: a scope in the current login
  * session's delegated subtree, or 0 and "" when there is none to use. */
 int  box_cgroup_parent(const char *box, char *out, size_t n);
@@ -468,6 +474,8 @@ char *pack_list(void);
 int  pack_env(const char *id, char out[][256], int max);
 int  pack_compose(const char *box, const char *id, char *merged, size_t n);
 int  pack_decompose(const char *box);
+/* A pack box that is neither running nor stopping has its stack released. */
+void pack_box_release(const char *box);
 /* `extra` is appended to podman's create flags, before the rootfs: what a
  * throwaway box adds for the one file it is given. `sealed` gives the box a
  * /tmp of its own instead of the host's, which a throwaway box needs and every

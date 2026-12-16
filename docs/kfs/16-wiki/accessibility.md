@@ -59,7 +59,7 @@ are under [Usage](#usage).
 This is the script that starts BRLTTY at boot. The [brltty](#port-brltty) port's `build.sh` writes
 the service script:
 
-<!-- kfs:include ports/core/accessibility/brltty/build.sh lines=55-89 pin=658b4098a535 -->
+<!-- kfs:include ports/core/accessibility/brltty/build.sh lines=56-90 pin=658b4098a535 -->
 
 `KDOS_ALSA_DEFAULT=kdos_card` sends the voice straight to the sound card, because no [PipeWire]{.idx} runs
 at boot. PipeWire is the desktop's sound server. [espeak-ng](#port-espeak-ng) opens the card for

@@ -1061,11 +1061,14 @@ machine. What to do instead depends on upstream:
   where the other does not.
 - **A default is above x86-64 v1 or taken from the build machine.** Watch for these. numpy's
   `cpu-baseline` defaults to x86-64 v2, so its recipe passes `-Dcpu-baseline=none` and keeps the
-  run-time dispatch. OpenBLAS infers the CPU for its code outside the kernels unless `TARGET`
-  names one.
+  run-time dispatch. duckdb's `DUCKDB_OPTIMIZATION_PROFILE` defaults to `CLI`, which compiles
+  every target with `-march=x86-64-v3`, so its recipe passes `NONE`. OpenBLAS infers the CPU for
+  its code outside the kernels unless `TARGET` names one.
 - **Upstream's code has a floor it cannot go below.** The floor stays, with nothing added above
   it. marian, in `translatelocally`, compiles with `-msse4.1` whatever it is given, so its
   `BUILD_ARCH` is `x86-64` rather than its default `native`, and the package needs SSE4.1.
+  Blender compiles with `-march=x86-64-v2`, and the package needs SSE4.2. Each such floor is
+  named in [Known gaps](../06-reference/known-gaps.md#blender-needs-a-processor-with-sse42).
 
 **SIMD and assembly on, with the assembler in `depends`.** The assembler is `nasm` for ffmpeg,
 x264, x265, dav1d, libvpx (`--as=nasm`), libjpeg-turbo (`-DWITH_SIMD=ON`) and libass

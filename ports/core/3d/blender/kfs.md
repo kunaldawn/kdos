@@ -112,3 +112,6 @@ whatever `--offline-mode` says) import `cattrs`, `attrs`, `requests` and `urllib
 `depends` ([python3-cattrs](#port-python3-cattrs), [python3-attrs](#port-python3-attrs),
 [python3-requests](#port-python3-requests), [python3-urllib3](#port-python3-urllib3)). Without them
 the add-on fails to register at start.
+
+Upstream's build compiles with `-march=x86-64-v2`, its floor, so the package needs a processor with
+SSE4.2 and `POPCNT`. `-DWITH_CPU_CHECK=OFF` leaves no start-up message to say so on an older one.

@@ -718,6 +718,24 @@ void ki_resolve_prefetch(void)
 		;
 }
 
+long long ki_index_size(const char *name)
+{
+	static IxRow *ix;
+	static int nix, read_once;
+
+	if (!read_once) {
+		const char *cache = cache_dir();
+
+		read_once = 1;
+		if (have_index(cache))
+			ix = index_rows(cache, &nix);
+	}
+	for (int i = 0; i < nix; i++)
+		if (!ix[i].delta && !strcmp(ix[i].name, name))
+			return ix[i].isize;
+	return -1;
+}
+
 static long long sum(const KiResolution *r, int installed_size)
 {
 	long long t = 0;

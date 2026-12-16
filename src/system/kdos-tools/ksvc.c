@@ -45,6 +45,13 @@
  *   Root ignores KSVC_RUN_DIR and refuses `--user` (see select_table): a path
  *   a root tool took from its caller's environment would let that caller name
  *   the pid file the next `stop` kills.
+ *
+ * - **A system service starts in the environment boot gives it**, whoever
+ *   runs `service`: HOME=/, the caller's TERM (linux when it has none) and
+ *   rcS's PATH, nothing else (see run_script). A root login shell's
+ *   XDG_CACHE_HOME=/root/.cache, kept by a script's setpriv drop to nobody,
+ *   sends that daemon to a directory it may not open, and a daemon started by
+ *   hand would then fail where the same one at boot serves.
  * ---------------------------------
  */
 
@@ -482,6 +489,9 @@ static char *find_script(const char *want)
 	return hit;
 }
 
+/* rcS's PATH: sysvinit's, then /usr/local, where the KDOS commands live. */
+#define BOOT_PATH "PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+
 static int run_script(const char *script, const char *action)
 {
 	KbArgv a = {0};
@@ -489,11 +499,21 @@ static int run_script(const char *script, const char *action)
 	kb_argv_add(&a, action);
 	kb_argv_end(&a);
 
+	/* A user's table keeps the session's environment: its services are
+	 * the session's, and find their bus and runtime directory there. */
+	char term[256];
+	const char *t = getenv("TERM");
+	snprintf(term, sizeof(term), "TERM=%s", t && *t ? t : "linux");
+	char *const boot_env[] = { "HOME=/", term, BOOT_PATH, NULL };
+
 	pid_t pid = fork();
 	if (pid < 0)
 		kb_die("fork: %s", strerror(errno));
 	if (pid == 0) {
-		execv(script, (char *const *)a.v);
+		if (g_user)
+			execv(script, (char *const *)a.v);
+		else
+			execve(script, (char *const *)a.v, boot_env);
 		_exit(127);
 	}
 	int st;

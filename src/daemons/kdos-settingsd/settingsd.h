@@ -184,7 +184,8 @@ const char *ks_xkb_check(const KsXkb *x);
  * the two-letter rule give nothing xkeyboard-config carries. */
 bool ks_vt_to_xkb(const char *keymap, char *layout, size_t ln, char *variant,
 		  size_t vn);
-/* The first XKB layout and variant to an installed console keymap. */
+/* The first XKB layout and variant to its console keymap in libkbase's
+ * table (kb_keymap_for), when that map is installed. */
 bool ks_xkb_to_vt(const char *layout, const char *variant, char *keymap,
 		  size_t kn);
 

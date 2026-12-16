@@ -75,6 +75,15 @@ void LogModel::logLine(const QString &text)
 
 void LogModel::note(const QString &text)
 {
+    if (!m_lines.isEmpty() && m_lines.constLast().kind == QLatin1String("out")) {
+        QStringView said(m_lines.constLast().text);
+        if (said.startsWith(QLatin1String("==> "))) {
+            said = said.mid(4);
+        }
+        if (text == said || text.endsWith(QLatin1String(": ") + said)) {
+            return;
+        }
+    }
     if (!m_lines.isEmpty() && m_lines.constLast().kind == QLatin1String("note")) {
         m_lines.last().text = text;
         const QModelIndex last = index(rowCount() - 1);

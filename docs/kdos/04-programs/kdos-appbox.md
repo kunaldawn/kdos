@@ -144,8 +144,9 @@ stream a program writes its error messages to, and exits 2. In detail:
 - An unknown option, an unknown command, a `--box` or `--launcher` with nothing after it, and a
   command missing its operand each print one line naming the problem, such as
   `kdos-appbox: unknown command 'x' — try: kdos-appbox help`.
-- `kdos-box` with no command, an unknown one or one missing its arguments prints its own usage and
-  exits 2.
+- `kdos-box` with an unknown command prints one line naming it, `kdos-box: unknown command 'x' —
+  try: kdos-box help`. With no command or a command missing its arguments it prints its own
+  usage. Each exits 2.
 
 `kdos-appbox keeper <box>` is started by a launch and is not a command a person types; see
 [The keeper](#the-keeper).
@@ -189,6 +190,16 @@ all arrive from desktop entries (the `.desktop` files that describe an applicati
 and from command lines. A shell between them and the program would turn any of them into a way to
 run arbitrary commands. Everything is executed through an argument-vector builder instead: the
 program hands over a ready-made list of separate arguments, and nothing interprets them again.
+
+The launchers it writes are the exception it has to guard, because Plasma, not this program,
+reads them. When you click one, KDE's launcher library splits its `Exec=` line itself only when
+the line holds no shell metacharacter (one of `` \ ' " $ ` < > | ; & ( ) { } * ? # [ ] ``) outside
+quotes; a line that holds one, it runs through `/bin/sh -c` on the host. A box's or a pack's
+desktop entry is written by whoever made the box, so every word `genlaunchers` and
+`kdos-box export` copy out of one is double-quoted when it holds such a character, a desktop-entry
+reserved character (adding space, tab, newline and `~`) or a leading `NAME=`. An argument such as
+`*`, `a(b)` or `~/file` then reaches the application unchanged, with no shell in between. How the
+quoting is written is in [Exec lines](#exec-lines).
 
 Two places still involve a shell, and both are limited:
 
@@ -1628,14 +1639,19 @@ behind each one are in
 
 **Accessibility.** Accessibility in a box is a default you can change, not a policy. The
 accessibility bus, which screen readers and other assistive tools use, is not linked into a box
-unless you ask. By default every boxed GTK application is therefore told not to look for one,
-because the probe could only time out. You opt in or out like this:
+unless it is wanted. Without it every boxed GTK application is told not to look for one, because
+the probe could only time out. It is wanted, and linked in, when any of these holds:
 
-- Create `~/.config/kdos/a11y` (an empty file is enough) to opt in for good.
-- Set `KDOS_A11Y=1` to opt in for one launch.
-- Set `KDOS_A11Y=0` to opt out for one launch.
+- `~/.config/kdos/a11y` exists (an empty file is enough): an opt-in for good.
+- The screen reader is switched on in System Settings (`Enabled=true` in `[ScreenReader]` of
+  `kaccessrc`).
+- The session's accessibility bus says it is enabled (`org.a11y.Status` `IsEnabled`, which an
+  assistive tool or a test harness sets).
 
-The path resolves from `$HOME/.config`, the same way the box profiles do.
+`KDOS_A11Y` overrides all three for one launch: `1` opts in and `0` out. The file path resolves
+from `$HOME/.config`, the same way the box profiles do; `kaccessrc` from `$XDG_CONFIG_HOME` when it
+is set. The bus proxy's policy is set when a box's keeper starts, so a screen reader switched on
+later reaches a box from its next start.
 
 **Per-runtime variables.** Qt theming and other per-runtime variables come from the software, not
 from a list in this program, so the variable and the package that makes it work cannot drift
@@ -1915,17 +1931,26 @@ An `Exec=` line is not a whitespace-separated list, for two reasons:
   address being opened. It must disappear when no file was selected, or a media player tries to
   open a file literally named `%f`.
 
-`kxdg_exec_split()` in `libkxdg` is the single implementation. It does four things:
+`kxdg_exec_split()` in `libkxdg` is the single implementation. It does five things:
 
-- it removes the quoting;
+- it decodes the string escapes (`\s`, `\t`, `\n`, `\r` and `\\`) first, as Plasma's
+  configuration reader does before Plasma splits the line;
+- it removes the quoting: inside double quotes a backslash before `"`, `` ` ``, `$` or `\` is
+  taken off and any other backslash is kept, which is how Plasma reads the same line;
 - it substitutes the single-file and multiple-file codes;
 - it drops the codes that carry no argument;
 - when asked to, it keeps every code verbatim, for a tool that rewrites a line instead of running
   it.
 
-`kxdg_exec_quote()` is its inverse, so what the generator writes reads back as the same arguments.
+`kxdg_exec_quote()` is its inverse, so what the generator writes reads back as the same arguments,
+both here and in Plasma. A word is left bare unless it is empty, starts with `NAME=`, or holds a
+shell metacharacter or a reserved character, and a bare word is what keeps `%U` a field code. A
+quoted word escapes `"`, `` ` ``, `$` and `\` for the quoting and then doubles each backslash for
+the string escapes, so `$HOME` is written `"\\$HOME"`; a newline, tab or return is written `\n`,
+`\t` or `\r`. Every backslash in the result is one Plasma's configuration reader decodes, because
+an escape it does not know makes it stop decoding and keep the rest of the line mangled.
 Every launch path goes through it, and `testing/selftest.sh` checks both directions against the
-real Debian lines quoted above.
+real Debian lines quoted above and checks that no word it quotes leaves a metacharacter bare.
 
 When `genlaunchers` rewrites a line it keeps `%f`, `%F`, `%u` and `%U` and drops every other field
 code. A shim run from a terminal expands the field codes to nothing and appends your own arguments
@@ -2040,9 +2065,12 @@ Resolution runs in four steps:
    `--choose`, or with more than one candidate and no default. Otherwise the first candidate
    opens.
 
-   Asking is one `org.freedesktop.portal.OpenURI.OpenURI` call per file with `ask` set, made
-   through `gdbus`. The call puts up `xdg-desktop-portal-kde`'s chooser and launches what is
-   picked through its desktop entry, a boxed application's generated launcher included.
+   Asking is one call per argument with `ask` set, made through `gdbus`: a file or directory goes
+   to `org.freedesktop.portal.OpenURI.OpenFile` with a descriptor open on it, and a URL to
+   `OpenURI.OpenURI`. The portal refuses a `file://` URI on `OpenURI` from every caller, and
+   refuses it after the call has returned, so a file sent that way would put up nothing. The call
+   puts up `xdg-desktop-portal-kde`'s chooser and launches what is picked through its desktop
+   entry, a boxed application's generated launcher included.
 
    The chooser's list of every application, and its search, leave out entries marked
    `NoDisplay=true` (helpers and settings pages) unless one handles the file's type or is among
@@ -2106,8 +2134,8 @@ That is the path `xdg-desktop-portal` takes when a boxed GTK application opens a
 `/usr/local/bin/xdg-terminal-exec`, a shell script shipped under `fs/`, is the first name GLib
 finds. It does two things:
 
-- It drops a leading `-e` or `--`, because some callers pass one and a terminal given `-e` twice
-  tries to run it.
+- It drops a leading `-e`, `--` or `-e --`, because callers pass any of them and a separator that
+  reaches Konsole is taken for the program to run.
 - It runs `konsole -e` with the rest, so it names the same terminal as `kb_terminal()`.
 
 Unlike `kb_terminal()` it does not look at `WAYLAND_DISPLAY`, so it runs `konsole` on a bare
@@ -2143,7 +2171,7 @@ container its own separate view of one resource, such as the network or the list
 | `image` | an image reference | none | Shown by `kdos-box list` for a box with no `base`. No launch consults it. `create` with an `image:` base takes the reference from `base`, not from this key |
 | `persistence` | `persistent`, `ephemeral`, `frozen` | `persistent` | Pack lane: `ephemeral` is `--rootfs …:O --rm`, a throwaway overlay over the composed root and the container removed when it stops; `frozen` is `:O` alone, the container kept and its writes not. Store lane: `ephemeral` is `--rm`, and `frozen` is not enforced |
 | `network` | `host`, `private`, `none` | `host` | Pack and store lanes: `--network host`; no flag, which is podman's rootless private namespace; `--network none`. Development box: `--network host`, `--unshare-netns`, and `--unshare-netns` with `--network none`. `none` leaves the box no interface on any lane |
-| `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` when shared, podman's own IPC namespace when private. Development box: `--ipc host`, or `--unshare-ipc` |
+| `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` when shared, podman's own IPC namespace when private; with `devices = private`, a shared IPC namespace is given the host's `/dev/mqueue`, which this package's `16_mqueue` service script mounts at every boot. Development box: `--ipc host`, or `--unshare-ipc` |
 | `devices` | `shared`, `private` | `shared` | Pack and store lanes: `/dev` and `/sys` bound in when shared, podman's own when private. Development box: the same binds, or `--unshare-devsys` |
 | `processes` | `shared`, `private` | `private` for a pack box and a store box, `shared` for a development box | Pack and store lanes: `--pid host` when shared; when private, podman's own PID namespace, with the capability that lets a launch start its application at the box's tray pids (see [The tray pids](#the-tray-pids)). Development box: `--pid host`, or `--unshare-process` |
 | `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in, with the box's own `bin` directory over `~/.local/bin`, and `/run/media` `rslave` (see [What a pack box is created with](#what-a-pack-box-is-created-with)); private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and neither your home nor `/run/media` is bound. Development box: your own `$HOME`, or `distrobox --home`; distrobox binds `/run/media` in at every start either way, and `private` gets a `!` line saying so |
@@ -2476,7 +2504,7 @@ The table lists every verb. The longer ones have a subsection of their own below
 | `clone <src> <dst>` | A new box on the same base, with a copy of the source's writable layer |
 | `snapshot <name> [tag]` | Copies the writable layer to `snapshots/<tag>`. The default tag is the UTC time, `YYYYMMDD-HHMMSS`; an existing tag is refused |
 | `snapshots <name>` | Lists them with their sizes |
-| `rollback <name> <tag>` | Replaces the writable layer with a snapshot. Refused while the box is running |
+| `rollback <name> <tag>` | Replaces the writable layer with a copy of a snapshot, swapped in only once the copy is whole. Refused while the box is running or stopping; a pack box's root is released first |
 | `start`, `restart <name>` | Start the box as the launch path would, recovering it first if it is stuck. Restart is stop, then start. See [start and restart](#start-and-restart) |
 | `stop <name> ...` | Ends every application in the box, then the box: SIGTERM, up to 10 seconds, then SIGKILL. Never `podman stop`. See [How stop ends a box](#how-stop-ends-a-box) |
 | `remove <name> [--force] [--purge]` | Removes the container and releases its composed stack. Keeps the box's directory always, and the profile unless `--purge` is given. See [What remove keeps and deletes](#what-remove-keeps-and-deletes) |
@@ -2596,9 +2624,15 @@ path does before it runs a program:
 - it recovers a stuck box;
 - it creates again a pack box or store box whose container that recovery removed;
 - it composes a pack box first, which means asking the pack daemon to assemble its root filesystem
-  from its packs.
+  from its packs;
+- it makes a pack box again whose container has neither its own `~/.local/bin` nor, for
+  `home = private`, its own home bound in.
 
-It exits 1 for a removed box whose profile records no base. A box with no profile at all, such as
+A pack box whose root the daemon does not compose is not started: the reason is
+`kdos-packd is not running — no pack can be mounted` when the daemon does not answer, and
+`its packs could not be composed: <the daemon's reason>` otherwise. The container is never started
+over whatever root an earlier compose left mounted. It exits 1 for a removed box whose profile
+records no base. A box with no profile at all, such as
 a distrobox made with `distrobox create`, is never removed, recreated or composed: it is given a
 plain `podman start`.
 
@@ -2620,7 +2654,10 @@ code that stops one.
 
 In short: stop asks every process of the box to exit by sending it SIGTERM, the signal that asks a
 program to finish. It waits up to 10 seconds. Then it sends SIGKILL, the signal that ends a
-program at once, to whatever is left.
+program at once, to whatever is left. A pack box that is then down has its stack released
+(`decompose`), and so does one the box's keeper sees stop however it was stopped, so an install,
+`remove` or `rollback` of a pack under it is accepted and its next start composes the packs
+installed then.
 
 **Why it never runs `podman stop`.** A box that shares the host's PID namespace and has no cgroup
 of its own (a store box whose profile says `processes = shared`, and such a pack box in a login
@@ -2903,7 +2940,11 @@ the handling it found. The two kinds of waiting launch differ:
 #### The command enter runs
 
 The in-place form is `podman exec --interactive [--tty]
---user=<uid>:<gid> --workdir=$HOME --env=KDOS_BOX=<name>`; it sets no other variable.
+--user=<uid>:<gid> --workdir=$HOME [--env=DBUS_SESSION_BUS_ADDRESS=<proxy>] --env=KDOS_BOX=<name>`;
+it sets no other variable. The bus address is the box's keeper's `xdg-dbus-proxy`, the filtered
+session bus a launch gets, so `xdg-open` and the portals work from the shell. It is set only when
+the session's own bus is there to proxy; from a console login with no session the shell gets
+none.
 
 `--tty` is added, with `--interactive`, only when the input is a terminal of which this process is
 in the foreground group. A background job gets neither and `/dev/null` as its input, for the reason
@@ -2961,8 +3002,12 @@ client would prove nothing to the daemon that mounts the pack. With `as <name>` 
 `create` with `base=pack:<id>`, taking the id from the daemon's reply.
 
 `clone` creates the new box with the source's `base` and then copies the source's writable layer
-into it with `cp -a`, so it copies the software *and* the work. To start from the same software
-with an empty workspace, use `kdos-box create <dst> base=box:<src>`.
+into it, so it copies the software *and* the work. The copy is `podman unshare cp -a`, made inside
+the box's own user namespace like a snapshot's, after `kdos-packd` has released the new box's stack
+so no overlay reads the layer while it is written. A copy that fails ends the clone with an error,
+and the partial copy is removed, so the new box starts with an empty writable layer, never with
+part of the work. To start from the same software with an empty workspace, use
+`kdos-box create <dst> base=box:<src>`.
 
 ### Snapshots and rollback
 
@@ -2970,12 +3015,17 @@ A snapshot is a saved copy of a box's work, and a rollback puts the box back to 
 
 Snapshots exist for pack boxes only, for the reason given under
 [freeze, import and clone](#freeze-import-and-clone). A snapshot is a full copy of the writable
-layer, made with `cp -a`, so on an ordinary filesystem it costs as much space as the box has
-written.
+layer, so on an ordinary filesystem it costs as much space as the box has written. It is copied
+with `podman unshare cp -a`, inside the box's own user namespace, where the files the box's root
+wrote can be read; a snapshot whose copy fails is removed.
 
 A snapshot is not a pack. Writing a pack back into a writable layer needs it mounted, and a
-rollback that needed the daemon would fail exactly when a box is broken. Rollback deletes the
-writable layer and copies the snapshot in its place.
+rollback that needed the daemon would fail exactly when a box is broken. A rollback refuses a box
+that is running or stopping, and asks `kdos-packd` to `decompose` the stopped box so no overlay
+still reads the layer; a box the daemon does not hold is no obstacle, and one it holds and cannot
+release stops the rollback. It then copies the snapshot to `upper.rollback` beside the writable
+layer, moves the layer to `upper.old`, moves the copy into its place and removes `upper.old`. A
+copy that fails leaves the writable layer as it was.
 
 ### kdos-box export
 
@@ -3184,7 +3234,7 @@ from whatever started it.
 | `~/.config/kwinrulesrc`, groups `kdos-box-<name>` | The boxes' window rules |
 | `$XDG_DATA_HOME/kio/servicemenus/kdos-disposable.desktop` | Dolphin's throwaway-box menu |
 | `~/.config/kdos/favorites` | What the warmup starts |
-| `~/.config/kdos/a11y` | Opts boxes in to accessibility |
+| `~/.config/kdos/a11y` | Opts boxes in to accessibility; a switched-on screen reader or an enabled accessibility bus does too |
 | `~/.config/containers/storage.conf` | The storage driver choice |
 | `$XDG_RUNTIME_DIR/kdos-appbox.trace` | Launch stage timings |
 | `$XDG_RUNTIME_DIR/kdos-appbox.create.lock`, `kdos-appbox.warmup.lock` | Serialise box creation and the warmup |

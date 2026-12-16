@@ -309,6 +309,11 @@ private Q_SLOTS:
         QVERIFY(!s.trial);
         QVERIFY(s.otherVersion.isEmpty());
         QCOMPARE(s.otherState, QStringLiteral("empty"));
+        QVERIFY(s.single);
+        QVERIFY(!kdosParseSlotState(
+                     "{\"configured\": true, \"active\": \"a\", \"running\": \"a\", "
+                     "\"slots\": {\"a\": {\"state\": \"running\"}, \"b\": {\"state\": \"inactive\"}}}")
+                     .single);
 
         QVERIFY(!kdosParseSlotState("{\"configured\": false}").configured);
         QVERIFY(!kdosParseSlotState("not json").configured);

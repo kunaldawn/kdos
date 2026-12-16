@@ -13,9 +13,11 @@
  * the answers in Backend the moment they change, and each change asks for a
  * resolution (Backend.resolve, `kinstall --dump resolve`): the "Will be
  * installed" panel lists what it gives, each package with why it comes, and
- * the totals; the tree takes from it each row's "+N packages", its size and
- * the programs a ticked one needs, which stay ticked while it is. A size
- * nobody knows says so: never 0.
+ * the totals; the tree takes from it each row's "+N packages" and the
+ * programs a ticked one needs, which stay ticked while it is. Every row's
+ * size is the apps dump's, read from the release's package index, before
+ * anything is ticked; a resolution fills in one the dump did not give. A
+ * size nobody knows, as with no index, says so: never 0.
  *
  * How the native programs arrive is said once, above the tree, from the
  * plan's `binhost`, `network` and `medium`: downloaded ready to run into the
@@ -49,8 +51,13 @@
  * THE PACKAGE LIST IS ONE TAB STOP too, framed while it holds the keyboard:
  * the package the keyboard is on holds the focus, so a screen reader says
  * it and the page scrolls to it. Up and Down move a package at a time, Page
- * Up and Page Down a list's height, Home and End to the ends. The list is
- * kept to 16 grid units, so the totals under it stay in sight.
+ * Up and Page Down a list's height, Home and End to the ends. Beside the
+ * tree the panel fills the view's height and stays in it while the tree
+ * scrolls, its list giving way down to 4 grid units; a panel that needs
+ * more than the view scrolls with the page until its bottom meets the
+ * view's, and stays there. Under the tree the list is kept to 16 grid
+ * units. Either way the totals under the list can always be brought into
+ * sight, and stay in sight with it.
  */
 
 import QtQuick
@@ -94,6 +101,8 @@ WizardPage {
      * screen and the window's opening size of 58 grid units put it below,
      * where the tree's descriptions are not cut short. */
     readonly property bool wide: availableWidth >= Kirigami.Units.gridUnit * 46
+    /* The page's scrolling view, which the panel keeps to. */
+    readonly property Flickable view: contentItem as Flickable
     /* The tree's row the keyboard is on, its one Tab stop. */
     property int currentRow: 0
 
@@ -103,12 +112,17 @@ WizardPage {
         Backend.resolve();
     }
 
-    /* A plan that changes while the page is shown may have found a network,
-     * which turns a resolution from the recipes into one from the index. */
+    /* A plan that changes while the page is shown asks for the apps dump
+     * and the resolution again, which read the package index if the first
+     * root probe's fetch, which runs on detached, has written it since:
+     * the rows then take the index's sizes and the resolution its
+     * packages. Only a root probe fetches the index, so a network joined
+     * after it brings none to this page. */
     Connections {
         target: Backend
         enabled: page.visible
         function onPlanChanged() {
+            Backend.refreshApps();
             Backend.resolve();
         }
     }
@@ -301,6 +315,7 @@ WizardPage {
     }
 
     GridLayout {
+        id: split
         Layout.fillWidth: true
         columns: page.wide ? 2 : 1
         columnSpacing: Kirigami.Units.largeSpacing
@@ -496,263 +511,289 @@ WizardPage {
             }
         }
 
-        QQC2.Frame {
-            id: panel
-            objectName: "willInstall"
+        /* Beside the tree the panel is as tall as the part of the split the
+         * view shows, and is drawn over that part as the page scrolls the
+         * tree under it: its slot in the split holds its place at a height
+         * that does not move with the scroll, so scrolling never changes
+         * what there is to scroll. Its list takes what the rest of the
+         * panel leaves, down to 4 grid units. The rest is never squeezed:
+         * a panel whose rest and that floor need more than the view shows
+         * is as tall as they need, and the scroll takes it down with its
+         * bottom kept to the view's, so the totals come into view and stay
+         * there. Under the tree it is as tall as it needs, the list kept to
+         * 16 grid units so the totals follow close below. */
+        Item {
+            id: panelSlot
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: !page.wide
             Layout.preferredWidth: page.wide ? Kirigami.Units.gridUnit * 16 : -1
-            Accessible.role: Accessible.Grouping
-            Accessible.name: i18nc("@title", "Will be installed")
+            Layout.preferredHeight: page.wide ? Math.max(panel.leastHeight, Math.min(panel.implicitHeight, page.availableHeight - Kirigami.Units.largeSpacing)) : panel.implicitHeight
 
-            ColumnLayout {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                spacing: Kirigami.Units.smallSpacing
+            QQC2.Frame {
+                id: panel
+                objectName: "willInstall"
+                /* What of the split the view shows, in the page's content. */
+                readonly property real scrolled: page.view ? page.view.contentY : 0
+                readonly property real shownTop: Math.max(scrolled, split.y)
+                readonly property real shownBottom: Math.min(scrolled + page.availableHeight - Kirigami.Units.largeSpacing, split.y + split.height)
+                /* The panel with its list at the list's floor. */
+                readonly property real leastHeight: implicitHeight - (packageList.visible ? Math.max(0, packageList.Layout.preferredHeight - packageList.Layout.minimumHeight) : 0)
+                width: parent.width
+                height: page.wide ? Math.max(leastHeight, Math.min(implicitHeight, Math.max(shownBottom - shownTop, Kirigami.Units.gridUnit * 8))) : parent.height
+                y: !page.wide ? 0 : Math.max(0, Math.min(height <= shownBottom - shownTop ? shownTop - split.y : shownBottom - split.y - height, split.height - height))
+                Accessible.role: Accessible.Grouping
+                Accessible.name: i18nc("@title", "Will be installed")
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Kirigami.Heading {
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
                         Layout.fillWidth: true
-                        level: 4
-                        text: i18nc("@title", "Will be installed")
-                    }
-                    QQC2.BusyIndicator {
-                        visible: Backend.resolving
-                        running: visible
-                        implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                        implicitHeight: Kirigami.Units.iconSizes.smallMedium
-                        Accessible.name: i18nc("@info:status", "Working out what the choice needs")
-                    }
-                }
-
-                QQC2.Label {
-                    objectName: "resolveError"
-                    Layout.fillWidth: true
-                    visible: (page.resolution.error || "").length > 0
-                    wrapMode: Text.Wrap
-                    color: Kirigami.Theme.negativeTextColor
-                    text: i18n("What the chosen applications need could not be worked out: %1 They are still installed with what they need.", page.resolution.error || "")
-                }
-
-                QQC2.Label {
-                    objectName: "sourceNote"
-                    Layout.fillWidth: true
-                    visible: page.resolution.source === "recipes"
-                    wrapMode: Text.Wrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: i18n("No package index could be read, so this comes from the recipes on this medium, and no size is known.")
-                }
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    visible: !Backend.resolving && page.packages.length === 0 && page.boxedPicks.length === 0 && page.refused.length === 0 && !page.resolution.error
-                    wrapMode: Text.Wrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: i18n("Nothing beyond the base system.")
-                }
-
-                ListView {
-                    id: packageList
-                    objectName: "packages"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 16)
-                    visible: count > 0
-                    clip: true
-                    model: page.packages
-                    boundsBehavior: Flickable.StopAtBounds
-                    activeFocusOnTab: true
-                    keyNavigationEnabled: true
-                    highlightMoveDuration: 0
-                    highlightResizeDuration: 0
-                    Accessible.role: Accessible.List
-                    Accessible.name: i18ncp("@info:whatsthis", "%1 package", "%1 packages", count)
-                    QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                        id: packageBar
-                    }
-                    /* The keyboard's place, framed over the package. */
-                    highlight: Rectangle {
-                        z: 2
-                        visible: packageList.activeFocus
-                        color: "transparent"
-                        border.color: Kirigami.Theme.focusColor
-                        border.width: 2
-                        radius: Kirigami.Units.cornerRadius
-                    }
-
-                    /* Up and Down are the view's own; a page is as many
-                     * packages as the list shows whole. */
-                    Keys.onPressed: event => {
-                        const step = Math.max(1, Math.floor(height / (currentItem ? currentItem.height : height)));
-                        let to = currentIndex;
-                        if (event.key === Qt.Key_PageUp) {
-                            to -= step;
-                        } else if (event.key === Qt.Key_PageDown) {
-                            to += step;
-                        } else if (event.key === Qt.Key_Home) {
-                            to = 0;
-                        } else if (event.key === Qt.Key_End) {
-                            to = count - 1;
-                        } else {
-                            return;
-                        }
-                        currentIndex = Math.max(0, Math.min(to, count - 1));
-                        positionViewAtIndex(currentIndex, ListView.Contain);
-                        event.accepted = true;
-                    }
-
-                    delegate: ColumnLayout {
-                        id: pkg
-                        required property var modelData
-                        /* Clear of the scroll bar, which lies over the list. */
-                        width: ListView.view.width - (packageBar.visible ? packageBar.width + Kirigami.Units.smallSpacing : 0)
-                        spacing: 0
-                        /* The current package takes the list's keyboard. */
-                        focus: pkg.ListView.isCurrentItem
-                        Accessible.role: Accessible.ListItem
-                        Accessible.focusable: true
-                        Accessible.focused: pkg.activeFocus
-                        Accessible.name: i18nc("@info:whatsthis %1 package %2 why %3 size", "%1, %2, %3",
-                                               pkg.modelData.name + " " + (pkg.modelData.version || ""), page.reason(pkg.modelData),
-                                               page.sizeText(pkg.modelData.installed, false))
-                        RowLayout {
+                        Kirigami.Heading {
                             Layout.fillWidth: true
+                            level: 4
+                            text: i18nc("@title", "Will be installed")
+                        }
+                        QQC2.BusyIndicator {
+                            visible: Backend.resolving
+                            running: visible
+                            implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                            implicitHeight: Kirigami.Units.iconSizes.smallMedium
+                            Accessible.name: i18nc("@info:status", "Working out what the choice needs")
+                        }
+                    }
+
+                    QQC2.Label {
+                        objectName: "resolveError"
+                        Layout.fillWidth: true
+                        visible: (page.resolution.error || "").length > 0
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.negativeTextColor
+                        text: i18n("What the chosen applications need could not be worked out: %1 They are still installed with what they need.", page.resolution.error || "")
+                    }
+
+                    QQC2.Label {
+                        objectName: "sourceNote"
+                        Layout.fillWidth: true
+                        visible: page.resolution.source === "recipes"
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: i18n("No package index could be read, so this comes from the recipes on this medium, and no size is known.")
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: !Backend.resolving && page.packages.length === 0 && page.boxedPicks.length === 0 && page.refused.length === 0 && !page.resolution.error
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: i18n("Nothing beyond the base system.")
+                    }
+
+                    ListView {
+                        id: packageList
+                        objectName: "packages"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: page.wide
+                        Layout.minimumHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 4)
+                        Layout.preferredHeight: page.wide ? contentHeight : Math.min(contentHeight, Kirigami.Units.gridUnit * 16)
+                        visible: count > 0
+                        clip: true
+                        model: page.packages
+                        boundsBehavior: Flickable.StopAtBounds
+                        activeFocusOnTab: true
+                        keyNavigationEnabled: true
+                        highlightMoveDuration: 0
+                        highlightResizeDuration: 0
+                        Accessible.role: Accessible.List
+                        Accessible.name: i18ncp("@info:whatsthis", "%1 package", "%1 packages", count)
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            id: packageBar
+                        }
+                        /* The keyboard's place, framed over the package. */
+                        highlight: Rectangle {
+                            z: 2
+                            visible: packageList.activeFocus
+                            color: "transparent"
+                            border.color: Kirigami.Theme.focusColor
+                            border.width: 2
+                            radius: Kirigami.Units.cornerRadius
+                        }
+
+                        /* Up and Down are the view's own; a page is as many
+                         * packages as the list shows whole. */
+                        Keys.onPressed: event => {
+                            const step = Math.max(1, Math.floor(height / (currentItem ? currentItem.height : height)));
+                            let to = currentIndex;
+                            if (event.key === Qt.Key_PageUp) {
+                                to -= step;
+                            } else if (event.key === Qt.Key_PageDown) {
+                                to += step;
+                            } else if (event.key === Qt.Key_Home) {
+                                to = 0;
+                            } else if (event.key === Qt.Key_End) {
+                                to = count - 1;
+                            } else {
+                                return;
+                            }
+                            currentIndex = Math.max(0, Math.min(to, count - 1));
+                            positionViewAtIndex(currentIndex, ListView.Contain);
+                            event.accepted = true;
+                        }
+
+                        delegate: ColumnLayout {
+                            id: pkg
+                            required property var modelData
+                            /* Clear of the scroll bar, which lies over the list. */
+                            width: ListView.view.width - (packageBar.visible ? packageBar.width + Kirigami.Units.smallSpacing : 0)
+                            spacing: 0
+                            /* The current package takes the list's keyboard. */
+                            focus: pkg.ListView.isCurrentItem
+                            Accessible.role: Accessible.ListItem
+                            Accessible.focusable: true
+                            Accessible.focused: pkg.activeFocus
+                            Accessible.name: i18nc("@info:whatsthis %1 package %2 why %3 size", "%1, %2, %3",
+                                                   pkg.modelData.name + " " + (pkg.modelData.version || ""), page.reason(pkg.modelData),
+                                                   page.sizeText(pkg.modelData.installed, false))
+                            RowLayout {
+                                Layout.fillWidth: true
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: pkg.modelData.name + " " + (pkg.modelData.version || "")
+                                    elide: Text.ElideRight
+                                    font.family: Kirigami.Theme.fixedWidthFont.family
+                                }
+                                QQC2.Label {
+                                    text: page.sizeText(pkg.modelData.installed, false)
+                                    color: Kirigami.Theme.disabledTextColor
+                                    font.family: Kirigami.Theme.fixedWidthFont.family
+                                }
+                            }
                             QQC2.Label {
                                 Layout.fillWidth: true
-                                text: pkg.modelData.name + " " + (pkg.modelData.version || "")
+                                Layout.bottomMargin: Kirigami.Units.smallSpacing
+                                text: page.reason(pkg.modelData)
                                 elide: Text.ElideRight
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                        }
+                    }
+
+                    /* A pick the release's solver refused (the package server
+                     * does not hold it) is not installed with the rest: the
+                     * Packs step warns and records it for `kdos update install
+                     * --pending`. The solver's own line says why. */
+                    Kirigami.Heading {
+                        objectName: "refusedHeading"
+                        level: 5
+                        visible: page.refused.length > 0
+                        text: i18nc("@title", "Not installed now")
+                    }
+                    Repeater {
+                        model: page.refused
+                        delegate: ColumnLayout {
+                            id: refusal
+                            required property var modelData
+                            objectName: "refused:" + refusal.modelData.name
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: i18nc("@info:whatsthis %1 program %2 why", "%1, not installed now: %2", refusal.modelData.name, refusal.modelData.why)
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: refusal.modelData.name
+                                elide: Text.ElideRight
+                                color: Kirigami.Theme.neutralTextColor
                                 font.family: Kirigami.Theme.fixedWidthFont.family
                             }
                             QQC2.Label {
-                                text: page.sizeText(pkg.modelData.installed, false)
+                                Layout.fillWidth: true
+                                Layout.bottomMargin: Kirigami.Units.smallSpacing
+                                text: refusal.modelData.why
+                                wrapMode: Text.Wrap
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.refused.length > 0
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: i18n("The install warns about each and records it for %1.", "kdos update install --pending")
+                    }
+
+                    Kirigami.Heading {
+                        level: 5
+                        visible: page.boxedPicks.length > 0
+                        text: i18nc("@title", "Built after the first login")
+                    }
+                    Repeater {
+                        model: page.boxedPicks
+                        delegate: RowLayout {
+                            id: boxed
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: i18nc("@info:whatsthis %1 application %2 runtime %3 size", "%1, comes with %2, %3",
+                                                   page.appName(boxed.modelData.id), boxed.modelData.runtime, page.sizeText(boxed.modelData.bytes, true))
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: page.appName(boxed.modelData.id)
+                                elide: Text.ElideRight
+                            }
+                            QQC2.Label {
+                                text: i18nc("@info %1 a runtime", "with %1", boxed.modelData.runtime)
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.Label {
+                                text: page.sizeText(boxed.modelData.bytes, true)
                                 color: Kirigami.Theme.disabledTextColor
                                 font.family: Kirigami.Theme.fixedWidthFont.family
                             }
                         }
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: Kirigami.Units.smallSpacing
-                            text: page.reason(pkg.modelData)
-                            elide: Text.ElideRight
-                            color: Kirigami.Theme.disabledTextColor
-                        }
                     }
-                }
 
-                /* A pick the release's solver refused (the package server
-                 * does not hold it) is not installed with the rest: the
-                 * Packs step warns and records it for `kdos update install
-                 * --pending`. The solver's own line says why. */
-                Kirigami.Heading {
-                    objectName: "refusedHeading"
-                    level: 5
-                    visible: page.refused.length > 0
-                    text: i18nc("@title", "Not installed now")
-                }
-                Repeater {
-                    model: page.refused
-                    delegate: ColumnLayout {
-                        id: refusal
-                        required property var modelData
-                        objectName: "refused:" + refusal.modelData.name
+                    Kirigami.Separator {
                         Layout.fillWidth: true
-                        spacing: 0
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: i18nc("@info:whatsthis %1 program %2 why", "%1, not installed now: %2", refusal.modelData.name, refusal.modelData.why)
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        rowSpacing: 0
                         QQC2.Label {
+                            text: i18nc("@label", "Download:")
+                        }
+                        QQC2.Label {
+                            objectName: "download"
                             Layout.fillWidth: true
-                            text: refusal.modelData.name
-                            elide: Text.ElideRight
-                            color: Kirigami.Theme.neutralTextColor
+                            horizontalAlignment: Text.AlignRight
                             font.family: Kirigami.Theme.fixedWidthFont.family
+                            text: page.totalText(page.resolution.download)
                         }
                         QQC2.Label {
+                            text: i18nc("@label", "On disk:")
+                        }
+                        QQC2.Label {
+                            objectName: "installed"
                             Layout.fillWidth: true
-                            Layout.bottomMargin: Kirigami.Units.smallSpacing
-                            text: refusal.modelData.why
-                            wrapMode: Text.Wrap
-                            color: Kirigami.Theme.disabledTextColor
-                        }
-                    }
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    visible: page.refused.length > 0
-                    wrapMode: Text.Wrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: i18n("The install warns about each and records it for %1.", "kdos update install --pending")
-                }
-
-                Kirigami.Heading {
-                    level: 5
-                    visible: page.boxedPicks.length > 0
-                    text: i18nc("@title", "Built after the first login")
-                }
-                Repeater {
-                    model: page.boxedPicks
-                    delegate: RowLayout {
-                        id: boxed
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: i18nc("@info:whatsthis %1 application %2 runtime %3 size", "%1, comes with %2, %3",
-                                               page.appName(boxed.modelData.id), boxed.modelData.runtime, page.sizeText(boxed.modelData.bytes, true))
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            text: page.appName(boxed.modelData.id)
-                            elide: Text.ElideRight
-                        }
-                        QQC2.Label {
-                            text: i18nc("@info %1 a runtime", "with %1", boxed.modelData.runtime)
-                            color: Kirigami.Theme.disabledTextColor
-                        }
-                        QQC2.Label {
-                            text: page.sizeText(boxed.modelData.bytes, true)
-                            color: Kirigami.Theme.disabledTextColor
+                            horizontalAlignment: Text.AlignRight
                             font.family: Kirigami.Theme.fixedWidthFont.family
+                            text: page.totalText(page.resolution.installed)
                         }
-                    }
-                }
-
-                Kirigami.Separator {
-                    Layout.fillWidth: true
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: Kirigami.Units.largeSpacing
-                    rowSpacing: 0
-                    QQC2.Label {
-                        text: i18nc("@label", "Download:")
-                    }
-                    QQC2.Label {
-                        objectName: "download"
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        font.family: Kirigami.Theme.fixedWidthFont.family
-                        text: page.totalText(page.resolution.download)
-                    }
-                    QQC2.Label {
-                        text: i18nc("@label", "On disk:")
-                    }
-                    QQC2.Label {
-                        objectName: "installed"
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        font.family: Kirigami.Theme.fixedWidthFont.family
-                        text: page.totalText(page.resolution.installed)
-                    }
-                    QQC2.Label {
-                        text: i18nc("@label free space on the new disk", "Free after:")
-                    }
-                    QQC2.Label {
-                        objectName: "freeAfter"
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        font.family: Kirigami.Theme.fixedWidthFont.family
-                        color: page.resolution.free_after < 0 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-                        text: page.totalText(page.resolution.free_after)
+                        QQC2.Label {
+                            text: i18nc("@label free space on the new disk", "Free after:")
+                        }
+                        QQC2.Label {
+                            objectName: "freeAfter"
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            font.family: Kirigami.Theme.fixedWidthFont.family
+                            color: page.resolution.free_after < 0 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                            text: page.totalText(page.resolution.free_after)
+                        }
                     }
                 }
             }
@@ -782,6 +823,6 @@ WizardPage {
         Layout.leftMargin: Kirigami.Units.gridUnit * 2
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
-        text: i18n("The container images the live session pulled or built, usually none: the medium ships no ready-made images.")
+        text: i18n("The container images the live session pulled or built, usually none: the medium ships no ready-made images. Its boxes are made for the account kdos, so they are kept only when the account keeps that name, never on an OEM install.")
     }
 }

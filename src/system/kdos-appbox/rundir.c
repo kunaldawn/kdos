@@ -505,16 +505,12 @@ int rundir_inbox_path(const char *box, int private_layout, const char *leaf,
 
 /* ── the container ─────────────────────────────────────────────────────── */
 
-int box_layout_private(const char *box)
+int box_mount_source(const char *box, const char *dest, char *src, size_t n)
 {
 	KbArgv a = {0};
 	KbBuf out = {0};
-	char pdir[MAX_LINE];
-	const char *want = box_inbox_rundir();
 	int rc = 0;
 
-	if (box_private_dir(box, pdir, sizeof(pdir)) != 0)
-		return -1;
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "inspect");
 	kb_argv_add(&a, "--type");
@@ -528,6 +524,8 @@ int box_layout_private(const char *box)
 		kb_buf_free(&out);
 		return -1;
 	}
+	if (src && n)
+		src[0] = '\0';
 	for (char *line = out.p, *nl; line && *line; line = nl) {
 		char *tab;
 
@@ -538,13 +536,26 @@ int box_layout_private(const char *box)
 		if (!tab)
 			continue;
 		*tab++ = '\0';
-		if (!strcmp(line, want)) {
-			rc = !strcmp(tab, pdir);
+		if (!strcmp(line, dest)) {
+			if (src && n)
+				kb_strlcpy(src, tab, n);
+			rc = 1;
 			break;
 		}
 	}
 	kb_buf_free(&out);
 	return rc;
+}
+
+int box_layout_private(const char *box)
+{
+	char pdir[MAX_LINE], src[MAX_LINE];
+	int rc;
+
+	if (box_private_dir(box, pdir, sizeof(pdir)) != 0)
+		return -1;
+	rc = box_mount_source(box, box_inbox_rundir(), src, sizeof(src));
+	return rc < 0 ? -1 : rc == 1 && !strcmp(src, pdir);
 }
 
 /*

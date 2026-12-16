@@ -663,13 +663,20 @@ int ktui_term_init(int want_mouse)
 	return 0;
 }
 
+/*
+ * THE CONSOLE'S PALETTE GOES BACK BEFORE leave_screen CLEARS. fbcon on a
+ * truecolour framebuffer does not repaint the cells already drawn when the
+ * colour map changes, so a clear made under the program's palette leaves the
+ * program's background on every cell, and each cell written after it is the
+ * console's black beside them until the VT is switched away and back.
+ */
 void ktui_term_shutdown(void)
 {
 	if (!active)
 		return;
 	active = 0;
-	leave_screen();
 	palette_restore();
+	leave_screen();
 	raw_off();
 	vt_close();
 	if (tty_fd > 2)
@@ -682,8 +689,8 @@ void ktui_term_suspend(void)
 	if (!active)
 		return;
 	active = 0;
-	leave_screen();
 	palette_restore();
+	leave_screen();
 	raw_off();
 }
 
