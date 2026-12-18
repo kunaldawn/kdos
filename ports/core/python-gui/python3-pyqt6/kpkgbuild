@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pyqt6
-version     = 6.11.0
+version     = 6.12.1
 release     = 3
 source      = https://files.pythonhosted.org/packages/source/p/pyqt6/pyqt6-$version.tar.gz
-sha256      = 45dd60aa69976de1918b5ced6b4e7b6a25abd2a919ecef5fd5826ecc76718889  python3-pyqt6-6.11.0.tar.gz
+sha256      = 17bb18b3ae953ab54b23026291ecea2579b028597b56c281a752c8ed66dd1a58  python3-pyqt6-6.12.1.tar.gz
 description = Python bindings for Qt 6, which Calibre, Anki, QGIS, Picard and git-cola are written in
 homepage    = https://www.riverbankcomputing.com/software/pyqt/
 license     = GPL-3.0-only

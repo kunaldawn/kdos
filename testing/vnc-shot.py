@@ -11,6 +11,11 @@ is how the screen gets looked at without a human in front of it.
     testing/vnc-shot.py --cmd 'konsole &'     run something in the session first
     testing/vnc-shot.py --until greeter       stop at the SDDM greeter instead
     testing/vnc-shot.py --keep                leave the VM up afterwards
+    testing/vnc-shot.py --print-qemu ...      print the QEMU command, boot nothing
+
+THE MACHINE is OVMF, a host CPU, 4G and a virtio target disk unless `--seabios`,
+`--cpu`, `--mem` or `--disk-if nvme` say otherwise; `--iso` boots another
+image, and `--spice` adds a SPICE server with the vdagent's virtio-serial port.
 
 `--keys`, `--cmd`, `--root-cmd`, `--sleep`, `--shot` and the other steps are
 ONE ORDERED LIST in the order they appear on the command line, so a boot can
@@ -243,7 +248,7 @@ def rfb_pointer(host, port, moves):
     # The server processes what it has been sent before the socket closes, and
     # a close with the last event still in flight loses it.
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
 
 
 # THE SOCKET A HELD DRAG LIVES ON.
@@ -303,7 +308,7 @@ def rfb_sweep(host, port, x0, y0, x1, y1, n, mask, gap):
     # the socket closes — see rfb_pointer.
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
 
 
 def rfb_drop(host, port, x, y):
@@ -316,7 +321,7 @@ def rfb_drop(host, port, x, y):
     s.sendall(struct.pack(">BBHH", 5, 0, x, y))
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.5)
-    s.close()
+    rfb_close(s)
     _held["sock"] = None
     _held["mask"] = 0
 
@@ -333,21 +338,11 @@ for _i in range(1, 13):
     CHORD_KEYS["f%d" % _i] = 0xffbd + _i
 
 
-def rfb_chord(host, port, spec):
-    """Hold the modifiers, tap the key, let go — over RFB.
-
-    WHY NOT `sendkey`. qemu's monitor presses and releases a whole combination
-    in one command, and a chord with TWO modifiers in it does not arrive:
-    KWin sees Ctrl+Alt+F2 or Meta+Shift+T as nothing at all. RFB's KeyEvent is
-    one key and one direction, so the modifiers are genuinely DOWN while the
-    key is tapped — which is what a keyboard does and what xkb's modifier state
-    is built to see. Ctrl+Alt+F<n> reaches xkb as XF86Switch_VT_<n>, which KWin
-    turns into a logind VT switch.
-    """
+def chord_syms(spec, shifted=False):
+    """The keysyms of a `+`-joined key list, in order, for --chord and
+    --hold-keys. `shifted` says Shift is already down on the keyboard."""
     names = [n.strip().lower() for n in spec.split("+") if n.strip()]
-    if not names:
-        return
-    shifted = "shift" in names
+    shifted = shifted or "shift" in names
     syms = []
     for n in names:
         if n in CHORD_KEYS:
@@ -360,8 +355,86 @@ def rfb_chord(host, port, spec):
             # into whatever had the focus.
             syms.append(ord(n.upper() if shifted else n))
         else:
-            raise SystemExit("--chord: no keysym named %r" % n)
-    s, _w, _h, _pf = rfb_handshake(host, port)
+            raise SystemExit("no keysym named %r in %r" % (n, spec))
+    return syms
+
+
+# THE SOCKETS HELD KEYS LIVE ON.
+#
+# ANY CLIENT'S DISCONNECT LETS GO OF THE MODIFIERS. qemu's VNC server keeps
+# one keyboard state for the display and releases Shift, Ctrl and Alt in it
+# whenever a client disconnects — not only the client that pressed them. So
+# held keys need a connection of their own that outlives the step that
+# pressed them, a --chord tapped while they are held travels that same
+# connection, and every other connection a step opens meanwhile (a --shot, a
+# --click) is parked open by rfb_close until --release-keys rather than
+# closed: one closing mid-hold drops Alt, and the second --shot of a held
+# Alt+Tab finds the switcher gone. That is what a surface shown only while a
+# modifier is down needs — Alt+Tab's switcher closes the moment Alt comes up,
+# so --chord alt+tab can never be photographed, and --hold-keys alt,
+# --chord tab, --shot can.
+_keys = {"sock": None, "syms": [], "parked": []}
+
+
+def rfb_close(s):
+    """Close a step's connection, or park it open while keys are held."""
+    if _keys["sock"] is not None:
+        _keys["parked"].append(s)
+    else:
+        s.close()
+
+
+def rfb_key_hold(host, port, spec):
+    """Press these keys and keep them down, on the held keys' connection."""
+    if _keys["sock"] is None:
+        _keys["sock"] = rfb_handshake(host, port)[0]
+    s = _keys["sock"]
+    for sym in chord_syms(spec, CHORD_KEYS["shift"] in _keys["syms"]):
+        if sym in _keys["syms"]:
+            continue
+        s.sendall(struct.pack(">BBHI", 4, 1, 0, sym))
+        _keys["syms"].append(sym)
+        time.sleep(0.05)
+    s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
+    time.sleep(0.2)
+
+
+def rfb_key_drop():
+    """Let go of every held key, last pressed first, and close their
+    connection; with none held, nothing."""
+    s = _keys["sock"]
+    if s is None:
+        return
+    for sym in reversed(_keys["syms"]):
+        s.sendall(struct.pack(">BBHI", 4, 0, 0, sym))
+        time.sleep(0.05)
+    s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
+    time.sleep(0.5)
+    s.close()
+    for p in _keys["parked"]:
+        p.close()
+    _keys["sock"] = None
+    _keys["syms"] = []
+    _keys["parked"] = []
+
+
+def rfb_chord(host, port, spec):
+    """Hold the modifiers, tap the key, let go — over RFB.
+
+    WHY NOT `sendkey`. qemu's monitor presses and releases a whole combination
+    in one command, and a chord with TWO modifiers in it does not arrive:
+    KWin sees Ctrl+Alt+F2 or Meta+Shift+T as nothing at all. RFB's KeyEvent is
+    one key and one direction, so the modifiers are genuinely DOWN while the
+    key is tapped — which is what a keyboard does and what xkb's modifier state
+    is built to see. Ctrl+Alt+F<n> reaches xkb as XF86Switch_VT_<n>, which KWin
+    turns into a logind VT switch. While --hold-keys holds keys the chord goes
+    down their connection and leaves it open.
+    """
+    held = _keys["sock"]
+    syms = chord_syms(spec, held is not None and CHORD_KEYS["shift"] in _keys["syms"])
+    if not syms:
+        return
+    s = held if held is not None else rfb_handshake(host, port)[0]
     for sym in syms:
         s.sendall(struct.pack(">BBHI", 4, 1, 0, sym))
         time.sleep(0.05)
@@ -373,7 +446,8 @@ def rfb_chord(host, port, spec):
     # before it has read them throws the chord away.
     s.sendall(struct.pack(">BBHHHH", 3, 1, 0, 0, 1, 1))
     time.sleep(0.2)
-    s.close()
+    if held is None:
+        s.close()
 
 
 def rfb_handshake(host, port):
@@ -508,7 +582,7 @@ def rfb_shot(host, port, out):
                     row[j + 1] = g
                     row[j + 2] = b
             got += rw * rh
-    s.close()
+    rfb_close(s)
 
     with open(out, "wb") as f:
         f.write(b"P6\n%d %d\n255\n" % (w, h))
@@ -799,6 +873,14 @@ def main():
                          "anything with two modifiers in it: qemu's sendkey "
                          "presses and releases the whole combination at once "
                          "and such a chord never arrives")
+    ap.add_argument("--hold-keys", action=Step,
+                    help="press these keys and HOLD them, on a connection "
+                         "that stays open — `alt`, `ctrl+shift`. A --chord "
+                         "while they are held taps over the same connection, "
+                         "so --hold-keys alt --chord tab --shot photographs "
+                         "Alt+Tab's switcher; --release-keys lets go")
+    ap.add_argument("--release-keys", action=Step, nargs=0,
+                    help="let go of every key --hold-keys holds")
     ap.add_argument("--type", action=Step,
                     help="type this into whatever has the focus, then Return "
                          "— the greeter's password field, KRunner, a Konsole "
@@ -915,6 +997,33 @@ def main():
                          "take. Installing a "
                          "pack off the medium is minutes, not seconds")
     ap.add_argument("--vnc-port", type=int, default=5909)
+    ap.add_argument("--iso", default=ISO,
+                    help="boot this image instead of the tree's own "
+                         "build/iso-build/kdos.iso; attached as a CD, so "
+                         "the file is only read")
+    ap.add_argument("--mem", default="4G",
+                    help="the guest's memory, in QEMU's -m syntax "
+                         "(default 4G)")
+    ap.add_argument("--cpu", default="host",
+                    help="the guest's CPU model, as QEMU's -cpu takes it "
+                         "(default host)")
+    ap.add_argument("--seabios", action="store_true",
+                    help="boot on QEMU's own SeaBIOS instead of OVMF, the "
+                         "path a machine with no UEFI firmware takes")
+    ap.add_argument("--disk-if", choices=("virtio", "nvme"),
+                    default="virtio",
+                    help="the controller --disk sits on: virtio lands it "
+                         "as /dev/vda, nvme as /dev/nvme0n1, which an "
+                         "install names with INSTALL_DISK. --scratch and "
+                         "--data-disk stay virtio")
+    ap.add_argument("--spice", action="store_true",
+                    help="also serve the display over SPICE on "
+                         "--spice-port, with a virtio-serial port named "
+                         "com.redhat.spice.0 for the guest's spice-vdagent")
+    ap.add_argument("--spice-port", type=int, default=5930)
+    ap.add_argument("--print-qemu", action="store_true",
+                    help="print the QEMU command line the other options "
+                         "make and exit without booting")
     ap.add_argument("--audio", action="store_true",
                     help="give the guest an HDA controller, so audio paths "
                          "reach a real device: on the host's sound server "
@@ -952,15 +1061,31 @@ def main():
     ap.add_argument("--data-disk", default=None,
                     help="attach a raw file as a plain virtio disk — how a "
                          "large artefact, or a tar of files the guest "
-                         "unpacks itself, reaches a guest with no network. "
+                         "unpacks itself, reaches a guest the host cannot "
+                         "connect to: its one NIC is QEMU's user-mode "
+                         "network, which reaches out through the host, "
+                         "forwards no port in and shares no folder. "
                          "Not removable, unlike --usb. "
                          "testing/quick.sh carries its patch this way")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--serial-log", default="/tmp/kdos-serial.log")
     args = ap.parse_args()
 
-    if not os.path.exists(ISO) and not args.no_cdrom:
-        sys.exit("no ISO at %s — run make build first" % ISO)
+    if not os.path.exists(args.iso) and not args.no_cdrom \
+            and not args.print_qemu:
+        sys.exit("no ISO at %s — run make build first, or pass --iso"
+                 % args.iso)
+
+    # A bare number is MiB to -m and BYTES to a memory backend's size, so it
+    # is given its unit here and both read the same figure. Anything QEMU
+    # would refuse is refused here: QEMU's own reason goes to a stderr this
+    # run discards, leaving only "qemu did not create its sockets".
+    if not re.fullmatch(r"[1-9][0-9]*[KMGTkmgt]?|[0-9]+\.[0-9]+[KMGTkmgt]",
+                        args.mem):
+        raise SystemExit("--mem wants a size such as 3G, 3072M or 3072, "
+                         "not %r" % args.mem)
+    if args.mem.isdigit():
+        args.mem += "M"
 
     run = "/tmp/kdos-vnc-%d" % os.getpid()
     os.makedirs(run, exist_ok=True)
@@ -972,12 +1097,21 @@ def main():
     # package leaves the DIRECTORY behind — so "the path exists" is not the
     # question, "the file is there" is. Failing here with the list beats
     # qemu's own "could not load PC BIOS", which does not say where it looked.
-    ovmf = next((f for f in ("/usr/share/ovmf/OVMF.fd",
-                             "/usr/share/OVMF/OVMF.fd",
-                             "/usr/share/qemu/OVMF.fd")
-                 if os.path.isfile(f)), None)
-    if not ovmf:
-        raise SystemExit("no OVMF.fd — looked in /usr/share/{ovmf,OVMF,qemu}")
+    #
+    # --seabios passes no firmware at all: QEMU's default for this machine
+    # type is SeaBIOS, so OVMF is neither needed nor looked for.
+    firmware = []
+    if not args.seabios:
+        ovmf = next((f for f in ("/usr/share/ovmf/OVMF.fd",
+                                 "/usr/share/OVMF/OVMF.fd",
+                                 "/usr/share/qemu/OVMF.fd")
+                     if os.path.isfile(f)), None)
+        if not ovmf:
+            if not args.print_qemu:
+                raise SystemExit("no OVMF.fd — looked in "
+                                 "/usr/share/{ovmf,OVMF,qemu}")
+            ovmf = "/usr/share/ovmf/OVMF.fd"
+        firmware = ["-bios", ovmf]
 
     try:
         sw, sh = (int(v) for v in args.size.lower().split("x"))
@@ -1004,7 +1138,7 @@ def main():
     # vulkaninfo answers ERROR_OUT_OF_HOST_MEMORY and even lavapipe is gone.
     # Measuring lavapipe and saying so beats both, which is why the default
     # device must not change.
-    mem = ["-m", "4G"]
+    mem = ["-m", args.mem]
     if args.venus:
         if not args.gl:
             raise SystemExit("--venus needs --gl: venus rides on virtio-vga-gl")
@@ -1012,13 +1146,14 @@ def main():
               "number — a dead emulator and a dead ICD both look like a slow "
               "boot from here", flush=True)
         video += ",venus=true,blob=true,hostmem=4G"
-        mem = ["-object", "memory-backend-memfd,id=mem,size=4G,share=on",
-               "-machine", "memory-backend=mem", "-m", "4G"]
+        mem = ["-object",
+               "memory-backend-memfd,id=mem,size=%s,share=on" % args.mem,
+               "-machine", "memory-backend=mem", "-m", args.mem]
 
     qemu = [
-        "qemu-system-x86_64", "-enable-kvm", "-cpu", "host",
+        "qemu-system-x86_64", "-enable-kvm", "-cpu", args.cpu,
         "-smp", str(min(8, os.cpu_count() or 4)), *mem,
-        "-bios", ovmf,
+        *firmware,
         "-vga", "none", "-device", video,
         "-display", display,
         "-vnc", "127.0.0.1:%d" % (args.vnc_port - 5900),
@@ -1030,7 +1165,7 @@ def main():
         "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
     ]
     if not args.no_cdrom:
-        qemu += ["-cdrom", ISO]
+        qemu += ["-cdrom", args.iso]
     if args.disk:
         # AN INSTALL RUN FILLS THE QCOW2 ON THE HOST. The copy writes about
         # the payload `kinstall --dump probe` reports, and a host disk that
@@ -1038,7 +1173,7 @@ def main():
         # the room the image may still grow into is checked against what the
         # host has free before anything boots.
         if not args.no_cdrom and not args.boot_disk and \
-                not args.allow_disk_growth:
+                not args.allow_disk_growth and not args.print_qemu:
             try:
                 info = json.loads(subprocess.run(
                     ["qemu-img", "info", "-U", "--output=json", args.disk],
@@ -1055,8 +1190,11 @@ def main():
                     "free: make a smaller qcow2, free space, or pass "
                     "--allow-disk-growth" % (args.disk, grow >> 20,
                                              free >> 20))
-        # virtio-blk, so it lands as /dev/vda and kinstall's probe sees a plain
-        # whole disk rather than something behind a USB bridge.
+        # virtio-blk by default, so it lands as /dev/vda and kinstall's probe
+        # sees a plain whole disk rather than something behind a USB bridge.
+        # `--disk-if nvme` puts it on an NVMe controller instead, as
+        # /dev/nvme0n1, whose partitions take a `p` before their number. An
+        # NVMe device refuses to start without a serial.
         #
         # WHICHEVER IS ATTACHED IS WHAT BOOTS, and the order has to be said
         # rather than left to the firmware. With a CD present this run is the
@@ -1066,7 +1204,9 @@ def main():
         # disk was blank, which is the one case where getting it wrong is
         # invisible.
         qemu += ["-drive", "if=none,id=hd0,format=qcow2,file=%s" % args.disk,
-                 "-device", "virtio-blk-pci,drive=hd0",
+                 "-device", "nvme,serial=kdos-hd0,drive=hd0"
+                            if args.disk_if == "nvme"
+                            else "virtio-blk-pci,drive=hd0",
                  "-boot", "order=c" if (args.no_cdrom or args.boot_disk)
                           else "order=d"]
     if args.audio:
@@ -1097,9 +1237,11 @@ def main():
             qemu += ["-audiodev", "none,id=snd0", "-device", "intel-hda",
                      "-device", "hda-output,audiodev=snd0"]
     if args.scratch:
-        # A RAW DISK THE GUEST WRITES A TAR ONTO, and the only path OUT of a
-        # guest with no network. `--data-disk` carries files IN; nothing
-        # carried them back, and a hundred screenshots do not fit through a
+        # A RAW DISK THE GUEST WRITES A TAR ONTO, and the only path for files
+        # OUT of the guest. Its NIC is QEMU's user-mode network: the guest
+        # reaches out through the host, but no port is forwarded in and
+        # nothing on the host listens for an upload. `--data-disk` carries
+        # files IN only, and a hundred screenshots do not fit through a
         # serial console. The guest runs `tar cf /dev/vdX <dir>` — no
         # filesystem and no mkfs, because tar on a block device starts at
         # offset 0 and the host reads it with a plain `tar xf`, which stops at
@@ -1109,7 +1251,8 @@ def main():
                  "-device", "virtio-blk-pci,drive=scr0"]
     if args.data_disk:
         # A PLAIN VIRTIO DISK CARRYING ONE FILE'S BYTES, for getting a large
-        # artefact INTO a guest that has no network. It is the same
+        # artefact INTO a guest the host cannot connect to: the user-mode
+        # NIC forwards no port in and no folder is shared. It is the same
         # virtio-blk the target disk uses and is not removable, so the
         # session's removable-media handling has no stick to act on. It lands
         # as the next /dev/vdX, has no partition table and no filesystem —
@@ -1130,6 +1273,41 @@ def main():
                  "-drive", "if=none,id=stick,format=raw,file=%s" % args.usb,
                  "-device",
                  "usb-storage,bus=xhci.0,drive=stick,removable=on"]
+    if args.spice:
+        # A SPICE SERVER AND THE AGENT'S CHANNEL. The display is served over
+        # SPICE beside VNC, which stays the rig's own way in; what SPICE adds
+        # is the guest's spice-vdagent, which reaches the client only through
+        # a virtio-serial port named com.redhat.spice.0 wired to a spicevmc
+        # chardev. Without the port the agent finds no device and exits, and
+        # the clipboard and the resize a SPICE client asks for never arrive.
+        # Ticketing is off and the server is on loopback, as the VNC one is.
+        qemu += ["-spice",
+                 "port=%d,addr=127.0.0.1,disable-ticketing=on"
+                 % args.spice_port,
+                 "-device", "virtio-serial-pci,id=vser0",
+                 "-chardev", "spicevmc,id=vdagent0,name=vdagent",
+                 "-device", "virtserialport,bus=vser0.0,chardev=vdagent0,"
+                            "name=com.redhat.spice.0"]
+    if args.print_qemu:
+        print(shlex.join(qemu))
+        os.rmdir(run)
+        return
+    if args.spice:
+        # SPICE IS A LOADABLE MODULE in Debian's QEMU, and a QEMU without it
+        # exits at once with its reason on stderr, which this run discards;
+        # all it would then say is that the sockets never appeared. `-spice
+        # help` lists the options only when the module loads, and exits 1
+        # either way; `-chardev help` lists built-in backends only, so it
+        # never names spicevmc and cannot be the probe.
+        try:
+            have = subprocess.run(["qemu-system-x86_64", "-spice", "help"],
+                                  capture_output=True, text=True).stdout
+        except OSError:
+            have = ""
+        if "spice options" not in have:
+            raise SystemExit("--spice: this QEMU has no SPICE support "
+                             "(Debian's qemu-system-modules-spice); rebuild "
+                             "the rig image with testing/rig-image.sh")
     print("+", " ".join(qemu), flush=True)
     vm = subprocess.Popen(qemu, stdout=subprocess.DEVNULL,
                           stderr=subprocess.STDOUT)
@@ -1275,6 +1453,12 @@ def main():
             elif kind == "chord":
                 rfb_chord("127.0.0.1", args.vnc_port, value)
                 time.sleep(3)
+            elif kind == "hold_keys":
+                rfb_key_hold("127.0.0.1", args.vnc_port, value)
+                time.sleep(1.0)
+            elif kind == "release_keys":
+                rfb_key_drop()
+                time.sleep(2.0)
             elif kind == "type":
                 # TYPED AS A STEP, so it reaches whatever has the focus AT
                 # THIS POINT of the run — a window the run has just opened,

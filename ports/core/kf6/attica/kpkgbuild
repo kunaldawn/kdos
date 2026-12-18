@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = attica
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 5699601e3a957e1eebf8fbe8b1f3d908df3c0a775919bc796b0830b34b59a67d  attica-6.31.0.tar.xz
+sha256      = 4f2b525649c6a23924bdf2647e9cd6c591285d33d8d4f01db45b37622e3b839b  attica-6.32.0.tar.xz
 description = KDE Frameworks: Open Collaboration Services client library
 homepage    = https://api.kde.org/frameworks/attica/html/
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

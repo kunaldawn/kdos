@@ -13,7 +13,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(kdos-discover VERSION 0.1.0 LANGUAGES C CXX)
 
-set(KDOS_DISCOVER_VERSION "6.8.2")
+set(KDOS_DISCOVER_VERSION "6.8.4")
 
 set(QT_MIN_VERSION "6.11.0")
 set(KF6_MIN_VERSION "6.30.0")

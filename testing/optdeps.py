@@ -252,6 +252,9 @@ ALIAS = {
     "embree": "embree",
     "meshoptimizer": "meshoptimizer",
     "kate": "libkate",
+    "qsv": "libvpl",
+    "qsv11": "libvpl",
+    "onevpl": "libvpl",
 }
 
 # Switches that name a port and are not a lost feature: documentation and test

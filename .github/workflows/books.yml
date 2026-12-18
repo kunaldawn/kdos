@@ -16,7 +16,7 @@
 #   /              the homepage (site/home.md), with 404.html, robots.txt
 #                  and sitemap.xml
 #   /NAME/         each page of site/pages, and /news/TAG/ each release
-#                  page of site/news
+#                  page of site/news, with /news/feed.xml, their Atom feed
 #   /book/         the KDOS book (docs/kdos), its README.html as index.html
 #   /kfs/          KDOS from Scratch, chunked HTML
 #   /kfs/kfs.pdf   KDOS from Scratch, the one PDF

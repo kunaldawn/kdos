@@ -1792,6 +1792,11 @@ int kdt_theme_set(const KcolScheme *sc, int flags)
 			snprintf(fail, sizeof(fail), "wallpaper unchanged: %.400s",
 				 err);
 		}
+		/* The holiday look's winter pictures follow the accent too;
+		 * theme_wallpaper leaves them, since they are not KDOS-*. */
+		if (kdt_season_follow(b, sc) != 0 && !*fail)
+			snprintf(fail, sizeof(fail), "the winter wallpaper did "
+						     "not follow the accent");
 	} else {
 		/* Outside a session the next login applies it: startplasma
 		 * reads LookAndFeelPackage and applies it in its defaults

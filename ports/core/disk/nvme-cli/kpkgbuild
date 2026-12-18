@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = nvme-cli
-version     = 3.1
+version     = 3.3
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/linux-nvme/nvme-cli/archive/refs/tags/v$version.tar.gz
-sha256      = 8a6879f1f2af53743c03a8f77f247261306300d3f3b0edfd242c5f646bdfdccb  nvme-cli-3.1.tar.gz
+sha256      = 41cb53ccc6aa2c7678fefef5a047f7920f0c31dee34e3cc96ea4389d236d6fe5  nvme-cli-3.3.tar.gz
 description = NVMe management — the drive's log pages, SMART data and self-tests
 homepage    = https://github.com/linux-nvme/nvme-cli
 license     = GPL-2.0-or-later AND LGPL-2.1-or-later

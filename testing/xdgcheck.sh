@@ -32,9 +32,15 @@
 #   a file shipped under both fs/etc/xdg and fs/usr/share/kdos/xdg other than
 #     kdeglobals: two copies of one default, the /etc one shadowing every key
 #     it repeats;
-#   a login shell whose XDG_CONFIG_DIRS is not /etc/xdg:/usr/share/kdos/xdg
-#     (fs/etc/profile.d/10-wayland.sh, from an empty environment and from one
-#     that already holds /etc/xdg);
+#   a login shell whose XDG_CONFIG_DIRS is not
+#     <config home>/kdedefaults:/etc/xdg:/usr/share/kdos/xdg
+#     (fs/etc/profile.d/10-wayland.sh, from an empty environment, from one
+#     that already holds /etc/xdg, under its own XDG_CONFIG_HOME, and read
+#     twice): outside the session it would read the image's accent where
+#     the session reads the global theme's;
+#   a session whose XDG_CONFIG_DIRS names kdedefaults before startplasma
+#     does (kdos_session_xdg_dirs in session-common.sh), which would carry
+#     the directory twice once startplasma puts it in front;
 #   with --root, a file the installer writes per machine (kxkbrc, kdosrc,
 #     kwinrc) present in the image's etc/xdg: the image would carry one
 #     machine's answer for every machine.
@@ -85,9 +91,18 @@ grep -qx 'Allow Overriding System XKB Settings=False' fs/etc/xdg/fcitx5/conf/way
 for start in "" "/etc/xdg"; do
 	got=$(env -i HOME=/nonexistent PATH=/usr/bin:/bin ${start:+XDG_CONFIG_DIRS=$start} \
 		bash --noprofile --norc -c '. fs/etc/profile.d/10-wayland.sh >/dev/null 2>&1; printf %s "${XDG_CONFIG_DIRS:-}"')
-	[ "$got" = "/etc/xdg:/usr/share/kdos/xdg" ] ||
+	[ "$got" = "/nonexistent/.config/kdedefaults:/etc/xdg:/usr/share/kdos/xdg" ] ||
 		bad "a login shell started with XDG_CONFIG_DIRS=${start:-unset} ends with '$got'"
 done
+got=$(env -i HOME=/nonexistent XDG_CONFIG_HOME=/elsewhere PATH=/usr/bin:/bin \
+	bash --noprofile --norc -c '. fs/etc/profile.d/10-wayland.sh >/dev/null 2>&1; . fs/etc/profile.d/10-wayland.sh >/dev/null 2>&1; printf %s "${XDG_CONFIG_DIRS:-}"')
+[ "$got" = "/elsewhere/kdedefaults:/etc/xdg:/usr/share/kdos/xdg" ] ||
+	bad "a login shell under XDG_CONFIG_HOME=/elsewhere, its profile read twice, ends with '$got'"
+got=$(env -i HOME=/nonexistent PATH=/usr/bin:/bin \
+	XDG_CONFIG_DIRS=/nonexistent/.config/kdedefaults:/etc/kdos/autologin-xdg:/etc/xdg:/usr/share/kdos/xdg \
+	sh -c '. fs/usr/local/lib/kdos/session-common.sh; kdos_session_live() { return 1; }; kdos_session_xdg_dirs; printf %s "${XDG_CONFIG_DIRS:-}"')
+[ "$got" = "/etc/kdos/autologin-xdg:/etc/xdg:/usr/share/kdos/xdg" ] ||
+	bad "kdos_session_xdg_dirs handed a login shell's list leaves '$got' for startplasma"
 
 if [ -n "$ROOT" ]; then
 	for w in kxkbrc kdosrc kwinrc; do

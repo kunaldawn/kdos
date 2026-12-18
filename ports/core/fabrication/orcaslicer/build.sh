@@ -32,6 +32,7 @@ patch -p1 -i "$PORT_SRC/deps-musl-patch-step.patch"
 patch -p1 -i "$PORT_SRC/deps-system-gmp-mpfr.patch"
 cp "$PORT_SRC/0002-OCCT-musl.patch" deps/OCCT/
 cp "$PORT_SRC/0001-Boost-musl-locale.patch" deps/Boost/
+cp "$PORT_SRC/0003-Boost-locale-source-group.patch" deps/Boost/
 
 patch -p1 -i "$PORT_SRC/mdns-select.patch"
 patch -p1 -i "$PORT_SRC/serial-unistd.patch"

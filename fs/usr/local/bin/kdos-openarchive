@@ -1,22 +1,25 @@
 #!/bin/sh
-# kdos-openarchive — extract an archive beside itself, with `ouch`.
+# kdos-openarchive — extract an archive into a new directory beside it, with
+# 7-Zip's `7zz`.
 #
 # THE DEFAULT HANDLER FOR WHAT NO DESKTOP APPLICATION HERE OPENS: the comic
 # books packed as 7z or rar, for which Okular's comic book generator needs an
 # unrar this image does not have (/etc/xdg/mimeapps.list). Its
 # desktop entry, kdos-openarchive.desktop, runs it in a terminal, so a
-# failure stays readable, and also offers it from Open With for plain 7z and
-# rar, which Ark opens by default.
+# failure or a password prompt stays readable, and also offers it from Open
+# With for plain 7z and rar, which Ark opens by default.
 #
-# THE CWD IS SET HERE AND NOT INHERITED. `ouch decompress` puts its output
-# under the directory the PROCESS was started in, not under the archive's — so
-# a desktop or a file manager that spawns this from an arbitrary place would
-# scatter extractions wherever it happened to be standing.
+# `7zz` BECAUSE THE IMAGE CARRIES IT. The 7zip port is in the base, its
+# Alone2 build reads 7z, RAR and RAR5, and it opens an archive by its
+# signature, so a .cb7 or a .cbr is read whatever its extension says. A tool
+# outside the base is on no live session and on no system installed from the
+# ISO, and the handler would fail on every comic book there.
 #
-# `--no` BECAUSE NOBODY IS THERE TO ANSWER. Left alone, ouch prompts four ways
-# when the destination exists, and a caller with no stdin — a file manager's
-# action, a script — would sit there forever looking like a hung extract.
-# `--no` cancels instead, and the message says which directory is in the way.
+# THE OUTPUT IS ALWAYS A NEW DIRECTORY named after the archive without its
+# last extension (`issue.cbr` into `issue/`), next to the archive and never
+# under the directory the caller was started in. One already standing there
+# is refused rather than merged into: 7zz would otherwise stop to ask about
+# every file it overwrites.
 set -eu
 
 if [ $# -lt 1 ]; then
@@ -29,17 +32,26 @@ if [ ! -f "$archive" ]; then
 	echo "kdos-openarchive: $archive: no such file" >&2
 	exit 1
 fi
-if ! command -v ouch >/dev/null 2>&1; then
-	echo "kdos-openarchive: ouch is not installed" >&2
+if ! command -v 7zz >/dev/null 2>&1; then
+	echo "kdos-openarchive: 7zz is not installed" >&2
 	exit 1
 fi
 
 dir=$(dirname -- "$archive")
 base=$(basename -- "$archive")
+out=${base%.*}
+if [ -z "$out" ] || [ "$out" = "$base" ]; then
+	out=$base.d
+fi
 
 cd -- "$dir" || exit 1
-if ! ouch decompress --no -- "$base"; then
-	echo "kdos-openarchive: could not extract $base — a directory of that" \
-	     "name may already be there" >&2
+if [ -e "$out" ] || [ -L "$out" ]; then
+	echo "kdos-openarchive: $dir/$out is already there; move it away and" \
+	     "open $base again" >&2
 	exit 1
 fi
+if ! 7zz x -o"$out" -- "$base"; then
+	echo "kdos-openarchive: could not extract $base" >&2
+	exit 1
+fi
+echo "kdos-openarchive: extracted into $dir/$out"

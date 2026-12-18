@@ -32,3 +32,4 @@ qdirstat
 dolphin-plugins
 kdf
 kfind
+krusader

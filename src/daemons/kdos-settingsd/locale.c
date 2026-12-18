@@ -25,10 +25,12 @@
  * stored layout follows the console keymap, and a console change can
  * therefore be a layout change too.
  *
- * `convert` IS systemd's: SetX11Keyboard with it also sets the nearest
- * console keymap, SetVConsoleKeyboard with it the nearest layout, so a
- * settings page sets one and both follow. A layout with no console
- * equivalent leaves the console as it was.
+ * `convert` IS systemd's: SetX11Keyboard with it also sets the console
+ * keymap libkbase's table gives the first layout and variant, which is `us`
+ * for a layout with no kbd map of its own (ara, th, cn); SetVConsoleKeyboard
+ * with it sets the nearest layout. A settings page sets one and both
+ * follow. Only a pair the table does not hold, or a map that is not
+ * installed, leaves the console as it was.
  * ---------------------------------
  */
 

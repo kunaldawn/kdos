@@ -118,6 +118,24 @@ int proxy_policy(const Profile *p, const char *const *owns, int nowns,
 		snprintf(out[n++], 192, "--own=%s", id);
 		snprintf(out[n++], 192, "--own=%s.*", id);
 	}
+	/*
+	 * THE TRAY ICONS' NAMES, one per pid an application of this box can
+	 * start at and per icon of it (BOX_TRAY_PIDS, BOX_TRAY_ITEMS). Only a
+	 * box with a PID namespace of its own starts its applications there;
+	 * in the host's, a pid is whatever the session's count reached. An
+	 * item registered under the connection's unique name, as Qt 6's
+	 * QSystemTrayIcon registers it, needs none of these.
+	 */
+	if (profile_private_pids(p))
+		for (int i = 0; i < BOX_TRAY_PIDS; i++)
+			for (int k = 1; k <= BOX_TRAY_ITEMS && n + 2 <= max; k++) {
+				snprintf(out[n++], 192,
+					 "--own=org.kde.StatusNotifierItem-%ld-%d",
+					 box_tray_pid(p->name, i), k);
+				snprintf(out[n++], 192,
+					 "--own=org.freedesktop.StatusNotifierItem-%ld-%d",
+					 box_tray_pid(p->name, i), k);
+			}
 	return n;
 }
 
@@ -205,7 +223,7 @@ static void proxy_into_scope(const char *box, long pid)
 static int proxy_start(const Profile *p, const char *pdir)
 {
 	char upstream[MAX_LINE], sock[MAX_LINE + 32];
-	char policy[64][192];
+	char policy[PROXY_POLICY_MAX][192];
 	const char *owns[16];
 	BoxLauncher *bl = kb_calloc(16, sizeof(*bl));
 	int nl = box_launchers(p->name, bl, 16), np, sv[2], ap[2];
@@ -220,7 +238,8 @@ static int proxy_start(const Profile *p, const char *pdir)
 		nl = 1;
 	for (int i = 0; i < nl; i++)
 		owns[i] = bl[i].upstream;
-	np = proxy_policy(p, owns, nl, box_a11y_wanted(), policy, 64);
+	np = proxy_policy(p, owns, nl, box_a11y_wanted(), policy,
+			  PROXY_POLICY_MAX);
 
 	snprintf(upstream, sizeof(upstream), "unix:path=%s/bus", box_rundir());
 	snprintf(sock, sizeof(sock), "%s/%s", pdir, BOX_PROXY_LEAF);
@@ -602,10 +621,10 @@ int cmd_keeper(const char *box)
 		unlink(sock);
 	}
 	box_state_clear(box);
-	/* An ephemeral box was created --rm and podman has removed it; its
-	 * stack goes too, which is the last of it. */
-	if (p.persist == PERSIST_EPHEMERAL)
-		pack_decompose(box);
+	/* Its stack goes with it, whatever stopped it (pack_box_release). An
+	 * ephemeral box was created --rm and podman has removed it, so this is
+	 * the last of it. */
+	pack_box_release(box);
 	if (cfd >= 0)
 		close(cfd);
 	close(lock);

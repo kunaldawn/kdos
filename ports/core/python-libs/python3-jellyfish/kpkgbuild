@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-jellyfish
-version     = 1.2.1
+version     = 1.3.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/j/jellyfish/jellyfish-$version.tar.gz
-sha256      = 72d2fda61b23babe862018729be73c8b0dc12e3e6601f36f6e65d905e249f4db  python3-jellyfish-1.2.1.tar.gz
-sha256      = 74452fe3b083766b21af03e446018cf3b1023e5b6b1fb3c0549ccda54a6932df  python3-jellyfish-vendor-1.2.1.tar.xz
+sha256      = fd77ba8e1c9835d2c56b11bde6765380cbcac333037974c4ba4b60092c383212  python3-jellyfish-1.3.0.tar.gz
+sha256      = 04652ca3703984fbb2ca5a01c7cad06fb8834a30983e485e931dd0d596a191c8  python3-jellyfish-vendor-1.3.0.tar.xz
 description = Approximate and phonetic string matching for Python, in Rust
 homepage    = https://github.com/jamesturk/jellyfish
 license     = MIT

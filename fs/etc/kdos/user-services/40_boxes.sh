@@ -31,13 +31,20 @@
 # Bounded, because a login that arrives during the last logout's stop waits
 # for all of it (pam_turnstile holds it), and the whole stop has to fit
 # turnstile's kill timeout (60 s), past which turnstiled signals the user's
-# services again and then gives up on them: fifteen seconds here — kdos-box
-# stop's ten for the containers to take their SIGTERM, then SIGKILL and three
-# more, and its podman calls — then the stop grace of each service stopped
-# after this one: five seconds for five of them, mpd's three and ssh-agent's
-# one.
+# services again and then gives up on them. LIST_WAIT bounds the list of
+# running containers, which a podman wedged on a container's lock would
+# otherwise hold past that timeout, and every login waiting on this stop with
+# it. STOP_WAIT bounds their stop: kdos-box stop's ten seconds for the
+# containers to take their SIGTERM, then SIGKILL and three more, and its
+# podman calls. Before this the backend waits MANAGER_WAIT for its manager,
+# and after it comes the stop grace of each service stopped after this one:
+# five seconds for five of them, mpd's three and ssh-agent's one.
+# kdos-session-wrapper's TEARDOWN_WAIT covers the sum, which the selftest
+# adds up from these scripts.
 
 NAME="boxes"
+LIST_WAIT=5
+STOP_WAIT=15
 
 # Ends the pause process pause.pid names, when it is still podman's.
 stop_pause() {
@@ -55,13 +62,13 @@ case "$1" in
         ;;
     stop)
         command -v podman >/dev/null 2>&1 || exit 0
-        mapfile -t _boxes < <(podman ps --format '{{.Names}}' 2>/dev/null)
+        mapfile -t _boxes < <(timeout "$LIST_WAIT" podman ps --format '{{.Names}}' 2>/dev/null)
         if [ "${#_boxes[@]}" -gt 0 ]; then
             echo "[KDOS] Stopping $NAME: ${#_boxes[@]} running container(s)"
             if [ -x /usr/local/bin/kdos-box ]; then
-                timeout 15 /usr/local/bin/kdos-box stop "${_boxes[@]}" >/dev/null
+                timeout "$STOP_WAIT" /usr/local/bin/kdos-box stop "${_boxes[@]}" >/dev/null
             else
-                timeout 15 podman stop --all --time 10 >/dev/null
+                timeout "$STOP_WAIT" podman stop --all --time 10 >/dev/null
             fi
         fi
         stop_pause

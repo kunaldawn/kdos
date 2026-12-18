@@ -10,7 +10,7 @@
 
 name        = kdos-oomd
 version     = 0.2.0
-release     = 1
+release     = 2
 description = PSI-triggered memory-pressure killer that spares the desktop
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

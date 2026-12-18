@@ -35,6 +35,6 @@ mkdir -p build && cd build
 	--enable-host-bind-now \
 	--with-pkgversion="KDOS" \
 	CFLAGS_FOR_TARGET="-Os -pipe -ffunction-sections -fdata-sections"
-make all-gcc all-target-libgcc LIBGCC2_DEBUG_CFLAGS=-g0
-make DESTDIR=$PKG install-gcc install-target-libgcc LIBGCC2_DEBUG_CFLAGS=-g0
+make all-gcc all-target-libgcc
+make DESTDIR=$PKG install-gcc install-target-libgcc
 rm -rf "$PKG/usr/share/info" "$PKG/usr/share/man/man7"

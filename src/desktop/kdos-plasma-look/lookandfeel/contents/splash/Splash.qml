@@ -73,7 +73,7 @@ Rectangle {
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
 
-    readonly property bool motion: Kirigami.Units.longDuration > 0
+    readonly property bool motion: Kirigami.Units.longDuration > 1
 
     // ── kdos-splash's layout(), in device pixels ────────────────────────
 

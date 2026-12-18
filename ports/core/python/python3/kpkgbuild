@@ -9,14 +9,15 @@
 # ---------------------------------
 
 name        = python3
-version     = 3.14.8
+version     = 3.14.11
 release     = 1
+series      = 3.14
 
 _version    = ${version%.*}
 group       = python3
 
 source      = https://www.python.org/ftp/python/$version/Python-$version.tar.xz
-sha256      = c2215904f02b175596dc49351585104f4bc20341e1c47378b26a2c274360ce73  python3-3.14.8.tar.xz
+sha256      = 700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e6335  python3-3.14.11.tar.xz
 description = The Python 3 interpreter and standard library, without tkinter
 homepage    = https://www.python.org/
 license     = PSF-2.0

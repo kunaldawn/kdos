@@ -1,7 +1,13 @@
 # A catalogue the parser tests parse. Deliberately small and deliberately
-# irregular: a base with its own image, a two-deep runtime chain, an app with
-# env and cmd and deb rows, a data pack with both graft kinds, a group naming a
-# member that is in two groups, and a row with no packages and no meta.
+# irregular: a base with its own image, a two-deep runtime chain, the runtimes
+# the Debian lane chooses among, an app with env and cmd and deb rows, a second
+# deb row with no tag prefix on the base itself, a data pack with both graft
+# kinds, a group naming a member that is in two groups, a row with no packages
+# and no meta, the vendor .deb URL and apt repository sources with grant, args
+# and about rows, a free and a proprietary `about` licence, and a source the
+# build refuses; then the publisher downloads — a GitHub tar, a pinned zip
+# with an entry, a signed tar found in a JSON answer, a `release` runtime and
+# its child — and three rows no Containerfile may be written for.
 #
 # Every assertion in cat_selftest() reads this file. A row added here without
 # an assertion is a row nothing checks.
@@ -12,20 +18,58 @@ base    alpine    -
 base    base      -        bash curl ca-certificates
 runtime rt-gtk    base     libgtk-3-0t64
 runtime rt-extra  rt-gtk   libfoo1
+# The two runtimes the Debian lane may choose besides rt-gtk.
+runtime rt-qt     base     libqt6widgets6
+runtime rt-kde    rt-qt    plasma-integration
 app     app.one   rt-gtk   one
 app     app.two   rt-extra two twoextra
+app     app.three base     three
 # NO PACKAGES and NO meta row: the two fallbacks, under test together. A row
 # with an empty package list emits no apt line at all, which is the only way a
 # non-Debian rootfs can be a row.
 app     app.bare  base     -
 data    data.dat  base     dat-files
+# The two vendor sources a GitHub release is not: a fixed .deb URL with its
+# digest, and an apt repository whose key is pinned by two fingerprints.
+app     app.url   base     -
+app     app.repo  rt-gtk   repo-pkg
+# A source in a form the build refuses: a quote in the URL.
+app     app.badurl base    -
+runtime rt-rel    base     libfoo1
+app     app.relchild rt-rel foo
+app     app.dl    base     zstd
+app     app.pinned base    -
+app     app.vend  rt-gtk   -
+app     app.bad   base     -
+app     app.both  base     -
+app     app.bindeb base    -
 
 env  rt-gtk    GDK_BACKEND=wayland
 env  app.two   QT_STYLE_OVERRIDE=Fusion
 cmd  app.bare  bare
-deb  app.two   https://api.example/releases/latest  amd64.deb
+deb  app.two   github  example/two  Two-{version}-amd64.deb  desktop-v
+deb  app.three github  example/three  three_{tag}_amd64.deb
+deb  app.url   url https://vendor.example/pkg_amd64.deb 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+deb  app.badurl url https://vendor.example/it's.deb
+repo app.repo  https://apt.example/debian stable main https://apt.example/key.asc 0123456789ABCDEF0123456789ABCDEF01234567,89ABCDEF0123456789ABCDEF0123456789ABCDEF
+grant app.repo secrets
+grant app.repo screencast
+args app.repo  repo-bin --flag-one --flag-two
+about app.repo LicenseRef-proprietary=https://vendor.example/eula|Vendor Ltd|https://vendor.example/|A vendor's application
 needs app.one  data.dat
 graft    data.dat  usr/share/dat  dat
+release  rt-rel    trixie-backports
+bin      app.dl    tar github example/dl dl-{version}.tar.zst v
+bin      app.pinned zip https://example.org/pinned.zip
+sha256   app.pinned 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+entry    app.pinned pinned|Pinned App|bin/pinned --flag|share/pinned.svg|Utility;|text/plain;
+bin      app.vend  tar https://example.org/download.json .tar.xz
+sig      app.vend  ef6e286dda85ea2a4ba7de684e2c6e8793298290 https://example.org/key
+entry    app.vend  vend|Vend|vend|https://example.org/vend.png|Network;
+bin      app.bad   tar https://example.org/a$(id)
+deb      app.both  url https://example.org/both.deb
+bin      app.both  tar https://example.org/both.tar.gz
+bin      app.bindeb deb https://example.org/bindeb.deb
 boxgraft data.dat  usr/share/dat  boxdat
 
 group alpha   The first group
@@ -36,3 +80,5 @@ group beta    app.two app.bare
 meta app.one   One|Graphics|1048576|The first application
 meta app.two   Two|Office|2097152|The second application
 meta data.dat  Dat files|Other|4096|Data for One
+about app.one  GPL-3.0-or-later|One's authors|https://one.example/|One, described.
+about app.two  LicenseRef-proprietary=https://two.example/eula|Two Inc.|https://two.example/|Two, under its vendor's terms.

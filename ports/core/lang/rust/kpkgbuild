@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = rust
-version     = 1.98.1
-release     = 2
+version     = 1.100.1
+release     = 1
 
-_date       = 2026-07-16
-_rust       = 1.97.1
+_date       = 2026-10-01
+_rust       = 1.99.0
 _cargo      = $_rust
 _triplet    = x86_64-unknown-linux-musl
 
@@ -21,10 +21,10 @@ source      = https://static.rust-lang.org/dist/rustc-$version-src.tar.xz
 source      = https://static.rust-lang.org/dist/$_date/rust-std-$_rust-$_triplet.tar.xz
 source      = https://static.rust-lang.org/dist/$_date/rustc-$_rust-$_triplet.tar.xz
 source      = https://static.rust-lang.org/dist/$_date/cargo-$_cargo-$_triplet.tar.xz
-sha256      = be1816e7f6c40abb90245ad6e024bed2a7e88d7dda4561e4d5470207df616b9f  rust-1.98.1.tar.xz
-sha256      = 623a1315bdbddc5e7a807aaf7e1911d1435a294758e170b8758f49fc57a3e67c  cargo-1.97.1-x86_64-unknown-linux-musl.tar.xz
-sha256      = 51d83178680556f73a5fa8ad865b76a1ff541867445c00fc65dc67246bc2de66  rust-std-1.97.1-x86_64-unknown-linux-musl.tar.xz
-sha256      = 1b1f926d3b5bf8036c858180dbc9518c6c317154718ee5c5460bb23d23bacf5d  rustc-1.97.1-x86_64-unknown-linux-musl.tar.xz
+sha256      = 0478d9d8c0e462dfc51bc277c77dab80de8f93d83a39ad8f258bf92e6678a5ad  rust-1.100.1.tar.xz
+sha256      = 0f60a28de17fc24ac3a12e23a298cc3f9caf82c2fdd44e47232db6e2fcb421eb  cargo-1.99.0-x86_64-unknown-linux-musl.tar.xz
+sha256      = b106b0aa4565cc3525fd3161c69203a9e39044e6e6b4d618f261c3eeda14ad50  rust-std-1.99.0-x86_64-unknown-linux-musl.tar.xz
+sha256      = fa4fa63f0bf10fad6665f40004d8848b19cf15c98c72668e49afb05bb11bba5a  rustc-1.99.0-x86_64-unknown-linux-musl.tar.xz
 description = The Rust compiler, with cargo, clippy, rustdoc and rustfmt
 homepage    = https://www.rust-lang.org/
 license     = MIT OR Apache-2.0

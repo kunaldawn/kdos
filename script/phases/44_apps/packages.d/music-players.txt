@@ -34,3 +34,4 @@ audacious-plugins
 audiotube
 juk
 kasts
+kid3

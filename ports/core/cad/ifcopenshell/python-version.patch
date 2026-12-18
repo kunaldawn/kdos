@@ -1,9 +1,12 @@
+Subject: Set ifcopenshell.__version__ to the release version
+
+Upstream's release script rewrites the 0.0.0 placeholder; a source build keeps it.
+---
 --- a/src/ifcopenshell-python/ifcopenshell/__init__.py
 +++ b/src/ifcopenshell-python/ifcopenshell/__init__.py
-@@ -388,5 +388,5 @@
+@@ -482,4 +482,4 @@
  
  
  version_core = ifcopenshell_wrapper.version()
 -__version__ = version = "0.0.0"
-+__version__ = version = "0.8.5"
- get_log = ifcopenshell_wrapper.get_log
++__version__ = version = "0.9.0post1"

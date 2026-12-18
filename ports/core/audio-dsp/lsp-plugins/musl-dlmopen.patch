@@ -1,0 +1,24 @@
+Subject: Load a library with dlopen() where the C library has no dlmopen()
+
+musl defines _GNU_SOURCE but has neither dlmopen() nor LM_ID_NEWLM, so the
+new-namespace branch does not compile. Test for LM_ID_NEWLM as well: a load
+that asks for a new namespace takes the plain dlopen() path instead.
+
+--- a/modules/lsp-runtime-lib/src/main/ipc/Library.cpp
++++ b/modules/lsp-runtime-lib/src/main/ipc/Library.cpp
+@@ -73,13 +73,13 @@
+                 if (str == NULL)
+                     return STATUS_NO_MEM;
+
+-            #ifdef _GNU_SOURCE
++            #if defined(_GNU_SOURCE) && defined(LM_ID_NEWLM)
+                 void * const handle    = (new_namespace) ?
+                     ::dlmopen(LM_ID_NEWLM, str, RTLD_NOW) :
+                     ::dlopen(str, RTLD_NOW);
+             #else
+                 void * const handle    = ::dlopen(str, RTLD_NOW);
+-            #endif /* _GNU_SOURCE */
++            #endif /* _GNU_SOURCE && LM_ID_NEWLM */
+                 if (handle == NULL)
+                 {
+                     lsp_warn("Error loading module %s: %s", path->get_native(), ::dlerror());

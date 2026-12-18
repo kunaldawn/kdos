@@ -10,13 +10,11 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/fix-rust-target.patch"
-patch -p1 -i "$PORT_SRC/musl-pthread-t.patch"
 patch -p1 -i "$PORT_SRC/glean-stub.patch"
 patch -p1 -i "$PORT_SRC/lfs64.patch"
 patch -p1 -i "$PORT_SRC/musl-no-linux-prctl.patch"
 patch -p1 -i "$PORT_SRC/rust-lto-thin.patch"
 patch -p1 -i "$PORT_SRC/sandbox-sched_setscheduler.patch"
-patch -p1 -i "$PORT_SRC/parakeet-cstdint.patch"
 
 _gcc_triple="--gcc-triple=$(gcc -dumpmachine)"
 export CC=clang
@@ -82,7 +80,6 @@ ac_add_options --disable-jack
 ac_add_options --disable-sndio
 
 ac_add_options --with-system-nspr
-ac_add_options --with-system-nss
 ac_add_options --with-system-icu
 ac_add_options --with-system-ffi
 ac_add_options --with-system-libevent

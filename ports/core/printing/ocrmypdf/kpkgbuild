@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = ocrmypdf
-version     = 17.12.1
-release     = 2
+version     = 17.13.0
+release     = 1
 source      = https://files.pythonhosted.org/packages/source/o/$name/$name-$version.tar.gz
-sha256      = aca73a23a80cf2f46a4c15040b0035203dbf74054b7a0c3a7ee93b05abc555a6  ocrmypdf-17.12.1.tar.gz
-sha256      = ae49147cb5d37898dcfd6436e475bf3c0e9e33e79fbf7bd2d16d1b3008288099  ocrmypdf-vendor-17.12.1.tar.xz
+sha256      = 151c35d810eb628fbc5cb9bbe80b834ecf094737efa0e7a2e9e1fac3c730ed49  ocrmypdf-17.13.0.tar.gz
+sha256      = 2cd029b8e12e83861ebb5ccb50e1f0b2a9f3ef6676b4afd80cd60a1cae2a8a1f  ocrmypdf-vendor-17.13.0.tar.xz
 description = Adds an invisible OCR text layer to a scanned PDF, in place
 homepage    = https://github.com/ocrmypdf/OCRmyPDF
 license     = MPL-2.0 AND MIT AND LGPL-3.0-only AND LGPL-3.0-or-later

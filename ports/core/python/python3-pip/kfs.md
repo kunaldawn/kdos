@@ -1,49 +1,66 @@
 ## About
 
-pip is Python's package installer. In KDOS it has two jobs. Recipes use it: almost every `python3-*`
-port installs itself with `pip3 install --root="$PKG"`, from a source tree or from the port's vendor
-bundle, and names `python3-pip` in its `depends`. And it supplies the pip that goes into a virtual
-environment: the system's `site-packages` is kpkg's (see
-[Files kpkg keeps to itself](../../../../docs/kdos/03-architecture/packaging.md#files-kpkg-keeps-to-itself)),
-so Python software that is not a port is installed with `python3 -m venv`, and `venv` takes pip from
-the wheel this package puts in `/usr/share/python-wheels`.
+pip is Python's package installer. In KDOS it has two jobs.
 
-pip builds with the backend `flit_core`, and no pip exists yet to install itself with. Its
-`pyproject.toml` requires `flit-core >=3.11,<4`, which the
-[python3-flit-core](#port-python3-flit-core) port, a 4.x release built after pip, does not satisfy.
+The first is to serve recipes. Almost every `python3-*` port installs itself with
+`pip3 install --root="$PKG"`, from a source tree or from the port's vendor bundle, and names
+`python3-pip` in its `depends`.
+
+The second is to supply the pip that goes into a virtual environment, a private Python
+directory with its own packages. The system's `site-packages`, the directory Python keeps
+installed packages in, is kpkg's (see
+[Files kpkg keeps to itself](../../../../docs/kdos/03-architecture/packaging.md#files-kpkg-keeps-to-itself)).
+Python software that is not a port is therefore installed with `python3 -m venv`, and `venv`
+takes pip from the wheel this package puts in `/usr/share/python-wheels`. A wheel is the
+archive a Python package is installed from.
+
+Building pip has a difficulty: pip builds with the backend `flit_core`, the code that turns its
+source into a wheel, and no pip exists yet to install itself with. Its `pyproject.toml` requires
+`flit-core >=3.11,<5`, and the [python3-flit-core](#port-python3-flit-core) port cannot supply
+it: that port installs itself with pip, so it is built after pip.
+
 `build.sh` therefore runs pip from its own source tree (`PYTHONPATH=src python3 -m pip`) against
-the port's vendor bundle, a second tarball holding the `flit_core` 3.12.0 source distribution,
-which `ports/fetch` made in advance so that the build needs no network. pip builds its wheel in
-isolation, installing that flit_core into a temporary environment from the bundle; see
+the port's vendor bundle. The bundle is a second tarball holding the `flit_core` 4.2.0 source
+distribution, which `ports/fetch` made in advance so that the build needs no network. pip
+builds its wheel in isolation, installing that flit_core into a temporary environment from the
+bundle; see
 [Vendoring](../../../../docs/kdos/05-developer/writing-ports.md#vendoring).
 
 ## Flags
 
 - `--no-index` — with `--find-links=vendor`: take every distribution from the unpacked bundle in
-  `vendor/` and never contact a package index. The build runs offline.
-- `--no-deps` — install pip alone and resolve no dependencies. pip has no run-time dependencies: the
-  libraries it uses are vendored inside it, under `pip/_vendor`.
-- `--ignore-installed` — never look at, or uninstall, a copy already installed in the build root.
-  Without it, rebuilding pip over an installed pip would first remove the live one from the tree
-  every later build uses; see
+  `vendor/` and never contact a package index, the online catalogue pip downloads from. The
+  build runs offline.
+- `--no-deps` — install pip alone and resolve no dependencies. pip has no run-time dependencies:
+  the libraries it uses are vendored inside it, under `pip/_vendor`.
+- `--ignore-installed` — never look at, or uninstall, a copy already installed in the build
+  root. Without it, rebuilding pip over an installed pip would first remove the live one from
+  the tree every later build uses; see
   [The three Python keys](../../../../docs/kdos/05-developer/writing-ports.md#the-three-python-keys).
   `testing/preflight.sh` refuses a `pip install --root` without it.
 - `--root` — with `--prefix=/usr`: install under `$PKG`, as if `$PKG` were `/`, into `/usr`.
+  `$PKG` is the directory the package is assembled in.
 - `-w` — the directory `pip wheel` writes its wheel to: `/usr/share/python-wheels` inside `$PKG`,
-  the directory [python3](#port-python3) is configured to give `ensurepip` (`--with-wheel-pkg-dir`).
-  Without that wheel, `python3 -m venv` exits 1 and leaves an environment with no pip and no
-  activate scripts.
+  the directory [python3](#port-python3) is configured to give `ensurepip`
+  (`--with-wheel-pkg-dir`). `ensurepip` is the standard-library module that installs pip, and `venv`
+  calls it to put pip into a new environment. Without that wheel, `python3 -m venv` exits 1 and
+  leaves an environment with no pip and no activate scripts.
 
 ## Notes
 
-The wheel is followed by `chmod 644`. The bundle's flit_core 3.12.0 writes it through
-`tempfile.mkstemp`, which creates the file with mode `0600`, and pip moves it into place unchanged;
-the package lint refuses a regular file that not everyone can read, unless it is a listed
-credential.
+`build.sh` does not set the wheel's mode, because the wheel arrives in the package as `0644`
+(everyone can read it) whatever the build's umask is. The bundle's flit_core 4.2.0 writes the
+wheel through `tempfile.mkstemp`, which creates the file with mode `0600` (readable and
+writable by its owner only), and then sets the mode to `0644` itself with `os.chmod` before it
+renames the file. `pip wheel` copies the finished wheel into the `-w` directory with
+`shutil.copy`, which copies the mode as well. The package lint refuses a regular file that not
+everyone can read, unless it is a listed credential, so a bundle whose backend left the wheel
+at `0600` would fail the build, and `build.sh` would then need a `chmod 644` on the wheel.
 
-pip's vendored `distlib` carries Windows launcher executables (`t32.exe`, `w64.exe` and the others),
-which `build.sh` deletes from the package.
+pip's vendored `distlib` carries Windows launcher executables (`t32.exe`, `w64.exe` and the
+others), which `build.sh` deletes from the package.
 
-The bash completions are generated by running each installed `pip` command from `$PKG` with
-`completion --bash`, with `PYTHONPATH` pointing at the staged `site-packages`, so the script for
-`pip`, `pip3` and the versioned name is the one this pip writes.
+The bash completions, the scripts that let the shell complete a command when you press Tab, are
+generated by the package's own pip. `build.sh` runs each installed `pip` command from `$PKG`
+with `completion --bash`, with `PYTHONPATH` pointing at the staged `site-packages`. The script
+for `pip`, `pip3` and the versioned name is therefore the one this pip writes.

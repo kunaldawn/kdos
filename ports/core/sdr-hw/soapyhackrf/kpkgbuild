@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = soapyhackrf
-version     = 0.3.4
+version     = 0.3.6
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/pothosware/SoapyHackRF/archive/refs/tags/soapy-hackrf-$version.tar.gz
-sha256      = c7a1b8aee7af9d9e11e42aa436eae8508f19775cdc8bc52e565a5d7f2e2e43ed  soapyhackrf-0.3.4.tar.gz
+sha256      = 7bdecb65074f0c30af707234fbb970687626d4b6e1768592325aa706ae46e572  soapyhackrf-0.3.6.tar.gz
 description = The SoapySDR module for the HackRF family, through libhackrf
 homepage    = https://github.com/pothosware/SoapyHackRF
 license     = MIT

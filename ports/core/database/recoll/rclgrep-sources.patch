@@ -1,0 +1,33 @@
+Subject: Link rclgrep with the user-config, Japanese splitter and stem-map sources
+
+rclconfig.cpp and textsplit.cpp call initUserConfig(), jaStaticConfInit()
+and JASplitter, and jasplitter.cpp calls StemMap. rclgrep compiles its own
+copy of the common sources rather than linking librecoll, so it needs these
+three files in its list or it does not link.
+
+--- a/src/rclgrep/meson.build
++++ b/src/rclgrep/meson.build
+@@ -9,6 +9,7 @@
+     '../bincimapmime/mime-printbody.cc',
+     '../bincimapmime/mime.cc',
+     '../common/cstr.cpp',
++    '../common/inituserconfig.cpp',
+     '../common/rclconfig.cpp',
+     '../common/rclinit.cpp',
+     '../common/rclutil.cpp',
+@@ -16,6 +17,7 @@
+     '../common/kosplitter.cpp',
+     '../common/cjksplitter.cpp',
+     '../common/cnsplitter.cpp',
++    '../common/jasplitter.cpp',
+     '../common/webstore.cpp',
+     '../index/exefetcher.cpp',
+     '../index/fetcher.cpp',
+@@ -38,6 +40,7 @@
+     '../internfile/txtdcode.cpp',
+     '../internfile/uncomp.cpp',
+     '../rcldb/rcldoc.cpp',
++    '../rcldb/stemmap.cpp',
+     '../unac/unac.cpp',
+     '../utils/base64.cpp',
+     '../utils/boolexp.cpp',

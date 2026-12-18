@@ -74,6 +74,11 @@ export PATH="$D/bin:$PATH" XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data \
 	KDOS_APPS_PENDING=$D/var/apps-pending \
 	KDOS_GROUPS_PENDING=$D/var/groups-pending \
 	KDOS_NOTICE_GROUPS=$D/var/groups
+# An installed system's root: a container's overlay root is the live
+# medium's test.
+printf '/dev/sda2 / ext4 rw,relatime 0 0\n' > "$D/mounts-installed"
+printf 'overlay / overlay rw,lowerdir=/run/kdos/medium 0 0\n' > "$D/mounts-live"
+export KDOS_MOUNTS=$D/mounts-installed
 
 now restarts restarts-apps.json
 now cve cve-3.json
@@ -168,7 +173,40 @@ n_mon=$(grep -c 'member=Notify' "$D/monitor")
 ok "dbus-monitor counts the same $n_mon Notify calls"
 grep -q 'string "KDOS Tools"' "$D/monitor" || fail "a notice is not sent as KDOS Tools"
 ! grep -q 'string "KDOS"$' "$D/monitor" || fail "a notice is sent as KDOS"
+grep -q 'string "default"' "$D/monitor" || fail "no notice offers a click on itself as its default action"
+
+# `kdos app install --pending` empties apps-pending and touches neither the
+# package database nor update.json: the file's own watch withdraws the
+# notice, with no Rescan.
+n2() { [ "$(grep -c "^$1" "$D/log2")" = "$2" ]; }
+: > "$D/var/apps-pending"
+waitfor n2 close 1 || fail "emptying apps-pending did not withdraw the pending notice"
+ok "emptying apps-pending withdraws the pending notice"
+printf 'org.kde.kate\n' > "$D/var/apps-pending"
+waitfor n2 notify 3 || fail "apps-pending naming a selection again was not announced"
+rm "$D/var/apps-pending"
+waitfor n2 close 2 || fail "removing apps-pending did not withdraw the pending notice"
+ok "a selection written again is announced, and removing the file withdraws it"
 kill $KNP 2>/dev/null; wait $KNP 2>/dev/null
+
+kill $FBP; wait $FBP 2>/dev/null
+mkdir -p "$D/state-live"
+"$FB" notify "$D/log3" & FBP=$!; PIDS="$PIDS $FBP"
+waitfor dbus-send --session --print-reply --dest=org.freedesktop.DBus / \
+	org.freedesktop.DBus.GetNameOwner string:org.freedesktop.Notifications \
+	> /dev/null 2>&1 || fail "the fake notification server did not restart"
+now restarts restarts-apps.json
+now cve cve-3.json
+XDG_STATE_HOME=$D/state-live KDOS_MOUNTS=$D/mounts-live "$KN" --scan 2>> "$D/notice.err" ||
+	fail "--scan on the live medium"
+grep -q "^notify [0-9]* 0 0 Firefox ESR and Konsole were updated$" "$D/log3" ||
+	fail "the live medium's scan did not post the restarts notice"
+grep -q "known vulnerabilit" "$D/log3" && fail "the live medium posted a CVE notice"
+XDG_STATE_HOME=$D/state-live "$KN" --scan 2>> "$D/notice.err" || fail "--scan on an installed root"
+grep -q "^notify [0-9]* 0 0 3 known vulnerabilities in installed packages$" "$D/log3" ||
+	fail "an installed root's scan did not post the CVE notice"
+kill $FBP; wait $FBP 2>/dev/null
+ok "the live medium posts every notice but the CVE one; an installed root posts that too"
 
 # ── --bless ────────────────────────────────────────────────────────────
 "$FB" slots "$D/bless" & SLP=$!; PIDS="$PIDS $SLP"

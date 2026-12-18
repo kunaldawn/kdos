@@ -1,0 +1,23 @@
+Subject: Include RtMidi.h from the include path
+
+src/audio/rtmidi.h includes the vendored extern/rtmidi/RtMidi.h by its
+relative path, so SYSTEM_RTMIDI swaps the library and keeps the vendored
+5.0 header. RtMidi 6 declares its classes in the rt::midi namespace, and
+the objects then reference symbols the system library does not export.
+Taking the header from the include path compiles against the header of
+the library that is linked: pkg-config's rtmidi.pc adds its directory
+under SYSTEM_RTMIDI.
+
+To offer upstream: tildearrow/furnace
+---
+--- a/src/audio/rtmidi.h
++++ b/src/audio/rtmidi.h
+@@ -17,7 +17,7 @@
+  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+  */
+ 
+-#include "../../extern/rtmidi/RtMidi.h"
++#include <RtMidi.h>
+ #include "taAudio.h"
+ 
+ class TAMidiInRtMidi: public TAMidiIn {

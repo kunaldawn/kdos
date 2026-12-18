@@ -1,0 +1,24 @@
+Subject: Define V3LexerBase::yyread for flex 2.7
+
+flex 2.7 declares yyread() virtual in FlexLexer.h, but its C++ skeleton
+defines it only under the default YY_INPUT. verilog.l supplies its own
+YY_INPUT, so the vtable names a function nothing defines and the link
+fails. Define it here, reading through LexerInput as the default does.
+
+--- a/src/V3ParseLex.cpp
++++ b/src/V3ParseLex.cpp
+@@ -30,6 +30,14 @@
+ #include "V3Lexer.yy.cpp"
+ #undef yyFlexLexer
+ 
++#if YY_FLEX_MAJOR_VERSION > 2 || (YY_FLEX_MAJOR_VERSION == 2 && YY_FLEX_MINOR_VERSION >= 7)
++// flex 2.7 declares yyread() virtual in FlexLexer.h but defines it only
++// when the scanner keeps the default YY_INPUT, which verilog.l replaces.
++int V3LexerBase::yyread(char* buf, size_t max_size) {
++    return LexerInput(buf, static_cast<int>(max_size));
++}
++#endif
++
+ //######################################################################
+ // Lex-derived class
+ 

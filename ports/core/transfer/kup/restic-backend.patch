@@ -1,5 +1,7 @@
 Subject: Add a restic backend: backup and maintenance jobs, a settings page option and a restic:/ KIO worker
 
+To offer upstream: system/kup.
+
 diff -ruN a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt	2026-10-27 16:57:05.000000000 +0530
 +++ b/CMakeLists.txt	2026-11-09 13:42:31.293301696 +0530

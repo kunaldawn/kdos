@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = iproute2
-version     = 7.2.0
+version     = 7.3.0
 release     = 2
 source      = $name-$version.tar.xz::https://www.kernel.org/pub/linux/utils/net/$name/$name-$version.tar.xz
-sha256      = 4c2fa124c2cf0afd7ca34d1eeacba6ba048a56f6374e2aab93dafbdbd4eea9c0  iproute2-7.2.0.tar.xz
+sha256      = 5c1789d290bba048a6135ed1ab81b0402dd0fb528d1f1421765c42b1fc3d6289  iproute2-7.3.0.tar.xz
 description = Programs for basic and advanced IPV4-based networking
 homepage    = https://git.kernel.org/pub/scm/network/iproute2/iproute2.git
 license     = GPL-2.0-or-later

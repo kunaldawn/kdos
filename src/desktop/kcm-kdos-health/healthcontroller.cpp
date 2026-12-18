@@ -13,11 +13,13 @@
 #include <KLocalizedString>
 
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 
 namespace Kdos
 {
@@ -27,6 +29,9 @@ namespace
 /* doctor asks podman for its store, which on a cold machine takes seconds;
  * two minutes is a doctor that hangs. */
 constexpr int DoctorTimeoutMs = 2 * 60 * 1000;
+/* kdos report runs doctor and a dozen more commands, each given a minute;
+ * five minutes is a report that hangs. */
+constexpr int ReportTimeoutMs = 5 * 60 * 1000;
 
 QString findKdos()
 {
@@ -60,10 +65,12 @@ HealthController::HealthController(const QString &program, QObject *parent)
  * killing it mid-way would leave nothing worse than letting it end. */
 HealthController::~HealthController()
 {
-    if (m_process) {
-        m_process->disconnect(this);
-        m_process->setParent(nullptr);
-        connect(m_process, &QProcess::finished, m_process, &QObject::deleteLater);
+    for (QProcess *p : {m_process, m_report}) {
+        if (p) {
+            p->disconnect(this);
+            p->setParent(nullptr);
+            connect(p, &QProcess::finished, p, &QObject::deleteLater);
+        }
     }
 }
 
@@ -223,6 +230,77 @@ void HealthController::setError(const QString &error, const QString &explanation
     m_error = error;
     m_explanation = explanation;
     Q_EMIT resultChanged();
+}
+
+bool HealthController::reporting() const
+{
+    return m_report != nullptr;
+}
+
+QString HealthController::reportPath() const
+{
+    return m_reportPath;
+}
+
+QString HealthController::reportError() const
+{
+    return m_reportError;
+}
+
+void HealthController::saveReport()
+{
+    if (m_report) {
+        return;
+    }
+    m_reportPath.clear();
+    m_reportError.clear();
+    if (m_program.isEmpty()) {
+        m_reportError = i18nc("@info", "The kdos command is not installed");
+        Q_EMIT reportChanged();
+        return;
+    }
+    m_report = new QProcess(this);
+    m_report->setProgram(m_program);
+    m_report->setArguments({QStringLiteral("report")});
+    auto *process = m_report;
+    auto *timer = new QTimer(process);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, process, &QProcess::kill);
+    connect(process, &QProcess::finished, this, [this, process](int exitCode, QProcess::ExitStatus status) {
+        const QString path = lastLine(process->readAllStandardOutput());
+        const QString err = lastLine(process->readAllStandardError());
+        process->deleteLater();
+        m_report = nullptr;
+        if (status != QProcess::NormalExit) {
+            m_reportError = i18nc("@info", "kdos report did not finish");
+        } else if (exitCode != 0) {
+            m_reportError = err.isEmpty() ? i18nc("@info %1 is a number", "kdos report failed with exit status %1", exitCode) : err;
+        } else if (path.isEmpty() || !QFileInfo(path).isAbsolute()) {
+            m_reportError = i18nc("@info", "kdos report named no file it wrote");
+        } else {
+            m_reportPath = path;
+        }
+        Q_EMIT reportChanged();
+    });
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) {
+            return;
+        }
+        m_reportError = process->errorString();
+        process->deleteLater();
+        m_report = nullptr;
+        Q_EMIT reportChanged();
+    });
+    process->start();
+    timer->start(ReportTimeoutMs);
+    Q_EMIT reportChanged();
+}
+
+void HealthController::showReport() const
+{
+    if (!m_reportPath.isEmpty()) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_reportPath).absolutePath()));
+    }
 }
 
 void HealthController::copyToClipboard() const

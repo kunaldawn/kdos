@@ -1,0 +1,16 @@
+{
+  "source": "index",
+  "packages": [
+    {"name": "krita", "version": "5.2.11-1", "picked": true, "needed_by": [], "download": 90000000, "installed": 250000000},
+    {"name": "kseexpr", "version": "6.0.0-1", "picked": false, "needed_by": ["krita"], "download": 1000000, "installed": 3000000},
+    {"name": "libmypaint", "version": "1.6.1-1", "picked": false, "needed_by": ["krita"], "download": 200000, "installed": 600000},
+    {"name": "kbounce", "version": "25.12.0-1", "picked": true, "needed_by": [], "download": 1000000, "installed": 4000000},
+    {"name": "kgoldrunner", "version": "25.12.0-1", "picked": true, "needed_by": [], "download": 2000000, "installed": 6000000},
+    {"name": "libkdegames", "version": "25.12.0-1", "picked": false, "needed_by": ["kbounce", "kgoldrunner"], "download": 3000000, "installed": 9000000},
+    {"name": "noto-cjk-prefer-ja", "version": "2.004-1", "picked": true, "needed_by": [], "download": 4000, "installed": 12000},
+    {"name": "noto-cjk", "version": "2.004-1", "picked": false, "needed_by": ["noto-cjk-prefer-ja"], "download": null, "installed": null}
+  ],
+  "download": null, "installed": null, "free_after": null,
+  "refused": [{"name": "inkscape", "why": "kdos update: 1 package needs a source build (inkscape); the binhost does not hold it. `kdos update install --source inkscape` builds it here"}],
+  "boxed": [{"id": "app.scribus", "runtime": "rt-qt", "bytes": 300000000}]
+}

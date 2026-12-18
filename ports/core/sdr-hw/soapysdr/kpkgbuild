@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = soapysdr
-version     = 0.8.1
+version     = 0.9.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/pothosware/SoapySDR/archive/refs/tags/soapy-sdr-$version.tar.gz
-sha256      = a508083875ed75d1090c24f88abef9895ad65f0f1b54e96d74094478f0c400e6  soapysdr-0.8.1.tar.gz
+sha256      = 64f97c1ad241156fe299acb8902169019eab34517cd580b563968a43d7533509  soapysdr-0.9.0.tar.gz
 description = Vendor-neutral API over SDR hardware
 homepage    = https://github.com/pothosware/SoapySDR
 license     = BSL-1.0

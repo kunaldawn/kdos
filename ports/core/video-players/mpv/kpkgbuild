@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = mpv
-version     = 0.41.0
-release     = 2
+version     = 0.42.0
+release     = 1
 source      = $name-$version.tar.gz::https://github.com/mpv-player/mpv/archive/refs/tags/v$version.tar.gz
-sha256      = ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209  mpv-0.41.0.tar.gz
+sha256      = bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd  mpv-0.42.0.tar.gz
 description = Command-line media player for Wayland, with no toolkit
 homepage    = https://mpv.io/
 license     = GPL-2.0-or-later
-depends     = meson ninja pkgconf python3 ffmpeg wayland wayland-protocols libxkbcommon mesa alsa-lib pipewire libass lcms2 libdrm libplacebo libdisplay-info libsixel libarchive python3-docutils libva vulkan-loader vulkan-headers luajit rubberband zimg libjpeg-turbo zlib uchardet libbluray libdvdnav libcdio libcdio-paranoia libX11 libXext libXfixes libXpresent libXrandr libXScrnSaver yt-dlp
+depends     = meson ninja pkgconf python3 ffmpeg wayland wayland-protocols libxkbcommon mesa alsa-lib pipewire libass lcms2 libdrm libplacebo libdisplay-info libsixel libarchive python3-docutils libva vulkan-loader vulkan-headers luajit rubberband zimg libjpeg-turbo zlib uchardet libbluray libdvdread libdvdnav libcdio libcdio-paranoia libX11 libXext libXfixes libXpresent libXrandr libXScrnSaver yt-dlp

@@ -40,7 +40,7 @@ meson setup build \
 	-Dorc-compiler=disabled \
 	-Dtheora=enabled \
 	-Dtremor=disabled \
-	-Dcdparanoia=disabled \
+	-Dcdparanoia=enabled \
 	-Dlibvisual=disabled
 meson compile -C build
 DESTDIR=$PKG meson install --no-rebuild -C build

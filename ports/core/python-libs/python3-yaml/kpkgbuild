@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-yaml
-version     = 6.0.3
+version     = 6.0.4
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pyyaml/pyyaml-$version.tar.gz
-sha256      = d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f  python3-yaml-6.0.3.tar.gz
-sha256      = 2b7d6178f3d6adc734923debe28f105cbd488d66df552791816d7dd1e728805d  python3-yaml-vendor-6.0.3.tar.xz
+sha256      = e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a  python3-yaml-6.0.4.tar.gz
+sha256      = 55e0f0b67685a6ff413f42e60a254519dfba46d143f1d84d83986451b4795a4b  python3-yaml-vendor-6.0.4.tar.xz
 description = Python bindings for YAML, using libyaml
 homepage    = https://pyyaml.org/
 license     = MIT

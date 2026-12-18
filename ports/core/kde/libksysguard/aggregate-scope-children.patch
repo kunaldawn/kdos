@@ -1,10 +1,12 @@
 Subject: processcore: count processes of a scope's descendant cgroups
 
+To offer upstream: plasma/libksysguard.
+
 diff --git a/processcore/cgroup.cpp b/processcore/cgroup.cpp
-index 1a6993b..6c2b71b 100644
+index 953620b..bb2907d 100644
 --- a/processcore/cgroup.cpp
 +++ b/processcore/cgroup.cpp
-@@ -49,36 +49,78 @@ public:
+@@ -52,9 +52,10 @@ public:
  class CGroupPrivate::ReadPidsRunnable : public QRunnable
  {
  public:
@@ -16,9 +18,10 @@ index 1a6993b..6c2b71b 100644
          , m_callback(callback)
      {
      }
+@@ -70,27 +71,68 @@ public:
+             return;
+         }
  
-     void run() override
-     {
 -        QFile pidFile(m_path);
 -        if (!pidFile.open(QFile::ReadOnly | QIODevice::Text)) {
 +        QList<pid_t> pids;
@@ -30,7 +33,7 @@ index 1a6993b..6c2b71b 100644
 +            readDescendants(m_path, 0, budget, pids);
 +        }
 +        // Ensure we call the callback on the thread the context object lives on.
-+        if (m_context) {
++        if (m_context && !m_cancelled) {
 +            QMetaObject::invokeMethod(m_context, std::bind(m_callback, pids));
 +        }
 +    }
@@ -59,7 +62,7 @@ index 1a6993b..6c2b71b 100644
              line = stream.readLine();
          }
 -        // Ensure we call the callback on the thread the context object lives on.
--        if (m_context) {
+-        if (m_context && !m_cancelled) {
 -            QMetaObject::invokeMethod(m_context, std::bind(m_callback, pids));
 +        return true;
 +    }
@@ -89,18 +92,18 @@ index 1a6993b..6c2b71b 100644
      QString m_path;
 +    bool m_withDescendants;
      std::function<void(QList<pid_t>)> m_callback;
+     std::atomic_bool m_cancelled = false;
  };
- 
-@@ -137,8 +179,9 @@ void CGroup::setPids(const QList<pid_t> &pids)
+@@ -154,8 +196,9 @@ void CGroup::setPids(const QList<pid_t> &pids)
  
  void CGroup::requestPids(QObject *context, std::function<void(QList<pid_t>)> callback)
  {
 -    QString path = cgroupSysBasePath() + d->processGroupId + QLatin1String("/cgroup.procs");
--    auto readPidsRunnable = new CGroupPrivate::ReadPidsRunnable(context, path, callback);
+-    d->runnable = new CGroupPrivate::ReadPidsRunnable(context, path, callback);
 +    QString path = cgroupSysBasePath() + d->processGroupId;
 +    const bool withDescendants = d->processGroupId.endsWith(QLatin1String(".scope"));
-+    auto readPidsRunnable = new CGroupPrivate::ReadPidsRunnable(context, path, withDescendants, callback);
-     QThreadPool::globalInstance()->start(readPidsRunnable);
++    d->runnable = new CGroupPrivate::ReadPidsRunnable(context, path, withDescendants, callback);
+     QThreadPool::globalInstance()->start(d->runnable);
  }
  
 diff --git a/processcore/cgroup.h b/processcore/cgroup.h

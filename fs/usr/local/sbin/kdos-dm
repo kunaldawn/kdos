@@ -10,11 +10,12 @@
 #
 # A MISSING OR FAILING SDDM STILL GIVES A CONSOLE. sddm is a daemon that stays
 # up across every login and logout, so every start of this script after the
-# first is sddm having exited. An sddm that is not executable, an account it
-# cannot run its greeter as, or three exits within a minute all end in a
-# password prompt on tty1 instead. That prompt is never an autologin: whatever
-# broke the greeter must not also hand somebody a shell. A login there that
-# ends respawns this script, and sddm is tried again once the minute is past.
+# first is sddm having exited, unless the start before it gave the console. An
+# sddm that is not executable, an account it cannot run its greeter as, or
+# three exits within a minute all end in a password prompt on tty1 instead.
+# That prompt is never an autologin: whatever broke the greeter must not also
+# hand somebody a shell. A login there that ends respawns this script, which
+# tries sddm again unless three of its exits are still inside the minute.
 #
 # AN SDDM THAT KEEPS RUNNING AND NEVER DRAWS A GREETER IS NOT SEEN FROM HERE —
 # a greeter that fails is restarted by sddm itself, which does not exit. tty2
@@ -38,6 +39,7 @@ LOG=/var/log/sddm.log
 # the palette and the keymap and puts tty1 back into text mode, which the
 # splash's handoff left in graphics mode for the compositor.
 console() {
+	{ echo console >> "$STARTS"; } 2>/dev/null
 	logger -t kdos-dm -p daemon.warning "$1 — a password prompt on $TTY instead" \
 		2>/dev/null
 	printf 'kdos-dm: %s — a password prompt on %s instead\n' "$1" "$TTY" >&2
@@ -53,26 +55,38 @@ console() {
 read -r _up _ 2>/dev/null < /proc/uptime || _up=0
 now=${_up%%.*}
 
-# Every start is recorded; the ones inside the window count. /run is a tmpfs,
-# so the count starts again at every boot, and a missing record is the first
-# start of this boot.
+# THE RECORD IS ONE LINE PER SDDM EXIT, its time, and a `console` line after
+# a start that gave the prompt; the exits inside the window count. The boot's
+# first start follows no sddm and a start after the prompt follows its login,
+# so neither is an exit, and counting one would give the prompt after two real
+# exits. /run is a tmpfs, so the count starts again at every boot, and a
+# missing record is the first start of this boot.
 first=1
 [ -e "$STARTS" ] && first=0
+after=sddm
 recent=0
 kept=""
 if [ -r "$STARTS" ]; then
 	while read -r _t; do
 		case "$_t" in
+		console) after=console ;;
 		'' | *[!0-9]*) continue ;;
-		esac
-		[ $((now - _t)) -lt "$WINDOW" ] || continue
-		kept="$kept$_t
+		*)
+			[ $((now - _t)) -lt "$WINDOW" ] || continue
+			kept="$kept$_t
 "
-		recent=$((recent + 1))
+			recent=$((recent + 1))
+			;;
+		esac
 	done < "$STARTS"
 fi
+if [ "$first" = 0 ] && [ "$after" = sddm ]; then
+	kept="$kept$now
+"
+	recent=$((recent + 1))
+fi
 mkdir -p /run/kdos
-printf '%s%s\n' "$kept" "$now" > "$STARTS"
+printf '%s' "$kept" > "$STARTS"
 
 [ -x "$SDDM" ] || console "$SDDM is not executable"
 [ "$recent" -lt "$TRIES" ] || console "sddm exited $recent times in ${WINDOW}s"

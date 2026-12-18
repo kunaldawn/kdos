@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pyzmq
-version     = 27.2.0
+version     = 27.3.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pyzmq/pyzmq-$version.tar.gz
-sha256      = 54d4259d1bfae24ecdb5ca79f7acc2eac6c286a02d6a0ae617797cb45f0726d3  python3-pyzmq-27.2.0.tar.gz
+sha256      = bbedb3d1d99babc625f1dd9d7438acefd442b36b75073fd6bc1ef7c0a4b96d56  python3-pyzmq-27.3.0.tar.gz
 description = Python bindings for ZeroMQ, the transport of Jupyter kernels
 homepage    = https://github.com/zeromq/pyzmq
 license     = BSD-3-Clause

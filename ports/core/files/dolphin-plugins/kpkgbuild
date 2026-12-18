@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = dolphin-plugins
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e9a921523cb17df79db27c81d6c31d08be1f78bd937dc9394d9aafd2ca3a1143  dolphin-plugins-26.08.2.tar.xz
+sha256      = 1eba165d788a72293ad7b125a02872336da81c3972e08b2917f28f81a06ff12b  dolphin-plugins-26.12.0.tar.xz
 description = Dolphin plugins — Git status overlays and actions, Makefile targets and ISO image mounting
 homepage    = https://invent.kde.org/sdk/dolphin-plugins
 license     = GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

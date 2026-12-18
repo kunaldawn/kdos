@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-httplib2
-version     = 0.32.0
+version     = 0.32.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/h/httplib2/httplib2-$version.tar.gz
-sha256      = 48a0ef30a42db65d8f3399045e1d09ab0ba66e3b9efc360d07f80ea55d286025  python3-httplib2-0.32.0.tar.gz
+sha256      = 37900eb8a74576bd99fc39ae1dc8409f95f965d45b56cbcb2194bb55f58a90e1  python3-httplib2-0.32.1.tar.gz
 description = An HTTP client with caching, keep-alive and digest authentication
 homepage    = https://github.com/httplib2/httplib2
 license     = MIT

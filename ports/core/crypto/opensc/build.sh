@@ -24,6 +24,7 @@ patch -p1 -i "$PORT_SRC/openssl4.patch"
 	--disable-autostart-items \
 	--disable-tests \
 	--disable-cmocka \
+	--disable-strict \
 	--with-xsl-stylesheetsdir=/usr/share/xml/docbook/xsl-stylesheets-nons-1.79.2 \
 	--with-pcsc-provider=libpcsclite.so.1
 make

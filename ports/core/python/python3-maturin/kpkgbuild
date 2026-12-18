@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-maturin
-version     = 1.15.0
+version     = 1.16.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/m/maturin/maturin-$version.tar.gz
-sha256      = 94b26cc8e8aba61a5f2099715fe640e18c5f678e9a500408b38761263954228a  python3-maturin-1.15.0.tar.gz
-sha256      = 1602e6127a4e261dee832c79dc622a098ed16abc25e294e0bc79b435e53b8dc6  python3-maturin-vendor-1.15.0.tar.xz
+sha256      = 13e69ca12542999d8c5467131de72a49bb76e4c284b9a45c5783df7c0fcb3a8a  python3-maturin-1.16.0.tar.gz
+sha256      = b96326158d2d4a8b6b3b510f842e45c99b0e63160e33ec013acd30d3319ccbdf  python3-maturin-vendor-1.16.0.tar.xz
 description = Build backend for Rust-based Python extensions
 homepage    = https://github.com/PyO3/maturin
 license     = MIT OR Apache-2.0

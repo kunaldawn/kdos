@@ -17,11 +17,24 @@
 # nobody else: without the group every BrlAPI client — brltty-clip included —
 # is refused by the running daemon. The desktop account joins it only when the
 # group is first made, so a user who later leaves it stays out across
-# reinstalls. The guard reads PKG_ROOT's files, because getent answers for the
-# running root and not the tree being installed.
+# reinstalls: the account PKG_ROOT's passwd numbers 1000, which is the live
+# account kdos in the image and the owner on an installed machine, whose
+# installer renamed kdos and kept its number. The guard and the account are
+# read from PKG_ROOT's files, because getent answers for the running root and
+# not the tree being installed.
 root="${PKG_ROOT:-/}"
+owner=
+if [ -f "$root/etc/passwd" ]; then
+	while IFS=: read -r name _ uid _; do
+		if [ "$uid" = 1000 ]; then
+			owner=$name
+			break
+		fi
+	done < "$root/etc/passwd"
+fi
 if ! grep -q '^brlapi:' "$root/etc/group" 2>/dev/null; then
 	groupadd -R "$root" -r brlapi
-	grep -q '^kdos:' "$root/etc/passwd" 2>/dev/null && \
-		usermod -R "$root" -a -G brlapi kdos
+	if [ -n "$owner" ]; then
+		usermod -R "$root" -a -G brlapi "$owner"
+	fi
 fi

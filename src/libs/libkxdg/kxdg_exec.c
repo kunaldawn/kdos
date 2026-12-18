@@ -131,16 +131,41 @@ static int field_code(struct sink *s, const char *p, const char *const *files,
 	}
 }
 
-int kxdg_exec_split(const char *exec, const char *const *files, int nfiles,
-		    char *store, size_t cap, const char **argv, int max)
+/*
+ * The desktop-entry string escapes, taken off the whole line before the
+ * quoting is read: `\s` `\t` `\n` `\r` and `\\` are what KConfig decodes
+ * first in Plasma, so a backslash or a `$` inside a quoted argument is
+ * written `\\\\` or `\\$` and a reader that skipped this layer would
+ * keep one backslash too many. Any other backslash is left for the quoting
+ * to read. The result is never longer than the line.
+ */
+static void unescape_string(const char *in, char *out)
+{
+	while (*in) {
+		if (*in != '\\' || !in[1]) {
+			*out++ = *in++;
+			continue;
+		}
+		switch (in[1]) {
+		case 's': *out++ = ' '; break;
+		case 't': *out++ = '\t'; break;
+		case 'n': *out++ = '\n'; break;
+		case 'r': *out++ = '\r'; break;
+		case '\\': *out++ = '\\'; break;
+		default:
+			*out++ = in[0];
+			*out++ = in[1];
+			break;
+		}
+		in += 2;
+	}
+	*out = '\0';
+}
+
+static int split_line(const char *p, const char *const *files, int nfiles,
+		      char *store, size_t cap, const char **argv, int max)
 {
 	struct sink s = { store, cap, 0, argv, max, 0, 0, 0 };
-	const char *p = exec;
-
-	if (!exec || !store || !argv || max < 1 || cap < 2)
-		return 0;
-	if (!files && nfiles > 0)
-		nfiles = 0;
 
 	while (*p && !s.overflow) {
 		if (*p == ' ' || *p == '\t') {
@@ -151,15 +176,19 @@ int kxdg_exec_split(const char *exec, const char *const *files, int nfiles,
 		if (*p == '"' || *p == '\'') {
 			/*
 			 * The spec quotes with `"` and escapes `"`, `` ` ``,
-			 * `$` and `\` inside it with a backslash. `'` is not
-			 * in the spec but appears in real entries and is
-			 * treated as a dumb quote — the alternative is
-			 * splitting a path that contains an apostrophe.
+			 * `$` and `\` inside it with a backslash; before any
+			 * other character the backslash is kept, as KShell
+			 * keeps it, so a launcher runs the argument Plasma
+			 * would. `'` is not in the spec but appears in real
+			 * entries and is treated as a dumb quote — the
+			 * alternative is splitting a path that contains an
+			 * apostrophe.
 			 */
 			char q = *p++;
 			sink_open(&s);	/* "" is an argument */
 			while (*p && *p != q) {
-				if (q == '"' && *p == '\\' && p[1]) {
+				if (q == '"' && *p == '\\' && p[1] &&
+				    strchr("\"`$\\", p[1])) {
 					p++;
 					sink_putc(&s, *p++);
 					continue;
@@ -188,6 +217,59 @@ int kxdg_exec_split(const char *exec, const char *const *files, int nfiles,
 	return s.n;
 }
 
+int kxdg_exec_split(const char *exec, const char *const *files, int nfiles,
+		    char *store, size_t cap, const char **argv, int max)
+{
+	char *line;
+	int n;
+
+	if (!exec || !store || !argv || max < 1 || cap < 2)
+		return 0;
+	if (!files && nfiles > 0)
+		nfiles = 0;
+	line = malloc(strlen(exec) + 1);
+	if (!line)
+		return 0;
+	unescape_string(exec, line);
+	n = split_line(line, files, nfiles, store, cap, argv, max);
+	free(line);
+	return n;
+}
+
+/*
+ * What forces a word into double quotes: KShell's metacharacters
+ * (kcoreaddons' isMeta, `\'"$`<>|;&(){}*?#[]`), the desktop-entry spec's
+ * reserved characters (adding space, tab, newline and `~`) and carriage
+ * return. Plasma reads a launcher's Exec with KShell::splitArgs(AbortOnMeta),
+ * and one metacharacter left outside quotes makes KIO run the whole line as
+ * `/bin/sh -c` on the host — the entry's words become shell code.
+ */
+static int reserved(unsigned char c)
+{
+	return c && strchr(" \t\n\r\"'\\$`<>|;&(){}*?#[]~", c);
+}
+
+/* `NAME=` at the head of a word: KShell takes a first word of that shape for
+ * a shell assignment and aborts on it, so it is quoted wherever it falls. */
+static int assignment(const char *w)
+{
+	if (!(*w == '_' || (*w >= 'A' && *w <= 'Z') || (*w >= 'a' && *w <= 'z')))
+		return 0;
+	while (*w == '_' || (*w >= 'A' && *w <= 'Z') ||
+	       (*w >= 'a' && *w <= 'z') || (*w >= '0' && *w <= '9'))
+		w++;
+	return *w == '=';
+}
+
+/*
+ * Inside the quotes the two layers are written outside in. The quoting rule
+ * escapes `"` `` ` `` `$` and `\` with a backslash; the string rule then
+ * doubles every backslash, so `$` is `\\$` and `\` is `\\\\` in the file, and
+ * a newline, tab or return is `\n`, `\t`, `\r`. Every backslash written is
+ * one KConfig decodes: an escape it does not know makes it stop decoding and
+ * keep the rest of the line mangled, which can leave a `$` bare inside the
+ * quotes and hand the line to a shell again.
+ */
 int kxdg_exec_quote(const char *arg, char *out, size_t n)
 {
 	size_t used = 0;
@@ -195,12 +277,9 @@ int kxdg_exec_quote(const char *arg, char *out, size_t n)
 
 	if (!arg || !out || n < 2)
 		return -1;
-	for (const char *p = arg; *p; p++)
-		if (*p == ' ' || *p == '\t' || *p == '"' || *p == '\'' ||
-		    *p == '\\' || *p == '`' || *p == '$' || !*arg)
-			need = 1;
-	if (!*arg)
-		need = 1;
+	need = !*arg || assignment(arg);
+	for (const char *p = arg; *p && !need; p++)
+		need = reserved((unsigned char)*p);
 	if (!need) {
 		size_t l = strlen(arg);
 		if (l + 1 > n)
@@ -208,18 +287,26 @@ int kxdg_exec_quote(const char *arg, char *out, size_t n)
 		memcpy(out, arg, l + 1);
 		return 0;
 	}
-	if (used + 1 >= n)
-		return -1;
 	out[used++] = '"';
 	for (const char *p = arg; *p; p++) {
-		if (*p == '"' || *p == '\\' || *p == '`' || *p == '$') {
-			if (used + 2 >= n)
-				return -1;
-			out[used++] = '\\';
+		const char *put;
+		char one[2] = { *p, 0 };
+
+		switch (*p) {
+		case '"': put = "\\\\\""; break;
+		case '`': put = "\\\\`"; break;
+		case '$': put = "\\\\$"; break;
+		case '\\': put = "\\\\\\\\"; break;
+		case '\n': put = "\\n"; break;
+		case '\t': put = "\\t"; break;
+		case '\r': put = "\\r"; break;
+		default: put = one; break;
 		}
-		if (used + 1 >= n)
+		size_t l = strlen(put);
+		if (used + l + 2 > n)
 			return -1;
-		out[used++] = *p;
+		memcpy(out + used, put, l);
+		used += l;
 	}
 	if (used + 2 > n)
 		return -1;

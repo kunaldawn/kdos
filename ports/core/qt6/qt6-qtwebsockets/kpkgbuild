@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtwebsockets
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtwebsockets
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 21690a365cd5fbfa8dea051473e98968df9f4eca0121fed7481d1215b7455a31  qt6-qtwebsockets-6.12.0.tar.xz
+sha256      = a8d91e4649b22e9f606eb1f363a10f77ac82d1c22945d5ff3c88a8f7410a0d8e  qt6-qtwebsockets-6.12.1.tar.xz
 description = Qt 6 WebSockets — RFC 6455 client and server
 homepage    = https://www.qt.io
 license     = LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only

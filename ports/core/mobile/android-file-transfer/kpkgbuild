@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = android-file-transfer
-version     = 4.5
+version     = 4.6
 release     = 2
 source      = $name-$version.tar.gz::https://github.com/whoozle/android-file-transfer-linux/archive/refs/tags/v$version.tar.gz
-sha256      = 0f366a8d659926d3859a8628d4f7592692389b060f67da9a936d19b252b42d96  android-file-transfer-4.5.tar.gz
+sha256      = d8bcbd1ea5854e2653661f7e953c955531eed540ca9aee966ae9bb64149f69e4  android-file-transfer-4.6.tar.gz
 description = An Android phone's storage in a window, as a FUSE directory (aft-mtp-mount) and in the aft-mtp-cli shell
 homepage    = https://whoozle.github.io/android-file-transfer-linux/
 license     = LGPL-2.1-or-later

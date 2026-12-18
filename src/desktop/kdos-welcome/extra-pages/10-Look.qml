@@ -57,6 +57,17 @@ Welcome.ScrollablePage {
         id: run
     }
 
+    // The ground's radios and the presets share one FormLayout: without a
+    // group each, they would be one exclusive set and the ground's checked
+    // radio would uncheck the preset in force.
+    QQC2.ButtonGroup {
+        id: groundGroup
+    }
+
+    QQC2.ButtonGroup {
+        id: presetGroup
+    }
+
     property bool automatic: false      // kdeglobals [KDE] AutomaticLookAndFeel
     property var phosphor: null         // kdos phosphor status --json
     property bool screenReader: false
@@ -270,18 +281,21 @@ Welcome.ScrollablePage {
             QQC2.RadioButton {
                 Kirigami.FormData.label: i18ndc("kdos-welcome", "@label", "Ground:")
                 text: i18ndc("kdos-welcome", "@option:radio", "Dark")
+                QQC2.ButtonGroup.group: groundGroup
                 checked: page.mode === "dark"
                 onToggled: page.setMode("dark")
                 Accessible.name: i18ndc("kdos-welcome", "@option:radio accessible", "Dark ground")
             }
             QQC2.RadioButton {
                 text: i18ndc("kdos-welcome", "@option:radio", "Light")
+                QQC2.ButtonGroup.group: groundGroup
                 checked: page.mode === "light"
                 onToggled: page.setMode("light")
                 Accessible.name: i18ndc("kdos-welcome", "@option:radio accessible", "Light ground")
             }
             QQC2.RadioButton {
                 text: i18ndc("kdos-welcome", "@option:radio", "Follow the time of day")
+                QQC2.ButtonGroup.group: groundGroup
                 checked: page.mode === "auto"
                 onToggled: page.setMode("auto")
                 Accessible.name: text
@@ -332,6 +346,7 @@ Welcome.ScrollablePage {
                 visible: page.offerPhosphor
                 enabled: page.phosphorOn
                 text: i18ndc("kdos-welcome", "@option:radio", "Subtle: glow and vignette")
+                QQC2.ButtonGroup.group: presetGroup
                 checked: page.phosphorPreset === "subtle"
                 onToggled: page.setPhosphor(["preset", "subtle"])
                 Accessible.name: text
@@ -340,6 +355,7 @@ Welcome.ScrollablePage {
                 visible: page.offerPhosphor
                 enabled: page.phosphorOn
                 text: i18ndc("kdos-welcome", "@option:radio", "Retro: scanlines and curve (lowers contrast)")
+                QQC2.ButtonGroup.group: presetGroup
                 checked: page.phosphorPreset === "retro"
                 onToggled: page.setPhosphor(["preset", "retro"])
                 Accessible.name: text

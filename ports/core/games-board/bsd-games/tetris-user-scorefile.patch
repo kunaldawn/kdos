@@ -1,0 +1,135 @@
+Subject: tetris: keep the high scores in the player's own data directory
+
+tetris reads and writes $XDG_DATA_HOME/tetris-bsd.scores, or
+~/.local/share/tetris-bsd.scores, instead of one score file shared by every
+player, so no file has to be writable by all of them. A score file it
+cannot open for writing loses that game's score with a warning instead of
+ending the program through err(1).
+
+KDOS-only: bsd-games has no upstream repository taking changes.
+---
+--- a/tetris/scores.c	2026-12-15 18:11:20.408400602 +0530
++++ b/tetris/scores.c	2026-12-15 18:11:37.318958028 +0530
+@@ -76,12 +76,39 @@
+ static struct highscore scores[NUMSPOTS];
+ 
+ static int checkscores(struct highscore *, int);
++static const char *scorefile(void);
+ static int cmpscores(const void *, const void *);
+ static void getscores(FILE **);
+ static void printem(int, int, struct highscore *, int, const char *);
+ static char *thisuser(void);
+ 
+ /*
++ * The score file is the player's own: $XDG_DATA_HOME/tetris-bsd.scores, or
++ * ~/.local/share/tetris-bsd.scores, and the shared _PATH_SCOREFILE only for
++ * a process with neither variable.  A shared file would have to be writable
++ * by every player, and any of them could then rewrite the others' table.
++ */
++static const char *
++scorefile()
++{
++	static char path[4096];
++	const char *base;
++	int n;
++
++	if (path[0])
++		return (path);
++	n = -1;
++	if ((base = getenv("XDG_DATA_HOME")) != NULL && base[0] == '/')
++		n = snprintf(path, sizeof(path), "%s/tetris-bsd.scores", base);
++	else if ((base = getenv("HOME")) != NULL && base[0] == '/')
++		n = snprintf(path, sizeof(path),
++		    "%s/.local/share/tetris-bsd.scores", base);
++	if (n < 0 || (size_t)n >= sizeof(path))
++		(void)snprintf(path, sizeof(path), "%s", _PATH_SCOREFILE);
++	return (path);
++}
++
++/*
+  * Read the score file.  Can be called from savescore (before showscores)
+  * or showscores (if savescore will not be called).  If the given pointer
+  * is not NULL, sets *fpp to an open file pointer that corresponds to a
+@@ -112,18 +139,24 @@
+ 	}
+ 	setegid(egid);
+ 	mask = umask(S_IWOTH);
+-	sd = open(_PATH_SCOREFILE, mint, 0666);
++	sd = open(scorefile(), mint, 0600);
+ 	(void)umask(mask);
+ 	if (sd < 0) {
+-		if (fpp == NULL) {
+-			nscores = 0;
+-			setegid(gid);
+-			return;
++		/*
++		 * A score file that cannot be written loses this score and
++		 * nothing else: the game is over either way.
++		 */
++		if (fpp != NULL) {
++			warn("cannot open %s for %s; the score is not saved",
++			    scorefile(), human);
++			*fpp = NULL;
+ 		}
+-		err(1, "cannot open %s for %s", _PATH_SCOREFILE, human);
++		nscores = 0;
++		setegid(gid);
++		return;
+ 	}
+ 	if ((sf = fdopen(sd, mstr)) == NULL) {
+-		err(1, "cannot fdopen %s for %s", _PATH_SCOREFILE, human);
++		err(1, "cannot fdopen %s for %s", scorefile(), human);
+ 	}
+ 	setegid(gid);
+ 
+@@ -132,11 +165,11 @@
+ 	 */
+ 	if (flock(sd, lck))
+ 		warn("warning: score file %s cannot be locked",
+-		    _PATH_SCOREFILE);
++		    scorefile());
+ 
+ 	nscores = fread(scores, sizeof(scores[0]), MAXHISCORES, sf);
+ 	if (ferror(sf)) {
+-		err(1, "error reading %s", _PATH_SCOREFILE);
++		err(1, "error reading %s", scorefile());
+ 	}
+ 
+ 	if (fpp)
+@@ -156,6 +189,8 @@
+ 	const char *me;
+ 
+ 	getscores(&sf);
++	if (sf == NULL)
++		return;
+ 	gotscores = 1;
+ 	(void)time(&now);
+ 
+@@ -202,7 +237,7 @@
+ 		if (fwrite(scores, sizeof(*sp), nscores, sf) != (size_t)nscores ||
+ 		    fflush(sf) == EOF)
+ 			warnx("error writing %s: %s -- %s",
+-			    _PATH_SCOREFILE, strerror(errno),
++			    scorefile(), strerror(errno),
+ 			    "high scores may be damaged");
+ 	}
+ 	(void)fclose(sf);	/* releases lock */
+--- a/tetris/tetris.6.in	2026-12-15 18:11:20.408342902 +0530
++++ b/tetris/tetris.6.in	2026-12-15 18:11:32.728401811 +0530
+@@ -141,9 +141,13 @@
+ are marked with asterisks
+ .Dq * .
+ .Sh FILES
+-.Bl -tag -width @tetris_scorefile@xx
+-.It @tetris_scorefile@
+-high score file
++.Bl -tag -width ~/.local/share/tetris-bsd.scoresxx
++.It $XDG_DATA_HOME/tetris-bsd.scores
++the player's high score file, at
++.Pa ~/.local/share/tetris-bsd.scores
++when
++.Ev XDG_DATA_HOME
++is not set
+ .El
+ .Sh BUGS
+ The higher levels are unplayable without a fast terminal connection.

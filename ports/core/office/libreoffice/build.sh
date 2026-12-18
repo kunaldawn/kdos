@@ -36,7 +36,10 @@ bash ./configure \
 	--with-vendor=KDOS \
 	--with-external-tar="$SRC_ROOT/externals" \
 	--disable-fetch-external \
-	--with-help=html \
+	--without-help \
+	--with-theme="breeze breeze_dark breeze_svg breeze_dark_svg colibre" \
+	--with-galleries=no \
+	--with-templates=no \
 	--without-java \
 	--without-junit \
 	--without-doxygen \

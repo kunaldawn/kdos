@@ -9,7 +9,9 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-printf 'enable_language(C)\n' > "$SRC_ROOT/qmapshack-c.cmake"
+printf '%s\n' 'enable_language(C)' \
+	'cmake_language(DEFER CALL target_compile_options qmt_map2img PRIVATE -include unistd.h)' \
+	> "$SRC_ROOT/qmapshack-c.cmake"
 cmake -S . -B build -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DCMAKE_BUILD_TYPE=Release \

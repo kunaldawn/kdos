@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-markupsafe
-version     = 3.0.3
+version     = 3.0.4
 release     = 2
 source      = https://files.pythonhosted.org/packages/source/m/markupsafe/markupsafe-$version.tar.gz
-sha256      = 722695808f4b6457b320fdc131280796bdceb04ab50fe1795cd540799ebe1698  python3-markupsafe-3.0.3.tar.gz
+sha256      = 2e9ad7dd851bf45fab9f75cbff4cb493fee9979e8d8c7c9c3ee119022518edd6  python3-markupsafe-3.0.4.tar.gz
 description = Markup-safe string type for XML, HTML and XHTML in Python
 homepage    = https://markupsafe.palletsprojects.com/
 license     = BSD-3-Clause

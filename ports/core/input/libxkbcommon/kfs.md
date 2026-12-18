@@ -1,16 +1,21 @@
 ## About
 
-libxkbcommon compiles a keyboard description (rules, model, layout, variant, options) from the
-[xkeyboard-config](#port-xkeyboard-config) database into a keymap, and turns key codes into key
-symbols and text as modifiers and layout groups change. Every Wayland compositor and client that
-reads a keyboard uses it, so it sits under the whole desktop: [KWin](#port-kwin) links it, as do
-GTK, Qt, the browsers and most of the other ports that depend on it. A layout it cannot compile
-makes the compositor fall back to US for the whole session, the lock screen's password prompt
-included.
+libxkbcommon is the library that works out what each key on a keyboard means. It does two jobs:
+
+- It compiles a keyboard description (rules, model, layout, variant, options) from the
+  [xkeyboard-config](#port-xkeyboard-config) database into a keymap.
+- It turns key codes into key symbols and text as modifiers and layout groups change.
+
+Every Wayland compositor and client that reads a keyboard uses it, so it sits under the whole
+desktop: [KWin](#port-kwin) links it, as do GTK, Qt, the browsers and most of the other ports
+that depend on it. A layout it cannot compile makes the compositor fall back to US for the whole
+session, the lock screen's password prompt included.
 
 It also installs `libxkbregistry`, which lists the layouts and options the database offers (built
-on [libxml2](#port-libxml2)), and the `xkbcli` tools. [kbd](#port-kbd) builds against it too,
-which places kbd, and [kdos-tools](#port-kdos-tools) after it, in `42_graphics`; see
+on [libxml2](#port-libxml2)), and the `xkbcli` tools.
+
+[kbd](#port-kbd) builds against it too. That places kbd, and [kdos-tools](#port-kdos-tools)
+after it, in `42_graphics`; see
 [Build phases are named, banded and closed](../../../../docs/kdos/01-philosophy/decisions.md#build-phases-are-named-banded-and-closed)
 for that edge.
 
@@ -29,7 +34,8 @@ for that edge.
 
 ## Notes
 
-The path to the layout database is compiled in. The configure step reads it from
-xkeyboard-config's pkg-config file, and when that is missing it compiles in the legacy X11 path
-instead, with no error. xkeyboard-config has to be installed before this port is built, which its
-place in `depends` ensures.
+The path to the layout database is compiled into the library. The configure step reads the path
+from xkeyboard-config's pkg-config file, a small file a package installs to tell other builds
+where its parts are. When that file is missing, configure compiles in the legacy X11 path
+instead, with no error. xkeyboard-config therefore has to be installed before this port is
+built, which its place in `depends` ensures.

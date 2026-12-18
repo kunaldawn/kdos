@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = purpose
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 665b579a6b4c4d6f9f19a83fe802da70a65d38d9b23193471b5b64e65b7a55c3  purpose-6.31.0.tar.xz
+sha256      = 607b7cb63730a97d447454b17713b73ba7d237aa033b5580e247cc753dbf35e1  purpose-6.32.0.tar.xz
 description = KDE Frameworks: the share menu and its local share targets
 homepage    = https://invent.kde.org/frameworks/purpose
 license     = LGPL-2.1-or-later AND LGPL-2.0-or-later AND GPL-2.0-or-later

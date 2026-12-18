@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-packaging
-version     = 26.3
+version     = 26.4
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/packaging/packaging-$version.tar.gz
-sha256      = 94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79  python3-packaging-26.3.tar.gz
+sha256      = c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a  python3-packaging-26.4.tar.gz
 description = Version and marker parsing every build backend uses
 homepage    = https://pypi.org/project/packaging/
 license     = Apache-2.0 OR BSD-2-Clause

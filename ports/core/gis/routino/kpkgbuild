@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = routino
-version     = 3.4.4
+version     = 3.5
 release     = 2
 source      = $name-$version.tar.gz::https://www.routino.org/download/$name-$version.tgz
-sha256      = a7017ff04313fa4fb53b995de50feda39ea5e7867bb40a3f9c886187af702830  routino-3.4.4.tar.gz
+sha256      = 6b58c4973da13f6c8443fab271ced69a0291d17800027eed7af02bd7cac01c19  routino-3.5.tar.gz
 description = Offline route planning over an OSM extract
 homepage    = https://www.routino.org/
 license     = AGPL-3.0-or-later

@@ -16,10 +16,10 @@
 # Every package in <root>/var/lib/kpkg/db owns the paths its manifest lists.
 # For each package, every ELF64 file it owns is read for its DT_NEEDED sonames
 # and every .pc file for its Requires and Requires.private modules; a soname
-# resolves under usr/lib, lib and usr/local/lib, a module under the pkgconfig
-# directories, and the path found names its owning package. An owner outside
-# the package's declared `depends` closure is a dependency the recipe uses but
-# does not declare.
+# resolves under usr/lib, lib, usr/local/lib, usr/lib64 and lib64, a module
+# under the pkgconfig directories, and the path found names its owning
+# package. An owner outside the package's declared `depends` closure is a
+# dependency the recipe uses but does not declare.
 #
 # The serial build hides such a dependency whenever its owner happens to be
 # installed first; a build that runs one phase's ports concurrently does not.

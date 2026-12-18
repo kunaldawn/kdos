@@ -8,7 +8,9 @@
  *   decidetest — kdos-notice's facts and decisions with no bus
  *
  *   decidetest restarts FILE      `kdos restarts --json` as FILE says
- *   decidetest cve FILE           `kdos cve --json`
+ *   decidetest cve FILE           `kdos cve --json`, or the live
+ *                                 medium's answer when $KDOS_MOUNTS
+ *                                 names an overlay root
  *   decidetest boot FILE          `kdos-bootctl status --json`, both the
  *                                 rollback and the trial
  *   decidetest oom LINE PREV      a kdos-oomd status line, PREV kills seen
@@ -19,19 +21,24 @@
  *                                 titles from TITLES (none when absent)
  *   decidetest pending-cases DIR  the pending notice over both files and
  *                                 the tree's groups file: groups by title
- *                                 and by id, selections alone, both, the
+ *                                 and by id, ports as programs,
+ *                                 selections alone, both, the
  *                                 icon of each, and the withdrawal; `ok`
  *                                 or `FAIL` lines, exit 1 on a failure
  *   decidetest firmware FILE      `kdos firmware sync --dry-run --json`
+ *   decidetest season FILE YYYY-MM-DD
+ *                                 `kdos season status --json` on that date
  *   decidetest action KIND ACTION the vector an action runs
  *
  * $KDOS_NOTICE_ADMIN_GROUP stands for `wheel`; pending-cases sets it for
  * both an administrator and an account outside `wheel`.
  *
- * Each prints what kdos-notice would do — `post KIND`, `close KIND` or
- * `none KIND` — and records it in $XDG_STATE_HOME/kdos/notice as main.c
- * does after a server accepted it, ids counting up, so a run of calls is a
- * session seeing its facts change. $KDOS_NOTICE_BOOT_ID is the boot.
+ * Each prints what kdos-notice would do — `post KIND` with the notice's
+ * text, its actions and the one a click on it runs (`click none` when it
+ * offers no default), `close KIND` or `none KIND` — and records it in
+ * $XDG_STATE_HOME/kdos/notice as main.c does after a server accepted it,
+ * ids counting up, so a run of calls is a session seeing its facts change.
+ * $KDOS_NOTICE_BOOT_ID is the boot.
  * ---------------------------------
  */
 
@@ -68,6 +75,8 @@ static void apply(int got, int kind, const KnPost *p)
 		       p->body, p->icon ? p->icon : "");
 		for (int i = 0; p->actions[i]; i += 2)
 			printf("  action %s %s\n", p->actions[i], p->actions[i + 1]);
+		printf("  click %s\n", p->actions[0] && kn_click_acts(p->kind)
+					      ? KN_ACT_DETAILS : "none");
 		st.id[p->kind] = id;
 		kb_strlcpy(st.key[p->kind], p->key, sizeof(st.key[0]));
 	}
@@ -336,29 +345,29 @@ static int pending_cases(const char *dir)
 
 	got = pc_look(dir, "essential\n", "kde-utilities\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover."),
-		 "one untitled group and one app: command, newline, the "
-		 "boxed line", &p);
+		 "one program and one app: command, newline, the boxed line",
+		 &p);
 
 	got = pc_look(dir, "org.kde.kate\napp.kcalc\n",
 		      "kde-games\nnosuch-group\nkde-artwork\n", tree, &s, &p);
-	pc_check(got && pc_has(&p, "3 KDOS application groups:\nKDE "
+	pc_check(got && pc_has(&p, "3 application groups and programs:\nKDE "
 			       "games\n“nosuch\u2011group”\nKDE wallpapers "
 			       "and the Oxygen theme\nOnce a binary host answers, run:") &&
 		 pc_fits(&p, "2 boxed apps also wait in Discover."),
-		 "three groups, one untitled, and two selections: the titles "
-		 "and the command, then Discover", &p);
+		 "two groups, a name no group has, and two selections: the "
+		 "titles and the command, then Discover", &p);
 	pc_check(pc_discover(&p) && pc_icon(&p, "plasmadiscover"),
 		 "three groups and selections: Open Discover", &p);
 
 	got = pc_look(dir, "org.kde.kate\n", "kde-games\nnosuch-group\n"
 		      "kde-artwork\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover.") &&
-		 pc_has(&p, "3 KDOS application groups:\nKDE games\n"
+		 pc_has(&p, "3 application groups and programs:\nKDE games\n"
 			"“nosuch\u2011group”\nKDE wallpapers and the Oxygen "
 			"theme\nOnce a binary host answers, run:\n"),
-		 "three groups, one untitled, and one app: a one-line header, "
-		 "every title, the command and the boxed line in eight lines",
-		 &p);
+		 "two groups, a name no group has, and one app: a one-line "
+		 "header, every name, the command and the boxed line in eight "
+		 "lines", &p);
 	got = pc_look(dir, "essential\n", "kde-games\nkde-artwork\n"
 		      "kde-network\n", tree, &s, &p);
 	pc_check(got && pc_fits(&p, "1 boxed app also waits in Discover."),
@@ -472,19 +481,35 @@ static int pending_cases(const char *dir)
 	pc_check(pc_icon(&p, "system-software-install"),
 		 "two groups alone: the software-install icon", &p);
 
+	/* A name the tree has no `group` line for is a port the installer
+	 * was given alone (`ports =`), which `--pending` installs as one:
+	 * called a program, never a group. */
 	got = pc_look(dir, "", "kde-utilities\n", tree, &s, &p);
-	snprintf(want, sizeof(want), "The KDOS application group "
+	snprintf(want, sizeof(want), "The program "
 		 "“kde\u2011utilities” was chosen during the install and is "
 		 "not installed yet. %s", run);
 	pc_check(got && !strcmp(p.body, want),
-		 "a group the tree has no title for: named by its id", &p);
+		 "a name no group has: a program, named by its id", &p);
+	got = pc_look(dir, "", "gimp\nkrita\n", tree, &s, &p);
+	snprintf(want, sizeof(want), "2 programs wait.\n%s\nThey are:\n"
+		 "“gimp”\n“krita”", run);
+	pc_check(got && !strcmp(p.body, want) && !pc_has(&p, "group"),
+		 "two programs alone: counted as programs, each by its id",
+		 &p);
+	got = pc_look(dir, "essential\n", "gimp\n", tree, &s, &p);
+	pc_check(got && pc_has(&p, "The program “gimp” was chosen") &&
+		 !pc_has(&p, "group") &&
+		 pc_fits(&p, "1 boxed app also waits in Discover."),
+		 "a program and an app: no group named", &p);
 	got = pc_look(dir, "", "bare\n", tree, &s, &p);
 	pc_check(got && pc_has(&p, "The KDOS application group “bare” was "),
 		 "a group line with no title: named by its id", &p);
 	got = pc_look(dir, "", "kde-artwork\nkde-utilities\n", tree, &s, &p);
-	pc_check(got && pc_has(&p, "They are:\nKDE wallpapers and the Oxygen "
-			       "theme\n“kde\u2011utilities”"),
-		 "a titled group beside an untitled one", &p);
+	pc_check(got && pc_has(&p, "2 application groups and programs wait."
+			       "\n") &&
+		 pc_has(&p, "They are:\nKDE wallpapers and the Oxygen "
+			"theme\n“kde\u2011utilities”"),
+		 "a group beside a program: both nouns, each by its name", &p);
 	pc_check(got && !strstr(p.body, "kde-utilities") &&
 		 pc_has(&p, "\nsudo kdos update install --pending\nThey are:"),
 		 "the command alone on its line, the id with no breaking "
@@ -506,7 +531,7 @@ static int pending_cases(const char *dir)
 		 &p);
 
 	{
-		char many[2048], ids[512];
+		char many[2048], ids[1024];
 		int o = 0, d = 0;
 
 		for (int i = 0; i < 20; i++) {
@@ -523,6 +548,16 @@ static int pending_cases(const char *dir)
 			 "names past the buffer: the counted form", &p);
 		pc_check(got && !pc_has(&p, "Long group title"),
 			 "the counted form names no title", &p);
+		d = 0;
+		for (int i = 0; i < 20; i++)
+			d += snprintf(ids + d, sizeof(ids) - d,
+				      "a-port-with-a-long-name-%02d\n", i);
+		got = pc_look(dir, "", ids, "group other Other\n", &s, &p);
+		snprintf(want, sizeof(want), "20 programs chosen during the "
+			 "install are not installed yet. %s", run);
+		pc_check(got && !strcmp(p.body, want),
+			 "programs past the buffer: the counted form, as "
+			 "programs", &p);
 	}
 
 	got = pc_look(dir, "", "", tree, &s, &p);
@@ -559,7 +594,7 @@ int main(int argc, char **argv)
 
 	kb_set_progname("decidetest");
 	if (argc < 3) {
-		fprintf(stderr, "usage: decidetest restarts|cve|boot|oom|pending|pending-cases|firmware|action ...\n");
+		fprintf(stderr, "usage: decidetest restarts|cve|boot|oom|pending|pending-cases|firmware|season|action ...\n");
 		return 2;
 	}
 	kn_state_load(&st);
@@ -580,8 +615,10 @@ int main(int argc, char **argv)
 		KnCve *c = kb_calloc(1, sizeof(*c));
 		char *j = slurp(argv[2]);
 
-		kn_parse_cve(j, c);
-		printf("cves %d in %d\n", c->ncve, c->n);
+		if (!kn_cve_live(c))
+			kn_parse_cve(j, c);
+		printf("cves %d in %d%s\n", c->ncve, c->n,
+		       c->live ? " live" : "");
 		apply(kn_decide_cve(c, &st, &p), KN_CVE, &p);
 		free(j);
 		free(c);
@@ -631,6 +668,19 @@ int main(int argc, char **argv)
 		kn_parse_firmware(j, &f);
 		printf("firmware ok=%d ports=%d\n", f.ok, f.n);
 		apply(kn_decide_firmware(&f, &st, &p), KN_FIRMWARE, &p);
+		free(j);
+	} else if (!strcmp(argv[1], "season") && argc > 3) {
+		KnSeason se;
+		int y = 0, m = 0, d = 0;
+		char *j = slurp(argv[2]);
+
+		if (sscanf(argv[3], "%d-%d-%d", &y, &m, &d) != 3) {
+			fprintf(stderr, "decidetest: season wants YYYY-MM-DD\n");
+			return 2;
+		}
+		kn_parse_season(j ? j : "", &se);
+		printf("season ok=%d on=%d\n", se.ok, se.on);
+		apply(kn_decide_season(&se, y, m, d, &st, &p), KN_SEASON, &p);
 		free(j);
 	} else if (!strcmp(argv[1], "action") && argc > 3) {
 		KbArgv a;

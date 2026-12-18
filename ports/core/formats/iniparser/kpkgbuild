@@ -10,10 +10,10 @@
 
 
 name        = iniparser
-version     = 4.3.0
+version     = 4.3.2
 release     = 1
 source      = https://github.com/ndevilla/iniparser/archive/v$version.tar.gz
-sha256      = 97375d6a3c481ebb27c47884aa57934599eed027a3015225e2f13173efd39643  iniparser-4.3.0.tar.gz
+sha256      = e9eb6be555c30fbef87e5a07333fcff6ef8c5bbbdc5710321bbad7ebae0612a7  iniparser-4.3.2.tar.gz
 description = Small C library for parsing INI files
 homepage    = https://github.com/ndevilla/iniparser
 license     = MIT

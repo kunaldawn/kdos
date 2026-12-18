@@ -18,12 +18,6 @@ qmake6 qdirstat.pro \
 make
 make INSTALL_ROOT="$PKG" install
 
-for s in 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s src/icons/qdirstat.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/qdirstat.png"
-done
-
 cat > "$PKG/usr/share/applications/qdirstat.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

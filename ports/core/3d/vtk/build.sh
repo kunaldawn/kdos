@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/fix-findexpat.patch"
-
 export CXXFLAGS="$CXXFLAGS -DLOGURU_STACKTRACES=0"
 
 mkdir -p build && cd build
@@ -35,7 +33,6 @@ cmake .. -G Ninja -Wno-dev -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DVTK_GROUP_ENABLE_MPI=NO \
 	-DVTK_MODULE_ENABLE_VTK_IOFFMPEG=NO \
 	-DVTK_MODULE_ENABLE_VTK_IOOCCT=NO \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_eigen=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_expat=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_freetype=ON \

@@ -33,3 +33,4 @@ lazydocker
 
 buildah
 skopeo
+podman-compose

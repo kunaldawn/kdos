@@ -1,0 +1,18 @@
+# KDOS — a network interface takes its onboard, slot or path name, else it
+# keeps the kernel's.
+#
+# Under eudev's own naming scheme, which this port builds udev with as its
+# default, a virtio NIC has none of those names, and 80-net-name-slot.rules
+# would rename it to its MAC address (enx525400123456). A name set here ends
+# that rule's search, so such a NIC stays eth0; a NIC with one of the three
+# names is left to that rule, which takes the first of them. net.ifnames=0 on
+# the kernel command line keeps every kernel name, and a file of this name in
+# /etc/udev/rules.d replaces this one.
+ACTION!="add", GOTO="kdos_net_name_end"
+SUBSYSTEM!="net", GOTO="kdos_net_name_end"
+NAME!="", GOTO="kdos_net_name_end"
+ENV{ID_NET_NAME_ONBOARD}!="", GOTO="kdos_net_name_end"
+ENV{ID_NET_NAME_SLOT}!="", GOTO="kdos_net_name_end"
+ENV{ID_NET_NAME_PATH}!="", GOTO="kdos_net_name_end"
+NAME="$kernel"
+LABEL="kdos_net_name_end"

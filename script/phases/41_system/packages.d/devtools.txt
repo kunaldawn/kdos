@@ -52,8 +52,3 @@ cppcheck
 
 # ctags indexes the ~140 languages with no language server here.
 universal-ctags
-
-# The kernel profiler. Built from the same tarball as the `linux` port and
-# pinned to the same version: a perf built from a different kernel's source
-# does not fail, it silently reports unknown record types.
-perf

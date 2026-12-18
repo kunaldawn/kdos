@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwayland
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 98ee6ce9e03b9872a8503aebc60308b1feb9e931e53dee60948904072a4df8d3  kwayland-6.8.2.tar.xz
+sha256      = fa2a755774a1682bfb7f3ace23fbfe277b1295518d6c02a90aca75da2382abab  kwayland-6.8.4.tar.xz
 description = Qt-style client library for the Wayland and Plasma Wayland protocols
 homepage    = https://invent.kde.org/plasma/kwayland
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND MIT

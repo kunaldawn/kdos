@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kshisen
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d07327b1abb704e1256a3f57d34457a1c246745186dedfcc3bb7d9a635a77ac9  kshisen-26.08.2.tar.xz
+sha256      = 7fdc56c296391bfce7fe5b2af8399fa01e2bac061a0fac12385d36fb86cd13a2  kshisen-26.12.0.tar.xz
 description = Shisen-Sho: clear the board by joining pairs of tiles with a path of at most two turns
 homepage    = https://apps.kde.org/kshisen/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

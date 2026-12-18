@@ -9,8 +9,9 @@
  *
  * Everything this program knows about the machine and everything it does to
  * it goes through `kinstall`, the same binary the terminal wizard is: the
- * pages are built from its dumps (`probe`, `look`, `apps`, `plan`, each as
- * JSON) and the install is `pkexec kinstall --config - --unattended --events
+ * pages are built from its dumps (`probe`, `look`, `apps`, `plan`, and
+ * `resolve` for what the chosen applications bring, each as JSON) and the
+ * install is `pkexec kinstall --config - --unattended --events
  * json`, the answers on its standard input. On the live medium the first
  * probe, Look Again's and the Summary's plan also run through pkexec, so
  * the probe activates LVM and the plan sees the volume groups that only
@@ -32,12 +33,14 @@
 #include <QProcess>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <functional>
 
 #include "answers.h"
+#include "apptreemodel.h"
 #include "eventstream.h"
 #include "keyboardmodel.h"
 
@@ -53,11 +56,24 @@ class Backend : public QObject
     Q_PROPERTY(Kdos::Answers *answers READ answers CONSTANT)
     Q_PROPERTY(Kdos::EventStream *events READ events CONSTANT)
     Q_PROPERTY(Kdos::KeyboardModel *keyboards READ keyboards CONSTANT)
+    /* The application groups and their programs, from the apps dump. */
+    Q_PROPERTY(Kdos::AppTreeModel *appTree READ appTree CONSTANT)
+    /* The last `--dump resolve` for the answers: what the picks install,
+     * why, and the sizes, or {error} when it could not be read; empty
+     * before the first. */
+    Q_PROPERTY(QVariantMap resolution READ resolution NOTIFY resolutionChanged)
+    /* A resolution is asked for and has not answered. */
+    Q_PROPERTY(bool resolving READ resolving NOTIFY resolvingChanged)
 
     Q_PROPERTY(QVariantMap probe READ probe NOTIFY probeChanged)
     Q_PROPERTY(QVariantMap look READ look NOTIFY lookChanged)
     Q_PROPERTY(QVariantMap apps READ apps NOTIFY appsChanged)
     Q_PROPERTY(QVariantMap plan READ plan NOTIFY planChanged)
+    /* `kinstall --dump keymap --json` for the answers' layout: the boot
+     * prompt's console keymap (`keymap`), whether the layout is Latin
+     * (`latin`), whether a passphrase typed on it can be judged (`judged`),
+     * and the row's `differ` and `same`; empty until the first answer. */
+    Q_PROPERTY(QVariantMap consoleKeymap READ consoleKeymap NOTIFY consoleKeymapChanged)
     /* A dump is being read; the page that asked waits for it. */
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     /* The last dump's failure, or "". */
@@ -70,9 +86,13 @@ class Backend : public QObject
     /* The release this medium installs, as readRelease() reads it from
      * the running root; "" when neither file names one. */
     Q_PROPERTY(QString release READ release CONSTANT)
+    /* readReleaseName() of the running root. */
+    Q_PROPERTY(QString releaseName READ releaseName CONSTANT)
 
     Q_PROPERTY(bool partitionManagerAvailable READ partitionManagerAvailable CONSTANT)
     Q_PROPERTY(bool partitionManagerRunning READ partitionManagerRunning NOTIFY partitionManagerRunningChanged)
+    /* System Settings' network page is open, from the Applications page. */
+    Q_PROPERTY(bool networkSettingsRunning READ networkSettingsRunning NOTIFY networkSettingsRunningChanged)
 
     Q_PROPERTY(bool installing READ installing NOTIFY installingChanged)
     /* kinstall's log, which the Done page offers to open. */
@@ -80,23 +100,33 @@ class Backend : public QObject
 
 public:
     explicit Backend(QObject *parent = nullptr);
+    /* A backend that runs `kinstall` for every dump as this user, where a
+     * test puts its stand-in; what runs through pkexec is always the
+     * compiled-in path the policy names. */
+    explicit Backend(const QString &kinstall, QObject *parent = nullptr);
     ~Backend() override;
 
     Answers *answers() const { return m_answers; }
     EventStream *events() const { return m_events; }
     KeyboardModel *keyboards() const { return m_keyboards; }
+    AppTreeModel *appTree() const { return m_appTree; }
+    QVariantMap resolution() const { return m_resolution; }
+    bool resolving() const { return m_resolveTimer.isActive() || m_resolver; }
 
     QVariantMap probe() const { return m_probe; }
     QVariantMap look() const { return m_look; }
     QVariantMap apps() const { return m_apps; }
     QVariantMap plan() const { return m_plan; }
+    QVariantMap consoleKeymap() const { return m_console; }
     bool busy() const { return !m_dumps.isEmpty(); }
     QString error() const { return m_error; }
     QStringList timeZones() const;
     QString systemTimeZone() const;
     QString release() const;
+    QString releaseName() const;
     bool partitionManagerAvailable() const;
     bool partitionManagerRunning() const { return m_partitionManager != nullptr; }
+    bool networkSettingsRunning() const { return m_networkSettings != nullptr; }
     bool installing() const { return m_install != nullptr; }
     QString logPath() const;
 
@@ -108,6 +138,11 @@ public:
      * etc/kdos-release, or with no record etc/os-release's VERSION_ID and
      * "+BUILD_ID" when it has one; "" when neither names one. */
     static QString readRelease(const QString &root);
+    /* The release as the Welcome banner names it: os-release's
+     * PRETTY_NAME, the edition with it ("KDOS 0.3 — Winter edition"), or
+     * "KDOS " and readRelease() where it has none; "" when neither file
+     * names a release. */
+    static QString readReleaseName(const QString &root);
     /* Whether a mounts table (/proc/mounts) has an overlay at `/`: the live
      * medium, by the probe's own test, known before the first probe. */
     static bool liveRoot(const QString &mountsPath);
@@ -206,8 +241,12 @@ public:
     Q_INVOKABLE void lookAgain();
     /* The accents and desks the backend accepts. */
     Q_INVOKABLE void refreshLook();
-    /* The application groups, ticked as the answers tick them. */
+    /* The application groups, into the application tree. */
     Q_INVOKABLE void refreshApps();
+    /* What the answers' picks install, `kinstall --dump resolve --json` as
+     * this user, 300 ms after the last request, so a run of ticks asks
+     * once. Every change of the tree's picks requests one. */
+    Q_INVOKABLE void resolve();
     /* What these answers would do, and whether they are refused. On the
      * live medium it runs as root through pkexec, as Look Again does: an
      * inactive volume group named kdos on another disk, which the install
@@ -224,11 +263,30 @@ public:
     /* Partition Manager, for a layout the guided plans do not make; the
      * disks are probed again when it closes. */
     Q_INVOKABLE void openPartitionManager();
+    /* System Settings' Wi-Fi & Networking page (`kcmshell6
+     * kcm_networkmanagement`), for joining a network before the install
+     * downloads the native groups; the plan, which says whether there is a
+     * network, is asked for again when it closes. */
+    Q_INVOKABLE void openNetworkSettings();
 
     Q_INVOKABLE void startInstall();
     /* Restart through login1, which asks polkit like any other session's
      * request would. */
     Q_INVOKABLE void reboot();
+
+    /* The console keymap for the answers' layout, and again each time the
+     * layout or its variant changes from then on. Every new answer takes
+     * back the person's word that the passphrase can be typed at the boot
+     * prompt (Answers::luksConsoleAck), which was given for the old one. */
+    Q_INVOKABLE void refreshConsoleKeymap();
+    /* The characters of `secret` the boot prompt types differently from
+     * the layout it is typed on, each once, by the rule of libkbase's
+     * kb_keymap_misses, from `console` (consoleKeymap's form): a printable
+     * ASCII character in `differ`, any other character not in `same`, and
+     * a control character as U+FFFD. "" when the prompt types it the same;
+     * meaningful only while `judged` is true. */
+    static QString keymapMisses(const QVariantMap &console, const QString &secret);
+    Q_INVOKABLE QString consoleMisses(const QString &secret) const { return keymapMisses(m_console, secret); }
 
     /* An accent's colours out of its KDOS<Label> colour scheme, for a
      * swatch: window, view, text, highlight, highlightedText, and accent,
@@ -253,25 +311,35 @@ public:
      * opens it as plain text, so no application chooser is asked, and
      * hands the editor this window's activation token. */
     Q_INVOKABLE void openLog() const;
+    /* The console's whole log (LogModel::all()), one line each, into the
+     * local file `file`, replaced whole or left as it was. False, with the
+     * reason in `error`, for a URL that is not a local file or a file that
+     * cannot be written; a save that works clears that reason again. */
+    Q_INVOKABLE bool saveLog(const QUrl &file);
 
 Q_SIGNALS:
     void probeChanged();
     void lookChanged();
     void appsChanged();
     void planChanged();
+    void consoleKeymapChanged();
     void busyChanged();
     void errorChanged();
     void partitionManagerRunningChanged();
     /* Partition Manager ran and has closed; the probe that answers next is
      * the first look at the disks it left. Not sent when it failed to start. */
     void partitionManagerClosed();
+    void networkSettingsRunningChanged();
     void installingChanged();
+    void resolutionChanged();
+    void resolvingChanged();
     void installFinished(bool ok);
 
 private:
     using Done = std::function<void(const QVariantMap &)>;
     void runDump(const QString &what, bool withAnswers, Done done, bool asRoot = false);
     void runProbe(bool asRoot);
+    void runResolve();
     void orphanRootDump(QProcess *p);
     void setError(const QString &e);
     QVariantMap probedDisk(const QString &path) const;
@@ -279,12 +347,20 @@ private:
     Answers *m_answers;
     EventStream *m_events;
     KeyboardModel *m_keyboards;
+    AppTreeModel *m_appTree;
 
-    QVariantMap m_probe, m_look, m_apps, m_plan;
+    QVariantMap m_probe, m_look, m_apps, m_plan, m_console;
+    /* The layout and variant m_console was asked for; null until a page
+     * first asks. */
+    QString m_consoleKey;
     /* payload_kb, appbox_kb and the copy figures from the last probe that
      * ran as root. */
     QVariantMap m_rootPayload;
     QString m_error;
+    /* The reason the last save of the log failed, cleared from `error` by
+     * a save that works and only while it is still what `error` says, so
+     * a save never hides another failure. */
+    QString m_saveError;
     QHash<QString, QProcess *> m_dumps;
     QTimer m_probeTimer;
     QString m_probeKey;
@@ -293,7 +369,15 @@ private:
     /* A probe was asked for while a root probe ran. */
     bool m_probeAgain = false;
     QProcess *m_partitionManager = nullptr;
+    QProcess *m_networkSettings = nullptr;
     QProcess *m_install = nullptr;
+    /* The kinstall a dump as this user runs. */
+    const QString m_kinstall;
+    QVariantMap m_resolution;
+    QTimer m_resolveTimer;
+    QProcess *m_resolver = nullptr;
+    /* A resolution was asked for while one ran. */
+    bool m_resolveAgain = false;
 };
 
 }

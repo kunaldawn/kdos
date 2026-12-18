@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fcitx5-configtool
-version     = 5.1.16
+version     = 5.1.17
 release     = 1
 source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
-sha256      = 0d9b9e023d3aa7056ec185ed9e6ccfb94e5a5b930d3dd742dba7f37a49abd61e  fcitx5-configtool-5.1.16.tar.zst
+sha256      = 28dc850b23f3a8b0ee801b4bdbfb50f5675cf5cedd274f970433a63e604c3061  fcitx5-configtool-5.1.17.tar.zst
 description = Fcitx 5 settings — the System Settings input-method page and fcitx5-config-qt
 homepage    = https://github.com/fcitx/fcitx5-configtool
 license     = GPL-2.0-or-later

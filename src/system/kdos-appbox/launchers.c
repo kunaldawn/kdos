@@ -219,28 +219,111 @@ static const char *RENAME[][2] = {
 };
 
 /*
- * Extra argv an app needs to work inside the container / on this compositor,
- * appended after the upstream Exec. KEYED ON THE PROGRAM the Exec runs, never
- * on the desktop id: the program is the thing that needs the flags, and a
- * renamed desktop file would otherwise ship a launcher that does not start.
- * All three VSCodium flags were established by launching it in a booted VM
- * and reading why it died:
- *   --no-sandbox                chrome-sandbox wants a setuid helper and
- *                               CLONE_NEWUSER, gets neither as a non-root user
- *                               in an unprivileged podman container, and exits
- *                               rather than falling back
- *   --ozone-platform-hint=auto  otherwise Electron does not pick Wayland
- *   --disable-gpu-compositing   without it the renderer dies with "create_immed
- *                               failed and produced an invalid wl_buffer" ->
- *                               "launch-failed, code 1002". --disable-gpu also
- *                               fixes it but turns off GPU rasterisation too;
- *                               this is the smaller hammer.
+ * Extra argv a program on a browser engine needs inside a box, appended after
+ * the upstream Exec and before its field code. KEYED ON THE PROGRAM the Exec
+ * runs, never on the desktop id: the program is the thing that needs the
+ * flags, and a renamed desktop file would otherwise ship a launcher that does
+ * not start. Which programs those are is the image's engine record
+ * (STORE_ENGINES), written as the image was built.
+ *
+ * NO SANDBOX FLAG. Chromium takes its namespace sandbox whenever its user
+ * may create user namespaces, which a rootless box allows, and then never
+ * runs its setuid helper; `--disable-setuid-sandbox` would change nothing
+ * but put Chromium's "unsupported command-line flag" bar over every browser
+ * window, and `--no-sandbox` would turn the sandbox off.
+ *
+ *   --ozone-platform-hint=auto  an Electron older than 38 does not pick
+ *                               Wayland otherwise
+ *   --disable-gpu-compositing   without it an Electron renderer in a box dies
+ *                               with "create_immed failed and produced an
+ *                               invalid wl_buffer" -> "launch-failed, code
+ *                               1002". --disable-gpu also fixes it but turns
+ *                               off GPU rasterisation too; this is the smaller
+ *                               hammer
+ *   --password-store=gnome-libsecret
+ *                               under Plasma Chromium picks KWallet's own D-Bus
+ *                               API, which a box's bus does not carry, and
+ *                               keeps logins unencrypted ("encryption is not
+ *                               available on your keyring kwallet"); the Secret
+ *                               Service it names instead is what the `secrets`
+ *                               grant hands a box
+ *
+ * A catalogue `args <id> <program> <flags…>` row REPLACES them for that
+ * program: an application that parses its own command line refuses a flag
+ * it does not know, and Joplin stops at its first unknown one with "Unknown
+ * flag: <flag>" in a window that maps like a working one.
+ * Such a row names every flag the program needs in a box.
  */
-static const char *EXEC_EXTRA[][2] = {
-	{ "codium",
-	  "--no-sandbox --ozone-platform-hint=auto --disable-gpu-compositing" },
-	{ NULL, NULL }
-};
+static const char ENGINE_CHROMIUM[] = "--password-store=gnome-libsecret";
+static const char ENGINE_ELECTRON[] = "--ozone-platform-hint=auto "
+	"--disable-gpu-compositing --password-store=gnome-libsecret";
+
+/* The engine record of the image under `root`: its text, or NULL. */
+static char *engines_of(const char *root)
+{
+	char path[1200];
+
+	snprintf(path, sizeof(path), "%s%s", root, STORE_ENGINES);
+	return kb_read_all(path, NULL);
+}
+
+/* `chromium` or `electron` for `program` in an engine record, else NULL. */
+static const char *engine_kind(const char *rec, const char *program)
+{
+	size_t pl = strlen(program);
+
+	for (const char *l = rec; l && *l; ) {
+		const char *sp = strchr(l, ' '), *nl = strchr(l, '\n');
+		size_t ll = nl ? (size_t)(nl - l) : strlen(l);
+
+		if (sp && sp < l + ll && (size_t)(l + ll - sp - 1) == pl &&
+		    !strncmp(sp + 1, program, pl))
+			return !strncmp(l, "electron ", 9) ? ENGINE_ELECTRON
+			     : !strncmp(l, "chromium ", 9) ? ENGINE_CHROMIUM
+			     : NULL;
+		l = nl ? nl + 1 : NULL;
+	}
+	return NULL;
+}
+
+/* Whether the space-separated `list` holds the word `w`. */
+static int has_word(const char *list, const char *w, size_t wl)
+{
+	for (const char *p = list; *p; ) {
+		size_t n = strcspn(p, " ");
+
+		if (n == wl && !strncmp(p, w, wl))
+			return 1;
+		p += n;
+		p += strspn(p, " ");
+	}
+	return 0;
+}
+
+/* The flags `program` of pack `pack` gets: the catalogue's `args` row when
+ * there is one, else the engine's. "" when it gets none. */
+void launch_extra(const char *pack, const char *program, const char *engines,
+		  char *out, size_t n)
+{
+	const char *eng = engines ? engine_kind(engines, program) : NULL;
+
+	out[0] = 0;
+	if (cat_count() && cat_find(pack) &&
+	    cat_args(pack, program, out, n) == 0)
+		return;
+	for (const char *p = eng; p && *p; ) {
+		size_t wl = strcspn(p, " "), used = strlen(out);
+
+		if (!has_word(out, p, wl) && used + wl + 2 < n) {
+			if (used)
+				out[used++] = ' ';
+			memcpy(out + used, p, wl);
+			out[used + wl] = 0;
+		}
+		p += wl;
+		p += strspn(p, " ");
+	}
+}
 
 /*
  * Environment assignments in an upstream Exec that force X11. KDOS is
@@ -439,8 +522,10 @@ static int drop_field_code(const char *w)
  *
  * The split keeps field codes verbatim (`nfiles < 0`) because this REWRITES an
  * Exec line rather than running one — the placeholders have to survive into
- * the file — and the join re-quotes anything that would not read back as one
- * argument.
+ * the file — and the join re-quotes every word through kxdg_exec_quote, which
+ * quotes anything Plasma's KIO would otherwise hand to `/bin/sh -c`. The entry
+ * comes from a box, so a word left bare here is a command the box runs on the
+ * host.
  */
 static void clean_exec(const char *in, char *out, size_t cap)
 {
@@ -574,6 +659,7 @@ static void parse_dir(const char *srcdir)
 	if (!files)
 		kb_die("cannot read %s", srcdir);
 	root_of(srcdir, root, sizeof(root));
+	char *engines = engines_of(root);
 
 	for (char **f = files; *f; f++) {
 		if (!ends_with(*f, ".desktop"))
@@ -672,28 +758,44 @@ static void parse_dir(const char *srcdir)
 		 * with "you must specify --save" and exits. */
 		a->terminal = kxdg_bool(&e, "Terminal", 0);
 
-		char cleaned[1024];
+		char cleaned[1024], extra[512] = "";
 		clean_exec(ex, cleaned, sizeof(cleaned));
-		const char *extra = key[0] ? lookup(EXEC_EXTRA, key) : NULL;
-		if (extra) {
-			char *pct = strchr(cleaned, '%');
+		if (key[0])
+			launch_extra(cur_pack, key, engines, extra, sizeof(extra));
+		/* A line the extra argv would push past the field is kept
+		 * without it: a cut one loses its field code, or ends inside
+		 * a flag. */
+		int w = -1;
+		if (extra[0]) {
+			char *pct = NULL;
+
+			/* The extra argv has to land BEFORE the field code,
+			 * or it is read as another filename, and before a
+			 * `--` that ends the options, or it is read as an
+			 * operand: Discord's entry runs
+			 * `/usr/bin/discord --url -- %u`. */
+			for (char *p = strchr(cleaned, ' '); p && !pct;
+			     p = strchr(p + 1, ' '))
+				if (p[1] == '%' || (p[1] == '-' && p[2] == '-' &&
+						    (p[3] == ' ' || !p[3])))
+					pct = p + 1;
 			if (!pct) {
-				snprintf(a->exec, sizeof(a->exec), "%s %s",
-					 cleaned, extra);
+				w = snprintf(a->exec, sizeof(a->exec), "%s %s",
+					     cleaned, extra);
 			} else {
-				/* The extra argv has to land BEFORE the field
-				 * code, or it is read as another filename. */
 				size_t head = (size_t)(pct - cleaned);
-				snprintf(a->exec, sizeof(a->exec), "%.*s%s %s",
-					 (int)head, cleaned, extra, pct);
+				w = snprintf(a->exec, sizeof(a->exec),
+					     "%.*s%s %s", (int)head, cleaned,
+					     extra, pct);
 			}
-		} else {
-			kb_strlcpy(a->exec, cleaned, sizeof(a->exec));
 		}
+		if (w < 0 || (size_t)w >= sizeof(a->exec))
+			kb_strlcpy(a->exec, cleaned, sizeof(a->exec));
 
 		kxdg_free(&e);
 	}
 	kb_strv_free(files);
+	free(engines);
 
 	for (int h = 0; h < nhidden; h++)
 		for (int i = first; i < napps; i++) {

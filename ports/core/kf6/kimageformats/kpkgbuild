@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kimageformats
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 62a0a92b6b7e117256c0ad115f1c7cc8ef343bb3b80b721cc9240cfa76657c8c  kimageformats-6.31.0.tar.xz
+sha256      = 298069eab84d34b909fc271d818b0762c6c63cc8490f2d8b0fe48dc0d8804b5c  kimageformats-6.32.0.tar.xz
 description = KDE Frameworks: QImage plugins for AVIF, HEIF, JPEG XL, JPEG 2000, EXR, RAW, PSD, XCF, Krita and more
 homepage    = https://invent.kde.org/frameworks/kimageformats
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND (LGPL-2.1-only OR LGPL-3.0-only) AND BSD-3-Clause

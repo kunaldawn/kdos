@@ -9,14 +9,14 @@
 # ---------------------------------
 
 name        = fcitx5-chinese-addons
-version     = 5.1.14
+version     = 5.1.16
 release     = 1
 _pytable    = py_table-20121124.tar.gz
 _pystroke   = py_stroke-20250329.tar.gz
 source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
 source      = https://download.fcitx-im.org/data/$_pytable
 source      = https://download.fcitx-im.org/data/$_pystroke
-sha256      = 27d84584fa88ab4648838ab6afeab66356d6351c19e6da386a2fedd4ad5a3dbf  fcitx5-chinese-addons-5.1.14.tar.zst
+sha256      = 348569662db6f694b05f5fc5522d686b305213f155f31876a1440436e03aec73  fcitx5-chinese-addons-5.1.16.tar.zst
 sha256      = 42146ac97de6c13d55f9e99ed873915f4c66739e9c11532a34556badf9792c04  py_table-20121124.tar.gz
 sha256      = c1a7ca7225d3614ab83353fc827503006a980447762018f53760425d7b5303a6  py_stroke-20250329.tar.gz
 description = Pinyin, shuangpin and table input for fcitx5

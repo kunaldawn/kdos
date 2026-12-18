@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libphonenumber
-version     = 9.0.42
+version     = 9.0.44
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/google/libphonenumber/archive/v$version/libphonenumber-v$version.tar.gz
-sha256      = 08cacf996f8d4a939bff5487bce6fbddb572acee358a44cb9031aa81d25cecd5  libphonenumber-9.0.42.tar.gz
+sha256      = ed3f2dd91e95d9c865772b62e51133eb5c8ca20f5a15e5f4064b4cc67d199185  libphonenumber-9.0.44.tar.gz
 description = Google's library for parsing, formatting and validating international phone numbers (C++)
 homepage    = https://github.com/google/libphonenumber
 license     = Apache-2.0 AND BSD-3-Clause

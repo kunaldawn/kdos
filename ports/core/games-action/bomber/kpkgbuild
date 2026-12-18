@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = bomber
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d902525fcae153c261a34b8846e0a7b15fc589d8a6a3c8787660930da4ff7cfe  bomber-26.08.2.tar.xz
+sha256      = 26e41d9a701dfe68ba72cae7d47f771890624c7ce71dc33712150a89103adac9  bomber-26.12.0.tar.xz
 description = Arcade game: bomb the city flat before the plane comes down on the buildings
 homepage    = https://apps.kde.org/bomber/
 license     = LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

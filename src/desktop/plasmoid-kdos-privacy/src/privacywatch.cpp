@@ -12,7 +12,6 @@
 
 #include <KLocalizedString>
 
-#include <QDateTime>
 #include <QStandardPaths>
 
 namespace Kdos
@@ -97,7 +96,7 @@ void PrivacyWatch::launch()
             finished(-1, QProcess::CrashExit);
         }
     });
-    m_startedMs = QDateTime::currentMSecsSinceEpoch();
+    m_running.start();
     m_process->start();
 }
 
@@ -139,7 +138,7 @@ void PrivacyWatch::finished(int code, QProcess::ExitStatus status)
     }
     setState({}, false, lastError.isEmpty() ? i18ndc("kdos-plasmoid-privacy", "@info", "The privacy helper stopped; starting it again.") : lastError);
 
-    if (QDateTime::currentMSecsSinceEpoch() - m_startedMs >= HealthyRunMs) {
+    if (m_running.elapsed() >= HealthyRunMs) {
         m_backoffMs = 0;
         m_restart.start(0);
         return;

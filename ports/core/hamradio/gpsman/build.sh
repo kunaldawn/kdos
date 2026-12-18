@@ -23,12 +23,12 @@ _shpdir="$PKG/usr/lib/gpsmanshp$_shpver"
 patch -d "$_shp" -p1 -i "$PORT_SRC/gpsmanshp-tcl9.patch"
 install -d "$_shpdir"
 $CC $CFLAGS -c "$_shp/gpsmanshp.c" -o "$_shp/gpsmanshp.o"
-$CC -shared $LDFLAGS -o "$_shpdir/gpsmanshp.so" "$_shp/gpsmanshp.o" -lshp -ltcl9.0
+$CC -shared $LDFLAGS -o "$_shpdir/gpsmanshp.so" "$_shp/gpsmanshp.o" -lshp -ltcl9.1
 printf 'package ifneeded gpsmanshp %s [list load [file join $dir gpsmanshp.so] Gpsmanshp]\n' \
 	"$_shpver" > "$_shpdir/pkgIndex.tcl"
 chmod 644 "$_shpdir/pkgIndex.tcl"
 printf 'set auto_path [linsert $auto_path 0 %s]\nputs [package require gpsmanshp]\n' \
-	"$PKG/usr/lib" | tclsh9.0 | grep -qx "$_shpver"
+	"$PKG/usr/lib" | tclsh9.1 | grep -qx "$_shpver"
 
 for s in 48 64 128; do
 	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"

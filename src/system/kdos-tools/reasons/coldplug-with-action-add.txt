@@ -5,7 +5,7 @@ port: eudev
 The default replays every device as `change`, and 80-drivers.rules — the rule
 that modprobes from MODALIAS — opens with
 ACTION!="add", GOTO="drivers_end". A plain trigger therefore loads nothing:
-the HDA controller stayed unclaimed and alsa-lib answered "Unknown PCM
+the HDA controller stays unclaimed and alsa-lib answers "Unknown PCM
 default".
 
 The second half of audio on a bare TTY is in 50_alsa.sh: a live ISO has no

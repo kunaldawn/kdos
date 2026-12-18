@@ -60,7 +60,7 @@ var EXPECT = [
     ["org.freedesktop.udisks2.eject-media-system",              "yAAKAA"],
     ["org.freedesktop.udisks2.power-off-drive",                 "yAAyAA"],
     ["org.freedesktop.udisks2.power-off-drive-system",          "KAAKAA"],
-    ["org.freedesktop.udisks2.loop-setup",                      "yAAyAA"],
+    ["org.freedesktop.udisks2.loop-setup",                      "KAAKAA"],
     ["org.freedesktop.udisks2.loop-delete-others",              "yAAKAA"],
     ["org.freedesktop.udisks2.open-device",                     "yAAKAA"],
     ["org.freedesktop.udisks2.open-device-system",              "yAAKAA"],
@@ -83,7 +83,13 @@ var EXPECT = [
     ["org.freedesktop.udisks2.ata-secure-erase",                "KAAKAA"],
     ["org.freedesktop.udisks2.nvme-sanitize",                   "KAAKAA"],
     ["org.freedesktop.udisks2.nvme-format-namespace",           "KAAKAA"],
-    /* Administrative applications: one password per agent session for
+    /* GameMode's helpers: wheel at the machine with no prompt, nobody
+     * else; the GPU clock helper for nobody. */
+    ["com.feralinteractive.GameMode.governor-helper",           "ynnnnn"],
+    ["com.feralinteractive.GameMode.cpu-helper",                "ynnnnn"],
+    ["com.feralinteractive.GameMode.procsys-helper",            "ynnnnn"],
+    ["com.feralinteractive.GameMode.gpu-helper",                "nnnnnn"],
+    /* Administrative applications: one password every five minutes for
      * wheel at the machine, the defaults everywhere else. */
     ["org.gnome.gparted",                                       "KAAAAA"],
     ["org.kde.k3b.updatepermissions",                           "KnnAnn"],
@@ -213,6 +219,9 @@ var RULED = [
     "org.freedesktop.udisks2.open-device",
     "org.freedesktop.udisks2.open-device-system",
     "org.freedesktop.udisks2.modify-device-system",
+    "com.feralinteractive.GameMode.governor-helper",
+    "com.feralinteractive.GameMode.cpu-helper",
+    "com.feralinteractive.GameMode.procsys-helper",
     "org.gnome.gparted",
     "org.kde.k3b.updatepermissions",
     "org.kde.ktexteditor6.katetextbuffer.savefile",

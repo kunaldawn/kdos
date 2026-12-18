@@ -10,7 +10,7 @@
 
 name        = kdos-sounds
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS sound theme — the machine's synthesised voices under their freedesktop names
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

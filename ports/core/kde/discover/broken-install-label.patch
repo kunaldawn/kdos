@@ -1,0 +1,26 @@
+Subject: discover: label a Broken resource's disabled button Install or Remove, not Loading
+
+The Install/Remove action of InstallApplicationButton read
+"Loading…" whenever the resource's state was Broken, and the button
+is disabled in that state. A backend that marks a resource Broken
+because it can never be installed, such as a file that is no package,
+got a disabled button promising that something was still being
+fetched. The action now says Install or Remove in every state, and
+Broken still disables it.
+
+KDOS-only: upstream's PackageKit backend marks a local file still
+being resolved Broken and relies on the "Loading…" label; KDOS builds
+no PackageKit backend.
+
+--- a/discover/qml/InstallApplicationButton.qml
++++ b/discover/qml/InstallApplicationButton.qml
+@@ -25,9 +25,6 @@
+ 
+     readonly property Kirigami.Action action: Kirigami.Action {
+         text: {
+-            if (!root.isStateAvailable) {
+-                return i18nc("State being fetched", "Loading…")
+-            }
+             if (!root.application.isInstalled) {
+                 return i18nc("@action:button", "Install");
+             }

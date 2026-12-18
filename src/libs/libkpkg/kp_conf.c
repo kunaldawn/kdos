@@ -866,8 +866,11 @@ int kp_db_drop_paths(const KpConf *c, const char *pkg, char *const *paths,
 		free(want[i]);
 	free(want);
 
+	/* Another package's entry, replaced whole: rewritten in place, a cut
+	 * part-way would leave that package's entry empty or short while
+	 * nothing of it is in flight. */
 	if (dropped)
-		kb_write_all(file, out.p, out.n);
+		kb_replace_all(file, out.p, out.n);
 	kb_buf_free(&out);
 	free(file);
 	return dropped;

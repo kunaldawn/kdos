@@ -16,20 +16,27 @@ icon: package
 # Features
 
 KDOS is a desktop Linux system you can read from end to end and rebuild on the machine that runs
-it. This page takes it one feature at a time: what each means when you use it, how it works, and
-where the book says more. Every picture is KDOS {{VERSION}}.
-[How KDOS differs](book:01-philosophy/how-kdos-differs.md) sets each choice beside other
-distributions and says what it costs.
+it. This page goes through its features one at a time. Each section says what the feature means
+when you use it, then how it works, then where the book says more. Every picture is KDOS
+{{VERSION}}.
+
+If you want to see each choice set beside other distributions, with what it costs, read
+[How KDOS differs](book:01-philosophy/how-kdos-differs.md).
 
 ## Accents
 
-The whole machine wears one colour scheme, not only its windows. KDOS has {{ACCENTS}} of them,
-called accents: {{ACCENT_NAMES}}. {{DEFAULT_ACCENT}} is the default.
+An accent is a colour scheme for the whole machine, not only for its windows. KDOS has
+{{ACCENTS}} accents: {{ACCENT_NAMES}}. {{DEFAULT_ACCENT}} is the default.
 
-To change it, click a swatch on the KDOS Look page in System Settings, or run `kdos theme amber` in
-a terminal. Plasma, the KDE applications, the open terminals, the wallpaper and the lock screen
-change at once, with no logout. The login screen, the text consoles, the boot splash and the boot
-menu take the new accent the next time each appears.
+You can change the accent in two ways:
+
+- Click a swatch on the KDOS Look page in System Settings.
+- Run `kdos theme amber` in a terminal. This command switches to the accent you name.
+
+Plasma (the KDE desktop), the KDE applications, the open terminals, the wallpaper and the lock
+screen change at once. You do not have to log out. The login screen, the text consoles, the boot
+splash and the boot menu take the new accent the next time each appears.
+
 [The accents](book:02-user-guide/theming.md#the-eight-accents) describes each one, and
 [Theming](book:02-user-guide/theming.md) says what changes when.
 
@@ -43,19 +50,28 @@ crt-shot: phosphor-mode
 
 ## Phosphor mode
 
-One switch makes your screen look like an old CRT monitor. It is off until you turn it on.
+Phosphor mode makes your screen look like an old CRT monitor, the glass picture tube that
+computers had before flat screens. It is one switch, and it is off until you turn it on.
 
-Turn it on from the KDOS Look page or with `kdos phosphor on`. Every frame then gets a soft glow in
-the accent's colour, and Retro, the stronger of its two preset tunings, adds scanlines and curved glass. Windows unfold from a line
-as they open, the desktop warms up like a picture tube after you log in, and the screen collapses
-to a dot as it locks. Bone and Paper, the two accents that do not read as a CRT, give way to
-Phosphor's green while the mode is on; the other accents keep their colours.
+Turn it on from the KDOS Look page or with `kdos phosphor on`. While it is on:
 
-Screenshots and screen recordings still get the plain picture, reduced motion stops the movement,
-and `kdos phosphor off` puts back exactly what it changed.
+- Every frame gets a soft glow in the accent's colour.
+- Retro, the stronger of its two preset tunings, adds scanlines and curved glass.
+- Windows unfold from a line as they open.
+- The desktop warms up like a picture tube after you log in.
+- The screen collapses to a dot as it locks.
 
-It needs a graphics card that KWin can use for 3D. On software rendering it refuses to turn on, so
-a virtual machine needs 3D acceleration (virgl, in QEMU).
+Bone and Paper are the two accents that do not read as a CRT. While the mode is on they give way
+to the green of the Phosphor accent. The other accents keep their colours.
+
+Screenshots and screen recordings still get the plain picture. If you have turned on reduced
+motion, the movement stops. `kdos phosphor off` puts back exactly what the mode changed.
+
+Phosphor mode needs a graphics card that KWin can use for 3D. KWin is the Plasma program that
+draws your windows on the screen. On software rendering, where the processor draws the picture
+and no graphics card helps, the mode refuses to turn on. A virtual machine therefore needs 3D
+acceleration (virgl, in QEMU).
+
 [Phosphor mode](book:02-user-guide/theming.md#phosphor-mode) has the tunings and what they cost.
 
 ::: figure
@@ -65,13 +81,17 @@ phosphor-mode
 ## Built from source
 
 Every program on a KDOS machine comes from a build recipe you can read, and you can compile it
-again yourself.
+again yourself. A recipe says where a program's source code comes from and how to turn it into a
+package.
 
-KDOS is not based on another distribution. Each of its {{PORTS}} packages, from the kernel to
-Plasma, is built from a recipe in [one repository]({{REPO}}), and every source file the recipes
-name is archived with the release. Every package also comes prebuilt, so you never have to compile
-anything unless you want to. The few things that are not compiled here, firmware among them, are
-[listed](book:01-philosophy/why-kdos.md#what-is-not-built-from-source), and
+KDOS is not based on another distribution. It has {{PORTS}} packages, from the kernel (the core of
+the system, which runs the hardware) to Plasma. Each one is built from a recipe in
+[one repository]({{REPO}}), and every source file the recipes name is archived with the release.
+
+Every package also comes prebuilt, so you never have to compile anything unless you want to.
+
+A few things are not compiled here, firmware among them. They are
+[listed](book:01-philosophy/why-kdos.md#what-is-not-built-from-source).
 [KDOS can build KDOS](book:01-philosophy/why-kdos.md#kdos-can-build-kdos) tells how the system
 compiles its own compiler.
 
@@ -82,14 +102,19 @@ caption: Konsole running fastfetch. The packages it counts were all built by kpk
 
 ## No systemd init
 
-Starting the machine is a list of shell scripts you can read from top to bottom, and the boot
+On KDOS, starting the machine is a list of shell scripts you can read from top to bottom. The boot
 splash names each step as it runs, so you can see where a boot stopped.
 
-Most distributions start with systemd. KDOS starts with sysvinit {{SYSVINIT}}, the classic Unix
-init: the first program the kernel runs (PID 1), which here runs numbered scripts in order. A small
-supervisor, `ksvc`, restarts any background service that stops, and elogind gives Plasma the logins
-and sessions it needs. The price: there is no *socket activation*, systemd's way of starting a service when a program
-first connects to its socket, and a crashed program shows no crash dialog.
+The program behind this is the init: the first program the kernel runs, also known as PID 1. Most
+distributions use systemd as their init. KDOS uses sysvinit {{SYSVINIT}}, the classic Unix init,
+which here runs numbered scripts in order. Two more programs work beside it:
+
+- A small supervisor, `ksvc`, restarts any background service that stops.
+- elogind gives Plasma the logins and sessions it needs.
+
+This choice has a price. There is no *socket activation*, which is systemd's way of starting a
+service when a program first connects to its socket. A crashed program also shows no crash dialog.
+
 [Init and service supervision](book:01-philosophy/how-kdos-differs.md#init-and-service-supervision)
 compares this with other distributions, and
 [rcS and the service scripts](book:03-architecture/boot-and-init.md#rcs-and-the-service-scripts)
@@ -101,14 +126,19 @@ splash
 
 ## musl with GNU tools
 
-A small C library underneath, and the commands you already know on top.
+KDOS puts a small C library underneath and the commands you already know on top.
 
-The C library is the code every program on the system is built on. Most distributions use glibc;
-KDOS uses musl {{MUSL}}, one small enough to read. On top of it are the full GNU commands
-(coreutils, grep, sed, gawk, findutils, tar and the rest) and util-linux, so everyday commands take
-the same options as on any other Linux system. The price: a program shipped only as a ready-made
-glibc binary, such as most commercial software and AppImages, runs only in a box (a Debian
-container, below) or not at all.
+The C library is the code every program on the system is built on. Most distributions use glibc.
+KDOS uses musl {{MUSL}}, which is small enough to read.
+
+On top of musl are the full GNU commands (coreutils, grep, sed, gawk, findutils, tar and the rest)
+and util-linux, the standard collection of Linux system tools. Everyday commands therefore take
+the same options as on any other Linux system.
+
+The price falls on programs that are shipped only as a ready-made glibc binary, such as most
+commercial software and AppImages (applications packed into one file that you run directly). A
+program like that runs only in a box (a Debian container, described below) or not at all.
+
 [The C library](book:01-philosophy/how-kdos-differs.md#the-c-library) and
 [The core userland](book:01-philosophy/how-kdos-differs.md#the-core-userland) say why.
 
@@ -119,14 +149,23 @@ caption: kdos version names the release, the kernel, the C library and the userl
 
 ## Plasma, the KDOS way
 
-A complete KDE desktop, set up by KDOS, with keyboard routes to most of it.
+You get a complete KDE desktop, set up by KDOS, with keyboard routes to most of it.
 
-KDOS ships KDE Plasma {{PLASMA}} and nearly all of the KDE Gear {{GEAR}} applications, on Wayland
-only; older X11 programs run through Xwayland. KDOS adds its own settings pages, widgets and
-effects, and three *desks*, whole panel layouts you switch between: **KDOS**, one panel along the
-bottom; **Dock**, a top bar and a floating dock; and **Tiling**, which lays every window out edge
-to edge. KRunner, the search box on `Meta+Space` (`Meta` is the Windows key), also takes commands
-in plain words, such as `desk dock` or `install gimp`.
+KDOS ships KDE Plasma {{PLASMA}} and nearly all of the KDE Gear {{GEAR}} applications. The desktop
+runs on Wayland only. Wayland is the current way for Linux programs to put windows on the screen,
+and X11 is the older one. Older X11 programs run through Xwayland, a program that shows X11
+windows on a Wayland desktop.
+
+KDOS adds its own settings pages, widgets and effects. It also adds three *desks*. A desk is a
+whole panel layout, and you switch between them:
+
+- **KDOS** has one panel along the bottom.
+- **Dock** has a top bar and a floating dock.
+- **Tiling** lays every window out edge to edge.
+
+KRunner is the search box on `Meta+Space` (`Meta` is the Windows key). On KDOS it also takes
+commands in plain words, such as `desk dock` or `install gimp`.
+
 [The desks](book:02-user-guide/desktop.md#the-desks) and
 [KRunner and the KDOS runner](book:02-user-guide/desktop.md#krunner-and-the-kdos-runner) have the
 details.
@@ -137,26 +176,40 @@ desk-tiling
 
 ## Updates you can undo
 
-On a machine installed with two system slots, an update that does not start is undone by itself,
-and you can go back to the previous version whenever you like.
+On a machine installed with two system slots, an update that does not start is undone by itself.
+You can also go back to the previous version whenever you like.
 
-A *system slot* is a complete copy of the system. The installer makes two when it erases a whole
-disk of {{DISK}} or more ({{DISK_NOSWAP}} with no swap) with its **Two system slots** option ticked, which it is by default; that
-layout puts the system on LVM, Linux's volume manager. An update is written whole into the slot you
-are not running, while you keep working, and the next start tries it. It is kept once the desktop,
-or on a computer without automatic login the login screen, has stayed up for a minute; otherwise
-the next start goes back to the version that worked. Nothing updates until you choose to.
+A *system slot* is a complete copy of the system. The installer makes two slots when both of these
+are true:
+
+- It erases a whole disk of {{DISK}} or more ({{DISK_NOSWAP}} with no swap, the disk space Linux
+  uses as extra memory).
+- Its **Two system slots** option is ticked, which it is by default.
+
+The two-slot layout puts the system on LVM, Linux's volume manager.
+
+An update then works like this:
+
+1. The update is written whole into the slot you are not running, while you keep working.
+2. The next start tries the updated slot.
+3. The update is kept once the desktop has stayed up for a minute. On a computer without automatic
+   login, the login screen staying up for a minute counts instead. If neither happens, the next
+   start goes back to the version that worked.
+
+Nothing updates until you choose to.
 
 The limits:
 
 - Without automatic login, a desktop that breaks only after you log in
-  [is not undone on its own](book:06-reference/known-gaps.md#without-automatic-login-a-desktop-that-breaks-only-after-a-login-is-not-rolled-back);
+  [is not undone on its own](book:06-reference/known-gaps.md#without-automatic-login-a-desktop-that-breaks-only-after-a-login-is-not-rolled-back).
   System Settings' System Versions page takes you back by hand.
 - An install beside another system, on a smaller disk, or with that option off has one slot and no
-  undo: an update is written over the running system.
+  undo. An update is written over the running system.
 - Going back has been tested on virtual machines with UEFI firmware only, never on a real
-  computer's firmware. On BIOS, a new kernel that fails before its initramfs (the small startup
-  system it loads first) is not undone by itself: you pick the previous version from the boot menu.
+  computer's firmware. Firmware is the software built into a computer that starts it. UEFI is the
+  current kind and BIOS is the older one.
+- On BIOS, a new kernel that fails before its initramfs (the small startup system it loads first)
+  is not undone by itself. You pick the previous version from the boot menu.
 - Moving an installed machine from one published release to the next has not been tested yet.
 
 [A/B slot selection](book:03-architecture/boot-and-init.md#ab-slot-selection) and
@@ -168,19 +221,25 @@ installer-disk
 
 ## Software three ways
 
-Install what you need the way you prefer: prebuilt, compiled on your machine, or from Debian in a
-box.
+You can install what you need the way you prefer: prebuilt, compiled on your machine, or from
+Debian in a box.
 
-- **Prebuilt.** Any of the {{PORTS}} packages, downloaded from the release's signed package server:
-  one at a time in Discover or with `sudo kdos update install <name>`, or in {{GROUPS}} ready-made
-  groups, such as `office`, from the installer or with `sudo kdos update install office`.
+- **Prebuilt.** Any of the {{PORTS}} packages, downloaded from the release's signed package
+  server. Install one at a time in Discover, Plasma's software centre, or with
+  `sudo kdos update install <name>`. Or install one of the {{GROUPS}} ready-made groups, such as
+  `office`, from the installer or with `sudo kdos update install office`. The `sudo` in front runs
+  the command as the administrator.
 - **Built here.** The same recipe, compiled on your machine.
-- **In a box.** A box is a container of its own that runs a Debian application, built from
+- **In a box.** A box is a container of its own that runs a Debian application. A container is an
+  isolated environment with its own set of files, kept apart from the rest of the system. A box is
+  built from
   Debian's packages when you install it, over the network. KDOS's catalogue sets up {{APPS}}, and
   Discover offers most other Debian desktop applications too.
 
-There is no Flatpak or Snap. [Adding software](page:download#adding-software) shows the commands,
-and [Where applications come from](book:02-user-guide/applications.md#where-applications-come-from)
+There is no Flatpak or Snap, two application formats that other distributions offer.
+
+[Adding software](page:download#adding-software) shows the commands, and
+[Where applications come from](book:02-user-guide/applications.md#where-applications-come-from)
 compares the three.
 
 ::: figure
@@ -189,17 +248,24 @@ discover-app
 
 ## Signed end to end
 
-A KDOS package or update you install is what the release built, and the machine checks that before
-it installs anything.
+A KDOS package or update you install is what the release built. The machine checks that before it
+installs anything.
 
-The recipe tree, the package index and every update image are signed, and every package is checked
-against the hash the signed index records, so a KDOS machine refuses anything that was changed on
-the way. It also refuses a recipe tree older than the one it has, so an old one cannot be replayed
-to hold back fixes. The ISO's checksum list is signed too, for you to
-[check before you boot it](page:download#check-it).
+The check rests on signatures and hashes. A signature shows that a file comes from the release and
+has not been altered. A hash is a short fingerprint worked out from a file's contents, so a changed
+file gives a different hash. KDOS uses them like this:
 
-The limits are as plain: no Secure Boot, no SELinux or AppArmor in use and no security-advisory
-service, and fixes arrive with a new release.
+- The recipe tree, the package index and every update image are signed.
+- Every package is checked against the hash the signed index records. A KDOS machine therefore
+  refuses anything that was changed on the way.
+- The machine also refuses a recipe tree older than the one it has, so an old one cannot be
+  replayed to hold back fixes.
+- The checksum list of the ISO, the disc image you download, is signed too, for you to
+  [check before you boot it](page:download#check-it).
+
+The limits are stated as plainly: no Secure Boot, no SELinux or AppArmor in use and no
+security-advisory service, and fixes arrive with a new release.
+
 [Signing and trust](book:03-architecture/security-model.md#signing-and-trust) and
 [What is not protected](book:03-architecture/security-model.md#what-is-not-protected) cover both.
 
@@ -210,12 +276,13 @@ caption: Discover installs KDOS packages and system updates, each checked agains
 
 ## Two books
 
-KDOS comes with its own manual, and it describes the system as it is, not as it was.
+KDOS comes with its own manual, and the manual describes the system as it is today.
 
-*The KDOS book*, {{PARTS}} parts and {{CHAPTERS}} chapters, says what KDOS is and why, how to use it
-and how every part works, and is updated with the code it describes. Every KDOS machine carries it,
-readable offline. *KDOS from Scratch* builds the system phase by phase, with an entry for every
-package, as HTML and as a PDF.
+- *The KDOS book* has {{PARTS}} parts and {{CHAPTERS}} chapters. It says what KDOS is and why, how
+  to use it and how every part works. It is updated with the code it describes. Every KDOS machine
+  carries it, readable offline.
+- *KDOS from Scratch* builds the system phase by phase, with an entry for every package. It comes
+  as HTML and as a PDF.
 
 ::: figure
 okular

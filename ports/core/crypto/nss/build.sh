@@ -27,7 +27,7 @@ install -m644 Linux*/lib/*.chk "$PKG/usr/lib/"
 cp -RL public/nss/* private/nss/* "$PKG/usr/include/nss/"
 chmod 644 "$PKG"/usr/include/nss/*
 install -m755 Linux*/bin/nss-config "$PKG/usr/bin/"
-install -m755 Linux*/bin/{certutil,cmsutil,crlutil,modutil,pk12util,signtool,signver,ssltap} \
+install -m755 Linux*/bin/{certutil,cmsutil,crlutil,modutil,pk12util,signver,ssltap} \
 	"$PKG/usr/bin/"
 install -m644 Linux*/lib/pkgconfig/nss.pc "$PKG/usr/lib/pkgconfig/"
 rm -f "$PKG/usr/lib/libnssckbi.so" "$PKG/usr/lib/libnssckbi-testlib.so"

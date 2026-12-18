@@ -1,0 +1,16 @@
+Subject: Make the crash button's null pointer with static_cast from nullptr
+
+reinterpret_cast cannot convert std::nullptr_t, and musl's C++ NULL is
+nullptr, so reinterpret_cast<volatile int *>(NULL) does not compile.
+
+--- a/src/plugins/coreplugin/systemsettings.cpp
++++ b/src/plugins/coreplugin/systemsettings.cpp
+@@ -305,7 +305,7 @@
+         crashButton = new QPushButton("CRASH!!!");
+         QObject::connect(crashButton, &QPushButton::clicked, [] {
+             // do a real crash
+-            volatile int *a = reinterpret_cast<volatile int *>(NULL);
++            volatile int *a = static_cast<volatile int *>(nullptr);
+             *a = 1;
+         });
+     }

@@ -1,0 +1,38 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/sdk — what the KDOS SDK container image carries
+# ---------------------------------
+#
+#   <port>...        ports, any number to a line
+#   phase <dir>      every port script/phases/<dir>'s list names
+#   src <area>       every recipe under src/<area>
+#
+# The same syntax as ports/base. The image holds these and their closure
+# over `depends =`, a ports/buildonly port followed only where this file
+# names it; script/lib/imageset.py --seeds ports/sdk computes it and
+# 70_image/115_sdk.sh writes the closure's files out of build/fs into
+# kdos-sdk-<tag>.tar.xz. The image runs the build from 00_cross (`make
+# build`) and the vendoring toolchains of ports/fetch, so a tool either
+# execs and nothing here names is missing from every build run inside it.
+#
+# A port named here that does not exist fails preflight. A line starting
+# with '#' and a blank line are skipped.
+
+# The builder: what 00_cross and 10_bootstrap run on the host side, what
+# script/chroot/exec.sh mounts and enters the chroot with, and what kdosbuild
+# execs.
+bash coreutils grep sed gawk findutils diffutils patch which
+make gcc binutils musl musl-utils bison flex m4 texinfo
+tar xz zstd gzip bzip2 unzip rsync util-linux
+python3 ca-certificates curl git nano
+linux
+
+# The vendoring toolchains ports/fetch runs, and what their builds load.
+rust go nodejs ghc cabal-install python3-pip
+cmake ninja pkgconf patchelf
+openssl libffi gmp ncurses numactl

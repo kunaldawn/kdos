@@ -130,6 +130,32 @@ private Q_SLOTS:
         QVERIFY(value(slot, "otherVersion").isEmpty());
     }
 
+    /* A one-root install has a boot state with slot A alone: kdos-bootctl
+     * publishes it configured, and the second slot empty. That is still one
+     * system, said as About says it, never "Running slot A, confirmed". */
+    void slotStatusOnOneRootInstall()
+    {
+        writeFile(QStringLiteral("bootstate-single.json"),
+                  "{\"configured\": true, \"active\": \"a\", \"trying\": null, \"attempts\": 0, \"bootnext\": false, "
+                  "\"slot_a\": \"AAAA-1111\", \"slot_b\": \"\", \"crypt_a\": \"\", \"crypt_b\": \"\", "
+                  "\"running\": \"a\", \"next\": \"a\", \"failed\": null, \"entry\": null, \"slots\": {"
+                  "\"a\": {\"state\": \"running\", \"title\": \"KDOS 0.2.14 (slot A)\", \"version\": \"0.2.14\"}, "
+                  "\"b\": {\"state\": \"empty\", \"title\": \"KDOS (slot B)\", \"version\": null}}}\n");
+        qputenv("KDOS_BOOTSTATE_PUB", m_dir.filePath(QStringLiteral("bootstate-single.json")).toUtf8());
+        auto *single = new KdosPlugin(this, {});
+        /* The plugin took the path as it was made; a failed comparison
+         * below must not leave it set for the cases after this one. */
+        qputenv("KDOS_BOOTSTATE_PUB", m_dir.filePath(QStringLiteral("no-bootstate.json")).toUtf8());
+        QCoreApplication::processEvents();
+        const KSysGuard::SensorObject *slot = single->containers().first()->object(QStringLiteral("slot"));
+        QVERIFY(slot);
+        QCOMPARE(value(slot, "status"), QStringLiteral("This machine boots one system; it has no A/B slots"));
+        QCOMPARE(value(slot, "running"), QStringLiteral("One root"));
+        QVERIFY(value(slot, "other").isEmpty());
+        QVERIFY(value(slot, "otherVersion").isEmpty());
+        delete single;
+    }
+
     /* The live medium has no boot state either, and says so as itself. */
     void slotStatusOnTheLiveMedium()
     {

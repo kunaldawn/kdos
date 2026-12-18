@@ -10,7 +10,7 @@
 
 name        = netsurf
 version     = 3.11
-release     = 1
+release     = 2
 source      = https://download.netsurf-browser.org/netsurf/releases/source/$name-$version-src.tar.gz
 sha256      = c28a626aefee428d053b13f88b5c440922245976522d12eaf137cfd32d201cb2  netsurf-3.11.tar.gz
 description = Web browser with its own layout engine, on GTK 3

@@ -1,9 +1,10 @@
 ## About
 
-Kompare compares two files or folders, or reads a diff or patch, and shows the differences side by
-side, with each change linked between the panes. Hunks can be applied to or removed from the
-destination one at a time, and a patch can be saved. Its comparison view is also a KParts component
-other programs embed.
+Kompare shows the differences between two files or two folders side by side, with each change
+linked between the panes. It can also read a diff or patch, a text file that lists the changes
+between two versions. You can apply hunks, the separate blocks of change, to the destination or
+remove them from it one at a time, and save a patch. Its comparison view is also a KParts
+component, a part that other programs embed.
 
 ## Flags
 
@@ -14,16 +15,17 @@ other programs embed.
 
 ## Patches
 
-The desktop entry's `StartupWMClass` is upstream's `kompare`, but the window's Wayland app_id is
-`org.kde.kompare`, the desktop file name that KAboutData derives from the `apps.kde.org` home page
-and the component name; `app-id.patch` sets the class to the app_id so the task manager matches the
-window to its entry.
+The desktop entry's `StartupWMClass` is upstream's `kompare`, but the window's Wayland app_id, the
+name the window reports to the desktop, is `org.kde.kompare`. That is the desktop file name that
+KAboutData derives from the `apps.kde.org` home page and the component name. `app-id.patch` sets
+the class to the app_id so the task manager matches the window to its entry.
 
 ## Notes
 
-Parsing diffs and comparing files is [libkomparediff2](#port-libkomparediff2), required at 6.0 or
-later; the two move to a new release together. Kompare installs two shared libraries of its own,
-`libkomparedialogpages` and `libkompareinterface`, which its part and its application share.
+Parsing diffs and comparing files is the work of [libkomparediff2](#port-libkomparediff2), which
+Kompare requires at 6.0 or later. The two move to a new release together. Kompare installs two
+shared libraries of its own, `libkomparedialogpages` and `libkompareinterface`, which its part and
+its application share.
 
-`kdoctools_install(po)` still builds the handbook in every translated language; kpkg's language
+`kdoctools_install(po)` still builds the handbook in every translated language. kpkg's language
 rule removes `/usr/share/doc/HTML/<lang>/` from the package.

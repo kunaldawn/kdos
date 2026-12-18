@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pyqt6-sip
-version     = 13.12.0
+version     = 13.13.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pyqt6-sip/pyqt6_sip-$version.tar.gz
-sha256      = a7ad45c1e3cec3a2473d37ea9870b6c3baeccc560298623c8eb59265714c06e2  python3-pyqt6-sip-13.12.0.tar.gz
+sha256      = 83c3c9cb93b6c631af7048084fb0f234b610a01edbf9b2b44c4ee4bda4197efe  python3-pyqt6-sip-13.13.1.tar.gz
 description = The sip runtime module every PyQt6 extension is linked through
 homepage    = https://github.com/Python-SIP/sip
 license     = BSD-2-Clause

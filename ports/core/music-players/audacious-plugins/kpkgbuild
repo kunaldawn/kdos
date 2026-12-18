@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = audacious-plugins
-version     = 4.6.1
+version     = 4.6.2
 release     = 1
 source      = https://distfiles.audacious-media-player.org/$name-$version.tar.bz2
-sha256      = 22e58a8a2c3f3caa9687434353618c822963cc8846cd239de36d4e8e5bd166a6  audacious-plugins-4.6.1.tar.bz2
+sha256      = c295c65bdaae71775b4fa9eb206799c627b383c4f45444d637c714196daf8077  audacious-plugins-4.6.2.tar.bz2
 description = Audacious decoders, outputs, effects and the Qt interface — without them the player opens no window and plays nothing
 homepage    = https://audacious-media-player.org/
 license     = BSD-2-Clause AND GPL-2.0-or-later AND GPL-3.0-or-later

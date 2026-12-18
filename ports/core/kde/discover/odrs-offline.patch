@@ -6,6 +6,8 @@ whose cache is older than a day, whatever backends are loaded. With
 [Software] FetchOdrsRatings=false in discoverrc nothing is requested and an
 existing cache is still parsed; the key defaults to true.
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/appstream/OdrsReviewsBackend.cpp
 +++ b/libdiscover/appstream/OdrsReviewsBackend.cpp
 @@ -17,8 +17,10 @@

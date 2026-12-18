@@ -10,10 +10,10 @@
 
 
 name        = libical
-version     = 4.0.5
+version     = 4.0.8
 release     = 1
 source      = https://github.com/libical/libical/releases/download/v$version/$name-$version.tar.gz
-sha256      = cc09a3ac41d60e6144e644bd3fcf97d47106d659c4a0b8965102581401e67c9c  libical-4.0.5.tar.gz
+sha256      = cd486bb3ece8256c34f1a236e174992c66ecb46b592a65f3f55d24d49eb66a5d  libical-4.0.8.tar.gz
 description = Reference implementation of the iCalendar and vCard formats
 homepage    = https://libical.github.io/libical/
 license     = MPL-2.0 OR LGPL-2.1-only

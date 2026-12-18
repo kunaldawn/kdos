@@ -22,7 +22,6 @@ cmake -S . -B build -G Ninja \
 	-D BUILD_FUZZING=OFF \
 	-D CRASH_AUTO_TEST=OFF \
 	-D BUILD_DESIGNERPLUGIN=OFF \
-	-D BUILD_RUN_QMLLINT=OFF \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

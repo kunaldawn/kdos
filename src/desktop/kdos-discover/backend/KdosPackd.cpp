@@ -62,7 +62,16 @@ PackdRequest::PackdRequest(const QString &request, QObject *parent, int timeoutM
         done(i18n("kdos-packd is not running (%1)", m_socket.errorString()));
     });
     m_timer.start(timeoutMs);
-    m_socket.connectToServer(socketPath());
+    // Connected from the event loop: a socket that is not there fails inside
+    // connectToServer, and a failure reported from this constructor would
+    // reach no caller, since send() has not returned the request yet; the
+    // refresh waiting on it would never land.
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            m_socket.connectToServer(socketPath());
+        },
+        Qt::QueuedConnection);
 }
 
 void PackdRequest::done(const QString &error)

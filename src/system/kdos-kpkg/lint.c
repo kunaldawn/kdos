@@ -23,8 +23,8 @@
  *             for one file.
  *   modes     a regular file without o+r that is neither setuid nor setgid; a
  *             regular file under a bin directory with no x bit; a non-sticky
- *             o+w path; a `*.orig` or `*.rej` file. Each outside its
- *             allowlist below.
+ *             o+w path, with no exception; a `*.orig` or `*.rej` file. Each
+ *             but the o+w path outside its allowlist below.
  *   pkg-config  a `.pc` with an empty Version, `/usr/local` or
  *             `/var/cache/kpkg` in it, or the tree LDFLAGS in a Libs line; and
  *             any module `pkgconf --cflags --libs` cannot resolve as uid 65534.
@@ -96,13 +96,6 @@ static const char *const ALLOW_NOEXEC[] = {
 	"usr/bin/sdcdb*.el",		/* sdcc: Emacs Lisp for sdcdb          */
 	"usr/bin/ALLCALL7.TXT",		/* wsjtx: read beside its programs     */
 	"usr/bin/sounds/*",		/* wsjtx: read beside its programs     */
-	NULL
-};
-
-/* World-writable on purpose. tetris-bsd is not setgid, so its score file
- * must be writable by every player or no score is ever saved. */
-static const char *const ALLOW_WORLD_WRITABLE[] = {
-	"var/games/tetris-bsd.scores",
 	NULL
 };
 
@@ -281,8 +274,7 @@ static void check_mode(const char *rel, const char *cpath, const struct stat *st
 	if (S_ISLNK(m))
 		return;
 
-	if ((m & S_IWOTH) && !(m & S_ISVTX) &&
-	    !matches(ALLOW_WORLD_WRITABLE, cpath))
+	if ((m & S_IWOTH) && !(m & S_ISVTX))
 		fail("%s: mode %04o: world-writable", rel, m & 07777);
 
 	if ((m & S_IWGRP) && !(m & S_ISGID) && !under(cpath, "var/games"))

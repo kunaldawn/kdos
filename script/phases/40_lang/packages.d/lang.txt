@@ -25,6 +25,9 @@
 duktape
 luajit
 
+# The JavaScript engine yt-dlp runs its YouTube challenge solver in.
+quickjs-ng
+
 # The JavaScript package manager.
 yarn
 

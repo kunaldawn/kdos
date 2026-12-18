@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kconfigwidgets
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = a9aa37565702ac1353c36cf16cc968c8aa336d33bcab9d0ff5419dd0b1dc92df  kconfigwidgets-6.31.0.tar.xz
+sha256      = 9d7f60aec2c8153e944d0916852942abb7a28459146b1383f3c540e49dd3da8d  kconfigwidgets-6.32.0.tar.xz
 description = KDE Frameworks: widgets for configuration dialogs
 homepage    = https://invent.kde.org/frameworks/kconfigwidgets
 license     = LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.0-only AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

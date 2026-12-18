@@ -40,6 +40,21 @@ Answers::Answers(QObject *parent)
 {
 }
 
+bool Answers::storeKept() const
+{
+    return m_alienApps && !m_oem && m_username == QLatin1String("kdos");
+}
+
+bool Answers::storeUndecided() const
+{
+    return m_alienApps && !m_oem && m_username.isEmpty();
+}
+
+QString Answers::probeKey() const
+{
+    return m_swap + QLatin1Char(' ') + QString::number(m_swapMb) + QLatin1Char(' ') + QString::number(storeKept());
+}
+
 /*
  * THE KEYS kinstall-core's conf.c reads, and only those: an unknown key is
  * named on kinstall's standard error and installs that setting's default.
@@ -47,11 +62,6 @@ Answers::Answers(QObject *parent)
  * from the XKB layout. `reboot = 0`: the Done page offers the restart, and an
  * install that rebooted by itself would take the page with it.
  */
-QString Answers::probeKey() const
-{
-    return m_swap + QLatin1Char(' ') + QString::number(m_swapMb) + QLatin1Char(' ') + QString::number(m_alienApps);
-}
-
 QString Answers::toText() const
 {
     QString t;
@@ -73,6 +83,7 @@ QString Answers::toText() const
     t += line("luks", flag(m_luks));
     if (m_luks) {
         t += line("luks_passphrase", m_luksPassphrase);
+        t += line("luks_console_ack", flag(m_luksConsoleAck));
     }
     t += line("hostname", m_hostname);
     t += line("oem", flag(m_oem));
@@ -93,6 +104,7 @@ QString Answers::toText() const
     t += line("alien_apps", flag(m_alienApps));
     t += line("apps", m_apps.isEmpty() ? QStringLiteral("none") : m_apps.join(QLatin1Char(' ')));
     t += line("groups", m_groups.isEmpty() ? QStringLiteral("none") : m_groups.join(QLatin1Char(' ')));
+    t += line("ports", m_ports.isEmpty() ? QStringLiteral("none") : m_ports.join(QLatin1Char(' ')));
     t += line("reboot", QStringLiteral("0"));
     return t;
 }
@@ -135,6 +147,16 @@ void Answers::setReservedNames(const QStringList &names)
     }
 }
 
+bool Answers::secretFits(const QString &secret)
+{
+    return secret.toUtf8().size() <= 127;
+}
+
+bool Answers::fullnameFits(const QString &name)
+{
+    return name.toUtf8().size() <= 63;
+}
+
 bool Answers::fullnameOk(const QString &name)
 {
     for (const QChar c : name) {
@@ -166,44 +188,17 @@ QString Answers::suggestUsername(const QString &fullname)
     return out;
 }
 
-void Answers::setGroupChosen(const QString &group, bool chosen)
+void Answers::setPicks(const QVariantMap &picks)
 {
-    if (chosen == m_groups.contains(group)) {
+    const QStringList groups = picks.value(QStringLiteral("groups")).toStringList();
+    const QStringList ports = picks.value(QStringLiteral("ports")).toStringList();
+    const QStringList apps = picks.value(QStringLiteral("apps")).toStringList();
+    if (groups == m_groups && ports == m_ports && apps == m_apps) {
         return;
     }
-    if (chosen) {
-        m_groups.append(group);
-    } else {
-        m_groups.removeAll(group);
-    }
-    Q_EMIT changed();
-}
-
-void Answers::suggestGroups(const QStringList &groups)
-{
-    for (const QString &g : groups) {
-        if (!m_suggested.contains(g)) {
-            setGroupChosen(g, true);
-        }
-    }
-    for (const QString &g : std::as_const(m_suggested)) {
-        if (!groups.contains(g)) {
-            setGroupChosen(g, false);
-        }
-    }
-    m_suggested = groups;
-}
-
-void Answers::setAppChosen(const QString &group, bool chosen)
-{
-    if (chosen == m_apps.contains(group)) {
-        return;
-    }
-    if (chosen) {
-        m_apps.append(group);
-    } else {
-        m_apps.removeAll(group);
-    }
+    m_groups = groups;
+    m_ports = ports;
+    m_apps = apps;
     Q_EMIT changed();
 }
 

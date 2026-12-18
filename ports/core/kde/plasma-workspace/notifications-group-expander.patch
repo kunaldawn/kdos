@@ -14,10 +14,8 @@ a row joins or leaves it:
 
 - NotificationGroupingProxyModel reports the group's size on every
   child. When tryToGroup adds a row to a group it announces
-  GroupChildrenCountRole on all of the group's children, and when a
-  member is removed it announces it on all remaining children, the
-  range taken from the group's own child count, not the number of
-  top-level rows.
+  GroupChildrenCountRole on all of the group's children, as upstream
+  does on all remaining children when a member is removed.
 - NotificationGroupCollapsingProxyModel computes
   ExpandedGroupChildrenCountRole as its row count under the group, so
   it re-announces that role, with IsGroupExpandedRole, after a source
@@ -36,6 +34,8 @@ which holds whatever the sections are.
 The next row is read from the model, which QML does not track, so the
 list keeps a revision that every layout change, move, insertion, removal
 and reset bumps, and the binding reads it.
+
+To offer upstream: plasma/plasma-workspace.
 
 --- a/applets/notifications/FullRepresentation.qml
 +++ b/applets/notifications/FullRepresentation.qml
@@ -145,12 +145,3 @@ and reset bumps, and the binding reads it.
              }
  
              return true;
-@@ -229,7 +233,7 @@
-                             Q_EMIT dataChanged(parent, parent);
- 
-                             // Signal children count change for all other items in the group.
--                            Q_EMIT dataChanged(index(0, 0, parent), index(rowMap.count() - 1, 0, parent), {Notifications::GroupChildrenCountRole});
-+                            Q_EMIT dataChanged(index(0, 0, parent), index(rowMap.at(j)->count() - 1, 0, parent), {Notifications::GroupChildrenCountRole});
-                         }
- 
-                         break;

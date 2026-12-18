@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = chess-tui
-version     = 2.7.1
+version     = 2.9.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/thomas-mauran/chess-tui/archive/refs/tags/$version.tar.gz
-sha256      = 471b6280c8aa0979956b85d54dfd216855a47f8517a9a1d3e5286e4044adaac5  chess-tui-2.7.1.tar.gz
-sha256      = c12350c04e769be046cd8b23e9b4752d3f57bd8ff484fc4bf602ba4abad34c97  chess-tui-vendor-2.7.1.tar.xz
+sha256      = 6ffe4c1b7177ed3a546c0b1b82f22f595c16de3989404e49041aacf7624a7584  chess-tui-2.9.0.tar.gz
+sha256      = 808cd3c443252d343bd4bdd1145af12eba754b13f8cabae22ba7c8e3db317a6a  chess-tui-vendor-2.9.0.tar.xz
 description = Chess in a terminal, against Stockfish or a second player
 homepage    = https://thomas-mauran.github.io/chess-tui/
 license     = MIT

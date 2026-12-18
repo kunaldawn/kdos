@@ -58,3 +58,4 @@ rnnoise
 libbs2b
 stk
 iir1
+zita-convolver

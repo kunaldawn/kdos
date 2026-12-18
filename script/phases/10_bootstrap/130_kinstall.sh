@@ -34,22 +34,24 @@ if [ -f "$MARK/kinstall" ] && [ "${KDOS_REPLAY:-0}" != "1" ]; then
 fi
 
 SRC=$WORKSPACE/src/system/kdos-installer
-CORE=$WORKSPACE/src/system/kinstall-core
+CORE=$SRC/kinstall-core
+APPBOX=$SRC/appbox
 LIBS=$WORKSPACE/src/libs
 OUT=$BUILD_DIR/tmp/kinstall
 
 # THE CATALOGUE READER IS COMPILED IN, not shelled out to. The installer runs
 # before anything it would call exists, on the first bootable image, so it reads
 # the catalogue itself; catalogue.c links against kb_* alone, so carrying it
-# costs no library this program does not already have. Its header lives with
-# kdos-appbox, which is why that directory is on the include path and is not a
-# dependency on the rest of that program.
+# costs no library this program does not already have. It and its header are
+# kdos-appbox's, reached through the links in $SRC/appbox, the only part of
+# that program compiled in.
 #
-# EVERY .c IN $SRC AND $CORE IS COMPILED, by glob and never by name.
-# src/system/kdos-installer/build.sh builds this same program from these same
-# two directories as a port, archiving $CORE into libkinstall-core.a first, and
-# the two must compile the same sources — only the flags and the archive step
-# differ. A name list in either place omits the next file added on one side
+# EVERY .c IN $SRC AND $CORE IS COMPILED, by glob and never by name. $CORE
+# and $APPBOX are links inside the port's own directory, so the port's recipe
+# hash covers them. src/system/kdos-installer/build.sh builds this same program
+# from these same directories as a port, archiving $CORE into
+# libkinstall-core.a first, and the two must compile the same sources — only
+# the flags and the archive step differ. A name list in either place omits the next file added on one side
 # alone, and the 10_bootstrap kinstall and the packaged one stop being the same
 # program, with only a link error or a silently absent page to say so.
 $KDOS_TARGET-gcc \
@@ -57,10 +59,10 @@ $KDOS_TARGET-gcc \
     -fstack-protector-strong -fstack-clash-protection \
     -Wl,-O1,--as-needed,-z,now,-z,pack-relative-relocs -Wl,--build-id=sha1 \
     -I"$LIBS"/libkbase -I"$LIBS"/libktui -I"$LIBS"/libkcolor -I"$SRC" \
-    -I"$CORE" -I"$WORKSPACE"/src/system/kdos-appbox \
+    -I"$CORE" -I"$APPBOX" \
     -o "$OUT" \
     "$SRC"/*.c "$CORE"/*.c \
-    "$WORKSPACE"/src/system/kdos-appbox/catalogue.c \
+    "$APPBOX"/catalogue.c \
     "$LIBS"/libkbase/*.c "$LIBS"/libktui/*.c "$LIBS"/libkcolor/*.c
 
 install -Dm755 "$OUT" $SYSROOT/usr/bin/kinstall

@@ -16,16 +16,27 @@ CONF="/etc/nftables.conf"
 # THE FALLBACK WHEN THE RULESET DOES NOT LOAD. At boot nothing is loaded yet,
 # so "keep the current ruleset" would mean no input filter at all, while sshd
 # and every other listener start. With no `inet filter` table in the kernel,
-# this loads the shipped file without its drop-ins, the part an administrator
-# edits least; when that does not load either, the minimal drop policy below:
-# answers to this machine's own connections, loopback, the ICMP that IPv4 and
-# IPv6 need to work, and the DHCPv6 client. Either way the service reports
-# [FAIL], since the ruleset that was asked for is not the one running.
+# this puts back the table the last stop removed, which is what a restart
+# whose start fails finds; with no such copy, as at boot, it loads the shipped
+# file without its drop-ins, the part an administrator edits least; when that
+# does not load either, the minimal drop policy below: answers to this
+# machine's own connections, loopback, the ICMP that IPv4 and IPv6 need to
+# work, and the DHCPv6 client. Either way the service reports [FAIL], since the
+# ruleset that was asked for is not the one running.
 FALLBACK=/run/nftables-fallback.nft
+# The table `stop` removed, as `nft list` printed it. /run is a tmpfs, so a
+# boot never finds one, and a start that loads the file removes it: the copy
+# stands in only for a ruleset that failed to load after a stop.
+STOPPED=/run/nftables-stopped.nft
 
 load_fallback() {
     if "$NFT" list table inet filter >/dev/null 2>&1; then
         echo "[FAIL] $NAME: $CONF does not load — keeping the current ruleset"
+        return
+    fi
+    if [ -s "$STOPPED" ] && "$NFT" -c -f "$STOPPED" 2>/dev/null &&
+        "$NFT" -f "$STOPPED"; then
+        echo "[FAIL] $NAME: $CONF does not load — put back the ruleset the stop removed"
         return
     fi
     grep -v '^[[:space:]]*include[[:space:]]' "$CONF" > "$FALLBACK"
@@ -90,7 +101,7 @@ case "$1" in
         rm -f /tmp/nft-check.$$
 
         echo "[KDOS] Loading $NAME ruleset..."
-        "$NFT" -f "$CONF"
+        "$NFT" -f "$CONF" && rm -f "$STOPPED"
         ;;
     stop)
         # The firewall's own table is deleted, not a saved-state restore: the
@@ -99,8 +110,19 @@ case "$1" in
         # a firewall is. Only `inet filter` goes — `flush ruleset` would also
         # take netavark's NAT for running containers and NetworkManager's for
         # the hotspot, which are not this firewall's to remove.
+        #
+        # The table is listed into $STOPPED first, root's alone, for the
+        # start that follows: a restart is this stop and then a start, and a
+        # start whose file does not load would otherwise find no table to keep
+        # and drop every rule the drop-ins added, the services the Firewall
+        # page opened among them.
         if [ -x "$NFT" ]; then
             echo "[KDOS] Removing $NAME ruleset..."
+            if (umask 077 && "$NFT" list table inet filter > "$STOPPED.new") 2>/dev/null; then
+                mv -f "$STOPPED.new" "$STOPPED"
+            else
+                rm -f "$STOPPED.new"
+            fi
             "$NFT" delete table inet filter 2>/dev/null
         fi
         ;;

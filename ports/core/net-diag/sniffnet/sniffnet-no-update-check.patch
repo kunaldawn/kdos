@@ -1,16 +1,17 @@
+Subject: Report no release status instead of asking GitHub for one
+
 --- a/src/utils/check_updates.rs
 +++ b/src/utils/check_updates.rs
-@@ -10,10 +10,10 @@
+@@ -11,9 +11,10 @@
      name: String,
  }
  
--/// Calls a method to check if a newer release of Sniffnet is available on GitHub
--/// and updates application status accordingly
+-/// Checks whether a newer release of Sniffnet is available on GitHub
 +/// Reports no release status: the check asks GitHub over the network, and a
 +/// build that works offline never makes that request
- pub async fn set_newer_release_status() -> Option<bool> {
--    is_newer_release_available(6, 30).await
-+    None
+ pub async fn is_newer_release_available() -> UpdateStatus {
+-    is_newer_release_available_inner(6, 30).await
++    UpdateStatus::Unknown
  }
  
- /// Checks if a newer release of Sniffnet is available on GitHub
+ async fn is_newer_release_available_inner(

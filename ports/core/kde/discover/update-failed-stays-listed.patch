@@ -7,6 +7,8 @@ not change, which it does not after a refused or failed update: the page
 listed nothing, with Update All still enabled, until a refresh. A failed
 transaction now reports None, as a cancelled one does.
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/resources/StandardBackendUpdater.cpp
 +++ b/libdiscover/resources/StandardBackendUpdater.cpp
 @@ -120,13 +120,17 @@

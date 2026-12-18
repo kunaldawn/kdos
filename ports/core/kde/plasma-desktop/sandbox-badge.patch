@@ -7,6 +7,8 @@ roles: "In box: <box>" for a KDOS box, "Flatpak: <id>" for a Flatpak, and
 window. A libtaskmanager without the roles answers nothing and the line is
 not drawn.
 
+To offer upstream: plasma/plasma-desktop, with the plasma-workspace half.
+
 diff -ruN a/applets/taskmanager/qml/Task.qml b/applets/taskmanager/qml/Task.qml
 --- a/applets/taskmanager/qml/Task.qml	2026-11-01 16:37:15.382722201 +0530
 +++ b/applets/taskmanager/qml/Task.qml	2026-11-01 16:37:15.414449232 +0530

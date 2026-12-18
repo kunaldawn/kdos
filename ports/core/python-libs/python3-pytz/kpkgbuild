@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pytz
-version     = 2026.4
+version     = 2026.6
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pytz/pytz-$version.tar.gz
-sha256      = 464303645bafafd72418898368b2429458f709cf1eb6a15372fbcc396b64da63  python3-pytz-2026.4.tar.gz
+sha256      = 3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284  python3-pytz-2026.6.tar.gz
 description = The Olson time zone database for python datetime
 homepage    = https://pythonhosted.org/pytz/
 license     = MIT

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fcitx5-gtk
-version     = 5.1.7
+version     = 5.1.8
 release     = 1
 source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
-sha256      = bda5aae72886d0f046e896c48461ffa257ecaa6045e17827ffe27f1530172c42  fcitx5-gtk-5.1.7.tar.zst
+sha256      = 30624b941effec61e45c6f3e7012ae819c9f8809e34ee8bc39eba9d237bf6b11  fcitx5-gtk-5.1.8.tar.zst
 description = Fcitx 5 input-method modules for GTK 3 and GTK 4
 homepage    = https://github.com/fcitx/fcitx5-gtk
 license     = LGPL-2.1-or-later

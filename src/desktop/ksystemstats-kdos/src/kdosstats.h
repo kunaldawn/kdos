@@ -145,6 +145,9 @@ struct SlotState {
     QString next;
     bool trial = false;
     int attempts = 0;
+    /* The boot state names no second root (the other slot is `empty`): a
+     * one-root install, which has no A/B slots to speak of. */
+    bool single = false;
 };
 
 SlotState kdosParseSlotState(const QByteArray &json);

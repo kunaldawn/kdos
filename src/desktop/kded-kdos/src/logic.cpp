@@ -110,6 +110,20 @@ bool startAllowed(QList<qint64> &starts, qint64 now, int max, qint64 windowMs)
     return true;
 }
 
+QStringList limitDialogArgs(const QString &title, const QString &text, const QString &startLabel, const QString &closeLabel)
+{
+    return {QStringLiteral("--title"),
+            title,
+            QStringLiteral("--icon"),
+            QStringLiteral("plasmashell"),
+            QStringLiteral("--yes-label"),
+            startLabel,
+            QStringLiteral("--no-label"),
+            closeLabel,
+            QStringLiteral("--warningyesno"),
+            text};
+}
+
 bool accountOnlyRun(const QString &markerPath, bool firstEvaluation, bool forced)
 {
     return firstEvaluation && !forced && !QFileInfo::exists(markerPath);

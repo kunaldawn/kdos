@@ -10,7 +10,7 @@
 
 name        = kdos-transcribe
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Transcribe in the file manager's menu for audio and video, offline, while a speech model is installed
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

@@ -79,7 +79,6 @@ ac_add_options --disable-jack
 ac_add_options --disable-sndio
 
 ac_add_options --with-system-nspr
-ac_add_options --with-system-nss
 ac_add_options --with-system-icu
 ac_add_options --with-system-ffi
 ac_add_options --with-system-libevent

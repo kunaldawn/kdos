@@ -9,7 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/import-ecdh-key.patch"
 ./configure \
 	--prefix=/usr \
 	--sysconfdir=/etc \

@@ -486,28 +486,34 @@ static void keyboards(void)
 
 	CHECK(ks_xkb_to_vt("gb", "", a, sizeof(a)) && !strcmp(a, "uk") &&
 	      ks_xkb_to_vt("us", "dvorak", a, sizeof(a)) && !strcmp(a, "dvorak") &&
-	      ks_xkb_to_vt("de", "", a, sizeof(a)) && !strcmp(a, "de-latin1") &&
-	      ks_xkb_to_vt("de", "nodeadkeys", a, sizeof(a)) &&
+	      ks_xkb_to_vt("de", "", a, sizeof(a)) &&
 	      !strcmp(a, "de-latin1-nodeadkeys") &&
 	      ks_xkb_to_vt("ch", "", a, sizeof(a)) && !strcmp(a, "sg-latin1") &&
 	      ks_xkb_to_vt("ch", "fr", a, sizeof(a)) &&
 	      !strcmp(a, "fr_CH-latin1") &&
 	      ks_xkb_to_vt("us,de", ",nodeadkeys", a, sizeof(a)) && !strcmp(a, "us"),
-	      "XKB to the console: the table, the name itself, its -latin1 form, "
-	      "and the first of several layouts");
+	      "XKB to the console: libkbase's table, for the first of several "
+	      "layouts");
 	CHECK(ks_xkb_to_vt("de", "mac", a, sizeof(a)) && !strcmp(a, "de-latin1") &&
 	      ks_xkb_to_vt("ch", "de_nodeadkeys", a, sizeof(a)) &&
-	      !strcmp(a, "sg-latin1"),
-	      "a variant the console has no map for still finds the layout's");
-	CHECK(ks_keymap_installed("de") && ks_keymap_installed("dk") &&
-	      ks_keymap_installed("pt") &&
-	      ks_xkb_to_vt("de", "", a, sizeof(a)) && !strcmp(a, "de-latin1") &&
+	      !strcmp(a, "sg-latin1") &&
 	      ks_xkb_to_vt("dk", "", a, sizeof(a)) && !strcmp(a, "dk-latin1") &&
 	      ks_xkb_to_vt("pt", "", a, sizeof(a)) && !strcmp(a, "pt-latin1"),
-	      "an 8-bit -latin1 map is taken over kbd's bare 7-bit one: "
-	      "de, dk and pt");
-	CHECK(!ks_xkb_to_vt("it", "", a, sizeof(a)) && !a[0],
-	      "a layout with no installed console map leaves the console alone");
+	      "each variant takes its own row, and the 8-bit map is the row's "
+	      "where kbd's bare name is 7-bit (dk) or the OLPC laptop's (pt)");
+	CHECK(ks_xkb_to_vt("ara", "", a, sizeof(a)) && !strcmp(a, "us") &&
+	      ks_xkb_to_vt("th", "", a, sizeof(a)) && !strcmp(a, "us"),
+	      "a layout with no kbd map of its own sets the console to us");
+	CHECK(!ks_xkb_to_vt("it", "", a, sizeof(a)) && !a[0] &&
+	      ks_keymap_installed("fr") &&
+	      !ks_xkb_to_vt("fr", "", a, sizeof(a)) && !a[0] &&
+	      !ks_xkb_to_vt("us", "colemak", a, sizeof(a)) && !a[0],
+	      "a row whose map is not installed leaves the console alone, "
+	      "however near another installed name");
+	CHECK(!ks_xkb_to_vt("de", "nosuchvariant", a, sizeof(a)) && !a[0] &&
+	      !ks_xkb_to_vt("xx", "", a, sizeof(a)) && !a[0],
+	      "a pair the table does not hold gives no map, never the "
+	      "layout's");
 
 	memset(&x, 0, sizeof(x));
 	strcpy(x.layout, "de,us");

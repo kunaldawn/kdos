@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = fcitx5-rime
+version     = 5.1.17
+release     = 1
+source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
+sha256      = 564b53c00784214550f88c0a6d7e90e8087e84223c267c732fc2d96b201f380d  fcitx5-rime-5.1.17.tar.zst
+description = Rime input for fcitx5: Chinese through Rime's schemas, Luna Pinyin, Bopomofo and Cangjie among them
+homepage    = https://github.com/fcitx/fcitx5-rime
+license     = LGPL-2.1-or-later
+depends     = cmake extra-cmake-modules pkgconf fcitx5 librime rime-data gettext

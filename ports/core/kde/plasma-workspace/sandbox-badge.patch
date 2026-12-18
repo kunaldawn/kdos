@@ -9,6 +9,8 @@ app id changes. They name where the entry launches, which is what a tooltip
 line needs; the compositor's security context stays the authority on what a
 running window is.
 
+To offer upstream: plasma/plasma-workspace, with the kwin, kdecoration and breeze halves.
+
 diff -ruN a/libtaskmanager/abstracttasksmodel.cpp b/libtaskmanager/abstracttasksmodel.cpp
 --- a/libtaskmanager/abstracttasksmodel.cpp	2026-11-01 16:35:55.026068948 +0530
 +++ b/libtaskmanager/abstracttasksmodel.cpp	2026-11-01 16:36:09.435969824 +0530

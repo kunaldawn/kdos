@@ -64,7 +64,9 @@ DESK_Y=$((H / 3))
 
 echo "==> $SIZE: the panel at y=$PANEL_Y, Start at x=$START_X, the clock at x=$CLOCK_X"
 
-exec docker run --rm --device /dev/kvm -v "$PWD:/kdos" -w /kdos \
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
+# shellcheck disable=SC2046 # engine.sh prints a list of arguments
+exec "$ENGINE" run --rm --pull=never $(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm) -v "$PWD:/kdos" -w /kdos \
 	kdos-qemu-py:latest python3 testing/vnc-shot.py --size "$SIZE" \
 	\
 	--sleep 5 --shot "/kdos/$OUT/01-welcome.png" \

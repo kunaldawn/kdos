@@ -8,6 +8,8 @@ order, as its accessible name and its tooltip; the custom-colour indicator
 is named "Custom accent color", and the picker "Choose a custom accent
 color…", with the same text as its tooltip.
 
+To offer upstream: plasma/plasma-workspace.
+
 --- a/kcms/colors/ui/AccentColorUI.qml
 +++ b/kcms/colors/ui/AccentColorUI.qml
 @@ -129,8 +129,25 @@

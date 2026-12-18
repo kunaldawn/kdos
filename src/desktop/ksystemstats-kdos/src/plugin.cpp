@@ -409,10 +409,10 @@ void KdosPlugin::updateSlots()
     if (f.open(QIODevice::ReadOnly)) {
         s = kdosParseSlotState(f.read(64 * 1024));
     }
-    if (!s.configured) {
-        /* No boot state: the live medium, or an install with one root. Each
-         * is said as what it is, and the version running is os-release's,
-         * since there is no slot to carry one. */
+    if (!s.configured || s.single) {
+        /* No boot state, or one that names no second root: the live medium,
+         * or an install with one root. Each is said as what it is, as About
+         * says it, and the version running is os-release's. */
         for (auto *p : {m_slotRunning, m_slotRunningVersion, m_slotRunningState, m_slotOther, m_slotOtherVersion, m_slotOtherState, m_slotNext}) {
             p->setValue(QString());
         }

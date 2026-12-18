@@ -45,11 +45,6 @@ DESTDIR=$PKG cmake --install build
 for icon in org.kde.marble.behaim org.kde.marble.maps; do
 	svg="$PKG/usr/share/icons/hicolor/scalable/apps/$icon.svg"
 	[ -f "$svg" ] || { echo "marble: $icon.svg was not installed" >&2; exit 1; }
-	for s in 48 128 256; do
-		install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-		rsvg-convert -w $s -h $s "$svg" \
-			-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/$icon.png"
-	done
 done
 
 cat > "$PKG/usr/share/applications/org.kde.marble.desktop" <<'DESKTOP'

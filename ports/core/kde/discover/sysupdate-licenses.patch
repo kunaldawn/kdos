@@ -7,6 +7,8 @@ metadata licenses as bare SPDX strings, which the page reads as nothing,
 so the Licenses field of a system update stays empty. Return
 AppStreamUtils::licenses() of the component instead.
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateResource.cpp
 +++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateResource.cpp
 @@ -14,6 +14,8 @@

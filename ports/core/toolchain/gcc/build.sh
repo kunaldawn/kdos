@@ -36,8 +36,8 @@ cd       build
 	CFLAGS_FOR_TARGET="${CFLAGS/-std=gnu[0-9][0-9]/}" \
 	CXXFLAGS_FOR_TARGET="$CXXFLAGS" \
 	LDFLAGS_FOR_TARGET="$LDFLAGS"
-make LIBGCC2_DEBUG_CFLAGS=-g0
-make DESTDIR=$PKG install LIBGCC2_DEBUG_CFLAGS=-g0
+make
+make DESTDIR=$PKG install
 
 install -m644 ../gcc/doc/{gcc,g++,gfortran}.1 -t "$PKG/usr/share/man/man1"
 install -d "$PKG/usr/share/info"
@@ -49,3 +49,11 @@ ln -sv /usr/bin/gcc $PKG/usr/bin/cc
 
 install -d "$PKG/usr/share/gdb/auto-load/usr/lib"
 mv "$PKG"/usr/lib/libstdc++.so.*-gdb.py "$PKG/usr/share/gdb/auto-load/usr/lib/"
+
+find "$PKG/usr/bin" "$PKG/usr/lib" -type f -print0 |
+	while IFS= read -r -d '' f; do
+		IFS= read -r -n 4 magic < "$f" || :
+		case $magic in
+		$'\177ELF' | '!<ar') strip --strip-debug --enable-deterministic-archives "$f" ;;
+		esac
+	done

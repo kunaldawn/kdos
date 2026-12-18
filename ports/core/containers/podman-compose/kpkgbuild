@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = podman-compose
+version     = 1.6.0
+release     = 1
+source      = https://files.pythonhosted.org/packages/source/p/podman-compose/podman_compose-$version.tar.gz
+sha256      = c83fd9bcbaa635100d581ce52a7a4b712ee0d457481232aff392efe3ebc5a217  podman-compose-1.6.0.tar.gz
+description = Run compose files with podman — the provider behind podman compose
+homepage    = https://github.com/containers/podman-compose
+license     = GPL-2.0-only
+depends     = python3 python3-pip python3-setuptools python3-dotenv python3-yaml podman

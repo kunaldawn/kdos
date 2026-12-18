@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-cython
-version     = 3.3.0
+version     = 3.3.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/c/cython/cython-$version.tar.gz
-sha256      = eed0d93fbca7087f143b42c34b05a825849bdf17f101572c2105acfa49aa88b8  python3-cython-3.3.0.tar.gz
+sha256      = e789d9fd939b74fb8c572fc2b689e3b14bd141ba95243693a546064c8179a1d3  python3-cython-3.3.2.tar.gz
 description = The C extension compiler numpy is written against
 homepage    = https://pypi.org/project/Cython/
 license     = Apache-2.0

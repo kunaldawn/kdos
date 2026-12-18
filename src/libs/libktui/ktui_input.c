@@ -428,9 +428,9 @@ static void paste_feed(void)
  *
  * BIT 8 IS SUPER in the kitty keyboard protocol and META under xterm's
  * modifyOtherKeys. Both are mapped to KT_MOD_SUPER: a terminal calling the key
- * beside Alt "meta" is describing the same physical key this desktop's chords
- * are bound to, and refusing it would leave the chords unreachable on the
- * terminals that use the older name.
+ * beside Alt "meta" is describing the same physical key, and refusing it
+ * would leave a Super chord unreachable on the terminals that use the older
+ * name.
  *
  * 16 AND ABOVE ARE DROPPED — hyper, meta-as-a-fifth-modifier, caps lock and
  * num lock. The chord table has no name for any of them, so letting their
@@ -719,8 +719,7 @@ static int decode(KtuiEvent *ev)
 	/*
 	 * `CSI <codepoint> ; <modifiers>[:<event>] u` — the kitty form, and the
 	 * only one that carries Super with an ordinary letter. Without it
-	 * Super+q and Super+Return arrive as nothing at all, which is fifteen
-	 * of this desktop's seventeen chords on any view that is a terminal.
+	 * Super+q and Super+Return arrive as nothing at all.
 	 */
 	case 'u': {
 		int cp = par[0];

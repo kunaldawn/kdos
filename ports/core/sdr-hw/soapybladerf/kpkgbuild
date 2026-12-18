@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = soapybladerf
-version     = 0.4.2
+version     = 0.4.4
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/pothosware/SoapyBladeRF/archive/refs/tags/soapy-bladerf-$version.tar.gz
-sha256      = ca348b30d3a5b84fc5632c97b55db21008af867cad4290641a177576402311b0  soapybladerf-0.4.2.tar.gz
+sha256      = 0aacd07e34d949f49ff8591939cfd082a4960d260659d80b4c5ff684b5124282  soapybladerf-0.4.4.tar.gz
 description = The SoapySDR module for the bladeRF family, through libbladeRF
 homepage    = https://github.com/pothosware/SoapyBladeRF
 license     = LGPL-2.1-or-later

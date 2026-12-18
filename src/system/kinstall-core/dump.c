@@ -18,8 +18,9 @@
  * — could only be answered by watching it. Both are answered here, headless,
  * before any front end takes the screen and before anything is written. The
  * graphical installer builds its pages from the same dumps: `probe` for the
- * disks, `apps` for the groups, `look` for the accents and desks, and `plan`
- * for its summary, so it offers exactly what this backend accepts.
+ * disks, `apps` for the groups, `resolve` for what the picks bring, `look`
+ * for the accents and desks, and `plan` for its summary, so it offers
+ * exactly what this backend accepts.
  *
  * ONE TRAVERSAL, TWO RENDERINGS. `--json` is a flag on these dumps, not a
  * second walk over the same data: the loops below branch on it per field. A
@@ -144,7 +145,8 @@ void ki_dump_probe_text(void)
 	printf("network       %s\n", ki_sys.network ? "default route up"
 						 : "none");
 	printf("cpu           %s (%d threads)\n", ki_sys.cpu, ki_sys.cores);
-	printf("memory        %llu MB\n", ki_sys.mem_kb / 1024);
+	printf("memory        %llu MB%s\n", ki_sys.mem_kb / 1024,
+	       ki_mem_low() ? "  (under the 4 GB KDOS needs)" : "");
 	printf("session       %s\n", ki_sys.live ? "live" : "installed");
 	printf("payload       %llu MB (appbox %llu MB)\n",
 	       ki_sys.payload_kb / 1024, ki_sys.appbox_kb / 1024);
@@ -211,9 +213,12 @@ void ki_dump_probe_json(void)
 	kb_buf_str(&b, "  \"cpu\": ");
 	kb_json_str(&b, ki_sys.cpu);
 	/* `cores` counts logical CPUs, which every face calls threads; the
-	 * key keeps the name the graphical installer reads. */
-	kb_buf_printf(&b, ", \"cores\": %d, \"memory_kb\": %llu,\n",
-		      ki_sys.cores, ki_sys.mem_kb);
+	 * key keeps the name the graphical installer reads. Under
+	 * `memory_low_kb` a front end warns that the machine is under the
+	 * 4 GB KDOS needs, and keeps no line of its own. */
+	kb_buf_printf(&b, ", \"cores\": %d, \"memory_kb\": %llu, "
+		      "\"memory_low_kb\": %llu,\n",
+		      ki_sys.cores, ki_sys.mem_kb, KI_MEM_LOW_KB);
 	kb_buf_printf(&b, "  \"live\": %s, \"payload_kb\": %llu, "
 		      "\"appbox_kb\": %llu,\n",
 		      ki_sys.live ? "true" : "false", ki_sys.payload_kb,
@@ -427,6 +432,7 @@ static void plan_dump(int json)
 	 * three gigabytes of applications. */
 	ki_apps_enter();
 	ki_groups_enter();
+	ki_ports_enter();
 	/* The same call the wizard makes on its way to the install page, so
 	 * the steps listed here are the steps that would run — including which
 	 * ones these answers skip. */
@@ -458,8 +464,8 @@ static void plan_dump(int json)
 		/* What the filesystem choice actually turns into. A dump is
 		 * what ends up in a bug report, and "fs btrfs" alone does not
 		 * say which mkfs will run or what lands in fstab. */
-		printf("mkfs          %s %s -L KDOS\n", ki_fs(cfg.fstype)->mkfs,
-		       ki_fs(cfg.fstype)->force);
+		printf("mkfs          %s %s %s KDOS\n", ki_fs(cfg.fstype)->mkfs,
+		       ki_fs(cfg.fstype)->force, ki_fs(cfg.fstype)->label);
 		printf("fstab root    %s %s 0 %d\n", cfg.fstype,
 		       ki_fs(cfg.fstype)->opts, ki_fs(cfg.fstype)->passno);
 		printf("esp           %s%s\n", esp,
@@ -526,11 +532,13 @@ static void plan_dump(int json)
 		       : !cfg.autologin ? "the login screen"
 		       : cfg.autologin_lock ? "automatic, into a locked session"
 					    : "automatic");
+		printf("screen reader %s\n",
+		       cfg.screen_reader ? "on, from the login screen" : "off");
 		printf("keyboard      %s%s%s%s%s\n", cfg.keymap,
 		       cfg.xkb_layout[0] ? ", session " : "", cfg.xkb_layout,
 		       cfg.xkb_variant[0] ? " " : "", cfg.xkb_variant);
 		printf("theme         %s   desk %s   appbox %s\n", cfg.theme,
-		       cfg.desk, cfg.with_appbox ? "yes" : "no");
+		       cfg.desk, ki_store_kept() ? "yes" : "no");
 		printf("services off  %s\n", svc.n ? svc.p : "-");
 		/* THE APPLICATIONS, WHAT THEY COST AND HOW THEY WILL ARRIVE.
 		 * `plan` is what somebody pastes into a bug report, and the
@@ -556,6 +564,8 @@ static void plan_dump(int json)
 		 * binhost is named and answers, and recorded otherwise. */
 		printf("groups        %s\n",
 		       ki_groups_chosen() ? cfg.groups : "(none chosen)");
+		printf("ports         %s\n",
+		       ki_ports_chosen() ? cfg.ports : "(none chosen)");
 		printf("dry run       %s\n", cfg.dry_run ? "yes" : "no");
 		if (bad)
 			printf("refused       %s\n", problem);
@@ -640,6 +650,8 @@ static void plan_dump(int json)
 	kb_buf_printf(&b, ", \"wheel\": %s, \"root_locked\": %s",
 		      cfg.user_wheel ? "true" : "false",
 		      cfg.root_locked ? "true" : "false");
+	kb_buf_printf(&b, ", \"screen_reader\": %s",
+		      cfg.screen_reader ? "true" : "false");
 	kb_buf_printf(&b, ", \"autologin\": %s, \"autologin_lock\": %s",
 		      cfg.autologin && !cfg.oem ? "true" : "false",
 		      cfg.autologin_lock ? "true" : "false");
@@ -652,27 +664,44 @@ static void plan_dump(int json)
 	kb_buf_str(&b, ", \"desk\": ");
 	kb_json_str(&b, cfg.desk);
 	kb_buf_printf(&b, ", \"appbox\": %s, \"dry_run\": %s",
-		      cfg.with_appbox ? "true" : "false",
+		      ki_store_kept() ? "true" : "false",
 		      cfg.dry_run ? "true" : "false");
 	kb_buf_str(&b, ",\n  \"apps\": [");
 	{
 		static const char *const ROUTE[] = { "none", "pending" };
+		char want[sizeof(cfg.apps)];
+		char *tok, *save;
 		int first = 1;
 
-		for (int i = 0; i < ki_ngroup; i++) {
-			if (!ki_group[i].chosen)
-				continue;
+		/* What is recorded, in its order: cfg.apps after
+		 * ki_apps_collect(), a group ticked whole as its id, its
+		 * applications and their estimate, and each application chosen
+		 * alone as its id, one application. */
+		kb_strlcpy(want, ki_apps_route() == APPS_NONE ? "" : cfg.apps,
+			   sizeof(want));
+		for (tok = strtok_r(want, " ", &save); tok;
+		     tok = strtok_r(NULL, " ", &save)) {
+			const KiAppRow *r = ki_app_row(tok);
+			int napp = 1;
+			unsigned long long bytes = r ? r->bytes : 0;
+
+			for (int i = 0; i < ki_ngroup; i++)
+				if (!strcmp(ki_group[i].id, tok)) {
+					napp = ki_group[i].napp;
+					bytes = ki_group[i].bytes;
+					break;
+				}
 			kb_buf_printf(&b, "%s\n    {\"id\": ", first ? "" : ",");
 			first = 0;
-			kb_json_str(&b, ki_group[i].id);
-			kb_buf_printf(&b, ", \"apps\": %d", ki_group[i].napp);
-			kb_buf_printf(&b, ", \"bytes\": %llu}",
-				      ki_group[i].bytes);
+			kb_json_str(&b, tok);
+			kb_buf_printf(&b, ", \"apps\": %d", napp);
+			kb_buf_printf(&b, ", \"bytes\": %llu}", bytes);
 		}
-		/* ONE TRAVERSAL, TWO RENDERINGS: the same groups the text form
+		/* ONE TRAVERSAL, TWO RENDERINGS: the same picks the text form
 		 * lists, so a disagreement between the two cannot happen. */
-		kb_buf_printf(&b, "%s], \"apps_bytes\": %llu",
-			      first ? "" : "\n  ", ki_apps_bytes());
+		kb_buf_printf(&b, "%s], \"apps_bytes\": %llu, \"apps_count\": %d",
+			      first ? "" : "\n  ", ki_apps_bytes(),
+			      ki_apps_chosen());
 		kb_buf_str(&b, ", \"apps_route\": ");
 		kb_json_str(&b, ROUTE[ki_apps_route()]);
 	}
@@ -688,12 +717,20 @@ static void plan_dump(int json)
 			kb_json_str(&b, ki_native[i].id);
 		}
 	}
-	/* Whether `kdos update` has a binhost to fetch them from, and
-	 * whether there is a network to fetch over (probe.c): with either
-	 * missing they are recorded, and a front end says which. */
-	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s",
+	kb_buf_str(&b, "], \"ports\": [");
+	for (int i = 0; i < ki_ports_chosen(); i++) {
+		kb_buf_str(&b, i ? ", " : "");
+		kb_json_str(&b, ki_port_pick(i));
+	}
+	/* Whether `kdos update` has a binhost to fetch them from, whether
+	 * there is a network to fetch over, and whether that binhost is the
+	 * boot medium's, which needs none (probe.c): with no binhost, or with
+	 * neither a network nor the medium, they are recorded, and a front
+	 * end says which. */
+	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s, \"medium\": %s",
 		      ki_binhost_named ? "true" : "false",
-		      ki_sys.network ? "true" : "false");
+		      ki_sys.network ? "true" : "false",
+		      ki_binhost_medium ? "true" : "false");
 	kb_buf_str(&b, ",\n  \"services_off\": [");
 	if (svc.n)
 		kb_buf_str(&b, svc.p);
@@ -734,8 +771,40 @@ static void plan_dump(int json)
 
 /* ── apps ──────────────────────────────────────────────────────────────── */
 
+/* A size in bytes, or null where it is not known: never 0 for that. */
+static void json_size(KbBuf *b, long long v)
+{
+	if (v >= 0)
+		kb_buf_printf(b, "%lld", v);
+	else
+		kb_buf_str(b, "null");
+}
+
+/* A native group's size: the sum of its members' own packages (the index's
+ * `I:`, ki_index_size()), a member the live root holds adding nothing, -1
+ * when one is not in the index. What the members need besides is the
+ * resolution's to say, and only for what is picked. */
+static long long native_bytes(const KiNative *g)
+{
+	long long t = 0;
+
+	for (int m = 0; m < g->nmembers; m++) {
+		long long v = ki_index_size(g->members[m].name);
+
+		if (v < 0)
+			return -1;
+		if (!g->members[m].present)
+			t += v;
+	}
+	return t;
+}
+
 /* Every group the medium's catalogue offers, ticked as these answers tick
- * them, and the route the ticked ones would take. */
+ * them, with its members, and the route the ticked ones would take; then
+ * the native groups, with theirs, each saying whether the live root holds
+ * it already (`present`), and the ports picked alone. A boxed member's size
+ * the catalogue does not give is null, never 0; a native row's is from the
+ * release's index in the cache (native_bytes()), null with none there. */
 static void apps_dump(int json)
 {
 	static const char *const ROUTE[] = { "none", "pending" };
@@ -743,6 +812,7 @@ static void apps_dump(int json)
 
 	ki_apps_enter();
 	ki_groups_enter();
+	ki_ports_enter();
 	if (!json) {
 		printf("catalogue     %s\n", ki_apps_present ? "present" : "none");
 		for (int i = 0; i < ki_ngroup; i++)
@@ -762,6 +832,8 @@ static void apps_dump(int json)
 			       ki_native[i].why[0] ? " (for " : "",
 			       ki_native[i].why,
 			       ki_native[i].why[0] ? ")" : "");
+		printf("ports         %s\n",
+		       ki_ports_chosen() ? cfg.ports : "(none chosen)");
 		return;
 	}
 	kb_buf_printf(&b, "{\n  \"present\": %s, \"route\": \"%s\", "
@@ -773,9 +845,27 @@ static void apps_dump(int json)
 		kb_buf_str(&b, ", \"desc\": ");
 		kb_json_str(&b, ki_group[i].desc);
 		kb_buf_printf(&b, ", \"apps\": %d, \"bytes\": %llu, "
-			      "\"chosen\": %s}",
+			      "\"chosen\": %s, \"members\": [",
 			      ki_group[i].napp, ki_group[i].bytes,
 			      ki_group[i].chosen ? "true" : "false");
+		for (int m = 0; m < ki_group[i].napps_rows; m++) {
+			const KiAppRow *r = &ki_group[i].apps[m];
+
+			kb_buf_str(&b, m ? ", {\"id\": " : "{\"id\": ");
+			kb_json_str(&b, r->id);
+			kb_buf_str(&b, ", \"name\": ");
+			kb_json_str(&b, r->name);
+			kb_buf_str(&b, ", \"runtime\": ");
+			kb_json_str(&b, r->runtime);
+			if (r->bytes)
+				kb_buf_printf(&b, ", \"bytes\": %llu", r->bytes);
+			else
+				kb_buf_str(&b, ", \"bytes\": null");
+			kb_buf_printf(&b, ", \"chosen\": %s}",
+				      ki_group[i].chosen || r->chosen ? "true"
+								      : "false");
+		}
+		kb_buf_str(&b, "]}");
 	}
 	/* The native groups, beside the catalogue's: installed during the
 	 * install from the release's binhost, never pending unless offline. */
@@ -790,11 +880,196 @@ static void apps_dump(int json)
 			      ki_native[i].nports,
 			      ki_native[i].chosen ? "true" : "false");
 		kb_json_str(&b, ki_native[i].why);
-		kb_buf_str(&b, "}");
+		kb_buf_str(&b, ", \"bytes\": ");
+		json_size(&b, native_bytes(&ki_native[i]));
+		kb_buf_str(&b, ", \"members\": [");
+		for (int m = 0; m < ki_native[i].nmembers; m++) {
+			const char *name = ki_native[i].members[m].name;
+
+			kb_buf_str(&b, m ? ", {\"name\": " : "{\"name\": ");
+			kb_json_str(&b, name);
+			kb_buf_str(&b, ", \"desc\": ");
+			kb_json_str(&b, ki_native[i].members[m].desc);
+			kb_buf_str(&b, ", \"bytes\": ");
+			json_size(&b, ki_index_size(name));
+			kb_buf_printf(&b, ", \"present\": %s}",
+				      ki_native[i].members[m].present
+					      ? "true"
+					      : "false");
+		}
+		kb_buf_str(&b, "]}");
 	}
-	kb_buf_printf(&b, "%s]\n}\n", ki_nnative ? "\n  " : "");
+	kb_buf_printf(&b, "%s],\n  \"ports\": [", ki_nnative ? "\n  " : "");
+	for (int i = 0; i < ki_ports_chosen(); i++) {
+		kb_buf_str(&b, i ? ", " : "");
+		kb_json_str(&b, ki_port_pick(i));
+	}
+	kb_buf_str(&b, "]\n}\n");
 	fwrite(b.p, 1, b.n, stdout);
 	kb_buf_free(&b);
+}
+
+/* ── resolve ───────────────────────────────────────────────────────────── */
+
+static const char *text_size(long long v)
+{
+	return v >= 0 ? kb_human_size((unsigned long long)v) : "unknown";
+}
+
+/* Row `r` onto out[0..*n), unless it is there already. */
+static void boxed_add(const KiAppRow **out, int *n, int max,
+		      const KiAppRow *r)
+{
+	for (int k = 0; k < *n; k++)
+		if (!strcmp(out[k]->id, r->id))
+			return;
+	if (*n < max)
+		out[(*n)++] = r;
+}
+
+/* The boxed applications chosen, each once: a group ticked whole as its
+ * members, then each application chosen alone. Recorded for the first login,
+ * so the resolution lists them beside the packages and resolves nothing. */
+static int boxed_chosen(const KiAppRow **out, int max)
+{
+	char want[sizeof(cfg.apps)];
+	char *tok, *save;
+	int n = 0;
+
+	kb_strlcpy(want, ki_apps_route() == APPS_NONE ? "" : cfg.apps,
+		   sizeof(want));
+	for (tok = strtok_r(want, " ", &save); tok;
+	     tok = strtok_r(NULL, " ", &save)) {
+		const KiAppRow *one = ki_app_row(tok);
+		const KiGroup *g = NULL;
+
+		for (int i = 0; i < ki_ngroup && !g; i++)
+			if (!strcmp(ki_group[i].id, tok))
+				g = &ki_group[i];
+		if (g)
+			for (int m = 0; m < g->napps_rows; m++)
+				boxed_add(out, &n, max, &g->apps[m]);
+		else if (one)
+			boxed_add(out, &n, max, one);
+	}
+	return n;
+}
+
+/*
+ * WHAT THE PICKS BRING (ki_resolve()): every package once, with the picks
+ * that need it and its sizes, the totals, the room left on the target's
+ * root, the picks the release's solver refused, and the boxed applications
+ * recorded beside them. The machine is probed as the plan probes it, so the
+ * room is the plan's; a front end that already has root's payload hands it
+ * on with --payload-kb and the walk is skipped.
+ */
+static void resolve_dump(int json)
+{
+	const KiAppRow *box[512];
+	KiResolution r;
+	KbBuf b = {0};
+	int nbox;
+
+	probe_system();
+	probe_disks();
+	if (disk_by_path(cfg.disk))
+		dump_payload();
+	ki_apps_enter();
+	ki_groups_enter();
+	ki_ports_enter();
+	ki_resolve(&r);
+	nbox = boxed_chosen(box, (int)(sizeof(box) / sizeof(box[0])));
+
+	if (!json) {
+		printf("source        %s\n", r.from_index ? "index" : "recipes");
+		printf("packages      %d\n", r.npkg);
+		for (int i = 0; i < r.npkg; i++) {
+			const KiResPkg *p = &r.pkg[i];
+
+			printf("  %-24s %-16s %10s %10s  %s", p->name,
+			       p->version[0] ? p->version : "-",
+			       text_size(p->download), text_size(p->installed),
+			       p->picked ? "picked" : "");
+			for (int k = 0; k < p->nneeded; k++)
+				printf("%s%s", k ? ", "
+					       : p->picked ? "; needed by "
+							   : "needed by ",
+				       p->needed_by[k]);
+			printf("\n");
+		}
+		printf("download      %s\n", text_size(r.download));
+		printf("installed     %s\n", text_size(r.installed));
+		if (!r.free_known)
+			printf("free after    unknown\n");
+		else if (r.free_after < 0)
+			printf("free after    none: %s short\n",
+			       kb_human_size((unsigned long long)-r.free_after));
+		else
+			printf("free after    %s\n", text_size(r.free_after));
+		for (int i = 0; i < r.nrefused; i++)
+			printf("refused       %s: %s\n", r.refused[i].name,
+			       r.refused[i].why);
+		for (int i = 0; i < nbox; i++)
+			printf("boxed         %s (%s, %s)\n", box[i]->id,
+			       box[i]->runtime[0] ? box[i]->runtime : "base",
+			       box[i]->bytes ? kb_human_size(box[i]->bytes)
+					     : "size unknown");
+		ki_resolution_free(&r);
+		return;
+	}
+	kb_buf_printf(&b, "{\n  \"source\": \"%s\",\n  \"packages\": [",
+		      r.from_index ? "index" : "recipes");
+	for (int i = 0; i < r.npkg; i++) {
+		const KiResPkg *p = &r.pkg[i];
+
+		kb_buf_printf(&b, "%s\n    {\"name\": ", i ? "," : "");
+		kb_json_str(&b, p->name);
+		kb_buf_str(&b, ", \"version\": ");
+		kb_json_str(&b, p->version);
+		kb_buf_printf(&b, ", \"picked\": %s, \"needed_by\": [",
+			      p->picked ? "true" : "false");
+		for (int k = 0; k < p->nneeded; k++) {
+			kb_buf_str(&b, k ? ", " : "");
+			kb_json_str(&b, p->needed_by[k]);
+		}
+		kb_buf_str(&b, "], \"download\": ");
+		json_size(&b, p->download);
+		kb_buf_str(&b, ", \"installed\": ");
+		json_size(&b, p->installed);
+		kb_buf_str(&b, "}");
+	}
+	/* free_after is below 0 by what the packages lack room for. */
+	kb_buf_printf(&b, "%s],\n  \"download\": ", r.npkg ? "\n  " : "");
+	json_size(&b, r.download);
+	kb_buf_str(&b, ", \"installed\": ");
+	json_size(&b, r.installed);
+	kb_buf_str(&b, ", \"free_after\": ");
+	if (!r.free_known)
+		kb_buf_str(&b, "null");
+	else
+		kb_buf_printf(&b, "%lld", r.free_after);
+	kb_buf_str(&b, ",\n  \"refused\": [");
+	for (int i = 0; i < r.nrefused; i++) {
+		kb_buf_str(&b, i ? ", {\"name\": " : "{\"name\": ");
+		kb_json_str(&b, r.refused[i].name);
+		kb_buf_str(&b, ", \"why\": ");
+		kb_json_str(&b, r.refused[i].why);
+		kb_buf_str(&b, "}");
+	}
+	kb_buf_str(&b, "],\n  \"boxed\": [");
+	for (int i = 0; i < nbox; i++) {
+		kb_buf_str(&b, i ? ", {\"id\": " : "{\"id\": ");
+		kb_json_str(&b, box[i]->id);
+		kb_buf_str(&b, ", \"runtime\": ");
+		kb_json_str(&b, box[i]->runtime);
+		kb_buf_str(&b, ", \"bytes\": ");
+		json_size(&b, box[i]->bytes ? (long long)box[i]->bytes : -1);
+		kb_buf_str(&b, "}");
+	}
+	kb_buf_str(&b, "]\n}\n");
+	fwrite(b.p, 1, b.n, stdout);
+	kb_buf_free(&b);
+	ki_resolution_free(&r);
 }
 
 /* ── look ──────────────────────────────────────────────────────────────── */
@@ -817,8 +1092,8 @@ static void look_dump(int json)
 			printf("desk          %s%s\n", ki_desks[i],
 			       i ? "" : "  (default)");
 		printf("reserved      ");
-		for (int i = 0; ki_reserved_names[i]; i++)
-			printf("%s%s", i ? " " : "", ki_reserved_names[i]);
+		for (int i = 0; ki_reserved_names()[i]; i++)
+			printf("%s%s", i ? " " : "", ki_reserved_names()[i]);
 		printf("\n");
 		return;
 	}
@@ -847,11 +1122,59 @@ static void look_dump(int json)
 		kb_json_str(&b, ki_desks[i]);
 	}
 	kb_buf_str(&b, "],\n  \"reserved_names\": [");
-	for (int i = 0; ki_reserved_names[i]; i++) {
+	for (int i = 0; ki_reserved_names()[i]; i++) {
 		kb_buf_str(&b, i ? ", " : "");
-		kb_json_str(&b, ki_reserved_names[i]);
+		kb_json_str(&b, ki_reserved_names()[i]);
 	}
 	kb_buf_str(&b, "]\n}\n");
+	fwrite(b.p, 1, b.n, stdout);
+	kb_buf_free(&b);
+}
+
+/*
+ * THE BOOT PROMPT'S KEYMAP FOR THESE ANSWERS, and what the Encryption page
+ * needs to judge a passphrase against it as it is typed: the table row's
+ * ASCII characters typed on other keys (`differ`) and non-ASCII characters
+ * typed alike (`same`). `judged` is false when ki_console_misses would say
+ * -1, and then every passphrase needs the person's word. No passphrase is
+ * read or written here.
+ */
+static void keymap_dump(int json)
+{
+	char l[64], v[64];
+	const KbKeymap *m;
+	int judged = ki_console_misses("") == 0;
+	KbBuf b = {0};
+
+	snprintf(l, sizeof(l), "%.*s", (int)strcspn(cfg.xkb_layout, ","),
+		 cfg.xkb_layout);
+	snprintf(v, sizeof(v), "%.*s", (int)strcspn(cfg.xkb_variant, ","),
+		 cfg.xkb_variant);
+	m = kb_keymap_for(l, v);
+	if (!json) {
+		printf("keymap        %s\n", ki_console_keymap());
+		printf("layout        %s%s%s%s\n", l[0] ? l : "(none)",
+		       v[0] ? " (" : "", v, v[0] ? ")" : "");
+		printf("judged        %s\n", judged ? "yes" : "no");
+		if (judged && m) {
+			printf("differ        %s\n", m->differ);
+			printf("same          %s\n", m->same);
+		}
+		return;
+	}
+	kb_buf_str(&b, "{\n  \"keymap\": ");
+	kb_json_str(&b, ki_console_keymap());
+	kb_buf_str(&b, ",\n  \"layout\": ");
+	kb_json_str(&b, l);
+	kb_buf_str(&b, ",\n  \"variant\": ");
+	kb_json_str(&b, v);
+	kb_buf_printf(&b, ",\n  \"latin\": %s", m && !m->latin ? "false" : "true");
+	kb_buf_printf(&b, ",\n  \"judged\": %s", judged ? "true" : "false");
+	kb_buf_str(&b, ",\n  \"differ\": ");
+	kb_json_str(&b, judged && m ? m->differ : "");
+	kb_buf_str(&b, ",\n  \"same\": ");
+	kb_json_str(&b, judged && m ? m->same : "");
+	kb_buf_str(&b, "\n}\n");
 	fwrite(b.p, 1, b.n, stdout);
 	kb_buf_free(&b);
 }
@@ -866,6 +1189,7 @@ int ki_dump(const char *what, int json)
 {
 	if (!strcmp(what, "probe")) {
 		probe_system();
+		ki_resolve_prefetch();
 		dump_payload();
 		probe_disks();
 		if (json)
@@ -886,7 +1210,15 @@ int ki_dump(const char *what, int json)
 		look_dump(json);
 		return 0;
 	}
-	fprintf(stderr, "kinstall: --dump takes 'probe', 'plan', 'apps' or "
-			"'look'\n");
+	if (!strcmp(what, "resolve")) {
+		resolve_dump(json);
+		return 0;
+	}
+	if (!strcmp(what, "keymap")) {
+		keymap_dump(json);
+		return 0;
+	}
+	fprintf(stderr, "kinstall: --dump takes 'probe', 'plan', 'apps', "
+			"'resolve', 'look' or 'keymap'\n");
 	return 2;
 }

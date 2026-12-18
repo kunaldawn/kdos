@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = parley
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e60f02e6d253e01ef4ec773f35ba27251975e00d20dbd95e9809a1d01fe8416e  parley-26.08.2.tar.xz
+sha256      = f0afc6860d5d81104033fda7495103c2674345d3af9b84d2c35e01237ecf3f2f  parley-26.12.0.tar.xz
 description = KDE vocabulary trainer — spaced repetition over KVTML word lists, with themes and HTML export
 homepage    = https://apps.kde.org/parley/
 license     = GPL-2.0-or-later

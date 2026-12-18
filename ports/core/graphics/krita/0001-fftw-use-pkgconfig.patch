@@ -3,6 +3,8 @@ From: Leon Marz <main@lmarz.org>
 Date: Fri, 22 Mar 2024 10:52:13 +0100
 Subject: [PATCH] fftw use pkgconfig
 
+KDOS-only: it works round FFTW's installed CMake configuration, which names targets it never defines; the fix belongs in FFTW.
+
 ---
  cmake/modules/FindFFTW3.cmake | 6 +++---
  1 file changed, 3 insertions(+), 3 deletions(-)

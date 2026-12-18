@@ -21,7 +21,9 @@
 #                             leaves running is the user's service manager.
 #   ready STRING              once run has written STRING to FIFO. The logins
 #                             wait until it exits.
-#   stop PID                  at the last logout, unless the user lingers.
+#   stop PID                  at the last logout, unless the user lingers,
+#                             and for every user, lingering or not, when
+#                             turnstiled itself is stopped at shut down.
 #                             PID is the service manager.
 #
 # THE SAME TABLE SHAPE AND THE SAME HELPER. Each NN_name.sh is run with
@@ -90,6 +92,9 @@ PROFILE=${KDOS_USER_PROFILE:-/etc/profile}
 UID_MAX=65534
 READY_EACH=3
 READY_ALL=10
+# The seconds `stop` waits for the manager to end before it stops the
+# services; part of the whole stop kdos-session-wrapper's TEARDOWN_WAIT covers.
+MANAGER_WAIT=5
 
 # What the account this runs as gets, in _share: `all` the user services,
 # `bus` the services in BUS_SERVICES alone, `none` nothing. 0 unless none.
@@ -174,7 +179,7 @@ case "$1" in
             # The manager is this process's sibling and nobody reaps it
             # until this returns, so it is gone once it is a zombie.
             kill -TERM "$2" 2>/dev/null
-            for _ in $(seq 50); do
+            for _ in $(seq $((MANAGER_WAIT * 10))); do
                 _st=Z
                 read -r _ _ _st _ 2>/dev/null < "/proc/$2/stat"
                 [ "$_st" = Z ] && break

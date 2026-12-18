@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-libvirt
-version     = 12.7.0
+version     = 12.9.0
 release     = 1
 source      = https://download.libvirt.org/python/libvirt_python-$version.tar.gz
-sha256      = 03a6800a3cc7657267e2516f579ce95c93d6351182caf03f92a49556685bf8bf  python3-libvirt-12.7.0.tar.gz
+sha256      = 598b85cd1f5e94b97684b725cd45a65f6ab734c6edaa61d4aec98721f30e9401  python3-libvirt-12.9.0.tar.gz
 description = Python binding of the libvirt API — what virt-manager and virt-install drive libvirt through
 homepage    = https://libvirt.org/python.html
 license     = LGPL-2.1-or-later

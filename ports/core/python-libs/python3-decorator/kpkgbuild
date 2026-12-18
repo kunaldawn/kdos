@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-decorator
-version     = 5.3.1
+version     = 5.3.2
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/d/decorator/decorator-$version.tar.gz
-sha256      = 4cbcdd55a6efadb9dbea26b858f4fb3264567b52d69ca0d25b721b553f60ea82  python3-decorator-5.3.1.tar.gz
+sha256      = d9883f1b8259e3bfc42565d0bc6fdc760012008552aa449f75efd2d48319b82b  python3-decorator-5.3.2.tar.gz
 description = Signature-preserving function decorators for Python
 homepage    = https://github.com/micheles/decorator
 license     = BSD-2-Clause

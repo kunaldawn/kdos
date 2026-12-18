@@ -30,28 +30,35 @@
 #
 # THE GOLDENS ARE THE RIG'S. They are written only by testing/atspi/golden.sh,
 # from the shipped image; this never writes one. The development image
-# carries Alpine's KDE build, a point release away from KDOS's at times, so a
-# difference here against a golden is either the change under test or the
-# two builds disagreeing, and a golden.sh run says which.
+# carries the tree's own KDE build, but the compositor is weston, so a
+# difference here against a golden is either the change under test or a page
+# asking KWin for something, and a golden.sh run says which.
 #
 # IMG defaults to $KDOS_ATSPI_IMAGE, then kdos-devdeps:latest. It needs
 # weston with its headless backend and desktop shell, dbus-run-session,
-# at-spi2-core and python3's gi with Atspi; the dumps are written under --out
-# (default build/atspi/headless).
+# at-spi2-core, python3's gi with Atspi, and useradd and su for the account;
+# the dumps are written under --out (default build/atspi/headless).
 # ---------------------------------
 set -eu
 
 if [ "${1:-}" = --inner ]; then
 	shift
 	# ── inside the container ─────────────────────────────────────────────
+	# The install root is /prefix, or `-` for none. One that is not a
+	# directory stops the run: without its plugin path a KCM built there is
+	# never found, and every dump would fail for that reason alone.
+	case ${2:-} in
+	- | '') ;;
+	*)
+		[ -d "$2" ] || { echo "headless: no install root at $2" >&2; exit 64; } ;;
+	esac
 	# Started as root, it makes an account with the caller's uid and runs
 	# itself again as that account: dbus-daemon refuses a uid with no passwd
-	# entry, KWin runs unprivileged as it does in a session, and the dumps on
-	# the bind mount belong to the caller.
+	# entry, the compositor and the clients run unprivileged as in a session,
+	# and the dumps on the bind mount belong to the caller.
 	if [ "$(id -u)" = 0 ]; then
 		u=${RIG_UID:-4242}
 		getent passwd "$u" >/dev/null 2>&1 ||
-			adduser -D -u "$u" rig >/dev/null 2>&1 ||
 			useradd -m -u "$u" rig
 		name=$(getent passwd "$u" | cut -d: -f1)
 		RIG_ARGS="$*"
@@ -70,7 +77,7 @@ if [ "${1:-}" = --inner ]; then
 	if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
 		exec dbus-run-session -- sh "$0" --inner "$runs" "$prefix" "$@"
 	fi
-	if [ -n "$prefix" ] && [ -d "$prefix" ]; then
+	if [ -n "$prefix" ]; then
 		PATH=$prefix/usr/bin:$PATH
 		export QT_PLUGIN_PATH="$prefix/usr/lib/qt6/plugins"
 		export QML_IMPORT_PATH="$prefix/usr/lib/qt6/qml"
@@ -142,13 +149,25 @@ out=${out:-build/atspi/headless}
 rm -rf "$out"
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-pmount=""
-[ -n "$prefix" ] && pmount="-v $prefix:/prefix:ro"
+pmount="" iprefix=-
+[ -n "$prefix" ] && pmount="-v $prefix:/prefix:ro" iprefix=/prefix
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)} || exit 1
+# UNDER A ROOTLESS ENGINE the caller's uid inside is not the caller's outside:
+# an account made with it would be one of the caller's subordinate uids, which
+# cannot write the dumps into $out. Rootless podman starts the container as
+# the caller with a passwd entry (engine.sh user, keep-id), so the inner run
+# skips making one; rootless docker's container root already is the caller,
+# so RIG_UID=0 keeps the run as root.
+rig_uid=$(id -u) user=""
+if [ "$(KDOS_ENGINE=$ENGINE script/lib/engine.sh rootless)" = 1 ]; then
+	rig_uid=0
+	user=$(KDOS_ENGINE=$ENGINE script/lib/engine.sh user)
+fi
 # shellcheck disable=SC2086
-docker run --rm --network none -e RIG_UID="$(id -u)" \
+"$ENGINE" run --rm --pull=never --network none $user -e RIG_UID="$rig_uid" \
 	-v "$PWD:/kdos:ro" -v "$out:/out" $pmount \
 	"$image" sh /kdos/testing/atspi/headless.sh --inner "$runs" \
-	"${prefix:+/prefix}${prefix:--}" "$@" || true
+	"$iprefix" "$@" || true
 
 rc=0
 r=2

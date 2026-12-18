@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kasts
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 667c3bfbccfa62a6ac761ae17f0ee617f0f8e74803e134931067940d1a278da1  kasts-26.08.2.tar.xz
+sha256      = 728561b06a5f1126bdd71aae78e6e3cf09392a30a426dfaf68822ccafb343c2c  kasts-26.12.0.tar.xz
 description = Podcast player — subscriptions, an episode queue, downloads and chapters, on Kirigami
 homepage    = https://apps.kde.org/kasts/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

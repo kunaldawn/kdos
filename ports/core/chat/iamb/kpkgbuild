@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = iamb
-version     = 0.0.12
+version     = 0.13.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/ulyssa/iamb/archive/refs/tags/v$version.tar.gz
-sha256      = 54e3e87eece1aff22e9d6bd6798492a1d23ea5e831e9d0889b51272c7d4f6cdb  iamb-0.0.12.tar.gz
-sha256      = 6934e4094c372c9513e11203046533e78d878eb338c649e13437c65dc9a06395  iamb-vendor-0.0.12.tar.xz
+sha256      = 8e919c19ef90f328d20e6e46720a26f0dea6e61901b8180fedbbacb473f131f1  iamb-0.13.1.tar.gz
+sha256      = c670b31093ec8a01acfd0e25db67a2ca6f412242c712ce2fb4f1d100ca191699  iamb-vendor-0.13.1.tar.xz
 description = Terminal Matrix client with vim key bindings
 homepage    = https://iamb.chat/
 license     = Apache-2.0

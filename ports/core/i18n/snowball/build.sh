@@ -10,7 +10,6 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/libstemmer-library.patch"
-patch -p1 -i "$PORT_SRC/stemtest-fix.patch"
 
 make CFLAGS="$CFLAGS -fPIC"
 

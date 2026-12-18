@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = wcslib
-version     = 8.9
+version     = 8.10
 release     = 1
 source      = $name-$version.tar.bz2::https://www.atnf.csiro.au/computing/software/wcs/wcslib-releases/$name-$version.tar.bz2
-sha256      = 82ac09ce5091b0bf06cec8f5cdeec1dabe1d06ba5dfb7ff2bdb0c1680488807b  wcslib-8.9.tar.bz2
+sha256      = b394d3306da9a52410f056136911496e599b5c48f1cff2f221563697077bbd8d  wcslib-8.10.tar.bz2
 description = The FITS World Coordinate System — pixel to sky, and back
 homepage    = https://www.atnf.csiro.au/computing/software/wcs/
 license     = LGPL-3.0-or-later

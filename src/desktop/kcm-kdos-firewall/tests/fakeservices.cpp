@@ -90,6 +90,10 @@ bool FakePower1::handleMessage(const QDBusMessage &message, const QDBusConnectio
         return true;
     }
     if (member == QLatin1String("ListFirewallKnocks")) {
+        knocksCalls++;
+        if (!answerKnocks) {
+            return true;
+        }
         if (!knocksSupported) {
             connection.send(message.createErrorReply(QDBusError::UnknownMethod, QStringLiteral("no knocks here")));
             return true;

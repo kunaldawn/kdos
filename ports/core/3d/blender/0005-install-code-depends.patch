@@ -1,0 +1,15 @@
+Subject: Drop DEPENDS from the man-page install(CODE) call
+
+install(CODE) takes no DEPENDS argument; CMake 4.5 rejects it and configure
+fails with WITH_DOC_MANPAGE=ON.
+
+--- a/source/creator/CMakeLists.txt
++++ b/source/creator/CMakeLists.txt
+@@ -2293,7 +2293,6 @@
+   )\n\
+ endif()\n\
+ "
+-        DEPENDS blender
+       )
+ 
+       if(WITH_INSTALL_PORTABLE)

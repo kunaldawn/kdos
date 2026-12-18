@@ -145,7 +145,7 @@ int kp_cmd_needs(KpConf *c, int argc, char **argv)
 			who = argv[i];
 	}
 	if (!who || res < 0 || (res && scan)) {
-		printf("Usage: kpkg needs [--root <path>] <package>\n"
+		fprintf(stderr, "Usage: kpkg needs [--root <path>] <package>\n"
 		       "       kpkg needs --resolve [--root <path>] <package>\n"
 		       "       kpkg needs --scan [--root <path>] <package>\n");
 		return 2;

@@ -7,6 +7,8 @@ it reports that localectl could not list them.
 
 Chimera Linux carries the same one-line change for the same layout.
 
+KDOS-only: it reads musl-locales' definitions, at a path only a musl system has.
+
 --- a/kcms/region_language/glibclocaleconstructor.cpp
 +++ b/kcms/region_language/glibclocaleconstructor.cpp
 @@ -156,7 +156,7 @@

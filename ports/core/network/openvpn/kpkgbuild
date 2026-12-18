@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = openvpn
-version     = 2.7.8
+version     = 2.7.10
 release     = 1
 source      = https://swupdate.openvpn.org/community/releases/openvpn-$version.tar.gz
-sha256      = c070d1d2440b5a6fca6c2c68645c98cd492116ac36ef4f0946177115532c8e36  openvpn-2.7.8.tar.gz
+sha256      = 0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63  openvpn-2.7.10.tar.gz
 description = SSL/TLS VPN daemon
 homepage    = https://openvpn.net/
 license     = GPL-2.0-only WITH openvpn-openssl-exception

@@ -1,6 +1,16 @@
+Subject: Port the certificate and signature code to OpenSSL 4
+
+OpenSSL 4's accessors return X509_NAME, X509_NAME_ENTRY, ASN1_STRING,
+ASN1_TYPE and X509_PUBKEY pointers as const, so the pointers that receive
+them are declared const. An ASN1_STRING's bytes and length are read through
+ASN1_STRING_get0_data() and ASN1_STRING_length(), as the struct is opaque. A
+new self-signed certificate builds its name in a fresh X509_NAME and sets it
+with X509_set_subject_name(), because the subject X509_get_subject_name()
+returns is const and cannot be written to.
+
 --- a/Pdf4QtLibCore/sources/pdfcertificatemanager.cpp
 +++ b/Pdf4QtLibCore/sources/pdfcertificatemanager.cpp
-@@ -85,7 +85,8 @@
+@@ -96,7 +96,8 @@
              X509_gmtime_adj(X509_getm_notAfter(certificate.get()), info.validityInSeconds);
  
              // Set name
@@ -10,7 +20,7 @@
  
              auto addString = [name](const char* identifier, QString string)
              {
-@@ -111,6 +112,7 @@
+@@ -122,6 +123,7 @@
              X509_add_ext(certificate.get(), extension, -1);
              X509_EXTENSION_free(extension);
  
@@ -20,7 +30,7 @@
              // Set public key
 --- a/Pdf4QtLibCore/sources/pdfcertificatestore.cpp
 +++ b/Pdf4QtLibCore/sources/pdfcertificatestore.cpp
-@@ -188,7 +188,7 @@
+@@ -193,7 +193,7 @@
  {
      PDFCertificateInfo info;
  
@@ -29,7 +39,7 @@
      {
          QString result;
  
-@@ -207,12 +207,12 @@
+@@ -212,12 +212,12 @@
          return result;
      };
  
@@ -44,7 +54,7 @@
          return getStringFromASN1_STRING(X509_NAME_ENTRY_get_data(entry));
      };
  
-@@ -239,7 +239,7 @@
+@@ -244,7 +244,7 @@
          return result;
      };
  
@@ -53,7 +63,7 @@
      {
          // List of these properties are in RFC 5280, section 4.1.2.4, these attributes
          // are standard and all implementations must be prepared to process them.
-@@ -291,7 +291,7 @@
+@@ -296,7 +296,7 @@
          info.setNotValidBefore(getDateTimeFromASN(notBeforeTime));
          info.setNotValidAfter(getDateTimeFromASN(notAfterTime));
  
@@ -64,7 +74,7 @@
  
 --- a/Pdf4QtLibCore/sources/pdfsignaturehandler.cpp
 +++ b/Pdf4QtLibCore/sources/pdfsignaturehandler.cpp
-@@ -1303,7 +1303,7 @@
+@@ -1355,7 +1355,7 @@
  
      int size = RSA_size(rsa);
      std::vector<unsigned char> decryptedBuffer(size, 0);
@@ -73,7 +83,7 @@
  
      if (signatureSize <= 0)
      {
-@@ -1502,7 +1502,7 @@
+@@ -1554,7 +1554,7 @@
              OBJ_obj2txt(buffer.data(), int(buffer.size() - 1), OBJ_nid2obj(algorithmNID), 0);
              result.addHashAlgorithm(QString::fromLatin1(buffer.data()));
  
@@ -82,7 +92,7 @@
  
              if (verifyValue == 0)
              {
-@@ -1564,16 +1564,16 @@
+@@ -1616,16 +1616,16 @@
      return PDFCertificateInfo::getCertificateInfo(certificate);
  }
  
@@ -102,12 +112,21 @@
  {
      QString result;
  
-@@ -1652,7 +1652,7 @@
+@@ -1704,7 +1704,7 @@
  
      // Jakub Melka: We will get signed attribute from signer info.
      PKCS7_SIGNER_INFO* signerInfo = sk_PKCS7_SIGNER_INFO_value(signerInfoStack, 0);
 -    ASN1_TYPE* attribute = PKCS7_get_signed_attribute(signerInfo, NID_pkcs9_signingTime);
 +    const ASN1_TYPE* attribute = PKCS7_get_signed_attribute(signerInfo, NID_pkcs9_signingTime);
+ 
+     if (!attribute)
+     {
+@@ -1741,7 +1741,7 @@
+     }
+ 
+     PKCS7_SIGNER_INFO* signerInfo = sk_PKCS7_SIGNER_INFO_value(signerInfoStack, 0);
+-    ASN1_TYPE* attribute = PKCS7_get_attribute(signerInfo, NID_id_smime_aa_timeStampToken);
++    const ASN1_TYPE* attribute = PKCS7_get_attribute(signerInfo, NID_id_smime_aa_timeStampToken);
  
      if (!attribute)
      {

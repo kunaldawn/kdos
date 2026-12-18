@@ -9,6 +9,9 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+cmake -S "$SRC_ROOT/robin-map-$_robinmap" -B robin-map-build -DCMAKE_INSTALL_PREFIX="$PWD/robin-map-stage"
+cmake --install robin-map-build
+
 mkdir build && cd build
 cmake .. -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DCMAKE_BUILD_TYPE=Release \
@@ -24,9 +27,10 @@ cmake .. -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	-DINSTALL_FONTS=OFF \
 	-DINSTALL_DOCS=ON \
 	-DOpenImageIO_BUILD_MISSING_DEPS= \
-	-DROBINMAP_INCLUDE_DIR="$SRC_ROOT/robin-map-$_robinmap/include" \
+	-DRobinmap_DIR="$PWD/../robin-map-stage/share/cmake/tsl-robin-map" \
 	-DUSE_EXTERNAL_PUGIXML=ON \
 	-DUSE_PYTHON=ON \
+	-DOIIO_PYTHON_BINDINGS_BACKEND=pybind11 \
 	-Dpybind11_DIR="$(python3 -m pybind11 --cmakedir)" \
 	-DUSE_QT=OFF \
 	-DUSE_FFMPEG=ON \

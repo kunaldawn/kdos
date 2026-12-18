@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-certifi
-version     = 2026.7.22
+version     = 2026.11.20
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/c/certifi/certifi-$version.tar.gz
-sha256      = 741e2c3b351ddf169a738da9f2c048608ff7f2c5cc02f1ebc6b118bb090d5d55  python3-certifi-2026.7.22.tar.gz
+sha256      = af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e  python3-certifi-2026.11.20.tar.gz
 description = The CA bundle python libraries look for by name
 homepage    = https://pypi.org/project/certifi/
 license     = MPL-2.0

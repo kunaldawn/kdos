@@ -1,0 +1,32 @@
+name: Feature request
+description: A program to port, or something KDOS could do that it does not.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Some things KDOS will not do, by design: it has no systemd, no X server on the login path, and a KDE Plasma desktop. [Principles](https://kdos.dev/book/01-philosophy/principles.html) says why, and [Known gaps](https://kdos.dev/book/06-reference/known-gaps.html) lists what is missing and already known.
+
+        What you want may already be offered: `kdos search <word>` finds a port, a group or a boxed application by name or description, and Discover lists the Debian applications it can build into a box.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The job you are trying to get done, and what stops you on KDOS today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: The program, setting or command you have in mind. For a program to port, its homepage and its licence.
+    validations:
+      required: true
+
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: How others do it
+      description: How another distribution or program does this, if you know.

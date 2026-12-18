@@ -11,7 +11,9 @@
  *                              process whose code was removed and not
  *                              replaced (`"replaced": false`) is left out,
  *                              since restarting it starts nothing newer
- *   kdos cve --json            installed packages with known CVEs
+ *   kdos cve --json            installed packages with known CVEs; not
+ *                              asked on the live medium, whose `/` is an
+ *                              overlay (/proc/mounts)
  *   kdos-bootctl status --json the slots, the trial, the failed slot; read
  *                              from /run/kdos/bootstate.json when this user
  *                              cannot open the state file itself
@@ -25,14 +27,16 @@
  *                              Discover reads the same one
  *                              ($KDOS_APPS_PENDING moves it for both)
  *   /var/lib/kdos/groups-pending
- *                              the native groups chosen during the
- *                              install and not installed yet (recorded
- *                              without an attempt when the medium names
- *                              no binary host), which `kdos update
- *                              install --pending` installs and empties
+ *                              the native groups and single ports
+ *                              chosen during the install and not
+ *                              installed yet (recorded without an
+ *                              attempt when the medium names no binary
+ *                              host), which `kdos update install
+ *                              --pending` installs and empties
  *                              ($KDOS_GROUPS_PENDING moves it here)
  *   /ports/groups              the tree's groups, whose titles name those
- *                              groups as the installer offered them
+ *                              groups as the installer offered them, and
+ *                              tell a group's id from a port's name
  *                              ($KDOS_NOTICE_GROUPS moves it)
  *   kdos firmware sync --dry-run --json
  *                              the vendor firmware ports this machine's
@@ -91,6 +95,36 @@ int kn_parse_restarts(const char *json, KnRestarts *out)
 	return 1;
 }
 
+/* A finding's "cves" string, read in the document and never through a fixed
+ * copy: a browser engine's list of a hundred ids runs far past any buffer,
+ * and a copy cut short would count too few ids and, keyed on, take an id
+ * added past the cut for no change. Ids are separated by commas or spaces;
+ * an escape is one character of an id. The key hashes the string as the
+ * document spells it, and the count is returned. */
+static int read_ids(const char *v, char *key, size_t keycap)
+{
+	const char *s;
+	int ids = 0, in = 0;
+
+	kn_hash_hex("", 0, key, keycap);
+	v = json_ws(v);
+	if (!v || *v != '"')
+		return 0;
+	for (s = ++v; *v && *v != '"'; v++) {
+		if (*v == ',' || *v == ' ') {
+			in = 0;
+			continue;
+		}
+		if (*v == '\\' && v[1])
+			v++;
+		if (!in)
+			ids++;
+		in = 1;
+	}
+	kn_hash_hex(s, (size_t)(v - s), key, keycap);
+	return ids;
+}
+
 int kn_parse_cve(const char *json, KnCve *out)
 {
 	const char *f;
@@ -106,23 +140,14 @@ int kn_parse_cve(const char *json, KnCve *out)
 		json_str(json_get(e, "port"), k->port, sizeof(k->port));
 		json_str(json_get(e, "version"), k->version, sizeof(k->version));
 		json_str(json_get(e, "fixed_in"), k->fixed, sizeof(k->fixed));
-		json_str(json_get(e, "cves"), k->cves, sizeof(k->cves));
 		if (!k->port[0])
 			continue;
 		/* Each comma-separated id is one vulnerability; an entry with
 		 * none recorded still counts as one known problem. */
 		{
-			int ids = 0;
+			int ids = read_ids(json_get(e, "cves"), k->cvekey,
+					   sizeof(k->cvekey));
 
-			for (char *c = k->cves; *c;) {
-				while (*c == ',' || *c == ' ')
-					c++;
-				if (!*c)
-					break;
-				ids++;
-				while (*c && *c != ',')
-					c++;
-			}
 			out->ncve += ids ? ids : 1;
 		}
 		out->n++;
@@ -209,6 +234,23 @@ int kn_parse_firmware(const char *json, KnFirmware *out)
 	return 1;
 }
 
+int kn_parse_season(const char *json, KnSeason *out)
+{
+	const char *on;
+
+	memset(out, 0, sizeof(*out));
+	on = json_get(json, "on");
+	if (!on)
+		return 0;
+	on = json_ws(on);
+	if (!strncmp(on, "true", 4))
+		out->on = 1;
+	else if (strncmp(on, "false", 5))
+		return 0;
+	out->ok = 1;
+	return 1;
+}
+
 /* ── asking ────────────────────────────────────────────────────────────── */
 
 /* The command's standard output, whatever its exit status: `kdos restarts`
@@ -242,10 +284,48 @@ void kn_read_restarts(KnRestarts *out)
 		kn_name_procs(out);
 }
 
+/*
+ * The live medium: `/` is an overlay of a RAM upper on the medium's image,
+ * the test kdos-bootctl, Discover and the session's kdos_session_live make.
+ * A vulnerability notice there names packages nobody can keep an update of,
+ * on a session that is gone at the next boot, so it says nothing; an
+ * installed system says it at every change of its findings. A table that
+ * cannot be read is an installed system's.
+ */
+int kn_cve_live(KnCve *out)
+{
+	const char *e = getenv("KDOS_MOUNTS");
+	char *m = kb_read_all(e && *e ? e : "/proc/mounts", NULL);
+	int live = 0;
+
+	for (char *l = m; l && *l && !live;) {
+		char *nl = strchr(l, '\n');
+		char dev[256], mnt[256], type[64];
+
+		if (nl)
+			*nl = 0;
+		if (sscanf(l, "%255s %255s %63s", dev, mnt, type) == 3 &&
+		    !strcmp(mnt, "/") && !strcmp(type, "overlay"))
+			live = 1;
+		l = nl ? nl + 1 : NULL;
+	}
+	free(m);
+	if (live) {
+		memset(out, 0, sizeof(*out));
+		out->ok = 1;
+		out->live = 1;
+	}
+	return live;
+}
+
 void kn_read_cve(KnCve *out)
 {
 	static const char *const argv[] = { "kdos", "cve", "--json", NULL };
-	char *j = capture(argv);
+	char *j;
+
+	if (kn_cve_live(out))
+		return;
+	j = capture(argv);
 
 	if (!j || !kn_parse_cve(j, out))
 		memset(out, 0, sizeof(*out));
@@ -272,6 +352,17 @@ void kn_read_firmware(KnFirmware *out)
 	char *j = capture(argv);
 
 	if (!j || !kn_parse_firmware(j, out))
+		memset(out, 0, sizeof(*out));
+	free(j);
+}
+
+void kn_read_season(KnSeason *out)
+{
+	static const char *const argv[] = { "kdos", "season", "status",
+					    "--json", NULL };
+	char *j = capture(argv);
+
+	if (!j || !kn_parse_season(j, out))
 		memset(out, 0, sizeof(*out));
 	free(j);
 }

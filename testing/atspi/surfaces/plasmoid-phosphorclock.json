@@ -1,0 +1,14 @@
+{
+  "app": "plasmawindowed org.kdos.plasma.phosphorclock",
+  "settle": 4,
+  "mask": [
+    {
+      "name": "\\b\\d{1,2}[:.]\\d{2}\\b"
+    },
+    {
+      "name": "\\b\\d{4}\\b"
+    }
+  ],
+  "steps": [],
+  "allow_unnamed": []
+}

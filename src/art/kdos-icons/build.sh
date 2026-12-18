@@ -18,6 +18,8 @@ for s in 16 22 24 32 48 64 128 256; do
 		"$ICONS/hicolor/${s}x${s}/apps/distributor-logo-kdos.png"
 	install -Dm644 "$PORT_SRC/marks/logo-$s.png" \
 		"$ICONS/hicolor/${s}x${s}/apps/kdos.png"
+	install -Dm644 "$PORT_SRC/marks/install-$s.png" \
+		"$ICONS/hicolor/${s}x${s}/apps/kdos-install.png"
 done
 
 for theme in KDOS KDOS-Light; do

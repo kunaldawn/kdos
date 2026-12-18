@@ -23,7 +23,6 @@
 kate
 geany
 qt-creator
-jupyterlab
 spyder
 lite-xl
 

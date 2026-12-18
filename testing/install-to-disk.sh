@@ -39,6 +39,7 @@ DISK=${INSTALL_DISK:-/dev/vda}
 ANSWERS=/tmp/kdos-answers
 APPS=${INSTALL_APPS:-none}
 NATIVE=${INSTALL_GROUPS:-none}   # not GROUPS: bash's own GROUPS ignores an assignment
+PORTS=${INSTALL_PORTS:-none}
 CAP=${INSTALL_CAP:-5400}   # kinstall in a VM is slow and can run past 40 minutes; a tighter cap kills a healthy install
 # AN ENCRYPTED INSTALL IS THE SAME RUN WITH ONE KEY CHANGED, which is the
 # whole reason it is a knob here rather than a second script: what an
@@ -50,24 +51,47 @@ CAP=${INSTALL_CAP:-5400}   # kinstall in a VM is slow and can run past 40 minute
 # machine, and a run that stopped to be typed at is a run nothing can drive.
 LUKS=${INSTALL_LUKS:-0}
 LUKS_PASS=${INSTALL_LUKS_PASS:-kdosdisk}
+# THE LAYOUT KNOBS. `lvm = 1` is what makes the erase plan lay the two A/B
+# slots, and only on a disk that holds both; INSTALL_LVM=0 asks for the
+# one-root layout on any disk. INSTALL_SWAP is kinstall's own `swap` answer:
+# on the A/B layout any swap but `none` is a volume of INSTALL_SWAP_MB beside
+# the slots and adds that much to the disk the two slots need; beside one root
+# `file` is a file in the root and `partition` a partition of its own. The
+# defaults keep the run what it was: LVM on, no swap.
+LVM=${INSTALL_LVM:-1}
+SWAP=${INSTALL_SWAP:-none}
+SWAP_MB=${INSTALL_SWAP_MB:-4096}
 
 say() { printf '\n== %s ==\n' "$*"; }
+
+case "$LVM" in 0|1) ;; *) echo "INSTALL_LVM is 0 or 1, not '$LVM'"; exit 2 ;; esac
+case "$SWAP" in
+none) SWAP_MB=0 ;;
+file|partition)
+	case "$SWAP_MB" in
+	''|*[!0-9]*|0) echo "INSTALL_SWAP_MB is a size in MiB, not '$SWAP_MB'"; exit 2 ;;
+	esac ;;
+*) echo "INSTALL_SWAP is none, file or partition, not '$SWAP'"; exit 2 ;;
+esac
 
 say "the target"
 ls -l "$DISK" 2>&1 || { echo "no $DISK — was --disk passed?"; exit 2; }
 cat /proc/partitions
 
 # alien_apps = 0 keeps the live account's container storage out of the copy.
-# `apps` takes catalogue GROUP ids. A chosen group is written to the target's
-# /var/lib/kdos/apps-pending and built at the first login, not during the
-# install. `none` is the default because this run exercises the install, not
-# the application lane, and an empty line would read back as `essential`. An
-# application id matches no group, and a line on which nothing matches falls
-# back to `essential`. `groups` takes native group ids (ports/groups),
-# installed prebuilt into the target during the install from the binhost the
-# live system's update.conf names, or recorded in groups-pending when that
-# fails. reboot = 0 because the rig decides when the machine goes down, not
-# the installer.
+# `apps` takes catalogue group ids and application ids (app.gimp). Each is
+# written to the target's /var/lib/kdos/apps-pending, a group whose every
+# application is named recorded as the group, and built at the first login,
+# not during the install. `none` is the default because this run exercises
+# the install, not the application lane; an empty line reads back as `none`
+# too. An id the catalogue has neither as a group nor as an application is
+# dropped, and named in /var/log/kinstall.log. `groups` takes native group ids
+# (ports/groups) and `ports` single native ports, each installed prebuilt
+# into the target during the install from the binhost the live system's
+# update.conf names, or recorded in groups-pending when that fails; a port
+# the live system's tree has no recipe for is dropped and named the same way.
+# reboot = 0 because the rig decides when the machine goes down, not the
+# installer.
 say "the answer file"
 cat > "$ANSWERS" <<EOF
 # written by testing/install-to-disk.sh
@@ -79,10 +103,11 @@ disk           = $DISK
 plan           = wipe
 format_esp     = 1
 fstype         = ext4
-swap           = none
-swap_mb        = 0
+swap           = $SWAP
+swap_mb        = $SWAP_MB
 luks           = $LUKS
 luks_passphrase = $LUKS_PASS
+lvm            = $LVM
 
 hostname       = kdos-test
 username       = kdos
@@ -95,6 +120,7 @@ theme          = phosphor
 alien_apps     = 0
 apps           = $APPS
 groups         = $NATIVE
+ports          = $PORTS
 reboot         = 0
 EOF
 cat "$ANSWERS"
@@ -193,8 +219,9 @@ mount "$esp" /mnt/esp 2>&1 && {
 # the disk (inside the LUKS container on an encrypted install) holding
 # root_a, root_b, home and the swap: each slot is its own root and only /home
 # is shared, with the pack store bound into each slot from
-# /home/.kdos/packs. A plain partition is the root only on a disk too small
-# for two slots, which the last partition then is.
+# /home/.kdos/packs. On a disk too small for two slots root_a alone takes the
+# group. With INSTALL_LVM=0 there is no group, and the root is the last
+# partition, or the LUKS container inside it.
 root=""
 if [ "$LUKS" = 1 ]; then
 	crypt=$(blkid -t TYPE=crypto_LUKS -o device 2>/dev/null | grep "^${DISK}" | head -1)
@@ -202,18 +229,22 @@ if [ "$LUKS" = 1 ]; then
 		cryptsetup open --key-file=- "$crypt" kdos-check 2>&1
 fi
 vgchange -ay kdos >/dev/null 2>&1 && [ -e /dev/kdos/root_a ] && root=/dev/kdos/root_a
+[ -n "$root" ] || { [ "$LUKS" = 1 ] && [ -e /dev/mapper/kdos-check ] &&
+	! vgs kdos >/dev/null 2>&1 && root=/dev/mapper/kdos-check; }
 [ -n "$root" ] || root=$(ls "${DISK}"* 2>/dev/null | grep -v "^${DISK}\$" | tail -1)
 echo "--- volumes ---"; ls -l /dev/kdos/ 2>&1
+echo "--- swap areas ---"; blkid -t TYPE=swap -o device 2>&1
 echo "root: $root"
 mount "$root" /mnt/target 2>&1 && {
 	echo "--- top level ---"; ls /mnt/target
 	echo "--- the pack store ---"; ls -la /mnt/target/var/lib/kdos/packs/ 2>&1
 	echo "--- fstab (home, the packs bind, the root's own line) ---"
 	cat /mnt/target/etc/fstab 2>&1 | grep -v '^#'
+	[ "$SWAP" = file ] && [ ! -e /dev/kdos/root_b ] && ls -l /mnt/target/swapfile 2>&1
 	grep -q '/home/.kdos/packs[[:space:]]*/var/lib/kdos/packs[[:space:]]*none[[:space:]]*bind' \
 		/mnt/target/etc/fstab 2>/dev/null \
 		&& echo "packs bind: present" || echo "packs bind: MISSING"
-	echo "--- native groups: the world set and what is pending ---"
+	echo "--- native groups and ports: the world set and what is pending ---"
 	echo "world: $(cat /mnt/target/var/lib/kdos/world 2>/dev/null | tr '\n' ' ')"
 	echo "packages: $(ls /mnt/target/var/lib/kpkg/db | wc -l)"
 	echo "pending: $(cat /mnt/target/var/lib/kdos/groups-pending 2>/dev/null | tr '\n' ' ')"

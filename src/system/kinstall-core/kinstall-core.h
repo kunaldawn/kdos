@@ -263,10 +263,10 @@ int ki_vg_off_disk(const char *vg, const char *disk);
  * in 10_bootstrap and exist on every tree from the first bootable image — and
  * a live installer cannot assume anything is on `$PATH` in the target.
  *
- * THE UNIT IS A GROUP. A row for every application in the catalogue is not a
- * thing to page through during an install; seven named bundles is. An answer
- * file names groups too: ki_apps_enter() matches group ids only, and an
- * application id there selects nothing.
+ * A GROUP IS TICKED WHOLE OR BY ITS MEMBERS. The terminal wizard ticks whole
+ * groups; the graphical installer and an answer file may also name single
+ * applications by their catalogue ids (`app.scribus`), and ki_apps_enter()
+ * takes both.
  * ──────────────────────────────────────────────────────────────────────── */
 
 /*
@@ -286,12 +286,29 @@ enum {
 
 #define MAX_APPGROUPS 32
 
+/* One application of a boxed group: its catalogue id, its name, the runtime
+ * row it is built on ("" for one built on the base alone), its size
+ * estimate (0 when the catalogue gives none), and whether it was chosen on
+ * its own. */
+typedef struct {
+	char id[64];
+	char name[96];
+	char runtime[32];
+	unsigned long long bytes;
+	int chosen;
+} KiAppRow;
+
 typedef struct {
 	char id[64];
 	char desc[128];
 	int  napp;		/* members that are applications              */
 	unsigned long long bytes;	/* an ESTIMATE, and labelled one     */
+	/* Ticked whole: every member goes, and the group's id is what is
+	 * recorded. A member's own `chosen` counts only while this is 0. */
 	int  chosen;
+	/* The members this catalogue has, napp of them. */
+	KiAppRow *apps;
+	int  napps_rows;
 } KiGroup;
 
 extern KiGroup ki_group[MAX_APPGROUPS];
@@ -299,20 +316,35 @@ extern int ki_ngroup;
 extern int ki_apps_present;	/* a catalogue was found and parsed         */
 
 void probe_apps(void);
-/* Bytes the chosen groups cost, as an estimate. What every summary and
+/* Bytes the chosen applications cost, as an estimate, each application
+ * counted once however many chosen groups hold it. What every summary and
  * `--dump plan` report. */
 unsigned long long ki_apps_bytes(void);
-/* APPS_PENDING when any group is ticked, else APPS_NONE. */
+/* How many applications are chosen, whole group or alone, each counted once
+ * however many chosen groups hold it: the count every summary shows. */
+int  ki_apps_chosen(void);
+/* APPS_PENDING when anything is ticked, a group or an application, else
+ * APPS_NONE. */
 int  ki_apps_route(void);
-/* Read the catalogue and apply an answer file's `apps =`: `essential` where
- * it named nothing, `essential` where none of its names is a group, and no
- * group at all for the word `none`. Called by
- * the wizard's Applications page and by every path that plans an install
- * WITHOUT walking the wizard — `--dump`, `--unattended`, `--events`. */
+/* Read the catalogue and apply an answer file's `apps =`. A group id ticks
+ * the group; an application id (`app.scribus`, or a `data.` row) ticks that
+ * application in every group that holds it, or is kept on its own when no
+ * group does; a group every one of whose members was named singly is
+ * ticked whole. A name the catalogue does not have is dropped and named on
+ * standard error, and nothing is ticked where it named nothing or the word
+ * `none`. Called by the wizard before it takes the screen and on its
+ * Applications page, and by every path that plans an install WITHOUT
+ * walking the wizard — `--dump`, `--unattended`, `--events`. */
 void ki_apps_enter(void);
-/* cfg.apps rebuilt from the ticks: one space-separated line, the form the
- * answer file records, or `none`. */
+/* cfg.apps rebuilt from the ticks: the groups ticked whole, then each
+ * application chosen on its own that no ticked group holds, once, as one
+ * space-separated line, the form the answer file records; `none` for
+ * nothing. A ticked group's members lose their own ticks, so a group
+ * unticked afterwards takes none of them along. */
 void ki_apps_collect(void);
+/* The row of application `id` among the groups' members or the ones kept on
+ * their own; NULL for an id ki_apps_enter() did not keep. */
+const KiAppRow *ki_app_row(const char *id);
 
 /* ────────────────────────────────────────────────────────────────────────
  * The native groups: sets of ports the release's binhost holds prebuilt.
@@ -325,11 +357,26 @@ void ki_apps_collect(void);
  * the new system. Offline, the ids are written to the target's
  * /var/lib/kdos/groups-pending, and `kdos update install --pending` installs
  * them later. None is chosen by default, each one being a download, but for
- * the language group a Chinese, Japanese or Korean keyboard or time zone
- * points at (ki_lang_why()), which starts ticked unless the answer file
+ * the language group a Chinese, Japanese, Korean or Indian keyboard or time
+ * zone points at (ki_lang_why()), which starts ticked unless the answer file
  * named `groups =`.
+ *
+ * SINGLE PORTS go the same way: an answer file's `ports =` names ports of the
+ * same tree, and each one no chosen group holds is one more `kdos update
+ * install` in the Packs step, recorded in groups-pending when it does not go
+ * in, which `kdos update install --pending` takes as a port.
  * ──────────────────────────────────────────────────────────────────────── */
 #define MAX_NATIVE 64
+
+/* One port a native group installs, its recipe's `description =` (""
+ * when the tree has no recipe for it), and whether the live root holds it
+ * already (ki_port_installed()): a held port is copied with the system, so
+ * a pick of it brings nothing. */
+typedef struct {
+	char name[64];
+	char desc[128];
+	int  present;
+} KiMember;
 
 typedef struct {
 	char id[64];
@@ -342,14 +389,33 @@ typedef struct {
 	/* What in the answers points at this group, "the Japanese
 	 * keyboard", or "" for nothing. */
 	char why[64];
+	/* The ports nports counts, a meta port as the ports it depends on,
+	 * each once. */
+	KiMember *members;
+	int  nmembers;
+	/* The ports the group's lines name, each once and in order, a meta
+	 * port as itself: what `kdos update install <id>` installs one by
+	 * one. */
+	char (*named)[64];
+	int  nnamed;
 } KiNative;
 
 extern KiNative ki_native[MAX_NATIVE];
 extern int ki_nnative;
 /* 1 when `kdos update` would find a binhost for the groups: update.conf's
  * `binhost =`, $KDOS_UPDATE_BINHOST, or a release named in the TREE stamp
- * beside the groups file. Read by probe_groups(). */
+ * beside the groups file. Read by probe_groups() and ki_binhost_probe(). */
 extern int ki_binhost_named;
+/* 1 when that binhost is the boot medium's, which `kdos update` takes with
+ * no network: nothing else names one, and /mnt/iso/sources/binhost's
+ * kdos-update.idx names the release the TREE stamp names (the full offline
+ * ISO). Read by probe_groups() and ki_binhost_probe(). */
+extern int ki_binhost_medium;
+/* The two above alone, without reading the groups and their recipes. */
+void ki_binhost_probe(void);
+/* 1 when the Packs step can fetch the groups' packages: a binhost is named
+ * and the network answers, or the binhost is the boot medium's. */
+int ki_packs_reachable(void);
 
 void probe_groups(void);
 /* Read the groups file and apply an answer file's `groups =`: the ids it
@@ -365,6 +431,126 @@ void ki_lang_why(const char *group, char *out, size_t n);
 void ki_groups_collect(void);
 /* How many native groups are ticked. */
 int  ki_groups_chosen(void);
+/* Apply an answer file's `ports =`: each name a recipe of the groups file's
+ * tree has (<dir>/core/<shelf>/<name>/kpkgbuild) is picked, once; any other
+ * is dropped, and named on standard error, so the front end's caller sees
+ * the answer it did not take. cfg.ports is then what was kept, or `none`.
+ * The terminal wizard calls it before it takes the screen, so a later call
+ * finds nothing to drop and prints nothing. */
+void ki_ports_enter(void);
+/* The most ports picked one by one. Every native member of the tree picked
+ * singly is the longest answer the graphical tree sends (255 ports in 26
+ * groups); this is four times that, so the bound reached first is cfg.ports'
+ * bytes, about 750 names of the tree's usual length. */
+#define MAX_PORT_PICKS 1024
+/* cfg.ports rebuilt from the picks, or `none`. */
+void ki_ports_collect(void);
+/* How many ports are picked. */
+int  ki_ports_chosen(void);
+/* The i-th picked port, 0 <= i < ki_ports_chosen(). */
+const char *ki_port_pick(int i);
+/* 1 when a chosen group holds port `name` among its members. */
+int  ki_port_in_chosen_group(const char *name);
+
+/* THE PORTS TREE the groups file stands in: its directory, /ports on the
+ * image ($KDOS_GROUPS's for a test), and the shelves of <dir>/core, listed
+ * once per walk (kb_strv_free). */
+void ki_tree_dir(char *dir, size_t cap);
+char **ki_tree_shelves(const char *dir);
+/* Port `name`'s kpkgbuild, <dir>/core/<shelf>/<name>/kpkgbuild, read whole
+ * (the caller frees it), or NULL when no shelf has it or `name` is no port
+ * name. */
+char *ki_recipe_read(const char *dir, char *const *shelves,
+		     const char *name);
+/* 1 when `s` can name a port: letters, digits and + . _ -, not starting
+ * with . or -, under 64 bytes. */
+int  ki_port_name_ok(const char *s);
+/* 1 when the live root's package database holds port `name`, as kpkg
+ * reads it: $KPKG_ROOT and $PKGDB_DIR, or /var/lib/kpkg/db. */
+int  ki_port_installed(const char *name);
+
+/* ────────────────────────────────────────────────────────────────────────
+ * THE RESOLUTION: what the chosen groups and ports bring, package by
+ * package, before anything is installed (`--dump resolve`).
+ *
+ * THE RELEASE'S OWN SOLVER DECIDES IT. Each port the Packs step would hand
+ * `kdos update install --prebuilt` (a chosen group's named ports one by one,
+ * then each picked port no chosen group holds) is asked of `kdos update
+ * install --dry-run --prebuilt`, and the packages the dry runs list, each
+ * once, are the set; the live root is the target's copy, so nothing it
+ * holds is in it. A group is asked member by member because its own dry run
+ * is measured whole against the live root's free space, which is RAM, and
+ * refused before it lists anything.
+ *
+ * THE INDEX IS THE CACHE'S: $KDOS_UPDATE_CACHE, or KI_RESOLVE_CACHE, a
+ * directory in RAM, with `kdos update`'s state beside it so nothing is
+ * written anywhere else. With no index there, root fetches the release's
+ * into it (`kdos update fetch --binhost-only`) when the Packs step could
+ * (ki_packs_reachable()): a root resolve waits for it, and root's probe
+ * starts it and does not (ki_resolve_prefetch()). Another user's resolve
+ * reads the index root left and fetches none. With none to be had, the set is the closure of the
+ * recipes' `depends` past what the live root holds and past ports/buildonly,
+ * and no size is known.
+ * ──────────────────────────────────────────────────────────────────────── */
+#define KI_RESOLVE_CACHE "/run/kinstall/binhost"
+
+typedef struct {
+	char name[64];
+	/* <version>-<release>, of the index's stanza or the recipe; "" when
+	 * neither says. */
+	char version[80];
+	/* A chosen group installs it by name, or it was picked alone. */
+	int  picked;
+	/* The picks whose closure holds it, in pick order, each once: the
+	 * groups' members and the ports picked alone, never a meta port a
+	 * group names for them. */
+	char **needed_by;
+	int  nneeded;
+	/* Bytes of its file and once installed; -1 where it is not known. */
+	long long download, installed;
+} KiResPkg;
+
+/* A pick the solver refused, and its last `kdos update:` line. */
+typedef struct {
+	char name[64];
+	char why[256];
+} KiResRefusal;
+
+typedef struct {
+	int  from_index;	/* 1: the release's index; 0: the recipes  */
+	KiResPkg *pkg;		/* deps before what needs them, each once  */
+	int  npkg;
+	KiResRefusal *refused;
+	int  nrefused;
+	/* The packages' sums, -1 when one of them is not known. */
+	long long download, installed;
+	/* What the target's root keeps free after the system, a swap file in
+	 * it, and the packages and their downloads, which stay in its cache;
+	 * below 0 by what they lack room for. Known (free_known) only with a
+	 * root chosen and both sums known. */
+	long long free_after;
+	int  free_known;
+} KiResolution;
+
+/* The resolution of the chosen groups and ports: after probe_system(), the
+ * disks' and the payload's probes when free_after is wanted, and
+ * ki_groups_enter() and ki_ports_enter(). Nothing outside the cache is
+ * written. Freed with ki_resolution_free(). */
+void ki_resolve(KiResolution *r);
+void ki_resolution_free(KiResolution *r);
+/* Root's `--dump probe` (after probe_system()): with no index in the cache
+ * and one the Packs step could fetch, the fetch is started and left
+ * running, detached, so the probe answers at once and a later resolve by
+ * any user finds the index. The graphical installer probes as root on the
+ * live medium and resolves as the session's user, who cannot fetch. As any
+ * other user, or with an index there or none to be had, it does nothing. */
+void ki_resolve_prefetch(void);
+/* The installed size (`I:`) of the whole package `name` in the cache's
+ * index, which is read once a process; -1 with no index in the cache, or
+ * none of that name in it. The Applications page sizes its native rows by
+ * it before anything is picked: a package's own size, not its closure,
+ * which only a resolution of the picks gives. */
+long long ki_index_size(const char *name);
 
 void probe_part(const char *path, Part *p);
 /* The facts of partition p (p->path its node) for the probe, given the
@@ -436,10 +622,27 @@ unsigned long long ki_disk_bytes(const Disk *d);
 enum { PLAN_WIPE = 0, PLAN_REUSE, PLAN_MANUAL };
 enum { SWAP_NONE = 0, SWAP_FILE, SWAP_PART };
 
+/*
+ * THE LONGEST VALUE EACH ACCOUNT FIELD AND THE PASSPHRASE TAKE, in bytes of
+ * UTF-8. A longer value is refused with its limit before anything is
+ * written (ki_length_check), never cut: a cut password or passphrase is not
+ * the one the person types at the login or the disk prompt, and a name cut
+ * inside a character is not text. Each field holds KI_FIELD_SLACK bytes past
+ * its limit, a whole four-byte character and the NUL, so a value typed or
+ * read past the limit stays past it and is refused rather than silently
+ * kept short.
+ */
+#define KI_SECRET_MAX 127
+#define KI_HOSTNAME_MAX 63
+#define KI_USERNAME_MAX 32
+#define KI_FULLNAME_MAX 63
+#define KI_FIELD_SLACK 5
+
 typedef struct {
 	char keymap[64];
 	/* The answer named a console keymap. When it did not and it named an
-	 * XKB layout, the console keymap is the one nearest that layout. */
+	 * XKB layout, the console keymap is that layout's in libkbase's table
+	 * (ki_xkb_to_vt). */
 	int keymap_set;
 	/* The graphical session's layout, as XKB spells it, or "" for the one
 	 * nearest the console keymap (kdos-settingsd derives it at run time).
@@ -458,6 +661,16 @@ typedef struct {
 	 */
 	int autologin;
 	int autologin_lock;
+	/*
+	 * ORCA SPEAKS FROM THE FIRST WORD of the installed machine: the login
+	 * screen starts it as it appears, and the account (on an OEM install
+	 * the account plasma-setup makes) logs in with it on. The default is
+	 * the live session's own setting, ki_live_screen_reader(), so an
+	 * install made by ear, from the medium's screen-reader entry or after
+	 * Meta+Alt+S, lands on a machine that speaks; `screen_reader =` in an
+	 * answer file sets it either way. ki_write_screen_reader() writes it.
+	 */
+	int screen_reader;
 	char tz[80];
 	char tz_label[64];
 
@@ -478,10 +691,15 @@ typedef struct {
 	/* LUKS2 on the root partition. The passphrase never reaches argv, never
 	 * reaches a dump, and never reaches the answer file — see conf.c. */
 	int luks;
-	char luks_pass[128];
-	char luks_pass2[128];
+	char luks_pass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char luks_pass2[KI_SECRET_MAX + KI_FIELD_SLACK];
+	/* `luks_console_ack`: whoever answered has said the passphrase can be
+	 * typed at the boot prompt, which ki_answers_check otherwise asks for
+	 * when ki_console_misses is not 0. Never written back, like the
+	 * passphrase it vouches for. */
+	int luks_console_ack;
 
-	char hostname[64];
+	char hostname[KI_HOSTNAME_MAX + KI_FIELD_SLACK];
 	/*
 	 * NO ACCOUNT IS MADE: the first person to switch the machine on makes
 	 * it in plasma-setup, which a boot step arms because
@@ -489,24 +707,30 @@ typedef struct {
 	 * the copy, and the account fields below are not read.
 	 */
 	int oem;
-	char username[33];
-	char fullname[64];
-	char userpass[128];
-	char userpass2[128];
+	char username[KI_USERNAME_MAX + KI_FIELD_SLACK];
+	char fullname[KI_FULLNAME_MAX + KI_FIELD_SLACK];
+	char userpass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char userpass2[KI_SECRET_MAX + KI_FIELD_SLACK];
 	int user_wheel;
-	char rootpass[128];
-	char rootpass2[128];
+	char rootpass[KI_SECRET_MAX + KI_FIELD_SLACK];
+	char rootpass2[KI_SECRET_MAX + KI_FIELD_SLACK];
 	int root_locked;
 
 	char theme[16];
 	/* The panel layout the first login lays out: kdos, dock or tiling. */
 	char desk[16];
 	int with_appbox;
-	/* Which groups the answer file named, space separated. Empty means
-	 * "whatever the page chose", which starts as `essential`; `none` is
-	 * no group. Only group ids match; a line naming no group falls back to
-	 * `essential`. */
+	/* The boxed groups and single applications the answer file named,
+	 * space separated: group ids and catalogue application ids. Empty
+	 * means "whatever the page chose", which starts with nothing ticked;
+	 * `none` is nothing. A name the catalogue does not have is dropped
+	 * (ki_apps_enter()). */
 	char apps[1024];
+	/* Native ports picked one by one, space separated, or `none`; empty
+	 * is none. See ki_ports_enter(). Every member of the tree picked
+	 * singly takes 2.4 KiB; a value longer than this keeps its whole
+	 * words and names the rest on standard error (conf.c). */
+	char ports[8192];
 	/* Native group ids from /ports/groups, space-separated, or `none`;
 	 * empty is none. See ki_groups_enter(). */
 	char groups[1024];
@@ -553,6 +777,7 @@ typedef struct {
 	const char *name;	/* ext4                                    */
 	const char *mkfs;	/* mkfs.ext4                               */
 	const char *force;	/* -F or -f: overwrite an existing fs      */
+	const char *label;	/* -L, or f2fs's -l: the volume label      */
 	const char *opts;	/* fstab mount options                     */
 	int passno;		/* fstab fs_passno                         */
 	int swapfile;		/* how a swap FILE has to be made here     */
@@ -562,6 +787,10 @@ typedef struct {
 extern const Filesystem ki_filesystems[];
 extern int ki_nfilesystems;
 const Filesystem *ki_fs(const char *name);
+/* The Format step's command that makes a `fstype` filesystem labelled
+ * `label` on `dev`, over whatever the device held, ended. */
+void ki_mkfs_argv(KbArgv *a, const char *fstype, const char *label,
+		  const char *dev);
 
 /* The three panel layouts a first login can lay out, by the names
  * `kdosrc [Desk] Layout` and `kdos desk` take. ki_desks[0] is the default. */
@@ -573,7 +802,7 @@ int ki_desk_ok(const char *name);
  * THE ERASE PLAN'S VOLUME GROUP, and its volumes are named for the A/B slots.
  *
  * WHERE THE DISK HOLDS THEM, THE GROUP IS LAID OUT FOR UPDATES: slot A's root
- * KI_LV_A and slot B's KI_LV_B, each ki_slot_bytes(); the swap volume when
+ * KI_LV_A and slot B's KI_LV_B, each ki_slot_mb(); the swap volume when
  * swap was asked for; and KI_LV_HOME, the rest, mounted at /home by both
  * slots. An update is written into the slot not running and the home is the
  * one thing both see, so a person's files survive every switch. One group
@@ -636,6 +865,28 @@ int ki_wipe_part_root(void);	/* the last partition: 4 or 3          */
  */
 int ki_bios_boot_part(void);
 
+/*
+ * THE BOX STORE: what a boxed application of the live session stands on,
+ * each a path under the live account's home, NULL-ended. The images and
+ * containers, the engine's settings, each box's own directory (its writable
+ * layer and the `bin` bound over ~/.local/bin, which the box cannot start
+ * without), each profile, the launcher table, and the launchers, icons and
+ * shims `kdos app install` wrote. The Copy step carries every one of them
+ * when ki_store_kept() and none otherwise, and the live walk counts them as
+ * the store: a path missing here is a box that will not start on the
+ * installed machine, and one counted but not copied leaves the copy's
+ * total short of its bytes.
+ */
+extern const char *const ki_store_paths[];
+/*
+ * Whether the box store is carried: the alien app library is wanted, the
+ * install is not OEM, and the account keeps the live account's name. Every
+ * container in the store was made for /home/kdos — bound at that path, its
+ * home and user given it at creation — and the engine's database refuses a
+ * store whose recorded paths are not the home it is opened from, so under a
+ * renamed account a carried store starts no box at all, a new one included.
+ */
+int ki_store_kept(void);
 /* Bytes this install copies onto the root, as the Disk page states it. */
 unsigned long long ki_need_bytes(void);
 /* The headroom a whole disk must have beyond ki_need_bytes(): the ESP, the
@@ -667,6 +918,15 @@ long long ki_root_free_bytes(void);
  * small for application groups or boxed apps: the Plasma groups alone run
  * to gigabytes. */
 #define KI_ROOT_LOW_BYTES (4096ULL << 20)
+/* Below this MemTotal, in KiB, a front end warns on its Welcome page that
+ * the machine is under the 4 GB KDOS needs. It is the line rcS fails its
+ * MEMORY stage at, 2.75 GiB: a 4 GB machine reports 2.9 to 3.8 GiB once its
+ * firmware and graphics have taken theirs, a 2 GB one less. A warning and
+ * never a refusal, as rcS's stage is: a machine under it boots on, and
+ * kdos-oomd ends the largest application when its memory runs out. */
+#define KI_MEM_LOW_KB 2883584ULL
+/* 1 when the probe read a MemTotal and it is under KI_MEM_LOW_KB. */
+int ki_mem_low(void);
 /* The erase plan's root partition, in bytes, for the disk and swap chosen. */
 unsigned long long ki_wipe_root_bytes(void);
 /* 1 when these answers lay the disk out for A/B updates: the erase plan, on
@@ -674,8 +934,8 @@ unsigned long long ki_wipe_root_bytes(void);
 int ki_ab(void);
 /* One root slot on the A/B layout, in MiB: the install, half as much again
  * for an update to grow into, never under KI_SLOT_SHARE percent of the room
- * past the swap, nor under KI_SLOT_MIN_MB. */
-#define KI_SLOT_MIN_MB 8192
+ * past the swap, nor under KI_SLOT_MIN_MB, the floor conf.c measures. */
+#define KI_SLOT_MIN_MB 11264
 /* Each slot's least share of the room, in percent: two slots take 60, the
  * home the rest. */
 #define KI_SLOT_SHARE 30
@@ -695,29 +955,68 @@ int ki_xkb_word_ok(const char *s);
 /* A kbd keymap name: letters, digits and _ . + -, not starting with . or -,
  * at most 63 bytes. What the installer writes to EFI/kdos/keymap. */
 int ki_keymap_name_ok(const char *s);
-/* The console keymap nearest an XKB layout, out of the keymaps under
- * `share` (the live root's /usr/share), or "us" when none is installed.
- * `<layout>-latin1` is tried before `<layout>`, which kbd gives the 7-bit
- * national map. */
+/* The console keymap of an XKB layout's first layout and variant, from
+ * libkbase's table (kb_keymap_for), when it is installed under `share` (the
+ * live root's /usr/share); "us" otherwise. */
 void ki_xkb_to_vt(const char *share, const char *layout, const char *variant,
 		  char *out, size_t cap);
+/* The console keymap these answers give the boot prompt: `keymap =` when
+ * named, else the table's map for the layout, else "us". */
+const char *ki_console_keymap(void);
+/*
+ * HOW MANY CHARACTERS OF THE PASSPHRASE `s` THE BOOT PROMPT TYPES DIFFERENTLY
+ * from the answers' XKB layout, the layout the session typed it on
+ * (kb_keymap_misses); 0 with no layout, whose session follows the console
+ * map. -1 when it cannot be judged: a layout the table does not hold, one
+ * that is not Latin, or a `keymap =` other than the layout's own map. It
+ * names no character: whatever it feeds reaches dumps and the log.
+ */
+int ki_console_misses(const char *s);
 
 void conf_defaults(void);
 /* "-" reads the answers from standard input, which is how a privileged
  * install is handed passwords without a file on disk holding them. */
 int conf_load(const char *path);
 int conf_save(const char *path);
+/* WHAT THE ANSWERS LOST: an unknown key, a name in ports, apps or groups
+ * that names nothing, or a word of one of them that does not fit the key
+ * and is dropped. Each is named on standard error as it is found, for the
+ * person running a dump or a terminal install, and kept, once, until the
+ * install starts, which writes each into /var/log/kinstall.log and the
+ * event stream as a log line: an unattended or graphical install's
+ * standard error is read by nobody, and a pick lost with no line in the
+ * log is a program missing from the new system with no sign why. */
+__attribute__((format(printf, 1, 2)))
+void ki_answer_note(const char *fmt, ...);
+int  ki_answer_notes(void);
+const char *ki_answer_note_at(int i);
+void ki_answer_notes_clear(void);
 
 /* A user name and a host name as useradd and hostname1 take them. */
 int ki_name_ok(const char *s);
 int ki_host_ok(const char *s);
-/* A full name passwd's GECOS field can hold: no ':' and no control
- * character. */
+/* A full name passwd's GECOS field can hold: valid UTF-8, no ':' and no
+ * control character. */
 int ki_fullname_ok(const char *s);
-/* The accounts the image already carries, which a person may not take:
+/* The first value over its limit among the account's fields (KI_LONG_ACCOUNT:
+ * the host name, and unless the install is an OEM one the user name, full
+ * name and password; root's password unless root is locked) or the
+ * passphrase (KI_LONG_DISK, when the root is encrypted), as the refusal a
+ * front end shows: 1 with `err` filled, or 0. */
+enum { KI_LONG_ACCOUNT = 1, KI_LONG_DISK = 2 };
+int ki_length_check(int which, char *err, size_t n);
+/* The account the live medium logs in as, which the install renames to the
+ * person's and an OEM install removes. */
+#define KI_LIVE_USER "kdos"
+/* The live root the install copies, whose accounts and live account's
+ * settings the answers are checked and defaulted against: /, or
+ * $KDOS_LIVE_ROOT, a directory standing in for it in a test. */
+const char *ki_live_root(void);
+/* The user and group names the system holds, which a person may not take:
  * renaming the live account onto one would leave two lines of one name in
- * /etc/passwd. NULL-terminated; `--dump look` lists it for the window. */
-extern const char *const ki_reserved_names[];
+ * /etc/passwd or /etc/group (conf.c says where they are read from). Sorted
+ * and NULL-terminated; `--dump look` lists it for the window. */
+const char *const *ki_reserved_names(void);
 int ki_name_reserved(const char *s);
 
 /*
@@ -935,6 +1234,60 @@ void install_start(int from_step);
 void install_pump(void);
 void install_abort(void);
 int install_child_main(int wfd, int from_step);	/* runs in the child       */
+/*
+ * THE PACKS AND FIRMWARE STEPS ALONE, as the child runs them, into `root`
+ * rather than the target, their protocol lines onto `fd`, ending with `D`:
+ * what the selftest drives with a `kdos` of its own on PATH. Returns 0.
+ */
+int ki_packs_run(int fd, const char *root);
+/*
+ * The Copy step's reader over the program `argv` (an rsync, or a program
+ * printing rsync's progress lines), its P and N lines onto `fd`: the
+ * program's exit status, 0 for success.
+ */
+int ki_copy_run(int fd, char *const argv[]);
+/* The Copy step's rsync command from `src` into `dst`, its filter rules as
+ * the answers decide them (the box store by ki_store_kept()), ended. */
+void ki_copy_argv(KbArgv *a, const char *src, const char *dst);
+/*
+ * HOW LONG A PACKS OR FIRMWARE COMMAND MAY PRINT NOTHING before it is
+ * stopped, in seconds: `kdos update fetch --binhost-only` (the first), and
+ * each group's `kdos update install` and `kdos firmware sync` (the second).
+ * Silence, not a total: a group of several gigabytes on a slow network
+ * takes longer than any total worth setting. `kdos update install` prints a
+ * line as each file starts downloading and each package goes in, and
+ * nothing while one file arrives, so for the second a change in the bytes
+ * of the target's download cache counts as output too: a file of a gigabyte
+ * on a slow line is not stopped, and a download that stalls is ended by
+ * curl's own limit (KDT_STALL_*). A stopped command is a warning, and the
+ * groups it was for are recorded. The selftest sets the variables lower.
+ */
+#define KI_FETCH_TIMEOUT_S 300
+#define KI_NATIVE_TIMEOUT_S 1800
+extern int ki_fetch_timeout_s, ki_native_timeout_s;
+/*
+ * A COMMAND'S LINE AS A TERMINAL DRAWS IT, built a byte at a time from what
+ * the command prints: a backspace moves back one character and a carriage
+ * return to the line's start, and what comes after either is drawn over
+ * what was there. mke2fs counts its groups in place with backspaces, and a
+ * line kept with them in it is a run of unprintable bytes in the log, in
+ * the event stream and in every console that shows them. `cr_ends` makes a
+ * carriage return end the line instead, for a reader that takes each
+ * progress update as a line of its own (rsync's, `kdos update`'s). The line
+ * is kept to sizeof(s) - 1 bytes, the rest of it dropped; its trailing
+ * blanks, which a terminal shows as nothing, are dropped when it ends.
+ */
+typedef struct {
+	char s[1024];
+	size_t len;	/* the bytes drawn                       */
+	size_t cur;	/* where the next byte is drawn          */
+} KiTermLine;
+/* Byte `c` into `t`: 1 when it ends the line, which t->s then holds,
+ * NUL-terminated (it may be empty), and the next byte starts a new one. */
+int  ki_term_feed(KiTermLine *t, unsigned char c, int cr_ends);
+/* The line drawn so far, ended as a newline would end it: for a command's
+ * last line, which no newline ends. */
+void ki_term_end(KiTermLine *t);
 void install_log(const char *line);
 const char *ki_state_name(int st);
 /* <src> to <dst>, 0644, as the Bootloader step places a file on the ESP: 0,
@@ -997,6 +1350,12 @@ int ki_hand_tree(const char *path, uid_t uid, gid_t gid);
  * when it names none. */
 void ki_account_ids(const char *root, const char *user, uid_t *uid,
 		    gid_t *gid);
+/* The database, "/etc/passwd" or "/etc/group", under <root> that already
+ * names <newu> on a line of its own, or NULL. Renaming <oldu> onto such a name
+ * would leave two lines of it; a rename of an account to its own name holds
+ * no clash. */
+const char *ki_account_clash(const char *root, const char *oldu,
+			     const char *newu);
 /* The account's half of the accent: the ki_theme_argv command through <run>
  * into <root>/etc/skel, and, unless the install is an OEM one, into
  * <root>/home/<username>, whose .config, .cache and .local are then handed to
@@ -1004,15 +1363,37 @@ void ki_account_ids(const char *root, const char *user, uid_t *uid,
  * how many of the runs failed. */
 int ki_seed_accent(const char *root, const char *kdos,
 		   int (*run)(const KbArgv *a));
+/* 1 when the live account's ~/.config/kaccessrc under <root> (the live root,
+ * / on the medium) has [ScreenReader] Enabled=true: Orca is on in the
+ * session the installer runs in. */
+int ki_live_screen_reader(const char *root);
+/* With cfg.screen_reader on, [ScreenReader] Enabled=true in the kaccessrc of
+ * the sddm account's home, which the KDOS login screen reads to start Orca
+ * as it appears, and of the person's home (or /etc/skel's on an OEM install,
+ * for the account plasma-setup makes), each handed to its account; other
+ * keys of an existing file are kept. Off, it writes nothing. 0, or -1 with
+ * `err` filled. */
+int ki_write_screen_reader(const char *root, char *err, size_t n);
 /* /etc/keymap, and with an XKB layout /etc/kdos/xkb.conf and /etc/xdg/kxkbrc. */
 int ki_write_keyboard(const char *root, char *err, size_t n);
+/* The country tzdata gives `zone`: its row in <zoneinfo>/zone.tab, or failing
+ * that the first code of its row in zone1970.tab, as two capital letters in
+ * `cc`. 1, or 0 with `cc` empty for a zone with no country (UTC) or no row. */
+int ki_zone_country(const char *zoneinfo, const char *zone, char cc[3]);
+/* /etc/xdg/plasma-localerc's [Formats] LANG=en_<CC>.UTF-8, the country
+ * ki_zone_country() gives cfg.tz_label under <root>/usr/share/zoneinfo; the
+ * file removed for a zone with no country. */
+int ki_write_formats(const char *root, char *err, size_t n);
 
 /* ────────────────────────────────────────────────────────────────────────
  * Headless dumps — the machine as probed, the install as planned
  *
- * `what` is "probe", "plan", "apps" or "look"; `json` picks the rendering, not
- * a second pass. Every one runs before any front end takes the screen and
- * writes nothing to disk.
+ * `what` is "probe", "plan", "apps", "resolve" or "look"; `json` picks the
+ * rendering, not a second pass. Every one runs before any front end takes
+ * the screen and writes nothing to a disk. Only `resolve` and root's `probe`
+ * write at all, and only to the resolution's cache (KI_RESOLVE_CACHE, in
+ * RAM, or $KDOS_UPDATE_CACHE): the release's index and `kdos update`'s state
+ * beside it (ki_resolve(), ki_resolve_prefetch()).
  * ──────────────────────────────────────────────────────────────────────── */
 
 int ki_dump(const char *what, int json);

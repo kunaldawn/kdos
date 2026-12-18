@@ -1,6 +1,14 @@
-diff -ru a/bCNC/bCNC.ini b/bCNC/bCNC.ini
---- a/bCNC/bCNC.ini
-+++ b/bCNC/bCNC.ini
+Subject: Turn off the update check
+
+Upstream's update reminder asks api.github.com for the latest release, and on a
+first start it asks whatever the interval is. Ship checkinterval = 0 and test
+for an interval of 0 ahead of the first-start test in need2Check(), so an
+interval of 0 means never.
+
+KDOS-only: a distribution updates bCNC through its packages.
+
+--- a/bCNC/bCNC.ini	2026-10-22 16:52:24.017254800 +0530
++++ b/bCNC/bCNC.ini	2026-12-09 16:41:00.357660439 +0530
 @@ -1,7 +1,7 @@
  [bCNC]
  tool = CNC
@@ -10,10 +18,9 @@ diff -ru a/bCNC/bCNC.ini b/bCNC/bCNC.ini
  
  ribbon = File Control Probe CAM Editor Terminal>
  
-diff -ru a/bCNC/Updates.py b/bCNC/Updates.py
---- a/bCNC/Updates.py
-+++ b/bCNC/Updates.py
-@@ -219,14 +219,14 @@
+--- a/bCNC/Updates.py	2026-10-20 22:26:05.745804500 +0530
++++ b/bCNC/Updates.py	2026-12-09 16:41:00.357804894 +0530
+@@ -226,14 +226,14 @@
  # Check if interval has passed from last check
  # -----------------------------------------------------------------------------
  def need2Check():

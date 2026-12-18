@@ -10,6 +10,7 @@
 # ---------------------------------
 
 
+export CFLAGS="$CFLAGS -D_DEFAULT_SOURCE"
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \
 	-D KDE_INSTALL_LIBDIR=lib \

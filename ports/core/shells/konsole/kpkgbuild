@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = konsole
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2154a03a952c29be435defffd4c88f9d2eff44a55cdfa33b16a8fc7bfd978217  konsole-26.08.2.tar.xz
+sha256      = 91713d56582b28da2545a12498791a40e53ffa1387945e2f23ace7b99ec3e3aa  konsole-26.12.0.tar.xz
 description = KDE terminal emulator — tabs, split views, profiles, SSH manager
 homepage    = https://konsole.kde.org/
 license     = GPL-2.0-or-later

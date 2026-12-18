@@ -7,6 +7,10 @@
  * ---------------------------------
  *   Main — the wizard: the steps down the side, one page, Back and Next
  *
+ * The window wears KDOS's terminal look: the steps down the side are
+ * StepMark lines, the page's heading is a prompt, and both are in the
+ * fixed-width font; the colours are the session's scheme's roles.
+ *
  * Every page answers into Backend.answers and says whether Next may leave it
  * (`complete`) and, when not, why (`problem`). The pages after Summary take
  * the navigation away: an install that has started has no Back.
@@ -45,11 +49,24 @@ Kirigami.ApplicationWindow {
         { id: "done",       title: i18nc("@title wizard step", "Done"),         page: donePage }
     ]
     property int current: 0
+    /* When the window last announced anything (Date.now()), the problem
+     * label's headings and reasons and the install console's steps alike:
+     * Orca drops an announcement that comes close behind another, whoever
+     * spoke it, so each waits out the gap after this one. `queued` is how
+     * many the install console holds waiting their turn; a page change
+     * waits behind them. */
+    readonly property var speech: QtObject {
+        property real last: 0
+        property int queued: 0
+    }
     /* The furthest step shown: a page past Welcome once reached holds
      * answers, even after Back returns to Welcome. */
     property int reached: 0
     readonly property var currentPage: steps[current].page
     readonly property bool locked: steps[current].id === "install" || steps[current].id === "done"
+    /* The install ran and ended without success: its side step is failed. */
+    readonly property bool installFailed: steps[current].id === "done" && Backend.events.status !== undefined
+                                          && Backend.events.status !== 0
 
     function go(index) {
         if (index < 0 || index >= steps.length) {
@@ -58,6 +75,11 @@ Kirigami.ApplicationWindow {
         current = index;
         reached = Math.max(reached, index);
         steps[index].page.entered();
+        if (active) {
+            problem.announceStep(i18nc("@info:status %1 the page's heading, %2 its step, %3 the steps", "%1, step %2 of %3",
+                                       currentPage.heading || steps[index].title, index + 1, steps.length),
+                                 currentPage.announcement || "");
+        }
     }
     /* Next, as the button and Alt+Right both take it: not off the Summary,
      * whose next step is the install and is the button's alone. */
@@ -204,6 +226,7 @@ Kirigami.ApplicationWindow {
 
     Kirigami.PromptDialog {
         id: eraseDialog
+        objectName: "eraseDialog"
         QQC2.Overlay.modal: Rectangle {
             color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.75)
 
@@ -235,10 +258,24 @@ Kirigami.ApplicationWindow {
               : i18n("The root partition %1 will be formatted. Other partitions are kept.", eraseDialog.root)
         standardButtons: Kirigami.Dialog.Cancel
         /* The prompt opens on Cancel, so Space (or Escape) dismisses it
-         * and the erasing Install is reached only by a deliberate Tab. */
-        onOpened: eraseDialog.standardButton(Kirigami.Dialog.Cancel).forceActiveFocus(Qt.TabFocusReason)
+         * and the erasing Install is reached only by a deliberate Tab.
+         * A screen reader names the dialog by its title and then reads the
+         * button the focus is on, never the sentence between them, so both
+         * buttons carry that sentence, what is erased, as their
+         * description. */
+        onOpened: {
+            const cancel = eraseDialog.standardButton(Kirigami.Dialog.Cancel);
+            const install = eraseDialog.customFooterButton(installAction);
+            for (const button of [cancel, install]) {
+                if (button) {
+                    button.Accessible.description = Qt.binding(() => eraseDialog.subtitle);
+                }
+            }
+            cancel.forceActiveFocus(Qt.TabFocusReason);
+        }
         customFooterActions: [
             Kirigami.Action {
+                id: installAction
                 text: i18nc("@action:button", "Install")
                 icon.name: "run-install"
                 onTriggered: {
@@ -292,24 +329,55 @@ Kirigami.ApplicationWindow {
                             Layout.bottomMargin: Kirigami.Units.largeSpacing * 2
                             level: 2
                             text: i18nc("@title", "KDOS")
+                            font.family: Kirigami.Theme.fixedWidthFont.family
                         }
                     }
 
+                    /* Each step a StepMark line: done, running for the
+                     * page shown, waiting for the ones ahead. On Done the
+                     * install and Done itself are both done, or both
+                     * failed when the install ended without success. The
+                     * shown row is drawn on the selection, so its mark and
+                     * title take the selection's text colour. */
                     delegate: QQC2.ItemDelegate {
+                        id: stepRow
                         required property var modelData
                         required property int index
                         width: ListView.view.width
                         text: modelData.title
-                        icon.name: index < root.current ? "checkmark"
-                                 : index === root.current ? "go-next" : ""
+                        readonly property bool outcome: modelData.id === "install" || modelData.id === "done"
+                        readonly property string stepState: index > root.current ? "pending"
+                            : outcome && root.steps[root.current].id === "done" ? (root.installFailed ? "failed" : "done")
+                            : index === root.current ? "running" : "done"
                         readonly property bool reachable: index < root.current && !root.locked
                         highlighted: index === root.current
                         hoverEnabled: reachable
                         down: reachable && pressed
-                        opacity: index > root.current ? 0.7 : 1
-                        Accessible.name: index < root.current
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.largeSpacing
+                            StepMark {
+                                stepState: stepRow.stepState
+                                highlighted: stepRow.highlighted
+                                Accessible.ignored: true
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: stepRow.text
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: Kirigami.Theme.fixedWidthFont.family
+                                font.bold: stepRow.highlighted
+                                color: stepRow.highlighted ? Kirigami.Theme.highlightedTextColor
+                                     : stepRow.stepState === "pending" ? Kirigami.Theme.disabledTextColor
+                                     : Kirigami.Theme.textColor
+                                Accessible.ignored: true
+                            }
+                        }
+                        Accessible.name: stepState === "done"
                             ? i18nc("@info:whatsthis %1 is a step", "%1, done", modelData.title)
-                            : index === root.current
+                            : stepState === "failed"
+                                ? i18nc("@info:whatsthis %1 is a step", "%1, failed", modelData.title)
+                            : stepState === "running"
                                 ? i18nc("@info:whatsthis %1 is a step", "%1, current step", modelData.title)
                                 : i18nc("@info:whatsthis %1 is a step", "%1, not yet", modelData.title)
                         onClicked: {
@@ -330,13 +398,31 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                Kirigami.Heading {
+                /* The page's heading as a prompt: "> " in the link
+                 * colour, then the heading, both in the fixed-width
+                 * font. A screen reader hears the heading alone. */
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.margins: Kirigami.Units.largeSpacing * 2
                     Layout.bottomMargin: Kirigami.Units.largeSpacing
-                    level: 1
-                    text: root.currentPage.heading || root.steps[root.current].title
-                    wrapMode: Text.Wrap
+                    spacing: 0
+
+                    Kirigami.Heading {
+                        Layout.alignment: Qt.AlignTop
+                        level: 1
+                        text: "> "
+                        font.family: Kirigami.Theme.fixedWidthFont.family
+                        color: Kirigami.Theme.linkColor
+                        Accessible.ignored: true
+                    }
+                    Kirigami.Heading {
+                        objectName: "pageHeading"
+                        Layout.fillWidth: true
+                        level: 1
+                        text: root.currentPage.heading || root.steps[root.current].title
+                        font.family: Kirigami.Theme.fixedWidthFont.family
+                        wrapMode: Text.Wrap
+                    }
                 }
 
                 Kirigami.InlineMessage {
@@ -365,7 +451,10 @@ Kirigami.ApplicationWindow {
                     LookPage { id: lookPage }
                     AppsPage { id: appsPage }
                     SummaryPage { id: summaryPage }
-                    InstallPage { id: installPage }
+                    InstallPage {
+                        id: installPage
+                        clock: root.speech
+                    }
                     DonePage {
                         id: donePage
                         onRetry: root.go(root.indexOf("summary"))
@@ -410,7 +499,23 @@ Kirigami.ApplicationWindow {
                      * close behind another, so one due within 1500 ms of
                      * the last waits out the rest of that time instead.
                      * The reason just spoken is not spoken again while the
-                     * page is unchanged. */
+                     * page is unchanged.
+                     *
+                     * A page change is announced too, as the page's heading
+                     * and its step ("Keyboard, step 2 of 10"): Next and
+                     * Alt+Right leave the focus where it was, so nothing
+                     * else tells a screen reader that the page changed. It
+                     * goes out at once, or at the end of the gap after the
+                     * last announcement. A page with an `announcement` (the
+                     * Done page's message) has it spoken the gap after the
+                     * heading, and the new page's reason waits the gap
+                     * after both, so they arrive in that order.
+                     * The gap is kept on root.speech, the clock the install
+                     * console shares, so a heading never lands on the
+                     * console's step or failure: the Done page's heading,
+                     * which comes in the same turn as the failure, waits
+                     * until the console holds nothing waiting, then the
+                     * gap behind its last. */
                     QQC2.Label {
                         id: problem
                         objectName: "problem"
@@ -422,15 +527,72 @@ Kirigami.ApplicationWindow {
                         maximumLineCount: 2
                         Accessible.role: Accessible.StatusBar
                         Accessible.name: text
-                        /* When the last announcement went out (Date.now()),
-                         * what it said, and on which step. */
+                        /* When this label's last announcement went out
+                         * (Date.now()), what it said, and on which step. */
                         property real lastSpoken: 0
                         property string spokenText
                         property int spokenStep: -1
                         readonly property int gap: 1500
+                        /* The page change waiting its turn and the page's
+                         * announcement after it, and the last of each
+                         * spoken. */
+                        property string pendingHeading
+                        property string spokenHeading
+                        property string pendingFollow
+                        property string spokenFollow
                         function retime() {
                             holdOff.stop();
                             settle.restart();
+                        }
+                        function announceStep(words, follow) {
+                            pendingHeading = words;
+                            pendingFollow = follow;
+                            sayStep();
+                        }
+                        function sayStep() {
+                            if (pendingHeading.length === 0 && pendingFollow.length === 0) {
+                                return;
+                            }
+                            if (root.speech.queued > 0) {
+                                stepWait.stop();
+                                return;
+                            }
+                            const wait = root.speech.last + gap - Date.now();
+                            if (wait > 0) {
+                                stepWait.interval = wait;
+                                stepWait.restart();
+                                return;
+                            }
+                            lastSpoken = Date.now();
+                            root.speech.last = lastSpoken;
+                            if (pendingHeading.length > 0) {
+                                spokenHeading = pendingHeading;
+                                pendingHeading = "";
+                                problem.Accessible.announce(spokenHeading);
+                            } else {
+                                spokenFollow = pendingFollow;
+                                pendingFollow = "";
+                                problem.Accessible.announce(spokenFollow);
+                            }
+                            if (pendingFollow.length > 0) {
+                                stepWait.interval = gap;
+                                stepWait.restart();
+                            }
+                        }
+                        Timer {
+                            id: stepWait
+                            onTriggered: problem.sayStep()
+                        }
+                        /* The console's last waiting announcement has
+                         * gone out: the page change follows the gap
+                         * after it. */
+                        Connections {
+                            target: root.speech
+                            function onQueuedChanged() {
+                                if (root.speech.queued === 0) {
+                                    problem.sayStep();
+                                }
+                            }
                         }
                         onTextChanged: retime()
                         Timer {
@@ -443,13 +605,17 @@ Kirigami.ApplicationWindow {
                                 if (problem.text === problem.spokenText && root.current === problem.spokenStep) {
                                     return;
                                 }
-                                const wait = problem.lastSpoken + problem.gap - Date.now();
+                                /* A page change and its announcement still
+                                 * waiting go first. */
+                                const ahead = (problem.pendingHeading.length > 0 ? 1 : 0) + (problem.pendingFollow.length > 0 ? 1 : 0);
+                                const wait = root.speech.last + (1 + ahead) * problem.gap - Date.now();
                                 if (wait > 0) {
                                     holdOff.interval = wait;
                                     holdOff.restart();
                                     return;
                                 }
                                 problem.lastSpoken = Date.now();
+                                root.speech.last = problem.lastSpoken;
                                 problem.spokenText = problem.text;
                                 problem.spokenStep = root.current;
                                 problem.Accessible.announce(problem.text);

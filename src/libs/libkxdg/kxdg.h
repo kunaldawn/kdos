@@ -97,6 +97,11 @@ int kxdg_launch_read(const KxdgEntry *e, KxdgLaunch *out);
  * the spec and is also the difference between opening four images in one
  * viewer and opening four viewers.
  *
+ * The desktop-entry STRING ESCAPES (`\s` `\t` `\n` `\r` `\\`) come off the
+ * whole line before the quoting is read, as KConfig takes them off before
+ * KIO splits the line; a reader that skipped them would keep one backslash
+ * too many from every `\\$` a spec-correct entry writes.
+ *
  * `nfiles < 0` keeps every field code VERBATIM and expands none of them —
  * what a tool that rewrites an Exec line rather than running it needs, so the
  * placeholders survive into the file it writes.
@@ -109,9 +114,14 @@ int kxdg_exec_split(const char *exec, const char *const *files, int nfiles,
 		    char *store, size_t cap, const char **argv, int max);
 
 /*
- * One argument, quoted so kxdg_exec_split reads it back as one argument.
- * Quotes only when it has to — a rewritten Exec line that put quotes round
- * every word would be correct and unreadable. Returns 0 on success.
+ * One argument, quoted so kxdg_exec_split AND Plasma read it back as one
+ * argument. A word holding a KShell metacharacter or a desktop-entry
+ * reserved character, an empty word and a word starting `NAME=` are
+ * double-quoted, so KIO splits the line itself instead of running it through
+ * `/bin/sh -c` — a box's desktop entry copied into a host launcher is
+ * otherwise host shell code. Any other word stays bare, which keeps a field
+ * code a field code and a rewritten line readable. Returns 0 on success, -1
+ * when `out` is too small.
  */
 int kxdg_exec_quote(const char *arg, char *out, size_t n);
 

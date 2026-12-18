@@ -8,10 +8,10 @@
 #   No timed lock in a virtual machine.
 #
 # A screen that locks itself by the clock is, over VNC or a viewer window,
-# indistinguishable from a desktop that has stopped. This directory goes
-# FIRST in XDG_CONFIG_DIRS, and only in a session that runs in a virtual
-# machine, so it outranks /etc/xdg there; the person's own choice in
-# ~/.config still outranks it. Meta+L and lock-on-resume still lock.
+# indistinguishable from a desktop that has stopped. In a virtual machine
+# this directory goes in front of /etc/xdg in XDG_CONFIG_DIRS, behind only
+# the live medium's, so it outranks /etc/xdg there; the person's own choice
+# in ~/.config outranks it. Meta+L and lock-on-resume still lock.
 #
 # Timeout=0 is what the Screen Locking page reads as "Never"; with only
 # Autolock off it would show the 10 minutes inherited from /etc/xdg.

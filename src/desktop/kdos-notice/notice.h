@@ -11,7 +11,8 @@
  *              --json`, `kdos-bootctl status --json`, kdos-oomd's status,
  *              the installer's /var/lib/kdos/apps-pending and
  *              /var/lib/kdos/groups-pending, the tree's /ports/groups,
- *              `kdos firmware sync --dry-run --json`
+ *              `kdos firmware sync --dry-run --json`, `kdos season status
+ *              --json`
  *   decide.c   facts plus what was already said -> what to post or close
  *   state.c    what was already said, kept across logins
  *   main.c     the session bus, the watches, the timers, the actions
@@ -38,11 +39,16 @@ enum {
 	KN_OOM,			/* kdos-oomd closed something         */
 	KN_PENDING,		/* choices made at install still wait  */
 	KN_FIRMWARE,		/* a firmware port the hardware needs  */
+	KN_SEASON,		/* the holiday look outlasted the season */
 	KN_COUNT
 };
 
 const char *kn_kind_name(int kind);
 int kn_kind_of(const char *name);
+
+/* FNV-1a of len bytes of s, as 16 hex digits: a key that fits one line of
+ * the state file whatever the size of what it stands for. */
+void kn_hash_hex(const char *s, size_t len, char *out, size_t n);
 
 /* ── facts ─────────────────────────────────────────────────────────────── */
 
@@ -67,11 +73,12 @@ typedef struct {
 	char port[64];
 	char version[64];
 	char fixed[64];
-	char cves[512];		/* "CVE-a,CVE-b"                      */
+	char cvekey[17];	/* kn_hash_hex of the whole "cves"    */
 } KnFinding;
 
 typedef struct {
 	int ok;
+	int live;		/* the root is the live medium's      */
 	int n;
 	int ncve;		/* CVE ids across every finding       */
 	KnFinding f[KN_FINDINGS];
@@ -95,13 +102,16 @@ typedef struct {
 
 typedef struct {
 	int n;			/* selection ids apps-pending names   */
-	int ngroups;		/* group ids groups-pending names     */
-	char groups[384];	/* those groups by their titles, or by
-				 * id when the tree gives no title;
+	int ngroups;		/* names groups-pending holds: group
+				 * ids and single ports               */
+	char groups[384];	/* those by their titles, or by id
+				 * when the tree gives no title;
 				 * one name a line, joined with "\n";
 				 * markup-escaped; "" when they do not
 				 * fit                                 */
-	int untitled;		/* of those, named by id alone        */
+	int untitled;		/* of those, groups named by id alone */
+	int nports;		/* of those, ports: no `group` line in
+				 * the tree for them                  */
 	char key[32];		/* both files' ids, hashed: a changed
 				 * title posts nothing new             */
 } KnPending;
@@ -115,6 +125,11 @@ typedef struct {
 	char reason[KN_FW_PORTS][192];
 } KnFirmware;
 
+typedef struct {
+	int ok;			/* the command answered               */
+	int on;			/* the holiday look is on             */
+} KnSeason;
+
 /* Parse the commands' JSON; 0 when the document is not theirs. Restarts
  * keeps only the processes `kdos restarts` marks `"replaced"` (an entry
  * without the key counts as replaced). */
@@ -123,6 +138,7 @@ int kn_parse_cve(const char *json, KnCve *out);
 int kn_parse_boot(const char *json, KnBoot *out);
 int kn_parse_oom(const char *line, KnOom *out);
 int kn_parse_firmware(const char *json, KnFirmware *out);
+int kn_parse_season(const char *json, KnSeason *out);
 /* The installer's two records, one id a line in each. `apps`, the boxed
  * selections, is read as Discover reads it: a line with a space (`group
  * <id>`) or a `#` comment is not counted. `groups`, the native groups, is
@@ -134,6 +150,11 @@ int kn_parse_firmware(const char *json, KnFirmware *out);
 void kn_parse_pending(const char *apps, const char *groups,
 		      const char *titles, KnPending *out);
 
+/* 1 when `/` is the live medium's overlay, with `out` filled as the live
+ * medium's answer to `kdos cve`: answered, live, no findings. 0, touching
+ * nothing, on any other root. $KDOS_MOUNTS names another mount table. */
+int kn_cve_live(KnCve *out);
+
 /* Run the command and parse it. */
 void kn_read_restarts(KnRestarts *out);
 void kn_read_cve(KnCve *out);
@@ -141,6 +162,7 @@ void kn_read_boot(KnBoot *out);
 void kn_read_oom(KnOom *out);
 void kn_read_pending(KnPending *out);
 void kn_read_firmware(KnFirmware *out);
+void kn_read_season(KnSeason *out);
 
 /* Name each process by its application's desktop entry, and mark the
  * session's own programs. */
@@ -190,10 +212,17 @@ int kn_decide_rollback(const KnBoot *b, const KnState *s, KnPost *out);
 int kn_decide_oom(const KnOom *o, int prev, KnPost *out);
 int kn_decide_pending(const KnPending *pd, const KnState *s, KnPost *out);
 int kn_decide_firmware(const KnFirmware *f, const KnState *s, KnPost *out);
+/* `year`, `month` (1 to 12) and `day` are the local date of the look. */
+int kn_decide_season(const KnSeason *se, int year, int month, int day,
+		     const KnState *s, KnPost *out);
 
 /* What each action of a kind runs, as an argument vector; NULL-ended in
- * `a`. 0 when the action is not one that kind offers. */
+ * `a`. 0 when the action is not one that kind offers. "default", a click
+ * on the notice itself, runs the details action of a kind kn_click_acts()
+ * accepts, and nothing for any other. */
 int kn_action_argv(int kind, const char *action, KbArgv *a);
+/* 1 when a click on a kind's notice runs its details action. */
+int kn_click_acts(int kind);
 
 /* ── JSON, read in place (json.c) ──────────────────────────────────────── */
 

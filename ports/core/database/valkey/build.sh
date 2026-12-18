@@ -10,7 +10,7 @@
 # ---------------------------------
 
 export LDFLAGS="$LDFLAGS -Wl,--strip-debug"
-export CFLAGS="${CFLAGS/-O2/-O3} -DUSE_MALLOC_USABLE_SIZE"
+export CFLAGS="${CFLAGS/-O2/-O3} -DUSE_MALLOC_USABLE_SIZE -Wno-error=deprecated-declarations"
 make MALLOC=libc BUILD_TLS=yes USE_SYSTEMD=no DEBUG= PREFIX=/usr
 make MALLOC=libc BUILD_TLS=yes USE_SYSTEMD=no DEBUG= PREFIX=$PKG/usr install
 

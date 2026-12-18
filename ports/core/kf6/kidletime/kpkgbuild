@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kidletime
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 88a2933f0d32196ce050f1cf0a931174bd0c0149aa7fa58cafb8012d9b780643  kidletime-6.31.0.tar.xz
+sha256      = a7b53ff5a5f80bf8b8869b377de11594c9e5bccf84064c96efd6bab16974c1be  kidletime-6.32.0.tar.xz
 description = KDE Frameworks: user idle-time reporting
 homepage    = https://api.kde.org/frameworks/kidletime/html/
 license     = LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND MIT

@@ -30,8 +30,11 @@
 # page's text as HTML, dressed by site/style.css and site/site.js, each
 # address in it relative to the page, so it opens alike at /NAME/ and at
 # /NAME/index.html. DIR/404.html, robots.txt and sitemap.xml, which lists
-# every page, are written beside them. README.md is the pages whose front
-# matter gives a readme: position, in that order, as GitHub-flavoured
+# every page, are written beside them, and DIR/news/feed.xml, an Atom feed
+# of the release pages that every page's head names; either mode builds and
+# checks the feed, so --check fails on one a reader would reject. README.md
+# is the pages whose front matter gives a readme: position, in that order,
+# as GitHub-flavoured
 # Markdown that github.com renders with no script and no stylesheet; a page
 # after the first has its headings set one level down there. A README
 # edited by hand is a second copy that goes stale, so --check fails on any
@@ -43,7 +46,8 @@
 # src/) and the catalogue's, the Plasma, Frameworks, Gear, kernel and musl
 # versions from their recipes, the accents from libkcolor's KCOL_SCHEMES, the
 # licences from KDOS's own recipes and the bootstrap step that compiles kpkg,
-# the developer from LICENSE, the disk sizes from kinstall-core and
+# the ISO's ports whose licences limit passing it on from ports/base's
+# closure and their recipes (LICENCE_LIMITS), the developer from LICENSE, the disk sizes from kinstall-core and
 # ports/RELEASE, and the release key's id, the book's parts and a build's
 # disk from the book. A sum or a size is joined to its unit by a no-break
 # space, so a narrow screen never strands the unit on a line of its own. A
@@ -432,6 +436,70 @@ def bootstrap_mixed():
     return out
 
 
+# THE ISO'S LICENCES THAT LIMIT PASSING IT ON, each id read from its text and
+# put in one kind: 'sale' may be copied and given away but not sold,
+# distributed for a fee or put in a commercial product; 'binary' may be passed
+# on only as the unmodified binary; 'other' may be passed on, with a condition
+# on its use. The spec sheet and the press kit name each kind's ports. Every
+# LicenseRef- id and every Creative Commons NC or ND id a port of the ISO names
+# must be in LICENCE_LIMITS or in LICENCE_READ (read, and found to limit none
+# of that), or the run stops: a new port with such terms would otherwise reach
+# the ISO while both pages say the list is complete.
+LICENCE_LIMITS = {
+    'LicenseRef-Snes9x': 'sale',
+    'LicenseRef-Genesis-Plus-GX': 'sale',
+    'LicenseRef-unRAR-restriction': 'sale',
+    'LicenseRef-linux-firmware': 'binary',
+    'LicenseRef-Intel-Microcode': 'binary',
+    'FDK-AAC': 'other',
+    'LicenseRef-WS-Discovery': 'other',
+    'LicenseRef-WS-Addressing': 'other',
+    'LicenseRef-OASIS': 'other',
+}
+LICENCE_READ = frozenset((
+    'LicenseRef-KDE-Accepted-GPL', 'LicenseRef-KDE-Accepted-LGPL',
+    'LicenseRef-KFQF-Accepted-GPL', 'LicenseRef-Qt-Commercial',
+    'LicenseRef-Public-Domain', 'LicenseRef-SCOWL', 'LicenseRef-WordNet',
+    'LicenseRef-digital-equipment-corporation', 'LicenseRef-SOF-Intel',
+    'LicenseRef-Liberation', 'LicenseRef-IANA-Registries',
+))
+LIMIT_KINDS = ('sale', 'binary', 'other')
+
+
+def licence_limits(tree=ROOT):
+    """{kind: [port, …]} for the ports of tree's ports/base closure, each port
+    under the strictest kind its `license =` names."""
+    sys.path.insert(0, os.path.join(ROOT, 'script', 'lib'))
+    try:
+        import imageset
+    finally:
+        sys.path.pop(0)
+    errors = []
+    ports = imageset.recipes(tree)
+    seed = imageset.seeds(tree, ports, errors)
+    skip = imageset.buildonly(tree, ports, errors)
+    if errors:
+        die('the ISO\'s ports: ' + '; '.join(errors))
+    out = {k: [] for k in LIMIT_KINDS}
+    for name in sorted(imageset.closure(ports, seed, skip)):
+        path = os.path.join(ports[name], 'kpkgbuild')
+        ids = [i for i in re.findall(r'[\w.+-]+', recipe_field(path, 'license'))
+               if i not in ('AND', 'OR', 'WITH')]
+        kinds = set()
+        for i in ids:
+            if i in LICENCE_LIMITS:
+                kinds.add(LICENCE_LIMITS[i])
+            elif (i.startswith('LicenseRef-') or re.search(r'-N[CD](-|$)', i)) \
+                    and i not in LICENCE_READ:
+                die('%s: %s names %s, a licence mksite.py has not read: put it in '
+                    'LICENCE_LIMITS or LICENCE_READ' % (rel(path), name, i))
+        for k in LIMIT_KINDS:
+            if k in kinds:
+                out[k].append(name)
+                break
+    return out
+
+
 def author():
     """The copyright holder LICENSE names."""
     m = re.search(r'^Copyright \(c\) \d{4}(?:-\d{4})? (.+?)\s*$', read(os.path.join(ROOT, 'LICENSE')),
@@ -583,6 +651,12 @@ def facts(schemes, default):
         die('src/*/*/kpkgbuild: site/pages/build.md names KDOS programs under another licence '
             'and programs with other code beside MIT, and this tree has %d and %d: '
             'change its Licence words' % (len(whole), len(mixed)))
+    limits = licence_limits()
+    empty = [k for k in LIMIT_KINDS if not limits[k]]
+    if empty:
+        die('ports/base: site/pages/specs.md and press.md name the ISO\'s ports whose licences '
+            'limit passing it on, and this ISO has none of kind %s: change their words'
+            % and_list(empty))
     kf = version_of('kcoreaddons')
     sources, dev_disk = build_disk()
     names = [s['title'] for s in schemes]
@@ -625,6 +699,9 @@ def facts(schemes, default):
         'LICENCE_OTHER': and_list(['`%s` (%s)' % w for w in whole]),
         'LICENCE_OTHER_N': word(len(whole)),
         'LICENCE_MIXED': and_list(['`%s`' % n for n in mixed]),
+        'LIMIT_SALE': and_list(['`%s`' % n for n in limits['sale']]),
+        'LIMIT_BINARY': and_list(['`%s`' % n for n in limits['binary']]),
+        'LIMIT_OTHER': and_list(['`%s`' % n for n in limits['other']]),
     }
     f.update(release_disk())
     return f
@@ -2971,6 +3048,77 @@ def sitemap(out, site, book_pages):
     return len(body)
 
 
+FEED = 'news/feed.xml'
+ATOM_NS = 'http://www.w3.org/2005/Atom'
+
+
+def atom_feed(site):
+    """/news/feed.xml: every release page as an Atom entry, newest first.
+    A release page states only the day it was published, so each entry is
+    stamped at midnight UTC of that day, and the feed's own <updated> is the
+    newest entry's: the file changes only when a release does, never with
+    the day the site was built. An entry's id is its page's address, which a
+    tag never changes, so a reader that has seen a release never shows it as
+    new again."""
+    news = site.news()
+    if not news:
+        return None
+
+    def stamp(p):
+        return p.date + 'T00:00:00Z'
+
+    entries = []
+    for p in news:
+        entries.append(
+            '  <entry>\n'
+            '    <title>%s</title>\n'
+            '    <id>%s</id>\n'
+            '    <link rel="alternate" type="text/html" href="%s"/>\n'
+            '    <published>%s</published>\n'
+            '    <updated>%s</updated>\n'
+            '    <summary>%s</summary>\n'
+            '  </entry>\n'
+            % (esc(p.heading), esc(p.url), esc(p.url), stamp(p), stamp(p),
+               esc(plain(p.meta['description']))))
+    text = ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<feed xmlns="%s">\n'
+            '  <title>KDOS news</title>\n'
+            '  <subtitle>%s</subtitle>\n'
+            '  <id>%snews/</id>\n'
+            '  <link rel="self" type="application/atom+xml" href="%s%s"/>\n'
+            '  <link rel="alternate" type="text/html" href="%snews/"/>\n'
+            '  <updated>%s</updated>\n'
+            '  <author><name>%s</name></author>\n'
+            '  <icon>%sassets/art/favicon-32.png</icon>\n'
+            % (ATOM_NS, esc(plain(site.pages['news'].meta['description'])), CANONICAL,
+               CANONICAL, FEED, CANONICAL, stamp(news[0]), esc(site.values['AUTHOR']),
+               CANONICAL)
+            + ''.join(entries) + '</feed>\n')
+    check_feed(text, news)
+    return text
+
+
+def check_feed(text, news):
+    """The feed parses as XML, is Atom, and holds one entry per release page
+    in the order site.news() gives: a feed a reader rejects, or one that
+    lost a release, fails the run that wrote it, --check included."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(text.encode('utf-8'))
+    except ET.ParseError as e:
+        die('%s: not well-formed XML: %s' % (FEED, e))
+    if root.tag != '{%s}feed' % ATOM_NS:
+        die('%s: the root is %s, not an Atom <feed>' % (FEED, root.tag))
+    ids = [e.findtext('{%s}id' % ATOM_NS) for e in root.findall('{%s}entry' % ATOM_NS)]
+    if ids != [p.url for p in news]:
+        die('%s: its entries %s are not the release pages %s, newest first'
+            % (FEED, ids, [p.url for p in news]))
+    for e in root.findall('{%s}entry' % ATOM_NS):
+        for tag in ('title', 'updated', 'summary'):
+            if not (e.findtext('{%s}%s' % (ATOM_NS, tag)) or '').strip():
+                die('%s: the entry %s has no <%s>' % (FEED, e.findtext('{%s}id' % ATOM_NS), tag))
+
+
 # The terminal names the address asked for once site.js has read it from
 # location.pathname into each data-404-path; {path} is what it says before.
 NOT_FOUND = '''<header class="pagehead"><div class="wrap"><div class="pagehead__main">
@@ -3028,6 +3176,8 @@ def render_pages(site):
             'page_slug': slug,
             'body': body_html,
             'crt_pairs': ' '.join(site.pairs),
+            'feed': ('<link rel="alternate" type="application/atom+xml" title="KDOS news" '
+                     'href="%s%s">' % (base, FEED)) if site.news() else '',
         })
         return s
 
@@ -3051,9 +3201,11 @@ def render_pages(site):
     return out
 
 
-def build_site(out, site, pages):
+def build_site(out, site, pages, feed):
     for name, text in pages.items():
         write(os.path.join(out, name), text)
+    if feed:
+        write(os.path.join(out, FEED), feed)
     copy_assets(out, site)
     write(os.path.join(out, 'robots.txt'),
           'User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n' % CANONICAL)
@@ -3124,6 +3276,7 @@ def main():
         assets = Assets()
         site = Site(values, assets, schemes, default, pairs)
         pages = render_pages(site)
+        feed = atom_feed(site)
         readme = Readme(site).render()
         bar_markup(site, '')
         site.verify({slug: set(re.findall(r'\sid="([^"]+)"', pages[out_path(slug)]))
@@ -3142,9 +3295,10 @@ def main():
             write(README, readme)
         out = a.out if a.out else (None if a.check else os.path.join(ROOT, 'build', 'site'))
         if out:
-            stubs, bars, urls = build_site(out, site, pages)
+            stubs, bars, urls = build_site(out, site, pages, feed)
             print('mksite: %s: %d pages, %d redirect stubs, %d book pages with the bar, '
-                  '%d sitemap entries' % (out, len(site.pages), stubs, bars, urls))
+                  '%d sitemap entries, %d feed entries'
+                  % (out, len(site.pages), stubs, bars, urls, len(site.news()) if feed else 0))
         if not a.check:
             print('mksite: README.md written')
         elif not rc:

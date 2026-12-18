@@ -70,4 +70,19 @@ python3-opensnitch-ui
 # Need the host's disks.
 gnome-disk-utility
 gparted
+mintstick
 timeshift
+
+# Clean caches, logs and free space on the system it runs on, which from a
+# box is the box's own root and not the host's.
+bleachbit
+
+# Talk to a daemon on the system bus, which no box can reach: NetworkManager,
+# fwupd, UPower, a root helper through polkit, and another desktop's settings
+# panels, which configure the host through the same bus.
+corectrl
+gnome-control-center
+gnome-firmware
+gnome-power-manager
+mate-control-center
+nm-connection-editor

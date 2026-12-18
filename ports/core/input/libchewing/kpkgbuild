@@ -1,0 +1,21 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libchewing
+version     = 0.13.1
+release     = 1
+source      = https://codeberg.org/chewing/libchewing/releases/download/v$version/$name-$version.tar.zst
+sha256      = c897a5d0aadfdeb07784e1411ceac0efef2c97bea8143fb3b1dcde8274e14fc0  libchewing-0.13.1.tar.zst
+sha256      = 82bf81f6645b77ebdb3cfe2d43e1550e1429ae0aeee1c42f938a4175e1aeefcb  libchewing-vendor-0.13.1.tar.xz
+description = Chewing, the intelligent Zhuyin (Bopomofo) phonetic input method library for Traditional Chinese, with its dictionaries
+homepage    = https://chewing.im/
+license     = LGPL-2.1-or-later
+depends     = cmake ninja pkgconf rust corrosion sqlite
+vendoring   = rust

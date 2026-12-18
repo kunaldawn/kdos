@@ -37,6 +37,8 @@ default accessible name is its text with each '&' stripped as a mnemonic
 marker: "Security & Privacy" is read "Security  Privacy". The heading
 takes its section text as its accessible name.
 
+To offer upstream: plasma/systemsettings.
+
 ---
 diff --git a/app/qml/CategoriesPage.qml b/app/qml/CategoriesPage.qml
 --- a/app/qml/CategoriesPage.qml

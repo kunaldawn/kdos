@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = yices2
-version     = 2.7.0
+version     = 2.8.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/SRI-CSL/yices2/archive/refs/tags/yices-$version.tar.gz
-sha256      = 584db72abf6643927b2c3ba98ff793f602216b452b8ff2f34a8851d35904804a  yices2-2.7.0.tar.gz
+sha256      = cb4c58c3508a5e67c156ba26182cd540af644fb7ba39b2873feebf73f21201b2  yices2-2.8.0.tar.gz
 description = The SMT solver SymbiYosys proves properties with
 homepage    = https://yices.csl.sri.com/
 license     = GPL-3.0-or-later

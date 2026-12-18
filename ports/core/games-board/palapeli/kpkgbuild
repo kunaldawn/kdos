@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = palapeli
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = dd9227f194d8f7113ffbbd857e85e120d65467f98fa1b3928b84855a0e335295  palapeli-26.08.2.tar.xz
+sha256      = 44e5b999d88417191fa57b82d28de8d890a7f8ae0ae1f0476d31ef285d14549f  palapeli-26.12.0.tar.xz
 description = Jigsaw puzzles cut from any picture, with pieces moved freely on an open table
 homepage    = https://apps.kde.org/palapeli/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

@@ -250,7 +250,7 @@ static int regenerate(const char *root, const KcolScheme *sc,
 /* The first $XDG_DATA_DIRS entry (default /usr/local/share:/usr/share) that
  * holds `rel`, or NULL: the search KDE itself makes for a colour scheme, a
  * Konsole profile or a global theme. */
-static char *data_find(const char *rel)
+char *kdt_data_find(const char *rel)
 {
 	const char *dirs = getenv("XDG_DATA_DIRS");
 	char *copy = kb_strdup(dirs && *dirs ? dirs
@@ -348,7 +348,7 @@ static int installed(const KcolScheme *sc)
 	snprintf(rel[4], sizeof(rel[4]),
 		 "plasma/look-and-feel/org.kdos.%s.desktop", sc->name);
 	for (int i = 0; i < 5; i++) {
-		char *hit = data_find(rel[i]);
+		char *hit = kdt_data_find(rel[i]);
 
 		printf("  %-18s %s\n", LABEL[i], hit ? hit : "MISSING");
 		if (!hit)

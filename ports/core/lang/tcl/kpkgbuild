@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = tcl
-version     = 9.0.4
+version     = 9.1.0
 release     = 1
 source      = $name-$version.tar.gz::https://downloads.sourceforge.net/tcl/tcl$version-src.tar.gz
-sha256      = d0aed49230bc02a65c1e0229e65f34590a4b037ec40d546f32573b467f7551ea  tcl-9.0.4.tar.gz
+sha256      = 536c45543f64d6eb11832d97ba3494aacff046fbc5040273bd55258d0e448ff1  tcl-9.1.0.tar.gz
 description = The Tcl scripting language — the interpreter yosys and weechat embed
 homepage    = https://www.tcl.tk/
 license     = TCL

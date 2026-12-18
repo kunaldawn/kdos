@@ -35,6 +35,22 @@
 #              `Subject:` line in its mail header, before the first `diff `,
 #              `--- ` or `Index: ` line: the header kfsgen prints as what
 #              the patch does, and a page shows "undescribed" without it.
+#   upstream   every patch of a KDE module (a port on the kf6 shelf, one whose
+#              recipe says `group = plasma` or `gear`, or one with a source on
+#              download.kde.org, invent.kde.org or files.kde.org) says where
+#              it stands with upstream, in one line of its description: the
+#              patch's body after its Subject:, or, for a patch with none,
+#              its `## Patches` bullet in kfs.md. The line opens with one of
+#                Offered upstream: https://invent.kde.org/<group>/<repo>/-/merge_requests/<n>
+#                                  (or /-/commit/<sha>, for a patch taken
+#                                  from upstream's history)
+#                To offer upstream: <group>/<repo>, what is to be offered
+#                KDOS-only: why upstream is not offered it
+#              A patch with none, or with two, fails; how many are still to
+#              offer is printed. A KDE patch is allowed only where no flag
+#              exists, and it goes upstream at the same time (CLAUDE.md,
+#              rule 5): the line is what the owner opens the merge request
+#              from and replaces with its URL.
 #   snapshot   counts the ports whose version-release in
 #              docs/kfs/data/packages.tsv is not the recipe's, which render
 #              with "snapshot predates this version". Fails only with
@@ -96,8 +112,13 @@ import sys
 import tempfile
 
 SECTIONS = {"about", "flags", "patches", "notes"}
-CHECKS = ["sidecars", "notes", "patches", "snapshot", "stamp", "includes", "kernel", "render"]
+CHECKS = ["sidecars", "notes", "patches", "upstream", "snapshot", "stamp", "includes", "kernel", "render"]
 PATCH_RE = re.compile(r"\.(patch|diff)$")
+KDE_SRC_RE = re.compile(r"\b(download|invent|files)\.kde\.org/")
+UPSTREAM_RE = re.compile(
+    r"(?:^|(?<=\s))(Offered upstream: https://invent\.kde\.org/[\w.-]+/[\w.-]+/-/(?:merge_requests/\d+|commit/[0-9a-f]{7,40})\b"
+    r"|To offer upstream: [\w.-]+/[\w.-]+"
+    r"|KDOS-only: \S)")
 
 
 def load_kfsgen(root):
@@ -305,6 +326,36 @@ def check_patches(root, kg, changed, against, rep):
             rep.fail("PATCHHDR", "%s: new or changed, and has no Subject: line before its first "
                      "diff — say in one line what it changes" % p)
     rep.note("patches: %d new or changed since %s" % (len(gated), against))
+
+
+def kde_module(p):
+    group = dict(p.decl.get("helpers", [])).get("group", "")
+    return p.area is None and (p.shelf == "kf6" or group in ("plasma", "gear")
+                               or KDE_SRC_RE.search(p.decl.get("source", "")) is not None)
+
+
+def check_upstream(root, ports, rep):
+    n, offer = 0, 0
+    for p in sorted(ports.values(), key=lambda p: p.rel):
+        if not p.patches or not kde_module(p):
+            continue
+        bullets = {m.group(1): m.group(2) for m in
+                   re.finditer(r"^-\s+`([^`]+)`\s+—\s+(.*)$", p.sidecar.get("patches", ""), re.M)}
+        for f, subj, body in p.patches:
+            n += 1
+            text = body if subj else bullets.get(f, "")
+            said = UPSTREAM_RE.findall(text or "")
+            where = "its description after Subject:" if subj else "its kfs.md Patches bullet"
+            if not said:
+                rep.fail("UPSTREAM", "%s/%s: a patch of a KDE module, and %s says neither "
+                         "'Offered upstream: <merge request>', 'To offer upstream: <group>/<repo>' "
+                         "nor 'KDOS-only: <reason>'" % (p.rel, f, where))
+            elif len(said) > 1:
+                rep.fail("UPSTREAM", "%s/%s: %s gives %d upstream states; it has one"
+                         % (p.rel, f, where, len(said)))
+            elif said[0].startswith("To offer"):
+                offer += 1
+    rep.note("upstream: %d patches of KDE modules, %d still to offer upstream" % (n, offer))
 
 
 def check_snapshot(root, ports, data, strict, rep):
@@ -566,7 +617,7 @@ def main():
     data_dir = os.path.join(root, "docs/kfs/data")
     data = kg.Data(data_dir)
     rep = Report()
-    ports = kg.read_ports(root) if set(only) & {"sidecars", "notes", "snapshot", "kernel"} else {}
+    ports = kg.read_ports(root) if set(only) & {"sidecars", "notes", "upstream", "snapshot", "kernel"} else {}
     changed, against = (None, "")
     if set(only) & {"notes", "patches"}:
         changed, against = changed_paths(root, a.base)
@@ -577,6 +628,8 @@ def main():
             check_notes(root, kg, ports, data, changed, against, rep)
         elif c == "patches":
             check_patches(root, kg, changed, against, rep)
+        elif c == "upstream":
+            check_upstream(root, ports, rep)
         elif c == "snapshot":
             check_snapshot(root, ports, data, a.strict, rep)
         elif c == "stamp":

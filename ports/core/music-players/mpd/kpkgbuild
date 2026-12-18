@@ -9,10 +9,11 @@
 # ---------------------------------
 
 name        = mpd
-version     = 0.24.15
+version     = 0.25
 release     = 2
-source      = https://www.musicpd.org/download/$name/0.24/$name-$version.tar.xz
-sha256      = 524c70bce3fcd268016156bdc97abcf5be1904f0c6fd622688999123e3c4c457  mpd-0.24.15.tar.xz
+_series     = ${version:0:4}
+source      = https://www.musicpd.org/download/$name/$_series/$name-$version.tar.xz
+sha256      = 5ca7802b82589afdc4e7bd313070a367510128ed4b1576c17bd7e8d3053f08eb  mpd-0.25.tar.xz
 description = Music Player Daemon — plays music for separate client programs
 homepage    = https://www.musicpd.org/
 license     = GPL-2.0-or-later

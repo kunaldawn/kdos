@@ -10,6 +10,8 @@ the focused window; an inactive window keeps the frame and text mix. The
 link colour is the one QPalette role a scheme can hold at its accent
 while the selection is darkened for text drawn over it.
 
+To offer upstream: plasma/breeze.
+
 diff -ruN a/kdecoration/breezedecoration.cpp b/kdecoration/breezedecoration.cpp
 --- a/kdecoration/breezedecoration.cpp
 +++ b/kdecoration/breezedecoration.cpp

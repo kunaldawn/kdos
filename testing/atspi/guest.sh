@@ -15,7 +15,8 @@
 # session up; testing/atspi/golden.sh is what starts it and reads the result.
 # The harness itself (atspi.py and the surface files) comes in on a data disk
 # as a tar of testing/atspi, and the dumps go back out as a tar written over the
-# scratch disk — the only path out of a guest with no network. Both disks are
+# scratch disk — the only path for files out of the guest, whose user-mode NIC
+# reaches out through the host but takes no connection in. Both disks are
 # raw, and both are found by what is on them, never by their letter: the data
 # disk holds a tar, and the scratch disk starts with golden.sh's marker.
 #

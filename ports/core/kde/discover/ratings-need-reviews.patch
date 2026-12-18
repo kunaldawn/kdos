@@ -8,6 +8,8 @@ Games" and "Highest-Rated Developer Tools" rows rank by rating, and without
 a reviews backend for the current application backend their order means
 nothing, so they hold no rows.
 
+To offer upstream: plasma/discover.
+
 diff --git a/discover/qml/ApplicationPage.qml b/discover/qml/ApplicationPage.qml
 index 68b53b9..67cd7bb 100644
 --- a/discover/qml/ApplicationPage.qml

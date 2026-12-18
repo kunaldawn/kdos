@@ -8,8 +8,8 @@
 # ---------------------------------
 #   testing/flows/05-suspend-resume.sh — suspend, as the rig's display allows it
 #
-# The rig's display is virtio-vga, and virtio-gpu does not survive a resume:
-# 40_elogind.sh turns suspend off whenever a virtio-gpu device is bound. So
+# The rig's display is virtio-vga, where no resume has been measured, so
+# 40_elogind.sh turns suspend off whenever a virtio-gpu device is bound, and
 # the flow boots the ISO into its autologin session and asserts the refusal:
 # logind's CanSuspend answers no, `loginctl suspend` does not suspend, and the
 # session is still up, unlocked, lit and whole (testing/plasma-probe.sh)

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kicad-templates
-version     = 10.0.6
+version     = 10.0.8
 release     = 1
 source      = https://gitlab.com/kicad/libraries/kicad-templates/-/archive/$version/kicad-templates-$version.tar.gz
-sha256      = 18b4e3f2ed781383179c1b15a82c94e5176dc825e1c646f84e89ed50e835063b  kicad-templates-10.0.6.tar.gz
+sha256      = 4e5b6fe99e532a5aa88afc2fa0c935674a5bf2b873491dbf15ac0c1212756eb9  kicad-templates-10.0.8.tar.gz
 description = KiCad's official project templates — board outlines and starting points for common form factors
 homepage    = https://www.kicad.org/libraries/
 license     = CC-BY-SA-4.0

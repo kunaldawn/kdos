@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kup
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 413d5edebd5590d47a274f26d8a5e92bb17808263e25e78fd6fe0b28ca0923f2  kup-6.8.2.tar.xz
+sha256      = 9762b0c1cff17135cb00a7cbe7af21be2c95a7f1bdc0dfc1269aecd8df47b9b4  kup-6.8.4.tar.xz
 description = Backup scheduler for Plasma — rsync, bup and encrypted restic plans run by hand, on a timer or after active use
 homepage    = https://invent.kde.org/system/kup
 license     = (GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-only

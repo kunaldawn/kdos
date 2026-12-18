@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libksba
-version     = 1.8.1
+version     = 1.9.1
 release     = 1
 source      = https://gnupg.org/ftp/gcrypt/libksba/$name-$version.tar.bz2
-sha256      = c2f84393011827219ae117131dba8e7684c2bed0961eed11b0642c2acba440b5  libksba-1.8.1.tar.bz2
+sha256      = 9afdd398b4a076735e1e7fd29c7f6e7670b6c382aee2d3a55aa937b283f43e5b  libksba-1.9.1.tar.bz2
 description = Library for X.509 certificates and CMS (Cryptographic Message Syntax)
 homepage    = https://www.gnupg.org/software/libksba/
 license     = LGPL-3.0-or-later OR GPL-2.0-or-later

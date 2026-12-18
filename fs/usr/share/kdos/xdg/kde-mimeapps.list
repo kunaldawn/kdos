@@ -274,56 +274,59 @@ application/xhtml+xml=firefox-esr.desktop
 x-scheme-handler/http=firefox-esr.desktop
 x-scheme-handler/https=firefox-esr.desktop
 
-# Office documents: LibreOffice. Calligra is installed and claims the
-# OpenDocument and Microsoft formats too, and doxx claims .docx and draws in
-# a terminal, so every format is named here, each to the LibreOffice
-# application that edits it. The flat OpenDocument types go to that
-# application, not to the XSLT filter entry, and a Works document to Writer,
-# which Calc shares it with. A comma-separated file is a spreadsheet.
-application/vnd.oasis.opendocument.text=libreoffice-writer.desktop
-application/vnd.oasis.opendocument.text-template=libreoffice-writer.desktop
+# Office documents: LibreOffice, and behind it Calligra, which the
+# installation medium carries while LibreOffice is installed from the
+# binhost. doxx also claims .docx and draws in a terminal, and Okular's
+# Calligra generators claim the same types, so every format is named here,
+# each to the LibreOffice application that edits it and then to the Calligra
+# application that edits it, where Calligra reads that format. The flat
+# OpenDocument types go to LibreOffice's application, not to the XSLT filter
+# entry, and a Works document to Writer, which Calc shares it with. A
+# comma-separated file is a spreadsheet.
+application/vnd.oasis.opendocument.text=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.oasis.opendocument.text-template=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
 application/vnd.oasis.opendocument.text-flat-xml=libreoffice-writer.desktop
-application/msword=libreoffice-writer.desktop
-application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop
-application/vnd.openxmlformats-officedocument.wordprocessingml.template=libreoffice-writer.desktop
+application/msword=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.openxmlformats-officedocument.wordprocessingml.template=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
 application/vnd.ms-word.document.macroEnabled.12=libreoffice-writer.desktop
-application/rtf=libreoffice-writer.desktop
-application/vnd.wordperfect=libreoffice-writer.desktop
-application/vnd.ms-works=libreoffice-writer.desktop
-application/vnd.oasis.opendocument.spreadsheet=libreoffice-calc.desktop
-application/vnd.oasis.opendocument.spreadsheet-template=libreoffice-calc.desktop
+application/rtf=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.wordperfect=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.ms-works=libreoffice-writer.desktop;org.kde.calligra.words.desktop;
+application/vnd.oasis.opendocument.spreadsheet=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
+application/vnd.oasis.opendocument.spreadsheet-template=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
 application/vnd.oasis.opendocument.spreadsheet-flat-xml=libreoffice-calc.desktop
-application/vnd.ms-excel=libreoffice-calc.desktop
-application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop
-application/vnd.openxmlformats-officedocument.spreadsheetml.template=libreoffice-calc.desktop
+application/vnd.ms-excel=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.template=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
 application/vnd.ms-excel.sheet.macroEnabled.12=libreoffice-calc.desktop
-text/csv=libreoffice-calc.desktop
-application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop
-application/vnd.oasis.opendocument.presentation-template=libreoffice-impress.desktop
+text/csv=libreoffice-calc.desktop;org.kde.calligra.sheets.desktop;
+application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop;org.kde.calligra.stage.desktop;
+application/vnd.oasis.opendocument.presentation-template=libreoffice-impress.desktop;org.kde.calligra.stage.desktop;
 application/vnd.oasis.opendocument.presentation-flat-xml=libreoffice-impress.desktop
-application/vnd.ms-powerpoint=libreoffice-impress.desktop
-application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop
-application/vnd.openxmlformats-officedocument.presentationml.template=libreoffice-impress.desktop
+application/vnd.ms-powerpoint=libreoffice-impress.desktop;org.kde.calligra.stage.desktop;
+application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop;org.kde.calligra.stage.desktop;
+application/vnd.openxmlformats-officedocument.presentationml.template=libreoffice-impress.desktop;org.kde.calligra.stage.desktop;
 application/vnd.ms-powerpoint.presentation.macroEnabled.12=libreoffice-impress.desktop
-application/vnd.oasis.opendocument.graphics=libreoffice-draw.desktop
+application/vnd.oasis.opendocument.graphics=libreoffice-draw.desktop;org.kde.calligra.karbon.desktop;
 application/vnd.oasis.opendocument.graphics-template=libreoffice-draw.desktop
 application/vnd.oasis.opendocument.graphics-flat-xml=libreoffice-draw.desktop
 application/vnd.oasis.opendocument.formula=libreoffice-math.desktop
 application/vnd.oasis.opendocument.formula-template=libreoffice-math.desktop
 
-# Remote desktops: Remmina, for every scheme it serves; KRDC is installed and
-# has no SPICE. An ssh: link opens a shell in Konsole through KIO's telnet
-# service, not a Remmina window.
+# Remote desktops: Remmina, for every scheme it serves, ahead of KRDC, which
+# claims rdp, vnc and spice too. An ssh: link opens a shell in Konsole through
+# KIO's telnet service, not a Remmina window.
 x-scheme-handler/rdp=org.remmina.Remmina.desktop
 x-scheme-handler/vnc=org.remmina.Remmina.desktop
 x-scheme-handler/spice=org.remmina.Remmina.desktop
 x-scheme-handler/remmina=org.remmina.Remmina.desktop
 x-scheme-handler/ssh=ktelnetservice6.desktop
 
-# Torrents and magnet links: qBittorrent. KTorrent is installed and claims
-# both.
-application/x-bittorrent=org.qbittorrent.qBittorrent.desktop
-x-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop
+# Torrents and magnet links: qBittorrent, and behind it KTorrent, which the
+# installation medium carries and which claims both.
+application/x-bittorrent=org.qbittorrent.qBittorrent.desktop;org.kde.ktorrent.desktop;
+x-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop;org.kde.ktorrent.desktop;
 
 # Places: Organic Maps, which works from the offline world map. Marble is
 # installed and is plasma-desktop's choice.

@@ -334,7 +334,7 @@ KCM.SimpleKCM {
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-                text: i18nc("@info", "Discover offers both for every program: “KDOS system” downloads it, “KDOS, built on this computer” builds it. These choices are what “kdos update install” does from a terminal, and what a build gets for anything it needs. Building takes minutes to hours; a program keeps the way it came at every update.")
+                text: i18nc("@info", "Discover offers both for every program: “Prebuilt” downloads it, “Built from source” builds it. These choices are what “kdos update install” does from a terminal, and what a build gets for anything it needs. Building takes minutes to hours; a program keeps the way it came at every update.")
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
             }

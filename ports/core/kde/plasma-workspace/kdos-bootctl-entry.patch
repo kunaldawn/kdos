@@ -8,6 +8,8 @@ program called bootctl: its A/B slots are listed by
 entry per slot. Without the change the lookup finds no program and the
 screen shows no entry.
 
+KDOS-only: it lists boot entries through kdos-bootctl, KDOS's boot-entry tool.
+
 --- a/logout-greeter/shutdowndlg.cpp
 +++ b/logout-greeter/shutdowndlg.cpp
 @@ -191,7 +191,7 @@

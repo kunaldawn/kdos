@@ -554,6 +554,49 @@ static long long ri_size(const char *file)
 	return stat(file, &st) == 0 && S_ISREG(st.st_mode) ? st.st_size : 0;
 }
 
+/* Whether the last failed take found its place unreachable, which
+ * kdt_relidx_unreached() reads. */
+static int ri_last_unreached;
+
+/* 1 when a download of `url` from `ix` that ended with curl's `rc` (and
+ * `answered`, as ri_curl sets it) failed because the place serving it is not
+ * there: no network, a server that sent no answer, or a file:// place that
+ * does not hold what the index was read from. A file:// file's directory
+ * that is missing is gone; so is one beside the index (its release `-`)
+ * that lacks KDT_RELIDX_FILE, which is what an unmounted mount point shows:
+ * an empty directory. A server that answered, or a place that still holds
+ * the index but not the file, is a broken release, which another file of it
+ * may not share. */
+static int ri_place_gone(const KdtRelIdx *ix, const char *url, int rc,
+			 int answered)
+{
+	if (ri_class(rc) == KDT_GOT_OFFLINE)
+		return 1;
+	if (rc == 7 || (rc == 28 && !answered))
+		return 1;
+	if (strncmp(url, "file:///", 8))
+		return 0;
+	char dir[1600];
+	kb_strlcpy(dir, url + 7, sizeof(dir));
+	char *sl = strrchr(dir, '/');
+	if (sl)
+		*sl = 0;
+	if (!kb_is_dir(dir[0] ? dir : "/"))
+		return 1;
+	size_t ol = strlen(ix->origin);
+	if (strncmp(ix->origin, "file:///", 8) || strncmp(url, ix->origin, ol) ||
+	    url[ol] != '/' || strchr(url + ol + 1, '/'))
+		return 0;
+	char idx[1700];
+	snprintf(idx, sizeof(idx), "%s/" KDT_RELIDX_FILE, dir);
+	return !kb_path_exists(idx);
+}
+
+int kdt_relidx_unreached(void)
+{
+	return ri_last_unreached;
+}
+
 /*
  * `path` from where the index says it is, into `out`: downloaded as
  * `<out>.part`, checked for the size and hash its line names, then renamed.
@@ -590,6 +633,7 @@ static int ri_take(const KdtRelIdx *ix, const char *path, const char *out,
 	}
 	if (cutp)
 		*cutp = 0;
+	ri_last_unreached = 0;
 	snprintf(part, sizeof(part), "%s.part", out);
 	if (!keep)
 		unlink(part);
@@ -641,7 +685,8 @@ static int ri_take(const KdtRelIdx *ix, const char *path, const char *out,
 		else if (!ri_unanswered(url, rc, ans, why, wcap))
 			snprintf(why, wcap, got == KDT_GOT_OFFLINE
 				 ? "the network could not be reached for %s"
-				 : "%s could not be downloaded", path);
+				 : "%s could not be downloaded", url);
+		ri_last_unreached = cut <= 0 && ri_place_gone(ix, url, rc, ans);
 		/* A file the index names and the release lacks is a broken
 		 * release, not one that publishes nothing; and bytes that
 		 * arrived came over a network that was there. */

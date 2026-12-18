@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-thunderbolt
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 26234e6659782fc3fc7cacec156c1b742b98e215df203c21616aa3fd29805601  plasma-thunderbolt-6.8.2.tar.xz
+sha256      = b35582ba7b838ecc31fa3fa8047f68b7e029a042509c52bfdd9c6ca3573c0ac7  plasma-thunderbolt-6.8.4.tar.xz
 description = Thunderbolt page of System Settings and the new-device notifier, over boltd
 homepage    = https://invent.kde.org/plasma/plasma-thunderbolt
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND CC0-1.0

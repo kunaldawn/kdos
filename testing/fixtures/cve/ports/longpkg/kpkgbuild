@@ -1,0 +1,5 @@
+name        = longpkg
+version     = 1.0
+release     = 1
+source      = https://example.invalid/longpkg-1.0.tar.gz
+description = fixture

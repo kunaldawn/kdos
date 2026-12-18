@@ -10,10 +10,10 @@
 
 
 name        = libgme
-version     = 0.6.5
+version     = 0.6.6
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/libgme/game-music-emu/releases/download/$version/libgme-$version-src.tar.gz
-sha256      = a133f19278222136ba0d8c27b64a07987ba05fec9d2e6d293ccd8cabdd97ddbb  libgme-0.6.5.tar.gz
+sha256      = e24407e28b0f9cff49fe725c9b5f71c0d6afd85176e907a3413188dc8dc142b7  libgme-0.6.6.tar.gz
 description = Play video-game console music: NES, SNES, Game Boy, Genesis, PC Engine and more
 homepage    = https://github.com/libgme/game-music-emu
 license     = LGPL-2.1-or-later AND MIT

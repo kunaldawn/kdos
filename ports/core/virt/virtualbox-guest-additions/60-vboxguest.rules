@@ -1,0 +1,7 @@
+# The VirtualBox guest device, from the kernel's vboxguest driver. Every
+# session's VBoxClient, and VBoxDRMClient as root, opens /dev/vboxuser, the
+# device for unprivileged programs; /dev/vboxguest, which VBoxService opens,
+# stays root's. Without the rule both are 0600 and the clipboard agent of a
+# desktop session cannot start.
+KERNEL=="vboxguest", SUBSYSTEM=="misc", OWNER="root", GROUP="root", MODE="0600"
+KERNEL=="vboxuser", SUBSYSTEM=="misc", OWNER="root", GROUP="root", MODE="0666"

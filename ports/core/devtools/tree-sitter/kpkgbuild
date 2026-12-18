@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = tree-sitter
-version     = 0.27.0
+version     = 0.27.2
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v$version.tar.gz
-sha256      = d35c96e68736bd9569d2757c3cc71052485f33082c3825f1aed9d0e86013a159  tree-sitter-0.27.0.tar.gz
-sha256      = 679d34ad857e312e0454eedbe1effecd7606b1c8b75f80b003462e709a3e8ad5  tree-sitter-vendor-0.27.0.tar.xz
+sha256      = 356528363bf7fbad12a2cfeb5a2678c0118ef886a4d69ad9a379db5fdef0735f  tree-sitter-0.27.2.tar.gz
+sha256      = 2310c8179b88b0ee319b333456434111f9ef599570712e72fc4f40c6a90754d4  tree-sitter-vendor-0.27.2.tar.xz
 description = The parser library and CLI — grammars compiled here, never fetched
 homepage    = https://tree-sitter.github.io/
 license     = MIT

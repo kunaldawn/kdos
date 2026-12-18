@@ -9,10 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i $PORT_SRC/v8-temporal-system-icu.patch
-install -m644 "/usr/share/icu/$(pkg-config --modversion icu-uc)/zoneinfo64.res" \
-	deps/crates/vendor/zoneinfo64-v0_3/src/data/zoneinfo64.res
-
 export CFLAGS="${CFLAGS/-O2/-O3}" CXXFLAGS="${CXXFLAGS/-O2/-O3}"
 ./configure \
 	--prefix=/usr \

@@ -25,6 +25,7 @@
 #pragma once
 
 #include <QDBusServiceWatcher>
+#include <QElapsedTimer>
 #include <QList>
 #include <QObject>
 #include <QTimer>
@@ -43,9 +44,13 @@ private:
     void check();
     void respawn();
     void notifyLimit();
+    void sendLimitNotification();
 
     QDBusServiceWatcher m_watcher;
     QTimer m_grace;
+    /* The starts' times are on this monotonic clock: on the wall clock a
+     * step back would keep them inside the window for hours. */
+    QElapsedTimer m_clock;
     QList<qint64> m_starts;
     bool m_asking = false;
     bool m_reported = false;

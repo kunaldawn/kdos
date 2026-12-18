@@ -1,0 +1,23 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = m17n-db
+version     = 1.8.20
+release     = 1
+_glibc      = 2.44
+source      = https://download.savannah.gnu.org/releases/m17n/$name-$version.tar.gz
+source      = https://ftp.gnu.org/gnu/glibc/glibc-$_glibc.tar.xz
+sha256      = d68038ad8ed9bd6f6bce0cfb2180002a7d76d24fef440733f7f37e80c17eb0e6  m17n-db-1.8.20.tar.gz
+sha256      = 37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667  glibc-2.44.tar.xz
+description = The m17n database: input methods, character properties and font tables for m17n-lib
+homepage    = https://www.nongnu.org/m17n/
+license     = LGPL-2.1-or-later
+depends     = gettext

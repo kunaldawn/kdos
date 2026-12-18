@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = networkmanager-vpnc
+version     = 1.4.0
+release     = 1
+source      = https://download.gnome.org/sources/NetworkManager-vpnc/${version%.*}/NetworkManager-vpnc-$version.tar.xz
+sha256      = e3b2a98880275a1b75154bc317a78643cfdf9ea7e70df4eed9648f29ea253730  networkmanager-vpnc-1.4.0.tar.xz
+description = NetworkManager VPN plugin for vpnc, Cisco IPsec (EasyVPN) concentrators
+homepage    = https://gitlab.gnome.org/GNOME/NetworkManager-vpnc
+license     = GPL-2.0-or-later
+depends     = networkmanager vpnc glib autoconf automake libtool gettext

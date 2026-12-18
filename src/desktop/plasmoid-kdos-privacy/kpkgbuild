@@ -10,7 +10,7 @@
 
 name        = plasmoid-kdos-privacy
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Privacy lamps for the system tray: microphone, camera and screen, naming the program and its box
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

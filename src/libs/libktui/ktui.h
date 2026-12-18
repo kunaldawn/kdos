@@ -299,7 +299,7 @@ typedef struct {
 /* ────────────────────────────────────────────────────────────────────────
  * Sprites — a picture occupying whole cells (ktui_sprite.c)
  *
- * The desktop is a character grid and stays one; a sprite is an ENHANCEMENT
+ * The screen is a character grid and stays one; a sprite is an ENHANCEMENT
  * layer over it, never a replacement. Every consumer must draw correctly when
  * ktui_sprite_put() answers -1, which is what a tty, a missing icon theme, a
  * full table and `icons = off` all look like.
@@ -318,9 +318,9 @@ typedef struct {
  * FOUR THOUSAND, and the number comes from a full screen. A picture is tiled
  * into 16x16-cell sprites, so a 240x67 grid covered edge to edge is
  * ceil(240/16) * ceil(67/16) = 75 of them — and a terminal showing several
- * pictures, plus every icon the panel and the desktop hold, is the case that
- * has to fit. The slot encoding already carries sixteen bits, so this is the
- * table's size and nothing else.
+ * pictures and a screenful of icons is the case that has to fit. The slot
+ * encoding already carries sixteen bits, so this is the table's size and
+ * nothing else.
  */
 #define KTUI_MAX_SPRITES  4096
 #define KTUI_IS_SPRITE(ch) (((ch) & 0xff000000u) == KTUI_SPRITE_BASE)
@@ -561,11 +561,12 @@ typedef struct {
 	 * WHETHER THE LAST FLUSH ACTUALLY REACHED THE SCREEN, or NULL for a
 	 * backend that always presents what it is given.
 	 *
-	 * The Wayland backend does not: it stashes a frame while the
-	 * compositor holds both buffers. A skipped frame leaves `prev`
-	 * describing a picture nobody saw, so a full repaint handed to that
-	 * flush would be forgotten — the flag is cleared before the backend
-	 * runs, by design, so that a backend may ask for one from inside it.
+	 * A backend that presents through a display server may not: it
+	 * stashes a frame while the server holds both buffers. A skipped
+	 * frame leaves `prev` describing a picture nobody saw, so a full
+	 * repaint handed to that flush would be forgotten — the flag is
+	 * cleared before the backend runs, by design, so that a backend may
+	 * ask for one from inside it.
 	 * Answering no here is how the repaint survives to the next frame.
 	 */
 	int (*presented)(void);
@@ -702,8 +703,8 @@ void ktui_anim_stop(KtuiAnim *a);
 float ktui_ease(int ease, float t);
 /*
  * WHETHER AN ANIMATION STARTED NOW WOULD MOVE: a backend with a frame clock
- * is installed and motion is on. The panel's launch acknowledgement asks it
- * to choose between a pulse and a plate held still.
+ * is installed and motion is on. A caller asks it to choose between an
+ * effect that moves and one held still.
  */
 int ktui_anim_moving(void);
 /*
@@ -870,11 +871,11 @@ enum {
  *
  * IT IS A HINT AND NOT A GUARANTEE. Only a backend that fills
  * `KtuiBackend.pointer` draws a shape, and none in this tree fills it: a
- * terminal, a dump, `tty1` and the Wayland surface all reverse the cell under
- * the pointer whatever this says, because a character grid has one pointer and
- * that is it. So NOTHING may depend on the shape being visible — a control
- * that says what it does only through the pointer is a control that says
- * nothing at all here.
+ * terminal, a dump and `tty1` all reverse the cell under the pointer whatever
+ * this says, because a character grid has one pointer and that is it. So
+ * NOTHING may depend on the shape being visible — a control that says what
+ * it does only through the pointer is a control that says nothing at all
+ * here.
  */
 void ktui_draw_cursor_shape(int shape);
 void ktui_draw_clip(KRect r);		/* confine drawing to a pane       */
@@ -982,20 +983,20 @@ enum {
 	KT_K_VOLUP, KT_K_VOLDOWN, KT_K_MUTE,
 	KT_K_PLAY, KT_K_STOP, KT_K_NEXT, KT_K_PREV,
 	/* Print is one of them: it produces no character either, so a terminal
-	 * reports nothing for it and the capture chords on it reach a KMS view
-	 * and nowhere else. */
+	 * reports nothing for it and only a backend that reads the keyboard
+	 * itself can deliver it. */
 	KT_K_PRINT
 };
 
-/* KT_MOD_SUPER is the desktop's own modifier — the one every window-management
- * chord is on, so that none of them can collide with what a program inside a
- * window wants. A backend that cannot report it leaves it clear, and those
- * chords simply do not fire.
+/* KT_MOD_SUPER is the Super key, which a terminal reports only through the
+ * kitty keyboard protocol or xterm's modifyOtherKeys. A backend that cannot
+ * report it leaves it clear, and a chord on it simply does not fire.
  *
  * A CTRL CHORD IS THE LETTER PLUS KT_MOD_CTRL, never the control code. Every
  * backend delivers it that way: the terminal decoder unfolds the byte the tty
- * sends, and the Wayland backend reads the unmodified keysym. A chord table
- * that tested for 0x16 would fire on one backend and not the others. */
+ * sends, and a backend with a keyboard of its own reports the unmodified
+ * key. A chord table that tested for 0x16 would fire on one backend and not
+ * another. */
 enum {
 	KT_MOD_SHIFT = 1,
 	KT_MOD_ALT = 2,
@@ -1019,9 +1020,9 @@ struct KtuiEvent {
 	int btn;
 	int press;
 	/* Touch only. `ms` is the BACKEND'S timestamp, not a clock read here:
-	 * both libinput and wl_touch carry one, and taking theirs is what lets
-	 * the recogniser be a pure function of its input and the test suite
-	 * drive it without sleeping. */
+	 * a touch source carries one, and taking it is what lets the
+	 * recogniser be a pure function of its input and the test suite drive
+	 * it without sleeping. */
 	int slot;
 	int phase;
 	unsigned ms;
@@ -1171,10 +1172,11 @@ struct KtuiRaw {
 /* ────────────────────────────────────────────────────────────────────────
  * Gestures
  *
- * ONE recogniser, fed by wl_touch under the Wayland backend. Putting the
- * disambiguation in a backend would mean writing it twice and having it
- * disagree twice, so a backend added later feeds this one rather than
- * carrying a recogniser of its own.
+ * ONE recogniser, for any backend that has touch; the terminal backend has
+ * none, so only the self-test feeds it. Putting the disambiguation in a
+ * backend would mean writing it once per backend and having the copies
+ * disagree, so a backend feeds this one rather than carrying a recogniser of
+ * its own.
  *
  * It emits a gesture AND synthesises the ordinary mouse events every existing
  * widget already handles, so the toolkit inherits touch without being
@@ -1437,12 +1439,12 @@ int ktui_list(KRect r, KtuiList *st, int count, KtuiListRow row, void *user,
  *   ► System Monitor       MO  ■        the caret, pane not focused
  *   ►▓Git▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓GI▓▓■▓        the caret, pane focused
  *
- * ONE FUNCTION, AND NOTHING WORKS OUT A SELECTION COLOUR ANYWHERE ELSE.
- * Twenty-five surfaces each wrote `bg = on ? KT_ACCENT : KT_SURFACE`, which
- * fills the whole row with the accent and puts the background colour on the
- * label — a lit plate that follows the pointer across the screen. It is also
- * against the rule this desktop already had: `KT_DIM` is what owns SELECTION
- * BACKGROUNDS, and the accent is an accent.
+ * ONE FUNCTION, AND NOTHING WORKS OUT A SELECTION COLOUR ANYWHERE ELSE. A
+ * caller that writes `bg = on ? KT_ACCENT : KT_SURFACE` itself fills the
+ * whole row with the accent and puts the background colour on the label — a
+ * lit plate that follows the pointer across the screen. It also breaks the
+ * palette's rule: `KT_DIM` is what owns SELECTION BACKGROUNDS, and the accent
+ * is an accent.
  *
  * THREE STATES, NOT TWO, AND THEY SAY THREE DIFFERENT THINGS:
  *
@@ -1466,10 +1468,10 @@ int ktui_list(KRect r, KtuiList *st, int count, KtuiListRow row, void *user,
  * of the row disappear exactly when somebody is looking at it. ktui_sel_dim()
  * is that question asked in one place.
  *
- * `page` is the background the surface is drawn on — KT_BG or KT_SURFACE, and
- * half this desktop's surfaces use the second. It is a parameter rather than
- * an assumption because a control that guessed would paint an opaque band
- * across a translucent window.
+ * `page` is the background the surface is drawn on — KT_BG or KT_SURFACE,
+ * and both are in use. It is a parameter rather than an assumption because a
+ * control that guessed would paint a band of the other colour across the
+ * row.
  */
 void ktui_sel_slots(int selected, int pane_focused, int page, int *fg,
 		    int *bg);

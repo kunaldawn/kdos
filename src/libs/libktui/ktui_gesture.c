@@ -7,13 +7,13 @@
  * ---------------------------------
  *   ktui_gesture — touch becomes a gesture, and a mouse
  *
- * ONE recogniser for every backend that has touch. libinput feeds it under the
- * KMS backend and wl_touch feeds it under the Wayland one; a disambiguator
- * written inside a backend would be written twice and would disagree twice.
+ * ONE recogniser for every backend that has touch. The terminal backend has
+ * none, so only the self-test feeds it; a disambiguator written inside each
+ * backend would be written once per backend and the copies would disagree.
  *
- * NO CLOCK IS READ HERE. Both sources carry a timestamp and the event brings
- * it, which is what makes this a pure function of its input — the test suite
- * drives a whole long-press without sleeping for half a second.
+ * NO CLOCK IS READ HERE. A touch source carries a timestamp and the event
+ * brings it, which is what makes this a pure function of its input — the
+ * test suite drives a whole long-press without sleeping for half a second.
  *
  * MOVEMENT IS IN CELLS. A drag begins when the finger leaves the cell it
  * started in. Coarse on purpose: everything above this file is a grid, and a

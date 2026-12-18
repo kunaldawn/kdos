@@ -16,23 +16,4 @@ go build -mod=vendor -ldflags "-s -w" -o caddy ./cmd/caddy
 install -Dm755 caddy $PKG/usr/bin/caddy
 ./caddy manpage --directory $PKG/usr/share/man/man8
 
-install -Dm644 /dev/stdin $PKG/etc/caddy/Caddyfile <<'CFG'
-# `tls internal` is the whole point of this file. Caddy's default is to ask
-# Let's Encrypt for a certificate, which on a machine with no route to the
-# internet fails at every start — so the server that was supposed to serve the
-# offline corpus is the one thing that does not come up. `internal` issues from
-# Caddy's own local CA; trust its root once and every host below is https.
-{
-	auto_https disable_redirects
-	local_certs
-}
-
-# The corpus, served to any browser on the LAN with no client install, once
-# `kdos-power firewall caddy on` has opened 8443 — the firewall's `caddy` is
-# this port, so moving it means another rule of your own in /etc/nftables.d.
-# kiwix-serve is expected on 8080; change the port, not the shape.
-:8443 {
-	tls internal
-	reverse_proxy localhost:8080
-}
-CFG
+install -Dm644 "$PORT_SRC/Caddyfile" "$PKG/etc/caddy/Caddyfile"

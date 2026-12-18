@@ -15,9 +15,12 @@
 # activation file, so a call made before then is refused rather than
 # starting a second, unsupervised copy.
 #
-# --restart-with dbus: the daemon exits when its bus connection goes, and
-# comes back with the bus rather than five seconds after it. Exit 3 is
-# another process owning one of the names, which a restart cannot change.
+# --restart-with dbus: the daemon exits when its bus connection goes, and its
+# supervisor starts it again five seconds later like any other exit. The
+# option holds that start while the bus's daemon is between two runs, so it
+# is not started against a bus that is not there and left to exit again.
+# Exit 3 is another process owning one of the names, which a restart cannot
+# change.
 
 NAME="kdos-settingsd"
 DAEMON="/usr/sbin/kdos-settingsd"

@@ -1,0 +1,19 @@
+Subject: Include <sys/types.h> for mode_t in the synchroniser's file item
+
+The header uses mode_t and reaches it only through what glibc's C++ headers
+pull in by the way. musl's do not, so every file that includes it stops
+with "'mode_t' does not name a type".
+
+To offer upstream: utilities/krusader.
+
+--- a/app/Synchronizer/synchronizerfileitem.h
++++ b/app/Synchronizer/synchronizerfileitem.h
+@@ -8,6 +8,8 @@
+ #ifndef SYNCHRONIZERFILEITEM_H
+ #define SYNCHRONIZERFILEITEM_H
+
++#include <sys/types.h>
++
+ // QtCore
+ #include <QString>
+

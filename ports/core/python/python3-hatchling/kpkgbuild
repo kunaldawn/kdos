@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-hatchling
-version     = 1.32.4
+version     = 1.33.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/h/hatchling/hatchling-$version.tar.gz
-sha256      = c4468f73144c054d2aab4ef0f0378c43b9878bf07f8ffd6b79690e970d375f07  python3-hatchling-1.32.4.tar.gz
+sha256      = 4c422bd4d554fcff5de5b73e9596f85e41e9f97f7e553d8f7595ecb31a627bef  python3-hatchling-1.33.0.tar.gz
 description = Hatch's PEP 517 backend, which bootstraps itself — scikit-build-core builds with it
 homepage    = https://pypi.org/project/hatchling/
 license     = MIT

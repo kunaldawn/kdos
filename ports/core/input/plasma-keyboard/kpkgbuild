@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = plasma-keyboard
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 4a48f97a1aa1c58fa9f1ae3160f770f5a223f73d66b3e7306c01318a2a562479  plasma-keyboard-6.8.2.tar.xz
+sha256      = 8f18f37ea125fc27e0bf5db7f7c8cc05f936a50de184b5297eabbe52a5bd966e  plasma-keyboard-6.8.4.tar.xz
 description = Plasma's on-screen keyboard — a Wayland input method over Qt Virtual Keyboard, for the session and the login screen
 homepage    = https://invent.kde.org/plasma/plasma-keyboard
 license     = (LicenseRef-Qt-Commercial OR GPL-3.0-only) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-only AND GPL-2.0-or-later

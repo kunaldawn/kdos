@@ -115,7 +115,10 @@ static void report(const RnMatch *m, int status, const char *err)
 	char summary[256], body[512];
 	size_t o = 0;
 
-	snprintf(summary, sizeof(summary), "Failed: %s", m->text);
+	/* A row's text past the summary's room is cut, and the precision says
+	 * so: a compiler that cannot see the cut is meant refuses the call. */
+	snprintf(summary, sizeof(summary), "Failed: %.*s",
+		 (int)(sizeof(summary) - sizeof("Failed: ")), m->text);
 	/* The last lines of what it printed: the refusal is at the end. */
 	{
 		size_t n = strlen(err);

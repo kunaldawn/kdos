@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-flit-core
-version     = 4.1.0
+version     = 4.2.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/f/flit-core/flit_core-$version.tar.gz
-sha256      = 62e12b63ead8335b37f59fabb977c7167fe476dafb5e41785dfa8c9aff843bc6  python3-flit-core-4.1.0.tar.gz
+sha256      = 84e4e4d8fdd45ba2613800a3ebc6834de26d47ec9746efc3719f94181137b460  python3-flit-core-4.2.0.tar.gz
 description = The minimal PEP 517 backend packaging itself builds with
 homepage    = https://pypi.org/project/flit_core/
 license     = BSD-3-Clause

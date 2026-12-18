@@ -8,6 +8,8 @@ held (`+tagged`) is drawn dashed, one that says none did (`+unconfined`) as
 a warning triangle. The glyph's width comes out of the caption's, so the two
 never overlap, whatever the title alignment.
 
+To offer upstream: plasma/breeze, with the kdecoration half.
+
 diff -ruN a/kdecoration/breezedecoration.cpp b/kdecoration/breezedecoration.cpp
 --- a/kdecoration/breezedecoration.cpp	2026-10-27 16:54:14.000000000 +0530
 +++ b/kdecoration/breezedecoration.cpp	2026-10-29 03:44:04.256166942 +0530

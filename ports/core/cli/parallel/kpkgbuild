@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = parallel
-version     = 20260922
+version     = 20261122
 release     = 2
 source      = https://ftp.gnu.org/gnu/parallel/$name-$version.tar.bz2
-sha256      = 54837e9e8c16134a3c2e95f91c5fe2f7893d4cc89f252b26735713ceca866387  parallel-20260922.tar.bz2
+sha256      = 95d3f68a482561c68fbc1a136b7e10098b7068493451b53380b322388403aa6f  parallel-20261122.tar.bz2
 description = Run shell command lines in parallel across cores and hosts
 homepage    = https://www.gnu.org/software/parallel/
 license     = GPL-3.0-or-later

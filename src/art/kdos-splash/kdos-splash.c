@@ -21,14 +21,19 @@
  * graphics mode draws no text, so no boot message lands on the picture; the
  * messages still go to the VT's buffer and show once it is back in text mode.
  *
- * TWO MOTIONS, ONE PICTURE. `kdos.splash=phosphor` on the kernel command line
+ * THREE MOTIONS, ONE PICTURE. `kdos.splash=phosphor` on the kernel command line
  * is Phosphor mode's CRT, the power-on a window gets from the desktop's CRT
  * effect applied to the whole machine: a flash, then the picture unfolding
  * vertically from a hairline as the deflection settles, scanline banding and a
  * hum bar drifting down the raster; quitting runs it backwards — collapse to a
  * line, pinch to a dot, decay. Anything else is Modern: the same picture
- * fading in from black and back out to it, flat, with no scanlines. Boot
- * reports itself as POST lines either way. Quitting to a text console ends
+ * fading in from black and back out to it, flat, with no scanlines.
+ * `kdos.splash=snow` is Modern with pixel flakes falling behind the mark for
+ * the first seconds of the boot (SNOW_S); none starts after that, the last
+ * ones leave the bottom of the identity's band, and from then on, and in
+ * every frame of a quit or a hand-off, it is Modern's picture pixel for
+ * pixel. An older splash takes the word for Modern. Boot reports itself as
+ * POST lines in every motion. Quitting to a text console ends
  * on a full black frame; handing off to the display manager ends on the
  * settled picture, held until the compositor takes the screen (`handoff`).
  * Modern's first frame is black, and the CRT's is black but for the
@@ -76,7 +81,7 @@
  *                                   master (a pan refused with EBUSY) when no
  *                                   CRTC can be read, and says in the kernel
  *                                   log what ended the hold (hold_frame)
- *   kdos-splash preview WxH T out.ppm [modern|phosphor] [ACCENT]
+ *   kdos-splash preview WxH T out.ppm [modern|phosphor|snow] [ACCENT]
  *                                   render the frame at T seconds to a file,
  *                                   with no framebuffer and no FIFO, in the
  *                                   motion named or the command line's, and
@@ -340,6 +345,13 @@ static const char *initrd_probe = "/init";
 
 /* Phosphor's CRT motion rather than Modern's flat one (the header). */
 static int crt;
+
+/* Modern with falling snow (the header), and the time the flakes are drawn
+ * at: the seconds since power-on while the boot runs, SNOW_SETTLED once a
+ * quit or a hand-off has arrived, so those frames are Modern's. */
+static int snow;
+#define SNOW_SETTLED 1e9
+static double snow_t = SNOW_SETTLED;
 
 /* The two text lines under the wordmark are left out to make room for the
  * failure panel (layout()). */
@@ -1044,11 +1056,74 @@ static void draw_line(const struct line *l, int y, int tick)
 	}
 }
 
+/*
+ * THE SNOW. Flakes start falling for SNOW_S seconds from power-on and each
+ * falls once more through the band above the rule, the mark's and the
+ * identity's, never through the stage list, whose text must read on a flat
+ * ground. Every flake's column, height, speed and sway come from its index
+ * through snow_hash, so the same instant draws the same flakes in a boot
+ * and in `preview`. Two depths: the near ones larger, faster and in the
+ * text's tone, the far ones smaller, slower and in the accent's, both mixed
+ * toward the ground. The last flake to start at SNOW_S is the slowest and
+ * leaves the band one fall later, so a boot that reaches its hand-off after
+ * that shows Modern's frame unchanged.
+ */
+#define SNOW_S 6.0
+
+static uint32_t snow_hash(uint32_t x)
+{
+	x ^= x >> 16;
+	x *= 0x7feb352dU;
+	x ^= x >> 15;
+	x *= 0x846ca68bU;
+	x ^= x >> 16;
+	return x;
+}
+
+static void draw_snow(double t)
+{
+	int band = rule_y > 0 ? rule_y : fbh / 2;
+	int unit = fbh / 200 > 2 ? fbh / 200 : 2;
+	int n = fbw / (unit * 3);
+	uint32_t near_c = spl_mix(C_DEEP, C_TEXT, 75);
+	uint32_t far_c = spl_mix(C_DEEP, C_PHOS, 40);
+
+	if (t >= SNOW_SETTLED)
+		return;
+	for (int i = 0; i < n; i++) {
+		uint32_t h = snow_hash((uint32_t)i * 2654435761U + 1U);
+		int near = (h & 3) == 0;
+		int size = near ? unit * 2 : unit;
+		double speed = fbh * (near ? 0.26 : 0.15) *
+			       (0.8 + 0.4 * ((h >> 8) & 0xff) / 255.0);
+		double period = band + 2.0 * size;
+		double y0 = (double)(snow_hash(h) % (uint32_t)period);
+		double fallen = y0 + speed * t;
+		double lap = floor(fallen / period);
+
+		/* This lap started (crossed the top) when the flake had
+		 * fallen lap*period from where it began: after SNOW_S, no
+		 * lap starts. */
+		if (lap > 0 && (lap * period - y0) / speed >= SNOW_S)
+			continue;
+		int y = (int)(fallen - lap * period) - size;
+		double phase = ((h >> 16) & 0xff) / 40.0;
+		int x = (int)(snow_hash(h ^ 0x5bd1e995U) % (uint32_t)fbw) +
+			(int)(unit * 3 * sin(t * 0.9 + phase));
+		if (y + size > band)
+			continue;
+		fill(x, y, size, size, near ? near_c : far_c);
+	}
+}
+
 /* Compose the whole screen into the canvas. Effects come later, in present. */
 static void compose(int tick)
 {
 	for (size_t i = 0; i < (size_t)fbw * fbh; i++)
 		canvas[i] = C_DEEP;
+
+	if (snow)
+		draw_snow(snow_t);
 
 	/*
 	 * The block-art wordmark. On the CRT, dim copies in four directions
@@ -1342,8 +1417,9 @@ static void outro(double p, double *vopen, double *hopen, double *flash,
 
 /*
  * THE MOTION, FROM THE KERNEL COMMAND LINE: `kdos.splash=phosphor` is the CRT,
- * any other value or none is Modern, and the last `kdos.splash=` wins, as it
- * does for the kernel's own parameters. A command line that cannot be read is
+ * `kdos.splash=snow` is Modern with snow, any other value or none is Modern,
+ * and the last `kdos.splash=` wins, as it does for the kernel's own
+ * parameters. A command line that cannot be read is
  * Modern too: the splash never stops a boot over a setting.
  *
  * THE SPLASH RUNS ONLY ON A QUIET BOOT. Every entry that boots to the desktop
@@ -1369,6 +1445,7 @@ static void read_mode(void)
 	ssize_t n;
 
 	crt = 0;
+	snow = 0;
 	quiet_boot = 1;
 	if (fd < 0)
 		return;
@@ -1380,8 +1457,10 @@ static void read_mode(void)
 
 	quiet_boot = 0;
 	for (char *w = strtok(buf, " \t\n"); w; w = strtok(NULL, " \t\n")) {
-		if (!strncmp(w, "kdos.splash=", 12))
+		if (!strncmp(w, "kdos.splash=", 12)) {
 			crt = !strcmp(w + 12, "phosphor");
+			snow = !strcmp(w + 12, "snow");
+		}
 		else if (!strcmp(w, "quiet"))
 			quiet_boot = 1;
 	}
@@ -1883,6 +1962,7 @@ static int run(void)
 
 		double vopen, flash, gain, hum = -1e6;
 		intro(t, &vopen, &flash, &gain);
+		snow_t = quit ? SNOW_SETTLED : t;
 		if (crt && t >= INTRO_S && !quit) {
 			/* Idle: a slow, shallow brightness wander. Tubes breathe. */
 			gain = 0.97 + 0.03 * sin(t * 2.1);
@@ -1900,7 +1980,8 @@ static int run(void)
 			break;
 
 		struct pollfd pfd = { .fd = fifo, .events = POLLIN };
-		int frame_ms = (t < intro_s()) ? 16 : 90;
+		int frame_ms = (t < intro_s()) ? 16 :
+			       snow && t < SNOW_S * 2.5 ? 66 : 90;
 		if (poll(&pfd, 1, frame_ms) > 0 && (pfd.revents & POLLIN)) {
 			/* A line that fills the buffer is dropped whole. Kept,
 			 * it would leave no room to read into, and no later
@@ -1968,10 +2049,11 @@ static int run(void)
  * Render one frame to a PPM instead of to the screen, so the look can be
  * iterated on without booting anything:
  *
- *   kdos-splash preview 1280x800 0.35 out.ppm [modern|phosphor] [ACCENT]
+ *   kdos-splash preview 1280x800 0.35 out.ppm [modern|phosphor|snow] [ACCENT]
  *
  * The second argument is the intro progress in seconds; anything past the
- * intro gives the settled picture. The motion is the one named, or the
+ * intro gives the settled picture, and in the snow motion the flakes falling
+ * at that second. The motion is the one named, or the
  * command line's when none is; the scheme is the one named, or libkcolor's
  * default. A scheme name that does not exist is a usage error here, where a
  * person typed it, and not on the FIFO.
@@ -2073,6 +2155,7 @@ static int preview(const char *geom, const char *at, const char *out)
 
 	double vopen, flash, gain;
 	intro(t, &vopen, &flash, &gain);
+	snow_t = t;
 
 	compose(4);
 	present(vopen, 1.0, flash, gain, crt ? h * 0.62 : -1e6);
@@ -2226,13 +2309,15 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(cmd, "preview") && argc > 4 && argc < 8) {
 		if (argc >= 6 && strcmp(argv[5], "modern") &&
-		    strcmp(argv[5], "phosphor"))
+		    strcmp(argv[5], "phosphor") && strcmp(argv[5], "snow"))
 			goto usage;
 		if (argc == 7 && !spl_accent(argv[6]))
 			goto usage;
 		read_mode();
-		if (argc >= 6)
+		if (argc >= 6) {
 			crt = !strcmp(argv[5], "phosphor");
+			snow = !strcmp(argv[5], "snow");
+		}
 		return preview(argv[2], argv[3], argv[4]);
 	}
 	if (!strcmp(cmd, "step"))
@@ -2267,6 +2352,6 @@ int main(int argc, char **argv)
 usage:
 	fprintf(stderr, "usage: kdos-splash {run|step TEXT|msg TEXT|ok|fail|skip|detail TEXT|\n"
 		"                    total N|accent NAME|release|quit|handoff|\n"
-		"                    preview WxH T OUT [modern|phosphor] [ACCENT]}\n");
+		"                    preview WxH T OUT [modern|phosphor|snow] [ACCENT]}\n");
 	return 1;
 }

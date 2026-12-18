@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = konversation
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/konversation-$version.tar.xz
-sha256      = 0b32ae352d186ae66a619b58c0cf8046a998772b679ae0e9cb8248292ee7cd92  konversation-26.08.2.tar.xz
+sha256      = 9d9d4bb00ce69557be500790346b4af7d257050c66340dc286075f2187cd5d48  konversation-26.12.0.tar.xz
 description = IRC client (Qt 6, KDE Frameworks) with TLS, DCC transfers and Blowfish-encrypted channels
 homepage    = https://konversation.kde.org/
 license     = GPL-2.0-or-later

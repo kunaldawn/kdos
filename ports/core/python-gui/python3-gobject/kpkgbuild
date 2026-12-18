@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-gobject
-version     = 3.58.0
+version     = 3.58.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pygobject/pygobject-$version.tar.gz
-sha256      = 45068697de3ffe46840ca369705f23118b34db4f7deb63f6eff079a6734ddcca  python3-gobject-3.58.0.tar.gz
+sha256      = 4c80598ade17fbaa7798e01a25d0bf29ce109740786026a074c5c62bb3e79d23  python3-gobject-3.58.1.tar.gz
 description = GObject introspection bindings: GLib, GTK and every introspected library, from Python
 homepage    = https://pygobject.gnome.org/
 license     = LGPL-2.1-or-later

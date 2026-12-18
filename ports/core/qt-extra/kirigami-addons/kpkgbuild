@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kirigami-addons
-version     = 1.14.2
+version     = 1.16.1
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/kirigami-addons/$name-$version.tar.xz
-sha256      = 1e4b3402d7f8744c903b0c0b907fa379379b848deda413b5a940dbaf4714cb32  kirigami-addons-1.14.2.tar.xz
+sha256      = 124b01267acf603c3afd9fb9599a33fee7a28d65756890163e9593a3932084dd  kirigami-addons-1.16.1.tar.xz
 description = Additional Kirigami components: form cards, dialogs and pickers
 homepage    = https://invent.kde.org/libraries/kirigami-addons
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)

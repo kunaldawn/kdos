@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = discover
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 2bc7280155adb003498a3b31817be8815673cc665b424b98b8250cc97dff5bc6  discover-6.8.2.tar.xz
+sha256      = b6be40330dcdc09e84ff2597c443801a90f80c2a6ace0d23f7e1b6a7bc16c106  discover-6.8.4.tar.xz
 description = Software centre — system updates over the A/B slots and firmware updates through fwupd
 homepage    = https://invent.kde.org/plasma/discover
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-3.0-or-later AND GPL-2.0-or-later

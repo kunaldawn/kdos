@@ -23,9 +23,10 @@
 [Default Applications]
 # THE ARCHIVES NOTHING ELSE ON THIS IMAGE OPENS. Okular's comic book
 # generator needs an unrar this image does not have, so `kdos-openarchive`
-# extracts the comic books packed as 7z or rar. Only these types are
-# listed: they are what `ouch` reads AND what shared-mime-info can name, and
-# a row for a type the image cannot produce is one nobody can tell is dead.
+# extracts the comic books packed as 7z or rar, with the base's `7zz`. Only
+# these types are listed: they are what `7zz` reads AND what shared-mime-info
+# can name, and a row for a type the image cannot produce is one nobody can
+# tell is dead.
 application/x-cb7=kdos-openarchive.desktop
 application/vnd.comicbook-rar=kdos-openarchive.desktop
 

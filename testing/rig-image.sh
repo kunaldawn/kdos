@@ -13,4 +13,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-exec docker build -f testing/Dockerfile.qemu -t kdos-qemu-py:latest testing/
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+exec "$ENGINE" build -f testing/Dockerfile.qemu -t kdos-qemu-py:latest testing/

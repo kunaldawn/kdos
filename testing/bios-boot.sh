@@ -12,9 +12,11 @@
 # Boot the ISO the way a legacy machine does: no UEFI firmware at all, the
 # image attached as a USB stick, and nothing else to boot from.
 #
-# vnc-shot.py CANNOT ANSWER THIS QUESTION. It always passes `-bios OVMF.fd`, so
-# every run it makes is a UEFI run — a BIOS regression would leave every rig
-# test green. That is the whole reason this file exists beside it.
+# THE STICK IS THE QUESTION. vnc-shot.py boots UEFI unless told `--seabios`,
+# and even then it boots the image as a CD, the El Torito path. A legacy
+# machine handed the image on a USB stick reads its MBR instead, which no
+# vnc-shot.py run touches, so a regression there would leave every rig test
+# green. That is the whole reason this file exists beside it.
 #
 # THE CONTROLLER MUST BE xHCI. `-usb` on this machine type gives an emulated
 # UHCI controller, which is USB 1.1: SeaBIOS will not boot the image from it and
@@ -44,7 +46,9 @@ rm -f "$SERIAL" "$OUT"/bios-screen.ppm
 
 # `-i` carries the heredoc below into the container: without it python3 reads
 # an empty program, qemu never starts, and the run fails with no serial log.
-docker run -i --rm --device /dev/kvm -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
+ENGINE=${KDOS_ENGINE:-$(script/lib/engine.sh)}
+read -ra kvm <<<"$(KDOS_ENGINE=$ENGINE script/lib/engine.sh kvm)"
+"$ENGINE" run -i --rm --pull=never "${kvm[@]}" -v "$PWD:/kdos" -w /kdos kdos-qemu-py:latest \
     python3 - "$SECS" <<'PY'
 import socket, subprocess, sys, time
 

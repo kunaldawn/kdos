@@ -1,0 +1,18 @@
+Subject: print no web receive link for a --local send
+
+The getcroc.com link and its --qr code find the sender through the
+public relay, which a --local sender never connects to, so the page
+they open finds no sender. A --local send prints the code and the
+`croc <code>` line alone.
+
+--- a/src/croc/croc.go
++++ b/src/croc/croc.go
+@@ -1856,7 +1856,7 @@
+ 		flags.WriteString("--pass " + shellQuote(c.Options.RelayPassword) + " ")
+ 	}
+ 	webURL := ""
+-	if c.Options.Transport != TransportDERP {
++	if c.Options.Transport != TransportDERP && !c.Options.OnlyLocal {
+ 		webURL = webReceiveURL(c.Options.WebOrigin, c.Options.SharedSecret)
+ 	}
+ 	clipboardNotice := ""

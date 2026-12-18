@@ -1,4 +1,14 @@
---- a/GNUmakefile.orig
+Subject: [PATCH] Build libstemmer as a versioned shared library
+
+Upstream's makefile builds `libstemmer` only as a static archive. The patch
+adds a `libstemmer.so` target to `all`, linked as `libstemmer.so.<version>`
+with the soname `libstemmer.so.<major>` and a version script, the new
+`libstemmer/symbol.map`, that exports only the `sb_stemmer_*` functions. It
+also changes the makefile's own `CFLAGS`, replacing `-g` with `-fPIC`; the
+`CFLAGS` that `build.sh` gives `make` replaces that line in this build.
+`build.sh` installs the library and makes the two shorter names links to it.
+
+--- a/GNUmakefile
 +++ b/GNUmakefile
 @@ -8,6 +8,8 @@
  EXEEXT = .exe
@@ -9,7 +19,7 @@
  # `make SAVETMP=1` to save stemwords output for UTF-8 C stemmers on failure.
  # Intended for use with snowball-data's stemmer-compare.
  ifneq '$(SAVETMP)' ''
-@@ -311,12 +313,12 @@
+@@ -332,12 +334,12 @@
  JAVA_CLASSES = $(JAVA_SOURCES:.java=.class)
  JAVA_RUNTIME_CLASSES=$(JAVA_RUNTIME_SOURCES:.java=.class)
  
@@ -24,21 +34,18 @@
  
  algorithms.mk: GNUmakefile libstemmer/mkalgorithms.pl $(MODULES)
  	libstemmer/mkalgorithms.pl algorithms.mk $(MODULES)
-@@ -425,6 +427,11 @@
- 
+@@ -447,6 +449,11 @@
  libstemmer.a: libstemmer/libstemmer.o $(RUNTIME_OBJECTS) $(C_LIB_OBJECTS)
- 	$(AR) $(ARFLAGS) $@ $^
-+
+ 	$(AR) $(ARFLAGS_)$@ $^
+ 
 +libstemmer.so: libstemmer/libstemmer.o $(RUNTIME_OBJECTS) $(C_LIB_OBJECTS)
 +	$(CC) $(CFLAGS) -shared $(LDFLAGS) -Wl,-soname,$@.$(MAJOR_VERSION),-version-script,libstemmer/symbol.map -o $@.$(SNOWBALL_VERSION) $^
 +	ln -s $@.$(SNOWBALL_VERSION) $@.$(MAJOR_VERSION)
 +	ln -s $@.$(SNOWBALL_VERSION) $@
- 
++
  examples/%.o: examples/%.c
- 	$(CC) $(CFLAGS) $(INCLUDES) $(CPPFLAGS) -c -o $@ $<
-diff --git a/libstemmer/symbol.map b/libstemmer/symbol.map
-new file mode 100644
-index 0000000..7a3d423
+ 	$(CC) $(CFLAGS) $(INCLUDES) $(CPPFLAGS) -c $(o_for_obj) $@ $<
+ 
 --- /dev/null
 +++ b/libstemmer/symbol.map
 @@ -0,0 +1,6 @@

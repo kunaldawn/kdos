@@ -9,18 +9,18 @@
 # ---------------------------------
 
 name        = logisim-evolution
-version     = 5.0.0
+version     = 5.1.0
 release     = 1
 
 _maven      = https://repo1.maven.org/maven2
 _javahelp   = 2.0_05
-_rsta       = 4.0.1
+_rsta       = 4.0.2
 _colorpick  = 2.0.1
 _swingx     = 1.6.8
 _mis        = 1.11
 _cbtree     = 1.0.2
-_slf4j      = 2.0.19
-_flatlaf    = 3.7.2
+_slf4j      = 2.0.20
+_flatlaf    = 3.8
 _cli        = 1.11.0
 _flexmark   = 0.64.8
 _jbannot    = 24.1.0
@@ -66,7 +66,7 @@ sha256      = 79f310f4ffb7eea5845a71dcb573980bb12ebd0e6a093a1d5bac9fee65b445bc  
 sha256      = c65b544468eafd3e1036671fb22fd9ba4c3f67c03f76298e8aaeb6943755a70b  commons-cli-1.11.0-sources.jar
 sha256      = eec245e820ec2800a1780cf756aefb427c1c6170e06902e67ac15b6910ce6335  commons-lang3-3.20.0-sources.jar
 sha256      = 6fa2f1db12dc4147094be928a5b54d567cea287df54e4c76b7dfb6096c05439d  commons-text-1.15.0-sources.jar
-sha256      = f3c232cde899335b3fc342e9fbd0e584bfe4bc24e20eddc415858d0d2d7cda10  flatlaf-3.7.2-sources.jar
+sha256      = 18114704f6eb6a3920bb88bef457d750cea38fe332285d0cd68492cbe1695298  flatlaf-3.8-sources.jar
 sha256      = 41740277308867e41377ef4f60331ebbe03ab7b2f49362de80d18c6b8798773a  flexmark-0.64.8-sources.jar
 sha256      = 4e36e21ec7a4ac9e976ae35a6c09544585c24f5fe7682178014e53f755aa3456  flexmark-util-ast-0.64.8-sources.jar
 sha256      = e1250a03bf9f478193094e25c8e8193d64a5290c8dfacd2322a8d277d90d03e9  flexmark-util-builder-0.64.8-sources.jar
@@ -79,11 +79,11 @@ sha256      = 93d87943c488545fa7e4ec5f6d7a1869febeb9ab781852afa51930c3d67628fb  
 sha256      = d83ac60aff8c7f55b2dff38ea89c2cc8c57b8a36db91943136f355303cb73f14  flexmark-util-sequence-0.64.8-sources.jar
 sha256      = ac98028eb53715db30ae025e90394e8ad6c276e26dfe47b77d6c18369873673e  flexmark-util-visitor-0.64.8-sources.jar
 sha256      = f72641b8b602c9f740ce0f4e8e3c41e68f2a1e24bd9c67b38ea69b8afce93c02  javahelp-2.0_05.tar.gz
-sha256      = f988340da25e65ae3e8e8b29e6b16b4014661ed730a8952fc5c618337828f9ca  logisim-evolution-5.0.0.tar.gz
+sha256      = 613de40d98b0992ea1b3ab2560302de1a299e62d432acb91f0221f6958664e25  logisim-evolution-5.1.0.tar.gz
 sha256      = f12680d9a598797a0197f88117d2bfbf49b48c65f9bdb6596286e68f18bec983  metainf-services-1.11-sources.jar
-sha256      = 52d5368b78b84ee27d8b278891e613e6620b85c7336966efd1ea276e38a0a5c1  rsyntaxtextarea-4.0.1-sources.jar
-sha256      = 5653861a44b3865dd6a2d42c0a7c953568c06c4e36a9b172328d0341e9aaab41  slf4j-api-2.0.19-sources.jar
-sha256      = 9038025c69aa15c89ad9149ad43a6ad0e8e61c624f6f60ca7d454fe5875985ba  slf4j-simple-2.0.19-sources.jar
+sha256      = 3e53ea5d01b13a26ff68f4d96e743f2dfa8f9acfeef7bcfad5fbfb448648e25c  rsyntaxtextarea-4.0.2-sources.jar
+sha256      = 565e509928d095e20c5d93ca5e3a528e98fc7410c3ca4e84b05ccfadf21b40ba  slf4j-api-2.0.20-sources.jar
+sha256      = 9ef476562573cf5df5bababc1e7da701d87a525991828b3dace15e5f2deff54c  slf4j-simple-2.0.20-sources.jar
 sha256      = 7917ec585ea038d3d7045867de09ee81b7eb38431dab4e3e085a0384c104cae5  swing-checkbox-tree-1.0.2-sources.jar
 sha256      = 6972c1a7fdeeb4372145532edf54fb166f061d28e63a072ce5ca0d5c2f254420  swingx-action-1.6.8-sources.jar
 sha256      = a0cba2a8558e5e24322eb28267b1f2c3e1201e62f40f4d4b51fe57a31ec56476  swingx-autocomplete-1.6.8-sources.jar

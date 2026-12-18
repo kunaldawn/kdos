@@ -1,0 +1,164 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+
+# ports/binhostcheck — the binhost holds every port of the tree, as built
+#
+#   ports/binhostcheck [--unbuilt <file>] <binhost> <kpkg-db> <repo>…
+#
+# <binhost> is a directory `kpkg index` has written PACKAGES into, <kpkg-db>
+# the package database of the tree the build installed into
+# (/var/lib/kpkg/db), and each <repo> a recipe repository as PORT_REPO names
+# it: /ports/core, whose ports sit one shelf down, or src/<area>, whose ports
+# sit at the top. --unbuilt names ports/unbuilt, whose ports no build makes.
+#
+# A CURRENT STANZA is a package stanza (no O:, which marks a delta) with a
+# non-empty E:. `kpkg index` writes E: only for the file of the version and
+# release the tree's recipe makes, as that recipe's hash, so a port has at
+# most one, and an index with two for a port is refused as stale. Two
+# refusals, each a `FAIL` line naming the port:
+#
+#   missing   a port of the repositories, not in --unbuilt, with no current
+#             stanza: the build never kept a package of its recipe, and a
+#             machine that holds the port finds nothing to update it to.
+#   stale     a current stanza whose package is not installed in <kpkg-db>,
+#             is installed as another version or release, from other bytes
+#             (its .pkgsha is not the stanza's C:), or from another recipe
+#             (its .recipe is not the stanza's E:), or a port with two
+#             current stanzas. The binhost then offers, under the tree's
+#             recipe hash, a file that is not the build of that recipe: a
+#             rebuild made without KDOS_MAKE_BINHOST=1 replaced the
+#             installed package and left the binhost's older file of the
+#             same name in place, or the recipe changed after the build.
+#             A package not installed, or a missing sidecar, is stale too,
+#             since nothing then proves which build the file is.
+#
+# Exit 0 when neither is found, 1 when one is, 2 when an argument cannot be
+# read. Only the first 40 lines of each kind are printed, with the count.
+# 70_image/010_binhost.sh runs it over every binhost it writes.
+
+set -e
+
+unbuilt=
+if [ "$1" = --unbuilt ]; then
+    unbuilt=$2
+    shift 2
+fi
+if [ $# -lt 3 ]; then
+    echo "usage: ports/binhostcheck [--unbuilt <file>] <binhost> <kpkg-db> <repo>…" >&2
+    exit 2
+fi
+bh=$1 db=$2
+shift 2
+if [ ! -r "$bh/PACKAGES" ]; then
+    echo "binhostcheck: no $bh/PACKAGES" >&2
+    exit 2
+fi
+if [ ! -d "$db" ]; then
+    echo "binhostcheck: no package database $db" >&2
+    exit 2
+fi
+if [ -n "$unbuilt" ] && [ ! -r "$unbuilt" ]; then
+    echo "binhostcheck: cannot read $unbuilt" >&2
+    exit 2
+fi
+
+declare -A cur_v cur_c cur_e skip dup
+while IFS=$'\t' read -r p v r c e; do
+    [ -z "${cur_e[$p]:-}" ] || dup[$p]=1
+    cur_v[$p]="$v $r"
+    cur_c[$p]=$c
+    cur_e[$p]=$e
+done < <(awk -v RS= -F'\n' '{
+    p = v = r = c = e = ""; o = 0
+    for (i = 1; i <= NF; i++) {
+        if ($i ~ /^P:/) p = substr($i, 3)
+        else if ($i ~ /^V:/) v = substr($i, 3)
+        else if ($i ~ /^R:/) r = substr($i, 3)
+        else if ($i ~ /^C:/) c = substr($i, 3)
+        else if ($i ~ /^E:/) e = substr($i, 3)
+        else if ($i ~ /^O:/) o = 1
+    }
+    if (p != "" && e != "" && !o) printf "%s\t%s\t%s\t%s\t%s\n", p, v, r, c, e
+}' "$bh/PACKAGES")
+
+if [ -n "$unbuilt" ]; then
+    while read -r n _; do
+        case $n in ''|'#'*) continue ;; esac
+        skip[$n]=1
+    done < "$unbuilt"
+fi
+
+# The names kp_port_find() resolves: <repo>/<name>, or <repo>/<shelf>/<name>
+# where <shelf> is a directory that is not itself a port.
+ports=()
+for repo in "$@"; do
+    [ -d "$repo" ] || { echo "binhostcheck: no repository $repo" >&2; exit 2; }
+    for d in "$repo"/*/; do
+        d=${d%/}
+        if [ -f "$d/kpkgbuild" ]; then
+            ports+=("${d##*/}")
+            continue
+        fi
+        for s in "$d"/*/kpkgbuild; do
+            [ -f "$s" ] || continue
+            s=${s%/kpkgbuild}
+            ports+=("${s##*/}")
+        done
+    done
+done
+
+missing=() stale=()
+for n in "${ports[@]}"; do
+    [ -z "${skip[$n]:-}" ] || continue
+    [ -n "${cur_e[$n]:-}" ] || missing+=("$n")
+done
+
+sidecar() {  # <kind> <name>: the recorded hash, or nothing
+    local h=
+    if [ -f "$db/$1/$2" ]; then read -r h < "$db/$1/$2" || true; fi
+    printf '%s' "$h"
+}
+for n in "${!cur_e[@]}"; do
+    if [ -n "${dup[$n]:-}" ]; then
+        stale+=("$n: the index holds more than one current stanza for it")
+        continue
+    fi
+    if [ ! -f "$db/$n" ]; then
+        stale+=("$n: the binhost's current file is ${cur_v[$n]}, and the package is not installed")
+        continue
+    fi
+    read -r iv < "$db/$n" || iv=
+    if [ "$iv" != "${cur_v[$n]}" ]; then
+        stale+=("$n: installed ${iv:-with no version}, the binhost's current file is ${cur_v[$n]}")
+        continue
+    fi
+    sha=$(sidecar .pkgsha "$n")
+    rh=$(sidecar .recipe "$n")
+    if [ "$sha" != "${cur_c[$n]}" ]; then
+        stale+=("$n: the binhost's file is ${cur_c[$n]:0:12}, the installed package ${sha:-has no .pkgsha record}${sha:+ is ${sha:0:12}}")
+    elif [ "$rh" != "${cur_e[$n]}" ]; then
+        stale+=("$n: the index's recipe hash is ${cur_e[$n]:0:12}, the installed package was built from ${rh:-a recipe with no .recipe record}${rh:+ ${rh:0:12}}")
+    fi
+done
+
+report() {  # <kind> <what> <line>…
+    local kind=$1 what=$2 i=0
+    shift 2
+    [ $# -gt 0 ] || return 0
+    echo "FAIL $# port(s) $what"
+    while IFS= read -r l; do
+        i=$((i + 1))
+        [ $i -le 40 ] || { echo "  … and $(( $# - 40 )) more"; break; }
+        echo "  $kind $l"
+    done < <(printf '%s\n' "$@" | LC_ALL=C sort)
+}
+report missing "have no current package in $bh (built without KDOS_MAKE_BINHOST=1, or not built)" "${missing[@]}"
+report stale "have a current package in $bh other than the one installed" "${stale[@]}"
+[ ${#missing[@]} -eq 0 ] && [ ${#stale[@]} -eq 0 ] || exit 1
+echo "binhostcheck: ${#ports[@]} port(s), each with its current package, as installed"

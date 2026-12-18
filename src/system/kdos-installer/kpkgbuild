@@ -10,7 +10,7 @@
 
 name        = kdos-installer
 version     = 5.0
-release     = 1
+release     = 2
 description = KDOS installer — the terminal wizard and the headless backend, C with no libraries
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = sonnet
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 8a0db04df7c8d9d386dddc2e5d94f1504b15c63b3dc091a4eeb2519788b5aec6  sonnet-6.31.0.tar.xz
+sha256      = cae2686b18f41bde6494f353e1dccc5f045e9748b63175a9ff539b3bc93466f1  sonnet-6.32.0.tar.xz
 description = KDE Frameworks: spell checking through Hunspell and Aspell
 homepage    = https://api.kde.org/frameworks/sonnet/html/
 license     = LGPL-2.1-or-later AND LGPL-2.0-or-later

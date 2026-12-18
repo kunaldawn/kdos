@@ -200,13 +200,16 @@ _release=
 #                      the chroot the way it does on the host
 #   KDOS_ISO_SOURCES,  opt-in packaging, read by 70_image
 #   KDOS_PACK_KDOS,
-#   KDOS_MAKE_BINHOST
+#   KDOS_MAKE_BINHOST,
+#   KDOS_SDK_IMAGE
 #   KDOS_ISO_COMP,     system.sfs codec and block size, read by
 #   KDOS_ISO_BLOCK     70_image/110_iso.sh; empty is the release default there
 #   KDOS_ISO_MAX,      the release size gate in 70_image/110_iso.sh: the
 #   KDOS_ISO_GATE      largest ISO in bytes, and 1 to enforce it on a base
 #                      image or 0 for a developer one; unset, the limit is
-#                      1,900 MiB and the gate is on
+#                      2,040 MiB and the gate is on
+#   KDOS_ISO_SOURCES_MAX the largest KDOS_ISO_SOURCES=1 image in bytes, which
+#                      KDOS_ISO_MAX does not gate; unset or 0, none
 #   KDOS_IMAGE         base or full: read here first, to choose the stage
 #                      above, and by 70_image/017_stage.sh, which does
 #                      nothing under full
@@ -257,10 +260,12 @@ exec chroot "$CHROOT_DIR" /usr/bin/env -i \
     KDOS_ISO_SOURCES="${KDOS_ISO_SOURCES:-0}" \
     KDOS_PACK_KDOS="${KDOS_PACK_KDOS:-0}" \
     KDOS_MAKE_BINHOST="${KDOS_MAKE_BINHOST:-0}" \
+    KDOS_SDK_IMAGE="${KDOS_SDK_IMAGE:-0}" \
     KDOS_ISO_COMP="${KDOS_ISO_COMP:-}" \
     KDOS_ISO_BLOCK="${KDOS_ISO_BLOCK:-}" \
     KDOS_ISO_MAX="${KDOS_ISO_MAX:-}" \
     KDOS_ISO_GATE="${KDOS_ISO_GATE:-1}" \
+    KDOS_ISO_SOURCES_MAX="${KDOS_ISO_SOURCES_MAX:-0}" \
     KDOS_IMAGE="$KDOS_IMAGE" \
     KDOS_CCACHE="${KDOS_CCACHE:-1}" \
     KPKG_KEEP_CACHE="${KDOS_MAKE_BINHOST:-0}" \

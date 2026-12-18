@@ -13,6 +13,7 @@
  *   kdos locale [NAME=value...]     print, or replace, the locale settings
  *   kdos keymap [map]               print, or set, the console keymap
  *   kdos in-vm                      exit 0 inside a virtual machine
+ *   kdos in-vm --name               and print which hypervisor it is
  *
  * THE SAME SERVICES SYSTEM SETTINGS USES: timedate1, hostname1 and locale1,
  * served by kdos-settingsd, which writes the files KDOS reads (/etc/localtime,
@@ -23,6 +24,7 @@
  *
  * Exit 0 done, 1 the service refused or did not answer (its message is
  * printed: InvalidArgs means the zone, name or map is not one), 2 usage.
+ * `in-vm` exits 0 inside a virtual machine and 1 outside one.
  * ---------------------------------
  */
 
@@ -43,7 +45,7 @@ static int usage(const char *verb)
 	else if (!strcmp(verb, "keymap"))
 		fprintf(stderr, "usage: kdos keymap [map]\n");
 	else
-		fprintf(stderr, "usage: kdos in-vm\n");
+		fprintf(stderr, "usage: kdos in-vm [--name]\n");
 	return 2;
 }
 
@@ -207,14 +209,95 @@ static int keymap(int argc, char **argv)
 	return rc ? failed("keymap", err) : 0;
 }
 
+/*
+ * `kdos in-vm`: the hypervisor this machine runs under, by its DMI vendor and
+ * product, or none on hardware. Both forms ask this one table, so the bare
+ * form's exit status and `--name`'s word cannot disagree.
+ *
+ * What a yes costs on hardware: the session puts /usr/share/kdos/xdg-vm
+ * first (session-common.sh), and a laptop then never dims, blanks, locks on
+ * a timer or suspends when its lid closes. So a vendor that also makes
+ * hardware counts only beside the product name its hypervisor reports:
+ * Microsoft makes the Surface and Google the Chromebook, and their
+ * sys_vendor is the string their hypervisors write too. A product is
+ * matched whole, a vendor anywhere in its string.
+ *
+ * The words are the ones an init script tests: 58_vmtoolsd starts only on
+ * `vmware`, 58_vboxservice only on `virtualbox` and 58_spice-vdagentd only on
+ * `qemu`. A new word here is one each such script may have to learn;
+ * renaming one stops the service it starts.
+ * A hypervisor not in the table is taken for hardware, which keeps the
+ * session's defaults and starts no guest service.
+ *
+ * $KDOS_IN_VM_SYSROOT moves /sys, for the self-test's fixtures.
+ */
+static const struct {
+	const char *vendor, *product, *name;
+} VM_NAMES[] = {
+	{ "QEMU", NULL, "qemu" },
+	{ "Bochs", NULL, "bochs" },
+	{ "VirtualBox", NULL, "virtualbox" },
+	{ "VMware", NULL, "vmware" },
+	{ "innotek", NULL, "virtualbox" },
+	{ "Microsoft Corporation", "Virtual Machine", "hyperv" },
+	{ "Parallels", NULL, "parallels" },
+	{ "Amazon EC2", NULL, "amazon" },
+	{ "Google", "Google Compute Engine", "google" },
+};
+
+/* One line of /sys/class/dmi/id/<key>, without its line end and trailing
+ * blanks; empty when the file cannot be read. */
+static void dmi_read(const char *root, const char *key, char *out, size_t n)
+{
+	char path[4096];
+	size_t l;
+	FILE *f;
+
+	out[0] = '\0';
+	snprintf(path, sizeof(path), "%s/sys/class/dmi/id/%s", root, key);
+	f = fopen(path, "re");
+	if (!f)
+		return;
+	if (!fgets(out, (int)n, f))
+		out[0] = '\0';
+	fclose(f);
+	l = strlen(out);
+	while (l && strchr("\n\r\t ", out[l - 1]))
+		out[--l] = '\0';
+}
+
+static const char *vm_name(void)
+{
+	const char *root = getenv("KDOS_IN_VM_SYSROOT");
+	char vendor[128], product[128];
+
+	if (!root)
+		root = "";
+	dmi_read(root, "sys_vendor", vendor, sizeof(vendor));
+	if (!vendor[0])
+		return NULL;
+	dmi_read(root, "product_name", product, sizeof(product));
+	for (size_t i = 0; i < sizeof(VM_NAMES) / sizeof(VM_NAMES[0]); i++)
+		if (strstr(vendor, VM_NAMES[i].vendor) &&
+		    (!VM_NAMES[i].product ||
+		     !strcmp(product, VM_NAMES[i].product)))
+			return VM_NAMES[i].name;
+	return NULL;
+}
+
 int kdt_machine_main(const char *verb, int argc, char **argv)
 {
 	if (!strcmp(verb, "in-vm")) {
-		/* No output at all: a session script asks with the exit
-		 * status alone. */
-		if (argc)
+		const char *name;
+
+		if (argc > 1 || (argc == 1 && strcmp(argv[0], "--name")))
 			return usage(verb);
-		return kb_in_vm() ? 0 : 1;
+		/* Bare, no output at all: a session script asks with the
+		 * exit status alone. */
+		name = vm_name();
+		if (name && argc == 1)
+			printf("%s\n", name);
+		return name ? 0 : 1;
 	}
 	if (argc == 1 && (!strcmp(argv[0], "-h") || !strcmp(argv[0], "--help"))) {
 		usage(verb);

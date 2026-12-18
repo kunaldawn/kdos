@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = marisa
+version     = 0.3.1
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/s-yata/marisa-trie/archive/v$version.tar.gz
+sha256      = 986ed5e2967435e3a3932a8c95980993ae5a196111e377721f0849cad4e807f3  marisa-0.3.1.tar.gz
+description = MARISA, a static and space-efficient trie: compact string dictionaries with prefix, predictive and reverse lookup
+homepage    = https://github.com/s-yata/marisa-trie
+license     = BSD-2-Clause OR LGPL-2.1-or-later
+depends     = cmake ninja

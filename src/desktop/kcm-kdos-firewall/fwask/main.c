@@ -745,6 +745,7 @@ static int bus_timeout_ms(sd_bus *bus, uint64_t now_us_)
 int main(int argc, char **argv)
 {
 	struct sigaction sa = { 0 };
+	sigset_t stops, waiting;
 	const char *env;
 	uint64_t next;
 	int r;
@@ -768,6 +769,17 @@ int main(int argc, char **argv)
 	sigaction(SIGTERM, &sa, NULL);
 	sigaction(SIGINT, &sa, NULL);
 	signal(SIGPIPE, SIG_IGN);
+	/* SIGTERM and SIGINT are taken only inside the loop's ppoll. Taken
+	 * anywhere else, one cuts the D-Bus call in flight short, which reads
+	 * as a failed look and sets the five-minute wait, and it lands after
+	 * the loop last read `quit`, so the next wait runs to its end with the
+	 * signal already spent. Held until ppoll, it ends that wait at once. */
+	sigemptyset(&stops);
+	sigaddset(&stops, SIGTERM);
+	sigaddset(&stops, SIGINT);
+	sigprocmask(SIG_BLOCK, &stops, &waiting);
+	sigdelset(&waiting, SIGTERM);
+	sigdelset(&waiting, SIGINT);
 
 	r = sd_bus_open_system(&sysbus);
 	if (r < 0) {
@@ -806,6 +818,7 @@ int main(int argc, char **argv)
 	while (!quit) {
 		uint64_t t = now_ms();
 		struct pollfd pfd[2];
+		struct timespec ts;
 		int timeout, bt;
 
 		if (t >= next) {
@@ -833,8 +846,10 @@ int main(int argc, char **argv)
 		pfd[0].events = (short)sd_bus_get_events(sesbus);
 		pfd[1].fd = sd_bus_get_fd(sysbus);
 		pfd[1].events = (short)sd_bus_get_events(sysbus);
-		if (poll(pfd, 2, timeout) < 0 && errno != EINTR) {
-			kb_warn("poll: %s", strerror(errno));
+		ts.tv_sec = timeout / 1000;
+		ts.tv_nsec = (long)(timeout % 1000) * 1000000;
+		if (ppoll(pfd, 2, &ts, &waiting) < 0 && errno != EINTR) {
+			kb_warn("ppoll: %s", strerror(errno));
 			break;
 		}
 	}

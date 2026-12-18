@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = krohnkite
-version     = 0.9.10.0
+version     = 0.9.11.1
 release     = 1
-_rev        = d900ce4
+_rev        = 1b3489e
 source      = $name-$version.tar.gz::https://codeberg.org/anametologin/Krohnkite/archive/$version.tar.gz
-sha256      = aea49af7dae5216026e1c9d5d66edef5bc842cb0c662e484a3e1cd9afbb6d241  krohnkite-0.9.10.0.tar.gz
-sha256      = 8c8f44f91c71914ebb22ba329617ae63793c7af82e0a0f60d46b8e7c6d3e078f  krohnkite-vendor-0.9.10.0.tar.xz
+sha256      = 127682adc5d18dffdda336754f25334ee577d12bb239139cd6327d8141a38a18  krohnkite-0.9.11.1.tar.gz
+sha256      = bc27a900bf7e342eb823afe2475000f47c81e77a88306d17c174d0c178a49891  krohnkite-vendor-0.9.11.1.tar.xz
 description = Dynamic tiling for KWin, a KWin script with twelve layouts, shipped disabled
 homepage    = https://codeberg.org/anametologin/Krohnkite
 license     = MIT

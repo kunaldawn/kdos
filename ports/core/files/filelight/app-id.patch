@@ -4,6 +4,8 @@ The class names the app_id Filelight's window carries, its desktop file
 name. With MimeType=inode/directory a folder could open in the disk-usage
 view instead of the file manager.
 
+To offer upstream: utilities/filelight.
+
 --- a/misc/org.kde.filelight.desktop
 +++ b/misc/org.kde.filelight.desktop
 @@ -231,6 +231,6 @@

@@ -16,11 +16,10 @@
  *     `./`-prefixed and every DIRECTORY carrying a trailing `/`.
  *     Removal keys its rmdir-vs-unlink decision off that slash, and four
  *     things on the running system count the files in that directory.
- *   - `PKGDB_DIR=/dev/null` means "resolve against an empty database". Two
- *     callers rely on it (the build driver's kpkgdepends phase resolution
- *     and testing/mini_build.py) and it works because `/dev/null/<name>`
- *     cannot be a file. Anything here that stats the DIRECTORY first would
- *     silently break both.
+ *   - `PKGDB_DIR=/dev/null` means "resolve against an empty database". The
+ *     build driver's kpkgdepends phase resolution relies on it, and it works
+ *     because `/dev/null/<name>` cannot be a file. Anything here that stats
+ *     the DIRECTORY first would silently break it.
  *   - `PORT_REPO` is a whitespace-separated list of at most KP_MAX_REPOS
  *     repositories, and the first repository holding a name wins. A
  *     repository holds its ports directly (`<repo>/<name>/kpkgbuild`, the
@@ -359,6 +358,14 @@ int kp_db_drop_paths(const KpConf *c, const char *pkg, char *const *paths,
  * rewriting. One writer at a time: a postinstall hook that calls kpkg waits
  * for the lock its own installer holds, for ever. close() releases it. */
 int kp_db_lock(const KpConf *c);
+/* THE END OF A TRANSACTION: syncfs on every filesystem the root's /, /usr,
+ * /etc and /var and the database directory are on, each once. A writer calls
+ * it with the lock held, before the database entry that names newly placed
+ * files is replaced and again before it releases the lock, so after a power
+ * cut an entry names files whose bytes are on disk, and a package whose entry
+ * did not change is the package in flight, which a rerun installs again.
+ * 0, or -1 when a filesystem reports a write error. */
+int kp_db_settle(const KpConf *c);
 
 /* Version and release from line 1. Returns 0 when the package is installed. */
 int kp_installed_version(const KpConf *c, const char *name, char *ver,

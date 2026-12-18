@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = just
-version     = 1.58.0
+version     = 1.59.0
 release     = 1
 source      = https://github.com/casey/just/archive/$version.tar.gz
-sha256      = c8a36e6e9397f2fdfcb0cc246fcdb790b52a784f3c8cabc0d8baeb031852a148  just-1.58.0.tar.gz
-sha256      = ad50098cdb3c3c04db1b0f3b6ed5f8a9312c5b21c1ac9f4834621bdbb3a25d4f  just-vendor-1.58.0.tar.xz
+sha256      = 20f876880851f1cc67fc7eb7589c7f7ccaa7612d827feac75797cf4a6ed729aa  just-1.59.0.tar.gz
+sha256      = 3cadb9af78034a861c368d0e3a17d91b01f5f156fbd1dcfd415f52d8c7ada8e5  just-vendor-1.59.0.tar.xz
 description = A command runner for project-specific recipes
 homepage    = https://github.com/casey/just
 license     = CC0-1.0

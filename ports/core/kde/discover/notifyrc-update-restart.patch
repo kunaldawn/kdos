@@ -16,6 +16,8 @@ the component without DefaultEvent, and spell that notifyrc's group
 [Event/UpdateRestart], the name the notifier posts, where it declares
 [Event/UpdateResart].
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/resources/discoverabstractnotifier.notifyrc
 +++ b/libdiscover/resources/discoverabstractnotifier.notifyrc
 @@ -653,7 +653,7 @@

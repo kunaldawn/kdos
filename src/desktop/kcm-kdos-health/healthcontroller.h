@@ -18,6 +18,11 @@
  * that is the report the page exists to show. Anything else, a report that
  * does not parse, or a program that cannot be started is an error, said with
  * what doctor wrote to stderr.
+ *
+ * SAVE A BUG REPORT runs `kdos report`, which writes one redacted text file
+ * into the home and prints its path as its one line on stdout; the page
+ * shows that path and opens its folder. Its own failure is said apart from
+ * doctor's, so a report that could not be written never hides the checks.
  */
 
 #pragma once
@@ -46,6 +51,9 @@ class HealthController : public QObject
     Q_PROPERTY(int total READ total NOTIFY resultChanged)
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
     Q_PROPERTY(QString text READ text NOTIFY resultChanged)
+    Q_PROPERTY(bool reporting READ reporting NOTIFY reportChanged)
+    Q_PROPERTY(QString reportPath READ reportPath NOTIFY reportChanged)
+    Q_PROPERTY(QString reportError READ reportError NOTIFY reportChanged)
 
 public:
     /* `program` empty is `kdos` from PATH, then /usr/local/bin/kdos. */
@@ -68,13 +76,20 @@ public:
     QString program() const;
     QStringList arguments() const;
 
+    bool reporting() const;
+    QString reportPath() const;
+    QString reportError() const;
+
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void copyToClipboard() const;
+    Q_INVOKABLE void saveReport();
+    Q_INVOKABLE void showReport() const;
 
 Q_SIGNALS:
     void readyChanged();
     void resultChanged();
     void filterChanged();
+    void reportChanged();
 
 private:
     void finish(int exitCode, bool crashed, const QByteArray &out, const QByteArray &err);
@@ -89,6 +104,9 @@ private:
     QString m_error;
     QString m_explanation;
     QString m_filter;
+    QProcess *m_report = nullptr;
+    QString m_reportPath;
+    QString m_reportError;
 };
 
 } // namespace Kdos

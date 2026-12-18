@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = dolphin
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8bb1bdfcab19dd62d7625270fc6cc3c81145600d67b0599fc9fe89d711cc6730  dolphin-26.08.2.tar.xz
+sha256      = 9183717f72c2a937fead2a5819b5d6f400c38b1345e73fa389a456d20d586a16  dolphin-26.12.0.tar.xz
 description = File manager — tabs, split views, places, previews, a terminal panel and devices
 homepage    = https://apps.kde.org/dolphin/
 license     = GPL-2.0-or-later
-depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtmultimedia kcmutils knewstuff kcoreaddons ki18n kdbusaddons kbookmarks kconfig kio kparts solid kiconthemes kcompletion ktextwidgets knotifications kcrash kwindowsystem kwidgetsaddons kcodecs kguiaddons kcolorscheme kfilemetadata baloo baloo-widgets kdoctools musl-fts konsole kio-extras udisks2 breeze-icons librsvg
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtmultimedia kcmutils knewstuff kcoreaddons ki18n kdbusaddons kbookmarks kconfig kio kparts solid kiconthemes kcompletion ktextwidgets knotifications kcrash kwindowsystem kwidgetsaddons kcodecs kguiaddons kcolorscheme kfilemetadata baloo baloo-widgets kdoctools musl-fts konsole kio-extras udisks2 breeze-icons

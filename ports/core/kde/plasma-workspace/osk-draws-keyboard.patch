@@ -1,0 +1,96 @@
+Subject: keyboardlayout: say whether the configured input method draws a keyboard
+
+KWinVirtualKeyboard gains drawsKeyboard, read once from kwinrc's
+[Wayland] InputMethod: false when that desktop entry's program is
+fcitx5, which draws only a candidate panel, so forceActivate() shows
+nothing; true for any other input method, and when none is named.
+A lock screen can then hide a Virtual Keyboard button that would do
+nothing.
+
+To offer upstream: plasma/plasma-workspace, with plasma-desktop's lockscreen-osk-button.patch.
+
+diff -ruN a/components/keyboardlayout/CMakeLists.txt b/components/keyboardlayout/CMakeLists.txt
+--- a/components/keyboardlayout/CMakeLists.txt
++++ b/components/keyboardlayout/CMakeLists.txt
+@@ -23,6 +23,7 @@
+ 
+ target_link_libraries(keyboardlayoutplugin PRIVATE Qt::Core
+                                            Qt::DBus
+-                                           Qt::Qml)
++                                           Qt::Qml
++                                           KF6::ConfigCore)
+ 
+ ecm_finalize_qml_module(keyboardlayoutplugin)
+diff -ruN a/components/keyboardlayout/virtualkeyboard.cpp b/components/keyboardlayout/virtualkeyboard.cpp
+--- a/components/keyboardlayout/virtualkeyboard.cpp
++++ b/components/keyboardlayout/virtualkeyboard.cpp
+@@ -7,7 +7,12 @@
+ 
+ #include "virtualkeyboard.h"
+ 
++#include <KConfigGroup>
++#include <KDesktopFile>
++#include <KSharedConfig>
++
+ #include <QDBusPendingCallWatcher>
++#include <QFileInfo>
+ 
+ KwinVirtualKeyboardInterface::KwinVirtualKeyboardInterface()
+     : OrgKdeKwinVirtualKeyboardInterface(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualKeyboard"), QDBusConnection::sessionBus())
+@@ -20,6 +25,13 @@
+     connect(this, &OrgKdeKwinVirtualKeyboardInterface::activeClientSupportsTextInputChanged, this, &KwinVirtualKeyboardInterface::refreshWillShowOnActive);
+     connect(this, &OrgKdeKwinVirtualKeyboardInterface::modeChanged, this, &KwinVirtualKeyboardInterface::refreshWillShowOnActive);
+     refreshWillShowOnActive();
++
++    const QString inputMethod = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("Wayland")).readEntry("InputMethod", QString());
++    if (!inputMethod.isEmpty()) {
++        const KDesktopFile entry(inputMethod);
++        const QString program = QFileInfo(entry.desktopGroup().readEntry("Exec", QString()).section(QLatin1Char(' '), 0, 0)).fileName();
++        m_drawsKeyboard = !program.startsWith(QLatin1String("fcitx5"));
++    }
+ }
+ 
+ // Wrap the D-Bus call in a Q_INVOKABLE method, otherwise the qml tooling doesn't know about this.
+@@ -28,6 +40,11 @@
+     OrgKdeKwinVirtualKeyboardInterface::forceActivate();
+ }
+ 
++bool KwinVirtualKeyboardInterface::drawsKeyboard() const
++{
++    return m_drawsKeyboard;
++}
++
+ bool KwinVirtualKeyboardInterface::willShowOnActive() const
+ {
+     return m_willShowOnActive;
+diff -ruN a/components/keyboardlayout/virtualkeyboard.h b/components/keyboardlayout/virtualkeyboard.h
+--- a/components/keyboardlayout/virtualkeyboard.h
++++ b/components/keyboardlayout/virtualkeyboard.h
+@@ -23,6 +23,13 @@
+     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+     Q_PROPERTY(bool activeClientSupportsTextInput READ activeClientSupportsTextInput NOTIFY activeClientSupportsTextInputChanged)
+     Q_PROPERTY(bool willShowOnActive READ willShowOnActive NOTIFY willShowOnActiveChanged)
++    /*!
++     * Whether the input method KWin is configured to start draws a keyboard
++     * of its own. False for fcitx5, which draws only its candidate panel, so
++     * forceActivate() shows nothing; true when no input method is named.
++     * Read from kwinrc when the singleton is created.
++     */
++    Q_PROPERTY(bool drawsKeyboard READ drawsKeyboard CONSTANT)
+ 
+ public:
+     enum class VirtualKeyboardVisibility {
+@@ -35,6 +42,7 @@
+     Q_INVOKABLE void forceActivate();
+ 
+     bool willShowOnActive() const;
++    bool drawsKeyboard() const;
+ 
+     KwinVirtualKeyboardInterface();
+ 
+@@ -49,4 +57,5 @@
+     void refreshWillShowOnActive();
+ 
+     bool m_willShowOnActive = false;
++    bool m_drawsKeyboard = true;
+ };

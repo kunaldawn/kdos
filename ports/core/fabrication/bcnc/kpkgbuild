@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = bcnc
-version     = 0.9.16
-release     = 2
+version     = 1.0.0
+release     = 1
 source      = https://files.pythonhosted.org/packages/source/b/bcnc/bcnc-$version.tar.gz
-sha256      = a87929a050f8adf2fae6a441e95461c2233d97f74de967bbf3a3c12e77b2bcf5  bcnc-0.9.16.tar.gz
-sha256      = 9a953c1a2c2dc3282b0b66f074c6583c88324f50074a4eeddc7cac7b8513b1d3  bcnc-vendor-0.9.16.tar.xz
+sha256      = 376ff059c3f1896e86b8ad468fc42991432237c80654801a1beca3f65deaafc8  bcnc-1.0.0.tar.gz
+sha256      = 9a953c1a2c2dc3282b0b66f074c6583c88324f50074a4eeddc7cac7b8513b1d3  bcnc-vendor-1.0.0.tar.xz
 description = GRBL CNC controller and G-code sender with an editor, probing, auto-levelling and CAM tools (Tk)
 homepage    = https://github.com/vlachoudis/bCNC
 license     = GPL-2.0-only

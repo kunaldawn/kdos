@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libwacom
-version     = 2.20.0
+version     = 2.20.1
 release     = 1
 source      = https://github.com/linuxwacom/libwacom/releases/download/libwacom-$version/libwacom-$version.tar.xz
-sha256      = 370b45b5e05a91960df0aeb9c9481ae05846aab92ab2d4ec66945a0da4216888  libwacom-2.20.0.tar.xz
+sha256      = 1749b71f2df795ed4823ff42bb1c46bc98a67d82db6450030736e5a404d75c47  libwacom-2.20.1.tar.xz
 description = The tablet database libinput reads to pair a stylus with its pad and tell a pen display from a tablet
 homepage    = https://github.com/linuxwacom/libwacom
 license     = HPND-sell-variant

@@ -11,6 +11,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,45 @@
 #include "kinstall-core.h"
 
 Config cfg;
+
+/* ── what the answers lost ─────────────────────────────────────────────── */
+
+static char (*answer_notes)[256];
+static int nanswer_notes;
+
+void ki_answer_note(const char *fmt, ...)
+{
+	char line[256];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(line, sizeof(line), fmt, ap);
+	va_end(ap);
+	fprintf(stderr, "kinstall: %s\n", line);
+	for (int i = 0; i < nanswer_notes; i++)
+		if (!strcmp(answer_notes[i], line))
+			return;
+	answer_notes = kb_realloc(answer_notes, (size_t)(nanswer_notes + 1) *
+							sizeof(*answer_notes));
+	kb_strlcpy(answer_notes[nanswer_notes++], line, sizeof(line));
+}
+
+int ki_answer_notes(void)
+{
+	return nanswer_notes;
+}
+
+const char *ki_answer_note_at(int i)
+{
+	return i >= 0 && i < nanswer_notes ? answer_notes[i] : "";
+}
+
+void ki_answer_notes_clear(void)
+{
+	free(answer_notes);
+	answer_notes = NULL;
+	nanswer_notes = 0;
+}
 
 /* What the LUKS header and LVM's metadata take out of the erase plan's root
  * partition before any volume is made, in MiB: 32 covers both. */
@@ -41,25 +81,31 @@ int ki_nservices = (int)(sizeof(ki_services) / sizeof(ki_services[0]));
  * btrfs and xfs are built in too; f2fs is a MODULE, which is why
  * 090_initramfs.sh carries it — a root the initramfs cannot mount is a machine
  * that installs fine and never boots again.
+ *
+ * EACH NOTE IS AT MOST 43 CELLS: the terminal wizard's Layout page draws a
+ * row as the radio, the name padded to six and the note, on one line of the
+ * 54-cell body an 80-column console leaves. A longer note wraps onto a second
+ * line, and with every mkfs present, as on the medium, the page's diagram
+ * falls below an 80x33 screen.
  */
 const Filesystem ki_filesystems[] = {
-	{ "ext4",  "mkfs.ext4",  "-F", "defaults,noatime", 1,
+	{ "ext4",  "mkfs.ext4",  "-F", "-L", "defaults,noatime", 1,
 	  KI_SWAPFILE_FALLOCATE,
-	  "the default: journalled, boring, and what the kernel has built in" },
-	{ "btrfs", "mkfs.btrfs", "-f", "defaults,noatime,compress=zstd:3", 0,
+	  "default: journalled, built into the kernel" },
+	{ "btrfs", "mkfs.btrfs", "-f", "-L", "defaults,noatime,compress=zstd:3", 0,
 	  KI_SWAPFILE_BTRFS,
 	  "snapshots and transparent zstd compression" },
-	{ "xfs",   "mkfs.xfs",   "-f", "defaults,noatime", 0,
+	{ "xfs",   "mkfs.xfs",   "-f", "-L", "defaults,noatime", 0,
 	  KI_SWAPFILE_DD,
-	  "large files and parallel IO; it cannot be shrunk" },
+	  "large files, parallel IO; cannot be shrunk" },
 	/* fs_passno 0: there is no fsck.f2fs worth running at boot — f2fs.fsck
 	 * exists but is a repair tool, not a boot-time check. The swapfile is
 	 * dd'd for the same reason xfs's is: a file written out in full has no
 	 * unwritten extent for any kernel's `swapon -a` to refuse at the NEXT
 	 * boot, where a refusal leaves no swap and nothing saying why. */
-	{ "f2fs",  "mkfs.f2fs",  "-f", "defaults,noatime", 0,
+	{ "f2fs",  "mkfs.f2fs",  "-f", "-l", "defaults,noatime", 0,
 	  KI_SWAPFILE_DD,
-	  "log-structured, for flash: a stick, an SD card or a cheap eMMC" },
+	  "log-structured, for flash: stick, SD, eMMC" },
 };
 
 int ki_nfilesystems = (int)(sizeof(ki_filesystems) / sizeof(ki_filesystems[0]));
@@ -85,9 +131,28 @@ int ki_desk_ok(const char *name)
 	return 0;
 }
 
+const char *const ki_store_paths[] = {
+	".local/share/containers",
+	".config/containers",
+	".local/share/kdos/boxes",
+	".config/kdos/boxes",
+	".local/share/kdos/alien-apps",
+	".local/share/applications",
+	".local/share/icons",
+	".local/share/pixmaps",
+	".local/bin",
+	NULL,
+};
+
+int ki_store_kept(void)
+{
+	return cfg.with_appbox && !cfg.oem &&
+	       !strcmp(cfg.username, KI_LIVE_USER);
+}
+
 unsigned long long ki_need_bytes(void)
 {
-	return (unsigned long long)(cfg.with_appbox
+	return (unsigned long long)(ki_store_kept()
 					    ? ki_sys.payload_kb
 					    : ki_sys.payload_kb - ki_sys.appbox_kb) *
 	       1024;
@@ -173,11 +238,18 @@ unsigned long long ki_wipe_root_bytes(void)
  * group at a time, goes into the slot with the binhost's cached package
  * beside it, so a slot is also never less than KI_SLOT_SHARE percent of the
  * room left after the swap and the volume metadata, the share that leaves
- * the home the rest. KI_SLOT_MIN_MB is the
- * floor, for a payload that was not measured or is small. The box store and
- * every other file under /home live on the shared home, not in a slot, so
- * they are not counted here. Rounded up to a whole GiB, which is how
- * lvcreate's sizes read back.
+ * the home the rest. The box store and every other file under /home live on
+ * the shared home, not in a slot, so they are not counted here. Rounded up
+ * to a whole GiB, which is how lvcreate's sizes read back.
+ *
+ * KI_SLOT_MIN_MB, 11 GiB, IS THE NEXT RELEASE WITH THE LARGEST GROUP. 0.3's
+ * system copies 5.1 GiB and the office group adds 2.2 GiB in the slot, 7.3
+ * GiB together; with a sixth more for a release's growth the next release
+ * with the same group is about 8.5 GiB, which an ext4 filesystem on 11 GiB
+ * holds with 2 GiB left for the logs and the package cache. Half again the
+ * system alone, 7.6 GiB, leaves no room for a group, so a lower floor fills
+ * a slot that holds one on its next update. Two 11 GiB slots, the least
+ * home and the ESP take 26.5 GiB, 30.5 GiB with the default 4 GiB swap.
  */
 unsigned long long ki_slot_mb(void)
 {
@@ -213,7 +285,7 @@ unsigned long long ki_ab_need_mb(void)
 {
 	unsigned long long home = KI_HOME_MIN_MB;
 
-	if (cfg.with_appbox)
+	if (ki_store_kept())
 		home += ki_sys.appbox_kb / 1024;
 	return KI_VOLUME_META_MB + 2 * ki_slot_mb() + ki_swap_lv_mb() + home;
 }
@@ -287,76 +359,67 @@ int ki_keymap_name_ok(const char *s)
 	return 1;
 }
 
+/* The first of a comma list, the layout the console follows. */
+static void first_word(const char *s, char *out, size_t n)
+{
+	size_t l = strcspn(s ? s : "", ",");
+
+	if (l >= n)
+		l = n - 1;
+	memcpy(out, s ? s : "", l);
+	out[l] = 0;
+}
+
+static const KbKeymap *xkb_row(const char *layout, const char *variant)
+{
+	char l[64], v[64];
+
+	first_word(layout, l, sizeof(l));
+	first_word(variant, v, sizeof(v));
+	return kb_keymap_for(l, v);
+}
+
 /*
- * THE CONSOLE MAP NEAREST AN XKB LAYOUT, for the text consoles, the recovery
- * login and the LUKS prompt of the initramfs: the layout's own variant first
- * where kbd has a map of that shape, then the layouts kbd names differently,
- * then `<layout>-latin1` and only after it `<layout>`. A BARE kbd NAME IS THE
- * 7-BIT MAP for most of Europe: `de`, `dk`, `no`, `fr`, `sg` and `fr_CH` are
- * the ISO-646 national variants, where the keys for ü ö ä ß type @ [ ] \, and
- * `pt` is the OLPC laptop's. Taking the bare name first would leave a German
- * console unable to type a password with an umlaut in it. Each candidate must
- * be installed; a layout with no console map at all leaves `us`, which every
- * kbd carries, rather than a name loadkeys cannot load.
+ * THE CONSOLE MAP OF AN XKB LAYOUT, for the text consoles, the recovery login
+ * and the LUKS prompt of the initramfs: libkbase's table, the one
+ * kdos-settingsd writes from too, for the first layout and its variant. A
+ * pair the table does not hold, or a map that is not installed under
+ * `share`, leaves `us`, which every kbd carries, rather than a name loadkeys
+ * cannot load.
  */
 void ki_xkb_to_vt(const char *share, const char *layout, const char *variant,
 		  char *out, size_t cap)
 {
-	static const struct {
-		const char *layout, *variant, *vt;
-	} map[] = {
-		{ "us", "dvorak", "dvorak" },
-		{ "us", "colemak", "en-latin9" },
-		{ "us", "intl", "us-acentos" },
-		{ "de", "nodeadkeys", "de-latin1-nodeadkeys" },
-		{ "de", "neo", "neo" },
-		{ "de", "", "de-latin1" },
-		{ "fr", "bepo", "fr-bepo" },
-		{ "fr", "", "fr-latin1" },
-		{ "gb", "", "uk" },
-		{ "ee", "", "et" },
-		{ "ca", "", "cf" },
-		{ "latam", "", "la-latin1" },
-		{ "se", "", "sv-latin1" },
-		{ "dk", "", "dk-latin1" },
-		{ "no", "", "no-latin1" },
-		{ "pt", "", "pt-latin1" },
-		{ "ch", "fr", "fr_CH-latin1" },
-		{ "ch", "fr", "fr_CH" },
-		{ "ch", "", "sg-latin1" },
-		{ "ch", "", "sg" },
-		{ "si", "", "slovene" },
-		{ "hr", "", "croat" },
-		{ "rs", "latin", "sr-latin" },
-		{ "rs", "", "sr-cy" },
-		{ "kz", "", "kazakh" },
-		{ "kg", "", "kyrgyz" },
-		{ "ir", "", "fa" },
-	};
-	char cand[96];
+	const KbKeymap *m;
 
 	kb_strlcpy(out, "us", cap);
 	if (!layout || !*layout || !ki_xkb_word_ok(layout))
 		return;
-	if (!variant)
-		variant = "";
-	for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
-		if (strcmp(map[i].layout, layout))
-			continue;
-		if (map[i].variant[0] && strcmp(map[i].variant, variant))
-			continue;
-		if (keymap_installed(share, map[i].vt)) {
-			kb_strlcpy(out, map[i].vt, cap);
-			return;
-		}
-	}
-	snprintf(cand, sizeof(cand), "%s-latin1", layout);
-	if (keymap_installed(share, cand)) {
-		kb_strlcpy(out, cand, cap);
-		return;
-	}
-	if (keymap_installed(share, layout))
-		kb_strlcpy(out, layout, cap);
+	m = xkb_row(layout, variant);
+	if (m && keymap_installed(share, m->vt))
+		kb_strlcpy(out, m->vt, cap);
+}
+
+int ki_console_misses(const char *s)
+{
+	const KbKeymap *m;
+
+	if (!cfg.xkb_layout[0])
+		return 0;
+	m = xkb_row(cfg.xkb_layout, cfg.xkb_variant);
+	if (!m || !m->latin || (cfg.keymap_set && strcmp(cfg.keymap, m->vt)))
+		return -1;
+	return kb_keymap_misses(m, s, NULL, 0);
+}
+
+const char *ki_console_keymap(void)
+{
+	const KbKeymap *m;
+
+	if (cfg.keymap_set || !cfg.xkb_layout[0])
+		return cfg.keymap;
+	m = xkb_row(cfg.xkb_layout, cfg.xkb_variant);
+	return m ? m->vt : "us";
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -390,6 +453,7 @@ void conf_defaults(void)
 	cfg.root_locked = 1;
 	cfg.with_appbox = 1;
 	cfg.reboot_after = 1;
+	cfg.screen_reader = ki_live_screen_reader(ki_live_root());
 
 	for (int i = 0; i < ki_nservices; i++)
 		if (!ki_services[i].def_on)
@@ -408,6 +472,40 @@ static int yes(const char *v)
  * answers check refuses it by name instead. */
 static int disk_cut;
 
+/*
+ * A SPACE-SEPARATED LIST INTO A FIELD WORD BY WORD: `apps`, `groups` and
+ * `ports`. A word that does not fit whole is left off, with every word
+ * after it, and each is named (ki_answer_note()) as an unknown port is.
+ * Cut inside a word, a value names another program (`pod` for `podman`)
+ * or none, and a pick lost without a word installs less than was chosen.
+ */
+static void set_words(const char *key, char *dst, size_t cap, const char *v)
+{
+	size_t l = 0;
+	int full = 0;
+
+	dst[0] = '\0';
+	while (*v) {
+		size_t wl;
+
+		v += strspn(v, " \t");
+		wl = strcspn(v, " \t");
+		if (!wl)
+			break;
+		if (!full && l + (l ? 1 : 0) + wl + 1 <= cap) {
+			if (l)
+				dst[l++] = ' ';
+			memcpy(dst + l, v, wl);
+			dst[l += wl] = '\0';
+		} else {
+			full = 1;
+			ki_answer_note("%s: '%.*s' does not fit; dropped",
+				       key, (int)wl, v);
+		}
+		v += wl;
+	}
+}
+
 /* -1 for a key this installer does not know. */
 static int set_kv(const char *k, const char *v)
 {
@@ -422,6 +520,8 @@ static int set_kv(const char *k, const char *v)
 		cfg.autologin = yes(v);
 	else if (!strcmp(k, "autologin_lock"))
 		cfg.autologin_lock = yes(v);
+	else if (!strcmp(k, "screen_reader"))
+		cfg.screen_reader = yes(v);
 	else if (!strcmp(k, "timezone"))
 		kb_strlcpy(cfg.tz, v, sizeof(cfg.tz));
 	else if (!strcmp(k, "timezone_label"))
@@ -453,6 +553,8 @@ static int set_kv(const char *k, const char *v)
 		cfg.luks = atoi(v);
 	else if (!strcmp(k, "lvm"))
 		cfg.lvm = atoi(v);
+	else if (!strcmp(k, "luks_console_ack"))
+		cfg.luks_console_ack = yes(v);
 	else if (!strcmp(k, "luks_passphrase")) {
 		/* Accepted for an unattended install, exactly like `password=`,
 		 * and written back no more than that one is. A passphrase on the
@@ -485,16 +587,21 @@ static int set_kv(const char *k, const char *v)
 		kb_strlcpy(cfg.desk, v, sizeof(cfg.desk));
 	else if (!strcmp(k, "alien_apps"))
 		cfg.with_appbox = atoi(v);
-	/* Space-separated catalogue group ids, or `none`. A line none of whose
-	 * ids names a group falls back to `essential` — see ki_apps_enter();
+	/* Space-separated catalogue group and application ids, or `none`. A
+	 * name the catalogue does not have is dropped — see ki_apps_enter();
 	 * refusing would leave a machine with no operating system over a
 	 * misspelling. */
 	else if (!strcmp(k, "apps"))
-		kb_strlcpy(cfg.apps, v, sizeof(cfg.apps));
-	/* Native group ids, or `none`; an id no group has is ignored, since
-	 * a group is something extra and the system installs without it. */
+		set_words(k, cfg.apps, sizeof(cfg.apps), v);
+	/* Native ports, or `none`; a name the tree has no recipe for is
+	 * dropped and named, for the same reason (ki_ports_enter()). */
+	else if (!strcmp(k, "ports"))
+		set_words(k, cfg.ports, sizeof(cfg.ports), v);
+	/* Native group ids, or `none`; an id no group has is dropped and
+	 * named (ki_groups_enter()), since a group is something extra and the
+	 * system installs without it. */
 	else if (!strcmp(k, "groups")) {
-		kb_strlcpy(cfg.groups, v, sizeof(cfg.groups));
+		set_words(k, cfg.groups, sizeof(cfg.groups), v);
 		cfg.groups_set = 1;
 	}
 	else if (!strcmp(k, "reboot"))
@@ -537,14 +644,29 @@ static int read_stdin(char *buf, size_t cap)
 	return (int)n;
 }
 
+/* The most standard input carries: twice conf_save()'s buffer. */
+#define CONF_STDIN_CAP 32768
+
 int conf_load(const char *path)
 {
-	char buf[8192];
-	int rc = !strcmp(path, "-") ? read_stdin(buf, sizeof(buf))
-				    : kb_read_file(path, buf, sizeof(buf));
+	/* A file is read whole, however long: a fixed buffer would stop
+	 * inside a line and hand set_kv() a key with half its value. */
+	size_t len = 0;
+	char *buf;
 
-	if (rc < 0)
+	if (!strcmp(path, "-")) {
+		int rc;
+
+		buf = kb_calloc(1, CONF_STDIN_CAP);
+		rc = read_stdin(buf, CONF_STDIN_CAP);
+		len = CONF_STDIN_CAP;
+		if (rc < 0) {
+			free(buf);
+			return -1;
+		}
+	} else if (!(buf = kb_read_all(path, &len))) {
 		return -1;
+	}
 
 	char *save = NULL;
 	for (char *line = strtok_r(buf, "\n", &save); line;
@@ -570,18 +692,22 @@ int conf_load(const char *path)
 		 * file whose key was misspelt or renamed otherwise installs the
 		 * default for it with no sign that the line was never read. */
 		if (set_kv(k, v) < 0)
-			fprintf(stderr, "kinstall: %s: unknown key '%s' ignored\n",
-				!strcmp(path, "-") ? "standard input" : path, k);
+			ki_answer_note("%s: unknown key '%s' ignored",
+				       !strcmp(path, "-") ? "standard input"
+							  : path, k);
 	}
-	/* The secrets leave the stack copy: cfg holds the one copy crypt()
+	/* The secrets leave the read copy: cfg holds the one copy crypt()
 	 * and cryptsetup need. */
-	memset(buf, 0, sizeof(buf));
+	explicit_bzero(buf, len);
+	free(buf);
 	return 0;
 }
 
 int conf_save(const char *path)
 {
-	char buf[4096], svc[256] = "";
+	/* Room for every key at its longest: `apps`, `groups` and `ports`
+	 * alone take 10 KiB, and a file cut short loses its last keys. */
+	char buf[16384], svc[256] = "";
 	for (int i = 0; i < ki_nservices; i++) {
 		if (cfg.svc_off & (1u << i))
 			continue;
@@ -624,12 +750,14 @@ int conf_save(const char *path)
 		 "root_locked    = %d\n"
 		 "autologin      = %s\n"
 		 "autologin_lock = %d\n"
+		 "screen_reader  = %s\n"
 		 "\n"
 		 "theme          = %s\n"
 		 "desk           = %s\n"
 		 "alien_apps     = %d\n"
 		 "apps           = %s\n"
 		 "groups         = %s\n"
+		 "ports          = %s\n"
 		 "services       = %s\n"
 		 "reboot         = %d\n",
 		 cfg.keymap, cfg.xkb_layout, cfg.xkb_variant, cfg.tz,
@@ -644,8 +772,10 @@ int conf_save(const char *path)
 		 cfg.hostname, cfg.oem, cfg.username, cfg.fullname,
 		 cfg.user_wheel, cfg.root_locked,
 		 cfg.autologin ? "yes" : "no", cfg.autologin_lock,
+		 cfg.screen_reader ? "yes" : "no",
 		 cfg.theme, cfg.desk, cfg.with_appbox, cfg.apps,
-		 cfg.groups[0] ? cfg.groups : "none", svc,
+		 cfg.groups[0] ? cfg.groups : "none",
+		 cfg.ports[0] ? cfg.ports : "none", svc,
 		 cfg.reboot_after);
 
 	return kb_write_file(path, buf);
@@ -680,15 +810,72 @@ int ki_host_ok(const char *s)
 	return 1;
 }
 
+/* One UTF-8 character at `c`: its length, or 0 for a byte that starts
+ * none, a sequence cut short, an overlong form or a surrogate. */
+static int utf8_char(const unsigned char *c)
+{
+	int n = *c < 0x80 ? 1 : *c >= 0xc2 && *c <= 0xdf ? 2
+		: *c >= 0xe0 && *c <= 0xef ? 3 : *c >= 0xf0 && *c <= 0xf4 ? 4 : 0;
+
+	for (int i = 1; i < n; i++)
+		if ((c[i] & 0xc0) != 0x80)
+			return 0;
+	if ((n == 3 && *c == 0xe0 && c[1] < 0xa0) ||
+	    (n == 3 && *c == 0xed && c[1] >= 0xa0) ||
+	    (n == 4 && *c == 0xf0 && c[1] < 0x90) ||
+	    (n == 4 && *c == 0xf4 && c[1] >= 0x90))
+		return 0;
+	return n;
+}
+
 /* The full name lands in passwd's fifth field, so a ':' would split the line
  * into one field too many and a control character would end it early; either
- * leaves an /etc/passwd that logs nobody in. */
+ * leaves an /etc/passwd that logs nobody in. Bytes that are not UTF-8 are
+ * refused too: every program that shows the name reads the file as UTF-8. */
 int ki_fullname_ok(const char *s)
 {
-	for (const unsigned char *c = (const unsigned char *)s; *c; c++)
-		if (*c == ':' || *c < 0x20 || *c == 0x7f)
+	for (const unsigned char *c = (const unsigned char *)s; *c;) {
+		int n = utf8_char(c);
+
+		if (!n || *c == ':' || *c < 0x20 || *c == 0x7f)
 			return 0;
+		c += n;
+	}
 	return 1;
+}
+
+static int too_long(char *err, size_t n, const char *what, const char *v,
+		    size_t max)
+{
+	if (strlen(v) <= max)
+		return 0;
+	snprintf(err, n, "%s is longer than %zu bytes — make it shorter", what,
+		 max);
+	return 1;
+}
+
+int ki_length_check(int which, char *err, size_t n)
+{
+	if (which & KI_LONG_DISK && cfg.luks &&
+	    (too_long(err, n, "the passphrase", cfg.luks_pass, KI_SECRET_MAX) ||
+	     too_long(err, n, "the passphrase", cfg.luks_pass2, KI_SECRET_MAX)))
+		return 1;
+	if (!(which & KI_LONG_ACCOUNT))
+		return 0;
+	if (too_long(err, n, "the host name", cfg.hostname, KI_HOSTNAME_MAX))
+		return 1;
+	if (!cfg.root_locked &&
+	    (too_long(err, n, "root's password", cfg.rootpass, KI_SECRET_MAX) ||
+	     too_long(err, n, "root's password", cfg.rootpass2, KI_SECRET_MAX)))
+		return 1;
+	if (cfg.oem)
+		return 0;
+	return too_long(err, n, "the user name", cfg.username,
+			KI_USERNAME_MAX) ||
+	       too_long(err, n, "the full name", cfg.fullname,
+			KI_FULLNAME_MAX) ||
+	       too_long(err, n, "the password", cfg.userpass, KI_SECRET_MAX) ||
+	       too_long(err, n, "the password", cfg.userpass2, KI_SECRET_MAX);
 }
 
 /*
@@ -711,15 +898,105 @@ static int tz_ok(const char *tz, const char *label)
 	return 1;
 }
 
-const char *const ki_reserved_names[] = {
+/*
+ * A NAME THE SYSTEM HOLDS IS NO NAME FOR A PERSON. The install renames the
+ * live account in place, so a name /etc/passwd or /etc/group already holds
+ * would leave two lines of it: musl's getpwnam takes the first, the system
+ * account's locked password and nologin shell, and the person never logs in.
+ * The set is every user and group of the live root the copy is made from
+ * (ki_live_root()), every name the medium's /ports/accounts numbers (a
+ * port installed later makes its account with useradd -r, which fails on a
+ * name a person holds), and the names below, which tools treat as the
+ * system's on any machine; the live account itself is left out, since it is
+ * the one renamed.
+ * Read once per process and sorted, so `--dump look` lists it in one order.
+ */
+static const char *const reserved_fixed[] = {
 	"root", "bin", "daemon", "sys", "adm", "nobody", "messagebus",
-	"sddm", "polkitd", "sshd", "plasma-setup", NULL,
+	"sddm", "polkitd", "sshd", "plasma-setup",
 };
+
+#define RESERVED_MAX 1024
+
+static char *reserved[RESERVED_MAX + 1];
+static int nreserved = -1;
+
+static void reserved_add(const char *name, size_t len)
+{
+	char n[64];
+
+	if (!len || len >= sizeof(n) || nreserved >= RESERVED_MAX)
+		return;
+	memcpy(n, name, len);
+	n[len] = '\0';
+	if (!strcmp(n, KI_LIVE_USER))
+		return;
+	for (int i = 0; i < nreserved; i++)
+		if (!strcmp(reserved[i], n))
+			return;
+	reserved[nreserved++] = kb_strdup(n);
+}
+
+/* The first field of each line of a colon-separated database, or with
+ * `table` the second word of each `user` and `group` line of ports/accounts. */
+static void reserved_read(const char *root, const char *rel, int table)
+{
+	char *path = kb_path_join(root, rel);
+	char *text = kb_read_whole(path, NULL);
+	char *save = NULL;
+
+	free(path);
+	if (!text)
+		return;
+	for (char *l = strtok_r(text, "\n", &save); l;
+	     l = strtok_r(NULL, "\n", &save)) {
+		if (table) {
+			char kind[8], name[64];
+
+			if (sscanf(l, "%7s %63s", kind, name) == 2 &&
+			    (!strcmp(kind, "user") || !strcmp(kind, "group")))
+				reserved_add(name, strlen(name));
+		} else if (l[0] != '#') {
+			reserved_add(l, strcspn(l, ":"));
+		}
+	}
+	free(text);
+}
+
+static int reserved_cmp(const void *a, const void *b)
+{
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+const char *ki_live_root(void)
+{
+	const char *root = getenv("KDOS_LIVE_ROOT");
+
+	return root && *root ? root : "/";
+}
+
+const char *const *ki_reserved_names(void)
+{
+	const char *root = ki_live_root();
+
+	if (nreserved >= 0)
+		return (const char *const *)reserved;
+	nreserved = 0;
+	for (size_t i = 0;
+	     i < sizeof(reserved_fixed) / sizeof(reserved_fixed[0]); i++)
+		reserved_add(reserved_fixed[i], strlen(reserved_fixed[i]));
+	reserved_read(root, "etc/passwd", 0);
+	reserved_read(root, "etc/group", 0);
+	reserved_read(root, "ports/accounts", 1);
+	qsort(reserved, (size_t)nreserved, sizeof(reserved[0]), reserved_cmp);
+	reserved[nreserved] = NULL;
+	return (const char *const *)reserved;
+}
 
 int ki_name_reserved(const char *s)
 {
-	for (int i = 0; ki_reserved_names[i]; i++)
-		if (!strcmp(s, ki_reserved_names[i]))
+	for (const char *const *r = ki_reserved_names(); *r; r++)
+		if (!strcmp(s, *r))
 			return 1;
 	return 0;
 }
@@ -750,6 +1027,11 @@ int ki_answers_check(char *err, size_t n)
 				 "does not name layouts with");
 		return 1;
 	}
+	/* Before any rule that reads the values: a value over its limit was
+	 * read short, and a rule passed on the short value says nothing true
+	 * about the one the person gave. */
+	if (ki_length_check(KI_LONG_ACCOUNT | KI_LONG_DISK, err, n))
+		return 1;
 	if (!ki_host_ok(cfg.hostname)) {
 		snprintf(err, n, "a host name is letters a–z, digits and dashes, "
 				 "and does not start or end with a dash");
@@ -766,6 +1048,34 @@ int ki_answers_check(char *err, size_t n)
 	if (cfg.luks && strcmp(cfg.luks_pass, cfg.luks_pass2)) {
 		snprintf(err, n, "the two passphrases do not match");
 		return 1;
+	}
+	/* THE PASSPHRASE IS TYPED AGAIN AT EVERY START, on the console map, and
+	 * one it cannot type locks the machine for good: no recovery key
+	 * exists. Installed only once whoever answers has said it can be.
+	 * The refusal names the keymap and the layout and no character of the
+	 * passphrase: it reaches the plan dump, the install log and the
+	 * --events line, none of which may hold a secret. */
+	if (cfg.luks && !cfg.luks_console_ack) {
+		int r = ki_console_misses(cfg.luks_pass);
+
+		if (r < 0) {
+			snprintf(err, n, "the boot prompt types the passphrase "
+					 "with the console keymap %s, which "
+					 "cannot be matched to the layout %s; "
+					 "set luks_console_ack once it can be "
+					 "typed there",
+				 ki_console_keymap(), cfg.xkb_layout);
+			return 1;
+		}
+		if (r > 0) {
+			snprintf(err, n, "the boot prompt's console keymap %s "
+					 "types the passphrase differently from "
+					 "the layout %s; choose one it types "
+					 "alike, or set luks_console_ack once "
+					 "it can be typed there",
+				 ki_console_keymap(), cfg.xkb_layout);
+			return 1;
+		}
 	}
 	if (cfg.plan != PLAN_WIPE && (!cfg.part_root[0] || !cfg.part_esp[0])) {
 		snprintf(err, n, "the reuse plan names no %s",
@@ -795,13 +1105,18 @@ int ki_answers_check(char *err, size_t n)
 		}
 		return 0;
 	}
-	if (!ki_name_ok(cfg.username) || ki_name_reserved(cfg.username)) {
+	if (!ki_name_ok(cfg.username)) {
 		snprintf(err, n, "'%s' cannot be a user name", cfg.username);
 		return 1;
 	}
+	if (ki_name_reserved(cfg.username)) {
+		snprintf(err, n, "%s belongs to the system — choose another "
+				 "user name", cfg.username);
+		return 1;
+	}
 	if (!ki_fullname_ok(cfg.fullname)) {
-		snprintf(err, n, "a full name cannot hold ':' or a control "
-				 "character");
+		snprintf(err, n, "a full name cannot hold ':', a control "
+				 "character or bytes that are not UTF-8");
 		return 1;
 	}
 	if (!cfg.userpass[0]) {
@@ -1071,6 +1386,18 @@ int ki_target_check(char *err, size_t n)
 	}
 	if (ki_disk_check(d, err, n))
 		return 1;
+	/* NO PLAIN SWAP BESIDE AN ENCRYPTED ROOT. Beside one root a swap
+	 * partition is a partition of its own, outside the LUKS container,
+	 * and the memory paged out to it, the open container's key and every
+	 * secret a program held among it, stays on the disk unencrypted. On
+	 * the A/B layout the swap is a volume inside the container, and a
+	 * swap file sits in the encrypted root. */
+	if (cfg.plan == PLAN_WIPE && cfg.luks && ki_wipe_part_swap()) {
+		snprintf(err, n, "an encrypted root cannot have a swap partition "
+				 "outside it, where memory is written unencrypted "
+				 "— choose a swap file, or none");
+		return 1;
+	}
 	if (cfg.luks && !kb_have_prog("cryptsetup")) {
 		snprintf(err, n, "this image has no cryptsetup — it cannot "
 				 "create an encrypted root");

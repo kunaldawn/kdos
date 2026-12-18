@@ -15,10 +15,19 @@
  * matches nothing leaves the chosen zone shown and chosen.
  *
  * The firmware row says when Secure Boot is on, and a warning says what it
- * costs: the installed machine does not start until it is off.
+ * costs: the installed machine does not start until it is off. Under the
+ * probe's `memory_low_kb`, the line the boot splash fails its MEMORY stage
+ * at, a warning says the machine is under the 4 GB KDOS needs; neither
+ * warning stops the page.
  *
  * A line names the release this medium installs (Backend.release), in
  * the form the splash, `kdos version` and the greeter give it.
+ *
+ * The page opens as a system-information tool's screen: the KDOS banner
+ * with the release's name (TerminalBanner) and beside it the machine as a
+ * Readout, its processor, memory, disks, how it boots and the install size.
+ * A page with less than 24 grid units beside the banner puts the readout
+ * under it, and a window too narrow for the banner shows the readout alone.
  */
 
 import QtQuick
@@ -49,6 +58,9 @@ WizardPage {
         }
         return Backend.timeZones.filter(z => z.toLowerCase().indexOf(f) >= 0);
     }
+    /* The chosen zone's row among the matches, -1 when the filter leaves
+     * it out. */
+    readonly property int zoneRow: zones.indexOf(Backend.answers.timezone)
     /* One match is the answer: typing "Kolk" chooses Asia/Kolkata. */
     onZonesChanged: {
         if (zoneFilter.text.length > 0 && zones.length === 1) {
@@ -56,6 +68,9 @@ WizardPage {
         }
     }
     property string clock: Backend.localTime(Backend.answers.timezone)
+    /* A probe that read no MemTotal warns of nothing. */
+    readonly property bool memoryLow: (Backend.probe.memory_kb || 0) > 0
+                                      && Backend.probe.memory_kb < (Backend.probe.memory_low_kb || 0)
     /* kinstall's refusal of the first disk it refuses, as a sentence: its
      * clauses start in lower case to follow a front end's own words. */
     readonly property string firstRefusal: {
@@ -77,6 +92,56 @@ WizardPage {
         : usableDisks === 0 && firstRefusal.length > 0
         ? i18nc("@info %1 why the first disk is refused", "No disk here can take the install: %1", firstRefusal)
         : usableDisks === 0 ? i18n("No disk here can take the install.") : ""
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.availableWidth >= banner.implicitWidth + Kirigami.Units.gridUnit * 24 ? 2 : 1
+        columnSpacing: Kirigami.Units.gridUnit * 2
+        rowSpacing: Kirigami.Units.largeSpacing
+
+        TerminalBanner {
+            id: banner
+            objectName: "banner"
+            Layout.alignment: Qt.AlignTop
+        }
+        Readout {
+            objectName: "machine"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            title: i18nc("@title:group", "This computer")
+            rows: [
+                {
+                    key: i18nc("@label the processor", "CPU"),
+                    name: i18nc("@label", "Processor"),
+                    value: Backend.probe.cpu
+                        ? i18np("%2 (%1 thread)", "%2 (%1 threads)", Backend.probe.cores, Backend.probe.cpu)
+                        : "—"
+                },
+                {
+                    key: i18nc("@label", "Memory"),
+                    value: Backend.probe.memory_kb ? Backend.formatSize(Backend.probe.memory_kb * 1024) : "—"
+                },
+                {
+                    key: i18nc("@label", "Disks"),
+                    value: Backend.busy && page.disks.length === 0 ? i18nc("@info probing the disks", "Looking…")
+                        : i18ncp("@info %2 every disk found", "%1 of %2 can take the install", "%1 of %2 can take the install",
+                                 page.usableDisks, page.disks.length)
+                },
+                {
+                    key: i18nc("@label how the computer starts", "Boot"),
+                    name: i18nc("@label", "Firmware"),
+                    value: Backend.probe.firmware === "uefi"
+                        ? (Backend.probe.firmware_bits === 32 ? i18n("UEFI (32-bit)") : i18n("UEFI"))
+                          + (Backend.probe.secure_boot === true ? i18nc("@info after the firmware", ", Secure Boot on") : "")
+                        : Backend.probe.firmware === "bios" ? i18n("Legacy BIOS") : "—"
+                },
+                {
+                    key: i18nc("@label", "Install size"),
+                    value: Backend.installSizeText(Backend.probe)
+                }
+            ]
+        }
+    }
 
     QQC2.Label {
         Layout.fillWidth: true
@@ -101,6 +166,14 @@ WizardPage {
         text: i18n("Secure Boot is on. KDOS installs, but the installed computer will not start until Secure Boot is turned off in the firmware setup.")
     }
 
+    Kirigami.InlineMessage {
+        objectName: "memoryLow"
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Warning
+        visible: page.memoryLow
+        text: i18nc("@info %1 the memory, such as 1.9 GiB", "This computer has %1 of memory, less than the 4 GB KDOS needs. When memory runs out, KDOS closes the largest application.", Backend.formatSize(Backend.probe.memory_kb * 1024))
+    }
+
     /* The release in the form `kdos version`, the splash and the greeter
      * give, so a person knows which KDOS goes on the disk. */
     QQC2.Label {
@@ -121,23 +194,49 @@ WizardPage {
 
         Kirigami.SearchField {
             id: zoneFilter
+            objectName: "zoneFilter"
             Kirigami.FormData.label: i18nc("@label:textbox", "Time zone:")
             Layout.fillWidth: true
             placeholderText: i18nc("@info:placeholder", "Filter zones…")
             Accessible.name: i18nc("@label:textbox", "Filter time zones")
         }
+        /* The combo shows the chosen zone alone, and what the filter did
+         * is a wrapped line under it: the combo is as wide as its longest
+         * zone, and a sentence in its box is cut off at that width. A new
+         * model with no current row makes a ComboBox take its first row,
+         * so the row is put back to zoneRow: a matching zone shown, or
+         * highlighted, while another stays chosen reads as the choice.
+         * Its accessible name carries the chosen zone: a screen reader
+         * reads a combo by its name and role, and the name replaces the
+         * shown text it would otherwise read. */
         QQC2.ComboBox {
             id: zone
+            objectName: "zone"
             Layout.fillWidth: true
             model: page.zones
-            currentIndex: page.zones.indexOf(Backend.answers.timezone)
-            displayText: currentIndex >= 0 ? currentText
-                       : page.zones.length === 0 ? i18nc("@item:inlistbox %1 the chosen zone", "%1 (no zone matches the filter)", Backend.answers.timezone)
-                       : i18nc("@item:inlistbox %1 the chosen zone, not among the matches", "%1 (choose a match)", Backend.answers.timezone)
+            currentIndex: page.zoneRow
+            onCurrentIndexChanged: {
+                if (currentIndex !== page.zoneRow) {
+                    currentIndex = Qt.binding(() => page.zoneRow);
+                }
+            }
+            displayText: Backend.answers.timezone
             enabled: page.zones.length > 0
             popup.width: width
-            Accessible.name: i18nc("@label:listbox", "Time zone")
+            Accessible.name: i18nc("@label:listbox %1 the chosen zone", "Time zone: %1", Backend.answers.timezone)
+            Accessible.description: zoneHint.visible ? zoneHint.text : ""
             onActivated: index => Backend.answers.timezone = page.zones[index]
+        }
+        QQC2.Label {
+            id: zoneHint
+            objectName: "zoneHint"
+            Layout.fillWidth: true
+            visible: page.zoneRow < 0
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: page.zones.length === 0
+                ? i18nc("@info %1 the chosen zone", "No zone matches the filter; %1 stays chosen.", Backend.answers.timezone)
+                : i18nc("@info %1 the chosen zone", "%1 is not among the matches; choose one to change it.", Backend.answers.timezone)
         }
         QQC2.Label {
             Kirigami.FormData.label: i18nc("@label", "Local time:")
@@ -156,47 +255,6 @@ WizardPage {
                     page.clock = Backend.localTime(Backend.answers.timezone);
                 }
             }
-        }
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18nc("@title:group", "This computer")
-        }
-
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Processor:")
-            text: Backend.probe.cpu
-                ? i18np("%2 (%1 thread)", "%2 (%1 threads)", Backend.probe.cores, Backend.probe.cpu)
-                : "—"
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            Accessible.name: i18nc("@info:whatsthis", "Processor: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Memory:")
-            text: Backend.probe.memory_kb ? Backend.formatSize(Backend.probe.memory_kb * 1024) : "—"
-            Accessible.name: i18nc("@info:whatsthis", "Memory: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Firmware:")
-            text: Backend.probe.firmware === "uefi"
-                ? (Backend.probe.firmware_bits === 32 ? i18n("UEFI (32-bit)") : i18n("UEFI"))
-                  + (Backend.probe.secure_boot === true ? i18nc("@info after the firmware", ", Secure Boot on") : "")
-                : Backend.probe.firmware === "bios" ? i18n("Legacy BIOS") : "—"
-            Accessible.name: i18nc("@info:whatsthis", "Firmware: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Disks:")
-            text: Backend.busy && page.disks.length === 0 ? i18nc("@info probing the disks", "Looking…")
-                : i18ncp("@info %2 every disk found", "%1 of %2 can take the install", "%1 of %2 can take the install",
-                         page.usableDisks, page.disks.length)
-            Accessible.name: i18nc("@info:whatsthis", "Disks: %1", text)
-        }
-        QQC2.Label {
-            Kirigami.FormData.label: i18nc("@label", "Install size:")
-            text: Backend.installSizeText(Backend.probe)
-            Accessible.name: i18nc("@info:whatsthis", "Install size: %1", text)
         }
     }
 

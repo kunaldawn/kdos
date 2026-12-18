@@ -629,7 +629,7 @@ int kp_cmd_fetch(const KpConf *c, int argc, char **argv)
 		argv++;
 	}
 	if (argc < 1) {
-		printf("Usage: kpkg fetch [--size] <package>...\n");
+		fprintf(stderr, "Usage: kpkg fetch [--size] <package>...\n");
 		return 1;
 	}
 	int rc = 0;

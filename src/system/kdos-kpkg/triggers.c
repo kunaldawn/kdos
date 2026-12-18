@@ -599,7 +599,9 @@ static int run_one(const KpTriggers *t, int i, const char *root, int rooted)
 	case T_DESKTOP:
 		/* mimeinfo.cache: the MIME-type-to-application table
 		 * that `kdos-appbox open` (xdg-open) and the shell's
-		 * Open With read for a type no mimeapps.list names. */
+		 * Open With read for a type no mimeapps.list names.
+		 * The tool writes intent.cache beside it. Neither
+		 * file is a package's (check.c's generated list). */
 		kb_argv_add(&a, "-q");
 		path = kb_path_join(root, "usr/share/applications");
 		break;

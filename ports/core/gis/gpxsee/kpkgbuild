@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gpxsee
-version     = 16.16
+version     = 16.20
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/tumic0/GPXSee/archive/refs/tags/$version.tar.gz
-sha256      = e7955c23df5aa733648ba6094501f294af0e46c9d3f845adb20a2459447d5070  gpxsee-16.16.tar.gz
+sha256      = 36370012026f74d5e36cad6b05ea5c158339da0688c47b61f444cd25606307a2  gpxsee-16.20.tar.gz
 description = GPXSee: GPS track, route and waypoint viewer and analyser over offline raster and vector maps
 homepage    = https://www.gpxsee.org/
 license     = GPL-3.0-only

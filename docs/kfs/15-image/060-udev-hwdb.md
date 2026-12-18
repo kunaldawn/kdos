@@ -4,43 +4,57 @@ This page explains how the image gets the hardware database that makes laptop ke
 device names work. Read it if a machine's special keys do nothing or its devices show no vendor
 names.
 
-[udev]{.idx}, the device manager, names devices and applies per-model quirks from the
-[hardware database]{.idx} (hwdb): text files under `hwdb.d` that match a device by its identifiers
-and give it properties, such as a laptop's key mapping, a touchpad's real axis ranges, or a vendor
-and model name.
+[udev]{.idx} is the device manager: the program that notices each piece of hardware and sets it up.
+It names devices and applies per-model quirks, and it takes both from the
+[hardware database]{.idx} (hwdb). The database is a set of text files under `hwdb.d`. Each entry
+matches a device by its identifiers and gives it properties, such as:
 
-udev does not read the text files at run time. It reads a compiled trie, `hwdb.bin`, and eudev
-ships the text files and no trie. `script/phases/70_image/060_udev_hwdb.sh` compiles the trie over
-the finished tree and checks the result.
+- a laptop's key mapping;
+- a touchpad's real axis ranges;
+- a vendor and model name.
+
+udev does not read the text files at run time. It reads `hwdb.bin`, a single binary file that holds
+the same entries compiled into a trie, which is a tree that stores strings by their shared prefixes
+so that a lookup is fast. eudev, the udev that KDOS uses, ships the text files and no trie.
+`script/phases/70_image/060_udev_hwdb.sh` is the build step that compiles the trie over the
+finished tree and checks the result.
 
 ## Why the trie matters
 
-Many of eudev's rules begin with `IMPORT{builtin}="hwdb ..."`. With no `hwdb.bin` that import
-returns nothing and logs nothing above debug level. Nothing fails; the machine simply behaves as
-hardware with no quirks and no names:
+Many of eudev's rules begin with `IMPORT{builtin}="hwdb ..."`, which asks the database for a
+device's properties. With no `hwdb.bin` that import returns nothing and logs nothing above debug
+level. Nothing fails, so no error points at the missing file. The machine behaves as hardware with
+no quirks and no names:
 
 - `60-keyboard.hwdb`'s laptop key mappings for brightness, wifi and volume never apply;
-- `60-evdev.hwdb`'s `EVDEV_ABS_*` values never reach libinput, which then sizes those touchpads
-  from the wrong ranges;
+- `60-evdev.hwdb`'s `EVDEV_ABS_*` values never reach libinput, the library that reads input
+  devices, which then sizes those touchpads from the wrong ranges;
 - `ID_VENDOR_FROM_DATABASE` and `ID_MODEL_FROM_DATABASE` are missing from every PCI and USB device.
 
-kpkg's hwdb trigger keeps the trie current as packages are installed and removed during the
-build. This step rebuilds it from nothing over the finished tree, so the image never carries a trie
-that an interrupted build left half-written.
+kpkg, the KDOS package manager, has an hwdb trigger: it recompiles the trie whenever a package it
+installs or removes touches an `hwdb.d` directory. During the build, kpkg's hwdb trigger keeps the
+trie current as packages are installed and removed. This step does not rely on that copy. It
+rebuilds the trie from nothing over the finished tree, so the image never carries a trie that an
+interrupted build left half-written.
 
 ## The step
 
+The step has three parts: it looks for `udevadm`, counts the source files, then compiles the trie
+and measures it.
+
 <!-- kfs:include script/phases/70_image/060_udev_hwdb.sh lines=42-50 pin=2cbbfe4f507b -->
 
-`DIRS` names the two directories udevadm reads source files from, in its own order; the step uses
-the list only to count and report what is there. Without eudev's `udevadm`, the step says so and
-exits 0.
+`DIRS` names the two directories udevadm reads source files from, in its own order. The step does
+not pass the list to udevadm; it uses the list only to count and report what is there. Without
+eudev's `udevadm`, the step says so and exits 0, the status that means success, so the build carries
+on.
 
 <!-- kfs:include script/phases/70_image/060_udev_hwdb.sh lines=52-62 pin=ee0c49f10be2 -->
 
 The source count is the check. Given no `*.hwdb` file at all, `udevadm hwdb --update` still writes
-an 80-byte header for an empty trie and exits 0, so neither its status nor the file's existence
-would show that nothing was compiled.
+an 80-byte header for an empty trie and exits 0. Neither its status nor the file's existence would
+show that nothing was compiled, so the step counts the source files itself and stops when there are
+none.
 
 <!-- kfs:include script/phases/70_image/060_udev_hwdb.sh lines=64-76 pin=1723716fd49d -->
 
@@ -49,17 +63,27 @@ that was not written stops the phase. The log ends with its size.
 
 ## Why /etc/udev and not /usr/lib/udev
 
-`udevadm hwdb --update` without `--usr` writes [`/etc/udev/hwdb.bin`]{.idx}. libudev reads that path first
-and its library directory's `hwdb.bin` second. The [eudev](#port-eudev) port's
-`--with-rootlibdir=/lib` makes that second path `/lib/udev/hwdb.bin`, which is
-`/usr/lib/udev/hwdb.bin` through the merged-`/usr` link. The initramfs build copies `/usr/lib/udev`
-whole, so a trie there, about 10 MB, would be loaded into memory at every boot for an early stage
-that uses no hwdb property; in [`/etc/udev`]{.idx} it stays in the root filesystem.
+The trie can live in one of two places, and the choice decides whether it is loaded into memory at
+every boot.
+
+`udevadm hwdb --update` without `--usr` writes [`/etc/udev/hwdb.bin`]{.idx}. libudev, the library
+that programs use to read udev's data, reads that path first and its library directory's `hwdb.bin`
+second. The [eudev](#port-eudev) port's `--with-rootlibdir=/lib` makes that second path
+`/lib/udev/hwdb.bin`. That is `/usr/lib/udev/hwdb.bin` through the merged-`/usr` link: `/lib` is a
+symbolic link to `usr/lib`.
+
+The [initramfs](../../kdos/06-reference/glossary.md#initramfs) is the small archive the kernel
+unpacks into memory and runs first. The initramfs build copies `/usr/lib/udev` whole. A trie
+there, about 10 MB, would be loaded into memory at every boot for an early stage that uses no hwdb
+property. In [`/etc/udev`]{.idx} it stays in the root filesystem.
 
 ## Why it runs here
 
-After [040_orphans.sh](040-orphans.md), so a removed package's `hwdb.d` files are not compiled in,
-and before `090_initramfs.sh` and `110_iso.sh`, which carry the tree into the image.
+The steps of a phase run in the order of their numbers, and this one sits between two limits:
+
+- It runs after [040_orphans.sh](040-orphans.md), so a removed package's `hwdb.d` files are not
+  compiled in.
+- It runs before `090_initramfs.sh` and `110_iso.sh`, which carry the tree into the image.
 
 ## What it leaves
 

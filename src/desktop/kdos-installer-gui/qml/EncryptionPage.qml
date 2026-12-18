@@ -11,10 +11,13 @@
  * whole volume group is inside the one container. There is no recovery key,
  * which the page says before anyone types one.
  *
- * The boot prompt types with the console keymap nearest the Keyboard page's
- * layout (EFI/kdos/keymap, loaded by the initramfs), which the page says
- * too: a character that console map has no key for can never be typed
- * there, and a layout kbd has no console map for leaves the US map.
+ * The boot prompt types with the console keymap libkbase's table gives the
+ * Keyboard page's layout (EFI/kdos/keymap, loaded by the initramfs), which
+ * the page names. A passphrase holding a character that keymap types on
+ * another key, or cannot type, and any passphrase on a layout that is not
+ * Latin, is taken only with the person's word that it can be typed there
+ * (luks_console_ack), which kinstall otherwise refuses the install without:
+ * a passphrase the prompt cannot type locks the machine for good.
  */
 
 import QtQuick
@@ -29,12 +32,32 @@ WizardPage {
     heading: i18nc("@title", "Encryption")
     readonly property var answers: Backend.answers
 
+    /* A swap partition beside one root lies outside the container, where
+     * the memory paged out to it, the disk's key among it, is written
+     * unencrypted; kinstall refuses the pair, and the page says so first.
+     * On two slots the swap is a volume inside the container. */
+    readonly property bool plainSwap: answers.luks && answers.plan === "wipe" && answers.swap === "partition"
+                                      && Backend.plan.ab !== true
+    /* The boot prompt's keymap for the layout; until kinstall has named
+     * it, nothing can be judged and the person's word is asked for. */
+    readonly property var bootKeymap: Backend.consoleKeymap
+    readonly property bool judged: bootKeymap.judged === true
+    readonly property string misses: judged ? Backend.consoleMisses(pass.text) : ""
+    readonly property bool needsWord: answers.luks && pass.text.length > 0 && (!judged || misses.length > 0)
+
+    Component.onCompleted: Backend.refreshConsoleKeymap()
+
     complete: !answers.luks
-              || (pass.text.length > 0 && pass.text === again.text && page.answers.fitsAnswerFile(pass.text))
+              || (pass.text.length > 0 && pass.text === again.text && page.answers.fitsAnswerFile(pass.text)
+                  && page.answers.secretFits(pass.text) && !plainSwap
+                  && (!needsWord || page.answers.luksConsoleAck))
     problem: !answers.luks ? ""
+           : plainSwap ? i18n("An encrypted disk cannot have a swap partition, which would hold memory unencrypted: choose a swap file or none on the Disk page.")
            : pass.text.length === 0 ? i18n("Type a passphrase, or turn encryption off.")
            : again.text.length === 0 ? i18n("Type the passphrase again.")
            : pass.text !== again.text ? i18n("The two passphrases do not match.")
+           : !page.answers.secretFits(pass.text) ? i18n("A passphrase can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.")
+           : needsWord && !page.answers.luksConsoleAck ? i18n("Change the passphrase, or confirm that you can type it at the boot prompt.")
            : i18n("A passphrase cannot start or end with a space here.")
 
     /* A check box, not a switch: Breeze draws a switch's track the same
@@ -68,7 +91,9 @@ WizardPage {
         Layout.fillWidth: true
         type: Kirigami.MessageType.Information
         visible: page.answers.luks
-        text: i18n("At every start the passphrase is typed with the text console's keymap nearest the layout chosen on the Keyboard page, so a character that keymap has no key for cannot be entered. A layout with no console keymap of its own, such as Arabic or the Asian scripts, types with the US map there.")
+        text: page.bootKeymap.keymap
+              ? i18n("At every start the passphrase is typed on the text console, with its keymap %1 for the layout chosen on the Keyboard page. A character that keymap puts on another key, or has no key for, cannot be typed the same way there.", page.bootKeymap.keymap)
+              : i18n("At every start the passphrase is typed on the text console, with its keymap for the layout chosen on the Keyboard page. A character that keymap puts on another key, or has no key for, cannot be typed the same way there.")
     }
 
     Kirigami.InlineMessage {
@@ -93,7 +118,10 @@ WizardPage {
              * Shift+Tab from the second field reaches the reveal button
              * (the second field's backtab handler). */
             KeyNavigation.tab: again
-            onTextChanged: page.answers.luksPassphrase = text
+            onTextChanged: {
+                page.answers.luksPassphrase = text;
+                page.answers.luksConsoleAck = false;
+            }
         }
         StrengthLabel {
             visible: page.answers.luks
@@ -125,5 +153,23 @@ WizardPage {
                 event.accepted = true;
             }
         }
+    }
+
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Warning
+        visible: page.needsWord
+        text: page.bootKeymap.latin === false
+              ? i18n("The layout chosen on the Keyboard page types a script the installer cannot check against the boot prompt, where the passphrase is typed with the console keymap %1. Choose a passphrase you know you can type on that keymap.", page.bootKeymap.keymap)
+              : !page.judged
+              ? i18n("The installer cannot tell whether the boot prompt types this passphrase the way this layout does. Make sure you can type it there.")
+              : i18n("At the boot prompt the console keymap %1 types %2 on other keys than this layout, or cannot type it at all. Leave it out of the passphrase, or make sure you can type it there.", page.bootKeymap.keymap, Array.from(page.misses).join(" "))
+    }
+
+    QQC2.CheckBox {
+        visible: page.needsWord
+        text: i18nc("@option:check", "I can type this passphrase at the boot prompt")
+        checked: page.answers.luksConsoleAck
+        onToggled: page.answers.luksConsoleAck = checked
     }
 }

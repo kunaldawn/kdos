@@ -10,4 +10,5 @@ Item {
 
     Discover.Activatable.active: root.resource !== null
     Accessible.name: "fixture"
+    visible: root.resource.state >= Discover.AbstractResource.Installed
 }

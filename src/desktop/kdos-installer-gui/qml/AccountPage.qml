@@ -14,6 +14,10 @@
  * asks who is at the machine; anywhere else the login screen is that
  * question and is never skipped.
  *
+ * The two choices are one radio group under one Tab stop, the chosen
+ * one: the arrow keys move to the other and choose it, as in any radio
+ * group, and Tab goes on to the form.
+ *
  * Each password, the account's and root's, has the same strength line
  * under it, as wide as its field, which keeps its room while that field
  * is shown, typed in or not, so the second field never moves; and its
@@ -37,6 +41,9 @@ WizardPage {
         if (answers.hostname.length === 0) {
             return i18n("Give the computer a name.");
         }
+        if (answers.hostname.length > 63) {
+            return i18n("The computer's name can be at most 63 characters long.");
+        }
         if (!answers.hostnameOk(answers.hostname)) {
             return i18n("The computer's name may hold letters a–z, digits and dashes, and not start or end with a dash.");
         }
@@ -49,6 +56,9 @@ WizardPage {
         if (!answers.rootLocked && rootPass.text !== rootAgain.text) {
             return i18n("Give root a password, typed twice the same, or lock root.");
         }
+        if (!answers.rootLocked && !answers.secretFits(rootPass.text)) {
+            return i18n("Root's password can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.");
+        }
         if (!answers.rootLocked && !answers.fitsAnswerFile(rootPass.text)) {
             return i18n("Root's password cannot start or end with a space here.");
         }
@@ -58,8 +68,14 @@ WizardPage {
         if (fullname.text.trim().length === 0) {
             return i18n("Type your name.");
         }
+        if (!answers.fullnameFits(fullname.text)) {
+            return i18n("Your name can be at most 63 bytes long: 63 letters a–z, fewer in other scripts.");
+        }
         if (!answers.fullnameOk(fullname.text)) {
             return i18n("Your name cannot hold a colon.");
+        }
+        if (answers.username.length > 32) {
+            return i18n("The user name can be at most 32 characters long.");
         }
         if (!answers.usernameOk(answers.username)) {
             return i18n("The user name may hold lowercase letters, digits, - and _, and start with a letter or _.");
@@ -76,6 +92,9 @@ WizardPage {
         if (pass.text !== again.text) {
             return i18n("The two passwords do not match.");
         }
+        if (!answers.secretFits(pass.text)) {
+            return i18n("A password can be at most 127 bytes long: 127 letters a–z, fewer in other scripts.");
+        }
         if (!answers.fitsAnswerFile(pass.text)) {
             return i18n("A password cannot start or end with a space here.");
         }
@@ -87,17 +106,54 @@ WizardPage {
     complete: accountProblem.length === 0
     problem: accountProblem
 
-    QQC2.RadioButton {
-        text: i18nc("@option:radio", "Set up my account now")
-        checked: !page.answers.oem
-        onToggled: page.answers.oem = false
+    function chooseOem(oem) {
+        answers.oem = oem;
+        if (oem) {
+            answers.autologin = false;
+        }
     }
-    QQC2.RadioButton {
-        text: i18nc("@option:radio", "Let the first person to start it set it up (OEM)")
-        checked: page.answers.oem
-        onToggled: {
-            page.answers.oem = true;
-            page.answers.autologin = false;
+    /* An arrow key on either radio: Up and Left to the first, Down and
+     * Right to the second, which it gives the keyboard and then chooses.
+     * The keyboard moves first: the radio left loses its Tab stop as the
+     * choice changes, and an item holding the focus cannot lose it. */
+    function kindKey(event) {
+        let oem;
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_Right) {
+            oem = true;
+        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) {
+            oem = false;
+        } else {
+            return;
+        }
+        event.accepted = true;
+        (oem ? oemRadio : nowRadio).forceActiveFocus(Qt.TabFocusReason);
+        if (oem !== answers.oem) {
+            chooseOem(oem);
+        }
+    }
+
+    ColumnLayout {
+        spacing: 0
+        Accessible.role: Accessible.Grouping
+        Accessible.name: i18nc("@label accessible name of the account choice", "Who sets up the account")
+
+        QQC2.RadioButton {
+            id: nowRadio
+            objectName: "nowRadio"
+            text: i18nc("@option:radio", "Set up my account now")
+            checked: !page.answers.oem
+            focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
+            onToggled: page.chooseOem(false)
+            Keys.onPressed: event => page.kindKey(event)
+        }
+        QQC2.RadioButton {
+            id: oemRadio
+            objectName: "oemRadio"
+            text: i18nc("@option:radio", "Let the first person to start it set it up (OEM)")
+            checked: page.answers.oem
+            focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
+            onToggled: page.chooseOem(true)
+            Keys.onPressed: event => page.kindKey(event)
         }
     }
     QQC2.Label {

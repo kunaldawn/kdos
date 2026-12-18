@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = hostapd
-version     = 2.12
+version     = 2.12.2
 release     = 1
 source      = https://w1.fi/releases/$name-$version.tar.gz
-sha256      = f43502561c28ba47ab77e18e1a973d07361c68cc8b14178e619bd5796b70eabd  hostapd-2.12.tar.gz
+sha256      = f5288647328d761c618929a5b3f012ab534bbaaff597975f4f53332126e31f44  hostapd-2.12.2.tar.gz
 description = Wireless access point daemon
 homepage    = https://w1.fi/hostapd/
 license     = BSD-3-Clause

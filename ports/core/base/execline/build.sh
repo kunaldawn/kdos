@@ -13,3 +13,4 @@
 	--with-pkgconfig --disable-rpath
 make
 make DESTDIR=$PKG install
+ln -s cd "$PKG/usr/bin/execline-cd"

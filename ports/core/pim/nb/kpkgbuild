@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = nb
-version     = 7.25.5
+version     = 7.25.6
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/xwmx/nb/archive/refs/tags/$version.tar.gz
-sha256      = c1127e7e168558afed7a2eccd99b0bdb9779d81134e739d15ef1cc65e8bb3a67  nb-7.25.5.tar.gz
+sha256      = affbfc5183b7c6205e1a512a26240cda4385aeb9df95525352e48f3099f6ade2  nb-7.25.6.tar.gz
 description = Notes and bookmarks in a git repository, from one command
 homepage    = https://xwmx.github.io/nb/
 license     = AGPL-3.0-or-later

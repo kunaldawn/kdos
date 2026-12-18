@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = granatier
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 2272c1d649caaf271ac7490ec849d83301e3c46e2751f78165b852dbdacbdac8  granatier-26.08.2.tar.xz
+sha256      = 9435468fd55f67579116acd51f567d8ff2fa1a1523eb0e08a5f33040aa9fae23  granatier-26.12.0.tar.xz
 description = Bomberman-style arcade game: blast the other players out of the arena
 homepage    = https://apps.kde.org/granatier/
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

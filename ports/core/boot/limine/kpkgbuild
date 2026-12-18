@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = limine
-version     = 12.9.0
+version     = 12.11.3
 release     = 1
 source      = https://github.com/limine-bootloader/limine/releases/download/v$version/$name-$version.tar.xz
-sha256      = 86107e8754365124b1871479f766697461f16ce9d847b3c23bb269335588c565  limine-12.9.0.tar.xz
+sha256      = 5e910a82d49cd5006d7ef4cefdeed4851d1bfb0d47429a637910399b12d852f3  limine-12.11.3.tar.xz
 description = BIOS and UEFI bootloader and boot manager
 homepage    = https://limine-bootloader.org/
 license     = BSD-2-Clause

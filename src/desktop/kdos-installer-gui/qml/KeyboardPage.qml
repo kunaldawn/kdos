@@ -9,7 +9,8 @@
  *
  * An XKB layout and variant, which the installed machine's login screen reads
  * through locale1 and the Keyboard page of System Settings shows; the text
- * consoles get the console map nearest it. On the live medium the choice is
+ * consoles get its console map from libkbase's table, which the Encryption
+ * page judges the disk passphrase against. On the live medium the choice is
  * also this session's layout from that moment (Backend.applyLiveLayout), so
  * the full name and the passwords typed on the later pages hold the
  * characters the same keys type at the installed machine's greeter. The
@@ -18,8 +19,8 @@
  *
  * The list opens on the chosen layout, centred, and comes back to it when
  * the search is emptied. A search that matches no layout says so in the
- * list's place. From the keyboard, Tab reaches the list and the arrow keys
- * choose as they move.
+ * list's place. Tab or a click on a row gives the list the keyboard; Up,
+ * Down, Page Up, Page Down, Home and End then choose as they move.
  *
  * The form under the list is one fixed width, so its labels stay put as the
  * layout changes: a field as wide as its text would move them with every
@@ -41,13 +42,15 @@ WizardPage {
     problem: i18n("Choose a keyboard layout.")
 
     /* The chosen layout's row in the filtered list, or -1 when the filter
-     * hides it. */
+     * hides it: the row whose layout it is, read through the proxy as
+     * choose() reads one. */
     function chosenRow() {
-        const source = Backend.keyboards.indexOf(Backend.answers.xkbLayout);
-        if (source < 0) {
-            return -1;
+        for (let row = 0; row < proxy.count; ++row) {
+            if (proxy.data(proxy.index(row, 0), KeyboardModel.LayoutRole) === Backend.answers.xkbLayout) {
+                return row;
+            }
         }
-        return proxy.mapFromSource(Backend.keyboards.index(source, 0)).row;
+        return -1;
     }
     function showChosen() {
         const row = chosenRow();
@@ -85,11 +88,15 @@ WizardPage {
                 event.accepted = true;
             }
         }
-        /* After the proxy has filtered, which the same change drives. */
+        /* After the proxy has filtered, which the same change drives. The
+         * list's current row follows the chosen layout among the matches,
+         * none when the filter hides it: a row kept from before the filter
+         * would be framed when Tab enters the list without being chosen. */
         onTextChanged: Qt.callLater(() => {
             if (search.text.length === 0) {
                 page.showChosen();
             } else {
+                list.currentIndex = page.chosenRow();
                 list.positionViewAtBeginning();
             }
         })
@@ -116,10 +123,38 @@ WizardPage {
                         page.choose(currentIndex);
                     }
                 }
+                /* Entering, the frame lands on the chosen layout, or on
+                 * the first match, which it chooses, when the filter hides
+                 * the chosen one: the framed row is always the chosen one,
+                 * so End on the last match chooses it like any other key. */
                 onActiveFocusChanged: {
-                    if (activeFocus && currentIndex < 0 && count > 0) {
-                        currentIndex = 0;
+                    if (!activeFocus || count === 0) {
+                        return;
                     }
+                    const row = page.chosenRow();
+                    currentIndex = row >= 0 ? row : 0;
+                    page.choose(currentIndex);
+                }
+                /* Up and Down are the view's own; a page is as many
+                 * layouts as the list shows whole. */
+                Keys.onPressed: event => {
+                    const step = Math.max(1, Math.floor(height / (currentItem ? currentItem.height : height)));
+                    let to = currentIndex;
+                    if (event.key === Qt.Key_PageUp) {
+                        to -= step;
+                    } else if (event.key === Qt.Key_PageDown) {
+                        to += step;
+                    } else if (event.key === Qt.Key_Home) {
+                        to = 0;
+                    } else if (event.key === Qt.Key_End) {
+                        to = count - 1;
+                    } else {
+                        return;
+                    }
+                    currentIndex = Math.max(0, Math.min(to, count - 1));
+                    page.choose(currentIndex);
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                    event.accepted = true;
                 }
                 model: KItemModels.KSortFilterProxyModel {
                     id: proxy
@@ -139,9 +174,13 @@ WizardPage {
                     Accessible.name: highlighted
                         ? i18nc("@info:whatsthis %1 is a keyboard layout", "%1, chosen", description)
                         : description
+                    /* The choice first, then the keyboard: the list given
+                     * the keyboard puts its current row on the chosen
+                     * layout. */
                     onClicked: {
-                        list.currentIndex = index;
                         page.choose(index);
+                        list.currentIndex = index;
+                        list.forceActiveFocus(Qt.MouseFocusReason);
                     }
                     /* The list's current row, framed while the list has
                      * the keyboard: the delegates take no focus of their

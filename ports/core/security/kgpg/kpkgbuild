@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kgpg
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 31d9c98e353882eff6b8218572eec1918f7fb4d1d4b6ce595a02c877be3d985c  kgpg-26.08.2.tar.xz
+sha256      = 6cf250fa0f263ffd9a4f97c16de53670a8c95935e10af70461eabf6bb4b4116a  kgpg-26.12.0.tar.xz
 description = GnuPG key manager — keys, signing, trust, key servers, and an editor that encrypts text
 homepage    = https://apps.kde.org/kgpg/
 license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL)

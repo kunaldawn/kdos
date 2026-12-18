@@ -1,8 +1,11 @@
+Subject: sandbox: define TEMP_FAILURE_RETRY, a glibc macro musl lacks
+
+Not offered upstream: musl is not a platform Qt WebEngine supports; Alpine's qt6-qtwebengine carries the same patch.
 random glibc macro
 --- a/src/3rdparty/chromium/sandbox/linux/suid/process_util.h
 +++ b/src/3rdparty/chromium/sandbox/linux/suid/process_util.h
-@@ -11,6 +11,14 @@
- #include <stdbool.h>
+@@ -12,6 +12,14 @@
+ #include <stdint.h>
  #include <sys/types.h>
  
 +// Some additional functions

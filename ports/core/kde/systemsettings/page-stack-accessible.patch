@@ -19,6 +19,8 @@ accessible query. Installed factories are asked before Qt's plugins at
 each level of the class chain, so every other stacked widget, in any
 module, keeps its role, and each stack's children are still its pages.
 
+To offer upstream: plasma/systemsettings.
+
 --- a/app/main.cpp
 +++ b/app/main.cpp
 @@ -17,11 +17,33 @@

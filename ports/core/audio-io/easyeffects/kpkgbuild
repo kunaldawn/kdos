@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = easyeffects
+version     = 8.3.3
+release     = 1
+source      = https://github.com/wwmm/easyeffects/archive/v$version.tar.gz
+sha256      = 51df28f150d568e6e58886ae3e222dce5f33e8f26bbba95231011747a153407c  easyeffects-8.3.3.tar.gz
+description = Audio effects for PipeWire — equaliser, compressor, limiter, noise reduction and more on every stream and microphone
+homepage    = https://github.com/wwmm/easyeffects
+license     = GPL-3.0-or-later
+depends     = cmake ninja pkgconf extra-cmake-modules qt6-qtbase qt6-qtdeclarative qt6-qtgraphs kcolorscheme kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kirigami kirigami-addons qqc2-desktop-style pipewire lilv libebur128 fftw speexdsp nlohmann-json libmysofa gsl libbs2b libsndfile rnnoise soundtouch webrtc-audio-processing onetbb zita-convolver ladspa lsp-plugins

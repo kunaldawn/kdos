@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gl2ps
-version     = 1.4.2
+version     = 1.4.3
 release     = 1
 source      = $name-$version.tar.gz::https://geuz.org/gl2ps/src/gl2ps-$version.tgz
-sha256      = 8d1c00c1018f96b4b97655482e57dcb0ce42ae2f1d349cd6d4191e7848d9ffe9  gl2ps-1.4.2.tar.gz
+sha256      = 2e0a5368917cf0e5467ba8618bc576f50ae9f316c61201635b09711c7908efcc  gl2ps-1.4.3.tar.gz
 description = OpenGL scenes to PostScript, PDF and SVG, for Octave's figure printing
 homepage    = https://geuz.org/gl2ps/
 license     = LGPL-2.0-or-later OR GL2PS

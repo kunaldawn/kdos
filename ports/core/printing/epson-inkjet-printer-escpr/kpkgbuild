@@ -1,0 +1,21 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = epson-inkjet-printer-escpr
+version     = 1.8.10
+release     = 1
+_rpm        = $name-$version-1.src.rpm
+source      = $_rpm::https://download-center.epson.com/f/module/d3003be6-1230-4495-a683-b627604d565c/$_rpm
+sha256      = bfd5aa487cb565fa95d8f0945d572de73520ad97371aaf4d988ea687d52e29fa  epson-inkjet-printer-escpr-1.8.10-1.src.rpm
+description = CUPS driver for Epson inkjet printers that speak ESC/P-R
+homepage    = https://download-center.epson.com/
+license     = GPL-2.0-or-later
+depends     = cups libarchive autoconf automake libtool

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kbookmarks
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 2d2c53c07fbc813e891bbc95a3ff4828c9e8e348e84a0d94fc2b69adf5897f55  kbookmarks-6.31.0.tar.xz
+sha256      = a796db0d6f91bd8795ef3319f85f75074d76be315119335c339cf37c1552a472  kbookmarks-6.32.0.tar.xz
 description = KDE Frameworks: bookmark storage and menus
 homepage    = https://invent.kde.org/frameworks/kbookmarks
 license     = LGPL-2.0-or-later AND LGPL-2.0-only

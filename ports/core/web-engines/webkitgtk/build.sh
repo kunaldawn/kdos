@@ -11,8 +11,6 @@
 
 patch -p1 -i "$PORT_SRC/x11-include-order.patch"
 
-patch -p1 -i "$PORT_SRC/webdriver-release-log.patch"
-
 export LDFLAGS="$LDFLAGS -fuse-ld=lld"
 cmake -S . -B build -G Ninja \
 	-DPORT=GTK \

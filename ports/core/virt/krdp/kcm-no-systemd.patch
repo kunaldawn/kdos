@@ -10,6 +10,8 @@ turns "start at login" into an autostart entry, a copy of
 org.kde.krdpserver.desktop in the user's autostart folder. With systemd
 nothing changes.
 
+To offer upstream: plasma/krdp.
+
 diff -ruN a/server/main.cpp b/server/main.cpp
 --- a/server/main.cpp
 +++ b/server/main.cpp

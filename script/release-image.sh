@@ -51,7 +51,8 @@
 #
 # THE IMAGE IS THE ISO'S ROOT, LAYER FOR LAYER: a layer of this run's own
 # goes on top, with /mnt and /media as 110_iso.sh adds them, an empty
-# /boot/efi, and a whiteout over /kdos and /build, which it excludes. The
+# /boot/efi, the account files without KDOS 0.2's live account (below),
+# and a whiteout over /kdos and /build, which it excludes. The
 # image itself carries /boot/efi because the apply of a machine still
 # running v0.2 makes no fstab mount points: it deletes every path the
 # manifest does not name and creates every directory it does, so a slot
@@ -118,8 +119,12 @@ fi
     { echo "release-image: $KEY and ${KEY%.key}.pub are both needed" >&2; exit 2; }
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+# The scratch directory is a tmpfs of this namespace's own: the layer's
+# whiteouts are 0/0 character devices, which overlayfs refuses to create,
+# and a container's /tmp is overlayfs, so made there the first mknod fails.
 TOOLS=$(mktemp -d "${TMPDIR:-/tmp}/kdos-release-image.XXXXXX")
-trap 'umount "$TOOLS/stage" 2>/dev/null; rm -rf "$TOOLS"' EXIT
+trap 'umount "$TOOLS/stage" 2>/dev/null; umount "$TOOLS" 2>/dev/null; rm -rf "$TOOLS"' EXIT
+mount -t tmpfs -o mode=0700 kdos-release-image "$TOOLS"
 LAYER=$TOOLS/layer
 mkdir -m 0755 "$LAYER" "$TOOLS/stage"
 install -d -m 0755 -o 0 -g 0 "$LAYER/mnt" "$LAYER/media" "$LAYER/boot" "$LAYER/boot/efi"
@@ -132,6 +137,26 @@ if [ -n "$UPPER" ]; then
     lower=$(readlink -f "$UPPER"):$lower
 fi
 chown 0:0 "$LAYER"
+mount -t overlay overlay -o "ro,lowerdir=$LAYER:$lower" "$TOOLS/stage"
+
+# THE IMAGE'S ACCOUNT FILES HOLD NO PERSON'S ACCOUNT KDOS 0.2'S IMAGE HELD.
+# 0.2's carry merges the machine's passwd, group, shadow, gshadow, subuid and
+# subgid into the slot by name and adds every entry only the slot has, so on
+# a machine whose installer renamed or dropped the live account `kdos` it
+# would come back, a second account at the owner's uid 1000 with the public
+# live password. The layer takes the stage's files less every account of
+# 0.2's list (usr/share/kdos/accounts-pristine/v0.2, from fs/) numbered in
+# login.defs' range for a person, `kdos` and its group, with their modes
+# and owners. The system accounts stay: both update clients install
+# packages into the slot before the carry, and a postinstall.sh reads the
+# slot's own files, so dbus's would find no messagebus to give its launch
+# helper to and prosody's would make its account at another's number. The
+# ISO keeps its own files, so a fresh install and the live system keep the
+# live account.
+python3 "$HERE/script/lib/accounts.py" slot --root "$TOOLS/stage" \
+    --list "$TOOLS/stage/usr/share/kdos/accounts-pristine/v0.2" --out "$TOOLS/accounts"
+umount "$TOOLS/stage"
+cp -a "$TOOLS/accounts/etc" "$LAYER/etc"
 mount -t overlay overlay -o "ro,lowerdir=$LAYER:$lower" "$TOOLS/stage"
 ROOT=$TOOLS/stage
 

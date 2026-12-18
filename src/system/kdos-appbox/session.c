@@ -268,6 +268,7 @@ static int session_restore(void)
 	ssize_t sl;
 	int started = 0, launched = 0;
 
+	store_import_sweep();
 	kconfig_value("ksmserverrc", "General", "loginMode", mode, sizeof(mode));
 	if (strcmp(mode, "restorePreviousLogout")) {
 		fprintf(stderr, "kdos-appbox: session restore: loginMode is %s — "

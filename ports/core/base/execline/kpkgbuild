@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = execline
-version     = 2.9.9.2
+version     = 2.10.0.0
 release     = 1
 source      = https://skarnet.org/software/$name/$name-$version.tar.gz
-sha256      = 908ed4db3a6b3a23a205d8fd4cf2a71089156f2aeae0f54656045aafad2dee32  execline-2.9.9.2.tar.gz
+sha256      = 561be2ce578604644e2263a889bbdf4736e7980401ee88556a7f9017c166dbab  execline-2.10.0.0.tar.gz
 description = A non-interactive scripting language of chained programs, and the library s6 links
 homepage    = https://skarnet.org/software/execline/
 license     = ISC

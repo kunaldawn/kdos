@@ -80,7 +80,7 @@ void KeyboardModel::parse(const QByteArray &lst, const QString &symbolsDir)
             if (!symbolsDir.isEmpty() && !QFile::exists(symbolsDir + QLatin1Char('/') + m.captured(1))) {
                 continue;
             }
-            layouts.append({m.captured(1), m.captured(2).trimmed(), {}});
+            layouts.append(Layout{m.captured(1), m.captured(2).trimmed(), {}});
         } else if (section == QLatin1String("variant")) {
             const QString rest = m.captured(2);
             const qsizetype colon = rest.indexOf(QLatin1Char(':'));

@@ -27,9 +27,11 @@
  * ---------------------------------
  */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "kdos-tools.h"
 
@@ -268,7 +270,7 @@ static void notify_unset(const char *file, const char *group, const char *key)
  * the line out lets the cascade answer again. The file is KConfig's own
  * layout (groups apart by one blank line), and a group left empty goes with
  * its blank line, so the bytes are the ones KConfig would have written
- * without the key.
+ * without the key. A file left with nothing goes.
  */
 static int unset_key(const char *file, const char *group, const char *key,
 		     int notify)
@@ -339,7 +341,13 @@ static int unset_key(const char *file, const char *group, const char *key,
 				kb_buf_add(&out, "\n", 1);
 		}
 		kb_buf_add(&out, "", 1);
-		rc = kb_write_file_atomic(path, out.p) == 0 ? 0 : -1;
+		/* KConfig reads no file and an empty one the same, and a file
+		 * whose every key is taken out was most often first made by
+		 * the write being undone. */
+		if (!*out.p)
+			rc = unlink(path) == 0 || errno == ENOENT ? 0 : -1;
+		else
+			rc = kb_write_file_atomic(path, out.p) == 0 ? 0 : -1;
 		if (!rc && notify)
 			notify_unset(file, group, key);
 	}

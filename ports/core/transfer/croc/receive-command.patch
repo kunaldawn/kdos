@@ -1,0 +1,203 @@
+Subject: print a receive command croc accepts on Linux and macOS
+
+A receiver on Linux or macOS refuses a code given on the command line
+unless classic mode is on, and asks for CROC_SECRET instead, yet the
+sender prints `croc <code>`. The sender now prints
+`CROC_SECRET=<code> croc` and, under "On Windows:", the argument form
+Windows still accepts. A --local sender is found only by local
+discovery, so the receive command carries --local as well.
+
+To offer upstream: schollz/croc
+
+--- a/src/croc/croc.go
++++ b/src/croc/croc.go
+@@ -1848,20 +1848,14 @@
+ 		c.finishFilePreparation(prepareErr)
+ 		hashResult <- prepareErr
+ 	}()
+-	flags := &strings.Builder{}
+-	if !c.Options.PublicRelay && c.Options.RelayAddress != models.DEFAULT_RELAY && !c.Options.OnlyLocal {
+-		flags.WriteString("--relay " + shellQuote(c.Options.RelayAddress) + " ")
+-	}
+-	if c.Options.RelayPassword != models.DEFAULT_PASSPHRASE {
+-		flags.WriteString("--pass " + shellQuote(c.Options.RelayPassword) + " ")
+-	}
++	flags := receiveFlags(c.Options)
+ 	webURL := ""
+ 	if c.Options.Transport != TransportDERP && !c.Options.OnlyLocal {
+ 		webURL = webReceiveURL(c.Options.WebOrigin, c.Options.SharedSecret)
+ 	}
+ 	clipboardNotice := ""
+ 	if !c.Options.DisableClipboard {
+-		clipboardText := formatClipboardText(c.Options.SharedSecret, flags.String(), c.Options.ExtendedClipboard)
++		clipboardText := formatClipboardText(c.Options.SharedSecret, flags, c.Options.ExtendedClipboard)
+ 		if copyToClipboard(clipboardText, true, c.Options.ExtendedClipboard) {
+ 			clipboardNotice = "code copied to clipboard"
+ 			if c.Options.ExtendedClipboard {
+@@ -1870,7 +1864,7 @@
+ 		}
+ 	}
+ 	output, colorEnabled := termui.Output(os.Stderr)
+-	fmt.Fprint(output, formatSendInstructions(c.Options.SharedSecret, flags.String(), webURL, clipboardNotice, colorEnabled))
++	fmt.Fprint(output, formatSendInstructions(c.Options.SharedSecret, flags, webURL, clipboardNotice, colorEnabled))
+ 	if c.Options.ShowQrCode && webURL != "" {
+ 		showReceiveCommandQrCode(webURL)
+ 	}
+--- a/src/croc/sender_output.go
++++ b/src/croc/sender_output.go
+@@ -4,6 +4,7 @@
+ 	"fmt"
+ 	"strings"
+ 
++	"github.com/schollz/croc/v11/src/models"
+ 	"github.com/schollz/croc/v11/src/termui"
+ )
+ 
+@@ -39,13 +40,41 @@
+ 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+ }
+ 
++// receiveFlags returns the options a receiver needs to reach this sender, each
++// followed by a space. A --local sender is found only by local discovery; a
++// receiver without --local also tries the public relay, where this sender
++// never is.
++func receiveFlags(o Options) string {
++	flags := &strings.Builder{}
++	if o.OnlyLocal {
++		flags.WriteString("--local ")
++	}
++	if !o.PublicRelay && o.RelayAddress != models.DEFAULT_RELAY && !o.OnlyLocal {
++		flags.WriteString("--relay " + shellQuote(o.RelayAddress) + " ")
++	}
++	if o.RelayPassword != models.DEFAULT_PASSPHRASE {
++		flags.WriteString("--pass " + shellQuote(o.RelayPassword) + " ")
++	}
++	return flags.String()
++}
++
++// formatSendInstructions prints the receive command twice. On Linux and macOS
++// a receiver refuses a code given as an argument unless classic mode is on, so
++// the code goes in CROC_SECRET; Windows takes it as an argument.
+ func formatSendInstructions(secret, flags, webURL, clipboardNotice string, colorEnabled bool) string {
+ 	if clipboardNotice != "" {
+ 		clipboardNotice = " (" + clipboardNotice + ")"
+ 	}
++	code := colorSecret(shellQuote(secret), colorEnabled)
++	options := strings.TrimSpace(flags)
++	if options != "" {
++		options = " " + options
++	}
+ 	instructions := fmt.Sprintf(`On the other computer, run:
+-  croc %s%s%s
+-`, flags, colorSecret(shellQuote(secret), colorEnabled), clipboardNotice)
++  CROC_SECRET=%s croc%s%s
++On Windows:
++  croc %s%s
++`, code, options, clipboardNotice, flags, code)
+ 	if webURL != "" {
+ 		instructions += fmt.Sprintf(`
+ Or open:
+--- a/src/croc/sender_output_test.go
++++ b/src/croc/sender_output_test.go
+@@ -3,6 +3,8 @@
+ import (
+ 	"strings"
+ 	"testing"
++
++	"github.com/schollz/croc/v11/src/models"
+ )
+ 
+ func TestFormatSendInstructionsPlain(t *testing.T) {
+@@ -13,6 +15,8 @@
+ 	)
+ 
+ 	want := `On the other computer, run:
++  CROC_SECRET=acid-pink-fostered-succeeding croc --relay relay.example:9009
++On Windows:
+   croc --relay relay.example:9009 acid-pink-fostered-succeeding
+ 
+ Or open:
+@@ -37,6 +41,8 @@
+ 
+ 	styledSecret := secretColorPrefix + secret + colorReset
+ 	want := `On the other computer, run:
++  CROC_SECRET=` + styledSecret + ` croc --relay relay.example:9009
++On Windows:
+   croc --relay relay.example:9009 ` + styledSecret + `
+ 
+ Or open:
+@@ -47,8 +53,8 @@
+ 	if got != want {
+ 		t.Fatalf("colored instructions differ:\nwant: %q\n got: %q", want, got)
+ 	}
+-	if count := strings.Count(got, secretColorPrefix); count != 1 {
+-		t.Fatalf("color prefix count = %d; want 1", count)
++	if count := strings.Count(got, secretColorPrefix); count != 2 {
++		t.Fatalf("color prefix count = %d; want 2", count)
+ 	}
+ 	urlSection := got[strings.Index(got, "Or open:"):]
+ 	if strings.Contains(urlSection, "\x1b") {
+@@ -59,7 +65,9 @@
+ func TestFormatSendInstructionsClipboardNotice(t *testing.T) {
+ 	const secret = "film-alibi-jet"
+ 	want := `On the other computer, run:
+-  croc film-alibi-jet (code copied to clipboard)
++  CROC_SECRET=film-alibi-jet croc (code copied to clipboard)
++On Windows:
++  croc film-alibi-jet
+ 
+ Or open:
+   https://getcroc.com/?code=film-alibi-jet
+@@ -80,6 +88,8 @@
+ func TestFormatSendInstructionsWithoutBrowserURL(t *testing.T) {
+ 	const secret = "film-alibi-jet"
+ 	want := `On the other computer, run:
++  CROC_SECRET=film-alibi-jet croc
++On Windows:
+   croc film-alibi-jet
+ `
+ 
+@@ -152,6 +162,8 @@
+ 
+ func TestFormatSendInstructionsQuotesSecret(t *testing.T) {
+ 	want := `On the other computer, run:
++  CROC_SECRET='my code' croc --pass 'foo&bar'
++On Windows:
+   croc --pass 'foo&bar' 'my code'
+ `
+ 	got := formatSendInstructions("my code", "--pass 'foo&bar' ", "", "", false)
+@@ -159,3 +171,34 @@
+ 		t.Fatalf("instructions differ:\nwant: %q\n got: %q", want, got)
+ 	}
+ }
++
++func TestReceiveFlags(t *testing.T) {
++	tests := []struct {
++		name string
++		opts Options
++		want string
++	}{
++		{name: "defaults", opts: Options{RelayAddress: models.DEFAULT_RELAY, RelayPassword: models.DEFAULT_PASSPHRASE}},
++		{
++			name: "local only",
++			opts: Options{OnlyLocal: true, RelayAddress: "relay.example:9009", RelayPassword: models.DEFAULT_PASSPHRASE},
++			want: "--local ",
++		},
++		{
++			name: "own relay",
++			opts: Options{RelayAddress: "relay.example:9009", RelayPassword: "foo&bar"},
++			want: "--relay relay.example:9009 --pass 'foo&bar' ",
++		},
++		{
++			name: "public relay",
++			opts: Options{PublicRelay: true, RelayAddress: "relay.example:9009", RelayPassword: models.DEFAULT_PASSPHRASE},
++		},
++	}
++	for _, test := range tests {
++		t.Run(test.name, func(t *testing.T) {
++			if got := receiveFlags(test.opts); got != test.want {
++				t.Fatalf("receiveFlags = %q; want %q", got, test.want)
++			}
++		})
++	}
++}

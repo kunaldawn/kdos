@@ -34,7 +34,6 @@ calendarsupport
 eventviews
 grantleetheme
 incidenceeditor
-kcalutils
 khealthcertificate
 kitinerary
 kpkpass

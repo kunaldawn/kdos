@@ -28,12 +28,14 @@
  * WHAT THE BOX IS: `podman create --rootfs <merged>` over the overlay
  * kdos-packd composed, with the flag set distrobox uses for the same job —
  * keep-id so $HOME's files belong to somebody inside as well as outside,
- * host ipc/net/pid unless the profile says otherwise, /tmp shared — and ONE
- * flag distrobox does not have: the box's /run/user/<uid> is its own private
- * runtime directory (rundir.c), which holds its tagged Wayland socket, its
- * proxied bus and the audio sockets, and never the session's Wayland socket
- * ($WAYLAND_DISPLAY, KWin's `wayland-1`) or `bus`. A store box is the same
- * create over the image this machine built for it instead of a composed root.
+ * host ipc and net unless the profile says otherwise, /tmp shared — and two
+ * things distrobox does not do: the box has a PID namespace of its own unless
+ * the profile says `processes = shared`, and its /run/user/<uid> is its own
+ * private runtime directory (rundir.c), which holds its tagged Wayland
+ * socket, its proxied bus and the audio sockets, and never the session's
+ * Wayland socket ($WAYLAND_DISPLAY, KWin's `wayland-1`) or `bus`. A store box
+ * is the same create over the image this machine built for it instead of a
+ * composed root.
  *
  * KEEP-ID, AND PACKS THEREFORE PRESENT AS THE USER RATHER THAN AS ROOT. Both
  * routes were measured over a real three-pack stack:
@@ -80,6 +82,16 @@ const char *pack_store(void)
 {
 	const char *p = getenv("KDOS_PACK_STORE");
 	return p && *p ? p : "/var/lib/kdos/packs";
+}
+
+/* Where udisks mounts removable media, /run/media/<user>/<label>, bound into
+ * a box at that path; $KDOS_RUN_MEDIA names another source, for a test. */
+#define RUN_MEDIA "/run/media"
+
+static const char *run_media(void)
+{
+	const char *p = getenv("KDOS_RUN_MEDIA");
+	return p && *p ? p : RUN_MEDIA;
 }
 
 /*
@@ -301,6 +313,28 @@ int pack_decompose(const char *box)
 }
 
 /*
+ * A PACK BOX THAT IS DOWN HOLDS NO STACK. Its overlay is released when it
+ * stops, so an install, a `rollback` or a `remove` of a pack under it is
+ * accepted once nothing runs on it, and its next start composes the packs
+ * installed then rather than starting over the stack it was stopped on. Only
+ * a box that is neither running nor stopping is released: the overlay is
+ * the root of the one that is.
+ */
+void pack_box_release(const char *box)
+{
+	char state[64];
+	Profile p;
+
+	profile_load(&p, box);
+	if (strncmp(p.base, "pack:", 5))
+		return;
+	box_state(box, state, sizeof(state));
+	if (!strcmp(state, "running") || !strcmp(state, "stopping"))
+		return;
+	pack_decompose(box);
+}
+
+/*
  * `podman create --rootfs`, with the flags distrobox passes for the same job.
  * Each group is here because something breaks without it:
  *
@@ -382,8 +416,16 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, cgparent);
 	}
 
+	/*
+	 * THE BOX ANSWERS TO THE HOST'S OWN NAME. KWin puts an X11 window's
+	 * client machine in its title whenever it differs from the machine's
+	 * own, so a box named anything else ends every Xwayland window's title
+	 * in `<@name>`. The box is told apart by its container name and label,
+	 * never by this. It is a create-time property: a container keeps the
+	 * name it was made with until it is made again.
+	 */
 	gethostname(hostname, sizeof(hostname) - 1);
-	kb_argv_addf(&a, "--hostname=%s.%s", p->name, hostname);
+	kb_argv_addf(&a, "--hostname=%s", hostname);
 	kb_argv_add(&a, "--label");
 	kb_argv_add(&a, "manager=kdos-box");
 	/* What the container is made from, for profile_print to compare. */
@@ -424,9 +466,23 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, "--ipc");
 		kb_argv_add(&a, "host");
 	}
-	if (!p->process) {
+	/*
+	 * A PID NAMESPACE OF ITS OWN COMES WITH THE RIGHT TO CHOOSE A PID IN
+	 * IT. Each launch runs kdos-boxinit --launch as the box's root, which
+	 * makes the application's process with clone3() and set_tid at one of
+	 * the box's tray pids (box_tray_pid). The kernel lets only a holder of
+	 * CAP_CHECKPOINT_RESTORE in the user namespace that owns the PID
+	 * namespace name a pid, so the box's root gets it, and the launch drops
+	 * it from the application's bounding set. podman's own seccomp profile
+	 * lets clone3 through; one that answers it with ENOSYS, as Docker's
+	 * does, leaves every launch at whatever pid comes next and its tray
+	 * icon's bus name refused.
+	 */
+	if (!profile_private_pids(p)) {
 		kb_argv_add(&a, "--pid");
 		kb_argv_add(&a, "host");
+	} else {
+		kb_argv_add(&a, "--cap-add=CAP_CHECKPOINT_RESTORE");
 	}
 	if (p->pids > 0)
 		kb_argv_addf(&a, "--pids-limit=%d", p->pids);
@@ -476,19 +532,67 @@ int pack_box_create(const Profile *p, const char *merged,
 	 * not have and nothing starts. It is the `home` directory inside the
 	 * box's layer directory, never the layer directory itself, which also
 	 * holds kdos-packd's upper and work directories.
+	 *
+	 * A SHARED HOME HAS THE BOX'S OWN ~/.local/bin OVER IT, the `bin`
+	 * directory in the same layer directory. The host's ~/.local/bin holds
+	 * the store's shims, links to /usr/local/bin/kdos-appbox, which the box
+	 * does not have. A boxed program that writes its own command there
+	 * follows the link into the box's root-owned /usr/local/bin and fails
+	 * with EACCES (Logseq installs its CLI at ~/.local/bin/logseq at every
+	 * start, and opens on that error), and one that writes where no shim
+	 * stands puts a command that runs only inside the box onto the host's
+	 * PATH, ahead of /usr/bin. The host directory is made here, as the
+	 * user: a mount point the engine made would belong to the box's root,
+	 * a subordinate uid, and no shim could be written into it again.
 	 */
 	if (p->privhome) {
 		char *h = profile_home(p->name);
 		char *ph = kb_path_join(h, "home");
+		int bad = kb_mkdir_p(ph) != 0;
 
-		kb_mkdir_p(ph);
-		kb_argv_add(&a, "--volume");
-		kb_argv_addf(&a, "%s:%s:rslave", ph, home);
+		if (bad)
+			pack_box_set_error("its private home %s could not be made "
+					   "(%s)", ph, strerror(errno));
+		else {
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s:rslave", ph, home);
+		}
 		free(ph);
 		free(h);
+		if (bad) {
+			kb_warn("%s: %s", p->name, g_box_err);
+			return 1;
+		}
 	} else {
-		kb_argv_add(&a, "--volume");
-		kb_argv_addf(&a, "%s:%s:rslave", home, home);
+		char *h = profile_home(p->name);
+		char *bb = kb_path_join(h, "bin");
+		char *lb = kb_path_join(home, ".local/bin");
+		int bad = 0;
+
+		/* NO BOX STARTS OVER THE HOST'S ~/.local/bin. A bin directory
+		 * that cannot be made is a refusal, never a box made without
+		 * it. */
+		if (kb_mkdir_p(bb) != 0) {
+			pack_box_set_error("its private ~/.local/bin %s could not "
+					   "be made (%s)", bb, strerror(errno));
+			bad = 1;
+		} else if (kb_mkdir_p(lb) != 0) {
+			pack_box_set_error("%s could not be made (%s)", lb,
+					   strerror(errno));
+			bad = 1;
+		} else {
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s:rslave", home, home);
+			kb_argv_add(&a, "--volume");
+			kb_argv_addf(&a, "%s:%s", bb, lb);
+		}
+		free(lb);
+		free(bb);
+		free(h);
+		if (bad) {
+			kb_warn("%s: %s", p->name, g_box_err);
+			return 1;
+		}
 	}
 
 	/*
@@ -546,6 +650,24 @@ int pack_box_create(const Profile *p, const char *merged,
 	}
 
 	/*
+	 * REMOVABLE MEDIA AT THE HOST'S OWN PATH, FOR A SHARED HOME. The file
+	 * dialog's portal hands a box the real path of a file on a USB stick or
+	 * a second disk, /run/media/<user>/<label>/..., and udisks mounts each
+	 * one after the box was made, so the directory is bound rslave: a mount
+	 * reaches the box as it is made and leaves it when it is unmounted. The
+	 * source is /run/media itself, never one stick's mount, because crun
+	 * stats every bind source at each start and a box whose source is gone
+	 * never starts again; this package's /etc/init.d/16_run-media.sh makes
+	 * /run/media at every boot, before any login. A host without it binds
+	 * nothing. A private home is a box kept
+	 * away from the user's files, and gets none of them.
+	 */
+	if (!p->privhome && kb_is_dir(run_media())) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_addf(&a, "%s:" RUN_MEDIA ":rslave", run_media());
+	}
+
+	/*
 	 * A BOXGRAFT IS A SYMLINK INTO THE DAEMON'S MOUNT DIRECTORY, and the
 	 * box shares the home the link sits in but not the directory it points
 	 * at — measured: kicad's 3D models grafted under ~/.local/share/kdos
@@ -569,6 +691,19 @@ int pack_box_create(const Profile *p, const char *merged,
 	if (kb_is_dir(BOX_KDOS_XDG)) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, BOX_KDOS_XDG ":" BOX_KDOS_XDG ":ro");
+	}
+	/*
+	 * THE HOST'S FONTS, read-only at the directory fontconfig reads for
+	 * locally added fonts (BOX_HOST_FONTS). The names kdeglobals and the
+	 * GTK settings give (the monospace face, colour emoji, a CJK face a
+	 * language group installed) are then faces the box has; without them a
+	 * boxed program falls back to its own few fonts and draws tofu for any
+	 * script they lack. Bound at the host's path instead it would shadow
+	 * the box's own /usr/share/fonts.
+	 */
+	if (kb_is_dir("/usr/share/fonts")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
 	}
 
 	/*
@@ -598,7 +733,7 @@ int pack_box_create(const Profile *p, const char *merged,
 	 * container's own command. A path passed early makes every later flag
 	 * the command, and the box is created and then dies on
 	 *
-	 *   crun: executable file `--hostname=<box>.<host>` not found in $PATH
+	 *   crun: executable file `--hostname=<host>` not found in $PATH
 	 *
 	 * which names a flag as if it were a program. `--entrypoint` supplies
 	 * the command, so there is nothing to put after the path — or after
@@ -619,11 +754,40 @@ int pack_box_create(const Profile *p, const char *merged,
 }
 
 /*
+ * Whether the container has the mount its profile's home asks for: the box's
+ * own `home` at $HOME for a private home, its own `bin` over ~/.local/bin for
+ * a shared one. A container made while that directory could not be made has
+ * neither, and runs over the host's ~/.local/bin.
+ */
+static int pack_box_home_bound(const char *box, const Profile *p)
+{
+	const char *home = kb_home_dir();
+	char *h = profile_home(box);
+	char *want = kb_path_join(h, p->privhome ? "home" : "bin");
+	char *dest = p->privhome ? kb_strdup(home)
+				 : kb_path_join(home, ".local/bin");
+	char src[MAX_LINE];
+	struct stat a, b;
+	/* By inode as well as by name: the engine may record the source with
+	 * a link in the path resolved. */
+	int ok = box_mount_source(box, dest, src, sizeof(src)) == 1 &&
+		 (!strcmp(src, want) ||
+		  (stat(src, &a) == 0 && stat(want, &b) == 0 &&
+		   a.st_dev == b.st_dev && a.st_ino == b.st_ino));
+
+	free(dest);
+	free(want);
+	free(h);
+	return ok;
+}
+
+/*
  * A CONTAINER THAT CAN NO LONGER BE WHAT ITS PROFILE ASKS FOR. A pack box
  * keeps nothing in its container — the writes are kdos-packd's upper — so one
- * created over the session's runtime directory, or under a cgroup scope whose
- * login session has ended (which podman can never start again), is removed
- * here and made again by the caller. Only a box whose profile's base is
+ * created over the session's runtime directory, under a cgroup scope whose
+ * login session has ended (which podman can never start again), or without
+ * its own home or ~/.local/bin, is removed here and made again by the
+ * caller. Only a box whose profile's base is
  * `pack:<id>` is a pack box here, the rule box_unstick keeps: a box with no
  * profile — a distrobox somebody made with `distrobox create`, kdos-fetch-app's
  * among them — shares the session's runtime directory by design and keeps
@@ -633,16 +797,22 @@ int pack_box_create(const Profile *p, const char *merged,
 static int pack_box_outdated(const char *box, const Profile *p)
 {
 	KbArgv r = {0};
+	const char *why;
 	int layout;
 
 	if (strncmp(p->base, "pack:", 5))
 		return 0;
 	layout = box_layout_private(box);
-	if (layout != 0 && !box_cgroup_stale(box))
+	if (layout == 0)
+		why = "created over the session's runtime directory";
+	else if (box_cgroup_stale(box))
+		why = "its cgroup went with an ended login session";
+	else if (layout > 0 && !pack_box_home_bound(box, p))
+		why = p->privhome ? "created without its private home"
+				  : "created over the host's ~/.local/bin";
+	else
 		return 0;
-	tracef("%s: %s — making it again", box,
-	       layout == 0 ? "created over the session's runtime directory"
-			   : "its cgroup went with an ended login session");
+	tracef("%s: %s — making it again", box, why);
 	kb_argv_add(&r, "podman");
 	kb_argv_add(&r, "rm");
 	kb_argv_add(&r, "-f");
@@ -870,13 +1040,24 @@ int pack_box_start(const char *box)
 	 * end. Composing is idempotent: the daemon reference-counts its mounts,
 	 * so a box that IS composed costs one round trip and nothing else.
 	 */
-	{
+	if (!strncmp(p.base, "pack:", 5)) {
 		char merged[MAX_LINE];
+		int rc = pack_compose(box, p.base + 5, merged, sizeof(merged));
 
-		if (!strncmp(p.base, "pack:", 5) &&
-		    pack_compose(box, p.base + 5, merged, sizeof(merged)) != 0)
-			kb_warn("%s: could not compose its packs: %s", box,
-				merged);
+		/* A ROOT THAT COULD NOT BE COMPOSED IS NOT STARTED. Over what
+		 * the container was made with, podman would run a stale root
+		 * left mounted by an earlier compose, or none at all. */
+		if (rc < 0)
+			pack_box_set_error("kdos-packd is not running — no pack "
+					   "can be mounted");
+		else if (rc > 0)
+			pack_box_set_error("its packs could not be composed: %s",
+					   merged[0] ? merged : "kdos-packd gave "
+					   "no reason");
+		if (rc != 0) {
+			kb_warn("%s: %s", box, g_box_err);
+			return 1;
+		}
 	}
 
 	kb_argv_add(&a, "podman");

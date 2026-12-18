@@ -842,6 +842,27 @@ static void enter_wait(const char *box)
 	}
 }
 
+/*
+ * The box's filtered session bus, its keeper's proxy, as a launch gets it
+ * (main.c's launch_prepare): without it xdg-open and every program that
+ * talks to the portals fail in the shell. Only when the session's own bus is
+ * there to proxy; with none (a console login, a test) the shell gets no bus
+ * rather than waiting out a keeper that cannot start.
+ */
+static void enter_bus(const char *box, KbArgv *a)
+{
+	char up[MAX_LINE + 8], why[256], bus[512];
+	struct stat st;
+
+	snprintf(up, sizeof(up), "%s/bus", box_rundir());
+	if (stat(up, &st) != 0 || !S_ISSOCK(st.st_mode) ||
+	    keeper_ensure(box, why, sizeof(why)) != 0 ||
+	    rundir_inbox_path(box, box_layout_private(box) == 1,
+			      BOX_PROXY_LEAF, bus, sizeof(bus)) != 0)
+		return;
+	kb_argv_addf(a, "--env=DBUS_SESSION_BUS_ADDRESS=unix:path=%s", bus);
+}
+
 static int cmd_box_enter(int argc, char **argv)
 {
 	Profile p;
@@ -899,6 +920,7 @@ static int cmd_box_enter(int argc, char **argv)
 		kb_argv_addf(&a, "--user=%u:%u", (unsigned)getuid(),
 			     (unsigned)getgid());
 		kb_argv_addf(&a, "--workdir=%s", kb_home_dir());
+		enter_bus(box, &a);
 		kb_argv_addf(&a, "--env=KDOS_BOX=%s", box);
 		kb_argv_add(&a, box);
 		if (argc > 1) {
@@ -1350,7 +1372,7 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 	 * take: exported, it is a Start menu row that runs nothing and a shim
 	 * whose name every shell reads as a flag. */
 	if (!name_ok(box) || !app || !*app || app[0] == '-')
-		kb_die("usage: kdos-box %s <box> <app>",
+		usage_die("usage: kdos-box %s <box> <app>",
 		       undo ? "unexport" : "export");
 	/* A box that is not a container, a profile or an installed pack's id
 	 * — the boxes `kdos-box run` accepts — is a typo, and an export of it
@@ -1676,19 +1698,58 @@ static int cmd_box_import(int argc, char **argv)
 /* ── snapshots ─────────────────────────────────────────────────────────── */
 
 /*
+ * A BOX'S UPPER IS NOT ALL THE USER'S. What the box's root wrote there belongs
+ * to a subordinate uid (its /etc/hosts, a package's files), which the user
+ * can neither read nor remove; only the user namespace the box runs in maps
+ * them. A copy or a removal in that tree is therefore `podman unshare`, never
+ * the user's own cp or unlink, either of which stops at the first such file.
+ * Overlay's own markers are `trusted.*` attributes, which no user namespace
+ * can read or write, so a directory the box made opaque is copied as a plain
+ * one: after a rollback the packs' files under it show through again.
+ */
+static int userns_tree(const char *op, const char *from, const char *to)
+{
+	KbArgv a = {0};
+
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "unshare");
+	if (!strcmp(op, "cp")) {
+		kb_argv_add(&a, "cp");
+		kb_argv_add(&a, "-a");
+		kb_argv_add(&a, "--");
+		kb_argv_addf(&a, "%s/.", from);
+		kb_argv_add(&a, to);
+	} else {
+		kb_argv_add(&a, "rm");
+		kb_argv_add(&a, "-rf");
+		kb_argv_add(&a, "--");
+		kb_argv_add(&a, from);
+	}
+	kb_argv_end(&a);
+	return kb_run(&a);
+}
+
+int box_tree_remove(const char *path)
+{
+	if (!kb_path_exists(path) || kb_rmtree(path) == 0)
+		return 0;
+	return userns_tree("rm", path, NULL) == 0 && !kb_path_exists(path) ? 0 : -1;
+}
+
+/*
  * A SNAPSHOT IS A COPY OF THE UPPER, and the cost is stated rather than
  * hidden: on ext4 that is a full copy of everything the box has written. It is
  * not a pack, because a pack cannot be written back into an upper without
  * being mounted, and a rollback that needed the daemon to be running would
  * fail exactly when a box is broken. `freeze` is the pack export and is the
- * other verb.
+ * other verb. A copy that fails leaves no snapshot: a half-copied one would
+ * be listed, and rolled back to, as if it were whole.
  */
 static int cmd_box_snapshot(const char *box, const char *tag)
 {
 	char *bd = box_dir(box);
 	char from[MAX_LINE], to[MAX_LINE];
 	char stamp[32];
-	KbArgv a = {0};
 
 	if (!name_ok(box))
 		kb_die(BOX_NAME_RULE);
@@ -1710,15 +1771,14 @@ static int cmd_box_snapshot(const char *box, const char *tag)
 		kb_die("%s has nothing written to snapshot", box);
 	if (kb_path_exists(to))
 		kb_die("%s already has a snapshot called %s", box, tag);
-	kb_mkdir_p(to);
-
-	kb_argv_add(&a, "cp");
-	kb_argv_add(&a, "-a");
-	kb_argv_addf(&a, "%s/.", from);
-	kb_argv_add(&a, to);
-	kb_argv_end(&a);
-	if (kb_run(&a) != 0)
-		kb_die("could not copy %s", from);
+	if (kb_mkdir_p(to) != 0)
+		kb_die("cannot make %s: %s", to, strerror(errno));
+	if (userns_tree("cp", from, to) != 0) {
+		if (box_tree_remove(to) != 0)
+			kb_die("could not copy %s, and the partial snapshot %s "
+			       "could not be removed", from, to);
+		kb_die("could not copy %s; no snapshot was made", from);
+	}
 	printf("%s snapshot %s (%s)\n", box, tag, kb_human_size(dir_bytes(to)));
 	return 0;
 }
@@ -1746,37 +1806,65 @@ static int cmd_box_snapshots(const char *box)
 	return 0;
 }
 
+/*
+ * THE SNAPSHOT IS COPIED BESIDE THE UPPER AND THEN SWAPPED IN, so a copy
+ * that fails leaves the upper as it was. The box's stack is released first:
+ * an upper replaced under a mounted overlay is a box that reads half of each.
+ */
 static int cmd_box_rollback(const char *box, const char *tag)
 {
 	char *bd = box_dir(box);
-	char from[MAX_LINE], upper[MAX_LINE];
-	KbArgv a = {0};
+	char from[MAX_LINE], upper[MAX_LINE], next[MAX_LINE], old[MAX_LINE];
 	char state[64];
+	Profile p;
 
 	if (!name_ok(box) || !tag || !name_ok(tag))
-		kb_die("usage: kdos-box rollback <box> <tag>");
+		usage_die("usage: kdos-box rollback <box> <tag>");
 	snprintf(from, sizeof(from), "%s/snapshots/%s", bd, tag);
 	snprintf(upper, sizeof(upper), "%s/upper", bd);
+	snprintf(next, sizeof(next), "%s/upper.rollback", bd);
+	snprintf(old, sizeof(old), "%s/upper.old", bd);
 	free(bd);
 	if (!kb_is_dir(from))
 		kb_die("%s has no snapshot called %s", box, tag);
 
-	/* The upper is a live overlay layer. Replacing it under a running
-	 * container is how a box ends up with half of each. */
 	box_state(box, state, sizeof(state));
-	if (!strcmp(state, "running"))
-		kb_die("%s is running — `kdos-box stop %s` first", box, box);
+	if (!strcmp(state, "running") || !strcmp(state, "stopping"))
+		kb_die("%s is %s — `kdos-box stop %s` first", box, state, box);
+	profile_load(&p, box);
+	if (!strncmp(p.base, "pack:", 5)) {
+		char req[256], msg[512];
+		int rc;
 
-	if (kb_rmtree(upper) != 0)
-		kb_warn("could not clear %s", upper);
-	kb_mkdir_p(upper);
-	kb_argv_add(&a, "cp");
-	kb_argv_add(&a, "-a");
-	kb_argv_addf(&a, "%s/.", from);
-	kb_argv_add(&a, upper);
-	kb_argv_end(&a);
-	if (kb_run(&a) != 0)
-		kb_die("could not restore %s", tag);
+		snprintf(req, sizeof(req), "decompose %s", box);
+		rc = packd_ask(req, msg, sizeof(msg));
+		if (rc == 1 && !strstr(msg, "is not composed"))
+			kb_die("%s's root is still mounted and could not be "
+			       "released: %s", box, msg);
+	}
+
+	if (box_tree_remove(next) != 0 || box_tree_remove(old) != 0)
+		kb_die("cannot clear the leftovers of an earlier rollback in %s",
+		       next);
+	if (kb_mkdir_p(next) != 0)
+		kb_die("cannot make %s: %s", next, strerror(errno));
+	if (userns_tree("cp", from, next) != 0) {
+		box_tree_remove(next);
+		kb_die("could not copy %s; %s is as it was", tag, upper);
+	}
+	if (kb_is_dir(upper) && rename(upper, old) != 0) {
+		box_tree_remove(next);
+		kb_die("cannot move %s aside: %s", upper, strerror(errno));
+	}
+	if (rename(next, upper) != 0) {
+		int e = errno;
+
+		rename(old, upper);
+		box_tree_remove(next);
+		kb_die("cannot put %s in place: %s", tag, strerror(e));
+	}
+	if (box_tree_remove(old) != 0)
+		kb_warn("the replaced layer %s could not be removed", old);
 	printf("%s rolled back to %s\n", box, tag);
 	return 0;
 }
@@ -1827,6 +1915,8 @@ static int cmd_box_stop(const char *const *boxes, int n)
 			kb_warn("%s stopped, and processes it started are still "
 				"alive", up[i]);
 	}
+	for (int i = 0; i < n; i++)
+		pack_box_release(boxes[i]);
 	free(up);
 	return left || missing ? 1 : 0;
 }
@@ -2312,10 +2402,9 @@ int box_main(int argc, char **argv)
 		return cmd_box_import(argc - 1, argv + 1);
 	if (BCMD("clone") && argc > 2) {
 		Profile src;
-		char kv[320];
+		char kv[320], from[MAX_LINE], to[MAX_LINE];
 		char *cargv[2];
 		char *bd, *nd;
-		KbArgv a = {0};
 		int has;
 
 		if (!name_ok(argv[1]) || !name_ok(argv[2]))
@@ -2331,17 +2420,42 @@ int box_main(int argc, char **argv)
 		if (cmd_box_create(2, cargv) != 0)
 			return 1;
 		/* A clone copies the WORK as well as the software; that is the
-		 * difference between `clone` and `create base=box:<name>`. */
+		 * difference between `clone` and `create base=box:<name>`. The
+		 * copy is made in the box's user namespace, as a snapshot's is,
+		 * into a new box whose stack is released first, so no overlay
+		 * reads its upper while it is written. A store box has no upper
+		 * and its clone copies nothing. A copy that fails is a failed
+		 * clone, its partial upper removed: the new box would otherwise
+		 * start with part of the work and nothing to say which part. */
 		bd = box_dir(argv[1]);
 		nd = box_dir(argv[2]);
-		kb_argv_add(&a, "cp");
-		kb_argv_add(&a, "-a");
-		kb_argv_addf(&a, "%s/upper/.", bd);
-		kb_argv_addf(&a, "%s/upper", nd);
-		kb_argv_end(&a);
-		kb_run(&a);
+		snprintf(from, sizeof(from), "%s/upper", bd);
+		snprintf(to, sizeof(to), "%s/upper", nd);
 		free(bd);
 		free(nd);
+		if (kb_is_dir(from)) {
+			if (!strncmp(src.base, "pack:", 5)) {
+				char req[256], msg[512];
+
+				snprintf(req, sizeof(req), "decompose %s", argv[2]);
+				if (packd_ask(req, msg, sizeof(msg)) == 1 &&
+				    !strstr(msg, "is not composed"))
+					kb_die("%s's root is mounted and could not be "
+					       "released, so %s's work was not "
+					       "copied into it: %s", argv[2],
+					       argv[1], msg);
+			}
+			if (kb_mkdir_p(to) != 0 ||
+			    userns_tree("cp", from, to) != 0) {
+				if (box_tree_remove(to) != 0)
+					kb_die("could not copy %s's work into %s, "
+					       "and the partial copy %s could not "
+					       "be removed", argv[1], argv[2], to);
+				kb_die("could not copy %s's work; %s was created "
+				       "with an empty writable layer", argv[1],
+				       argv[2]);
+			}
+		}
 		printf("%s cloned to %s\n", argv[1], argv[2]);
 		return 0;
 	}
@@ -2519,5 +2633,17 @@ int box_main(int argc, char **argv)
 		}
 		return cmd_box_gc(dry, end);
 	}
-	return box_usage(stderr, 2);
+	/* A command named above reaches here only short of its operands: it
+	 * exists, so the usage shows what it takes rather than calling it
+	 * unknown. */
+	if (BCMD("apps") || BCMD("export") || BCMD("unexport") ||
+	    BCMD("clone") || BCMD("snapshot") || BCMD("snapshots") ||
+	    BCMD("rollback") || BCMD("start") || BCMD("stop") ||
+	    BCMD("restart") || BCMD("profile"))
+		return box_usage(stderr, 2);
+	/* One line, not the usage: the whole usage would bury the one word
+	 * that was wrong. */
+	fprintf(stderr, "kdos-box: unknown command '%s' — try: kdos-box help\n",
+		cmd);
+	return 2;
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kqtquickcharts
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 90deb25fd1c1df5cc36f6aa8ebc393174212580c3fd4d1c2cc47d6197c308151  kqtquickcharts-26.08.2.tar.xz
+sha256      = 9144bb49e08ce699bfb468b7c2db9c26f913657a326ee54a2ffb2635f1fc77b7  kqtquickcharts-26.12.0.tar.xz
 description = KDE QtQuick chart components — the line and bar charts in KTouch's statistics
 homepage    = https://invent.kde.org/libraries/kqtquickcharts
 license     = LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL

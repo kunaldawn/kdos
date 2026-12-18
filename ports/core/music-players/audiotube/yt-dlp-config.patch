@@ -1,0 +1,58 @@
+Subject: Take the JavaScript runtimes from yt-dlp's configuration files
+
+YouTube hides most stream addresses behind JavaScript challenges, which
+yt-dlp solves only with a JavaScript runtime it is allowed to use, and
+its built-in default allows Deno alone. A system that provides another
+runtime names it in yt-dlp's configuration files, as
+`--js-runtimes quickjs`, but YoutubeDL reads no configuration file, so
+AudioTube's downloader, built with no options, finds no runtime there
+and every song whose stream needs a challenge solved fails to play.
+
+Read the configuration files through yt_dlp.parse_options, as the
+yt-dlp command does, and give the downloader the two settings it needs
+for the challenges: js_runtimes and remote_components. The command's
+other options are not taken. With no configuration file both are
+YoutubeDL's defaults, so nothing changes there.
+
+To offer upstream: multimedia/audiotube, reading the JavaScript runtimes from yt-dlp's configuration.
+
+--- a/src/ytmusic.cpp
++++ b/src/ytmusic.cpp
+@@ -60,12 +60,36 @@
+     py::object get_ytdl() {
+         // lazy initialization
+         if (ytdl.is_none()) {
+-             ytdl = py::module::import("yt_dlp").attr("YoutubeDL")(py::dict());
++             auto yt_dlp = py::module::import("yt_dlp");
++             ytdl = yt_dlp.attr("YoutubeDL")(ytdl_params(yt_dlp));
+         }
+ 
+         return ytdl;
+     }
+ 
++    // The JavaScript runtimes and remote components that yt-dlp's
++    // configuration files name, which yt-dlp needs to solve YouTube's
++    // challenges. YoutubeDL reads no configuration file itself; the
++    // yt-dlp command does, through parse_options. This interpreter's
++    // sys.argv holds no arguments, so parse_options reads the
++    // configuration files alone. The other options are the command's,
++    // and are not taken. Without configuration files the defaults are
++    // YoutubeDL's own.
++    static py::dict ytdl_params(const py::module &yt_dlp) {
++        py::dict params;
++        try {
++            const auto options = yt_dlp.attr("parse_options")().attr("ydl_opts").cast<py::dict>();
++            for (const char *key : {"js_runtimes", "remote_components"}) {
++                if (options.contains(key)) {
++                    params[key] = options[key];
++                }
++            }
++        } catch (const py::error_already_set &error) {
++            std::cerr << "Could not read the yt-dlp configuration: " << error.what() << std::endl;
++        }
++        return params;
++    }
++
+ public:
+     py::module ytmusicapi_module;
+ 

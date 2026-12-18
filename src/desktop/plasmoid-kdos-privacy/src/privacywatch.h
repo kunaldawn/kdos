@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QProcess>
 #include <QTimer>
@@ -72,7 +73,9 @@ private:
     bool m_stopping = false;
     QString m_problem;
     int m_backoffMs = 0;
-    qint64 m_startedMs = 0;
+    /* Since the helper started, on a monotonic clock: a wall clock stepped
+     * back would make every run look short and hold the restart back. */
+    QElapsedTimer m_running;
 };
 
 } // namespace Kdos

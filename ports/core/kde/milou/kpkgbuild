@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = milou
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 8fca3d90574476c70d258f30b9af9714a71e57270534ece203fdfb5ba8bcae15  milou-6.8.2.tar.xz
+sha256      = 92234f562f60a3020689ed23304efd9946fa0e44de5606c83051b5f5b76e0f17  milou-6.8.4.tar.xz
 description = KRunner search results view, as a QML module and a Plasma search applet
 homepage    = https://invent.kde.org/plasma/milou
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND CC0-1.0

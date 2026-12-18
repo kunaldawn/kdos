@@ -1,5 +1,7 @@
 Subject: processcore: root the application model at an elogind login cgroup
 
+To offer upstream: plasma/libksysguard.
+
 diff --git a/processcore/application_data_model.cpp b/processcore/application_data_model.cpp
 --- a/processcore/application_data_model.cpp
 +++ b/processcore/application_data_model.cpp

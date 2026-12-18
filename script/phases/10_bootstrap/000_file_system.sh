@@ -89,7 +89,7 @@ done
 # Only paths this manifest lists are deleted, and the sweep does not consult the
 # package database: a file a package installed over one of them still goes.
 # The manifest is rewritten AFTER the copy, from fs/ itself. A link is provided even
-# when its target is outside fs/ (etc/mtab, usr/lib64), hence -e OR -L.
+# when its target is not in fs/ (etc/mtab points into /proc), hence -e OR -L.
 MANIFEST="$SYSROOT/var/lib/kdos/fs-manifest"
 if [ -f "$MANIFEST" ]; then
     while IFS= read -r rel; do

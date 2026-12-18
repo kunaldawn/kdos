@@ -343,6 +343,19 @@ private Q_SLOTS:
         QVERIFY(fakes->notifications.closed.isEmpty());
         QVERIFY(memory().isEmpty());
     }
+
+    void aSignalDuringACallStillStopsIt()
+    {
+        /* SIGTERM lands while a look's call is out and nothing answers it.
+         * The call runs to its timeout, and the program exits at once after,
+         * not at the end of the five-minute wait a failed look starts. */
+        start();
+        QTRY_VERIFY(fakes->power.knocksCalls > 0);
+        fakes->power.answerKnocks = false;
+        const int seen = fakes->power.knocksCalls;
+        QTRY_VERIFY(fakes->power.knocksCalls > seen);
+        stop();
+    }
 };
 
 QTEST_GUILESS_MAIN(FwaskTest)

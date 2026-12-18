@@ -222,7 +222,7 @@ static void handle(int c, char *line, uid_t uid)
 		else
 			dprintf(c, "err %s\n", msg);
 	} else if (!strcmp(tok[0], "decompose") && ntok == 2) {
-		if (kd_decompose(tok[1], msg, sizeof(msg)) == 0)
+		if (kd_decompose(tok[1], uid, msg, sizeof(msg)) == 0)
 			dprintf(c, "ok %s\n", msg);
 		else
 			dprintf(c, "err %s\n", msg);
@@ -290,6 +290,7 @@ static int serve(void)
 
 	kd_scan();
 	kd_adopt();
+	kd_repair_homes();
 	{
 		int again = kd_regraft();
 		if (again)
@@ -454,13 +455,14 @@ static int fixture(int argc, char **argv)
 
 /*
  * The graft record over a store, with every mount pretended and every link
- * and record line real: `--fixture-graft STORE ID` is the `graft` verb,
+ * and record line real: `--fixture-graft STORE ID [UID]` is the `graft`
+ * verb from UID (the caller's own when not given),
  * `--fixture-ungraft STORE ID` the `ungraft` verb, and `--fixture-start
  * STORE` is what the daemon does to a root before its first request.
  * $KDOS_PACK_SHARE and $KDOS_PACK_HOME say where the links go, so two share
  * directories over one store are two slots over one shared store.
  */
-static int fixture_graft(const char *store, const char *id, int un)
+static int fixture_graft(const char *store, const char *id, int un, uid_t uid)
 {
 	char msg[512];
 	int i;
@@ -482,11 +484,144 @@ static int fixture_graft(const char *store, const char *id, int un)
 		return 0;
 	}
 	i = kd_id_ok(id) ? kd_find(id) : -1;
-	if (i < 0 || kd_graft(i, getuid(), msg, sizeof(msg)) != 0) {
+	if (i < 0 || kd_graft(i, uid, msg, sizeof(msg)) != 0) {
 		fprintf(stderr, "kdos-packd: %s\n", i < 0 ? "no such pack" : msg);
 		return 1;
 	}
 	printf("%s\n", msg);
+	return 0;
+}
+
+/*
+ * `--fixture-userdir BASE REL UID` is the walk a compose makes below a
+ * user's home, made as whoever runs it (in a user namespace's root, a uid
+ * that owns what it made and can give it away), and prints each component's
+ * owner. `--fixture-repair HOME UID` is the start's repair of one home.
+ * `--fixture-adopt STORE MOUNTS` is a restart over a mount table: the boxes
+ * the table holds, and the references they keep on each pack.
+ */
+static int fixture_dirs(int argc, char **argv)
+{
+	char msg[512];
+	uid_t uid = (uid_t)strtoul(argv[argc - 1], NULL, 10);
+	gid_t gid = (gid_t)-1;
+
+	if (!strcmp(argv[1], "--fixture-repair")) {
+		printf("repaired %d\n", kd_repair_home(argv[2], uid, gid));
+		return 0;
+	}
+	if (kd_user_dir(argv[2], argv[3], uid, gid, 1, NULL, msg,
+			sizeof(msg)) != 0) {
+		fprintf(stderr, "kdos-packd: %s\n", msg);
+		return 1;
+	}
+	return 0;
+}
+
+/*
+ * `--fixture-overlay DIR UID` composes box `t` over DIR/lower, its layer
+ * under DIR/home and its root under DIR/run, and between the walk and the
+ * mount replaces root, upper and work with links to DIR/victim,
+ * DIR/victim-up and DIR/victim-wk: the swap a user may make in a tree that
+ * is theirs. With `unmount` it mounts with no swap, then unmounts once with
+ * the box directory a link to DIR/victim-m and once without. With `plain`
+ * it only mounts, over KDOS's kernel defaults for overlay (index and
+ * metacopy on), for a test that changes the layer between two mounts. Needs
+ * the right to mount.
+ */
+static char fixture_ovl_dir[KD_PATH];
+
+static void fixture_swap(const char *rel, const char *victim)
+{
+	char from[KD_PATH * 2], to[KD_PATH * 2 + 8], at[KD_PATH * 2];
+
+	snprintf(from, sizeof(from), "%s/%s", fixture_ovl_dir, rel);
+	snprintf(to, sizeof(to), "%s.real", from);
+	snprintf(at, sizeof(at), "%s/%s", fixture_ovl_dir, victim);
+	if (rename(from, to) != 0 || symlink(at, from) != 0)
+		fprintf(stderr, "kdos-packd: swap %s: %s\n", rel, strerror(errno));
+}
+
+static void fixture_swap_all(void)
+{
+	fixture_swap("run/kdos/boxes/t/root", "victim");
+	fixture_swap("home/.local/share/kdos/boxes/t/upper", "victim-up");
+	fixture_swap("home/.local/share/kdos/boxes/t/work", "victim-wk");
+}
+
+static int fixture_overlay(const char *dir, uid_t uid, const char *mode)
+{
+	char msg[512], home[KD_PATH], run[KD_PATH], lower[KD_PATH];
+	int unmount = mode && !strcmp(mode, "unmount");
+
+	kb_strlcpy(fixture_ovl_dir, dir, sizeof(fixture_ovl_dir));
+	snprintf(home, sizeof(home), "%s/home", dir);
+	snprintf(run, sizeof(run), "%s/run", dir);
+	snprintf(lower, sizeof(lower), "%s/lower", dir);
+	if (mode && !strcmp(mode, "plain"))
+		kd_ovl_defaults = "index=on,metacopy=on,redirect_dir=on";
+	else if (!unmount)
+		kd_before_mount = fixture_swap_all;
+	if (kd_box_mount(home, ".local/share/kdos/boxes/t", run, "t", lower,
+			 uid, (gid_t)-1, msg, sizeof(msg)) != 0) {
+		fprintf(stderr, "kdos-packd: %s\n", msg);
+		return 1;
+	}
+	if (!unmount)
+		return 0;
+	/* The box directory replaced by a link to DIR/victim-m, whose `root`
+	 * is a mount: the unmount must not reach it. Then put back. */
+	fixture_swap("run/kdos/boxes/t", "victim-m");
+	printf("unmount through a link: %s\n",
+	       kd_box_unmount(run, "t", uid, (gid_t)-1, msg, sizeof(msg))
+		       ? "refused" : "done");
+	{
+		char t[KD_PATH * 2], real[KD_PATH * 2 + 8];
+
+		snprintf(t, sizeof(t), "%s/run/kdos/boxes/t", dir);
+		snprintf(real, sizeof(real), "%s.real", t);
+		if (unlink(t) != 0 || rename(real, t) != 0)
+			fprintf(stderr, "kdos-packd: put back: %s\n",
+				strerror(errno));
+	}
+	printf("unmount: %s\n",
+	       kd_box_unmount(run, "t", uid, (gid_t)-1, msg, sizeof(msg))
+		       ? msg : "done");
+	return 0;
+}
+
+static int fixture_adopt(const char *store, const char *mounts)
+{
+	char msg[512];
+
+	kd_fixture = 1;
+	setenv("KDOS_PACK_STORE", store, 1);
+	setenv("KDOS_PACK_MEDIUM", "/nonexistent", 1);
+	kd_scan();
+	kd_adopt_from(mounts);
+	fflush(stdout);
+	reply_status(STDOUT_FILENO);
+	for (int i = 0; i < kd_npack; i++)
+		printf("refs\t%s\t%d\n", kd_pack[i].meta.id, kd_pack[i].refs);
+	for (int i = 0; i < kd_npack; i++)
+		if (kd_pack[i].refs && kd_rollback(kd_pack[i].meta.id, msg,
+						   sizeof(msg)) != 0)
+			printf("rollback\t%s\n", msg);
+	/* The next request rescans, and the last box adopted is released by
+	 * its own user and by no other. */
+	kd_scan();
+	if (kd_nbox) {
+		char name[64];
+		uid_t uid = kd_box[kd_nbox - 1].uid;
+
+		kb_strlcpy(name, kd_box[kd_nbox - 1].name, sizeof(name));
+		if (kd_decompose(name, uid + 1, msg, sizeof(msg)) != 0)
+			printf("decompose\t%s\n", msg);
+		if (kd_decompose(name, uid, msg, sizeof(msg)) == 0)
+			printf("decompose\t%s\n", msg);
+	}
+	for (int i = 0; i < kd_npack; i++)
+		printf("after\t%s\t%d\n", kd_pack[i].meta.id, kd_pack[i].refs);
 	return 0;
 }
 
@@ -498,23 +633,46 @@ int main(int argc, char **argv)
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
 		return fixture(argc - 2, argv + 2);
 	}
-	if (argc == 4 && !strcmp(argv[1], "--fixture-graft")) {
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--fixture-graft")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], argv[3], 0);
+		return fixture_graft(argv[2], argv[3], 0,
+				     argc == 5 ? (uid_t)strtoul(argv[4], NULL, 10)
+					       : getuid());
 	}
 	if (argc == 4 && !strcmp(argv[1], "--fixture-ungraft")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], argv[3], 1);
+		return fixture_graft(argv[2], argv[3], 1, getuid());
 	}
 	if (argc == 3 && !strcmp(argv[1], "--fixture-start")) {
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
-		return fixture_graft(argv[2], NULL, 0);
+		return fixture_graft(argv[2], NULL, 0, getuid());
+	}
+	if (argc == 5 && !strcmp(argv[1], "--fixture-userdir")) {
+		quiet = 1;
+		return fixture_dirs(argc, argv);
+	}
+	if (argc == 4 && !strcmp(argv[1], "--fixture-repair")) {
+		quiet = 1;
+		return fixture_dirs(argc, argv);
+	}
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--fixture-overlay")) {
+		quiet = 1;
+		return fixture_overlay(argv[2], (uid_t)strtoul(argv[3], NULL, 10),
+				       argc == 5 ? argv[4] : NULL);
+	}
+	if (argc == 4 && !strcmp(argv[1], "--fixture-adopt")) {
+		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
+		return fixture_adopt(argv[2], argv[3]);
 	}
 	if (argc > 1) {
 		fprintf(stderr, "usage: kdos-packd [--fixture STORE [MEDIUM]]\n"
-				"       kdos-packd --fixture-graft STORE ID\n"
+				"       kdos-packd --fixture-graft STORE ID [UID]\n"
 				"       kdos-packd --fixture-ungraft STORE ID\n"
 				"       kdos-packd --fixture-start STORE\n"
+				"       kdos-packd --fixture-userdir BASE REL UID\n"
+				"       kdos-packd --fixture-repair HOME UID\n"
+				"       kdos-packd --fixture-adopt STORE MOUNTS\n"
+				"       kdos-packd --fixture-overlay DIR UID [unmount|plain]\n"
 				"\nThe daemon takes no other argument. Talk to it\n"
 				"on %s; every verb takes an id out of the list it\n"
 				"publishes, and none takes a path.\n", KD_SOCKET);

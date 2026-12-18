@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = knewstuff
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = c944c39ea454b956d0a71e6fe3d790aea46bd38447ea231ca21f3167f8dc1252  knewstuff-6.31.0.tar.xz
+sha256      = 91ee15856bb831d1f4022fb45c8b29b15be6e9330bbc8447fadeee9d6f16ab27  knewstuff-6.32.0.tar.xz
 description = KDE Frameworks: downloading and installing add-on content
 homepage    = https://invent.kde.org/frameworks/knewstuff
 license     = LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND CC0-1.0

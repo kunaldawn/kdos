@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = dragon-media-backend
+version     = 0.90.1
+release     = 1
+source      = https://download.kde.org/unstable/$name/$name-$version.tar.xz
+sha256      = accec83b29d0a55cf4f70de1bc32b3d7d876fe76c033fda94a376e9181c2d9a3  dragon-media-backend-0.90.1.tar.xz
+description = KDE audio playback library for music players — FFmpeg decoding, PipeWire, PulseAudio and SDL output, spectrum data, audio CDs
+homepage    = https://invent.kde.org/libraries/dragon-media-backend
+license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (LGPL-2.1-only OR LicenseRef-KDE-Accepted-LGPL) AND MIT AND Zlib AND BSD-3-Clause AND CC0-1.0 AND CC-BY-SA-4.0
+depends     = cmake ninja pkgconf extra-cmake-modules qt6-qtbase qt6-qtdeclarative kcoreaddons ki18n kio qcoro sdl3 ffmpeg kissfft pipewire libpulse libcdio

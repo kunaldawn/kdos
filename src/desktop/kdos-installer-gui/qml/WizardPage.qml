@@ -15,6 +15,14 @@
  * Whatever takes the keyboard focus inside the page is scrolled into view,
  * with a spacing to spare: Tab onto a field below the fold would otherwise
  * leave the field being typed into hidden under the page's bottom edge.
+ *
+ * Every Kirigami.Heading in the page, a form's labels and section titles
+ * among them (Kirigami.FormLayout draws both as headings), is set in the
+ * fixed-width font, so the page's headings wear the terminal look without
+ * each page asking for it. The heading over the page is the
+ * window's, a prompt drawn by Main from `heading`. The font is set when the
+ * page is made and again each time it is shown, which reaches a heading
+ * made since, such as one a Repeater or a Loader added.
  */
 
 import QtQuick
@@ -59,6 +67,26 @@ QQC2.ScrollView {
             y = r.y - spare;
         }
         flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height));
+    }
+
+    /* Every Kirigami.Heading under `item` in the fixed-width font. */
+    function terminalHeadings(item) {
+        const kids = item.children;
+        for (let i = 0; i < kids.length; i++) {
+            if (kids[i] instanceof Kirigami.Heading) {
+                kids[i].font.family = Kirigami.Theme.fixedWidthFont.family;
+            }
+            terminalHeadings(kids[i]);
+        }
+    }
+
+    Component.onCompleted: terminalHeadings(column)
+
+    Connections {
+        target: page
+        function onEntered() {
+            page.terminalHeadings(column);
+        }
     }
 
     Connections {

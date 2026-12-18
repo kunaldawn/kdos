@@ -5,16 +5,19 @@ only when the icon theme has it, and a component with neither takes the
 icon of its first main desktop-entry category before package-x-generic.
 A catalogue that installs no icon files otherwise gives a non-null QIcon
 that draws nothing, and a stock name the theme lacks a placeholder.
+
+To offer upstream: plasma/plasma-workspace.
+
 ---
---- a/runners/appstream/appstreamrunner.cpp	2026-11-23 11:21:38.518160241 +0530
-+++ b/runners/appstream/appstreamrunner.cpp	2026-11-23 11:21:38.520278319 +0530
+--- a/runners/appstream/appstreamrunner.cpp
++++ b/runners/appstream/appstreamrunner.cpp
 @@ -15,6 +15,7 @@
  #include <QDesktopServices>
  #include <QDir>
  #include <QFileInfo>
 +#include <QHash>
  #include <QIcon>
- #include <QTimer>
+ #include <QThread>
  
 @@ -38,33 +39,64 @@
      setMinLetterCount(2);

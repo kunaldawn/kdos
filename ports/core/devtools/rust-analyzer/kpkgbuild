@@ -9,12 +9,12 @@
 # ---------------------------------
 
 name        = rust-analyzer
-version     = 2026.09.21
+version     = 2026.11.30
 release     = 1
 _tag        = ${version//./-}
 source      = $name-$version.tar.gz::https://github.com/rust-lang/rust-analyzer/archive/refs/tags/$_tag.tar.gz
-sha256      = 7bdf8f0d86a99451bb2b04b5d58de08731caab41cd3993cf51256cfb45887618  rust-analyzer-2026.09.21.tar.gz
-sha256      = 4db091c82086679801b5aa8b375af4274095ce7683c11cb733b92b28e97c895d  rust-analyzer-vendor-2026.09.21.tar.xz
+sha256      = 886d2e215d9ea3e72e1d3f4ebf312dc979bbea62ab1c5e19b701194e2a504842  rust-analyzer-2026.11.30.tar.gz
+sha256      = af7571dfb5886e932813a7a49b894c7535a89ebf575a7a85e991bacc79422c20  rust-analyzer-vendor-2026.11.30.tar.xz
 description = The Rust language server
 homepage    = https://rust-analyzer.github.io/
 license     = MIT OR Apache-2.0

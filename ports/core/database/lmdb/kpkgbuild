@@ -9,10 +9,11 @@
 # ---------------------------------
 
 name        = lmdb
-version     = 0.9.36
+version     = 0.9.37
 release     = 1
+series      = 0.9
 source      = $name-$version.tar.gz::https://git.openldap.org/openldap/openldap/-/archive/LMDB_$version/openldap-LMDB_$version.tar.gz
-sha256      = 90a595ea500074af61b213464452d8d212405261094667a686357467ae7b57b9  lmdb-0.9.36.tar.gz
+sha256      = d184ab085d8b9705749b76f310b508152cb5884d92a2777e647fb6cbc77d185b  lmdb-0.9.37.tar.gz
 description = Lightning Memory-Mapped Database: an embedded B+tree key-value store, and its mdb_* tools
 homepage    = https://www.symas.com/mdb
 license     = OLDAP-2.8

@@ -24,14 +24,20 @@ case "$1" in
         # of most UTF-8 punctuation, so one em dash leaves a lone lead byte
         # in the file and grep calls /var/log/messages binary. ASCII control
         # characters are still escaped as `^x`.
-        # syslogd creates a missing log file 0644 and keeps the mode of an
-        # existing one across rotation, so these three are made root-only
-        # here. Left to syslogd, every account could read who ran sudo and
-        # which logins failed (auth.log), and the kernel's lines that dmesg
-        # refuses it (kern.log, and messages, which takes kern.* too).
+        # syslogd creates a missing log file 0644 root:root, so these three
+        # are made root:wheel 0640 here; at each rotation it recreates the
+        # file with the old mode but as root:root, and the notify script in
+        # syslog.conf (/usr/libexec/sysklogd/rotated) gives the group back.
+        # Left to syslogd, every account could
+        # read who ran sudo and which logins failed (auth.log), and the
+        # kernel's lines that dmesg refuses it (kern.log, and messages, which
+        # takes kern.* too). wheel may already read all of it through sudo,
+        # and the group read is what lets KSystemLog, which runs as the
+        # person, open them; an account outside wheel reads none of them.
         for _log in /var/log/auth.log /var/log/kern.log /var/log/messages; do
             [ -e "$_log" ] || : > "$_log"
-            chmod 600 "$_log"
+            chown root:wheel "$_log"
+            chmod 640 "$_log"
         done
         # -l on a boot without `quiet`: syslogd otherwise turns the kernel's
         # console logging off when it opens the kernel log, and a verbose

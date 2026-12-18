@@ -7,7 +7,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGE_NAME = "kdos-base-test"
 RESULTS_FILE = os.path.join(REPO_ROOT, "testing", "test_results.json")
 LOGS_DIR = os.path.join(REPO_ROOT, "testing", "logs")
 
@@ -29,23 +28,42 @@ def get_ports():
                 ports.append(entry)
     return sorted(ports)
 
+def lib(*args, env=None):
+    """Run a script/lib helper from the tree's root and return its output."""
+    return subprocess.run([os.path.join(REPO_ROOT, "script", "lib", args[0]), *args[1:]],
+                          cwd=REPO_ROOT, env=env, check=True, text=True,
+                          stdout=subprocess.PIPE).stdout.strip()
+
+def sdk_image():
+    """The engine and the KDOS SDK image the ports are built in.
+
+    The image is KDOS_SDK when set, else the one ports/sdk.idx pins, pulled
+    the first time the engine does not hold it; script/lib/sdk.sh refuses a
+    tree that pins none. The SDK carries kpkg and the build tools, and its
+    package database is where `kpkg install` resolves dependencies from.
+    """
+    engine = os.environ.get("KDOS_ENGINE") or lib("engine.sh")
+    env = dict(os.environ, KDOS_ENGINE=engine)
+    lib("sdk.sh", "ensure", env=env)
+    return engine, os.environ.get("KDOS_SDK") or lib("sdk.sh", "ref")
+
+ENGINE = IMAGE = None
+
 def test_package(pkg):
     print(f"[TESTING] {pkg}...")
     log_file = os.path.join(LOGS_DIR, f"{pkg}.log")
-    
-    # Docker command
-    # We mount:
-    # - ports -> /ports (ReadOnly)
-    # - src -> /src (ReadOnly)
-    # Tmpfs for work, packages, and sources (to keep it clean)
+
+    # The recipe trees at the paths kpkg.conf's PORT_REPO names, read-only;
+    # its work, package and source directories are each a fresh tmpfs, so no
+    # run sees another's state.
     cmd = [
-        "docker", "run", "--rm", "--privileged",
-        "-v", f"{REPO_ROOT}/ports:/ports:ro",
-        "-v", f"{REPO_ROOT}/src:/src:ro",
+        ENGINE, "run", "--rm", "--pull=never", "--privileged",
+        "-v", f"{REPO_ROOT}/ports/core:/ports/core:ro",
+        "-v", f"{REPO_ROOT}/src:/ports/src:ro",
         "--tmpfs", "/var/cache/kpkg/work:exec,mode=1777",
         "--tmpfs", "/var/cache/kpkg/packages:exec,mode=1777",
         "--tmpfs", "/var/cache/kpkg/sources:exec,mode=1777",
-        IMAGE_NAME,
+        IMAGE,
         "kpkg", "install", "-f", pkg
     ]
     
@@ -90,7 +108,13 @@ def main():
         print("No packages found to test.")
         return
 
-    print(f"Starting test run for {len(pkgs)} packages...")
+    global ENGINE, IMAGE
+    try:
+        ENGINE, IMAGE = sdk_image()
+    except subprocess.CalledProcessError:
+        raise SystemExit("test_runner: no KDOS SDK image to build in (see script/lib/sdk.sh)")
+
+    print(f"Starting test run for {len(pkgs)} packages in {IMAGE}...")
     results = []
     
     with ThreadPoolExecutor(max_workers=args.parallel) as executor:

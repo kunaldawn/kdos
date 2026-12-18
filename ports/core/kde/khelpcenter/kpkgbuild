@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = khelpcenter
-version     = 26.08.2
+version     = 26.12.0
 release     = 2
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3be3417b8326ee49a02e83a6187698d777207f97d2ed8973b3375524798eb44c  khelpcenter-26.08.2.tar.xz
+sha256      = 06eb7b7e87472022abaad5af41c9f4f588e596adb74f93fc840155acf6fa39a3  khelpcenter-26.12.0.tar.xz
 description = Help centre — application handbooks, manual and info pages, with full-text search
 homepage    = https://apps.kde.org/help/
 license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only) AND GFDL-1.2-or-later AND CC0-1.0

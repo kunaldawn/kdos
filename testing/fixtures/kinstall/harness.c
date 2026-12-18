@@ -11,7 +11,11 @@
  *       the A/B decision for an erase plan on a disk of that size:
  *       `ab=<0|1> slot=<MiB> swap=<MiB> part_swap=<n> part_root=<n>`
  *   harness write <answers> <root>
- *       the login, look and keyboard writers into a fixture root
+ *       the login, look, screen-reader, keyboard and formats writers into
+ *       a fixture root
+ *   harness zone <zoneinfo> <zone>
+ *       the country ki_zone_country gives <zone>, and exit 0; exit 1 with
+ *       nothing printed for none
  *   harness seed <answers> <root> <home> <kdos>
  *       the Theme step's account run into <root><home>, with <kdos> as the
  *       program: its output, then `rc=<exit status>`
@@ -68,6 +72,12 @@
  *   harness udevmodel <udev-data-file> <sysfs-model>
  *       the model the probe shows for a disk whose sysfs model is
  *       <sysfs-model> and whose udev record is the file
+ *   harness clash <root> <old-name> <new-name>
+ *       the database under <root> the Accounts step refuses renaming
+ *       <old-name> onto, `/etc/passwd` or `/etc/group`, or `none`
+ *   harness reserved
+ *       the user names the answers check refuses, one per line, read as
+ *       kinstall reads them ($KDOS_LIVE_ROOT for /)
  *   harness copyfile <src> <dst>
  *       ki_copy_file, as the Bootloader step places a file on the ESP:
  *       exit 0 for a whole copy, 1 when it reports a failure
@@ -78,6 +88,20 @@
  *       a disk as a two-slot install leaves it (ESP, BIOS boot, an LVM
  *       physical volume of group kdos): its contents as the Summary names
  *       them, then the probe's JSON for it
+ *   harness packs <answers> <root> [<timeout-s>]
+ *       the Packs and Firmware steps into <root>, run by whatever `kdos`
+ *       is first on PATH: the child's protocol lines (`W…`, `L…`, `D`),
+ *       one per line; <timeout-s> is how long a command may print nothing
+ *   harness resolve <answers> [text]
+ *       `--dump resolve` for the answers, JSON or with `text` the text
+ *       form, its dry runs made by whatever `kdos` is first on PATH
+ *   harness probe <answers>
+ *       `--dump probe --json` for the answers, the payload handed on as
+ *       1 GiB so nothing is walked; run as root, the index fetch it starts
+ *       is made by whatever `kdos` is first on PATH
+ *   harness rsync <program> [<arg>…]
+ *       the Copy step's reader over <program>'s output: its `P` and `N`
+ *       lines, and the program's exit status as the harness's own
  *
  * The writers are what an install runs against its target, so a fixture
  * directory with the image's files in it stands in for the target here, and
@@ -88,6 +112,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "kinstall-core.h"
 
@@ -189,11 +214,21 @@ int main(int argc, char **argv)
 		}
 		ki_log_hook = say;
 		if (ki_write_keyboard(argv[3], err, sizeof(err)) ||
+		    ki_write_formats(argv[3], err, sizeof(err)) ||
 		    ki_write_login(argv[3], err, sizeof(err)) ||
-		    ki_write_look(argv[3], err, sizeof(err))) {
+		    ki_write_look(argv[3], err, sizeof(err)) ||
+		    ki_write_screen_reader(argv[3], err, sizeof(err))) {
 			fprintf(stderr, "harness: %s\n", err);
 			return 1;
 		}
+		return 0;
+	}
+	if (argc == 4 && !strcmp(argv[1], "zone")) {
+		char cc[3];
+
+		if (!ki_zone_country(argv[2], argv[3], cc))
+			return 1;
+		printf("%s\n", cc);
 		return 0;
 	}
 	if (argc == 5 && !strcmp(argv[1], "seed")) {
@@ -498,6 +533,17 @@ int main(int argc, char **argv)
 		}
 		return 0;
 	}
+	if (argc == 5 && !strcmp(argv[1], "clash")) {
+		const char *db = ki_account_clash(argv[2], argv[3], argv[4]);
+
+		printf("%s\n", db ? db : "none");
+		return 0;
+	}
+	if (argc == 2 && !strcmp(argv[1], "reserved")) {
+		for (const char *const *r = ki_reserved_names(); *r; r++)
+			printf("%s\n", *r);
+		return 0;
+	}
 	if (argc == 4 && !strcmp(argv[1], "copyfile"))
 		return ki_copy_file(argv[2], argv[3]) < 0;
 	if (argc == 3 && !strcmp(argv[1], "check")) {
@@ -525,6 +571,52 @@ int main(int argc, char **argv)
 		printf("%s\n", ki_root_cmd(argv[3]));
 		return 0;
 	}
-	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram ...\n");
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "packs")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		if (argc == 5)
+			ki_fetch_timeout_s = ki_native_timeout_s =
+				atoi(argv[4]);
+		ki_apps_enter();
+		ki_groups_enter();
+		ki_ports_enter();
+		fflush(stdout);
+		return ki_packs_run(1, argv[3]);
+	}
+	if ((argc == 3 || argc == 4) && !strcmp(argv[1], "resolve")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		return ki_dump("resolve", argc == 3);
+	}
+	if (argc == 3 && !strcmp(argv[1], "probe")) {
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		ki_dump_payload_set(1048576, 0);
+		return ki_dump("probe", 1);
+	}
+	if (argc == 5 && !strcmp(argv[1], "copyargv")) {
+		KbArgv a = { 0 };
+
+		if (conf_load(argv[2]) < 0)
+			return 2;
+		ki_copy_argv(&a, argv[3], argv[4]);
+		for (int i = 0; i < a.n; i++)
+			printf("%s\n", a.v[i]);
+		return 0;
+	}
+	if (argc == 5 && !strcmp(argv[1], "mkfs")) {
+		KbArgv a = { 0 };
+
+		ki_mkfs_argv(&a, argv[2], argv[3], argv[4]);
+		fflush(stdout);
+		execvp(a.v[0], (char *const *)a.v);
+		perror(a.v[0]);
+		return 127;
+	}
+	if (argc >= 3 && !strcmp(argv[1], "rsync")) {
+		fflush(stdout);
+		return ki_copy_run(1, argv + 2);
+	}
+	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync|copyargv|mkfs ...\n");
 	return 2;
 }

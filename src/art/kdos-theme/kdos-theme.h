@@ -264,6 +264,7 @@ int kth_konsole(const char *outdir, const char *accent);
 int kth_qt5ct(const char *outdir, const char *accent);
 int kth_greeter_merge(const char *file, const char *accent);
 int kth_greeter_sddm(const char *outdir, const char *accent);
+int kth_greeter_picture(const char *src, const char *dst, const char *accent);
 int kth_contrast(int nfile, char **files, int quiet);
 
 /* The colour block the greeter's kdeglobals carries, for `sc` as it is (the

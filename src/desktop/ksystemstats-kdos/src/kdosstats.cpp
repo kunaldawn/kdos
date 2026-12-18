@@ -475,6 +475,7 @@ SlotState kdosParseSlotState(const QByteArray &json)
         s.runningState = mine.value(QLatin1String("state")).toString();
         s.otherVersion = theirs.value(QLatin1String("version")).toString();
         s.otherState = theirs.value(QLatin1String("state")).toString();
+        s.single = s.otherState == QLatin1String("empty");
     }
     return s;
 }

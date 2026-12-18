@@ -1,0 +1,58 @@
+Subject: SystemdSysupdateBackend: wait for sysupdate1's replies as long as polkit's prompt stays open
+
+The Target and Job proxies called with D-Bus's default timeout of 25 s.
+sysupdate1 replies to Acquire, Install, CheckNew and Cancel only once
+polkit has decided, and polkit's decision can wait for a password typed
+after that. The daemon carries the update on whatever became of the call,
+so an Install answered after 25 s was shown as "Did not receive a reply"
+and the update as failed, while the slot was armed and a restart was
+already offered. Both proxies now call with no timeout.
+
+To offer upstream: plasma/discover.
+
+diff --git a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
+index 30505c9..3e0164c 100644
+--- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
++++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
+@@ -230,6 +230,7 @@ QCoro::Task<> SystemdSysupdateBackend::checkForUpdatesAsync()
+ 
+         auto target = new org::freedesktop::sysupdate1::Target(SYSUPDATE1_SERVICE, objectPath.path(), OUR_BUS(), this);
+         target->setInteractiveAuthorizationAllowed(true); // in case Update() needs authentication
++        target->setTimeout(SYSUPDATE1_CALL_TIMEOUT);
+         // An error reply converts to its message as a QString, which would
+         // be taken for a version; an error is reported and skips the target.
+         const QDBusPendingReply<QString> installedReply = co_await target->GetVersion();
+diff --git a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.cpp b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.cpp
+index 9710cbb..14f34e1 100644
+--- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.cpp
++++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.cpp
+@@ -51,6 +51,7 @@ SystemdSysupdateTransaction::SystemdSysupdateTransaction(AbstractResource *resou
+         // need to keep a reference to this to be able to cancel
+         m_job = new org::freedesktop::sysupdate1::Job(SYSUPDATE1_SERVICE, path.path(), SystemdSysupdateBackend::OUR_BUS(), this);
+         m_job->setInteractiveAuthorizationAllowed(true); // cancel may require authorization
++        m_job->setTimeout(SYSUPDATE1_CALL_TIMEOUT);
+         setCancellable(true);
+ 
+         // Don't need to keep this around because we're just connecting to some signals (and it'll be deleted by Qt with the parent)
+diff --git a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.h b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.h
+index 0defa04..af97413 100644
+--- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.h
++++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateTransaction.h
+@@ -7,10 +7,17 @@
+ #pragma once
+ 
+ #include <QtTypes>
++#include <limits>
+ #include <Transaction/Transaction.h>
+ #include <sysupdate1.h>
+ 
+ constexpr auto SYSUPDATE1_SERVICE = QLatin1String("org.freedesktop.sysupdate1");
++// sysupdate1 answers Acquire, Install and CheckNew only after polkit has
++// asked for a password, and the update goes on whatever became of the call,
++// so a call that gave up first would report a failure of an update that
++// succeeds. D-Bus ends a call at 25 s by default, less time than a person
++// may take to type a password; INT_MAX is libdbus's DBUS_TIMEOUT_INFINITE.
++constexpr int SYSUPDATE1_CALL_TIMEOUT = std::numeric_limits<int>::max();
+ using SystemdSysupdateUpdateReply = QDBusPendingReply<QString, qulonglong, QDBusObjectPath>;
+ 
+ class SystemdSysupdateTransaction : public Transaction
