@@ -1408,7 +1408,7 @@ Run the commands in the order printed, from a terminal. Each changed path counts
 | `src/art/kdos-splash` | `kdos-plasma-look` as well, forced: its build reads the splash's sources |
 | A manual page named `kdos-*.1` to `kdos-*.8` anywhere under `src/` | `kdos-doc`, forced: the book leaves that command's page to the program that ships it |
 | `src/system/kdos-kpkg`, or a `.c` or `.h` of `libkbase`, `libkpkg` or `libksig` | The `10_bootstrap` step `120_kpkg.sh`, which compiles `/usr/bin/kpkg` from exactly those |
-| `src/system/kdos-installer`, `kinstall-core`, `kdos-appbox`'s `catalogue.c` and headers, or a `.c` or `.h` of `libkbase`, `libktui` or `libkcolor` | The step `130_kinstall.sh`, which compiles `/usr/bin/kinstall` from exactly those |
+| `src/system/kdos-installer`, `kinstall-core`, `kdos-appbox`'s `catalogue.c` and headers, or a `.c` or `.h` of `libkbase`, `libktui` or `libkcolor` | The step `130_kinstall.sh`, which compiles `/usr/bin/kinstall` from exactly those, and `kdos-installer`, forced after it: the step writes over the file that port's package owns, and an image whose `kinstall` its package does not record fails every `kpkg check` |
 | `fs/`, `LICENSE` | The step `000_file_system.sh` |
 | `testing/entrycheck.py`, `linkcheck.py`, `unowned.py`, `accountcheck.py` | `70_image`, whose gates run them |
 | `script/phases/<phase>/` | That phase |

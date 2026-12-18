@@ -35,6 +35,14 @@ while a session runs go through it too.
 
 ## Notes
 
+The power button shuts down in a KDOS session. `/usr/share/kdos/xdg/powerdevilrc` sets
+`PowerButtonAction=8` in the `AC`, `Battery` and `LowBattery` profiles, so the button does what
+elogind's `HandlePowerKey=poweroff` does at the login screen. Upstream's default is the logout
+screen, which waits for a choice with no countdown and which Plasma does not show over a locked
+screen. KWin hands the key to PowerDevil at the lock screen too, so the shut down works there. A
+press held for a second is `PowerDownAction`, left at the logout screen. The settings live in that
+file and not in a patch because a user's choice on the Power Management page outranks them.
+
 `plasma_session` starts the daemon from the XDG autostart entry
 `/etc/xdg/autostart/powerdevil.desktop`, phase 0. An autostart entry is a file that names a
 program for the desktop session to start at login. `plasma_session` runs the entries in three

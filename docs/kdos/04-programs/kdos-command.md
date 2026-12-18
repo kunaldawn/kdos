@@ -2430,8 +2430,9 @@ transaction, for ever:
   either. So the package stays the image's and leaves with the system version.
 - A group name installs each of its members in turn as the port it is, and records only the
   members it adds ([below](#install-routes-and-groups)). When its dependencies come prebuilt it
-  needs the index in place first, and with none the group is refused once. `build-tools` ends by
-  restoring the development files a compiler needs.
+  needs the index in place first, and with none the group is refused once. The first member that
+  finds the binhost gone ends the group. `build-tools` ends by restoring the development files a
+  compiler needs.
 
 | Option | Does |
 |---|---|
@@ -2992,7 +2993,7 @@ Run `kpkg remove` again after booting into that slot.
   exit 33) has the file downloaded whole.
 - Only the cache's package, delta and signature files keep a part, their names carrying their
   version. The binary host's index and the software catalogue start over at each fetch, and their
-  cut is reported as `<path> could not be downloaded`.
+  cut is reported as `<URL> could not be downloaded`, naming the URL or `file://` path tried.
 - `kdos update apply` keeps and continues its parts the same way. Its words name no command to run
   again, since they reach Discover's banner.
 
@@ -3102,6 +3103,13 @@ without an index.
 - With still none the group is refused once, before any member, with `kdos update: <why>; nothing
   in <group> was installed` (`<why>` such as `no signed binhost index is on this machine`) and the
   same advice line a single port's refusal gives, and exits 1.
+- A member whose download finds the binhost gone ends the group there: the network is down, the
+  server does not answer, or a `file://` binhost's directory does not exist or lacks
+  `kdos-update.idx`, as an unmounted mount point's empty directory does. Every later member, and
+  `build-tools`' development files, would download from the same place and fail alike, so after the
+  member's own line the group prints `kdos update: the binary host could not be reached; the rest of
+  <group> was not tried` and exits 1. A file the binhost lacks or that does not verify fails its
+  member alone, and the group goes on.
 
 A run fetches the index at most once. When that fetch fails, or finds no index to take because no
 binhost is named or none is published, every later install in the same run is refused at once for
@@ -3501,12 +3509,17 @@ close things down or raise KDOS_MARCH_RUNS`, each indented under the first.
 
 **`run`** measures. For each port it does this:
 
-1. It builds the port twice on this machine with `kpkgbuild`, run directly in the port's directory
+1. It takes any source of the port this machine lacks with
+   [`kpkg fetch`](../03-architecture/packaging.md#fetching-sources-on-a-machine): from the archive
+   the shipped `sources.idx` names, then upstream, each copy checked against the recipe's
+   `sha256 =` before it is kept in `/var/cache/kpkg/sources`. A port with no `bench =` line is
+   never fetched.
+2. It builds the port twice on this machine with `kpkgbuild`, run directly in the port's directory
    with `CFLAGS`, `CXXFLAGS` and `PACKAGE_DIR` in its environment and no shell between. One build
    uses the `CFLAGS` of its own environment (`-O2 -pipe` when `CFLAGS` is unset; `CXXFLAGS` gets
    the same value). The other has `-march=<level>` appended.
-2. It unpacks both and runs the port's own benchmark against each.
-3. It records the verdict `kept` only when the win is more than 3% plus the noise measured on this
+3. It unpacks both and runs the port's own benchmark against each.
+4. It records the verdict `kept` only when the win is more than 3% plus the noise measured on this
    machine (with 8% noise, a win must exceed 11%).
 
 Nothing is installed. The verdicts go to a ledger, the
@@ -3526,10 +3539,15 @@ The rules:
 - A build that fails with the flag is recorded as `unbuildable`, which is a result rather than an
   error.
 
-Three cases end a `run` early or without a record:
+Four cases end a `run` early or without a record:
 
 - `run` with no port exits 2 (`name at least one port`) and does no work.
 - A processor with no level above baseline x86-64 has nothing to measure and `run` exits 1.
+- A source that cannot be had stops that port before anything is built, and `run` exits 1. With
+  no network the line is `<port>: its source is not on this machine and no copy could be reached —
+  connect to a network, or put it in /var/cache/kpkg/sources`; a copy that does not match its hash,
+  or a file neither the archive nor upstream names, gives `<port>: its source could not be had —
+  nothing was built`, under `kpkg`'s own line saying which file and why.
 - A verdict the ledger cannot take is said on standard error, `<port> not recorded — cannot write
   <path>`, because `report` reads only the ledger.
 

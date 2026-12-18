@@ -271,18 +271,16 @@ The steps:
 
    On a processor with only the baseline level there is nothing to measure, and `run` exits 1.
 
-2. Fetch the port's sources. `/ports` holds none, and the `kpkgbuild` that `kdos march` runs
-   downloads only when `KPKG_FETCH=1` is in its environment:
-
-   ```bash
-   sudo kpkg fetch lz4
-   ```
-
-3. Quieten the machine (close what is running), then measure:
+2. Quieten the machine (close what is running), then measure:
 
    ```bash
    sudo kdos march run lz4
    ```
+
+   `/ports` holds no source, so the run first takes the port's sources with `kpkg fetch`, from
+   the archive and then upstream, and prints ``==> Fetching lz4-1.11.1.tar.gz from the archive
+   (sources-1)`` for each it downloads. A source it cannot have stops that port before anything
+   is built, and the run exits 1.
 
    Each build is timed `KDOS_MARCH_RUNS` times and the medians, the middle values, are compared.
    `sudo` clears the environment, so a different count is passed through it, as
@@ -313,7 +311,7 @@ The steps:
    That run, `sudo env KDOS_MARCH_RUNS=3 kdos march run lz4` on an eight-thread virtual machine,
    took 2 minutes 40 seconds.
 
-4. Read the ledger:
+3. Read the ledger:
 
    ```bash
    kdos march report
@@ -437,9 +435,19 @@ A port that builds in the tree fails on the machine
   on the file and put the result on the recipe's `sha256 =` line. See
   [kpkg](kpkg.md#troubleshooting).
 
-`kdos: kpkgbuild is not on PATH`
-: `kdos march` runs `kpkgbuild`, a link to `/usr/bin/kpkg`. Check that `/usr/bin/kpkgbuild`
-  exists.
+`kdos: kpkg and kpkgbuild must be on PATH`
+: `kdos march` runs `kpkg fetch` and `kpkgbuild`, a link to `/usr/bin/kpkg`. Check that
+  `/usr/bin/kpkg` and `/usr/bin/kpkgbuild` exist.
+
+`kdos march run` reports `<port>: its source is not on this machine and no copy could be reached`
+: Neither the archive nor the port's upstream answered: the machine is offline. Connect it, or
+  copy the file the recipe's `sha256 =` line names into `/var/cache/kpkg/sources`, and run it
+  again.
+
+`kdos march run` reports `<port>: its source could not be had — nothing was built`
+: A copy was reached but did not match the recipe's hash, or the archive does not hold a file no
+  `source =` entry names. The line `kpkg` printed above it names the file. See
+  [kpkg](kpkg.md#troubleshooting).
 
 `kdos march run` reports ``unmeasurable — no `bench =` line in the recipe``
 : Only a port with a `bench =` line can be measured. Add one to a copy of the recipe, as in

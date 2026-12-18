@@ -336,6 +336,17 @@ consider() {
 	fi
 }
 
+# 130_kinstall.sh writes /usr/bin/kinstall over the file kdos-installer's
+# package owns. A port whose hash is already installed is not rebuilt, so a
+# pass that reran the step and left the port alone ships a kinstall its own
+# package does not record, and every `kpkg check` on the image fails. The
+# port is rebuilt after the step on every pass that runs it.
+declare -A AFTERSTEP=()
+if [ -n "${STEP[130_kinstall.sh]:-}" ]; then
+	force_port kdos-installer "10_bootstrap:130_kinstall.sh"
+	AFTERSTEP[kdos-installer]=1
+fi
+
 declare -A PORTPHASE=() BYPHASE=()
 for n in $(printf '%s\n' "${!HASH[@]}" "${!FORCE[@]}" | LC_ALL=C sort -u); do
 	[ -n "${LISTED[$n]:-}" ] || [ "$rdeps_loaded" = 1 ] || load_rdeps
@@ -356,7 +367,8 @@ fi
 
 forced=()
 for n in "${!FORCE[@]}"; do
-	[ -n "${HASH[$n]:-}" ] || [ "${PORTPHASE[$n]}" = - ] || forced+=("$n")
+	{ [ -n "${HASH[$n]:-}" ] && [ -z "${AFTERSTEP[$n]:-}" ]; } ||
+		[ "${PORTPHASE[$n]}" = - ] || forced+=("$n")
 done
 mapfile -t forced < <(printf '%s\n' "${forced[@]}" | grep . | LC_ALL=C sort)
 
@@ -387,8 +399,16 @@ for ph in "${PHASES[@]}"; do
 		done <<<"$names"
 	fi
 done
-[ ${#forced[@]} -gt 0 ] &&
-	echo "# forced, no hash sees the input: ${forced[*]}"
+nohash=()
+for n in "${forced[@]}"; do
+	if [ -n "${AFTERSTEP[$n]:-}" ]; then
+		echo "# forced, the 10_bootstrap step rewrote its file: $n"
+	else
+		nohash+=("$n")
+	fi
+done
+[ ${#nohash[@]} -gt 0 ] &&
+	echo "# forced, no hash sees the input: ${nohash[*]}"
 echo "# continue from $earliest ($why)"
 notes
 

@@ -2997,7 +2997,9 @@ within a tick, so `rcK`'s walk costs a fraction of a second per service.
 
 `65_turnstiled` is stopped early in the walk, with a grace of sixty seconds. turnstiled's own
 `TERM` stops every user's services through the backend, boxes first, while the system bus and
-elogind they talk to are still up.
+elogind they talk to are still up. A lingering user's are stopped the same way, logged in or not
+(`linger-stop-on-term.patch`), and turnstiled exits once the last backend `stop` returns, so the
+sixty seconds is a bound that only a user service refusing to end reaches.
 
 No signal can stand in for `telinit`. sysvinit ignores `SIGTERM`, and `SIGUSR2` closes
 `/run/initctl` for the rest of the boot, after which no `telinit`, `shutdown` or `reboot` reaches

@@ -2816,7 +2816,18 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   text colour. A screen reader hears the step and its state in words ("Disk, done"), never the
   brackets.
 - **Headings.** The page's heading is a prompt, `> ` in the link colour and the heading after it,
-  in the fixed-width font; a screen reader hears the heading alone. Every `Kirigami.Heading` inside
+  in the fixed-width font; a screen reader hears the heading alone. A page change is announced as
+  the heading and the step ("Keyboard, step 2 of 10"), because **Next** and Alt+Right leave the
+  focus where it was and nothing else would say that the page changed. The page's reason for
+  holding **Next** back follows at least 1.5 seconds later, since Orca drops an announcement that
+  comes close behind another. The headings, the reasons and the install console's announcements
+  keep that gap on one clock, so the Install page's heading comes before the first step and the
+  Done page's heading after the failure or warning the console still holds, each 1.5 seconds
+  apart. The Done page's message, what to do now or why the install failed and where its log is,
+  follows its heading as one announcement on the same clock; it is drawn as Kirigami's
+  placeholder draws one but is not a `Kirigami.PlaceholderMessage`, which announces itself the
+  moment it is shown, beside whatever else was just said. Every
+  `Kirigami.Heading` inside
   a page is set in the fixed-width font by `WizardPage` when the page is made and each time it is
   shown, so a page's section headings and its form labels (which Kirigami's form draws as
   headings) take it without the page asking.
@@ -2844,7 +2855,7 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   wrapped line under it; a filter whose matches leave out the chosen zone keeps it in the list
   too, no match highlighted, and says "<zone> is not among the matches; choose one to change
   it." there. The local time in the zone is shown with
-  it.
+  it. A screen reader hears the list as "Time zone: <zone>", the chosen zone in its name.
 - **The machine.** Beside the banner, the machine is a readout titled "This computer", as a
   system-information tool prints one: CPU (the processor and its threads), Memory, Disks (how many
   of the disks found can take the install), Boot (the firmware) and Install size. On a page with
@@ -2881,7 +2892,9 @@ table gives the layout (see [The keyboard](#the-keyboard)).
 - **What is listed.** A layout with no file under `xkb/symbols` (such as `custom`) is not listed.
 - **The list and the keyboard.** Tab, or a click on a layout, gives the list the keyboard. Up and
   Down then move a layout, Page Up and Page Down as many as the list shows whole, and Home and End
-  to the ends, each choosing the layout it lands on.
+  to the ends, each choosing the layout it lands on. The framed row is always the chosen layout:
+  Tab into a search's matches lands on the chosen layout when the search keeps it, and on the first
+  match, which it chooses, when the search hides it.
 - **The form.** The layout's name and the variant list sit in a form of fixed width, so the
   labels do not move as the layout changes.
 - **Trying the keys.** A **Test** field under the form ("Type here to try the layout") tries the
@@ -3014,6 +3027,8 @@ root's password twice.
   root's password again.") rather than saying the two do not match.
 - Tab from a first password field goes to its second, past the first field's reveal button;
   Shift+Tab from the second field reaches that button, and Space there shows or hides the text.
+- *Set up my account now* and the OEM choice are one radio group under one Tab stop, the chosen
+  one. The arrow keys move to the other and choose it; Tab goes on to the form.
 - The page applies the backend's name rules. A user name is lowercase letters, digits, `-` and
   `_`, starting with a letter or `_`, at most 32 characters, and must not be a name the system
   holds (`--dump look`'s `reserved_names`). A hostname is letters a–z, digits and dashes, not
@@ -3139,7 +3154,10 @@ refuses answers the backend would refuse (the answers check, then the target che
   <model>, <size> (<device>) is erased when the install starts: <contents>.", the contents in the
   Disk page's words. On the reuse plan it names the root and, when the plan's `format_esp` is on,
   the ESP as formatted, each as "<device> (<contents>)" (`Backend::partitionNamed`), and says the
-  other partitions are kept. The confirmation before the install names the same.
+  other partitions are kept. The confirmation before the install names the same. It opens on
+  **Cancel**, and both its buttons carry that sentence as their accessible description, so a screen
+  reader, which names the dialog by its title and then reads the focused button, reads what is
+  erased.
 - The swap row gives the plan's `swap_mb` and the kind made (`Backend::swapText`): "a volume in the
   group" when the plan's `lvm.swap_mb` is set (the A/B layout), otherwise "a partition" or "a file
   in the root" by its `swap`.
@@ -3202,10 +3220,16 @@ refuses answers the backend would refuse (the answers check, then the target che
 - **Its size.** The console offers a view only the newest 20,000 lines (`LogModel::DisplayCap`) and
   keeps every line for Save Log, so a copy that logs a line per file it cannot read leaves the
   window answering.
-- **A screen reader** reads the console as static text, line by line when navigated to, and is
-  never told of the stream as it arrives. A step begun, a warning and the failure are announced,
-  each at least 1.5 seconds after the one before, because Orca drops an announcement that comes
-  close behind another; a step still waiting its turn gives way to the step after it.
+- **A screen reader** hears the console's Tab stop as the panel "Install console", whose
+  description gives its keys, reads its lines as static text when navigated to, and is never told
+  of the stream as it arrives. The view keeps the focus itself and has no current row: a list view
+  hands its focus to its current row, and the focus event would name that row, the log's first
+  line, which Orca passes over in silence. A step begun, a warning and the failure are announced,
+  each at least 1.5 seconds after the one before, the page headings included, because Orca drops
+  an announcement that comes close behind another; a step still waiting its turn gives way to the
+  step after it, and is dropped once the install has ended, so no step is spoken after the Done
+  page's heading. A retry from the Summary resets the stream, which ends that state, and the new
+  run's steps are announced again.
 
 **Done.** Says how the install ended.
 

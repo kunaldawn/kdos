@@ -159,7 +159,19 @@ It prints the screen's brightness; `setBrightness <value>` on the same object se
 ### The power button and the sleep key
 
 Inside a session, Power Management's **When power button pressed** offers the logout screen, shut
-down, suspend, lock or nothing. The sleep key suspends.
+down, suspend, lock or nothing. KDOS sets it to shut down, from
+`fs/usr/share/kdos/xdg/powerdevilrc`:
+
+<!-- kfs:include fs/usr/share/kdos/xdg/powerdevilrc lines=35-42 pin=5733d80a7d6c -->
+
+Plasma's own choice, the logout screen, waits for a click with no countdown and is not shown over
+a locked screen, so a press from someone who walked away, or a virtual machine's host asking its
+guest to shut down, would leave the machine running. The shut down is the Start menu's Shut Down:
+KWin asks each open window to close, and an application with unsaved work asks to save it. After
+10 seconds KWin's notification names the applications still open and offers **Cancel Logout**;
+after 2 minutes the machine shuts down anyway, and the unsaved work is lost. The application's own
+Cancel does not stop the shutdown; only Cancel Logout, or closing that notification, does. Holding
+the button for a second opens the logout screen. The sleep key suspends.
 
 Outside a session, the power button powers the machine off.
 

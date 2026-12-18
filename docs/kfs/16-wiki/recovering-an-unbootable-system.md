@@ -385,7 +385,7 @@ handles the power button:
 
 - elogind's `HandlePowerKey=poweroff` in `/etc/elogind/logind.conf.d/50-kdos.conf` applies at the
   login screen and on a console login.
-- Inside a Plasma session the power button opens the logout screen instead.
+- Inside a Plasma session PowerDevil handles it, and KDOS's default there is to shut down too.
 - In emergency mode elogind has not started, and the button does nothing.
 
 To shut down from a prompt on purpose, use `sudo poweroff`.

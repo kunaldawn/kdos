@@ -49,7 +49,7 @@ Read in plain words, these settings mean:
 The screen itself dims at 5 minutes and turns off at 15 on mains power. Those two timers are
 PowerDevil's, the power manager, and come from `fs/usr/share/kdos/xdg/powerdevilrc`:
 
-<!-- kfs:include fs/usr/share/kdos/xdg/powerdevilrc lines=17-19 pin=cfea8a5afb15 -->
+<!-- kfs:include fs/usr/share/kdos/xdg/powerdevilrc lines=31-33 pin=cfea8a5afb15 -->
 
 In a virtual machine and on the live medium the screen does not lock on a timer. `XDG_CONFIG_DIRS`
 is the list of directories that programs search for system-wide settings. In those two cases the

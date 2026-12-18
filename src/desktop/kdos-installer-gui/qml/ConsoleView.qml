@@ -24,9 +24,22 @@
  *
  * SPEAKING. The stream is static text a screen reader reads when it is
  * navigated to, never as it arrives: a copy sends lines faster than speech.
+ * The view itself, the Tab stop, is a named panel whose description gives
+ * its keys, and it keeps the focus itself: it has no current row, since a
+ * list view hands its focus on to its current row, and the focus event
+ * would then name that row, the log's first line, in the static-text role,
+ * which a reader passes over in silence.
  * A step begun, a warning and the failure are announced, one at least
  * `gap` ms after the last, since Orca drops an announcement that comes close
- * behind another; a step waiting its turn gives way to the step after it.
+ * behind another; a step waiting its turn gives way to the step after it,
+ * and once the install has `ended` a step still waiting is dropped, since
+ * it would be spoken after the Done page's heading.
+ * With a `clock`, an object whose `last` the window's other announcements
+ * also keep, the gap is measured from whichever announcement went out last
+ * and this view's own are written there, so the page headings and the
+ * console wait for each other; the clock's `queued` is how many this view
+ * holds waiting, and a page heading waits until none is, so the failure
+ * goes out before the Done page's heading and not after it.
  * Only the console with `speaks` announces, so two views of one log never
  * say a line twice.
  */
@@ -56,10 +69,26 @@ ColumnLayout {
     property real progress: -1
     readonly property bool reducedMotion: Kirigami.Units.longDuration <= 1
     readonly property int gap: 1500
-    /* The announcements waiting their turn, oldest first, and when the last
-     * went out (Date.now()). */
+    /* The announcements waiting their turn, oldest first, and when this
+     * view's last went out (Date.now()). */
     property var pending: []
     property real lastSpoken: 0
+    /* The announcement clock shared with the window, or null. */
+    property var clock: null
+    /* The install has ended, however it ended; false again when a retry
+     * starts the next run, whose steps are announced. */
+    property bool ended: false
+
+    onEndedChanged: {
+        if (ended) {
+            pending = pending.filter(p => p.kind !== "step");
+        }
+    }
+    onPendingChanged: {
+        if (clock) {
+            clock.queued = pending.length;
+        }
+    }
 
     /* Ask where to save the whole log, and save it there. */
     function save() {
@@ -176,9 +205,12 @@ ColumnLayout {
             model: term.log
             boundsBehavior: Flickable.StopAtBounds
             activeFocusOnTab: true
+            currentIndex: -1
             reuseItems: true
-            Accessible.role: Accessible.StaticText
+            Accessible.role: Accessible.Grouping
             Accessible.name: i18nc("@label", "Install console")
+            Accessible.description: i18nc("@info accessible description of the install console",
+                                          "The install's output. Up, Down, Page Up and Page Down scroll it, Home goes to the first line and End to the newest.")
 
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                 id: bar
@@ -269,15 +301,20 @@ ColumnLayout {
         if (pending.length === 0) {
             return;
         }
-        const wait = lastSpoken + gap - Date.now();
+        const wait = Math.max(lastSpoken, clock ? clock.last : 0) + gap - Date.now();
         if (wait > 0) {
             spacer.interval = wait;
             spacer.restart();
             return;
         }
+        /* The clock is written before the queue shrinks: an announcement
+         * waiting for the queue to empty measures its gap from this one. */
         const next = pending[0];
-        pending = pending.slice(1);
         lastSpoken = Date.now();
+        if (clock) {
+            clock.last = lastSpoken;
+        }
+        pending = pending.slice(1);
         lines.Accessible.announce(next.text);
         if (pending.length > 0) {
             spacer.interval = gap;
@@ -314,6 +351,9 @@ ColumnLayout {
         target: term.log
         enabled: term.speaks
         function onAnnounce(kind, text) {
+            if (kind === "step" && term.ended) {
+                return;
+            }
             const words = kind === "step" ? i18nc("@info:status %1 is an install step", "%1 started", text)
                         : kind === "warn" ? i18nc("@info:status", "Warning: %1", text)
                         : i18nc("@info:status", "The install failed: %1", text);

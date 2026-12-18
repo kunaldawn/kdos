@@ -5,15 +5,38 @@
 # ██║  ██╗██████╔╝╚██████╔╝███████║
 # ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
 # ---------------------------------
-#   How long the screen stays on when the machine is idle.
+#   How long the screen stays on when the machine is idle, and what the
+#   power button does inside a session.
 #
 # On mains power the screen dims at 5 minutes and turns off at 15; the lock at
 # 10 is kscreenlockerrc's. The battery profiles keep PowerDevil's own shorter
 # timers, because there the screen is most of what the battery feeds. Suspend
 # on idle and the lid action stay PowerDevil's; in a virtual machine
 # /usr/share/kdos/xdg-vm turns them off, with the screen timers.
+#
+# A press of the power button shuts down (8), in every profile, as it does at
+# the login screen and on a console, where elogind's HandlePowerKey=poweroff
+# acts. PowerDevil's own default, the logout screen (16), offers every choice
+# and waits for one with no countdown, so a press from a hypervisor or from
+# someone who walked away never powers the machine off; at a locked screen
+# Plasma does not show it at all and the press does nothing. Shut down goes
+# through ksmserver like the Start menu's Shut Down: KWin asks every window to
+# close, and an application with unsaved work asks to save. After 10 seconds
+# KWin's notification offers Cancel Logout; after 2 minutes the machine shuts
+# down anyway and the unsaved work is lost. The application's own Cancel does
+# not stop it. Holding the button for a second sends PowerDownAction, which
+# stays the logout screen.
 # ---------------------------------
 
 [AC][Display]
 DimDisplayIdleTimeoutSec=300
 TurnOffDisplayIdleTimeoutSec=900
+
+[AC][SuspendAndShutdown]
+PowerButtonAction=8
+
+[Battery][SuspendAndShutdown]
+PowerButtonAction=8
+
+[LowBattery][SuspendAndShutdown]
+PowerButtonAction=8

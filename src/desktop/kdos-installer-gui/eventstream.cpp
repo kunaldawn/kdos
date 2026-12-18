@@ -79,6 +79,7 @@ void EventStream::reset()
     m_started = false;
     Q_EMIT progressChanged();
     Q_EMIT warningsChanged();
+    Q_EMIT statusChanged();
 }
 
 QString EventStream::currentTitle() const
@@ -233,6 +234,7 @@ bool EventStream::line(const QByteArray &l)
             m_log->failure(m_failure);
         }
         Q_EMIT progressChanged();
+        Q_EMIT statusChanged();
         Q_EMIT finished();
         return true;
     } else {
@@ -273,6 +275,7 @@ void EventStream::close(int exitCode)
         setState(m_current, QStringLiteral("failed"));
     }
     Q_EMIT progressChanged();
+    Q_EMIT statusChanged();
     Q_EMIT finished();
 }
 
@@ -285,6 +288,7 @@ void EventStream::fail(const QString &text)
     m_failure = text;
     m_log->failure(m_failure);
     Q_EMIT progressChanged();
+    Q_EMIT statusChanged();
     Q_EMIT finished();
 }
 

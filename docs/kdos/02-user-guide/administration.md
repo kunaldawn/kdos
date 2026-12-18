@@ -2271,18 +2271,21 @@ kdos march report         # the ledger: kept, reverted, unmeasurable
 **`kdos march probe`** reports which of the x86-64 instruction set levels beyond the baseline
 (`x86-64-v2`, `-v3` and `-v4`) this CPU supports.
 
-**`kdos march run <port>`** measures one port in three steps:
+**`kdos march run <port>`** measures one port in four steps:
 
-1. It builds the port with and without `-march=`, the compiler option that names the level to
+1. It downloads any of the port's sources this machine lacks, with `kpkg fetch`. A source it
+   cannot have, offline or with a copy that does not match its hash, stops the port before
+   anything is built.
+2. It builds the port with and without `-march=`, the compiler option that names the level to
    build for, set to the highest of those levels.
-2. It runs the benchmark named by the `bench =` line in that port's recipe against both builds,
+3. It runs the benchmark named by the `bench =` line in that port's recipe against both builds,
    taking the median of five runs by default.
-3. It records a verdict.
+4. It records a verdict.
 
 On a CPU with only the baseline level there is nothing to measure, and `run` says so.
 
-`run` needs root, since the ledger and `kpkg`'s work directory, `/var/cache/kpkg/work`, are
-root's. Fetch the port's sources first with `sudo kpkg fetch <port>`.
+`run` needs root, since the ledger, the source cache `/var/cache/kpkg/sources` and `kpkg`'s work
+directory, `/var/cache/kpkg/work`, are root's.
 
 The verdicts are:
 

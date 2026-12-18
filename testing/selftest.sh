@@ -19,7 +19,16 @@ set -e
 cd "$(dirname "$0")/.."
 
 CC=${CC:-cc}
+# busctl logs a refused call through elogind's logger, which writes to
+# /dev/kmsg when it can open it, as root in a privileged container does: the
+# refusal reaches the kernel log, not stderr, and every block that reads a
+# refusal's text from busctl reads nothing.
+export SYSTEMD_LOG_TARGET=console
 WARN="-Wall -Wextra -Werror"
+# UBSan's nonnull check on vfprintf's format leaves a branch where the format
+# is NULL, and GCC 16 at -O2 reports that branch as a null format string in
+# every printf-style wrapper, so a sanitizer build drops that one warning.
+case "$CC" in *-fsanitize=*undefined*) WARN="$WARN -Wno-format-overflow" ;; esac
 STD="-O2 -std=gnu11 -D_GNU_SOURCE"
 INC="-Isrc/libs/libkbase -Isrc/libs/libkcolor -Isrc/libs/libktui -Isrc/libs/libkxdg -Isrc/libs/libkpkg -Isrc/libs/libkbuild -Isrc/devtools/kdos-portup -Isrc/libs/libkproc -Isrc/libs/libksig -Isrc/libs/libkpack"
 OUT=$(mktemp -d)
@@ -153,6 +162,14 @@ assert d["apps_bytes"] == 0, "nothing chosen costs something"
 assert d["apps_route"] == "none", d["apps_route"]
 assert d["services_off"] == ["sshd"], d["services_off"]'
 echo "  kinstall plan"
+# The text dump's mkfs line names the label flag the install passes, which
+# for f2fs is -l: a dump that prints another flag sends a bug report after
+# an mkfs line the install never ran.
+printf 'fstype = f2fs\n' > "$OUT/answers-f2fs"
+KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-f2fs" --dump plan 2>/dev/null \
+    | grep -qx 'mkfs          mkfs.f2fs -f -l KDOS' \
+    || { echo "kinstall's plan dump does not name f2fs's label flag -l" >&2; exit 1; }
 # An answer file's unknown key is named, and a file `--save` wrote names none:
 # a key the parser drops in silence installs its default with no sign.
 printf 'packs = x\napps = office\n' > "$OUT/answers-unknown"
@@ -7365,13 +7382,38 @@ PYEOF
     # and its words name no next step that would not continue it.
     : > "$UC/cutidx"
     rc=0; KDOS_UPDATE_BINHOST="file://$BH/repo" _cutpath="$UC/shim:$PATH" _cutfetch || rc=$?
-    test "$rc" = 1 && grep -qxF 'kdos update: binhost/PACKAGES could not be downloaded' "$UC/err" \
+    test "$rc" = 1 && grep -qxF "kdos update: file://$BH/repo/PACKAGES could not be downloaded" "$UC/err" \
         && test -z "$(find "$UC/cache" -name '*.part')" \
         || { echo "  a cut binhost index (exit $rc):"; cat "$UC/err"; find "$UC/cache" -name '*.part'; exit 1; }
     rm -f "$UC/cutidx"
+    # A binhost whose directory is gone, or is an empty directory as an
+    # unmounted mount point is, names the URL it tried and ends a group at
+    # the first member that downloads from it: every other member would fail
+    # alike.
+    rm -f "$UC/groups.keep"; [ -e "$RP/groups" ] && cp "$RP/groups" "$UC/groups.keep"
+    printf 'group pair Two things\ntiny tiny\n' > "$RP/groups"
+    for _gone in absent empty; do
+        rm -f "$UC/cache/tiny-1.0-1.tar.xz" "$UC/cache/tiny-1.0-1.tar.xz.sig"
+        mv "$BH/repo" "$BH/repo.gone"
+        [ "$_gone" = empty ] && mkdir "$BH/repo"
+        rc=0
+        $_cutroot PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent \
+            PKGDB_DIR="$UC/db" KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+            KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+            KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+            "$OUT/kdos" update install --prebuilt pair > "$UC/inst" 2>"$UC/err" || rc=$?
+        rmdir "$BH/repo" 2>/dev/null || true
+        mv "$BH/repo.gone" "$BH/repo"
+        test "$rc" = 1 && test "$(grep -c '^==> pair: ' "$UC/inst")" = 1 \
+            && grep -qxF "kdos update: file://$BH/repo/tiny-1.0-1.tar.xz.sig could not be downloaded" "$UC/err" \
+            && test "$(grep -c 'could not be downloaded' "$UC/err")" = 1 \
+            && grep -qxF 'kdos update: the binary host could not be reached; the rest of pair was not tried' "$UC/err" \
+            || { echo "  a group over an $_gone binhost directory (exit $rc):"; cat "$UC/inst" "$UC/err"; exit 1; }
+    done
+    if [ -e "$UC/groups.keep" ]; then mv "$UC/groups.keep" "$RP/groups"; else rm -f "$RP/groups"; fi
     mv "$UC/state.keep" "$UC/state"
     rm -rf "$UC/shim" "$UC/cache/tiny-1.0-1.tar.xz" "$UC/cache/tiny-1.0-1.tar.xz.sig"
-    echo "  a cut download keeps its part, names the next step (the button under Discover), and is continued with a Range request; a failed build names its kept log; a cut binhost index keeps none and names none; a refused binhost on a routed machine did not answer, not no network"
+    echo "  a cut download keeps its part, names the next step (the button under Discover), and is continued with a Range request; a failed build names its kept log; a cut binhost index keeps none and names none; a refused binhost on a routed machine did not answer, not no network; a gone or empty binhost directory is named by URL and ends a group at its first member"
 else
     echo "  (neither root nor a user namespace: the cut download is not exercised)"
 fi
@@ -10431,6 +10473,53 @@ if ! grep -q avx512f /proc/cpuinfo 2>/dev/null; then
         || { echo "  probe claimed v4 on a CPU without avx512"; exit 1; }
 fi
 echo "  a win over noise is kept; a win under it, and a regression, are not"
+
+echo
+echo "==> kdos march run fetches a source this machine lacks, and says when it cannot"
+# An installed machine has /ports and no sources: run must take the port's
+# source the way `kpkg fetch` does before it builds anything. The archive is a
+# directory read through KDOS_SOURCES_BASE and upstream is 127.0.0.1:9, so no
+# case touches the network. The fake port's bench line runs a script it
+# installs, which makes both builds and both benchmarks real and quick.
+if command -v curl >/dev/null 2>&1 && "$OUT/kdos" march probe | grep -q 'highest usable: x86-64-v'; then
+    ln -sf kdos-kpkg "$OUT/kpkg"
+    ln -sf kdos-kpkg "$OUT/kpkgbuild"
+    MR="$OUT/marchrun"
+    rm -rf "$MR"
+    mkdir -p "$MR/tree/core/misc/mz" "$MR/arch/sources-1" "$MR/src" "$MR/work" "$MR/tmp" "$MR/s/mz-1.0"
+    printf 'mz\n' > "$MR/s/mz-1.0/README"
+    tar -C "$MR/s" -czf "$MR/arch/sources-1/misc--mz-1.0.tar.gz" mz-1.0
+    _mzh=$(sha256sum "$MR/arch/sources-1/misc--mz-1.0.tar.gz" | cut -d' ' -f1)
+    printf '# kdos-sources-index 2\n%s sources-1 misc--mz-1.0.tar.gz mz/mz-1.0.tar.gz\n' \
+        "$_mzh" > "$MR/tree/sources.idx"
+    printf 'name = mz\nversion = 1.0\nrelease = 1\nsource = http://127.0.0.1:9/mz-$version.tar.gz\nsha256 = %s  mz-1.0.tar.gz\ndescription = march fixture\nbench = mzb\n' \
+        "$_mzh" > "$MR/tree/core/misc/mz/kpkgbuild"
+    printf 'mkdir -p "$PKG/usr/bin"\nprintf "#!/bin/sh\\nexit 0\\n" > "$PKG/usr/bin/mzb"\nchmod 755 "$PKG/usr/bin/mzb"\n' \
+        > "$MR/tree/core/misc/mz/build.sh"
+    march_run() {
+        env PATH="$OUT:$PATH" PORT_REPO="$MR/tree/core" KPKG_CONF=/nonexistent \
+            SOURCE_DIR="$MR/src" WORK_DIR="$MR/work" PKGDB_DIR=/dev/null TMPDIR="$MR/tmp" \
+            KDOS_MARCH_LEDGER="$MR/ledger" KDOS_MARCH_RUNS=3 SOURCE_DATE_EPOCH=1735689600 \
+            "$@" "$OUT/kdos" march run mz > "$MR/out" 2>&1
+    }
+    rc=0; march_run KDOS_SOURCES_BASE= || rc=$?
+    test "$rc" = 1 && grep -q 'no copy could be reached' "$MR/out" \
+        && ! grep -q 'building twice' "$MR/out" && test ! -e "$MR/ledger" \
+        || { echo "  an offline run with no source (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    rc=0; march_run KDOS_SOURCES_BASE="$MR/arch" || rc=$?
+    test "$rc" = 0 && test "$(sha256sum "$MR/src/mz-1.0.tar.gz" 2>/dev/null | cut -d' ' -f1)" = "$_mzh" \
+        && grep -q '^mz .* -> \(kept\|reverted\)$' "$MR/out" && grep -q '^mz ' "$MR/ledger" \
+        || { echo "  a run whose source the archive holds (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    rm -f "$MR/src/mz-1.0.tar.gz" "$MR/ledger"
+    printf 'other bytes\n' > "$MR/arch/sources-1/misc--mz-1.0.tar.gz"
+    rc=0; march_run KDOS_SOURCES_BASE="$MR/arch" || rc=$?
+    test "$rc" = 1 && grep -q 'could not be had' "$MR/out" && test ! -e "$MR/src/mz-1.0.tar.gz" \
+        && ! grep -q 'building twice' "$MR/out" \
+        || { echo "  a run whose archive copy is wrong (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    echo "  the source is fetched by its hash before the builds; offline and a wrong copy are refused before any build"
+else
+    echo "  skipped — no curl, or a baseline x86-64 CPU"
+fi
 
 echo
 echo "==> kdos rebuild refuses what it cannot finish"
@@ -22068,7 +22157,9 @@ _ppcase "a libkpkg edit" src/libs/libkpkg/kp.c \
     'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:120_kpkg.sh"' \
     'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system"'
 _ppcase "a libktui edit" src/libs/libktui/kt.c \
-    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"'
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"' \
+    '# forced, the 10_bootstrap step rewrote its file: kdos-installer' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-installer"'
 _ppcase "a docs/kdos edit" docs/kdos/README.md \
     'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-kfs"'
 _ppcase "a kinstall-core edit" src/system/kinstall-core/core.c \

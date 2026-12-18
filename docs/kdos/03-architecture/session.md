@@ -479,7 +479,9 @@ service --user disable mpd     # a marker in ~/.config/kdos/user-services.disabl
 `loginctl enable-linger <user>` writes `/var/lib/elogind/linger/<user>`. turnstile is built to
 read the same directory, so it then starts that user's services at boot and keeps them after the
 last logout, boxes included. elogind's `KillUserProcesses=no` is what lets a box or a user service
-survive a logout at all.
+survive a logout at all. At shut down `rcK` stops turnstiled, and its `TERM` runs the backend's
+`stop` for a lingering user as a last logout would, so those services save their state before
+the bus and elogind go (`linger-stop-on-term.patch`).
 
 **The last logout clears the runtime directory**, after the services have stopped. The clear
 leaves every mount point in the directory alone, and every directory above one
@@ -1114,7 +1116,11 @@ This section covers what Log Out, Restart and Shut Down do, what is saved for th
 when the user's services and boxes stop.
 
 Log Out, Restart and Shut Down are Plasma's. ksmserver asks each application to save its state and
-closes its windows. Then `plasma-shutdown` runs every file in every `plasma-workspace/shutdown/`
+KWin asks every window to close. An application with unsaved work asks to save it and keeps its
+window. After 10 seconds KWin's notification names the applications still open and offers **Cancel
+Logout** and **Log Out Anyway**; Cancel Logout, or closing the notification, ends the logout and
+leaves the session as it is. With neither, KWin logs out anyway 2 minutes after it asked, and the
+unsaved work is lost: the application's own Cancel does not stop it. Then `plasma-shutdown` runs every file in every `plasma-workspace/shutdown/`
 directory along `XDG_CONFIG_DIRS`, in name order, waiting for each, before KWin quits. KDOS ships
 three in `/usr/share/kdos/xdg/plasma-workspace/shutdown/`:
 

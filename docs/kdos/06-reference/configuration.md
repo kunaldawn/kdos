@@ -489,7 +489,7 @@ in `~/.config` before both, key by key. To change one of these defaults, write t
 | `kglobalshortcutsrc` | `kglobalacceld` | The KDOS chords beside KDE's defaults: `Meta+Q` closes a window, `Meta+F1` and `Meta+/` show the key card, `Meta+Return` and `Ctrl+Alt+T` open Konsole, `Alt+Space`, `Alt+F2` and `Meta+Space` open KRunner, `Print` takes a screenshot, `Shift+Print`, `Meta+Shift+Print` and `Meta+Shift+S` a screenshot of a region, and `Meta+Shift+R`, `Meta+R` and `Alt+Print` record a region. The auto-tiling (Krohnkite) shortcuts are left unbound, so they do not take these keys. A shortcut you set in System Settings is yours and is kept |
 | `kconf_updaterc` | `kconf_update` | Two upgrade steps marked done, because each would undo what a new account's first login sets up. The first is KWin's `kwin-6.1-remove-gridview-expose-shortcuts`, which would delete the Present Windows keys (`Meta+F9`, `Meta+F10`, `Meta+F7`) the Window View effect has just registered. The second is plasma-workspace's `migrate-calendar-plugins`, which empties and rewrites the panels file in the same second as the desk's first layout, so plasmashell could save the emptied file and the account keep Plasma's default panel settings for good |
 | `kscreenlockerrc` | The screen locker | Lock after 10 minutes idle and on resume, with 5 seconds' grace; the clock and the media controls on the lock screen; the bone wallpaper behind it |
-| `powerdevilrc` | PowerDevil | On mains power, dim after 5 minutes and switch the screen off after 15 |
+| `powerdevilrc` | PowerDevil | On mains power, dim after 5 minutes and switch the screen off after 15; in every profile the power button shuts down (`PowerButtonAction=8`), at a locked screen too, where Plasma's own default, the logout screen, waits with no countdown and is not shown when locked. Holding the button for a second still opens the logout screen |
 | `plasmarc` | `plasmashell` | The Plasma style `kdos` |
 | `krunnerrc` | KRunner | `kdos` first among the favourite runners, whose categories KRunner sorts above every other, so the KDOS palette's rows lead; then KRunner's own default favourites |
 | `breezerc` | The Breeze window decoration | Square corners with an outline, no title-bar gradient, the title on the left |
@@ -888,7 +888,9 @@ small files whose keys are laid over elogind's own `logind.conf` and `sleep.conf
 
 A change applies at the next start of elogind, which is the next boot. These keys apply at the
 login screen and on a console login. Inside a Plasma session, PowerDevil (Plasma's power manager)
-takes the lid and power-key inhibitors, and its own settings decide.
+takes the lid and power-key inhibitors, and its own settings decide; KDOS's `powerdevilrc` sets
+its power button to shut down as well, so a press powers the machine off whether or not anyone is
+logged in.
 
 ### `/etc/turnstile/turnstiled.conf` and `/etc/kdos/user-services/`
 

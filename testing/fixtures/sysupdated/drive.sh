@@ -33,6 +33,9 @@ cp "$HERE/kdos" "$BIN/kdos"
 chmod +x "$BIN/kdos"
 ln -s "$KTOOLS" "$BIN/kdos-bootctl"
 
+# A refusal's text on busctl's stderr, also as root where /dev/kmsg is
+# writable and would otherwise take it.
+export SYSTEMD_LOG_TARGET=console
 export SU_FIX=$F SU_ROOT=$R SU_ESP=$E
 export PATH="$BIN:$PATH"
 export KDOS_BOOTSTATE=$E/EFI/kdos/bootstate

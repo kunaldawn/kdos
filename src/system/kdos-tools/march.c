@@ -430,6 +430,35 @@ static int build_port(const char *portdir, const char *pkgdir,
 	return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
 }
 
+/*
+ * An installed machine has the recipe-only tree at /ports and no source, so a
+ * build here starts with `kpkg fetch <port>`: the archive the shipped
+ * sources.idx names, then upstream, each copy hashed against the recipe's
+ * `sha256 =`, into SOURCE_DIR. kpkg prints what it downloads and why a copy
+ * failed; this says what that means for the measurement. Skipped, kpkgbuild
+ * finds no source and the run reports a failed baseline build instead.
+ */
+static int fetch_sources(const KpConf *c, const char *port)
+{
+	KbArgv a = {0};
+	kb_argv_add(&a, "kpkg");
+	kb_argv_add(&a, "fetch");
+	kb_argv_add(&a, port);
+	kb_argv_end(&a);
+	int rc = kb_run_tty(&a);
+	if (rc == 0)
+		return 0;
+	if (rc == 3)
+		fprintf(stderr, "%s: its source is not on this machine and no "
+				"copy could be reached — connect to a network, "
+				"or put it in %s\n",
+			port, c->source_dir);
+	else
+		fprintf(stderr, "%s: its source could not be had — nothing was "
+				"built\n", port);
+	return 1;
+}
+
 static int run_one(const KpConf *c, const char *port, const char *level)
 {
 	char *portdir = kp_port_dir(c, port);
@@ -452,6 +481,11 @@ static int run_one(const KpConf *c, const char *port, const char *level)
 		ledger_append(port, level, 0, 0, 0, "unmeasurable");
 		free(portdir);
 		return 0;
+	}
+
+	if (fetch_sources(c, port) != 0) {
+		free(portdir);
+		return 1;
 	}
 
 	char work[512];
@@ -573,8 +607,8 @@ int march_main(int argc, char **argv)
 	if (want && *want)
 		kb_strlcpy(level, want, sizeof(level));
 
-	if (!kb_have_prog("kpkgbuild")) {
-		fprintf(stderr, "kdos: kpkgbuild is not on PATH\n");
+	if (!kb_have_prog("kpkgbuild") || !kb_have_prog("kpkg")) {
+		fprintf(stderr, "kdos: kpkg and kpkgbuild must be on PATH\n");
 		return 1;
 	}
 

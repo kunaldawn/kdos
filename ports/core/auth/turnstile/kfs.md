@@ -91,6 +91,16 @@ would end the login at once; no PAM stack on KDOS that loads `pam_turnstile` bel
 X server probe socket the module opens is made close-on-exec as well. The patch is to be offered
 upstream.
 
+`turnstiled` stops a lingering user's service manager when it is itself told to stop
+(`linger-stop-on-term.patch`). On `SIGTERM` it closes every login's connections and exits once
+every manager has been reaped. Closing the connections stops only a login that does not linger,
+and a lingering user with no login has no connection to close, so upstream never signals that
+user's manager and waits on it until it is killed. At shut down `rcK` stops `65_turnstiled` with
+a grace of sixty seconds: without the patch a lingering user makes every shut down sit out the
+whole grace, after which the user's services are killed by `killprocs` with none of their own
+stops run. With it the backend's `stop` runs for that user as at a last logout, and `turnstiled`
+exits once it returns. The patch is to be offered upstream.
+
 ## Notes
 
 The recipe deletes `/etc/turnstile/turnstiled.conf`, which the build generates from its options.

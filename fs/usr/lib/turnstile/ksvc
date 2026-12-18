@@ -21,7 +21,9 @@
 #                             leaves running is the user's service manager.
 #   ready STRING              once run has written STRING to FIFO. The logins
 #                             wait until it exits.
-#   stop PID                  at the last logout, unless the user lingers.
+#   stop PID                  at the last logout, unless the user lingers,
+#                             and for every user, lingering or not, when
+#                             turnstiled itself is stopped at shut down.
 #                             PID is the service manager.
 #
 # THE SAME TABLE SHAPE AND THE SAME HELPER. Each NN_name.sh is run with

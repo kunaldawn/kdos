@@ -634,7 +634,11 @@ eight [slots](../06-reference/glossary.md#slot) for as long as it owns the scree
 the screen back, at a quit or a suspend, it puts back the map it found, which is the `/etc/vtrgb`
 palette `kdos-getty` loaded, and only then resets the attributes and clears the screen. fbcon on a
 truecolour framebuffer does not repaint the cells already drawn when the map changes, so a clear
-made under the theme's map would leave the theme's background on every cell. The map is
+made under the theme's map would leave the theme's background on every cell. After the clear the
+library takes the VT into graphics mode and straight back to text (`KDSETMODE`), the redraw a
+compositor's exit makes. fbcon paints the strip past the last whole column and row, such as the 6
+pixels right of 170 columns on a 1366-pixel screen, only on such a redraw, so a clear alone would
+leave that strip in the theme's background. A VT that is not in text mode is left alone. The map is
 console-wide, so it is set through the VT descriptor above; with no VT, the palette is left alone. Without the map, the screen keeps the login palette, whose blue, magenta and
 cyan sit where the theme's rules and hints belong.
 

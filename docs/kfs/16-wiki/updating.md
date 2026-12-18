@@ -933,9 +933,9 @@ Discover offers no system update, or `kdos update check` reports a problem
     sources neither the archive nor upstream had, or says the network could not be reached. Fetch
     one by hand to see why: `sudo kpkg fetch <port>`.
   - A package file from the binhost, taken by the binhost lane or as the development files a
-    build here compiles against. It names the file: `binhost/<file> could not be downloaded`, or
-    a file cut off or stalled part way. The part that arrived is kept, and the next `apply`
-    continues it.
+    build here compiles against. It names the file by the URL it tried, `<base>/<file> could not
+    be downloaded`, or a file cut off or stalled part way. The part that arrived is kept, and the
+    next `apply` continues it.
 
 `unverified` on the `binhost` or `image` line
 : Nothing was kept, and Discover offers nothing. One of these is true:

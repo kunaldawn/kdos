@@ -464,8 +464,8 @@ static void plan_dump(int json)
 		/* What the filesystem choice actually turns into. A dump is
 		 * what ends up in a bug report, and "fs btrfs" alone does not
 		 * say which mkfs will run or what lands in fstab. */
-		printf("mkfs          %s %s -L KDOS\n", ki_fs(cfg.fstype)->mkfs,
-		       ki_fs(cfg.fstype)->force);
+		printf("mkfs          %s %s %s KDOS\n", ki_fs(cfg.fstype)->mkfs,
+		       ki_fs(cfg.fstype)->force, ki_fs(cfg.fstype)->label);
 		printf("fstab root    %s %s 0 %d\n", cfg.fstype,
 		       ki_fs(cfg.fstype)->opts, ki_fs(cfg.fstype)->passno);
 		printf("esp           %s%s\n", esp,

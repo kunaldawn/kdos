@@ -4606,6 +4606,12 @@ static int fetch_delta(const BhIndex *ix, const BhStanza *s, int say)
 	return -1;
 }
 
+/* Set when fetch_package last failed because the binhost's place is not
+ * there (kdt_relidx_unreached), which every later file from it would fail
+ * alike; a group install stops at it. Cleared by the group before each
+ * member. */
+static int bh_unreached;
+
 /* One package file and its signature, into the cache, each from where the
  * release index says and kept only with its hash there; the package is
  * checked against the binhost index's hash too. A file that does not match
@@ -4653,6 +4659,7 @@ static int fetch_package(const BhIndex *ix, const BhStanza *s, int say,
 				 : "run the same command again to continue the "
 				   "download");
 		unlink(sig);
+		bh_unreached = kdt_relidx_unreached();
 		return got == KDT_GOT_OFFLINE ? -2
 		       : got == KDT_GOT_UNVERIFIED ? -3 : -1;
 	}
@@ -8292,13 +8299,25 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 			printf("==> %s: %s (%d of %d)\n", gr->id, gr->ports[k],
 			       k + 1, gr->n);
 			fflush(stdout);
+			bh_unreached = 0;
 			int r = cmd_install(c, an, av);
 			if (r > worst)
 				worst = r;
+			/* THE FIRST MEMBER THAT FINDS THE BINHOST GONE ENDS THE
+			 * GROUP: every later member, and the development files,
+			 * download from the same place and would each repeat
+			 * the same failure. */
+			if (r != 0 && bh_unreached) {
+				fprintf(stderr, "kdos update: the binary host "
+						"could not be reached; the rest "
+						"of %s was not tried\n",
+					gr->id);
+				break;
+			}
 		}
 		installing_group = 0;
 		installing_toolchain = 0;
-		if (toolchain) {
+		if (toolchain && !bh_unreached) {
 			int ni = 0;
 			while (kp_facet_implicit[ni])
 				ni++;

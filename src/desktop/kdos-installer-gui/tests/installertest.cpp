@@ -7,13 +7,15 @@
  * ---------------------------------
  *   installertest — the answer file, the event stream, the console's log
  *   and the Install page's console, the layout list, the live session's
- *   layout files, the password pairs' keyboard path, the application tree's
+ *   layout files and a filtered layout list's keys, the password pairs'
+ *   keyboard path, the Account page's radio group, the application tree's
  *   ticks, filter, locks and picks, the resolution's timing, the
  *   Applications page's keyboard path, names and unknown sizes, where its
  *   "Will be installed" panel sits and its package list's keys, the accent
- *   cards' radio group, the window's Quit and when it announces why Next is
- *   disabled, the release's name, the step marks and the Welcome banner's
- *   room
+ *   cards' radio group, the window's Quit, when it announces a page change,
+ *   the Done page's message and why Next is disabled, what the erase
+ *   prompt's buttons say, the release's name, the step marks, the Welcome
+ *   banner's room and the time zone's accessible name
  *
  * The fixtures under fixtures/ are kinstall's own output: two streams a real
  * `kinstall --events json` wrote (refused answers; a dry run stopped for not
@@ -23,8 +25,8 @@
  * `de` only, a zone1970.tab, and two mounts tables, the live medium's and an
  * installed machine's.
  *
- * The Welcome, Install, Encryption, Account, Look and Applications pages,
- * the step mark, and the wizard window with stand-ins for its pages, are
+ * The Welcome, Install, Done, Encryption, Account, Look and Applications
+ * pages, the step mark, and the wizard window with stand-ins for its pages, are
  * loaded from the source tree's qml/, with a Backend that holds what each
  * reads and nothing else, under the style the installer ships with, and
  * driven with keys; the pages in a window of the installer's default size,
@@ -58,6 +60,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QRegularExpression>
@@ -134,7 +137,10 @@ private:
     /* The wizard window, Main.qml from the source tree, with stand-ins for
      * its pages, each named by its objectName, and a Backend holding what
      * the window reads. */
-    static void writeWizard(const QTemporaryDir &dir)
+    /* With `realInstall`, the Install and Done pages are InstallPage.qml
+     * and DonePage.qml and the components they use from the source tree,
+     * and Backend's events are the root context's `installStream`. */
+    static void writeWizard(const QTemporaryDir &dir, bool realInstall = false)
     {
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
         if (!QDir().mkpath(mod)) {
@@ -147,9 +153,21 @@ private:
             qFatal("cannot copy StepMark.qml");
         }
         QByteArray qmldir = "module org.kdos.installer\nMain 1.0 Main.qml\nStepMark 1.0 StepMark.qml\nsingleton Backend 1.0 Backend.qml\n";
+        if (realInstall) {
+            for (const char *f : {"WizardPage", "WarningList", "ConsoleView", "InstallPage", "DonePage"}) {
+                const QString file = QLatin1String(f) + QStringLiteral(".qml");
+                if (!QFile::copy(QStringLiteral(FIXTURES_DIR "/../../qml/") + file, mod + QLatin1Char('/') + file)) {
+                    qFatal("cannot copy %s", f);
+                }
+                qmldir += QByteArray(f) + " 1.0 " + QByteArray(f) + ".qml\n";
+            }
+        }
         for (const char *p : {"WelcomePage", "KeyboardPage", "DiskPage", "EncryptionPage", "AccountPage", "LookPage", "AppsPage", "SummaryPage",
                               "InstallPage", "DonePage"}) {
             const QByteArray name(p);
+            if (realInstall && (name == "InstallPage" || name == "DonePage")) {
+                continue;
+            }
             write(mod + QLatin1Char('/') + QLatin1String(p) + QStringLiteral(".qml"),
                   "import QtQuick\n"
                   "import QtQuick.Controls as QQC2\n"
@@ -161,7 +179,8 @@ private:
                   "    property string problem\n"
                   "    signal entered()\n"
                   "    signal retry()\n"
-                      + QByteArray(name == "KeyboardPage" ? "    QQC2.TextField { objectName: \"search\" }\n" : "") + "}\n");
+                      + QByteArray(name == "KeyboardPage" ? "    QQC2.TextField { objectName: \"search\" }\n" : "")
+                      + QByteArray(name == "InstallPage" ? "    property var clock\n" : "") + "}\n");
             qmldir += name + " 1.0 " + name + ".qml\n";
         }
         write(mod + QStringLiteral("/qmldir"), qmldir);
@@ -175,11 +194,21 @@ private:
               "    property bool busy: false\n"
               "    property string error\n"
               "    property string logPath: \"/var/log/kinstall.log\"\n"
-              "    property QtObject events: QtObject { property bool started: false }\n"
-              "    property QtObject answers: QtObject {\n"
+              + QByteArray(realInstall ? "    property var events: installStream\n"
+                                       "    function startInstall() {}\n"
+                                       "    function saveLog(url) { return true; }\n"
+                                       "    function logReadable() { return true; }\n"
+                                       "    function openLog() {}\n"
+                                       "    function reboot() {}\n"
+                                     : "    property QtObject events: QtObject { property bool started: false }\n")
+              + "    property QtObject answers: QtObject {\n"
               "        property string plan: \"wipe\"\n"
               "        property string disk\n"
               "        property string root\n"
+              "        property bool oem: false\n"
+              "        property bool autologin: false\n"
+              "        property bool autologinLock: false\n"
+              "        property bool luks: false\n"
               "    }\n"
               "    function refreshProbe() {}\n"
               "    function refreshLook() {}\n"
@@ -268,6 +297,60 @@ private:
         }
         return nullptr;
     }
+
+    /* What the window tells a screen reader while this lives: accessibility
+     * is switched on, as a running bridge switches it on, and the focus and
+     * announcement events Qt would hand the bridge are kept here instead,
+     * each announcement with the milliseconds since the capture began. */
+    struct A11yCapture {
+        struct Said {
+            QString text;
+            qint64 at;
+        };
+        static A11yCapture *&current()
+        {
+            static A11yCapture *c = nullptr;
+            return c;
+        }
+        static void record(QAccessibleEvent *e)
+        {
+            A11yCapture *c = current();
+            if (!c) {
+                return;
+            }
+            if (e->type() == QAccessible::Focus) {
+                c->focused << QPointer<QObject>(e->object());
+            } else if (e->type() == QAccessible::Announcement) {
+                c->said << Said{static_cast<QAccessibleAnnouncementEvent *>(e)->message(), c->clock.elapsed()};
+            }
+        }
+        QList<QPointer<QObject>> focused;
+        QList<Said> said;
+        QElapsedTimer clock;
+        const bool wasActive = QAccessible::isActive();
+        QAccessible::UpdateHandler saved = nullptr;
+        A11yCapture()
+        {
+            clock.start();
+            current() = this;
+            saved = QAccessible::installUpdateHandler(&A11yCapture::record);
+            QAccessible::setActive(true);
+        }
+        ~A11yCapture()
+        {
+            QAccessible::installUpdateHandler(saved);
+            QAccessible::setActive(wasActive);
+            current() = nullptr;
+        }
+        QStringList texts() const
+        {
+            QStringList out;
+            for (const Said &s : said) {
+                out << s.text;
+            }
+            return out;
+        }
+    };
 
     /* The apps dump fixture, as Backend hands it over. */
     static QVariantMap appsDump()
@@ -1909,10 +1992,34 @@ private Q_SLOTS:
             QCOMPARE(pos("leftOf", console), pos("leftOf", pageItem));
         }
 
-        /* The stream is static text, and its lines are not live. */
+        /* The view is a named panel that says its keys, and its lines are
+         * static text that is not live. */
         QObject *a = accessible(lines);
         QVERIFY(a);
-        QCOMPARE(a->property("role").toInt(), int(QAccessible::StaticText));
+        QCOMPARE(a->property("role").toInt(), int(QAccessible::Grouping));
+        QCOMPARE(a->property("name").toString(), QStringLiteral("Install console"));
+        QVERIFY(a->property("description").toString().contains(QStringLiteral("Page Up")));
+        const int last = lines->property("count").toInt() - 1;
+        QTRY_VERIFY(rowItem(lines, last));
+        QObject *line = accessible(rowItem(lines, last));
+        QVERIFY(line);
+        QCOMPARE(line->property("role").toInt(), int(QAccessible::StaticText));
+
+        /* Tab from Save Log reaches the view itself, and the focus event a
+         * screen reader follows names it: a row holding the focus would be
+         * the one told of, and the reader would hear nothing. */
+        {
+            QObject *save = window->findChild<QObject *>(QStringLiteral("save"));
+            QVERIFY(save);
+            QVERIFY(QMetaObject::invokeMethod(save, "forceActiveFocus"));
+            QTRY_VERIFY(save->property("activeFocus").toBool());
+            A11yCapture told;
+            QTest::keyClick(window, Qt::Key_Tab);
+            QTRY_VERIFY(lines->property("activeFocus").toBool());
+            QVERIFY2(!told.focused.isEmpty(), "Tab onto the console sent no focus event");
+            QCOMPARE(told.focused.constLast().data(), lines);
+            QCOMPARE(window->property("activeFocusItem").value<QObject *>(), lines);
+        }
 
         /* Home: the reader goes up, and new lines leave the view there. */
         QVERIFY(QMetaObject::invokeMethod(lines, "forceActiveFocus"));
@@ -2403,6 +2510,9 @@ private Q_SLOTS:
         QVERIFY(filter && zone && hint);
         QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
         QCOMPARE(hint->property("visible").toBool(), false);
+        /* A screen reader hears the chosen zone with the combo's name. */
+        QVERIFY(accessible(zone));
+        QCOMPARE(accessible(zone)->property("name").toString(), QStringLiteral("Time zone: UTC"));
         filter->setProperty("text", QStringLiteral("zzz"));
         QCOMPARE(zone->property("displayText").toString(), QStringLiteral("UTC"));
         QCOMPARE(hint->property("visible").toBool(), true);
@@ -2631,40 +2741,20 @@ private Q_SLOTS:
         }
     }
 
-    void revealByKeyboard_data()
+    /* The Encryption and Account pages from the source tree, `page` of
+     * them beside an 11-grid-unit step list in a window `units` grid units
+     * wide, under a Backend holding the answers both read. */
+    static void writePasswordPage(const QTemporaryDir &dir, const QString &page, int units)
     {
-        QTest::addColumn<QString>("page");
-        QTest::addColumn<int>("pair");
-        QTest::addColumn<int>("units");
-        QTest::newRow("encryption") << QStringLiteral("EncryptionPage") << 0 << 58;
-        QTest::newRow("account") << QStringLiteral("AccountPage") << 0 << 58;
-        QTest::newRow("root") << QStringLiteral("AccountPage") << 1 << 58;
-        QTest::newRow("encryption, narrowest window") << QStringLiteral("EncryptionPage") << 0 << 40;
-        QTest::newRow("account, narrowest window") << QStringLiteral("AccountPage") << 0 << 40;
-    }
-
-    /* Type, Tab, type, Shift+Tab, Space: while only the first field holds
-     * text the page asks for the second, and neither the first's strength
-     * line nor the second field moves; what is typed after the Tab lands
-     * in the second field, Shift+Tab from it stops on the first field's
-     * reveal button, and Space there shows the first field's text and types
-     * nothing into it. The page sits beside an 11-grid-unit step list, as
-     * in the installer's window. At the default width of 58 grid units the
-     * short advice under the first field sits on one line; at the minimum
-     * of 40 the form and its advice stay inside the page. */
-    void revealByKeyboard()
-    {
-        QFETCH(QString, page);
-        QFETCH(int, pair);
-        QFETCH(int, units);
-
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
         const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
-        QVERIFY(QDir().mkpath(mod));
+        if (!QDir().mkpath(mod)) {
+            qFatal("cannot make %s", qPrintable(mod));
+        }
         const QString src = QStringLiteral(FIXTURES_DIR "/../../qml/");
         for (const char *f : {"WizardPage.qml", "StrengthLabel.qml", "EncryptionPage.qml", "AccountPage.qml"}) {
-            QVERIFY(QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f)));
+            if (!QFile::copy(src + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f))) {
+                qFatal("cannot copy %s", f);
+            }
         }
         write(mod + QStringLiteral("/qmldir"),
               "module org.kdos.installer\n"
@@ -2729,6 +2819,38 @@ private Q_SLOTS:
                   + page.toUtf8()
                   + " { id: pageItem; x: Kirigami.Units.gridUnit * 11; width: parent.width - x; height: parent.height }\n"
                     "}\n");
+    }
+
+    void revealByKeyboard_data()
+    {
+        QTest::addColumn<QString>("page");
+        QTest::addColumn<int>("pair");
+        QTest::addColumn<int>("units");
+        QTest::newRow("encryption") << QStringLiteral("EncryptionPage") << 0 << 58;
+        QTest::newRow("account") << QStringLiteral("AccountPage") << 0 << 58;
+        QTest::newRow("root") << QStringLiteral("AccountPage") << 1 << 58;
+        QTest::newRow("encryption, narrowest window") << QStringLiteral("EncryptionPage") << 0 << 40;
+        QTest::newRow("account, narrowest window") << QStringLiteral("AccountPage") << 0 << 40;
+    }
+
+    /* Type, Tab, type, Shift+Tab, Space: while only the first field holds
+     * text the page asks for the second, and neither the first's strength
+     * line nor the second field moves; what is typed after the Tab lands
+     * in the second field, Shift+Tab from it stops on the first field's
+     * reveal button, and Space there shows the first field's text and types
+     * nothing into it. The page sits beside an 11-grid-unit step list, as
+     * in the installer's window. At the default width of 58 grid units the
+     * short advice under the first field sits on one line; at the minimum
+     * of 40 the form and its advice stay inside the page. */
+    void revealByKeyboard()
+    {
+        QFETCH(QString, page);
+        QFETCH(int, pair);
+        QFETCH(int, units);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writePasswordPage(dir, page, units);
 
         QQmlApplicationEngine engine;
         PageStrings strings;
@@ -2872,6 +2994,62 @@ private Q_SLOTS:
             second->setProperty("text", QStringLiteral("abc"));
             QVERIFY(window->property("complete").toBool());
         }
+    }
+
+    /* The Account page's two choices are one radio group under one Tab
+     * stop: Tab reaches the chosen radio and goes on past the other, the
+     * arrow keys move to the other and choose it, and Shift+Tab comes back
+     * to the chosen one. */
+    void accountKindOneTabStop()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writePasswordPage(dir, QStringLiteral("AccountPage"), 58);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *backend = engine.singletonInstance<QObject *>("org.kdos.installer", "Backend");
+        QVERIFY(backend);
+        QObject *answers = backend->property("answers").value<QObject *>();
+        QObject *now = window->findChild<QObject *>(QStringLiteral("nowRadio"));
+        QObject *oem = window->findChild<QObject *>(QStringLiteral("oemRadio"));
+        QObject *fullname = window->findChild<QObject *>(QStringLiteral("fullname"));
+        QVERIFY(answers && now && oem && fullname);
+        const auto focused = [window]() {
+            return window->property("activeFocusItem").value<QObject *>();
+        };
+
+        QVERIFY(QMetaObject::invokeMethod(now, "forceActiveFocus"));
+        QTRY_COMPARE(focused(), now);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY2(focused() != oem, "the unchosen radio is a Tab stop of its own");
+        QCOMPARE(focused(), fullname);
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(focused(), now);
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(focused(), oem);
+        QVERIFY(answers->property("oem").toBool());
+        QVERIFY(oem->property("checked").toBool());
+        QVERIFY(!now->property("checked").toBool());
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+        QVERIFY2(focused() != now, "the unchosen radio is a Tab stop of its own");
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(focused(), oem);
+
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(focused(), now);
+        QVERIFY(!answers->property("oem").toBool());
+        QVERIFY(now->property("checked").toBool());
     }
 
     /* The Keyboard page from the source tree, in a window 800 by 752,
@@ -3057,6 +3235,88 @@ private Q_SLOTS:
         QCOMPARE(layout(), QStringLiteral("l00"));
         QTest::keyClick(window, Qt::Key_PageUp);
         QCOMPARE(list->property("currentIndex").toInt(), 0);
+    }
+
+    /* A filtered list entered by Tab: the frame lands on the chosen layout
+     * when the filter keeps it and on the first match, which it chooses,
+     * when the filter hides it; End then chooses the last match. A row the
+     * list held before the filter is never framed unchosen. */
+    void keyboardFilteredListByKeyboard()
+    {
+        QByteArray lst = "! model\n  pc105           Generic 105-key PC\n\n! layout\n";
+        for (int i = 0; i < 60; ++i) {
+            lst += QByteArray("  l") + QByteArray::number(i).rightJustified(2, '0') + "             Layout "
+                + QByteArray::number(i).rightJustified(2, '0') + "\n";
+        }
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        KeyboardModel keyboards;
+        keyboards.parse(lst);
+        Answers answers;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadKeyboardPage(engine, strings, dir, keyboards, answers);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QObject *search = nullptr;
+        for (QObject *o : window->findChildren<QObject *>()) {
+            if (o->property("placeholderText").toString() == QStringLiteral("Search layouts…")) {
+                search = o;
+            }
+        }
+        QObject *list = window->findChild<QObject *>(QStringLiteral("layouts"));
+        QVERIFY(search && list);
+        QTRY_COMPARE(list->property("count").toInt(), 60);
+        const auto layout = [&answers]() {
+            return answers.property("xkbLayout").toString();
+        };
+        /* Tab from the search field, past its clear button while it
+         * holds text, to the list. */
+        const auto tabToList = [window, list]() {
+            for (int i = 0; i < 3 && !list->property("activeFocus").toBool(); ++i) {
+                QTest::keyClick(window, Qt::Key_Tab);
+            }
+            return list->property("activeFocus").toBool();
+        };
+        const auto framed = [list]() {
+            const int row = list->property("currentIndex").toInt();
+            QQuickItem *item = row >= 0 ? rowItem(list, row) : nullptr;
+            return item ? item->property("text").toString() : QString();
+        };
+
+        /* Layout 03 chosen from the list, then a filter that hides it. */
+        QTRY_VERIFY(rowItem(list, 3));
+        clickOn(window, rowItem(list, 3));
+        QTRY_VERIFY(list->property("activeFocus").toBool());
+        QCOMPARE(layout(), QStringLiteral("l03"));
+        QVERIFY(QMetaObject::invokeMethod(search, "forceActiveFocus"));
+        search->setProperty("text", QStringLiteral("Layout 5"));
+        QTRY_COMPARE(list->property("count").toInt(), 10);
+        QTest::qWait(50);
+        QVERIFY(tabToList());
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QCOMPARE(framed(), QStringLiteral("Layout 50"));
+        QCOMPARE(layout(), QStringLiteral("l50"));
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(list->property("currentIndex").toInt(), 9);
+        QCOMPARE(layout(), QStringLiteral("l59"));
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(layout(), QStringLiteral("l59"));
+
+        /* A filter that keeps the chosen layout: Tab frames it. */
+        QVERIFY(QMetaObject::invokeMethod(search, "forceActiveFocus"));
+        search->setProperty("text", QStringLiteral("Layout 59"));
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        search->setProperty("text", QStringLiteral("Layout 5"));
+        QTRY_COMPARE(list->property("count").toInt(), 10);
+        QTest::qWait(50);
+        QVERIFY(tabToList());
+        QCOMPARE(list->property("currentIndex").toInt(), 9);
+        QCOMPARE(framed(), QStringLiteral("Layout 59"));
+        QCOMPARE(layout(), QStringLiteral("l59"));
     }
 
     /* The Disk page from the source tree in a window 1000 by 900, under a
@@ -3981,6 +4241,261 @@ private Q_SLOTS:
         welcome->setProperty("problem", QStringLiteral("Other reason."));
         QTest::qWait(2500);
         QCOMPARE(problem->property("lastSpoken").toReal(), second);
+    }
+
+    /* A page change is announced as the page's heading and its step,
+     * since Next leaves the focus where it was; the new page's reason
+     * follows at least 1500 ms later, and a page changed again within
+     * 1500 ms of the last announcement waits out the rest of the gap. */
+    void pageAnnounced()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeWizard(dir);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *keyboard = window->findChild<QObject *>(QStringLiteral("KeyboardPage"));
+        QObject *problem = window->findChild<QObject *>(QStringLiteral("problem"));
+        QVERIFY(keyboard && problem);
+        QCOMPARE(problem->property("spokenHeading").toString(), QString());
+
+        const QString reason = QStringLiteral("Choose a keyboard layout.");
+        keyboard->setProperty("problem", reason);
+        keyboard->setProperty("complete", false);
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 1)));
+        QCOMPARE(problem->property("spokenHeading").toString(), QStringLiteral("Keyboard, step 2 of 10"));
+        const qreal heading = problem->property("lastSpoken").toReal();
+        QVERIFY(heading > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(problem->property("spokenText").toString(), reason, 3000);
+        const qreal spoken = problem->property("lastSpoken").toReal();
+        QVERIFY2(spoken - heading >= 1500, "the reason came within 1500 ms of the page change");
+
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 2)));
+        QCOMPARE(problem->property("spokenHeading").toString(), QStringLiteral("Keyboard, step 2 of 10"));
+        QTRY_COMPARE_WITH_TIMEOUT(problem->property("spokenHeading").toString(), QStringLiteral("Disk, step 3 of 10"), 3000);
+        QVERIFY2(problem->property("lastSpoken").toReal() - spoken >= 1500, "the page change came within 1500 ms of the reason");
+    }
+
+    /* Every announcement a screen reader was told, in order, each at
+     * least 1500 ms after the one before: Orca drops one that comes close
+     * behind another. The capture's clock and the window's Date.now() tick
+     * apart, so a gap may read a few milliseconds short of the window's. */
+    static void checkSpokenApart(const A11yCapture &told, const QStringList &expected)
+    {
+        QCOMPARE(told.texts(), expected);
+        for (qsizetype i = 1; i < told.said.size(); ++i) {
+            const qint64 gap = told.said.at(i).at - told.said.at(i - 1).at;
+            QVERIFY2(gap >= 1490,
+                     qPrintable(QStringLiteral("\"%1\" came %2 ms after \"%3\"").arg(told.said.at(i).text).arg(gap).arg(told.said.at(i - 1).text)));
+        }
+    }
+
+    /* The wizard window with the real Install and Done pages, fed by
+     * `stream`, shown and active. */
+    static QWindow *loadRealInstall(QQmlApplicationEngine &engine, PageStrings &strings, const QTemporaryDir &dir, EventStream &stream)
+    {
+        writeWizard(dir, true);
+        engine.rootContext()->setContextObject(&strings);
+        engine.rootContext()->setContextProperty(QStringLiteral("installStream"), &stream);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        if (engine.rootObjects().size() != 1) {
+            return nullptr;
+        }
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        if (window) {
+            window->show();
+            window->requestActivate();
+        }
+        return window;
+    }
+
+    /* The page headings, the install console's announcements and the Done
+     * page's message share one gap: the install's first step waits out the
+     * Install page's heading, the Done page's heading waits out the
+     * failure the console announces in the same turn of the event loop,
+     * and the Done page's message, its reason and where the log is, follows
+     * its heading; nothing else is announced, so none comes close behind
+     * another and is dropped. */
+    void pageAnnouncedAfterConsole()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadRealInstall(engine, strings, dir, stream);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *backend = engine.singletonInstance<QObject *>("org.kdos.installer", "Backend");
+        QObject *problem = window->findChild<QObject *>(QStringLiteral("problem"));
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QVERIFY(backend && problem && console);
+        QCOMPARE(backend->property("events").value<QObject *>(), &stream);
+
+        A11yCapture told;
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 8)));
+        QCOMPARE(problem->property("spokenHeading").toString(), QStringLiteral("Installing KDOS, step 9 of 10"));
+        const qreal heading = problem->property("lastSpoken").toReal();
+        QVERIFY(heading > 0);
+        const QByteArray plan = fixture("success.jsonl");
+        QVERIFY(stream.feed(plan.left(plan.indexOf('\n') + 1)));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":0,\"title\":\"Prepare\"}\n")));
+        QTRY_VERIFY_WITH_TIMEOUT(console->property("lastSpoken").toReal() > 0, 3000);
+        const qreal step = console->property("lastSpoken").toReal();
+        QVERIFY2(step - heading >= 1500, "the first step came within 1500 ms of the page's heading");
+
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"F\",\"step\":0,\"text\":\"mkfs.vfat failed (exit 1)\"}\n"
+                                              "{\"t\":\"exit\",\"status\":1}\n")));
+        QVERIFY(QMetaObject::invokeMethod(backend, "installFinished", Q_ARG(bool, false)));
+        QTRY_VERIFY_WITH_TIMEOUT(console->property("lastSpoken").toReal() > step, 3000);
+        const qreal failure = console->property("lastSpoken").toReal();
+        QVERIFY2(failure - step >= 1500, "the failure came within 1500 ms of the step");
+        QCOMPARE(console->property("pending").toList().size(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(problem->property("spokenHeading").toString(), QStringLiteral("The install did not finish, step 10 of 10"), 3000);
+        QVERIFY2(problem->property("lastSpoken").toReal() - failure >= 1500, "the Done page's heading came within 1500 ms of the failure");
+        const QString message = QStringLiteral("mkfs.vfat failed (exit 1). The full log is /var/log/kinstall.log on this live system.");
+        QTRY_COMPARE_WITH_TIMEOUT(problem->property("spokenFollow").toString(), message, 3000);
+        QTest::qWait(2000);
+        checkSpokenApart(told,
+                         {QStringLiteral("Installing KDOS, step 9 of 10"), QStringLiteral("Prepare started"),
+                          QStringLiteral("The install failed: mkfs.vfat failed (exit 1)"), QStringLiteral("The install did not finish, step 10 of 10"), message});
+    }
+
+    /* A successful install: a step still waiting its turn when the install
+     * ends is dropped, since the Done page has been reached by the time it
+     * would be spoken; a warning waiting is kept. The Done page's heading
+     * and then its message, what to do now, follow on the same clock. */
+    void doneAnnouncedAfterSuccess()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadRealInstall(engine, strings, dir, stream);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *backend = engine.singletonInstance<QObject *>("org.kdos.installer", "Backend");
+        QObject *problem = window->findChild<QObject *>(QStringLiteral("problem"));
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QVERIFY(backend && problem && console);
+
+        A11yCapture told;
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 8)));
+        const QByteArray run = fixture("success.jsonl");
+        const qsizetype second = run.indexOf('\n', run.indexOf('\n') + 1) + 1;
+        QVERIFY(stream.feed(run.left(second)));
+        QTRY_VERIFY_WITH_TIMEOUT(console->property("lastSpoken").toReal() > 0, 3000);
+
+        /* The rest at once: the steps after Prepare give way to each other,
+         * and the exit line drops the last of them, Finish. */
+        QVERIFY(stream.feed(run.mid(second)));
+        QCOMPARE(stream.status(), 0);
+        const QVariantList waiting = console->property("pending").toList();
+        QCOMPARE(waiting.size(), 1);
+        QCOMPARE(waiting.constFirst().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("warn"));
+        QTRY_COMPARE_WITH_TIMEOUT(console->property("pending").toList().size(), 0, 3000);
+
+        QVERIFY(QMetaObject::invokeMethod(backend, "installFinished", Q_ARG(bool, true)));
+        const QString message = QStringLiteral("Restart into KDOS, and take the install medium out when the screen goes dark. Log in with the account you made.");
+        QTRY_COMPARE_WITH_TIMEOUT(problem->property("spokenFollow").toString(), message, 5000);
+        QTest::qWait(2000);
+        checkSpokenApart(told,
+                         {QStringLiteral("Installing KDOS, step 9 of 10"), QStringLiteral("Prepare started"),
+                          QStringLiteral("Warning: Limine has no BOOTIA32.EFI — this disk will not start on 32-bit UEFI firmware"),
+                          QStringLiteral("KDOS is installed, step 10 of 10"), message});
+    }
+
+    /* A failed install retried from the Summary: the stream's reset makes
+     * the console's run current again, so the retry's steps are announced
+     * like the first run's. */
+    void retryAnnouncesSteps()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        EventStream stream;
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadRealInstall(engine, strings, dir, stream);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *backend = engine.singletonInstance<QObject *>("org.kdos.installer", "Backend");
+        QObject *console = window->findChild<QObject *>(QStringLiteral("console"));
+        QVERIFY(backend && console);
+
+        const QByteArray plan = fixture("success.jsonl");
+        const QByteArray first = plan.left(plan.indexOf('\n') + 1);
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 8)));
+        QVERIFY(stream.feed(first));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":0,\"title\":\"Prepare\"}\n")));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"F\",\"step\":0,\"text\":\"mkfs.vfat failed (exit 1)\"}\n"
+                                              "{\"t\":\"exit\",\"status\":1}\n")));
+        QVERIFY(QMetaObject::invokeMethod(backend, "installFinished", Q_ARG(bool, false)));
+        QVERIFY(console->property("ended").toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(console->property("pending").toList().size(), 0, 5000);
+
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 7)));
+        stream.reset();
+        QCOMPARE(stream.status(), -1);
+        QVERIFY(!console->property("ended").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 8)));
+        A11yCapture told;
+        QVERIFY(stream.feed(first));
+        QVERIFY(stream.feed(QByteArrayLiteral("{\"t\":\"S\",\"step\":0,\"title\":\"Prepare\"}\n")));
+        QTRY_VERIFY_WITH_TIMEOUT(told.texts().contains(QStringLiteral("Prepare started")), 5000);
+    }
+
+    /* The prompt before the install: a screen reader hears the sentence
+     * naming what is erased with each of its buttons, Cancel, where it
+     * opens, and Install, a Tab away. */
+    void eraseDialogSaysWhatIsErased()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeWizard(dir);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *backend = engine.singletonInstance<QObject *>("org.kdos.installer", "Backend");
+        QObject *erase = window->findChild<QObject *>(QStringLiteral("eraseDialog"));
+        QVERIFY(backend && erase);
+        backend->property("answers").value<QObject *>()->setProperty("disk", QStringLiteral("/dev/vda"));
+
+        const QString sentence = QStringLiteral("Everything on /dev/vda will be erased. There is no undo after this.");
+        QVERIFY(QMetaObject::invokeMethod(erase, "open"));
+        QTRY_VERIFY(erase->property("opened").toBool());
+        QCOMPARE(erase->property("subtitle").toString(), sentence);
+        QObject *focus = window->property("activeFocusItem").value<QObject *>();
+        QVERIFY(focus);
+        QCOMPARE(focus->property("text").toString(), QStringLiteral("Cancel"));
+        QVERIFY(accessible(focus));
+        QCOMPARE(accessible(focus)->property("description").toString(), sentence);
+        QTest::keyClick(window, Qt::Key_Tab);
+        focus = window->property("activeFocusItem").value<QObject *>();
+        QVERIFY(focus);
+        QCOMPARE(focus->property("text").toString(), QStringLiteral("Install"));
+        QVERIFY(accessible(focus));
+        QCOMPARE(accessible(focus)->property("description").toString(), sentence);
     }
 
     /* A reason that holds while the focused field is typed in is announced

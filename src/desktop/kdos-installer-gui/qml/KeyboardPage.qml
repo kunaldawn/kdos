@@ -88,11 +88,15 @@ WizardPage {
                 event.accepted = true;
             }
         }
-        /* After the proxy has filtered, which the same change drives. */
+        /* After the proxy has filtered, which the same change drives. The
+         * list's current row follows the chosen layout among the matches,
+         * none when the filter hides it: a row kept from before the filter
+         * would be framed when Tab enters the list without being chosen. */
         onTextChanged: Qt.callLater(() => {
             if (search.text.length === 0) {
                 page.showChosen();
             } else {
+                list.currentIndex = page.chosenRow();
                 list.positionViewAtBeginning();
             }
         })
@@ -119,10 +123,17 @@ WizardPage {
                         page.choose(currentIndex);
                     }
                 }
+                /* Entering, the frame lands on the chosen layout, or on
+                 * the first match, which it chooses, when the filter hides
+                 * the chosen one: the framed row is always the chosen one,
+                 * so End on the last match chooses it like any other key. */
                 onActiveFocusChanged: {
-                    if (activeFocus && currentIndex < 0 && count > 0) {
-                        currentIndex = 0;
+                    if (!activeFocus || count === 0) {
+                        return;
                     }
+                    const row = page.chosenRow();
+                    currentIndex = row >= 0 ? row : 0;
+                    page.choose(currentIndex);
                 }
                 /* Up and Down are the view's own; a page is as many
                  * layouts as the list shows whole. */
@@ -141,6 +152,7 @@ WizardPage {
                         return;
                     }
                     currentIndex = Math.max(0, Math.min(to, count - 1));
+                    page.choose(currentIndex);
                     positionViewAtIndex(currentIndex, ListView.Contain);
                     event.accepted = true;
                 }
@@ -162,12 +174,13 @@ WizardPage {
                     Accessible.name: highlighted
                         ? i18nc("@info:whatsthis %1 is a keyboard layout", "%1, chosen", description)
                         : description
-                    /* The row first, then the keyboard: the list given the
-                     * keyboard with no current row takes its first. */
+                    /* The choice first, then the keyboard: the list given
+                     * the keyboard puts its current row on the chosen
+                     * layout. */
                     onClicked: {
+                        page.choose(index);
                         list.currentIndex = index;
                         list.forceActiveFocus(Qt.MouseFocusReason);
-                        page.choose(index);
                     }
                     /* The list's current row, framed while the list has
                      * the keyboard: the delegates take no focus of their

@@ -29,6 +29,8 @@ WizardPage {
 
     heading: i18nc("@title", "Installing KDOS")
     readonly property var events: Backend.events
+    /* The window's announcement clock, handed to the console. */
+    property var clock: null
     readonly property real splitWidth: Kirigami.Units.gridUnit * 36
     readonly property bool split: availableWidth >= splitWidth
     /* The console has the page's whole height: beside the steps, or
@@ -133,7 +135,9 @@ WizardPage {
             Layout.fillHeight: page.fullHeight
             Layout.preferredHeight: page.fullHeight ? -1 : Kirigami.Units.gridUnit * 16
             log: page.events.log
+            clock: page.clock
             running: Backend.installing && page.events.started
+            ended: page.events.status >= 0
             progress: page.events.currentStep < 0 ? -1 : page.events.overall
         }
     }

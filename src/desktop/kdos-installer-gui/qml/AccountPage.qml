@@ -14,6 +14,10 @@
  * asks who is at the machine; anywhere else the login screen is that
  * question and is never skipped.
  *
+ * The two choices are one radio group under one Tab stop, the chosen
+ * one: the arrow keys move to the other and choose it, as in any radio
+ * group, and Tab goes on to the form.
+ *
  * Each password, the account's and root's, has the same strength line
  * under it, as wide as its field, which keeps its room while that field
  * is shown, typed in or not, so the second field never moves; and its
@@ -102,17 +106,54 @@ WizardPage {
     complete: accountProblem.length === 0
     problem: accountProblem
 
-    QQC2.RadioButton {
-        text: i18nc("@option:radio", "Set up my account now")
-        checked: !page.answers.oem
-        onToggled: page.answers.oem = false
+    function chooseOem(oem) {
+        answers.oem = oem;
+        if (oem) {
+            answers.autologin = false;
+        }
     }
-    QQC2.RadioButton {
-        text: i18nc("@option:radio", "Let the first person to start it set it up (OEM)")
-        checked: page.answers.oem
-        onToggled: {
-            page.answers.oem = true;
-            page.answers.autologin = false;
+    /* An arrow key on either radio: Up and Left to the first, Down and
+     * Right to the second, which it gives the keyboard and then chooses.
+     * The keyboard moves first: the radio left loses its Tab stop as the
+     * choice changes, and an item holding the focus cannot lose it. */
+    function kindKey(event) {
+        let oem;
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_Right) {
+            oem = true;
+        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) {
+            oem = false;
+        } else {
+            return;
+        }
+        event.accepted = true;
+        (oem ? oemRadio : nowRadio).forceActiveFocus(Qt.TabFocusReason);
+        if (oem !== answers.oem) {
+            chooseOem(oem);
+        }
+    }
+
+    ColumnLayout {
+        spacing: 0
+        Accessible.role: Accessible.Grouping
+        Accessible.name: i18nc("@label accessible name of the account choice", "Who sets up the account")
+
+        QQC2.RadioButton {
+            id: nowRadio
+            objectName: "nowRadio"
+            text: i18nc("@option:radio", "Set up my account now")
+            checked: !page.answers.oem
+            focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
+            onToggled: page.chooseOem(false)
+            Keys.onPressed: event => page.kindKey(event)
+        }
+        QQC2.RadioButton {
+            id: oemRadio
+            objectName: "oemRadio"
+            text: i18nc("@option:radio", "Let the first person to start it set it up (OEM)")
+            checked: page.answers.oem
+            focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
+            onToggled: page.chooseOem(true)
+            Keys.onPressed: event => page.kindKey(event)
         }
     }
     QQC2.Label {

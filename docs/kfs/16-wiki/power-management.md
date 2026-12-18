@@ -58,7 +58,8 @@ are the settings from `fs/etc/elogind/logind.conf.d/50-kdos.conf`:
 
 The lid and power key settings apply at the greeter (the login screen) and at a console login.
 Inside a Plasma session PowerDevil holds the key inhibitors and its own settings decide. An
-inhibitor is a lock a program takes with elogind to delay or block a power action.
+inhibitor is a lock a program takes with elogind to delay or block a power action. KDOS sets
+PowerDevil's power button to shut down too, so the key powers off in every one of these places.
 `InhibitDelayMaxSec` gives the screen locker time to lock before the machine sleeps.
 
 Only suspend to RAM is offered: the machine sleeps with its work kept in memory. The setting
@@ -162,8 +163,9 @@ From the desktop:
 
 - The Application Launcher's Leave buttons.
 - `Ctrl+Alt+Del`, which opens the logout screen with Sleep, Restart, Shut Down and Log Out.
-- The sleep key, which suspends, and the power button, which opens the logout screen. System
-  Settings → **Power Management** sets what the two do; see [Laptops](laptops.md).
+- The sleep key, which suspends, and the power button, which shuts down; held for a second, it
+  opens the logout screen. System Settings → **Power Management** sets what the two do; see
+  [Laptops](laptops.md).
 
 The battery and brightness applet in the tray switches the power profile.
 

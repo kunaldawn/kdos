@@ -46,9 +46,12 @@ class EventStream : public QAbstractListModel
     Q_PROPERTY(QStringList warnings READ warnings NOTIFY warningsChanged)
     /* The console: every line of the install, cleared by reset(). */
     Q_PROPERTY(Kdos::LogModel *log READ log CONSTANT)
-    Q_PROPERTY(QString failure READ failure NOTIFY finished)
+    /* Both change when the run ends and when reset() starts the next one;
+     * a binding on them that followed finished() alone would keep the last
+     * run's end through a retry. */
+    Q_PROPERTY(QString failure READ failure NOTIFY statusChanged)
     /* -1 while running, else the exit line's status. */
-    Q_PROPERTY(int status READ status NOTIFY finished)
+    Q_PROPERTY(int status READ status NOTIFY statusChanged)
     /* kinstall has spoken: at least one event was read. Before that the
      * install is waiting for permission, and nothing has been written or
      * logged. */
@@ -93,6 +96,8 @@ public:
 Q_SIGNALS:
     void progressChanged();
     void warningsChanged();
+    void statusChanged();
+    /* The run ended: emitted once per run, after statusChanged(). */
     void finished();
 
 private:

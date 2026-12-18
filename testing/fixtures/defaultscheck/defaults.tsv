@@ -90,6 +90,9 @@ kscreenlockerrc	Greeter][LnF][General	alwaysShowClock	true	kdos	the lock screen'
 kscreenlockerrc	Greeter][Wallpaper][org.kde.image][General	Image	file:///usr/share/wallpapers/KDOS-Bone/	kdos	bone's wallpaper
 powerdevilrc	AC][Display	DimDisplayIdleTimeoutSec	300	kdos	dims at 5 minutes
 powerdevilrc	AC][Display	TurnOffDisplayIdleTimeoutSec	900	kdos	off at 15 minutes
+powerdevilrc	AC][SuspendAndShutdown	PowerButtonAction	8	kdos	the power button shuts down
+powerdevilrc	Battery][SuspendAndShutdown	PowerButtonAction	8	kdos	the power button shuts down on battery
+powerdevilrc	LowBattery][SuspendAndShutdown	PowerButtonAction	8	kdos	the power button shuts down on low battery
 kscreenlockerrc	Daemon	Autolock	false	vm	no timed lock in a guest
 powerdevilrc	AC][Display	DimDisplayWhenIdle	false	vm	no dimming in a guest
 powerdevilrc	AC][Display	TurnOffDisplayWhenIdle	false	vm	no blank screen in a guest

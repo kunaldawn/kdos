@@ -518,8 +518,18 @@ daemon takes no part in it. What runs, in order:
 5. On waking the hooks run again with `post`, and `PrepareForSleep(false)` brings NetworkManager
    back.
 
-The power key powers off (`HandlePowerKey=poweroff`), which is init's ordinary shutdown through
-`rcK` (see [Boot and init](../03-architecture/boot-and-init.md#shutdown)).
+A press of the power key shuts down wherever it lands. At the login screen and on a console
+elogind acts on it (`HandlePowerKey=poweroff`), which is init's ordinary shutdown through `rcK`
+(see [Boot and init](../03-architecture/boot-and-init.md#shutdown)). Inside a Plasma session,
+the lock screen included, PowerDevil holds the key's inhibitor and acts instead: KDOS sets its
+**When power button pressed** to Shut down (`PowerButtonAction=8` in
+`/usr/share/kdos/xdg/powerdevilrc`), which logs out through ksmserver as the Start menu's Shut
+Down does and then calls login1's `PowerOff`. KWin asks every window to close, and an
+application with unsaved work asks to save it. After 10 seconds KWin's notification offers Cancel
+Logout; after 2 minutes KWin logs out anyway and the unsaved work is lost. The application's own
+Cancel does not stop it; only Cancel Logout, or closing the notification, does. Plasma's own
+default, the logout screen, waits for a choice with no countdown and is not shown over a locked
+screen, so a press from a hypervisor or an absent user would power nothing off.
 
 ### accent
 

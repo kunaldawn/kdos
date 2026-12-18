@@ -651,7 +651,7 @@ before every sleep, so a machine never wakes unlocked. `Meta+L` locks at once.
 |---|---|
 | When the screen dims, turns off, and when the machine sleeps | System Settings → Power Management |
 | When the screen locks, and the lock screen's wallpaper and clock | System Settings → Screen Locking |
-| What the lid and the power button do | System Settings → Power Management, inside a session. With nobody logged in, closing the lid suspends and the power button powers off |
+| What the lid and the power button do | System Settings → Power Management, inside a session. A press of the power button shuts down: in a session, at the lock screen, at the login screen and on a console. Open applications are asked to close first, as with Shut Down in the menu: one with unsaved work asks to save it, KWin's notification offers **Cancel Logout**, and after 2 minutes the machine shuts down anyway, discarding the unsaved work. Holding it for a second in a session opens the logout screen instead. With nobody logged in, closing the lid suspends |
 | The power profile: power saver, balanced, performance | The battery item in the tray. Each profile runs TLP's tuning for it, so TLP's own settings in `/etc/tlp.d` stay in force |
 
 The lock screen and the login screen are drawn alike, in the accent.

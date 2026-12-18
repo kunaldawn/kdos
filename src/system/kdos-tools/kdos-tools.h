@@ -232,6 +232,12 @@ int kdt_relidx_take_resume(const KdtRelIdx *ix, const char *path,
 			   const char *out, long long *cut, char *why,
 			   size_t wcap);
 int kdt_relidx_holds(const KdtRelIdx *ix, const char *path, const char *file);
+/* 1 when the last kdt_relidx_take or kdt_relidx_take_resume failed because
+ * the place it downloads from is not there (no network, no answer, a
+ * file:// directory that does not exist or, beside the index, lacks
+ * KDT_RELIDX_FILE), so every other file of the same index would fail
+ * alike; 0 after a success or any other failure. */
+int kdt_relidx_unreached(void);
 int kdt_relidx_curl(const char *url, const char *out);
 /* 1 when /proc/net/route or /proc/net/ipv6_route holds a default route. */
 int kdt_have_route(void);

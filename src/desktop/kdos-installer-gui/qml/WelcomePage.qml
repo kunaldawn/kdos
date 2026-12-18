@@ -205,7 +205,10 @@ WizardPage {
          * zone, and a sentence in its box is cut off at that width. A new
          * model with no current row makes a ComboBox take its first row,
          * so the row is put back to zoneRow: a matching zone shown, or
-         * highlighted, while another stays chosen reads as the choice. */
+         * highlighted, while another stays chosen reads as the choice.
+         * Its accessible name carries the chosen zone: a screen reader
+         * reads a combo by its name and role, and the name replaces the
+         * shown text it would otherwise read. */
         QQC2.ComboBox {
             id: zone
             objectName: "zone"
@@ -220,7 +223,7 @@ WizardPage {
             displayText: Backend.answers.timezone
             enabled: page.zones.length > 0
             popup.width: width
-            Accessible.name: i18nc("@label:listbox", "Time zone")
+            Accessible.name: i18nc("@label:listbox %1 the chosen zone", "Time zone: %1", Backend.answers.timezone)
             Accessible.description: zoneHint.visible ? zoneHint.text : ""
             onActivated: index => Backend.answers.timezone = page.zones[index]
         }
