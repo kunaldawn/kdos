@@ -3223,7 +3223,7 @@ KDOS ships or writes in `/etc/sddm.conf.d/`:
 |---|---|
 | `/etc/sddm.conf.d/00-kdos.conf` | `DisplayServer=wayland`; the greeter's compositor, `kwin_wayland --no-global-shortcuts --no-lockscreen --inputmethod plasma-keyboard --locale1`; the session wrapper, `/usr/local/bin/kdos-session-wrapper`; no X11 session directory, so no X session can ever be offered; accounts from uid 1000 to 60000; the `kdos` theme |
 | `/etc/sddm.conf.d/kde_settings.conf` | `[Autologin]` and nothing else of KDOS's. The installer and System Settings' Login Screen page both write it |
-| `/etc/sddm.conf.d/99-plasma-setup.conf` | Only while the first-boot wizard is armed: logs the `plasma-setup` account in |
+| `/etc/sddm.conf.d/99-plasma-setup.conf` | Only while the first-boot wizard is armed, from the boot that arms it until the wizard starts, which removes it: logs the `plasma-setup` account in |
 
 **The greeter's account and session.** The greeter runs as the `sddm` account (uid and gid 64, home
 `/var/lib/sddm`, shell `/sbin/nologin`) in its own PAM session, `sddm-greeter`. `pam_turnstile`
@@ -3313,9 +3313,17 @@ things:
 - It has plasma-setup's own boot utility write `99-plasma-setup.conf`, so SDDM logs that account
   into a Plasma session whose autostart runs the wizard.
 
-The wizard makes the first real account, writes `/etc/plasma-setup-done` and removes the file
-`99-plasma-setup.conf`. The next boot therefore shows the login screen, and the step does nothing.
-The live medium never runs it.
+The wizard removes `99-plasma-setup.conf` as soon as it starts, not when it finishes. A wizard
+that is closed, or loses power, before the end therefore leaves no autologin behind, and the step
+writes the file again at every boot until `/etc/plasma-setup-done` exists. The wizard makes the
+first real account and writes `/etc/plasma-setup-done`, so the boot after it shows the login
+screen, and the step does nothing. The live medium never runs it.
+
+`service status plasma-setup` reads setup as pending while `/etc/plasma-setup-done` is absent.
+It says the wizard is armed for the next login while the autologin file exists, and running while
+a process of the `plasma-setup` account is alive, which is the whole time the wizard is open,
+since it removed the file. With neither it reports `[DOWN]`: the login screen is shown, and the
+next boot arms the wizard again.
 
 ### A login that comes straight back
 

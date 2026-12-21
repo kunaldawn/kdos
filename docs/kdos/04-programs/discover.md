@@ -1318,6 +1318,11 @@ Where the warning says the step looked:
   3. "the binary host".
 
   It never names the channel, which is another place.
+- An apply problem whose `detail` begins with a release-index path under `binhost/` is about a
+  package the update downloaded from the binary host. It names the binary host as a `binhost-`
+  problem does, in the apply's own sentence: "The last update installed nothing: what it fetched
+  from file:///root/bhc does not verify against this computer's keys.
+  (binhost/turnstile-0.1.11-2.tar.xz does not match the signed release index)".
 
 The tool's words follow the sentence in brackets only when they add something:
 
@@ -1346,7 +1351,10 @@ Each code `kdos update check` reports has its sentence:
   `binhost-absent`, "No package index is published at …", for a named binary host that publishes
   none;
 - the last apply's `unverified`, `build-failed` and `needs-source`, said as an update that installed
-  nothing.
+  nothing;
+- the last apply's `slot-check-failed`, said as "The last update was not installed: the new system
+  it wrote did not pass its file check, and the next update writes it again.", with `kdos update`'s
+  words naming the slot and the damaged packages in brackets.
 
 A bare `no-network` or `fetch-failed` may be the fetch's or the apply's, so its sentence fits
 either. Two problems are not said:

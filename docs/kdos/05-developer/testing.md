@@ -734,7 +734,10 @@ The suite runs four stages, and each one is reported as a failure of its own.
 
    The tests live beside each port in `src/desktop/<port>/tests/`. They cover the Discover
    backend parsing `kpkg`, pack and box output, the System Settings pages' models against fake
-   `kdos` helpers, the KRunner plugin's matches and the notices' decisions.
+   `kdos` helpers, the KRunner plugin's matches and the notices' decisions. `kdos-discover`'s
+   `sysupdatepagetest` drives the installed Discover's own sysupdate1 backend, the `discover`
+   port's patches in it, through Update All against a fake `kdos-sysupdated`: a failed update
+   stays listed, and one that ends well, first or after failed ones, offers the restart.
 2. **Plugins.** Every plugin a port installs under `lib/qt6/plugins` is loaded with
    `QPluginLoader`. Plasma drops a broken plugin without a word, so this stage is where you find
    out about a missing symbol, a library the image lacks or metadata with no `KPlugin.Name`.

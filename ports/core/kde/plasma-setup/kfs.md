@@ -140,9 +140,10 @@ medium. The script:
   `/etc/sddm.conf.d/99-plasma-setup.conf`. A drop-in is a small configuration file that a program
   reads on top of its main one.
 
-Once `/etc/plasma-setup-done` exists, the script also deletes a leftover `99-plasma-setup.conf`.
-That way a wizard that finished without removing its autologin cannot log the `plasma-setup`
-account in again.
+The wizard deletes `99-plasma-setup.conf` as it starts, so a wizard closed before it finishes
+leaves the next boot at the login screen unless the script arms it again, which it does at every
+boot until `/etc/plasma-setup-done` exists. Once that file exists, the script deletes any
+`99-plasma-setup.conf` still present, so no boot logs the `plasma-setup` account in again.
 
 **Which login manager.** `plasma-setup-bootutil` asks systemd over the system bus whether Plasma
 Login Manager (`plasmalogin.service`) is enabled. The system bus is D-Bus's machine-wide channel,

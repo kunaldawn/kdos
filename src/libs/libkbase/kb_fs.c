@@ -23,7 +23,12 @@
 
 char *kb_read_all(const char *path, size_t *len)
 {
-	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	/* O_NONBLOCK, or a FIFO at `path` blocks the open itself until a
+	 * writer comes, before the regular-file check below can refuse it: a
+	 * daemon reading a directory where another program keeps FIFOs (elogind's
+	 * <id>.ref beside each session file) hangs there for good. The flag
+	 * changes nothing for the regular files this reads. */
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0)
 		return NULL;
 

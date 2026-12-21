@@ -90,6 +90,7 @@ private Q_SLOTS:
     void urlBeforeFirstRefresh();
     void boxesCategoryNeedsABox();
     void failedCheckIsSaid();
+    void slotCheckFailureIsSaid();
     void portRemovedOnRequest();
     void cancelClosesHelperStdin_data();
     void cancelClosesHelperStdin();
@@ -1793,8 +1794,9 @@ void BackendTest::failedCheckIsSaid()
 
     // An update whose package file is not the one the signed indexes name
     // installed nothing because it did not verify, never because a build
-    // failed: update.c records that apply `unverified`.
-    write(R"({"problem":"unverified","detail":"binhost/kmines-26.12.0-1.tar.xz does not match the signed release index","channel":"https://kdos.example/rel","offer":null})");
+    // failed: update.c records that apply `unverified`. The file came from
+    // the binary host, which the sentence names, never the tree's channel.
+    write(R"({"problem":"unverified","detail":"binhost/kmines-26.12.0-1.tar.xz does not match the signed release index","binhost_base":"file:///root/bhc","channel":"https://kdos.example/rel","offer":null})");
     said.clear();
     m_backend->checkForUpdates();
     QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
@@ -1802,8 +1804,9 @@ void BackendTest::failedCheckIsSaid()
     QVERIFY(message);
     QCOMPARE(message->type, InlineMessage::Warning);
     QCOMPARE(message->message,
-             u"The last update installed nothing: what it fetched from https://kdos.example/rel does not verify against this computer's keys. (binhost/kmines-26.12.0-1.tar.xz does not match the signed release index)"_s);
+             u"The last update installed nothing: what it fetched from file:///root/bhc does not verify against this computer's keys. (binhost/kmines-26.12.0-1.tar.xz does not match the signed release index)"_s);
     QVERIFY(!message->message.contains(u"building"_s));
+    QVERIFY(!message->message.contains(u"kdos.example"_s));
 
     // A machine ahead of the release is not cut off from it: the published
     // tree older than its own is no warning.
@@ -1894,6 +1897,35 @@ void BackendTest::failedCheckIsSaid()
     QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
     QVERIFY(!said.last().at(0).value<QSharedPointer<InlineMessage>>());
 
+    delete std::exchange(m_backend, shared);
+    if (had.isNull())
+        qunsetenv("KDOS_UPDATE_DOC");
+    else
+        qputenv("KDOS_UPDATE_DOC", had);
+}
+
+void BackendTest::slotCheckFailureIsSaid()
+{
+    // A slot that failed its `kpkg check` is said as a new system that did
+    // not pass its check, with the packages update.c names, never as a build
+    // that failed: the update may have built nothing.
+    const QString doc = m_dir.filePath(u"update-slotcheck.json"_s);
+    QSaveFile f(doc);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(R"({"problem":"slot-check-failed","detail":"slot b failed `kpkg check` on kdos-installer","channel":"https://kdos.example/rel","offer":null})");
+    QVERIFY(f.commit());
+    const QByteArray had = qgetenv("KDOS_UPDATE_DOC");
+    qputenv("KDOS_UPDATE_DOC", doc.toUtf8());
+    KdosBackend *shared = std::exchange(m_backend, new KdosBackend(this));
+    m_backend->setName(u"kdos-backend"_s);
+    QSignalSpy said(m_backend, &AbstractResourcesBackend::inlineMessageChanged);
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    const auto message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Warning);
+    QCOMPARE(message->message,
+             u"The last update was not installed: the new system it wrote did not pass its file check, and the next update writes it again. (slot b failed `kpkg check` on kdos-installer)"_s);
+    QVERIFY(!message->message.contains(u"building"_s));
     delete std::exchange(m_backend, shared);
     if (had.isNull())
         qunsetenv("KDOS_UPDATE_DOC");

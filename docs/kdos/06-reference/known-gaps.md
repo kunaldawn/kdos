@@ -138,6 +138,14 @@ little or nothing there.
 Both are upstream behaviour of KWin and of the screen locker, and nothing in KDOS changes them.
 See [The screen reader](../02-user-guide/accessibility.md#the-screen-reader).
 
+### Orca reads a panel's description twice
+
+A Qt control with the panel role and a description is read as its name and then the description
+twice: the installer's console, on the Install and Done pages, is one. Orca speaks a panel's
+description as its static text and again among what follows any control, and the check meant to
+drop the second copy runs after a cache that already holds the first. Every word is spoken; the
+repeat is Orca's, and nothing in KDOS changes it.
+
 ### Phosphor mode needs hardware OpenGL
 
 [Phosphor mode](glossary.md#phosphor-mode) draws its CRT pass with a KWin effect. The effect

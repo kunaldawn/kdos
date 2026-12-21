@@ -120,6 +120,17 @@ int kb_read_line_file(const char *path, char *buf, size_t cap);
 	"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" \
 	"/usr/games:/usr/local/games"
 
+/*
+ * THE COMMENT THAT OPENS EFI/kdos/<slot>/release, one printf format taking the
+ * slot's name. The installer writes the first record and `kdos-bootctl
+ * deploy` every later one, rewriting it only when its bytes differ: a header
+ * worded apart in either writer makes the first deploy rewrite a record whose
+ * data has not changed, on a FAT filesystem.
+ */
+#define KB_SLOT_RELEASE_HEAD \
+	"# What slot %s holds. Written by the installer and by kdos-bootctl " \
+	"deploy\n# from that root's /etc/kdos-release.\n"
+
 int kb_write_file(const char *path, const char *data);
 /* Replace a state file atomically: temp, fsync the file, rename, fsync the
  * directory. Use this wherever an empty file is a LOSS rather than a retry. */

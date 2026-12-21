@@ -247,8 +247,9 @@ static int host_keyed(void)
 }
 
 /* The running root, for the files that say what it is: kdos-release,
- * os-release, the build environment record and the world set.
- * $KDOS_UPDATE_SYSROOT moves all four for a test. */
+ * os-release, the build environment record and the world set, and for the
+ * slot check's log (check_log). $KDOS_UPDATE_SYSROOT moves all five for a
+ * test. */
 static const char *sys_root(void)
 {
 	const char *e = getenv("KDOS_UPDATE_SYSROOT");
@@ -259,6 +260,13 @@ static void sys_path(const char *rel, char *out, size_t cap)
 {
 	const char *r = sys_root();
 	snprintf(out, cap, "%s%s", strcmp(r, "/") ? r : "", rel);
+}
+
+static const char *check_log(void)
+{
+	static char p[1100];
+	sys_path(CHECK_LOG, p, sizeof(p));
+	return p;
 }
 
 /*
@@ -487,7 +495,8 @@ static int same_commit(const char *a, const char *b)
  * `unverified` (as for `binhost`, and a package file whose hash is not the
  * one the signed indexes name), `no-network`, `fetch-failed` (a package
  * file or a source that did not arrive), `build-failed` (a package that did
- * not build or install).
+ * not build or install), `slot-check-failed` (the filled slot failed `kpkg
+ * check`; the detail names the slot and the packages it found damaged).
  *
  * Each step replaces only its own line, so a fetch tonight does not erase
  * the build that failed yesterday. kdos-sysupdated reads the `fetch` line's
@@ -3205,19 +3214,16 @@ static char *slot_mountpoint(const char *uuid)
 	if (!uuid || !*uuid)
 		return NULL;
 
-	char link[512];
+	/* Matched by device number, never by name: one block device has
+	 * several names (/dev/dm-1 behind by-uuid, /dev/mapper/kdos-root_b in
+	 * /proc/mounts for an LVM slot), and a name compare misses the slot
+	 * however it was mounted. */
+	struct stat want;
 	char *by = kb_path_join("/dev/disk/by-uuid", uuid);
-	ssize_t ln = readlink(by, link, sizeof(link) - 1);
+	int ok = stat(by, &want) == 0 && S_ISBLK(want.st_mode);
 	free(by);
-	if (ln <= 0)
+	if (!ok)
 		return NULL;
-	link[ln] = 0;
-
-	/* readlink gives ../../sda3; only the leaf is needed to match
-	 * /proc/mounts, which spells devices absolutely. */
-	const char *leaf = kb_basename(link);
-	char devpath[128];
-	snprintf(devpath, sizeof(devpath), "/dev/%s", leaf);
 
 	char *mounts = kb_read_all("/proc/mounts", NULL);
 	if (!mounts)
@@ -3230,7 +3236,9 @@ static char *slot_mountpoint(const char *uuid)
 		char *sp = strchr(l, ' ');
 		if (sp) {
 			*sp = 0;
-			if (!strcmp(l, devpath)) {
+			struct stat st;
+			if (!strncmp(l, "/dev/", 5) && stat(l, &st) == 0 &&
+			    S_ISBLK(st.st_mode) && st.st_rdev == want.st_rdev) {
 				char *mp = sp + 1;
 				mp[strcspn(mp, " ")] = 0;
 				if (strcmp(mp, "/"))	/* not the running root */
@@ -4173,21 +4181,29 @@ static int slot_ahead(const Apply *ap)
  * The slot is named by the version its record gives (release_record_name),
  * as System Versions and `kdos-bootctl status` name it; the progress line keeps
  * the tree's version, which kdos-sysupdated matches. 1 when the run goes on;
- * a dry run says the same and goes no further.
+ * a dry run says the same and goes no further. slot_finish says it and sets
+ * `refill`; the binhost and source lanes call it alone for a slot that holds
+ * every package while slot_damaged found some to install again, and their
+ * own progress line then counts those.
  */
-static int slot_refill(Apply *ap, const char *who)
+static void slot_finish(Apply *ap)
 {
 	char ver[128], rid[64];
 
-	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
-		return 0;
 	release_record_name(ap->root, ap->tree, ver, sizeof(ver), rid,
 			    sizeof(rid));
 	printf("slot %s holds every package of %s but was left incomplete; "
 	       "finishing it\n", ap->L.slot,
 	       release_name(ver[0] ? ver : ap->version));
-	prog("verified %s %s 0 0", who, ap->version);
 	ap->refill = 1;
+}
+
+static int slot_refill(Apply *ap, const char *who)
+{
+	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
+		return 0;
+	slot_finish(ap);
+	prog("verified %s %s 0 0", who, ap->version);
 	return 1;
 }
 
@@ -4270,6 +4286,169 @@ static int nothing_behind(Apply *ap)
 		state_set("apply", "ok", "nothing behind");
 	apply_end(ap);
 	return AP_OK;
+}
+
+/*
+ * `kpkg check` OF THE SLOT: every file the slot's database records against
+ * what is on its disk. It prints its faults and its summary, and the whole
+ * list, every `config` and `unowned` file included, goes to CHECK_LOG on the
+ * running root (`--brief --log`): an image's own unowned files (kpkg, the
+ * fs/ skeleton) number in the dozens on every slot and are not findings.
+ * Edited configuration under etc/ is counted and passes: failing on it would
+ * refuse every configured machine. kpkg's exit status.
+ *
+ * THE PACK STORE IS BOUND IN FOR THE CHECK, as the slot's fstab binds
+ * /home/.kdos/packs over /var/lib/kdos/packs at every boot: a slot image
+ * leaves the store's contents out, so the unbooted slot holds an empty
+ * directory where kdos-packd's mnt/ and staging/ are, and without the bind
+ * every slot would fail on them. The bind is made private before the check
+ * runs, so unmounting it cannot propagate to the running root's store; one
+ * that cannot be made private is left mounted, and with it the slot.
+ */
+static int slot_check_run(const Apply *ap)
+{
+	char store[1100];
+	int bound = 0;
+	snprintf(store, sizeof(store), "%s" PACK_STORE, ap->root);
+	if (strcmp(ap->root, "/") && kb_is_dir(PACK_STORE) &&
+	    kb_is_dir(store) &&
+	    mount(PACK_STORE, store, NULL, MS_BIND, NULL) == 0) {
+		if (ab_isolate(store, MS_PRIVATE) == 0)
+			bound = 1;
+	}
+	KbArgv k = {0};
+	kb_argv_add(&k, "kpkg");
+	kb_argv_add(&k, "check");
+	kb_argv_add(&k, "--all");
+	kb_argv_add(&k, "--brief");
+	kb_argv_add(&k, "--log");
+	kb_argv_add(&k, check_log());
+	kb_argv_add(&k, "--root");
+	kb_argv_add(&k, ap->root);
+	kb_argv_end(&k);
+	unlink(check_log());
+	int rc = kb_run_tty(&k);
+	if (access(check_log(), R_OK) == 0)
+		printf("kdos update: the slot check's file list is in %s\n",
+		       check_log());
+	if (bound && umount2(store, 0) != 0)
+		umount2(store, MNT_DETACH);
+	return rc;
+}
+
+static int strv_has(char *const *v, const char *name);
+
+/* The packages CHECK_LOG names with a line that fails the check (`<name>:
+ * missing|changed|mode|unreadable <path>`, kdos-kpkg's check.c), each once,
+ * into a NULL-ended list; an unreadable file under etc/ is reported like
+ * `config` and fails nothing. The count; 0 with no log. */
+static int check_faults(char ***out)
+{
+	static const char *const kinds[] = { "missing", "changed", "mode",
+					     "unreadable" };
+	char **v = kb_calloc(1, sizeof(*v));
+	int n = 0;
+	FILE *f = fopen(check_log(), "r");
+	char line[2048];
+
+	while (f && fgets(line, sizeof(line), f)) {
+		char *colon = strstr(line, ": ");
+		if (!colon || colon == line ||
+		    memchr(line, ' ', (size_t)(colon - line)))
+			continue;
+		*colon = 0;
+		const char *kind = colon + 2;
+		size_t kl = strcspn(kind, " ");
+		int fails = 0;
+		for (size_t i = 0; i < sizeof(kinds) / sizeof(*kinds); i++)
+			if (kl == strlen(kinds[i]) &&
+			    !strncmp(kind, kinds[i], kl))
+				fails = 1;
+		if (!fails || !kind[kl])
+			continue;
+		const char *path = kind + kl + 1;
+		if (!strncmp(kind, "unreadable", kl) &&
+		    (!strncmp(path, "./etc/", 6) || !strncmp(path, "etc/", 4)))
+			continue;
+		if (strv_has(v, line))
+			continue;
+		v = kb_realloc(v, (size_t)(n + 2) * sizeof(*v));
+		v[n++] = kb_strdup(line);
+		v[n] = NULL;
+	}
+	if (f)
+		fclose(f);
+	*out = v;
+	return n;
+}
+
+/*
+ * A SLOT LEFT INCOMPLETE IS CHECKED BEFORE IT IS WRITTEN AGAIN. An earlier
+ * run stopped in it, or it failed its check, and it still holds what that run
+ * left: a file outside etc/ that is missing or changed, in a package nothing
+ * here would install again, would fail every later check of the same slot,
+ * and the slot, holding every package of the tree, would be taken as the
+ * candidate and refused on every retry. The binhost and source lanes check
+ * such a slot first and add each package the check finds damaged to the `n`
+ * items of `v`, at the version the slot holds, installed again by its route
+ * as a package behind is; a package of no port in the tree is left, and the
+ * check after the fill fails on it again. The image lane writes every file
+ * of the slot and does not come here. The new count, or -1 when a stop came
+ * during the check. A dry run says it and checks nothing.
+ */
+static int slot_damaged(Apply *ap, Behind **v, int n)
+{
+	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
+		return n;
+	if (ap->dry) {
+		printf("slot %s was left incomplete: without --dry-run it is "
+		       "checked first, and every package the check finds "
+		       "damaged is installed again\n", ap->L.slot);
+		return n;
+	}
+	printf("slot %s was left incomplete; checking it before it is "
+	       "written again\n", ap->L.slot);
+	if (slot_check_run(ap) == 0)
+		return n;
+	if (g_stop)
+		return -1;
+	char **bad = NULL;
+	int nb = check_faults(&bad), k = n, na = 0;
+	const char **again = kb_calloc((size_t)nb + 1, sizeof(*again));
+	for (int i = 0; i < nb; i++) {
+		int j;
+		for (j = 0; j < k && strcmp((*v)[j].name, bad[i]); j++)
+			;
+		if (j < k)
+			continue;
+		char *pd = kp_port_dir(&ap->tconf, bad[i]);
+		if (!pd)
+			continue;
+		*v = kb_realloc(*v, (size_t)(k + 1) * sizeof(**v));
+		Behind *b = &(*v)[k++];
+		memset(b, 0, sizeof(*b));
+		kb_strlcpy(b->name, bad[i], sizeof(b->name));
+		kp_recipe_key(pd, "version", b->want, sizeof(b->want));
+		kp_recipe_key(pd, "release", b->want_rel, sizeof(b->want_rel));
+		free(pd);
+		kp_installed_version(&ap->tconf, bad[i], b->have,
+				     sizeof(b->have), b->have_rel,
+				     sizeof(b->have_rel));
+		if (!b->have[0])
+			kb_strlcpy(b->have, "?", sizeof(b->have));
+		b->stanza = -1;
+		again[na++] = bad[i];
+	}
+	if (na) {
+		char list[200];
+		name_list(list, sizeof(list), again, na);
+		printf("slot %s: `kpkg check` finds %d package%s damaged (%s); "
+		       "installing %s again\n", ap->L.slot, na,
+		       na == 1 ? "" : "s", list, na == 1 ? "it" : "them");
+	}
+	free(again);
+	kb_strv_free(bad);
+	return k;
 }
 
 /*
@@ -5677,6 +5856,18 @@ static int bh_fill(Apply *ap, int after_image)
 		return refuse(ap, "build-failed", "no package database in %s",
 			      ap->root ? ap->root : "/");
 	}
+	if (!after_image) {
+		int behind = n;
+		if ((n = slot_damaged(ap, &v, n)) < 0) {
+			free(v);
+			if (have_ix)
+				bh_free(&ix);
+			return cancelled(ap, "stopped before anything was "
+					 "written");
+		}
+		if (!behind && n && !slot_ahead(ap))
+			slot_finish(ap);
+	}
 	int nwh = 0;
 	char **whole = ap->ab ? whole_load(ap->run, &nwh) : NULL;
 	if (n == 0 && !(after_image && nwh)) {
@@ -6079,6 +6270,13 @@ static int fill_source(Apply *ap)
 		apply_end(ap);
 		return AP_USAGE;
 	}
+	int behind = n;
+	if ((n = slot_damaged(ap, &v, n)) < 0) {
+		free(v);
+		return cancelled(ap, "stopped before anything was written");
+	}
+	if (!behind && n && !slot_ahead(ap))
+		slot_finish(ap);
 	if (n == 0) {
 		free(v);
 		if (slot_ahead(ap)) {
@@ -6330,60 +6528,33 @@ static int fill_source(Apply *ap)
 }
 
 /*
- * THE SLOT IS CHECKED BEFORE IT IS ACQUIRED: `kpkg check` compares every file
- * the slot's database records with what is on its disk, and a root with a
+ * THE SLOT IS CHECKED BEFORE IT IS ACQUIRED (slot_check_run): a root with a
  * missing file, or a changed one outside etc/, is not a candidate, whatever
- * every install reported. Edited configuration under etc/ is counted and
- * passes: failing on it would refuse every configured machine.
- *
- * THE CHECK PRINTS ITS FAULTS AND ITS SUMMARY, and the whole list, every
- * `config` and `unowned` file included, goes to CHECK_LOG on the running
- * root (`--brief --log`): an image's own unowned files (kpkg, the fs/
- * skeleton) number in the dozens on every slot and are not findings.
- *
- * THE PACK STORE IS BOUND IN FOR THE CHECK, as the slot's fstab binds
- * /home/.kdos/packs over /var/lib/kdos/packs at every boot: a slot image
- * leaves the store's contents out, so the unbooted slot holds an empty
- * directory where kdos-packd's mnt/ and staging/ are, and without the bind
- * every slot would fail on them. The bind is made private before the check
- * runs, so unmounting it cannot propagate to the running root's store; one
- * that cannot be made private is left mounted, and with it the slot.
+ * every install reported. A slot that fails is recorded `slot-check-failed`,
+ * with the packages the check found damaged, never `build-failed`: nothing
+ * may have been built, and Discover says what the code says. The slot is
+ * disarmed and marked `unfilled`, as a fill marks it, also when this run
+ * took it whole (slot_ahead): a slot that failed its check is no candidate
+ * and keeps no boot-menu entry, and the next apply checks it first and
+ * installs those packages again (slot_damaged) rather than taking it as it
+ * is.
  */
 static int check_slot(Apply *ap)
 {
-	char store[1100];
-	int bound = 0;
-	snprintf(store, sizeof(store), "%s" PACK_STORE, ap->root);
-	if (strcmp(ap->root, "/") && kb_is_dir(PACK_STORE) &&
-	    kb_is_dir(store) &&
-	    mount(PACK_STORE, store, NULL, MS_BIND, NULL) == 0) {
-		if (ab_isolate(store, MS_PRIVATE) == 0)
-			bound = 1;
-	}
-	KbArgv k = {0};
-	kb_argv_add(&k, "kpkg");
-	kb_argv_add(&k, "check");
-	kb_argv_add(&k, "--all");
-	kb_argv_add(&k, "--brief");
-	kb_argv_add(&k, "--log");
-	kb_argv_add(&k, CHECK_LOG);
-	kb_argv_add(&k, "--root");
-	kb_argv_add(&k, ap->root);
-	kb_argv_end(&k);
-	unlink(CHECK_LOG);
-	int rc = kb_run_tty(&k);
-	if (access(CHECK_LOG, R_OK) == 0)
-		printf("kdos update: the slot check's file list is in %s\n",
-		       CHECK_LOG);
-	if (bound && umount2(store, 0) != 0)
-		umount2(store, MNT_DETACH);
+	int rc = slot_check_run(ap);
 	if (rc != 0 && g_stop)
 		return cancelled(ap, STOP_UNARMED);
 	if (rc != 0) {
-		char why[128];
-		snprintf(why, sizeof(why), "slot %s failed `kpkg check`",
-			 ap->L.slot);
-		return fail(ap, "build-failed", why);
+		char **bad = NULL, list[200] = "", why[256];
+		int nb = check_faults(&bad);
+		name_list(list, sizeof(list), (const char *const *)bad, nb);
+		snprintf(why, sizeof(why), "slot %s failed `kpkg check`%s%s",
+			 ap->L.slot, nb ? " on " : "", list);
+		kb_strv_free(bad);
+		if (slot_disarm(&ap->L) != 0 || slot_unfill(&ap->L) != 0)
+			fprintf(stderr, "kdos update: slot %s could not be "
+				"marked incomplete\n", ap->L.slot);
+		return fail(ap, "slot-check-failed", why);
 	}
 	return AP_OK;
 }
@@ -6695,8 +6866,14 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 		return cancelled(&ap, "stopped before anything was written");
 	rc = ap.source ? fill_source(&ap)
 	     : ap.img ? fill_image(&ap) : fill_binhost(&ap);
-	if (rc != AP_OK || ap.dry || ap.lock < 0)
+	/* A lane that stops here may return without apply_end (a dry run,
+	 * or a slot that already holds the update), which owns the slot's
+	 * mountpoint, the image and the lock: ended here, once more is
+	 * harmless. */
+	if (rc != AP_OK || ap.dry || ap.lock < 0) {
+		apply_end(&ap);
 		return rc;
+	}
 	if (ap.ab && g_stop)
 		return cancelled(&ap, STOP_UNARMED);
 

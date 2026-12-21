@@ -140,7 +140,7 @@ A few more files and directories take part in the login:
 | `/etc/locale.conf` | The language the greeter speaks; see [Locale and console](locale-and-console.md) |
 | `/etc/kdos/xkb.conf` | The greeter's keyboard layout, read by its KWin through locale1 |
 | `/var/lib/AccountsService/icons/<user>` | An account's picture on the greeter, set on the Users page |
-| `/etc/plasma-setup-done` | Present on every machine whose install made an account. When it is absent, the first-boot wizard is armed |
+| `/etc/plasma-setup-done` | Present on every machine whose install made an account. When it is absent, setup is pending and every boot arms the first-boot wizard again, since the wizard removes its autologin file as it starts |
 
 ## Usage
 

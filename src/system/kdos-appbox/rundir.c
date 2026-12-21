@@ -429,15 +429,21 @@ int x11_session_find(const char *procdir, const char *x11dir, uid_t uid,
  * environment, so the cookie copied into the box (x11_cookie), the exposure
  * check and the DISPLAY handed to the box (box_env) all read the same one.
  * A DISPLAY already set is the person's choice and is left alone.
+ * $KDOS_X11_DIR stands in for /tmp/.X11-unix: a test names an empty
+ * directory, and the X server of whatever session the test runs under is
+ * then not taken for the box's.
  */
 void x11_session_env(void)
 {
 	const char *cur = getenv("DISPLAY");
+	const char *xdir = getenv("KDOS_X11_DIR");
 	char display[64], xauth[MAX_LINE];
 
 	if (cur && *cur)
 		return;
-	if (x11_session_find("/proc", "/tmp/.X11-unix", getuid(),
+	if (!xdir || !*xdir)
+		xdir = "/tmp/.X11-unix";
+	if (x11_session_find("/proc", xdir, getuid(),
 			     getenv("WAYLAND_DISPLAY"), display,
 			     sizeof(display), xauth, sizeof(xauth)) != 0)
 		return;

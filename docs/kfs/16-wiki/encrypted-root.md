@@ -76,7 +76,7 @@ line is the list of options the bootloader passes to the kernel. The installer a
 `cryptdevice=` option that names the container, beside the `root=` option that names the
 filesystem inside it. The code is in `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4215-4233 pin=e0a09f9a5198 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4213-4231 pin=e0a09f9a5198 -->
 
 A UUID is a unique identifier stored on a partition or filesystem. The two UUIDs here are
 different:
@@ -93,7 +93,7 @@ and how to change a kernel option is on
 **The boot state**, `/boot/efi/EFI/kdos/bootstate`, records the container again as `crypt_a`, beside
 slot A's filesystem. The code is in the same file:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4534-4546 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4532-4544 pin=d5c38affc180 -->
 
 A [root slot](../../kdos/06-reference/glossary.md#root-slot) is one of the two root filesystems, A
 and B, on an installed disk. On the A/B layout both root slots are volumes of one LVM group inside

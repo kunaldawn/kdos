@@ -399,6 +399,40 @@ static int labelled(char list[][128], int max)
 	return n;
 }
 
+/*
+ * The type udev's own blkid run recorded for `dev` at hotplug, out of
+ * /run/udev/data/b<major>:<minor>, whose `E:ID_FS_TYPE=` line any user may
+ * read; "" when udev has no record. The node is stat()ed for its number and
+ * never opened.
+ */
+static void udev_fs_type(const char *dev, char *out, size_t cap)
+{
+	static const char key[] = "E:ID_FS_TYPE=";
+	struct stat st;
+	char path[64], *db;
+
+	out[0] = 0;
+	if (stat(dev, &st) < 0 || !S_ISBLK(st.st_mode))
+		return;
+	snprintf(path, sizeof(path), "/run/udev/data/b%u:%u",
+		 major(st.st_rdev), minor(st.st_rdev));
+	if (!(db = kb_read_all(path, NULL)))
+		return;
+	char *save = NULL;
+	for (char *line = strtok_r(db, "\n", &save); line;
+	     line = strtok_r(NULL, "\n", &save))
+		if (!strncmp(line, key, sizeof(key) - 1)) {
+			kb_strlcpy(out, line + sizeof(key) - 1, cap);
+			break;
+		}
+	free(db);
+}
+
+/*
+ * blkid reads the superblock, which only root and the `disk` group may open:
+ * `kdos persist` run from a session gets nothing from it for a store that is
+ * not mounted (a clean-session boot), and udev's record names the type then.
+ */
 static void fs_type(const char *dev, char *out, size_t cap)
 {
 	KbArgv a = { 0 };
@@ -410,6 +444,8 @@ static void fs_type(const char *dev, char *out, size_t cap)
 	kb_argv_add(&a, "TYPE");
 	kb_argv_add(&a, dev);
 	run_line(&a, out, cap);
+	if (!out[0])
+		udev_fs_type(dev, out, cap);
 }
 
 /* The types the initramfs refuses as an upper by name. THIS LIST MUST MATCH

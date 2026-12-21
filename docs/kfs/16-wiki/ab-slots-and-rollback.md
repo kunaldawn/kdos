@@ -102,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4534-4546 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4532-4544 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -387,12 +387,18 @@ then recorded as `incomplete`, loses its boot menu entry, and is refused by `try
 writes it again. When that mark cannot be written, `apply` stops with
 `slot <x> could not be marked as being written` and records `build-failed`.
 
+A slot that fails its `kpkg check` is marked `incomplete` the same way, and `apply` records
+`slot-check-failed` with the packages the check found damaged. The next `apply` in the binhost or
+source lane checks an incomplete slot before it writes anything and installs every damaged package
+again, so a slot is never taken as it is and refused on every retry.
+
 **An incomplete slot with nothing left to update.** When nothing is out of date but the slot is
 still marked incomplete, `apply` finishes it without a trial:
 
 1. It prints `slot <x> holds every package of <version> but was left incomplete; finishing it`.
-2. It checks the slot, carries the configuration, records the version and deploys its kernel
-   (which clears the mark and brings back its boot menu entry).
+2. It installs again any package the first check finds damaged, then checks the slot, carries
+   the configuration, records the version and deploys its kernel (which clears the mark and brings
+   back its boot menu entry).
 3. It ends with
    `slot <x> is complete again and holds <version>, the version running; nothing is tried`.
 

@@ -77,7 +77,7 @@ missing:
 `kdos persist create` makes the filesystem with no reserved blocks and the label, through a loop
 device when the store is on the boot disk:
 
-<!-- kfs:include src/system/kdos-tools/persist.c lines=969-992 pin=79e13633f0f1 -->
+<!-- kfs:include src/system/kdos-tools/persist.c lines=1005-1028 pin=79e13633f0f1 -->
 
 The menu entry that skips the store:
 

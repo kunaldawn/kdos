@@ -462,9 +462,12 @@ sleep 4
     { echo "  FAIL  the greeter confirmed a boot whose session had come and gone"; fail=1; }
 stop_daemon
 # A console login, on a text or serial terminal, is not that session: the
-# greeter still confirms the boot.
+# greeter still confirms the boot. elogind keeps a FIFO, <id>.ref, beside each
+# session file; the scan passes it by, and a daemon that waited on it for a
+# writer would answer nothing on the bus again.
 rm -f "$R/run/kdos/bless/"* "$R/run/systemd/sessions/2"
 printf 'UID=0\nUSER=root\nCLASS=user\nTYPE=tty\nTTY=ttyS0\n' > "$R/run/systemd/sessions/3"
+mkfifo "$R/run/systemd/sessions/3.ref"
 : > "$R/run/kdos/bless/userspace"
 start_daemon
 wait_for 8 test -e "$R/run/kdos/bless/graphical" ||

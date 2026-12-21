@@ -10724,7 +10724,8 @@ static const char *map(const char *p, char *buf)
 {
 	const char *r = getenv("PV_ROOT");
 	if (r && p && (!strncmp(p, "/sys/", 5) || !strcmp(p, "/sys") ||
-		       !strcmp(p, "/proc/mounts"))) {
+		       !strcmp(p, "/proc/mounts") ||
+		       !strncmp(p, "/run/udev/", 10))) {
 		snprintf(buf, PATH_MAX, "%s%s", r, p);
 		return buf;
 	}
@@ -10733,7 +10734,8 @@ static const char *map(const char *p, char *buf)
 static dev_t node(const char *p)
 {
 	return !p ? 0 : !strcmp(p, "/dev/sda") ? makedev(8, 0)
-		: !strcmp(p, "/dev/sda2") ? makedev(253, 0) : 0;
+		: !strcmp(p, "/dev/sda2") ? makedev(253, 0)
+		: !strcmp(p, "/dev/sda4") ? makedev(8, 4) : 0;
 }
 #define NEXT(name) ((__typeof__(&name))dlsym(RTLD_NEXT, #name))
 int open(const char *p, int fl, ...)
@@ -10806,6 +10808,44 @@ for _d in "" /dev/sda2 /dev/sda; do
         || { echo "  create ${_d:-on the medium} was not refused as Ventoy:"; printf '%s\n' "$_pvo"; exit 1; }
 done
 echo "  status, --json and create name the medium and its stick Ventoy"
+
+echo
+echo "==> kdos persist names an unmounted store's type for a caller blkid cannot serve"
+# A clean-session boot leaves the store unmounted, and a session's user may
+# not open it, so blkid prints nothing for its type: udev's record of the
+# node (8:4 through the shim) is what names it.
+PT="$OUT/ptype"
+rm -rf "$PT"; mkdir -p "$PT/bin" "$PT/root/proc" "$PT/root/run/udev/data" \
+    "$PT/root/sys/devices/usb1/block/sda/sda4" "$PT/root/sys/class/block"
+echo 4 > "$PT/root/sys/devices/usb1/block/sda/sda4/partition"
+echo 12582912 > "$PT/root/sys/devices/usb1/block/sda/sda4/size"
+ln -s ../../devices/usb1/block/sda/sda4 "$PT/root/sys/class/block/sda4"
+printf '/dev/sda /mnt/iso iso9660 ro 0 0\n' > "$PT/root/proc/mounts"
+printf 'S:disk/by-label/KDOS_PERSIST\nE:ID_FS_LABEL=KDOS_PERSIST\nE:ID_FS_TYPE=ext4\nE:ID_FS_USAGE=filesystem\n' \
+    > "$PT/root/run/udev/data/b8:4"
+cat > "$PT/bin/blkid" <<'BLKIDEOF'
+#!/bin/sh
+case "$1 $2" in
+"-L KDOS_PERSIST"|"-t LABEL=KDOS_PERSIST") echo /dev/sda4 ;;
+*) exit 2 ;;
+esac
+BLKIDEOF
+chmod +x "$PT/bin/blkid"
+pt() { env LD_PRELOAD="$PV/shim.so" ASAN_OPTIONS=verify_asan_link_order=0 \
+       PV_ROOT="$PT/root" PATH="$PT/bin" "$OUT/kdos" persist "$@" 2>&1; }
+_pto=$(pt) || { echo "  status failed:"; printf '%s\n' "$_pto"; exit 1; }
+printf '%s\n' "$_pto" | grep -qx 'store    /dev/sda4  (6.0G, ext4)' \
+    || { echo "  status did not name the store's type from udev:"; printf '%s\n' "$_pto"; exit 1; }
+pt --json | grep -qF '"store": "present", "device": "/dev/sda4", "type": "ext4"' \
+    || { echo "  --json did not name the store's type from udev:"; pt --json; exit 1; }
+printf 'E:ID_FS_TYPE=ntfs\n' > "$PT/root/run/udev/data/b8:4"
+pt | grep -qx 'state    refused: ntfs cannot hold an overlay upper' \
+    || { echo "  an ntfs store udev names was not refused:"; pt; exit 1; }
+rm "$PT/root/run/udev/data/b8:4"
+pt | grep -qx 'store    /dev/sda4  (6.0G, unknown type)' \
+    || { echo "  a store with no udev record is not of unknown type:"; pt; exit 1; }
+rm -rf "$PT"
+echo "  status and --json read the type udev recorded; ntfs is refused; no record is unknown"
 
 echo
 echo "==> a bad update led by the menu boots three times and rolls itself back"
@@ -11711,6 +11751,25 @@ for want in 'VERSION="0.2.14"' 'TREE="5555666677778888"' 'TREE_TIME="1761600000"
     grep -qxF "$want" "$SV/esp/EFI/kdos/b/release" \
         || { echo "  deploy did not record $want for slot b"; exit 1; }
 done
+# The installer writes a slot's first record and `deploy` every later one,
+# rewriting it only when its bytes differ: the installer's header, rendered
+# from install.c with kbase.h's macros spliced in, over this record's data
+# lines must be left in place (same inode) by a deploy of the same root.
+python3 - "$SV/esp/EFI/kdos/b/release" <<'PYEOF' || { echo "  could not render kinstall's slot release"; exit 1; }
+import re, sys
+s = open('src/system/kinstall-core/install.c').read()
+defs = dict(re.findall(r'#define (KB_\w+)((?:[^\n]*\\\n)*[^\n]*)',
+                       open('src/libs/libkbase/kbase.h').read()))
+m = re.search(r'write_slot_release\(const char \*slot\)\n\{.*?kb_buf_printf\(&b, (.*?), slot\);', s, re.S)
+arg = re.sub(r'\bKB_\w+\b', lambda t: defs[t.group(0)], m.group(1))
+head = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', arg)).encode().decode('unicode_escape')
+rel = open(sys.argv[1]).read().splitlines(True)
+open(sys.argv[1], 'w').write(head % 'b' + ''.join(l for l in rel if not l.startswith('#')))
+PYEOF
+_ino=$(stat -c %i "$SV/esp/EFI/kdos/b/release")
+sv deploy "$SV/b" b >/dev/null || { echo "  second deploy failed"; exit 1; }
+test "$(stat -c %i "$SV/esp/EFI/kdos/b/release")" = "$_ino" \
+    || { echo "  deploy rewrote the installer's record of an unchanged slot:"; cat "$SV/esp/EFI/kdos/b/release"; exit 1; }
 sv list --json=short > "$SV/list"
 printf '%s\n' '[{"type":"kdos-slot","id":"kdos-a","title":"KDOS 0.2.13 (slot A)","showTitle":"KDOS 0.2.13 (slot A)","version":"0.2.13","isDefault":true,"isSelected":true},{"type":"kdos-slot","id":"kdos-b","title":"KDOS 0.2.14 (slot B)","showTitle":"KDOS 0.2.14 (slot B)","version":"0.2.14","isDefault":false,"isSelected":false}]' \
     | cmp -s - "$SV/list" || { echo "  list --json=short printed:"; cat "$SV/list"; exit 1; }
@@ -12127,9 +12186,11 @@ if [ -n "$_asroot" ]; then
     test "$rc" != 0 && grep -qF 'is not mounted, so there is nowhere to install the candidate; an update stopped while writing it, and --mount finishes it. Mount it' "$RF/out" \
         || { echo "  the refusal on the unmounted slot exited $rc and said:"; cat "$RF/out"; exit 1; }
     # With the running root behind the slot, the slot is the candidate and
-    # the real run arms it, so the dry run must not call it a refill.
+    # the real run arms it, so the dry run must not call it a refill. The
+    # slot is mounted, so the run holds its mountpoint until it ends: a
+    # sanitizer build checks for leaks on this one.
     printf '0.9 1\n' > "$RF/db/one"
-    refill "$OUT/kdos" update apply --source --dry-run >"$RF/out" 2>&1 \
+    refill ASAN_OPTIONS="$ASAN_OPTIONS:detect_leaks=1" "$OUT/kdos" update apply --source --dry-run >"$RF/out" 2>&1 \
         || { echo "  the dry run with the running root behind failed:"; cat "$RF/out"; exit 1; }
     grep -qF 'slot b already holds every package of 0.2.14' "$RF/out" && \
         ! grep -q 'finishing it' "$RF/out" \
@@ -12184,6 +12245,126 @@ if [ -n "$_asroot" ]; then
     echo "  the slot is checked, deployed and no longer unfilled, untried; a dry run says so and writes nothing, calls a slot ahead of the running root the candidate, and reads the mark of a slot that is not mounted"
 else
     echo "  skipped — not root and no user namespace to run apply as root in"
+fi
+
+echo
+echo "==> a slot that failed its check is written again by the next apply"
+# A slot whose `kpkg check` fails holds a damaged file in a package nothing
+# behind would install again. The failed check is recorded slot-check-failed,
+# not build-failed, and leaves the slot unfilled; the next apply checks it
+# first and installs every package the check names again, so the slot is not
+# taken as it is and refused on every retry. With the running root behind the
+# slot is armed; with it current the slot is finished without a trial. Root,
+# or root in user, mount and PID namespaces: the source lane chroots into the
+# slot with /proc mounted there, and a stand-in chroot runs the stand-in kpkg.
+_abroot=
+if [ "$(id -u)" = 0 ]; then _abroot=env
+elif unshare -rmpf --mount-proc true 2>/dev/null; then _abroot="unshare -rmpf --mount-proc env"
+fi
+if [ -n "$_abroot" ]; then
+    SD="$OUT/slotdamage"
+    rm -rf "$SD"
+    mkdir -p "$SD/esp/EFI/kdos" "$SD/bin" "$SD/db" "$SD/src" "$SD/sys/etc" "$SD/sys/var/log" \
+             "$SD/slot/etc" "$SD/slot/boot" "$SD/slot$SD/db"
+    for p in one two; do
+        mkdir -p "$SD/ports/core/misc/$p"
+        printf 'name = %s\nversion = 1.0\nrelease = 1\n' "$p" > "$SD/ports/core/misc/$p/kpkgbuild"
+        : > "$SD/ports/core/misc/$p/build.sh"
+        printf '1.0 1\n' > "$SD/slot$SD/db/$p"
+    done
+    printf 'kdos-tree 1\ncommit 29d742c14cc8aef873af7f1f28e267d6318facc2\ntime 1761600000\nversion 0.2.14\n' \
+        > "$SD/ports/TREE"
+    printf 'VERSION="0.2.13"\n' > "$SD/sys/etc/kdos-release"
+    printf 'not a bzImage\n' > "$SD/slot/boot/vmlinuz-kdos"
+    printf 'not an initramfs\n' > "$SD/slot/boot/initramfs.cpio.gz"
+    printf 'kdos_slot=a root=UUID=AAAA-1111 rw\n' > "$SD/cmdline"
+    # `two`'s file in the slot is changed until `two` is installed again
+    # while $SD/repairable exists.
+    cat > "$SD/bin/kpkg" <<EOF
+#!/bin/sh
+case "\$1" in
+check)
+    log=
+    while [ \$# -gt 0 ]; do [ "\$1" = --log ] && log=\$2; shift; done
+    if [ -e "$SD/two-whole" ]; then
+        printf '2 packages checked: 0 missing, 0 changed, 0 mode, 0 config, 0 unowned\n' | tee "\$log"
+        exit 0
+    fi
+    printf 'two: changed ./usr/bin/two\ntwo: unreadable ./etc/two.conf\none: config ./etc/one.conf\nunowned ./usr/bin/stray\n2 packages checked: 0 missing, 1 changed, 0 mode, 1 config, 1 unowned\n' | tee "\$log"
+    exit 1 ;;
+install)
+    echo "\$3" >> "$SD/installed"
+    [ "\$3" = two ] && [ -e "$SD/repairable" ] && : > "$SD/two-whole"
+    exit 0 ;;
+esac
+exit 0
+EOF
+    printf '#!/bin/sh\nshift\nexec "$@"\n' > "$SD/bin/chroot"
+    chmod +x "$SD/bin/kpkg" "$SD/bin/chroot"
+    ln -sf "$OUT/kdos-tools" "$SD/bin/kdos-bootctl"
+    sdrun() {
+        $_abroot PATH="$SD/bin:$PATH" PORT_REPO="$SD/ports/core" KPKG_CONF=/nonexistent \
+            PKGDB_DIR="$SD/db" SOURCE_DIR="$SD/src" KDOS_UPDATE_STATE="$SD/state" \
+            KDOS_UPDATE_CACHE="$SD/cache" KDOS_UPDATE_SYSROOT="$SD/sys" KDOS_UPDATE_SLOT="$SD/slot" \
+            KDOS_UPDATE_TREE="$SD/nowhere" KDOS_BOOTSTATE="$SD/esp/EFI/kdos/bootstate" \
+            KDOS_CMDLINE="$SD/cmdline" KDOS_SYSROOT="$SD/sys" KDOS_BOOT_ID=slotdamage-boot \
+            SOURCE_DATE_EPOCH=1735689600 KDOS_REBOOT_ENTRY="$SD/reboot-entry" "$@"
+    }
+    sdrun "$OUT/kdos-bootctl" set-slot a AAAA-1111 >/dev/null
+    sdrun "$OUT/kdos-bootctl" set-slot b BBBB-2222 >/dev/null
+    # The running root behind, the slot complete and holding every package:
+    # the slot is taken whole, fails its check, and is recorded so.
+    printf '0.9 1\n' > "$SD/db/one"
+    printf '0.9 1\n' > "$SD/db/two"
+    rc=0; sdrun "$OUT/kdos" update apply --source --progress 3 3>"$SD/prog" >"$SD/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF 'slot b already holds every package of 0.2.14' "$SD/out" \
+        || { echo "  the apply on the damaged slot exited $rc and said:"; cat "$SD/out"; exit 1; }
+    grep -q '^apply slot-check-failed [0-9]* slot b failed `kpkg check` on two$' "$SD/state" \
+        || { echo "  the failed slot check recorded:"; cat "$SD/state"; exit 1; }
+    grep -qxF 'error slot b failed `kpkg check` on two' "$SD/prog" \
+        || { echo "  the failed slot check's progress lines are:"; cat "$SD/prog"; exit 1; }
+    grep -qx 'unfilled = b' "$SD/esp/EFI/kdos/bootstate" && grep -qx 'try      = ' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the failed slot check left the boot state:"; cat "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    # The retry checks the slot first and installs `two` again; a package
+    # the check names only for an unreadable etc/ file, a config file or an
+    # unowned one is no fault.
+    : > "$SD/repairable"
+    sdrun "$OUT/kdos" update apply --source --dry-run >"$SD/out" 2>&1 \
+        || { echo "  the dry run on the incomplete slot failed:"; cat "$SD/out"; exit 1; }
+    grep -qF 'slot b was left incomplete: without --dry-run it is checked first, and every package the check finds damaged is installed again' "$SD/out" \
+        && test ! -e "$SD/installed" \
+        || { echo "  the dry run on the incomplete slot said:"; cat "$SD/out"; exit 1; }
+    sdrun "$OUT/kdos" update apply --source --progress 3 3>"$SD/prog" >"$SD/out" 2>&1 \
+        || { echo "  the retry on the damaged slot failed:"; cat "$SD/out" "$SD/state"; exit 1; }
+    grep -qxF 'slot b: `kpkg check` finds 1 package damaged (two); installing it again' "$SD/out" \
+        && ! grep -q 'already holds every package' "$SD/out" \
+        || { echo "  the retry said:"; cat "$SD/out"; exit 1; }
+    test "$(cat "$SD/installed")" = two \
+        || { echo "  the retry installed:"; cat "$SD/installed"; exit 1; }
+    test "$(head -n1 "$SD/prog")" = 'verified source 0.2.14 1 0' && test "$(tail -n1 "$SD/prog")" = 'armed b 0.2.14' \
+        || { echo "  the retry's progress lines are:"; cat "$SD/prog"; exit 1; }
+    grep -q '^apply ok [0-9]* slot b 0.2.14$' "$SD/state" && grep -qx 'unfilled = ' "$SD/esp/EFI/kdos/bootstate" \
+        && grep -qx 'try      = b' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the retry recorded:"; cat "$SD/state" "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    # The running root current: the repaired slot is finished, not tried.
+    sdrun "$OUT/kdos-bootctl" cancel >/dev/null
+    sdrun "$OUT/kdos-bootctl" unfill b >/dev/null
+    printf '1.0 1\n' > "$SD/db/one"
+    printf '1.0 1\n' > "$SD/db/two"
+    printf 'VERSION="0.2.14"\n' > "$SD/sys/etc/kdos-release"
+    rm -f "$SD/two-whole" "$SD/installed" "$SD/reboot-entry"
+    sdrun "$OUT/kdos" update apply --source >"$SD/out" 2>&1 \
+        || { echo "  the refill of the damaged slot failed:"; cat "$SD/out" "$SD/state"; exit 1; }
+    grep -qxF 'slot b holds every package of 0.2.14 but was left incomplete; finishing it' "$SD/out" \
+        && grep -qxF 'slot b is complete again and holds 0.2.14, the version running; nothing is tried' "$SD/out" \
+        && test "$(cat "$SD/installed")" = two \
+        || { echo "  the refill of the damaged slot said:"; cat "$SD/out"; exit 1; }
+    grep -q '^apply ok [0-9]* slot b written again$' "$SD/state" && grep -qx 'unfilled = ' "$SD/esp/EFI/kdos/bootstate" \
+        && grep -qx 'try      = ' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the refill of the damaged slot recorded:"; cat "$SD/state" "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    echo "  a failed slot check is slot-check-failed and leaves the slot unfilled; the retry installs the damaged package again and arms, or finishes, the slot"
+else
+    echo "  skipped — not root and no user namespace with its own mounts to run apply as root in"
 fi
 
 echo
@@ -18554,9 +18735,12 @@ lrun() {  # <boxsock mode> <mount source> — runs one launch of app.one
         DBUS_SESSION_BUS_ADDRESS="unix:path=$LX/nobus" KDOS_PACKD_SOCKET="$LX/nopackd" \
         KDOS_BOXSOCK="$LX/bin/boxsock" FAKE_LOG="$LX/log" FAKE_BOXSOCK="$1" \
         FAKE_MOUNT="$2" FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 \
-        KDOS_LOCALTIME="$LX/localtime" \
+        KDOS_LOCALTIME="$LX/localtime" KDOS_X11_DIR="$LX/x11" \
         "$OUT/kdos-appbox" -b app.one -l app.one run one 2>"$LX/log/stderr"
 }
+# No X server: the display of the session this suite runs under would
+# otherwise be found and every launch judged to reach X11.
+mkdir -p "$LX/x11"
 ln -sfn ../usr/share/zoneinfo/Europe/Berlin "$LX/localtime"
 LST="$LX/run/kdos/boxes/app.one.state"
 LPV="$LX/run/kdos/box/app.one"
@@ -20959,6 +21143,39 @@ MPEOF
     rm -rf "$MP"
     echo "  owned while mpd runs, mpd's state and verbs, PropertiesChanged on idle, released when mpd goes"
 fi
+
+echo
+echo "==> 62_plasma-setup status: pending until the marker, running while the wizard is"
+# The wizard removes its autologin file as it starts, so while it runs only
+# the plasma-setup account's processes say so; the marker alone says setup
+# is done. The script's paths are moved into a fixture root.
+PS="$OUT/plasmasetup"
+rm -rf "$PS" && mkdir -p "$PS/etc/sddm.conf.d" "$PS/proc/1" "$PS/proc/700"
+sed -e "s|^DONE=/etc/|DONE=$PS/etc/|" -e "s|^AUTOLOGIN=/etc/|AUTOLOGIN=$PS/etc/|" \
+    -e "s|^PASSWD=/etc/|PASSWD=$PS/etc/|" -e "s|^PROC=/proc\$|PROC=$PS/proc|" \
+    fs/etc/init.d/62_plasma-setup.sh > "$PS/62_plasma-setup.sh"
+grep -v '^[[:space:]]*#' "$PS/62_plasma-setup.sh" | grep -q '=/etc/\|=/proc$\|/proc/' \
+    && { echo "  62_plasma-setup.sh names a path the fixture does not move"; exit 1; }
+printf 'root:x:0:0::/root:/bin/bash\nplasma-setup:x:988:988::/run/plasma-setup:/bin/sh\n' > "$PS/etc/passwd"
+printf '/dev/sda2 / ext4 rw 0 0\n' > "$PS/proc/mounts"
+printf 'Name:\tinit\nUid:\t0\t0\t0\t0\n' > "$PS/proc/1/status"
+printf 'Name:\tplasma-setup\nUid:\t0\t0\t0\t0\n' > "$PS/proc/700/status"
+pss() { _rc=0; _st=$(bash "$PS/62_plasma-setup.sh" status) || _rc=$?; echo "$_rc $_st"; }
+: > "$PS/etc/sddm.conf.d/99-plasma-setup.conf"
+test "$(pss)" = "0 [ OK ] plasma-setup: pending; armed for the next login" \
+    || { echo "  armed reads: $(pss)"; exit 1; }
+rm "$PS/etc/sddm.conf.d/99-plasma-setup.conf"
+test "$(pss)" = "1 [DOWN] plasma-setup: pending, not armed and the wizard is not running; the next boot arms it" \
+    || { echo "  a root process named plasma-setup was taken for the wizard: $(pss)"; exit 1; }
+mkdir -p "$PS/proc/800"
+printf 'Name:\tplasma-setup\nUid:\t988\t988\t988\t988\n' > "$PS/proc/800/status"
+test "$(pss)" = "0 [ OK ] plasma-setup: pending; the first-boot wizard is running" \
+    || { echo "  the running wizard reads: $(pss)"; exit 1; }
+: > "$PS/etc/plasma-setup-done"
+test "$(pss)" = "0 [ OK ] plasma-setup: set up" \
+    || { echo "  the finished setup reads: $(pss)"; exit 1; }
+rm -rf "$PS"
+echo "  armed, running with its file removed, pending and not running, set up"
 
 echo
 echo "==> a login shell, service list and a restored session, as an ordinary user"

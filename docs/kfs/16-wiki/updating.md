@@ -211,7 +211,7 @@ not do what you expected.
 
 | File | Written by | Holds |
 |---|---|---|
-| [`/var/lib/kdos/update.state`]{.idx} | `fetch`, `apply` | The outcome of the last fetch of the tree, the release index with the binhost index, and the release index with the image manifest, and of the last apply: `ok`, `absent`, `unverified`, `no-key`, `no-network`, `fetch-failed`, `build-failed`, `acquired` or `cancelled`, with a time and a sentence |
+| [`/var/lib/kdos/update.state`]{.idx} | `fetch`, `apply` | The outcome of the last fetch of the tree, the release index with the binhost index, and the release index with the image manifest, and of the last apply: `ok`, `absent`, `unverified`, `no-key`, `no-network`, `fetch-failed`, `build-failed`, `slot-check-failed`, `acquired` or `cancelled`, with a time and a sentence |
 | [`/var/lib/kdos/update.state.lock`]{.idx} | `fetch`, `apply` | The lock both hold, so a tree is never replaced under a build |
 | [`/var/lib/kdos/update.state.sig`]{.idx} | `fetch` | The signature of the tree last installed |
 | [`/var/lib/kdos/update.json`]{.idx} | The nightly check, `fetch`, `apply`, kdos-sysupdated at start | What `check --json` found: what is behind, what is offered and by which lane; kdos-sysupdated serves Discover from it |
@@ -321,7 +321,8 @@ tells you which packages are, and what an update would bring.
 
    The fields of the document:
 
-   - `binhost_base` is the binhost named now, which a `binhost-` problem is about.
+   - `binhost_base` is the binhost named now, which a `binhost-` problem is about, and an apply
+     problem whose `detail` begins with `binhost/`.
    - `binhost` is where the index in place came from.
    - `offer` is the version an update would make this system.
    - `lane` is where the update comes from: `image`, or `binhost` when every package behind is
@@ -866,8 +867,8 @@ Discover offers no system update, or `kdos update check` reports a problem
      `$KDOS_UPDATE_BINHOST` names publishes none (a result recorded for another base than the one
      named now is passed over);
   4. the image's `image-<code>` other than `image-absent`;
-  5. the last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed` or
-     `build-failed`.
+  5. the last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed`, `build-failed`
+     or `slot-check-failed`.
 
   The sentence beside it is in `/var/lib/kdos/update.state`, which also has the `binhost` and
   `image` lines. Print the file:
@@ -990,11 +991,18 @@ Discover offers no system update, or `kdos update check` reports a problem
   part way is kept and continued by the next run.
 
 `build-failed`
-: A package did not build, or, on a machine with two slots, the slot failed its `kpkg check`, the
-  copy of `/ports`, the kernel deploy or the `try`. The sentence in `update.state` says which. A
-  slot that failed any of these is not marked to be tried. A package's output is in the terminal
-  `apply` ran in. To see it again, rebuild that port alone with
-  `sudo env KPKG_FETCH=1 kpkg install -f <port>` (see [kpkg](kpkg.md)).
+: A package did not build, or, on a machine with two slots, the copy of `/ports`, the kernel
+  deploy or the `try` failed. The sentence in `update.state` says which. A slot that failed any of
+  these is not marked to be tried. A package's output is in the terminal `apply` ran in. To see it
+  again, rebuild that port alone with `sudo env KPKG_FETCH=1 kpkg install -f <port>` (see
+  [kpkg](kpkg.md)).
+
+`slot-check-failed`
+: On a machine with two slots, the filled slot failed its `kpkg check`. The sentence names the slot
+  and each package with a missing file, or a changed one outside `/etc`; the whole list is in
+  `/var/log/kdos-update-check.log`. The slot is marked `incomplete` and not tried. Run `apply`
+  again: in the binhost and source lanes it checks the slot first and installs those packages
+  again, and the image lane writes the whole slot again.
 
 `apply` refuses: the inactive slot is not mounted
 : Pass `--mount`, mount it and run `apply` again, or pass `--in-place`. See

@@ -2977,6 +2977,17 @@ static void test_build(void)
 	ok(mounts && plen > 0, "a whole-file read gets past a stat'ed size of 0");
 	free(mounts);
 
+	/* A FIFO is refused at once, not waited on for a writer: the alarm
+	 * ends the suite with SIGALRM if the open blocks. */
+	char *fifo = kb_path_join(dir, "ref");
+	ok(mkfifo(fifo, 0600) == 0, "a FIFO to read is made");
+	alarm(5);
+	char *ff = kb_read_all(fifo, NULL);
+	alarm(0);
+	ok(ff == NULL, "a whole-file read refuses a FIFO without waiting for a writer");
+	free(ff);
+	free(fifo);
+
 	free(pd);
 	free(pd2);
 	free(env);

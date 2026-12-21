@@ -1929,15 +1929,14 @@ static int ident_write_esp(const char *esp, int i, const SlotIdent *id)
 	KbBuf b = {0};
 
 	release_path(esp, i, p, sizeof(p));
+	kb_buf_printf(&b, KB_SLOT_RELEASE_HEAD, slot_name(i));
 	kb_buf_printf(&b,
-		      "# What slot %s holds. Written by kdos-bootctl deploy from\n"
-		      "# that root's /etc/kdos-release.\n"
 		      "VERSION=\"%s\"\n"
 		      "BUILD_ID=\"%s\"\n"
 		      "BUILD_DATE=\"%s\"\n"
 		      "TREE=\"%s\"\n"
 		      "TREE_TIME=\"%lld\"\n",
-		      slot_name(i), id->version, id->build, id->date, id->tree,
+		      id->version, id->build, id->date, id->tree,
 		      id->tree_time);
 	int rc = esp_write_if_changed(p, b.p);
 	kb_buf_free(&b);

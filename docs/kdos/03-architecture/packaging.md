@@ -3434,8 +3434,9 @@ not the second. `apply` with neither flag does both.
 
 - the download;
 - the write or install into the slot;
-- [`kpkg check --all`](#checking-an-installed-root) on the slot, which leaves it unarmed on a
-  missing file or a changed one outside `/etc`.
+- [`kpkg check --all`](#checking-an-installed-root) on the slot. A missing file or a changed one
+  outside `/etc` leaves it unarmed and marked `incomplete`, recorded `slot-check-failed` with the
+  packages the check found damaged.
 
 It refuses on a boot that is itself running a slot on trial, in a
 [trial boot](../06-reference/glossary.md#trial-boot) that is not confirmed yet.
@@ -3446,6 +3447,12 @@ clears it, so a slot an update stopped writing is neither tried nor offered on t
 [`kdos-bootctl`](boot-and-init.md#kdos-bootctl)). A mark that cannot be written stops the update
 as a failed build, with `slot <x> could not be marked as being written` (the source-build lane
 says `the slot could not be marked as being written`).
+
+A slot marked `incomplete` is not taken as it is. The binhost and source lanes check it first, and
+every package that check finds damaged is installed again in the same run, at the version the slot
+holds, so a file an earlier run left broken is replaced even when its package is not behind. The
+image lane writes every file of the slot again and needs no such check. The messages are in
+[`kdos update`](../04-programs/kdos-command.md#applying).
 
 Two options go with it:
 

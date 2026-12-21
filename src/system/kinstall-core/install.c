@@ -4035,9 +4035,7 @@ static void write_slot_release(const char *slot)
 		      "recorded on the ESP", TARGET, slot);
 		return;
 	}
-	kb_buf_printf(&b, "# What slot %s holds. Written by the installer, and "
-			  "by kdos-bootctl deploy\n# from that root's "
-			  "/etc/kdos-release.\n", slot);
+	kb_buf_printf(&b, KB_SLOT_RELEASE_HEAD, slot);
 	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
 		release_value(rel, keys[i], v, sizeof(v));
 		if (!strcmp(keys[i], "TREE_TIME") && !v[0])

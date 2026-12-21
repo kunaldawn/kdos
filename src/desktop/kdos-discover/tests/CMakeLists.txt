@@ -26,6 +26,14 @@ ecm_add_test(systemjobtest.cpp
     LINK_LIBRARIES kdos-backend-core Qt6::Test Qt6::DBus
 )
 
+# Discover's Updates page over its systemdsysupdate backend, the installed
+# plugin the discover port patches, against a fake kdos-sysupdated on the
+# session bus.
+ecm_add_test(sysupdatepagetest.cpp
+    TEST_NAME kdos-discover-sysupdatepagetest
+    LINK_LIBRARIES Discover::Common Qt6::Test Qt6::DBus
+)
+
 # The tray plugin, compiled into its test: the plugin library itself is
 # loaded only through Discover's notifier factory.
 set(notifiertest_SRCS notifiertest.cpp ../notifier/KdosNotifier.cpp)

@@ -1409,13 +1409,15 @@ runs before SDDM starts, arms plasma-setup's first-boot wizard while the file is
 prepares the wizard's account and home and runs plasma-setup's boot utility, which has SDDM log
 that account in.
 
-The wizard then:
+The wizard removes that automatic login as it starts, then:
 
 1. asks for the keyboard, time zone and network;
 2. makes the first real account, an administrator;
-3. writes `/etc/plasma-setup-done` and removes its automatic login.
+3. writes `/etc/plasma-setup-done`.
 
-The next boot shows the login screen, and the boot step does nothing.
+A wizard closed before it finishes leaves no automatic login behind; the boot step arms it again at
+the next boot, and at every boot until `/etc/plasma-setup-done` exists. Once it exists the next
+boot shows the login screen, and the boot step does nothing.
 
 ### The screen reader
 
@@ -2477,9 +2479,11 @@ slot holds. That is `EFI/kdos/a/release`, and on the A/B layout `EFI/kdos/b/rele
 come from the target's `/etc/kdos-release`, since slot B is a copy of slot A.
 
 Each record has the shape `kdos-bootctl deploy` writes for every later kernel. It opens with a
-two-line comment ("What slot <s> holds. Written by the installer, and by kdos-bootctl deploy /
+two-line comment ("What slot <s> holds. Written by the installer and by kdos-bootctl deploy /
 from that root's /etc/kdos-release."), followed by `VERSION`, `BUILD_ID`, `BUILD_DATE`, `TREE` and
-`TREE_TIME`.
+`TREE_TIME`. Both writers take that comment from one definition, `KB_SLOT_RELEASE_HEAD` in
+`libkbase`, because `deploy` rewrites the file only when its bytes differ: a deploy whose data
+matches the installer's record leaves it untouched.
 
 A slot that is not running is named only by this file, because its root is not mounted. With the
 record in place, `kdos-bootctl status`, System Versions and the rollback dialog name slot B's

@@ -2659,7 +2659,7 @@ text format that programs read). It is the document `kdos-sysupdated` serves Dis
 | `builds` | How many of `behind` the update builds here rather than downloads |
 | `offer`, `lane` | The version an update would make this system, and from where: `image` or `binhost` |
 | `signed_by`, `verified`, `binhost`, `image` | The key that signed what is offered, when it was verified, and where the index in place (its `ORIGIN`) and the image come from |
-| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's binhost of the tree's release, or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and Discover names it in its warning |
+| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's binhost of the tree's release, or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and so is an apply problem whose `detail` begins with `binhost/`; Discover names it in its warning |
 | `channel`, `notes`, `checked` | The tree source in effect, the tree's release notes, and the time of this check |
 | `dropped` | The packages of the world set the tree has no port for, each a name: nothing updates them and a slot image is written without them. Discover says so when no problem is reported; the human form's `dropped:` line names the same |
 | `problem`, `detail` | The worst recorded problem |
@@ -2687,9 +2687,11 @@ cached index, so what it offers is exactly what `apply` will take.
    while the index in place came from another base.
 4. The slot image's `image-no-key`, `image-no-network`, `image-fetch-failed` or
    `image-unverified`.
-5. The last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed` or
-   `build-failed`. A package file that did not download is `fetch-failed`, and one whose hash is
-   not the one the signed indexes name is `unverified`; neither is `build-failed`.
+5. The last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed`, `build-failed` or
+   `slot-check-failed`. A package file that did not download is `fetch-failed`, and one whose hash
+   is not the one the signed indexes name is `unverified`. A filled slot that failed its `kpkg
+   check` is `slot-check-failed`, whose sentence names the slot and the packages the check found
+   damaged. None of the three is `build-failed`.
 6. Last, the fetch's `fetch-failed` that refused the published tree as older than this machine's.
    That refusal is no cut-off: the machine is ahead of the release, so it ranks below every other
    problem and never hides a binary-host one.
@@ -2722,6 +2724,9 @@ boot. It is two halves, because Discover shows progress for the first and not th
 The check prints its faults and its summary line. Every line, each `config` and `unowned` file
 included, is in `/var/log/kdos-update-check.log`. A slot with a missing file, or a changed one
 outside `/etc`, is not acquired. Edited configuration under `/etc` is counted and does not stop it.
+A slot that fails the check is disarmed and marked incomplete, and the run fails with ``slot <x>
+failed `kpkg check` on <packages>``, naming each package with a fault; `update.state` records
+`slot-check-failed`.
 
 A slot that is only half written must never be started. So a slot an earlier `try` armed is
 disarmed before its first byte is rewritten, and every lane then runs `kdos-bootctl unfill <slot>`.
@@ -2729,6 +2734,18 @@ A slot the acquire stops writing is therefore marked incomplete: `kdos-bootctl` 
 refuses to `try` it and leaves it out of the boot menu until the arm's `deploy` clears the mark. If
 the mark cannot be written the run fails with `slot <x> could not be marked as being written` and
 nothing is written.
+
+**A slot left incomplete is checked first.** A slot an earlier run stopped writing, or one that
+failed its check, may still hold a damaged file in a package that is not behind, and no install of
+the next run would replace it. So the binhost and source lanes run the same check on such a slot
+before they plan anything. They print `slot <x> was left incomplete; checking it before it is
+written again`, then, when the check fails, ``slot <x>: `kpkg check` finds N package(s) damaged
+(<packages>); installing it/them again``. Each of those packages joins the run at the version the
+slot holds and is installed again by its route, prebuilt from the binary host or built here, after
+the packages that are behind. A damaged package the tree has no port for is left, and the check
+after the fill fails on it again. `--dry-run` checks nothing; it prints `slot <x> was left
+incomplete: without --dry-run it is checked first, and every package the check finds damaged is
+installed again`. The image lane writes every file of the slot and runs no such check.
 
 **The arm** (`--arm`) takes only a slot an acquire of this tree or image filled. It does five
 things:
@@ -2891,16 +2908,19 @@ A stopped run unmounts the slot `--mount` mounted, and leaves the slot `incomple
 byte was written, so it is never tried. An `--in-place` run stopped by a group signal leaves the
 running root with part of the package that was in flight.
 
-**When nothing is behind.** Two cases arm or repair a slot without installing anything:
+**When nothing is behind.** Two cases arm or repair a slot that holds every package of the tree:
 
 - Nothing is behind in the slot while the running root is behind it: `apply` takes that slot as
   the candidate. It prints `slot <x> already holds every package of <version>`, then checks and
-  arms it as any filled slot; `--dry-run` prints that line and stops.
+  arms it as any filled slot; `--dry-run` prints that line and stops. A slot marked incomplete is
+  checked first, and when the check finds a package damaged that package is installed again
+  before the slot is armed, as under [A slot left incomplete is checked first](#applying).
 - Nothing is behind in the slot or the running root, while the boot state marks the slot
-  `unfilled`: `apply` finishes that slot rather than saying `nothing to take`. It prints `slot <x>
-  holds every package of <version> but was left incomplete; finishing it`, checks the slot,
-  carries the configuration, records the version and runs `kdos-bootctl deploy`, which clears the
-  mark and gives the slot its boot menu entry back. It then prints `slot <x> is complete again and
+  `unfilled`: `apply` finishes that slot rather than saying `nothing to take`. A package the first
+  check finds damaged is installed again first. It prints `slot <x> holds every package of
+  <version> but was left incomplete; finishing it`, checks the slot, carries the configuration,
+  records the version and runs `kdos-bootctl deploy`, which clears the mark and gives the slot its
+  boot menu entry back. It then prints `slot <x> is complete again and
   holds <version>, the version running; nothing is tried`, records `apply ok … slot <x> written
   again` and exits 0 with nothing on trial, `--acquire` included. On a mounted slot `--dry-run`
   prints the first line and stops; on an unmounted one `--dry-run --mount` prints the `stopped while
@@ -3792,6 +3812,11 @@ Three behaviours of the store are easy to miss:
   reports `present, NOT in use by this session` rather than claiming your work is being saved.
   Once it is in use, the report names the device mounted at `/mnt/persist` and shows the free
   space.
+- The store's filesystem type comes from the mount while the store is in use. When it is not
+  mounted (the boot that created it, or a clean session) `blkid` reads it from the superblock,
+  which only root may open, so from an ordinary account the report takes the type udev recorded
+  for the device in `/run/udev/data`. It says `unknown type`, and `--json` gives `"type": null`,
+  only when neither has one.
 - A change that stops the desktop coming up is still there at the next boot. Choose **KDOS
   Live (clean session)** in the boot menu: it passes `nopersist` on the kernel command line, which
   ignores the store for one boot without deleting it.

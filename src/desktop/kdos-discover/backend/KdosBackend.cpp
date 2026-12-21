@@ -120,7 +120,10 @@ static QString updateDocumentPath()
 // or the tree's release names, then `binhost`, where the index in place came
 // from, then the binary host in words; never the channel, which is another
 // place, so the sentence would send the reader where the index was not
-// looked for. A bare no-network or fetch-failed is the fetch's or the
+// looked for. An apply code whose words begin with a release-index path
+// under `binhost/` is about a package the apply downloaded from the binary
+// host, and names the binary host the same way while keeping the apply's
+// sentence. A bare no-network or fetch-failed is the fetch's or the
 // apply's, so its sentence fits either. The tool's words follow in brackets
 // only when they add something: never for no-network, whose sentence says
 // all the tool's does, and never when they name `origin` again, which the
@@ -155,8 +158,11 @@ static QString updateProblemText()
     }
     if (step == Tree && code == "fetch-failed"_L1 && detail.contains("is older than this machine's"_L1))
         return {};
+    // The release index names a package as binhost/<file>, and relidx.c's
+    // refusal begins with that path.
+    const bool fromBinhost = step == Binhost || (step == Tree && detail.startsWith("binhost/"_L1));
     QString origin;
-    if (step == Binhost) {
+    if (fromBinhost) {
         origin = doc.value("binhost_base"_L1).toString();
         if (origin.isEmpty())
             origin = doc.value("binhost"_L1).toString();
@@ -194,6 +200,8 @@ static QString updateProblemText()
         said = i18nc("@info:status", "The last update installed nothing: building it from source failed.");
     else if (code == "needs-source"_L1)
         said = i18nc("@info:status", "The last update installed nothing: the release's package index does not cover it, and it needs building from source.");
+    else if (code == "slot-check-failed"_L1)
+        said = i18nc("@info:status", "The last update was not installed: the new system it wrote did not pass its file check, and the next update writes it again.");
     else if (step == Binhost && code == "absent"_L1)
         said = i18nc("@info:status %1 is a URL or a directory", "No package index is published at %1.", origin);
     if (said.isEmpty() || detail.isEmpty() || code == "no-network"_L1 || detail.contains(origin))
