@@ -1682,9 +1682,18 @@ static void theme_boot(const KcolScheme *sc, char *line, size_t n)
 	kb_argv_add(&a, sc->name);
 	kb_argv_end(&a);
 	rc = kb_run_feed_env(&a, NULL, 0, "", 0, err, sizeof(err));
-	if (rc == 0)
-		return;
 	err[strcspn(err, "\n")] = '\0';
+	if (rc == 0) {
+		/* Applied, but kdos-power says in brackets on stderr what
+		 * stayed as it was, "(boot menu unchanged)" on the live
+		 * medium: that is the line. */
+		const char *note = strstr(err, "(");
+		size_t len = note ? strcspn(note + 1, ")") : 0;
+
+		if (note && note[1 + len] == ')' && len > 0)
+			snprintf(line, n, "%.*s", (int)len, note + 1);
+		return;
+	}
 	{
 		/* kdos-power prefixes its own name; the sentence is the
 		 * reason. */

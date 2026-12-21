@@ -11002,6 +11002,21 @@ test "$(cat "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = kernel-b \
     || { echo "  deploy took the image's initramfs over the kernel's own"; exit 1; }
 esb status | grep -q "kernel   b  7.2.7 from EFI/kdos/b" \
     || { echo "  status does not show slot b's own kernel"; exit 1; }
+# A deploy of what the slot already holds writes neither file again — the
+# ESP is FAT and the pair is tens of megabytes — and says so; a changed
+# initramfs is still written.
+_ki=$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz") _ii=$(stat -c %i "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")
+_out=$(esb deploy "$ES/rb" b) || { echo "  a second deploy failed"; exit 1; }
+case $_out in "slot b already boots 7.2.7 from EFI/kdos/b") ;; *) echo "  a deploy that changed nothing said: $_out"; exit 1 ;; esac
+test "$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz")" = "$_ki" && test "$(stat -c %i "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = "$_ii" \
+    || { echo "  a deploy that changed nothing rewrote the kernel or the initramfs"; exit 1; }
+echo kernel-b2 > "$ES/rb/boot/initramfs-kdos.cpio.gz"
+_out=$(esb deploy "$ES/rb" b) || { echo "  a deploy of a new initramfs failed"; exit 1; }
+test "$_out" = "slot b boots 7.2.7 from EFI/kdos/b" && test "$(cat "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = kernel-b2 \
+    && test "$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz")" = "$_ki" \
+    || { echo "  a new initramfs was not written alone: $_out"; exit 1; }
+echo kernel-b > "$ES/rb/boot/initramfs-kdos.cpio.gz"
+esb deploy "$ES/rb" b >/dev/null || { echo "  deploy back failed"; exit 1; }
 # Slot A still has no directory: its entries stay on the flat pair, and the
 # pair stays on the ESP.
 grep -A3 '^/KDOS$' "$ES/esp/limine.conf" | grep -q 'path: boot():/EFI/kdos/vmlinuz' \
@@ -20093,8 +20108,15 @@ grep -q '^LookAndFeelPackage=org.kdos.ice.desktop$' "$FA/.config/kdeglobals" \
     || { echo "  --account outside a session changed the machine's accent"; exit 1; }
 _rc=0; fa_run --account || _rc=$?
 [ "$_rc" = 2 ] || { echo "  --account with no accent exited $_rc, not 2"; exit 1; }
+# The live medium's form: kdos-powerd applies the accent but cannot write the
+# boot menu, and kdos-power exits 0 with the note on stderr. The run's last
+# line says what stayed as it was.
+printf '#!/bin/sh\necho "kdos-power: (boot menu unchanged)" >&2\n' > "$FA/bin/kdos-power"
+fa_run ice || true
+[ "$(tail -n 1 "$FA/out")" = "boot menu unchanged" ] \
+    || { echo "  a boot menu left as it was was not said last: $(cat "$FA/out")"; exit 1; }
 rm -rf "$FA"
-echo "  the account's accent written, the machine's left; without --account both"
+echo "  the account's accent written, the machine's left; without --account both; a boot menu left as it was said last"
 
 echo
 echo "==> kdos theme in a session moves only what is KDOS's, and phosphor and season put every key back"

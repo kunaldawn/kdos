@@ -35,10 +35,13 @@ if [ -z "${KR_BUS_INNER:-}" ]; then
 	sed "s|^Exec=.*|Exec=$D/kdos-runner-env|" "$PORT/io.kdos.Runner.service" \
 		> "$D/services/io.kdos.Runner.service"
 	# The bus starts the service with its own environment; this carries
-	# the fixture's into it.
+	# the fixture's into it, and drops the XDG directories run.sh drops: a
+	# host that sets them (a CI runner sets XDG_CONFIG_HOME) would point
+	# the runner at its own lists instead of the fixture home's.
 	cat > "$D/kdos-runner-env" <<EOF
 #!/bin/sh
 export HOME=$D/home KDOS_RUNNER_ROOT=$D/root PATH="$D/bin:\$PATH"
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CACHE_HOME QT_PLUGIN_PATH
 export KDOS_RUNNER_KIWIX_PORT=\$(cut -d' ' -f1 "$D/ports" 2>/dev/null)
 export KDOS_RUNNER_KOLIBRI_PORT=\$(cut -d' ' -f2 "$D/ports" 2>/dev/null)
 export KDOS_RUNNER_LLAMA_PORT=\$(cut -d' ' -f3 "$D/ports" 2>/dev/null)

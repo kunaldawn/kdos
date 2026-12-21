@@ -10,7 +10,7 @@
 
 name        = qt6-qtdeclarative
 version     = 6.12.1
-release     = 2
+release     = 3
 _module     = qtdeclarative
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
 sha256      = 91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc  qt6-qtdeclarative-6.12.1.tar.xz

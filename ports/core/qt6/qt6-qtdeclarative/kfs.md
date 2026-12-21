@@ -44,5 +44,14 @@ that embeds Qt Quick in widgets. It also means a Qt Quick settings page, where i
 The patch adds a test case for each direction and for the moved-on focus to `tst_qquickwidget`.
 It is to be offered upstream to qt/qtdeclarative.
 
+`password-accessible-name.patch` keeps the accessible name that QML gives a password field.
+`QQuickAccessibleAttached::name()` returns an empty string for any item in the password-edit
+state, a name set with `Accessible.name` included. Every `Kirigami.PasswordField`, and every
+`TextField` with `echoMode: TextInput.Password` or `PasswordEchoOnEdit`, then reaches AT-SPI with
+no name, and Orca reads only the role and the placeholder. The patch blanks only a name that was
+set implicitly, so an explicit `Accessible.name` is read. The field's value stays masked: the
+accessible text of a password field is its `displayText`. It is to be offered upstream to
+qt/qtdeclarative.
+
 ## Notes
 Like every Qt 6 module but `qt6-qtbase`, it passes no install paths of its own (see [How Qt 6 is built](../../../../docs/kdos/05-developer/writing-ports.md#how-qt-6-is-built)).

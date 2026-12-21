@@ -1636,6 +1636,58 @@ done:
 	return esp_settle(dst);
 }
 
+/* Up to `n` bytes of `fd` into `buf`, short only at the end of the file;
+ * -1 on a read error. */
+static ssize_t read_fill(int fd, char *buf, size_t n)
+{
+	size_t got = 0;
+
+	while (got < n) {
+		ssize_t r = read(fd, buf + got, n - got);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r < 0)
+			return -1;
+		if (r == 0)
+			break;
+		got += (size_t)r;
+	}
+	return (ssize_t)got;
+}
+
+/* 1 when `dst` exists and holds the bytes of `src` exactly. Anything that
+ * cannot be read counts as different, so the caller copies. */
+static int same_bytes(const char *src, const char *dst)
+{
+	char a[1 << 16], b[1 << 16];
+	struct stat sa, sb;
+	int fa, fb, same = 0;
+	ssize_t ra, rb;
+
+	if (stat(src, &sa) != 0 || stat(dst, &sb) != 0 ||
+	    sa.st_size != sb.st_size)
+		return 0;
+	fa = open(src, O_RDONLY | O_CLOEXEC);
+	fb = fa < 0 ? -1 : open(dst, O_RDONLY | O_CLOEXEC);
+	if (fa < 0 || fb < 0)
+		goto out;
+	for (;;) {
+		ra = read_fill(fa, a, sizeof(a));
+		rb = read_fill(fb, b, sizeof(b));
+		if (ra < 0 || ra != rb || memcmp(a, b, (size_t)ra) != 0)
+			goto out;
+		if (ra == 0)
+			break;
+	}
+	same = 1;
+out:
+	if (fa >= 0)
+		close(fa);
+	if (fb >= 0)
+		close(fb);
+	return same;
+}
+
 /* The source the mount table names for the filesystem mounted at `path`, the
  * last mount there winning. -1 when nothing is mounted there. */
 static int mount_source(const char *path, char *src, size_t srclen)
@@ -2034,7 +2086,10 @@ static void slot_title(int i, const SlotIdent *id, char *out, size_t n)
  *
  * The initramfs goes first and the kernel last, so the directory never holds
  * a new kernel beside an initramfs that lacks its modules; then the menu is
- * regenerated, which is what makes the directory bootable at all.
+ * regenerated, which is what makes the directory bootable at all. A file the
+ * directory already holds byte for byte is not written again: the ESP is FAT
+ * and both together are tens of megabytes. When neither is written the line
+ * says the slot "already boots" its kernel.
  *
  * A machine with no boot state has one root and no slots; its kernel goes
  * where the menu's first /KDOS entry boots it from.
@@ -2109,9 +2164,15 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 	 * entries and the FAT itself. Refused before a byte is written: an
 	 * ESP that fills halfway through leaves a .new behind and the slot on
 	 * its old kernel, which is the outcome, but not a way to learn it. */
+	char rd_dst[PATH_MAX], k_dst[PATH_MAX];
+	snprintf(rd_dst, sizeof(rd_dst), "%s/initramfs.cpio.gz", dir);
+	snprintf(k_dst, sizeof(k_dst), "%s/vmlinuz", dir);
+	int rd_same = same_bytes(rd, rd_dst), k_same = same_bytes(kern, k_dst);
+
 	struct statvfs vf;
-	unsigned long long need = (unsigned long long)ks.st_size +
-				  (unsigned long long)is.st_size + (1ULL << 20);
+	unsigned long long need = (k_same ? 0 : (unsigned long long)ks.st_size) +
+				  (rd_same ? 0 : (unsigned long long)is.st_size) +
+				  (1ULL << 20);
 	if (statvfs(dir, &vf) == 0) {
 		unsigned long long avail =
 			(unsigned long long)vf.f_bavail * vf.f_frsize;
@@ -2124,16 +2185,13 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 		}
 	}
 
-	char dst[PATH_MAX];
-	snprintf(dst, sizeof(dst), "%s/initramfs.cpio.gz", dir);
-	if (copy_atomic(rd, dst) != 0) {
-		fprintf(stderr, "bootctl: cannot write %s: %s\n", dst,
+	if (!rd_same && copy_atomic(rd, rd_dst) != 0) {
+		fprintf(stderr, "bootctl: cannot write %s: %s\n", rd_dst,
 			strerror(errno));
 		return 1;
 	}
-	snprintf(dst, sizeof(dst), "%s/vmlinuz", dir);
-	if (copy_atomic(kern, dst) != 0) {
-		fprintf(stderr, "bootctl: cannot write %s: %s\n", dst,
+	if (!k_same && copy_atomic(kern, k_dst) != 0) {
+		fprintf(stderr, "bootctl: cannot write %s: %s\n", k_dst,
 			strerror(errno));
 		return 1;
 	}
@@ -2158,11 +2216,12 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 		return 1;
 	}
 
+	const char *already = rd_same && k_same ? "already " : "";
 	if (have)
-		printf("slot %s boots %s from EFI/kdos/%s\n", slot_name(i),
-		       kver[0] ? kver : "its kernel", slot_name(i));
+		printf("slot %s %sboots %s from EFI/kdos/%s\n", slot_name(i),
+		       already, kver[0] ? kver : "its kernel", slot_name(i));
 	else
-		printf("this machine boots %s from %s\n",
+		printf("this machine %sboots %s from %s\n", already,
 		       kver[0] ? kver : "its kernel", dir + strlen(esp) + 1);
 	return 0;
 }

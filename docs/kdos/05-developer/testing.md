@@ -1766,8 +1766,9 @@ are written as JSON strings. The parts follow these rules:
   between two identical runs, so they are dropped.
 - **A masked name.** A surface file may mask a name that changes by itself, such as a clock or a
   size. The dump then writes it as `"<masked>"`. The installer's two surfaces mask sizes and
-  percentages, and every time of day (`13:42`, `9:05 PM`): the Welcome page names the zone's local
-  time, which would fail the golden a minute later.
+  percentages, every time of day (`13:42`, `9:05 PM`) and the release (`KDOS 0.3+<commit>`): the
+  Welcome page names the zone's local time, which would fail the golden a minute later, and the
+  release it installs, which would fail it on the next build.
 - **Steps.** A surface file may give `steps` (clicks, typing, waits) that reach a page behind a
   button. That page then has its own golden.
 

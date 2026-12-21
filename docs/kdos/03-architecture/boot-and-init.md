@@ -1848,7 +1848,10 @@ Who deploys depends on the root the package went into:
 
 - It writes the initramfs and then the kernel, each beside the old file, flushed and renamed over
   it, so the directory never holds a new kernel beside an initramfs without its modules.
-- It refuses before writing anything when the ESP cannot hold both files.
+- It leaves a file the directory already holds byte for byte as it is, and counts only the files it
+  writes against the ESP's free space. When it writes neither, its line says the slot `already
+  boots` that kernel.
+- It refuses before writing anything when the ESP cannot hold the files it writes.
 - It takes `/boot/initramfs-kdos.cpio.gz` where the postinstall wrote one, and the image's
   `/boot/initramfs.cpio.gz` otherwise. `kinstall` makes the same choice for slot A.
 - It refuses an initramfs that holds module trees for other kernels and none for this kernel's
