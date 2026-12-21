@@ -448,7 +448,9 @@ has the pixel ratio the window was remembered at.
 The `kdos-addons` package carries two more KWin scripts. Both are off until you enable them on
 System Settings' KWin Scripts page:
 
-- `org.kdos.activescreen` opens each new window on the screen under the pointer instead.
+- `org.kdos.activescreen` opens each new window on the screen under the pointer instead. A
+  remembered window opens there too: the script moves it once the window memory has placed it,
+  and the memory then records where the window closes, as for any move of yours.
 - `org.kdos.pinpip` keeps a browser's picture-in-picture video above every window and on every
   desktop.
 

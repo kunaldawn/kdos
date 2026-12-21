@@ -1344,7 +1344,7 @@ A login shell, the shell that a login starts, reads these files, and so does the
 | `/etc/profile.d/30-kdos-colors.sh` | Sources the generated `~/.config/kdos/fzf-colors` and appends its colours to `FZF_DEFAULT_OPTS` |
 | `/etc/profile.d/30-open.sh` | `BROWSER` to `xdg-open`, which on this image is `kdos-appbox open`, so the variable and the handler tables above agree |
 | `/etc/profile.d/40-plocate.sh` | `LOCATE_PATH` to this account's own file index |
-| `/etc/profile.d/45-mpd.sh` | `MPD_HOST` to `$XDG_RUNTIME_DIR/mpd/socket`, the socket the mpd user service serves, so `mpc`, `rmpc` and `ncmpcpp` reach the same daemon `kdos-mpctl` does |
+| `/etc/profile.d/45-mpd.sh` | `MPD_HOST` to `$XDG_RUNTIME_DIR/mpd/socket`, the socket the mpd user service serves, so `rmpc`, the ported mpd client, and any other that reads `MPD_HOST` reach the same daemon `kdos-mpctl` does |
 | `/etc/profile.d/50-ssh-agent.sh` | `SSH_AUTH_SOCK` to `$XDG_RUNTIME_DIR/ssh-agent.socket`, once that socket exists; it starts nothing. The `ssh-agent` user service serves the socket from the account's first login to its last logout: one agent per account, shared by every login and everything the desktop starts, so `ssh-add` asks for a passphrase once. From `openssh` |
 | `/etc/profile.d/50-sfeed.sh` | `SFEED_YANKER` to `wl-copy -n`, so `sfeed_curses`'s yank reaches the clipboard. From `sfeed` |
 | `/etc/profile.d/50-opencl.sh` | `RUSTICL_ENABLE` to `iris,radeonsi`, the Intel and AMD drivers of Mesa's OpenCL implementation, the `mesa-opencl` port. Without it Rusticl offers no device and every OpenCL program finds none. `llvmpipe` is left out, so a machine with no supported GPU has no OpenCL device |

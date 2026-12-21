@@ -21090,7 +21090,8 @@ echo "==> kdos-mpctl mpris answers for mpd on the session bus, and lets go when 
 # testing/fixtures/kdos-command/fakempd.py speaks mpd's protocol, `idle`
 # included. The bridge must own org.mpris.MediaPlayer2.mpd while mpd is up,
 # report its state and track, carry PlayPause, Volume and Seek to mpd's own
-# verbs, announce a change with PropertiesChanged, and release the name the
+# verbs, announce a change with PropertiesChanged, advance Position between
+# idle wakes while playing, and release the name the
 # moment mpd goes.
 if ! command -v dbus-run-session >/dev/null 2>&1 || ! command -v gdbus >/dev/null 2>&1 ||
    ! { [ -e /usr/lib/libbasu.so.0 ] || ldconfig -p 2>/dev/null | grep -q 'libsystemd.so.0\|libbasu.so.0'; }; then
@@ -21130,6 +21131,12 @@ grep -qx 'mpd play' "$KDOS_FAKE_LOG" && grep -qx 'mpd setvol 75' "$KDOS_FAKE_LOG
     grep -qx 'mpd seekcur -2.000' "$KDOS_FAKE_LOG" || fail "the calls were not mpd's verbs: $(cat "$KDOS_FAKE_LOG")"
 sleep 3
 grep -q PropertiesChanged "$XDG_RUNTIME_DIR/mon" || fail "no PropertiesChanged followed mpd's idle"
+# mpd's elapsed is 12.5 s and stays so with no idle wake: while playing,
+# Position must have moved on by the seconds since, not repeat it.
+POS=$(q -m org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Position |
+    sed -n 's/.*int64 \([0-9]*\).*/\1/p')
+[ -n "$POS" ] && [ "$POS" -gt 14000000 ] && [ "$POS" -le 200000000 ] ||
+    fail "Position did not advance while playing: ${POS:-none}"
 kill "$M"; sleep 1
 gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
     -m org.freedesktop.DBus.NameHasOwner org.mpris.MediaPlayer2.mpd | grep -q false ||
@@ -21141,7 +21148,7 @@ MPEOF
         KDOS_FAKE_LOG="$MP/log" FIX="$PWD/testing/fixtures/kdos-command" \
         dbus-run-session -- bash "$MP/run.sh" || exit 1
     rm -rf "$MP"
-    echo "  owned while mpd runs, mpd's state and verbs, PropertiesChanged on idle, released when mpd goes"
+    echo "  owned while mpd runs, mpd's state and verbs, PropertiesChanged on idle, Position advancing while playing, released when mpd goes"
 fi
 
 echo

@@ -551,6 +551,13 @@ running processes, so:
 A box's limits are unenforced too. Its `memory` is held by nothing but `kdos-oomd`'s budget check,
 and its `cpus` and `pids` by nothing at all.
 
+A running box belongs to the login that started it. A launch into it from another login of the
+same account, such as a console or `su -` login beside the graphical session, fails with exit code
+126: `crun` has to add the new process to the box's cgroup inside the first login's `session`
+cgroup, and the second login may not write there. Launch from the login that started the box. Once
+that login has stopped it ([`kdos-box stop <name>`](../04-programs/kdos-appbox.md#how-stop-ends-a-box)),
+the next launch starts it in the login it comes from.
+
 ### A PulseAudio or portal capture in a box is named by the pid it claims
 
 PipeWire knows a client's process from its socket only when the program opened its own connection.

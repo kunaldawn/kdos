@@ -53,6 +53,10 @@ A backup that has no password file and finds the wallet off fails with "the KDE 
 off … set a password file", not with "enter it in the plan's settings". That field cannot store a
 password until the wallet is on.
 
+`never-run-plan.patch` leaves the Backup Status applet's "Last saved" line out for a plan that has
+never completed. Upstream formats the plan's empty date, and the applet reads "Last saved: Invalid
+date". It is to be offered against `system/kup`.
+
 ## Notes
 
 Kup runs its engines as programs. [restic](#port-restic) and [rsync](#port-rsync) are in

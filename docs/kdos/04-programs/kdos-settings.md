@@ -726,7 +726,10 @@ carried as a patch written for upstream. With it a plan can be an
   counted from the newest snapshot. It removes only `kup`-tagged snapshots, so snapshots
   `kdos backup` saved into the same repository are never removed by Kup;
 - is checked before each backup when Verify integrity of backups is on, and a failed check's
-  notification offers Repair (the index repaired, then the repository checked again);
+  notification offers Repair (the index repaired, then the repository checked again). The check
+  is `restic check` without `--read-data`: it proves the index and the packs' structure, not the
+  bytes inside them, so damage to a pack's contents that keeps its size passes it. `restic check
+  --read-data` on the repository reads every byte;
 - is saved, pruned by that policy, browsed and its log read from the Backup Status applet in the
   system tray (Save Backup, Prune Old Backups, Show Files, View Log); the applet has no check
   action;

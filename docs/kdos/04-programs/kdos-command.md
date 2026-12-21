@@ -4725,7 +4725,8 @@ and no player on the bus it prints `no player on this login` and exits 1.
 **Setting up mpd.** The image ships no `mpd.conf`. Writing one is what starts mpd at the next
 login (or at once, with `service --user start mpd`). The user service makes
 `$XDG_RUNTIME_DIR/mpd` before it starts mpd, and `/etc/profile.d/45-mpd.sh` sets `MPD_HOST` to the
-socket in it, so `mpc`, `rmpc` and `ncmpcpp` find the same daemon.
+socket in it, so `rmpc`, the mpd client KDOS ports, and any other client that reads `MPD_HOST`
+find the same daemon.
 
 This configuration serves that socket and plays through PipeWire. Save it as
 `~/.config/mpd/mpd.conf`:

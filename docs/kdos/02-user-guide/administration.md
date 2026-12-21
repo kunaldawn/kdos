@@ -2633,7 +2633,9 @@ there is no other language for a program to switch to.
 `/etc/locale.conf` ships `LANG=en_US.UTF-8`. SDDM gives that to every session, and `/etc/profile`
 gives it to a login shell that has no `LANG`. It means American English, with dates such as
 `11/9/26` and the dollar sign. Setting `LANG` or `LC_MESSAGES` to another language changes no
-program's menus or messages.
+program's menus or messages. A Plasma session takes its formats from your own Region & Language page,
+which Plasma fills from `/etc/locale.conf` at your first login. A later change to that file reaches
+only accounts that have not logged in yet; yours changes on that page.
 
 **Reading and writing.** Writing in another language is unaffected. What can be drawn depends on
 the fonts:
