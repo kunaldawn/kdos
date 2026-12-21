@@ -9540,9 +9540,12 @@ chmod 755 "$_bk/svc"/*.sh
 : > "$_bk/home/.config/kdos/user-services.disabled/off"
 _bfail=""
 # The host's /etc/profile is not the image's and may set its own PATH, so the
-# backend is pointed at none. A FIFO read is bounded: a backend that died
-# before writing it must fail this, not hang it.
-_benv="PATH=$_kv:/usr/bin:/bin KDOS_USER_SERVICES=$_bk/svc KDOS_USER_PROFILE=/dev/null HOME=$_bk/home XDG_RUNTIME_DIR=$_bk/rt"
+# backend is pointed at none. XDG_CONFIG_HOME is the fixture home's: the
+# backend reads the disabled list under it, and a host that sets its own (a
+# CI runner does) would point the backend at another list and start `off`.
+# A FIFO read is bounded: a backend that died before writing it must fail
+# this, not hang it.
+_benv="PATH=$_kv:/usr/bin:/bin KDOS_USER_SERVICES=$_bk/svc KDOS_USER_PROFILE=/dev/null HOME=$_bk/home XDG_CONFIG_HOME=$_bk/home/.config XDG_RUNTIME_DIR=$_bk/rt"
 _fifo() { timeout 20 cat "$1" | tr -d '\0'; }
 mkfifo "$_bk/ready"
 if [ "$(id -u)" -ne 0 ]; then
