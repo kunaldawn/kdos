@@ -149,8 +149,9 @@ The service is started under a lock, so that two launches at once do not start t
 lock is taken on a file descriptor that is closed for the service itself. The service inherits
 every open descriptor, and one that held the lock would block every later launch until it exited.
 
-Under the `cgroupfs` manager, rootless Podman gives a container a cgroup of its own only when the
-container is created with `--cgroup-parent`. A cgroup is the kernel's group for limiting and
-counting a set of processes. A `--memory` or `--cpus` limit does nothing without
-a delegated subtree, a part of the cgroup tree the user is allowed to manage. How KDOS provides
-one is in [Principles](../../../../docs/kdos/01-philosophy/principles.md#no-systemd).
+Under the `cgroupfs` manager, rootless Podman names a container's cgroup only when the container
+is created with `--cgroup-parent`. A cgroup is the kernel's group for limiting and counting a set
+of processes. Without the flag crun makes one beside its caller's cgroup, which it can only from
+inside a login session the user owns. A `--memory` or `--cpus` limit needs such a cgroup, in a
+part of the cgroup tree the user is allowed to manage, and a container that sets one does not start
+without it. How KDOS provides one is in [Principles](../../../../docs/kdos/01-philosophy/principles.md#no-systemd).

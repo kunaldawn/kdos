@@ -10,6 +10,7 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/kill-all-without-cgroup.patch"
+patch -p1 -i "$PORT_SRC/exec-outside-cgroup.patch"
 ./autogen.sh
 ./configure \
 	--prefix=/usr \

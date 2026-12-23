@@ -222,14 +222,17 @@ does.
 | L | The full log: drawn in the page on the Install page, in `less` (or `more`) on the Done page |
 | Ctrl+U | Clear a text field |
 | Ctrl+W, Ctrl+Backspace | Delete the word before the caret; Ctrl+Left and Ctrl+Right move by word |
-| Ctrl+Q, Ctrl+C | Quit the installer. It asks first, and while an install is running it warns that stopping leaves the target half written. The question opens on **Stay** (**Keep going** during an install), so Enter keeps the installer; Left or Tab, then Enter, quits |
+| Ctrl+Q, Ctrl+C | Quit the installer. It asks first, and while an install is running it warns that stopping leaves the target half written. The question opens on **Stay** (**Keep going** during an install), so Enter keeps the installer; Left or Tab, then Enter, quits. On the screen-too-small notice it quits without asking, as **The screen size** below says |
 
 Alt+B, Alt+N, the two arrows with Alt and Esc do nothing on the Install and Done pages, which have
 no navigation buttons.
 
 **The screen size.** The installer needs a terminal of at least 62 columns by 18 rows. Below that
-it shows a screen-too-small notice instead of the wizard. The sidebar listing the pages appears
-only at 78 columns or wider.
+it shows a screen-too-small notice instead of the wizard. A Linux console cannot be resized from
+inside it, so Ctrl+Q and Ctrl+C still work on the notice. No question fits on it, so with no
+install running either key quits at once. A running install is not stopped from the notice: the
+key does nothing until it has finished. The sidebar listing the pages appears only at 78 columns
+or wider.
 
 At 80 columns the page beside the sidebar is 54 cells wide and a key's value column 37. No line is
 cut at the edge: on every page a value, a note or a description wraps under its own column, and a
@@ -734,6 +737,13 @@ draws none of these buttons, only a line saying it ends by itself.
   goes dark;
 - three buttons: **Reboot now** (after a confirmation) and **Back to the live desktop** (quit) on
   one row, and **View log** (in `less`, or `more` where `less` is missing) on the row under them.
+
+After a dry run the page reports a rehearsal instead. Its heading reads **REHEARSAL COMPLETE**,
+its status line `rehearsal: nothing written`, and its disk row `rehearsed on`. In place of the
+order to restart it says nothing was written to the disk and the log names every command the
+install would have run. It has no **Reboot now**, which would restart the live machine, and the
+log in its RAM with it, for a disk with nothing to boot. **Back to the live desktop** takes the
+first row and the focus, and **View log** stays under it.
 
 The live root is a squashfs, a compressed read-only filesystem image, read from the medium, so
 once the medium is out no program on it can start. Entering the page locks kinstall's mapped pages
@@ -1865,6 +1875,8 @@ what it does:
 - The Layout page's **Open cfdisk** button is disabled, because `cfdisk` writes its table itself,
   outside every command the rehearsal holds back. The reuse plan rehearses with the disk's table
   as it is.
+- The Done page reads **REHEARSAL COMPLETE** and offers no **Reboot now** (see **Done** under
+  [the pages](#the-pages)).
 
 An unattended rehearsal ends as an unattended install does: with `reboot = 1`, the default, it
 reboots the machine five seconds after its last step. Put `reboot = 0` in the answer file to
@@ -2239,6 +2251,11 @@ other name is dropped, each once, and named on standard error before anything is
 ports, and a name past that is named the same way (`… is past the 1024 ports one answer picks;
 dropped`). The terminal wizard reads it before
 it takes the screen and draws no row for the ports; `--save` writes the key as it was given.
+
+A picked port the live root's package database already holds is copied into the new system with
+everything else, so the Packs step neither installs nor records it. It logs `port <name> is in the
+system already`, and the port is left out of the offline warning and of `groups-pending`, so the
+first login does not offer as waiting a program that is installed.
 
 **A group's members.** Each group's members are read with it: the ports on its lines, a meta port
 as the ports its `depends` names, each once and with its recipe's `description =`. The number of
@@ -2838,7 +2855,10 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   the heading and the step ("Keyboard, step 2 of 10"), because **Next** and Alt+Right leave the
   focus where it was and nothing else would say that the page changed. The page's reason for
   holding **Next** back follows at least 1.5 seconds later, since Orca drops an announcement that
-  comes close behind another. The headings, the reasons and the install console's announcements
+  comes close behind another. **Quit** and **Next** carry that reason as their description, which
+  holds still while the button has the focus and catches up after the focus has left it: Orca
+  speaks a change to the focused object's description at once, ahead of the spaced announcement
+  and again with it. The headings, the reasons and the install console's announcements
   keep that gap on one clock, so the Install page's heading comes before the first step and the
   Done page's heading after the failure or warning the console still holds, each 1.5 seconds
   apart. The Done page's message, what to do now or why the install failed and where its log is,

@@ -137,31 +137,32 @@ Owning such a name is not running systemd: no unit, generator or service manager
 
 ### What elogind means for a box's resource limits
 
-Running elogind rather than systemd also limits what a box's resource limits can do. Boxes are the
+Running elogind rather than systemd also decides where a box's resource limits hold. Boxes are the
 rootless containers applications run in.
 
 A cgroup is the kernel's way of putting processes in a group so that a limit can apply to the whole
 group. Rootless podman applies a `--memory` or `--cpus` limit through a cgroup2 subtree that the
-user owns. Without one it accepts the flag and silently does nothing.
+user owns, and without one a container that sets a limit does not start.
 
 elogind hands that subtree out. With `DelegateSessionCgroups=yes` each session's cgroup is
-`/sys/fs/cgroup/<session>`, and the user owns the `session` and `delegated` cgroups inside it. At
-boot, `/etc/init.d/15_cgroups.sh` enables the `cpu`, `memory` and `pids` controllers at the root,
-so the delegated subtree has them to hand on.
+`/sys/fs/cgroup/<session>`, and for a login of the user's the user owns it, its `cgroup.procs`,
+and the `session` and `delegated` cgroups inside it. At boot, `/etc/init.d/15_cgroups.sh` enables
+the `cpu`, `memory` and `pids` controllers at the root, so the subtree has them to hand on.
 
-A box still cannot be moved into that subtree, because elogind leaves
-`/sys/fs/cgroup/<session>/cgroup.procs` owned by root. A box's profile limits are therefore not
-enforced on KDOS: `kdos-oomd`'s budget check is the only thing that holds its `memory`, and nothing
-holds its `cpus` or `pids` (see [Containers](../03-architecture/security-model.md#containers)).
+A box started in such a login runs in a cgroup of its own there, and the kernel holds it to its
+profile's limits. A box started from a login of root's, or from an ssh login or a cron job, which
+have no elogind session, has none, and with a limit it does not start (see
+[Containers](../03-architecture/security-model.md#containers)).
 
-[`kdos-oomd`](../04-programs/daemons.md#kdos-oomd) is that check. It watches memory pressure
+[`kdos-oomd`](../04-programs/daemons.md#kdos-oomd) adds a budget check under memory pressure, for
+every box. It watches memory pressure
 through `/proc/pressure/memory`. It acts when the machine stalls while `MemAvailable` is at most a
 tenth of `MemTotal`, or a quarter with swap exhausted
 ([how it decides](../04-programs/daemons.md#how-it-decides)). It then kills the largest process
 that is neither the desktop nor its plumbing, choosing in this order:
 
-- A box over the `memory` budget its profile declares is chosen first, so the profile key still
-  means something where the limit itself could not be applied.
+- A box over the `memory` budget its profile declares is chosen first, so the profile key counts
+  under memory pressure before the kernel's limit is reached.
 - Otherwise the largest boxed process is preferred to a host one whenever it holds at least half
   the memory of the largest candidate.
 

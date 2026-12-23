@@ -1197,9 +1197,13 @@ The scope is used only when the user can write both the `delegated` directory an
 cgroup's own `cgroup.procs`. The reason is that cgroup v2 refuses to move a process between two
 cgroups unless the mover can write the `cgroup.procs` of their common ancestor.
 
-Where it cannot, and for every store box, the box is created under podman's own default cgroup
-instead. There `cpus` and `pids` are enforced by nothing, and `memory` is held only by
-`kdos-oomd`'s budget check. `kdos-box profile` says which limits go unenforced.
+The user can in the graphical session and the session of the user's services, whose cgroups
+elogind hands the user, and cannot in a login of root's. Where it cannot, and for every store box,
+the box is created under podman's own default instead: started in a login the user owns, it runs
+in a cgroup `crun` makes beside the login's `session` cgroup, where the kernel holds it to the same
+limits. A scope stays in the login that created it, so a pack box with one starts only from that
+login until the login ends (see
+[Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
 ### Throwaway boxes
 

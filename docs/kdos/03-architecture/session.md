@@ -790,12 +790,12 @@ why KDE's permission dialogs cannot say which application is asking. The chain o
   `/sys/fs/cgroup/<session>/session`, beside `plasmashell`. KIO's launcher places a child in a
   scope only through a systemd user manager, which KDOS does not run.
 - Every call a box makes arrives from its proxy's pid. The keeper moves the proxy into a leaf
-  under the box's own scope, `app-kdos-<box>-<n>.scope`, when that scope exists. It is never made,
-  because elogind leaves `/sys/fs/cgroup/<session>/cgroup.procs` root's (see
-  [Containers](security-model.md#containers)), so the proxy stays in the login's cgroup too.
+  under the box's own scope, `app-kdos-<box>-<n>.scope`, when that scope exists. Only a pack box
+  created in a login the user owns has one (see [Containers](security-model.md#containers)); for
+  every other box the proxy stays in the login's cgroup too.
 
-The portal therefore sees every host application and every box as one unnamed program, and KDE's
-dialogs call it "an unidentifiable application". See
+The portal therefore sees every host application and every box without a scope as one unnamed
+program, and KDE's dialogs call it "an unidentifiable application". See
 [Known gaps](../06-reference/known-gaps.md#host-applications-and-boxes-reach-the-portals-unidentified).
 
 `OpenURI` ("open this on the host for me") is what a boxed application asks when a link or a

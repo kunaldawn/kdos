@@ -50,9 +50,11 @@ process namespace cannot be stopped on KDOS.
 
 Why such a container has no cgroup, and why it needs `kill --all`:
 
-- A rootless container under the `cgroupfs` manager gets no cgroup unless it is created with
-  `--cgroup-parent`. Without that flag Podman passes no cgroup path, crun cannot create one
-  inside a session cgroup that root owns, and it records an empty path.
+- A rootless container under the `cgroupfs` manager gets no cgroup when it is created without
+  `--cgroup-parent` and started from outside a login session of the user's own. Without that
+  flag Podman passes no cgroup path, and crun makes one beside the caller's own cgroup. In a
+  session cgroup that root owns (`su -` from root's console), and with no session at all (an ssh
+  login, a cron job), it cannot, and it records an empty path.
 - A container that shares the host pid namespace, as every [distrobox](#port-distrobox) box does
   (`--pid host`), is stopped through `kill --all`. A pid namespace is a container's private list
   of process numbers. Podman sends the stop signal itself with `--all` whenever the container has
@@ -81,4 +83,18 @@ A process that `podman exec` or `distrobox enter` started descends from its own 
 the container's process, so it outlives the stop, as it does on any host without a delegated
 cgroup.
 
-The patch is to be offered upstream to crun.
+`exec-outside-cgroup.patch` changes `crun exec`, which every `podman exec` and so every launch into
+a running box goes through. cgroup v2 lets an unprivileged process move another between two
+cgroups only when it may write the `cgroup.procs` of their common ancestor. A container started
+from inside a login session is in a cgroup under that session's `/sys/fs/cgroup/<session>`, and a
+caller in another login of the same user (another elogind session, a login with none such as ssh
+or cron, or `su -` from root's console) shares no ancestor with it below the root, which only root
+may write. Unpatched, crun fails such an exec with `write to
+/sys/fs/cgroup/<session>/<id>/cgroup.procs: Permission denied` and Podman exits 126. With the
+patch, when the caller is rootless and the move is refused with `EACCES` or `EPERM`, the process
+stays in the caller's own cgroup and the exec runs. It has already joined the container's
+namespaces by then, so it sees the container's files and processes. It is outside the
+container's cgroup: the container's limits do not hold it, and a stop that kills the cgroup's
+processes does not reach it. For a rootful caller, and for any other error, the exec fails.
+
+The patches are to be offered upstream to crun.

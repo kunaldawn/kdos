@@ -1027,12 +1027,14 @@ when it has one, tints its server-side title bar, which is the title bar the com
 a window. A program that draws its own title bar takes no colour, and the badge is then the only
 mark. How KWin draws each is in [KWin](../04-programs/kwin.md#boxes-at-the-compositor).
 
-**Resource limits** (`memory`, `cpus`, `pids`) become real cgroup limits only when the box's cgroup
-is a scope in the login's delegated subtree. A cgroup (control group) is the kernel's way of
-grouping processes so that a limit applies to the whole group. Three pieces are involved:
+**Resource limits** (`memory`, `cpus`, `pids`) become real cgroup limits when the box starts in a
+login the user owns. A cgroup (control group) is the kernel's way of grouping processes so that a
+limit applies to the whole group. Three pieces are involved:
 
-- elogind, with `DelegateSessionCgroups=yes`, runs a login in `/sys/fs/cgroup/<session>/session`
-  and gives the user `/sys/fs/cgroup/<session>/delegated`.
+- elogind, with `DelegateSessionCgroups=yes`, runs a login in `/sys/fs/cgroup/<session>/session`.
+  For a login of the user's, the graphical session or the session of the user's services, the user
+  owns `/sys/fs/cgroup/<session>`, its `cgroup.procs` and `/sys/fs/cgroup/<session>/delegated`. A
+  login of root's is root's.
 - `15_cgroups.sh` has enabled the `cpu`, `memory` and `pids` controllers at the root for elogind
   to pass on.
 - `kdos-appbox` creates a pack box under `<session>/delegated/app-kdos-<box>-<n>.scope`, the name
@@ -1040,13 +1042,10 @@ grouping processes so that a limit applies to the whole group. Three pieces are 
   write the `cgroup.procs` of `/sys/fs/cgroup/<session>` itself, because cgroup2 refuses an
   unprivileged move between two cgroups unless the mover can write their common ancestor's.
 
-elogind leaves that file root's. So on KDOS:
-
-- the box is created under podman's own default instead;
-- `memory`, `cpus` and `pids` are accepted and enforced by nothing, and `kdos-box profile` says
-  so;
-- the portal names the box no application (see
-  [Known gaps](../06-reference/known-gaps.md#host-applications-and-boxes-reach-the-portals-unidentified)).
+Every other box started in such a login gets a cgroup `crun` makes beside the login's `session`
+cgroup, where the kernel holds it to the same limits; the portal names it no application. A box
+with a limit does not start from a login of root's. See
+[Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns).
 
 A store box and a distrobox box are never placed in a scope. In every case `kdos-oomd` reads the
 profiles and prefers a box that is over its declared `memory` budget as a victim.

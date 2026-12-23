@@ -3111,6 +3111,21 @@ static void do_native(void)
 		emit('L', "no native groups or ports chosen");
 		return;
 	}
+	/* A PICKED PORT THE LIVE ROOT HOLDS IS NO PICK: the copy has put it in
+	 * the new system already. Online `kdos update install` would find it
+	 * installed and do nothing; offline it would be recorded pending, and
+	 * the first login would offer as waiting a program that is there. */
+	for (int i = 0, k = 0, m = n; i < m; i++) {
+		if (!pick[i].group && ki_port_installed(pick[i].name)) {
+			emit('L', "port %s is in the system already",
+			     pick[i].name);
+			n--;
+			continue;
+		}
+		pick[k++] = pick[i];
+	}
+	if (!n)
+		return;
 	for (int i = 0; i < n; i++) {
 		if (ids[0])
 			cat(ids, sizeof(ids), " ");

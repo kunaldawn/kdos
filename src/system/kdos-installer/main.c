@@ -277,6 +277,15 @@ static void global_keys(KtuiEvent *ev)
 static void render(KtuiEvent *ev)
 {
 	if (ktui_w < MIN_W || ktui_h < MIN_H) {
+		/* Ctrl+Q and Ctrl+C still leave from the notice: a Linux
+		 * console cannot be resized from inside it, so without them a
+		 * too-small VT holds the installer until another console
+		 * resizes it. No confirmation fits, so the key quits at once
+		 * with no install running and waits for a running one, which
+		 * is never stopped unasked. */
+		if (ev->type == KT_EVT_KEY && (ev->mods & KT_MOD_CTRL) &&
+		    (ev->key == 'q' || ev->key == 'c') && !inst.running)
+			ki_quit = 1;
 		ktui_toosmall("KDOS INSTALLER", MIN_W, MIN_H);
 		return;
 	}

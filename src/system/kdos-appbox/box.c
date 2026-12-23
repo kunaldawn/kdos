@@ -614,14 +614,19 @@ int profile_load(Profile *p, const char *box)
 /*
  * EVERY PROCESS OF A BOX, SIGNALLED BY THIS PROGRAM AND NOT BY `podman stop`.
  *
- * A box created with `--pid host` and no cgroup of its own — a store box
- * whose profile says `processes = shared`, and such a pack box in a login
- * with no delegated subtree — sits in the login's own cgroup. podman stops a
- * container that has no PID namespace of its own through `crun kill --all`,
- * and with no cgroup to list, that signals the
- * box's init and the init's descendants (crun's kill-all-without-cgroup.patch)
- * and leaves running every application the box's launches exec'd, so
- * kdos-box stop signals those itself; `podman kill` reaches the init alone.
+ * A box created with `--pid host` and no `--cgroup-parent` — a store box
+ * whose profile says `processes = shared`, and such a pack box created in a
+ * login with no delegated subtree — gets the cgroup crun makes beside the
+ * login's `session` cgroup when it starts in a login the user owns, and none
+ * at all, its caller's cgroup, when it starts anywhere else. podman stops a
+ * container that has no PID namespace of its own through `crun kill --all`.
+ * With no cgroup to list, that signals the box's init and the init's
+ * descendants (crun's kill-all-without-cgroup.patch); with one, the processes
+ * in it. Either way it leaves running every application a launch exec'd from
+ * another login, which crun's exec-outside-cgroup.patch leaves in that
+ * login's cgroup, and with no cgroup every application any launch exec'd,
+ * so kdos-box stop signals those itself; `podman kill` reaches the init
+ * alone.
  *
  * WHAT IS THE BOX'S. Each launch is a `podman exec`, which joins the box's
  * mount namespace and outlives the init when the PID namespace is the
@@ -1828,15 +1833,16 @@ void profile_print(const Profile *p)
 	if (p->pids)
 		printf("pids        = %-11d --pids-limit\n", p->pids);
 	/*
-	 * A PACK BOX'S CGROUP IS ITS LOGIN SESSION'S, the one place a rootless
-	 * podman may apply `memory`, `cpus` and `pids`. A store box takes no
+	 * A PACK BOX'S CGROUP IS ITS LOGIN SESSION'S, a scope that holds it to
+	 * `memory`, `cpus` and `pids`. A store box takes no
 	 * session's cgroup, because its writes are in its container and a
 	 * container whose cgroup parent went with an old session can never
-	 * start again; it has the flags accepted and enforced by nothing but
-	 * kdos-oomd's budget check, which reads `memory` alone: `cpus` and
-	 * `pids` are held by nothing, and the note names only the limits the
-	 * profile sets. Nor does a pack box created in a login whose cgroup
-	 * cannot take it (box_cgroup_parent says why).
+	 * start again, and neither does a pack box created in a login whose
+	 * cgroup cannot take it (box_cgroup_parent says why). Such a box is
+	 * held to the limits by the cgroup crun makes it when it starts in a
+	 * login the user owns, and with a limit it does not start anywhere
+	 * else; the note below is the case of no such cgroup, and names only
+	 * the limits the profile sets.
 	 */
 	if (p->memory[0] || p->cpus[0] || p->pids > 0) {
 		char scope[1024];

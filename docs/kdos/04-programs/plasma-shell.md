@@ -1033,20 +1033,18 @@ publishes one container, `kdos`:
 podman's container and conmon are inside the totals. Only scopes the session's own user owns are
 read.
 
-**A box without a scope.** In practice no box gets a scope on KDOS:
-[elogind](../06-reference/glossary.md#elogind), the service that tracks logins, leaves
-`/sys/fs/cgroup/<session>/cgroup.procs` root's, cgroup2 then refuses the move into the delegated
-subtree, and every box runs in the login's `session` cgroup. Such a box's figures are its
-processes' sums instead:
+**A box without a scope.** Only a pack box created in a login the user owns has a scope. A store
+box, and a pack box created anywhere else, runs in a cgroup `crun` names by the container's ID, or
+in its caller's (see the known gap below). Such a box's figures are its processes' sums instead:
 
 - CPU from each one's `utime`, `stime` and reaped children's time in `/proc/<pid>/stat`;
 - memory from its proportional set size (`Pss` in `smaps_rollup`);
 - disk from `read_bytes` and `write_bytes` in `/proc/<pid>/io`;
-- `memoryLimit` 0, because nothing enforces its profile's limits, which `kdos-box profile` says.
+- `memoryLimit` 0, because a limit is read only from a scope.
 
 A process that exits takes its CPU time out of the sum, and that sample shows no CPU or disk rate.
 See
-[Boxes are measured by their processes, and their limits are unenforced](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced).
+[Boxes are measured by their processes, and their limits hold only in a login the user owns](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns).
 
 **Energy.** kdos-energyd is asked every ten seconds while an energy sensor is watched, and every
 minute while none is. The energy ledger is root's and `wheel`'s alone; for anyone else the status
@@ -1130,13 +1128,12 @@ libksysguard carries two patches:
 - The other counts the processes of a scope's descendant cgroups with the scope's own, which is
   where podman puts a box's container and conmon.
 
-With them, a box in an `app-kdos-<box>-<n>.scope` under `delegated` would be one row under its
+With them, a box in an `app-kdos-<box>-<n>.scope` under `delegated` is one row under its
 launcher's name and icon.
 
-No row results on KDOS: elogind leaves `/<session>/cgroup.procs` root's, so `kdos-appbox` cannot
-move a box into a scope, and every box, like every program started on the host, runs in the
-login's `session` cgroup, which is no application. The page is empty and every process is on the
-Processes page. See
+Only a pack box created in a login the user owns is in such a scope. Every program started on the
+host runs in the login's `session` cgroup, and every other box in a cgroup named by its container's
+ID, neither of which is an application, so those processes are on the Processes page only. See
 [Host applications and boxes reach the portals unidentified](../06-reference/known-gaps.md#host-applications-and-boxes-reach-the-portals-unidentified)
 and [System Monitor's Applications page lists nothing](../06-reference/known-gaps.md#system-monitors-applications-page-lists-nothing).
 

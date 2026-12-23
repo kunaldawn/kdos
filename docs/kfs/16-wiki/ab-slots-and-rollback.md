@@ -102,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4541-4553 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4556-4568 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own

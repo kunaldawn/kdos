@@ -63,19 +63,19 @@ means for the answers it remembers.
 The front end is built without systemd. Built that way, it names a caller's application from the
 cgroup its process is in. A cgroup is a named group of processes that the kernel keeps. The
 front end looks for the scope that systemd's naming would give the process,
-`app-<launcher>-<id>-<n>.scope`. No caller is in one:
+`app-<launcher>-<id>-<n>.scope`. Almost no caller is in one:
 
 - A program that Plasma or a terminal starts runs in the login's own cgroup.
-- A box's `app-kdos-<box>-<n>.scope` is never made, because
-  [elogind](../../kdos/06-reference/glossary.md#elogind) leaves
-  `/sys/fs/cgroup/<session>/cgroup.procs` root's.
+- A box's `app-kdos-<box>-<n>.scope` exists only for a pack box created in a login the user owns,
+  one whose cgroup [elogind](../../kdos/06-reference/glossary.md#elogind) hands the user. Every
+  other box has none.
 
 The result:
 
-- Every caller has the empty id.
+- Every other caller has the empty id.
 - KDE's dialogs ask for "an unidentifiable application".
 - The permission store keeps one answer for all of them. A choice remembered for one program is
-  the choice for every program and every box.
+  the choice for every program and every box without a scope.
 
 Deleting the portal's file under `~/.local/share/flatpak/db/` makes it ask again.
 

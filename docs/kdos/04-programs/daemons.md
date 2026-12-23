@@ -853,8 +853,8 @@ own, such as a processor package or the cores inside it.
 **How a process is matched to a box.** A process's box is found by walking its parents to the
 container supervisor that started it, not from its cgroup (the kernel's grouping of processes for
 resource limits). The cgroup does not name the box reliably: a box started where rootless podman
-could write no cgroup of its own sits in its parent's, and an elogind session's delegated subtree
-is named for the session, not the box.
+could write no cgroup of its own sits in its parent's, and one started in a login the user owns
+sits in a cgroup named by its container's ID or a scope named when the box was created.
 
 **Why a daemon rather than a one-shot command.** There are two reasons. The counter runs freely,
 so a one-shot command could only report what happened while it was watching. The counter is also
@@ -946,9 +946,9 @@ scans.
   names run only before a login and the lock screen's only while the screen is locked; protecting a
   name that is not running costs nothing.
 - A box over its declared memory budget goes first. A box profile's `memory` key is passed to
-  the container, and the kernel enforces it only when the box's cgroup sits in an elogind session's
-  delegated subtree; a box started anywhere else has the limit accepted and ignored. This rule is
-  what makes the key mean something there too (see
+  the container, and the kernel enforces it in the cgroup the box gets when it starts in a login
+  the user owns; this rule makes the key count under memory pressure as well, before the kernel's
+  limit is reached (see
   [Memory and grants](kdos-appbox.md#memory-and-grants)). The daemon adds up the resident
   memory of each box's processes, and when a box is over its budget the largest process in that box
   is the victim. Budgets come from each user's own box profiles,

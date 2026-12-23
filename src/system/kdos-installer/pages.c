@@ -2870,6 +2870,8 @@ static Page page_install = {
 static void done_enter(void)
 {
 	(void)mlockall(MCL_CURRENT);
+	ki_pages[ki_page]->subtitle = cfg.dry_run ? "rehearsal: nothing written"
+						  : "reboot into KDOS";
 }
 
 /* Sync first, while the disks are reachable; then run `reboot`, and when it
@@ -2916,7 +2918,12 @@ static void done_draw(KRect b)
 		y += 7;
 	}
 
-	const char *msg = "INSTALLATION COMPLETE";
+	/* A REHEARSAL CLAIMS NO INSTALL. The disk holds nothing it did not
+	 * hold before, so the page says so and offers no Reboot now: that
+	 * would restart the live machine, RAM and log with it, for a disk
+	 * with nothing to boot. */
+	const char *msg = cfg.dry_run ? "REHEARSAL COMPLETE"
+				      : "INSTALLATION COMPLETE";
 	ktui_draw_text(b.x + (b.w - (int)strlen(msg)) / 2, y, b.w, msg, KT_ACCENT,
 		  KT_BG, 0);
 	y += 2;
@@ -2924,7 +2931,8 @@ static void done_draw(KRect b)
 	char v[128];
 	duration_words(v, sizeof(v), install_seconds());
 	y += kv_wrap(b, y, "took", v, KT_TEXT);
-	y += kv_wrap(b, y, "installed to", cfg.disk, KT_TEXT);
+	y += kv_wrap(b, y, cfg.dry_run ? "rehearsed on" : "installed to",
+		     cfg.disk, KT_TEXT);
 	y += kv_wrap(b, y, "log", "/var/log/kinstall.log", KT_TEXT);
 	y++;
 	if (inst.nwarn) {
@@ -2934,20 +2942,28 @@ static void done_draw(KRect b)
 	}
 	y++;
 
-	y += ktui_para(b.x, y, b.w,
-		  "Choose Reboot now, and take the boot medium out when the "
-		  "screen goes dark, before the firmware starts it again.",
+	y += ktui_para(b.x, y, b.w, cfg.dry_run
+		  ? "Nothing was written to the disk: the log names every "
+		    "command the install would have run."
+		  : "Choose Reboot now, and take the boot medium out when the "
+		    "screen goes dark, before the firmware starts it again.",
 		  KT_MID);
 	y++;
 
 	/* Two rows, so every button and its whole label sit inside the 54
 	 * cells of an 80-column body. */
-	if (ktui_button(krect(b.x, y, 16, 1), "Reboot now", 1, 1))
-		ktui_modal_confirm("Reboot", "Restart this machine now?", "Reboot",
-			      "Wait", reboot_now);
-	if (ktui_button(krect(b.x + 18, y, 28, 1), "Back to the live desktop", 1,
-			0))
-		ki_quit = 1;
+	if (cfg.dry_run) {
+		if (ktui_button(krect(b.x, y, 28, 1),
+				"Back to the live desktop", 1, 1))
+			ki_quit = 1;
+	} else {
+		if (ktui_button(krect(b.x, y, 16, 1), "Reboot now", 1, 1))
+			ktui_modal_confirm("Reboot", "Restart this machine now?",
+					   "Reboot", "Wait", reboot_now);
+		if (ktui_button(krect(b.x + 18, y, 28, 1),
+				"Back to the live desktop", 1, 0))
+			ki_quit = 1;
+	}
 	y += 2;
 	if (ktui_button(krect(b.x, y, 16, 1), "View log", 1, 0))
 		done_view_log();

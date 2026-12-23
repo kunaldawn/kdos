@@ -374,7 +374,8 @@ tests.
    callers. Several run their own `--selftest` against fixtures.
 
    `kinstall`'s plan resolves over the shipped catalogue, and its answer file reads back what
-   `--save` writes.
+   `--save` writes. On a pseudo-terminal of 60x17, under the wizard's 62x18, Ctrl+Q and Ctrl+C
+   each end it from the screen-too-small notice.
 
    `kdos-theme`'s identity kit is held to its floors:
 

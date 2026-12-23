@@ -101,7 +101,7 @@ built, which no line of the table names. Every key and line is described in
 image's, and keeps every shipped one. The code that writes them is in
 `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3384-3418 pin=3700d7bc6497 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3399-3433 pin=3700d7bc6497 -->
 
 So an installed `fstab` holds, in order:
 

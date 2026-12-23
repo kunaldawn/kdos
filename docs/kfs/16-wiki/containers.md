@@ -135,14 +135,15 @@ The controllers are enabled at the root by `/etc/init.d/15_cgroups.sh` at boot. 
 PAM, the framework that programs use to check who you are, is an elogind session with such a
 subtree. That holds for the desktop's login, a console's and the greeter's alike.
 
-A limit may still not take effect, so do not rely on one. elogind leaves the session's
-`cgroup.procs` file owned by root, and the kernel refuses to move a process into the delegated
-subtree without write access to it. The same file is why a box's `memory`, `cpus` and `pids` are
-not enforced ([Boxes are measured by their processes, and their limits are
-unenforced](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)).
+A limit takes effect in a session the user owns, which is the graphical session and the session
+of the user's services. There the user owns `/sys/fs/cgroup/<session>` and its `cgroup.procs`,
+and `crun` makes the container a cgroup beside the session's own, with the limit in it. A session
+of root's, such as `su -` from root's console, is root's, and a container with a limit does not
+start there ([Boxes are measured by their processes, and their limits hold only in a login the
+user owns](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
-An SSH login opens no PAM session and stays outside every session's cgroup. There, Podman accepts
-a limit and nothing applies it.
+An SSH login opens no PAM session and stays outside every session's cgroup, where no limit can
+apply.
 
 ### ~/.config/containers/storage.conf
 
@@ -393,10 +394,10 @@ A container fails to mount its root on the live medium
   the boot overlay. Move the file aside, and the system file's `fuse-overlayfs` setting applies.
   Containers made under the other driver cannot be used with this one.
 
-A `--memory` or `--cpus` limit has no effect
-: Podman could not place the container in your session's delegated cgroup, so nothing enforces the
-  limit; see [The delegated cgroup](#the-delegated-cgroup). From an SSH login, or any shell where
-  `cat /proc/self/cgroup` prints `0::/`, no limit can apply at all.
+A container with a `--memory` or `--cpus` limit does not start
+: `crun: cannot set limits without cgroups` means the shell is in a session of root's, or in none,
+  where no limit can apply; see [The delegated cgroup](#the-delegated-cgroup). Start it from a
+  terminal of the graphical session, where `cat /proc/self/cgroup` prints `0::/<session>/session`.
 
 `podman-tui` or `lazydocker` shows nothing
 : Run it through `kdos-podman-api`, which starts the API service. When that fails it says
@@ -411,7 +412,7 @@ An image pull refuses to start
 
 - [The *Containers* menu entries have not been opened on a built image](../../kdos/06-reference/known-gaps.md#the-containers-menu-entries-have-not-been-opened-on-a-built-image)
 - [A live session cannot create a persistent box](../../kdos/06-reference/known-gaps.md#a-live-session-cannot-create-a-persistent-box)
-- [Boxes are measured by their processes, and their limits are unenforced](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)
+- [Boxes are measured by their processes, and their limits hold only in a login the user owns](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)
 - [A box is not a security boundary against you](../../kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you)
 - [Some command-line programs build after Qt](../../kdos/06-reference/known-gaps.md#some-command-line-programs-build-after-qt): podman and distrobox build in `43_toolkits`, so a build that stops before it has neither.
 

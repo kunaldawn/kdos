@@ -190,6 +190,45 @@ rc=0
 test "$rc" = 1 && grep -qx "kinstall: cannot write $OUT/no-such-dir/a.conf: No such file or directory" "$OUT/save.err" \
     || { echo "kinstall's --save into a missing directory: exit $rc, $(cat "$OUT/save.err")" >&2; exit 1; }
 echo "  kinstall answer file"
+# Ctrl+Q and Ctrl+C leave from the screen-too-small notice, with no install
+# running: a VT cannot be resized from inside it, so a key that waited for a
+# bigger screen would keep the installer on it for good. A pty of 60x17 is
+# under the wizard's 62x18.
+for k in q c; do
+    KDOS_CATALOGUE=src/system/kdos-appbox/catalogue python3 - "$OUT/kinstall" "$k" <<'PYEOF' \
+        || { echo "kinstall's screen-too-small notice ignores Ctrl+${k^^}" >&2; exit 1; }
+import fcntl, os, pty, select, struct, sys, termios, time
+exe, key = sys.argv[1], sys.argv[2]
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 17, 60, 0, 0))
+    os.execv(exe, [exe, "--no-mouse"])
+out, status = b"", None
+def pump(until):
+    global out, status
+    while status is None and time.time() < until():
+        if select.select([fd], [], [], 0.1)[0]:
+            try:
+                out += os.read(fd, 65536)
+            except OSError:
+                pass
+        p, st = os.waitpid(pid, os.WNOHANG)
+        if p:
+            status = st
+start = time.time()
+pump(lambda: start + 30 if b"need at least" not in out else 0)
+if b"need at least" not in out:
+    sys.exit("no screen-too-small notice in 30 s (status %r)" % status)
+os.write(fd, b"\x11" if key == "q" else b"\x03")
+sent = time.time()
+pump(lambda: sent + 5)
+if status is None:
+    os.kill(pid, 9)
+    os.waitpid(pid, 0)
+    sys.exit("still running 5 s after the key")
+PYEOF
+done
+echo "  kinstall: Ctrl+Q and Ctrl+C quit from the screen-too-small notice"
 # Native groups come from the live system's /ports/groups (the repository's
 # file here): none chosen by default, the answer file's `groups =` ticks
 # them, an unknown id is ignored, and the plan names what it ticked.
@@ -1275,6 +1314,26 @@ if "# rgb " in open(pf + ".sys").read():
              "256-colour SGR cannot show")
 PYEOF
 echo "  kinstall's finished install: one frozen duration, bulleted warnings, accent swatches"
+# A finished rehearsal claims no install: its Done page says nothing was
+# written, offers no Reboot now (which would restart the live machine for a
+# disk that holds nothing) and keeps the live desktop as its first button.
+PAGEDRAW_DONE=71 PAGEDRAW_DRYRUN=1 "$OUT/pagedraw" done 80 33 "$pf.ans" > "$pf.dry" \
+    || { echo "  pagedraw could not draw a finished rehearsal" >&2; exit 1; }
+python3 -I - "$pf.dry" <<'PYEOF' || exit 1
+import re, sys
+t = open(sys.argv[1]).read()
+lines = t.split("\n")
+x, y, w, h = map(int, lines[0].split()[2:])
+body = " ".join(" ".join(l[x:x + w].split()) for l in lines[1 + y:1 + y + h])
+status = [l for l in lines if l.startswith("# status ")]
+if "INSTALLATION COMPLETE" in body or "Reboot now" in body or "installed to" in body \
+        or "REHEARSAL COMPLETE" not in body or "Nothing was written" not in body \
+        or not re.search(r">\s*Back to the live desktop\s*<", t) \
+        or status != ["# status rehearsal: nothing written"]:
+    sys.exit("  kinstall's Done page after a dry run reads as an install:\n"
+             + "\n".join(lines[1 + y:1 + y + h]) + "\n" + "\n".join(status))
+PYEOF
+echo "  kinstall's Done page after a dry run says nothing was written and offers no reboot"
 $CC $STD $WARN $INC -Isrc/system/kdos-appbox -o "$OUT/kdos-appbox" \
     src/system/kdos-appbox/*.c src/libs/libkbase/*.c src/libs/libktui/*.c \
     src/libs/libkcolor/*.c src/libs/libkxdg/*.c
@@ -15707,6 +15766,7 @@ pk_slow() {
 }
 case "$1 $2" in
 "update fetch") [ "$PK_MODE" = fetchhang ] && exec sleep 600
+    [ "$PK_MODE" = picksoff ] && { echo "kdos update: the network could not be reached"; exit 1; }
     printf '%s\n' "$KDOS_UPDATE_STATE" >> "$PK_LOG.state"; echo fetched; exit 0 ;;
 "firmware sync") [ "$PK_MODE" = slowdl ] && pk_slow linux-firmware
     [ "$PK_MODE" = term ] && printf 'Writing inode tables:   0/144\b\b\b\b\b\b\b       \b\b\b\b\b\b\bdone                            \ngr\303\266\303\237e\b\bXY\nlong text\rshort\n'
@@ -15718,7 +15778,7 @@ for pk_last; do :; done
 case "$PK_MODE" in
 ok) echo "==> pk-one: tiny (1 of 1)"; exit 0 ;;
 term) printf '==> pk-one: tiny (1 of 1)\n 50%%\b\b\b\b100%%\r\n'; exit 0 ;;
-picks) [ "$pk_last" = bad ] && { echo "kdos update: bad: refused"; exit 1; }; exit 0 ;;
+picks|picksoff) [ "$pk_last" = bad ] && { echo "kdos update: bad: refused"; exit 1; }; exit 0 ;;
 slowdl) pk_slow tiny; echo "==> installing tiny (prebuilt)"; exit 0 ;;
 exit1) echo "kdos update: refused"; exit 1 ;;
 kill) kill -KILL $$ ;;
@@ -15838,6 +15898,34 @@ test "$(grep '^update install' "$PK/picks.log")" = "$(printf '%s\n' \
     && test "$(grep -v '^#' "$PK/picks.root/var/lib/kdos/groups-pending")" = bad \
     && test "$(tail -1 "$PK/picks.ev")" = D \
     || { echo "  picked ports beside a group were run as, or ended with:"; cat "$PK/picks.log" "$PK/picks.ev"; exit 1; }
+# A PICKED PORT THE LIVE ROOT HOLDS IS NO PICK: the copy brings it, so it is
+# neither run nor recorded. Online only solo is run; offline (a fetch of
+# the index that finds no network) only solo is pending, and the warning
+# names solo alone.
+mkdir -p "$PK/db" && printf '1.0 1\n' > "$PK/db/held"
+for p in held solo; do
+    mkdir -p "$PK/core/test/$p" && printf 'name = %s\nsource = x\n' "$p" > "$PK/core/test/$p/kpkgbuild"
+done
+printf 'ports = held solo\nswap = none\n' > "$PK/answers.held"
+for m in picks picksoff; do
+    rm -rf "$PK/held.root" && mkdir -p "$PK/held.root" && : > "$PK/held.log"
+    PK_MODE=$m PK_LOG="$PK/held.log" PATH="$PK/bin:$PATH" PKGDB_DIR="$PK/db" \
+        KDOS_GROUPS="$PK/groups" KDOS_CATALOGUE="$OUT/cat-none" KDOS_UPDATE_BINHOST=/srv/binhost \
+        "$PKTIMEOUT" 60 "$KC" packs "$PK/answers.held" "$PK/held.root" 2 > "$PK/held.ev" 2>/dev/null || true
+    if [ "$m" = picks ]; then
+        test "$(grep '^update install' "$PK/held.log")" = \
+            "update install --prebuilt --keep 128 --root $PK/held.root solo" \
+            && ! test -e "$PK/held.root/var/lib/kdos/groups-pending"
+    else
+        ! grep -q '^update install' "$PK/held.log" \
+            && test "$(grep -v '^#' "$PK/held.root/var/lib/kdos/groups-pending")" = solo \
+            && grep -q '^W.*ports (solo) are recorded' "$PK/held.ev"
+    fi && grep -qxF 'Lport held is in the system already' "$PK/held.ev" \
+        && test "$(tail -1 "$PK/held.ev")" = D \
+        || { echo "  a picked port the live root holds ($m) was run as, or ended with:"
+             cat "$PK/held.log" "$PK/held.ev" "$PK/held.root/var/lib/kdos/groups-pending" 2>/dev/null; rm -rf "$PK/core"; exit 1; }
+done
+rm -rf "$PK/core"
 # A boxed pick is recorded by its own id beside the groups ticked whole, for
 # `kdos app install --pending`, which takes either.
 printf 'apps = office app.scribus\nswap = none\n' > "$PK/answers.apps"

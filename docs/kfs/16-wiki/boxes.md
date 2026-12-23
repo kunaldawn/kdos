@@ -422,11 +422,12 @@ A pack box and a store box take the same keys. Some details of how the keys are 
   [A box of your own](#a-box-of-your-own), is created by `distrobox create`, which passes the
   same flags on to podman. On that kind of box a `memory` or `cpus` value made of anything but
   letters, digits and dots is refused with a warning and not applied.
-- On every kind the limits are passed to podman, and on KDOS the kernel enforces none of them.
-  A [cgroup]{.idx} (control group) limit needs the box in the delegated subtree that elogind,
-  the service that tracks logins, gives each login. No box can be placed there (see
-  [Host applications and boxes reach the portals
-  unidentified](../../kdos/06-reference/known-gaps.md#host-applications-and-boxes-reach-the-portals-unidentified)).
+- On every kind the limits are passed to podman, and the kernel enforces them when the box
+  starts in a login the user owns: the graphical session, or the session of the user's services.
+  A [cgroup]{.idx} (control group) limit needs a cgroup the user may write, and elogind, the
+  service that tracks logins, hands the user those logins' cgroups. A box with a limit does not
+  start from a login of root's (see
+  [Boxes are measured by their processes](../../kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
 See [Box profiles](../../kdos/04-programs/kdos-appbox.md#box-profiles) and
 [memory and grants](../../kdos/04-programs/kdos-appbox.md#memory-and-grants).

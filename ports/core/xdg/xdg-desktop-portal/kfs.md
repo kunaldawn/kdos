@@ -46,11 +46,11 @@ cgroup2 path that is named the way systemd names an application's unit
 parser whatever the `systemd` option says, so `-Dsystemd=disabled` stays.
 
 With the patch, a caller still has an empty id unless something placed it in such a scope, and on
-KDOS nothing does:
+KDOS only `kdos-appbox` does:
 
 - Plasma starts an application in the login's own cgroup.
-- A box's `app-kdos-<box>-<n>.scope` is never made, because elogind leaves the session's
-  `cgroup.procs` owned by root.
+- A box's `app-kdos-<box>-<n>.scope` exists only for a pack box created in a login the user owns,
+  whose proxy the box's keeper moves under it. Every other box has none.
 
-Every caller then shares the empty id and one stored answer; see
+Every other caller then shares the empty id and one stored answer; see
 [Host applications and boxes reach the portals unidentified](../../../../docs/kdos/06-reference/known-gaps.md#host-applications-and-boxes-reach-the-portals-unidentified).

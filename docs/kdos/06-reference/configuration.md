@@ -606,7 +606,7 @@ line gave it.
 | `x11` | `yes` | next launch | Whether the box is handed the X11 display and your session's cookie. `yes` lets a program written for X11 alone (Tk, Java's AWT and Swing, Motif, FLTK, GTK 2) open its window through Xwayland; `no` withholds it, and such a program finds no display and exits. An X11 program can read every other X11 program's windows and keys, so on a pack or store box `x11 = no` is what confines it fully. Not enforced on a development box, nor where the session's cookie is reachable through `$XAUTHORITY`; `kdos-box profile <name>` says so |
 | `gpu` | `yes` | create time | The graphics card's device nodes |
 | `render` | `auto` | next launch | Which graphics the box's applications get: `auto`, `gpu`, or `software` |
-| `memory` | — | create time | A memory limit such as `512m` or `4G`, at least 6 MiB, or `unlimited`; passed to the engine as `--memory`. The memory daemon also kills a box over its limit first when memory runs short, since rootless containers often cannot enforce the flag |
+| `memory` | — | create time | A memory limit such as `512m` or `4G`, at least 6 MiB, or `unlimited`; passed to the engine as `--memory`. The kernel enforces it for a box started in a login the user owns, and a box with a limit does not start from a login of root's. The memory daemon also kills a box over its limit first when memory runs short |
 | `cpus` | — | create time | A CPU quota such as `2` or `1.5`, or `all`; the engine's `--cpus` |
 | `pids` | — | create time | A process-count limit (`--pids-limit`); `0` for none |
 | `autostop` | `0` | next collection | Running time, counted from when the box started, after which `kdos-box gc` stops it if none of its windows is open: `90s`, `30m`, `2h`, or bare seconds. `0` disables |

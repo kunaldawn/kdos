@@ -13,7 +13,8 @@
  *   Applications page's keyboard path, names and unknown sizes, where its
  *   "Will be installed" panel sits and its package list's keys, the accent
  *   cards' radio group, the window's Quit, when it announces a page change,
- *   the Done page's message and why Next is disabled, what the erase
+ *   the Done page's message and why Next is disabled, Quit's description
+ *   held while it has the focus, what the erase
  *   prompt's buttons say, the release's name, the step marks, the Welcome
  *   banner's room and the time zone's accessible name
  *
@@ -322,9 +323,12 @@ private:
                 c->focused << QPointer<QObject>(e->object());
             } else if (e->type() == QAccessible::Announcement) {
                 c->said << Said{static_cast<QAccessibleAnnouncementEvent *>(e)->message(), c->clock.elapsed()};
+            } else if (e->type() == QAccessible::DescriptionChanged) {
+                c->described << QPointer<QObject>(e->object());
             }
         }
         QList<QPointer<QObject>> focused;
+        QList<QPointer<QObject>> described;
         QList<Said> said;
         QElapsedTimer clock;
         const bool wasActive = QAccessible::isActive();
@@ -4246,6 +4250,62 @@ private Q_SLOTS:
         welcome->setProperty("problem", QStringLiteral("Other reason."));
         QTest::qWait(2500);
         QCOMPARE(problem->property("lastSpoken").toReal(), second);
+    }
+
+    /* Quit's description is the reason Next is held back, read when the
+     * focus lands on it. While Quit has the focus it holds still, with no
+     * description change sent for it, since Orca speaks one on the focused
+     * object at once, ahead of the settled announcement; once the focus
+     * has gone it catches up. */
+    void reasonHeldWhileFocused()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeWizard(dir);
+
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+        window->show();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QObject *welcome = window->findChild<QObject *>(QStringLiteral("WelcomePage"));
+        auto *quit = window->findChild<QQuickItem *>(QStringLiteral("quitButton"));
+        QVERIFY(welcome && quit);
+        QObject *a = accessible(quit);
+        QVERIFY(a);
+
+        const QString first = QStringLiteral("Looking at this computer's disks…");
+        const QString second = QStringLiteral("No disk was found to install on.");
+        welcome->setProperty("problem", first);
+        welcome->setProperty("complete", false);
+        QTRY_COMPARE(a->property("description").toString(), first);
+
+        quit->forceActiveFocus();
+        QTRY_VERIFY(quit->hasActiveFocus());
+        A11yCapture told;
+        welcome->setProperty("problem", second);
+        QTest::qWait(300);
+        QVERIFY2(!told.described.contains(QPointer<QObject>(quit)), "Quit's description changed while it had the focus");
+        QCOMPARE(a->property("description").toString(), first);
+
+        /* On to Keyboard, whose reason is the same, and into its field. */
+        QObject *keyboard = window->findChild<QObject *>(QStringLiteral("KeyboardPage"));
+        QVERIFY(keyboard);
+        keyboard->setProperty("problem", second);
+        keyboard->setProperty("complete", false);
+        QVERIFY(QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, 1)));
+        QCOMPARE(a->property("description").toString(), first);
+        auto *search = window->findChild<QQuickItem *>(QStringLiteral("search"));
+        QVERIFY(search);
+        search->forceActiveFocus();
+        QTRY_VERIFY(!quit->hasActiveFocus());
+        QTRY_COMPARE(a->property("description").toString(), second);
     }
 
     /* A page change is announced as the page's heading and its step,

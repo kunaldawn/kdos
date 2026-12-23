@@ -50,6 +50,35 @@ Kirigami.ApplicationWindow {
         { id: "done",       title: i18nc("@title wizard step", "Done"),         page: donePage }
     ]
     property int current: 0
+    /* A button described by `live`, the reason Next is disabled as problem
+     * shows it. While the button has the focus its description holds
+     * still: Orca speaks a change to the focused object's description the
+     * moment it comes, which would say every half-way reason and a probe's
+     * passing text ahead of problem's own settled, spaced announcement, and
+     * say the settled one twice. It catches up once the focus has gone,
+     * after the focus event, when Orca no longer takes it for the focused
+     * object's. */
+    component ReasonButton: QQC2.Button {
+        id: reasonButton
+        property string live
+        property string reason
+        Accessible.description: reason
+        Component.onCompleted: reason = live
+        onLiveChanged: {
+            if (!activeFocus) {
+                reason = live;
+            }
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus) {
+                Qt.callLater(() => {
+                    if (!reasonButton.activeFocus) {
+                        reasonButton.reason = reasonButton.live;
+                    }
+                });
+            }
+        }
+    }
     /* When the window last announced anything (Date.now()), the problem
      * label's headings and reasons and the install console's steps alike:
      * Orca drops an announcement that comes close behind another, whoever
@@ -473,13 +502,14 @@ Kirigami.ApplicationWindow {
                     visible: !root.locked
                     spacing: Kirigami.Units.largeSpacing
 
-                    QQC2.Button {
+                    ReasonButton {
+                        objectName: "quitButton"
+                        live: problem.text
                         text: i18nc("@action:button", "Quit")
                         icon.name: "application-exit"
                         /* The disabled Next takes no focus, so Quit is where
                          * Tab lands beside it: a screen reader speaks why
                          * the install cannot go on with Quit's name. */
-                        Accessible.description: problem.text
                         /* No Alt+Q: the mnemonic would fire from inside a
                          * text field, and AltGr+Q types "@" on some layouts. */
                         Kirigami.MnemonicData.enabled: false
@@ -660,12 +690,13 @@ Kirigami.ApplicationWindow {
                         enabled: root.current > 0
                         onClicked: root.go(root.current - 1)
                     }
-                    QQC2.Button {
+                    ReasonButton {
+                        objectName: "nextButton"
+                        live: problem.text
                         readonly property bool last: root.steps[root.current].id === "summary"
                         text: last ? i18nc("@action:button", "Install…") : i18nc("@action:button", "Next")
                         icon.name: last ? "run-install" : "go-next"
                         enabled: root.currentPage.complete && !Backend.busy
-                        Accessible.description: problem.text
                         onClicked: {
                             if (last) {
                                 eraseDialog.open();

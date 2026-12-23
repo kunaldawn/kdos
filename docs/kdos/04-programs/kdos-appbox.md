@@ -2214,9 +2214,9 @@ container its own separate view of one resource, such as the network or the list
 | `x11` | `yes`, `no` | `yes` | Whether the box is handed the X11 display and the session's cookie. `yes` lets a program written for X11 alone (Tk, Java's AWT and Swing, Motif, FLTK, GTK 2, Xt) open its window; `no` withholds the display, and such a program finds none and exits while the box stays running. A box handed X11 is at most `tagged`. See below |
 | `gpu` | `yes`, `no` | `yes` | With private devices, binds `/dev/dri` back into the box |
 | `render` | `auto`, `gpu`, `software` | `auto` | Which renderer the box's applications use. See [render](#render) |
-| `memory` | a size in podman's spelling of at least 6 MiB, podman's floor, such as `512m`, `1.5g` or `4G` (a number, then `b`, `k`, `m`, `g` or `t` with an optional `b`, in either case; a number with no unit is bytes), or `unlimited` in any case for none; any other value is refused | unlimited (stored empty) | `--memory` on both lanes; a cgroup limit for a pack box created in a login with a delegated cgroup subtree, and a victim preference for `kdos-oomd` everywhere. See [Memory and grants](#memory-and-grants) |
+| `memory` | a size in podman's spelling of at least 6 MiB, podman's floor, such as `512m`, `1.5g` or `4G` (a number, then `b`, `k`, `m`, `g` or `t` with an optional `b`, in either case; a number with no unit is bytes), or `unlimited` in any case for none; any other value is refused | unlimited (stored empty) | `--memory` on both lanes; a cgroup limit for a box started in a login the user owns, and a victim preference for `kdos-oomd` everywhere. See [Memory and grants](#memory-and-grants) |
 | `cpus` | a number of cores above zero, such as `2` or `1.5`, or `all` in any case for every core; any other value is refused | every core (stored empty) | `--cpus` on both lanes |
-| `pids` | a number | unlimited | `--pids-limit` on both lanes; unset, `--pids-limit=-1`, which podman records as no limit. A container that records a limit starts only from a login whose cgroup is the user's (see [Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)) |
+| `pids` | a number | unlimited | `--pids-limit` on both lanes; unset, `--pids-limit=-1`, which podman records as no limit. A container that records a limit starts only from a login whose cgroup is the user's (see [Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)) |
 | `accent` | an accent name, or `none` (also `session`) for none | none (stored as `session`, printed `none`) | The box's colour: its windows' title bars, through a KWin window rule (see [Window rules](#window-rules)), and the Konsole profile `kdos-box enter` opens |
 | `autostop` | `90s`, `30m`, `2h`, or seconds | `0` (never) | `kdos-box gc` stops the box once it has been running this long, counted from when it started, and has no window open |
 | `grant` | comma- or space-separated names | none | KWin lets this box's clients bind the protocols those names open, and `secrets` adds the password store to its bus. See [Memory and grants](#memory-and-grants) |
@@ -2291,11 +2291,13 @@ Each of these settings gets a `!` line, in the case described:
 - **`persistence = ephemeral` or `frozen` on a development box, and `frozen` on a store box.**
   Those boxes keep their writes inside their container, and nothing discards them short of
   `kdos-box remove`.
-- **`memory`, `cpus` and `pids`, when the box has no cgroup of its own for them.** A cgroup, or
-  control group, is the kernel's way of putting a set of processes under shared limits. The boxes
-  without one are a store box, a development box, or a pack box in a login whose cgroup cannot
-  take it. The note names the limits the profile sets: `kdos-oomd`'s budget check is the only
-  enforcement of `memory`, and nothing holds the box to `cpus` or `pids`.
+- **`memory`, `cpus` and `pids`, when the box has no scope for them.** A cgroup, or control
+  group, is the kernel's way of putting a set of processes under shared limits. The boxes without
+  a scope are a store box, a development box, or a pack box in a login whose cgroup cannot take
+  it. The note names the limits the profile sets and says `kdos-oomd`'s budget check is the only
+  enforcement of `memory` and nothing holds the box to `cpus` or `pids`, which is so only for a box
+  started outside a login the user owns: started in one, the box runs in a cgroup `crun` makes
+  for it and the kernel holds it to all three.
 - **A `grant` word that is no name in the vocabulary**, so a typo is never read as a permission.
   An `accent` that is no KDOS accent gets one too, and its title bars stay the neutral `KDOSBox`
   scheme. No accent prints as `none`.
@@ -2460,11 +2462,15 @@ its lane:
   (the box's dashes escaped as `\x2d`), which is the shape System Monitor and the desktop portal
   read an application id out of. The box's first process starts in the login's own cgroup and has
   to be moved into that scope. That needs the user to be able to write
-  `/sys/fs/cgroup/<session>/cgroup.procs`, the common ancestor of the login and its subtree, and
-  elogind leaves it root's. So the box is created under podman's default instead, where the limits
-  are accepted and enforced by nothing, and `kdos-box profile` says so.
+  `/sys/fs/cgroup/<session>/cgroup.procs`, the common ancestor of the login and its subtree, which
+  the user can in the graphical session and the session of the user's services and cannot in a
+  login of root's. There the box is created under podman's default instead.
 - **A store box** takes no session's cgroup, because its writes are in its container and a
   container whose cgroup parent went with an old session could never start again.
+- **A box under podman's default** started in a login the user owns runs in a cgroup `crun` makes
+  beside the login's `session` cgroup, where the kernel enforces the limits too. A box with a limit
+  does not start from a login of root's (see
+  [Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
 In every case `kdos-oomd`, the memory daemon, reads the profiles. Under memory pressure it picks a
 box that is over its own declared budget first, ahead of its general preference for boxed
@@ -2692,13 +2698,17 @@ program at once, to whatever is left. A pack box that is then down has its stack
 `remove` or `rollback` of a pack under it is accepted and its next start composes the packs
 installed then.
 
-**Why it never runs `podman stop`.** A box that shares the host's PID namespace and has no cgroup
-of its own (a store box whose profile says `processes = shared`, and such a pack box in a login
-with no delegated subtree) sits in the login's cgroup. There podman's stop reaches the box's init,
-the first process in the box, and the init's descendants (crun's `kill-all-without-cgroup.patch`
-finds them through the parent links in `/proc`). It leaves running every application the box's
-launches started: each is a `podman exec` that descends from its own `conmon` and outlives the
-init.
+**Why it never runs `podman stop`.** Take a box that shares the host's PID namespace and is
+created with no `--cgroup-parent`: a store box whose profile says `processes = shared`, or such a
+pack box created in a login with no delegated subtree. Started in a login the user owns, it gets a
+cgroup that `crun` makes beside the login's `session` cgroup. Started anywhere else, it gets none
+and sits in its caller's cgroup. Without a cgroup, podman's stop reaches the box's init, the first
+process in the box, and the init's descendants (crun's `kill-all-without-cgroup.patch` finds them
+through the parent links in `/proc`). It leaves running every application the box's launches
+started: each is a `podman exec` that descends from its own `conmon` and outlives the init. With a
+cgroup it reaches what is in it, which leaves out a launch made from another login: crun's
+`exec-outside-cgroup.patch` keeps that one in the cgroup of the login it came from (see
+[Boxes are measured by their processes](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
 **What a conmon is.** A *conmon* is the small monitor process podman keeps beside each container
 and each exec session. An exec session is one command that podman runs inside a container that is

@@ -96,10 +96,9 @@ figures are that scope's own `cpu.stat`, `memory.current`, `memory.max`, `io.sta
 children are inside the totals without the plugin walking them. Only scopes the session's own uid
 owns are read: another user's boxes are theirs.
 
-**A box without one.** In practice no box gets a scope on KDOS. elogind leaves
-`/sys/fs/cgroup/<session>/cgroup.procs` owned by root, cgroup2 refuses the move into `delegated`,
-and every box runs in the login's `session` cgroup with its limits unenforced, which
-`kdos-box profile` says. Such a box is found by its processes instead (`kdosBoxesByProcess`).
+**A box without one.** Only a pack box created in a login the user owns has a scope. A store box,
+and a pack box created anywhere else, runs in a cgroup `crun` names by its container's ID, or in
+its caller's. Such a box is found by its processes instead (`kdosBoxesByProcess`).
 `kdos-appbox` sets `KDOS_BOX` in every box's container and podman passes it to every exec. A
 mount namespace is a process's own view of which filesystems are mounted; the mount namespace
 test keeps out a host program that inherited the variable from a `kdos-box enter` shell.
@@ -114,7 +113,7 @@ The figures of such a box are its processes' sums:
 - a `memoryLimit` of 0.
 
 A box with a scope is never counted twice: its name is passed to the process walk to skip. See
-[known gaps](../../../docs/kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced).
+[known gaps](../../../docs/kdos/06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns).
 
 **Energy sensors.** ksystemstats starts when its first client asks for sensors, and an
 application's energy sensors exist only once a report has named them. The plugin therefore reads

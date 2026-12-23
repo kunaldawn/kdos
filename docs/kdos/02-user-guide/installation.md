@@ -410,8 +410,10 @@ Moving through the window:
 - **Quit** closes the window. Once you have gone past Welcome it asks first (*Leave the
   installer?*), with **Keep Going** focused. Quit has no `Alt+Q` shortcut, because one would fire
   from inside a text field.
-- While a page is incomplete, the line beside **Quit** says why. A screen reader reads that
-  reason as the description of **Quit** and of the disabled **Next**, once you pause typing.
+- While a page is incomplete, the line beside **Quit** says why. A screen reader announces that
+  reason once you pause typing, and reads it as the description of **Quit** and of the disabled
+  **Next** when the focus reaches them. While **Quit** has the focus its description stays as it
+  was when the focus arrived, so a changing reason is spoken once, not twice.
 
 While the install runs, the install page shows each step and its progress under one bar for the
 whole install, each marked as it goes: `[ .. ]` while it runs, then `[ OK ]`, `[SKIP]` or
@@ -515,7 +517,7 @@ The interface works with both keyboard and mouse:
 - On a bare text console it reads the mouse directly from `/dev/input`, so clicking works with no
   mouse daemon (a background program that would otherwise supply the mouse).
 - It needs a terminal of at least 62 columns by 18 rows. Below that it shows only a message asking
-  for a larger one.
+  for a larger one. Ctrl+Q or Ctrl+C leaves from that message, unless an install is running.
 - The sidebar that lists the pages appears at 78 columns and wider. Its foot shows the accent, the
   mouse source (`evdev`, read from the kernel's input devices; `sgr`, reported by the terminal; or
   `off`) and the colour depth the installer detected.
@@ -1434,6 +1436,10 @@ can run, and `reboot`, `sudo reboot` and Ctrl+Alt+Del fail. If the medium is alr
 again if the machine does not restart.
 
 The graphical installer's Done page says the same. An unattended run does not show this page.
+
+After a `--dry-run` rehearsal the page reads `REHEARSAL COMPLETE` and says nothing was written to
+the disk. It has no `Reboot now`, since the disk holds nothing to start; `Back to the live desktop`
+and `View log` remain.
 
 ## Preparing a machine for someone else
 

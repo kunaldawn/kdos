@@ -209,16 +209,17 @@ See [The security model](../03-architecture/security-model.md).
 
 A cgroup is the kernel's way of grouping processes so that they can be counted and limited
 together. Plasma's System Monitor groups processes into applications by the cgroup scope each
-launch runs in, and no process on KDOS is in one:
+launch runs in, and almost no process on KDOS is in one:
 
 - A program started on the host has none. Without a systemd user manager, nothing gives a launch
   a scope of its own.
-- A box has none either (see [Host applications and boxes reach the portals
-  unidentified](#host-applications-and-boxes-reach-the-portals-unidentified)).
+- A store box has none, and a pack box has one only when it was created in a login the user owns
+  (see [Boxes are measured by their processes](#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
-Every host program and every box shares the login's `session` cgroup. The Applications page, and
-the Applications table on the Overview page, therefore stay empty, and every process is on the
-Processes page only. See
+Every host program shares the login's `session` cgroup, and a box without a scope sits in a cgroup
+named by its container's ID. The Applications page, and the Applications table on the Overview
+page, therefore list no host program and no such box, and those processes are on the Processes
+page only. See
 [Boxes on the Applications page](../04-programs/plasma-shell.md#boxes-on-the-applications-page).
 
 ### The energy sensors are empty for an account outside `wheel`
@@ -552,26 +553,39 @@ switch back to `bone`.
 Each takes the right accent when it next starts. A Qt 5 program reads its qt5ct palette when it
 starts.
 
-### Boxes are measured by their processes, and their limits are unenforced
+### Boxes are measured by their processes, and their limits hold only in a login the user owns
 
 A cgroup is the kernel's way of grouping processes so that they can be counted and limited
-together. No box runs in a cgroup scope of its own:
+together. elogind runs each login in `/sys/fs/cgroup/<session>`. For a login of the user's, which
+is the graphical session and the session turnstile runs the user's services in, the user owns
+that directory, its `cgroup.procs`, and the `session` and `delegated` cgroups inside it, each with
+the `cpu`, `memory` and `pids` controllers. A login of root's, such as `su -` from root's console,
+is root's, and an ssh login or a cron job has no elogind session at all.
 
-- A store box, the box every catalogue and Debian install makes, is created with none. Its writes
-  are inside its container, and a container whose cgroup parent went with an ended login could
-  never start again.
-- A pack box's scope is never made (see [Host applications and boxes reach the portals
-  unidentified](#host-applications-and-boxes-reach-the-portals-unidentified)).
+Where a box's processes sit depends on where it starts:
 
-Every box's processes sit in the login's own `session` cgroup. The privacy lamps, `kdos hey` and
-System Monitor's KDOS page therefore find a box's processes by the `KDOS_BOX` in their environment
-instead, in a mount namespace other than the host's. `kdos hey` and the privacy lamps also give a
-Chromium or Electron process, whose environment `/proc` cannot show, the box of another process in
-its mount namespace. A namespace is the kernel's way of giving a
-group of processes its own view of one part of the system, here the mounted filesystems.
+- A pack box created in a login the user owns runs in its scope,
+  `<session>/delegated/app-kdos-<box>-<n>.scope`, which `kdos-appbox` names when it creates the
+  box.
+- Any other box started in a login the user owns runs in a cgroup that `crun` makes beside the
+  login's `session` cgroup and names by the container's ID. A store box, the box every catalogue
+  and Debian install makes, never has a scope: its writes are inside its container, and a
+  container whose cgroup parent went with an ended login could never start again.
+- A box started anywhere else sits in its caller's cgroup.
 
-What that cannot give is a cgroup's accounting. A box's System Monitor figures are the sums of its
-running processes, so:
+In either cgroup of its own, the kernel holds a box to its profile's `memory`, `cpus` and `pids`.
+`kdos-box profile` still notes the limits as unenforced for every box but a pack box with a scope,
+and System Monitor's KDOS page reads a box's limit only from a scope.
+
+The privacy lamps, `kdos hey` and System Monitor's KDOS page find a box's processes by the
+`KDOS_BOX` in their environment, in a mount namespace other than the host's, and read a pack box's
+scope where it has one. `kdos hey` and the privacy lamps also give a Chromium or Electron process,
+whose environment `/proc` cannot show, the box of another process in its mount namespace. A
+namespace is the kernel's way of giving a group of processes its own view of one part of the
+system, here the mounted filesystems.
+
+What that cannot give is a cgroup's accounting. The System Monitor figures of a box with no scope
+are the sums of its running processes, so:
 
 - Its memory is their proportional set size with no page cache.
 - The CPU time of a process that has exited leaves the sum (that sample shows no rate).
@@ -579,19 +593,26 @@ running processes, so:
 - Its `kdos-boxinit`, the box's init and the one that stays as the parent of each application
   it started, runs as a user-namespace root the session's user does not own, and is not counted.
 
-A box's limits are unenforced too. Its `memory` is held by nothing but `kdos-oomd`'s budget check,
-and its `cpus` and `pids` by nothing at all.
+A pack box's scope stays in the login that created it. A start of that box from another login
+fails with `crun: write to
+/sys/fs/cgroup/<session>/delegated/app-kdos-<box>-<n>.scope/…/cgroup.procs: Permission denied`,
+because the user may move a process only between two cgroups whose common
+ancestor's `cgroup.procs` the user may write, and two logins share no ancestor below the root,
+which is root's. Once the login that created it has ended, the next launch makes the box again in
+the login it comes from.
 
-A running box belongs to the login that started it. A launch into it from another login of the
-same account, such as a console or `su -` login beside the graphical session, fails with exit code
-126: `crun` has to add the new process to the box's cgroup inside the first login's `session`
-cgroup, and the second login may not write there. Launch from the login that started the box. Once
-that login has stopped it ([`kdos-box stop <name>`](../04-programs/kdos-appbox.md#how-stop-ends-a-box)),
-the next launch starts it in the login it comes from.
+A launch into a running box from another login of the same account runs outside the box's
+cgroup, for the same reason. The graphical session is one login, and each of these is another: a
+console login on `tty2`, an ssh login, a cron job, `su -` from root's console, and the session turnstile runs the
+user's services in, where every program the session bus starts lives. `crun`'s
+`exec-outside-cgroup.patch` leaves such a launch in the cgroup it came from. It runs in the box
+and sees the box's files, but the box's limits do not hold it, and `podman stop` refuses the box
+while it runs with `has active exec sessions`.
+[`kdos-box stop <name>`](../04-programs/kdos-appbox.md#how-stop-ends-a-box) ends it with the box.
 
 A box whose container records a limit starts only from a login whose cgroup belongs to the user,
-which is the graphical session's. `crun` makes a cgroup for a container that carries a `memory`,
-`cpus` or `pids` limit, and in a cgroup that root owns it refuses the start with `crun: cannot set
+which is the graphical session or the session of the user's services. `crun` makes a cgroup for a
+container that carries a `memory`, `cpus` or `pids` limit, and in a cgroup that root owns it refuses the start with `crun: cannot set
 limits without cgroups: create /sys/fs/cgroup/<session>/<id>: Permission denied`. `su - kdos`
 from root's console login is in root's cgroup. A profile that sets one of the three keys makes
 such a box, and so does every store box made by KDOS v0.2: its container records the unset `pids`
@@ -725,21 +746,23 @@ no caller is in one:
 
 - An application Plasma starts runs in the login's own cgroup, because KIO places a child in a
   scope only through a systemd user manager.
-- A box's scope is never made, because elogind leaves `/sys/fs/cgroup/<session>/cgroup.procs`
-  root's and cgroup2 then refuses the move into the login's delegated subtree.
+- A store box has no scope, and neither has a pack box created outside a login the user owns.
+  Their calls come from the login's cgroup or one named by the container's ID.
 
-**What you see.** Every caller has the empty application id. KDE's ScreenCast, RemoteDesktop,
+A pack box created in a login the user owns is the exception: its proxy is moved into a leaf
+under the box's `app-kdos-<box>-<n>.scope`, and the portal reads the box's name from that.
+
+**What you see.** Every other caller has the empty application id. KDE's ScreenCast, RemoteDesktop,
 Camera and Screenshot dialogs ask on behalf of "an unidentifiable application", with "without
 asking next time" ticked. An answer remembered there applies to every host application and every
-box.
+box without a scope.
 
 Nothing on the desktop shows or changes a stored answer. Each portal's answers are a file under
 `~/.local/share/flatpak/db/`, and deleting that file makes it ask again.
 
-The same root-owned `cgroup.procs` file keeps a pack box's `memory`, `cpus` and `pids` unenforced,
-and leaves System Monitor only a box's processes to measure (see
-[Boxes are measured by their processes, and their limits are
-unenforced](#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)). See
+A box without a scope also leaves System Monitor only its processes to measure (see
+[Boxes are measured by their processes, and their limits hold only in a login the user
+owns](#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)). See
 [The session](../03-architecture/session.md#portals) and
 [Containers](../03-architecture/security-model.md#containers).
 

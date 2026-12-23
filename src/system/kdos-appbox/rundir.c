@@ -578,11 +578,11 @@ int box_layout_private(const char *box)
  * starts in this login's `session` cgroup and is moved into the scope, and
  * cgroup2 refuses an unprivileged move unless the mover can write the
  * cgroup.procs of the common ancestor of the two — the session's own
- * /sys/fs/cgroup/<session>. Where that file is root's, a scope under
- * `delegated` is one podman can make and never put the box in, and every
- * launch fails; the box is then created under podman's own default instead,
- * where `memory`, `cpus` and `pids` are unenforced, and `kdos-box profile`
- * says so.
+ * /sys/fs/cgroup/<session>. Where that file is root's (a login of root's),
+ * a scope under `delegated` is one podman can make and never put the box in,
+ * and every launch fails; the box is then created under podman's own default
+ * instead, and gets a cgroup only from crun, beside the `session` cgroup of a
+ * login the user owns that starts it.
  *
  * NAMED THE WAY systemd NAMES AN APPLICATION'S SCOPE,
  * `app-kdos-<box>-<n>.scope` with the box's dashes escaped as `\x2d`, which
