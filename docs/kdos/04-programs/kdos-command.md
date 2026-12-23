@@ -699,7 +699,9 @@ switches the global theme, which writes the whole colour scheme into `kdeglobals
 records every key of both accents' `KDOS<Accent>.colors`, and `off` writes the records back after
 it has switched the paired accent back. When you picked another accent while the mode was on,
 `off` keeps your accent and drops the pairing's records, the colour scheme's among them, and the
-Konsole keys follow the accent in force.
+Konsole keys follow the accent in force. The tuning is the one exception: the `[Effect-kdos_crt]`
+keys of `kwinrc` (`Strength`, `Scanlines`, `Curve`, `Fullscreen`) that `on --preset`, `preset`
+and `fullscreen` write are never recorded, so `off` keeps them and the next `on` starts from them.
 
 **Software rendering is refused before anything is written.** Software rendering means the
 processor draws the screen with no graphics card helping. The effect is unsupported on a software
@@ -711,7 +713,7 @@ while the mode is on and at the next `on` while it is off.
 | Verb | Does |
 |---|---|
 | `on` | Turns the mode on with the preset (default `subtle`) and the Terminus option as asked; on a mode already on, only the options move. Prints `phosphor mode on (<preset>)` |
-| `off` | Puts every key back and prints `phosphor mode off`, or `phosphor mode is already off` |
+| `off` | Puts every key back but the tuning and prints `phosphor mode off`, or `phosphor mode is already off` |
 | `status` | `phosphor`, `supported` (with the reason when not), `preset` with its strength, scanlines and curve, `fullscreen`, `terminus`, `accent` (and the one before the mode), and the effect's phase |
 | `preset` | `subtle` (strength 55, no scanlines, no curve) or `retro` (strength 55, scanlines 60, curve 30); a preset whose values were edited by hand reports as `custom`. Applied at once while the mode is on, recorded for the next `on` while it is off |
 | `terminus` | The Terminus option alone: the font changes at once while the mode is on, and is recorded for the next `on` while it is off |
@@ -1953,8 +1955,9 @@ to attach to a bug report.
 
 - The file is written into your home as `kdos-report-<date>-<time>.txt`, with mode `0600`
   (readable and writable by you alone). `--out` names another path.
-- That name is always made new. A file already there under it is refused, so a link left in the
-  home is never written through.
+- Either name is always made new. A file already there under it is refused and left as it was
+  (exit 1), so a link left in the home is never written through and `sudo kdos report --out`
+  truncates nothing.
 - The command's one line on standard output is the path it wrote. Everything said to you goes to
   standard error.
 
@@ -2659,7 +2662,7 @@ text format that programs read). It is the document `kdos-sysupdated` serves Dis
 | `builds` | How many of `behind` the update builds here rather than downloads |
 | `offer`, `lane` | The version an update would make this system, and from where: `image` or `binhost` |
 | `signed_by`, `verified`, `binhost`, `image` | The key that signed what is offered, when it was verified, and where the index in place (its `ORIGIN`) and the image come from |
-| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's binhost of the tree's release, or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and so is an apply problem whose `detail` begins with `binhost/`; Discover names it in its warning |
+| `binhost_base` | The binary host named now: `binhost =` in `update.conf`, `$KDOS_UPDATE_BINHOST`, the boot medium's binhost of the tree's release, or the tree's release; `null` when nothing names one. A `binhost-` problem is about this base, and so is an apply problem whose `detail` begins with `binhost/` or names the binhost index; Discover names it in its warning |
 | `channel`, `notes`, `checked` | The tree source in effect, the tree's release notes, and the time of this check |
 | `dropped` | The packages of the world set the tree has no port for, each a name: nothing updates them and a slot image is written without them. Discover says so when no problem is reported; the human form's `dropped:` line names the same |
 | `problem`, `detail` | The worst recorded problem |
@@ -3402,6 +3405,9 @@ and writes to the files KDOS reads.
 - Setting one asks polkit, the service that decides whether a user may do an administrator's
   task, with interaction allowed. So a person outside `wheel` is asked for a password by the
   polkit agent rather than refused outright. The time zone needs none in the active session.
+- A setting command waits for that dialog for as long as `kdos-settingsd` keeps the question open,
+  five minutes, and then prints the daemon's refusal. Every other call these commands make gives
+  up after 15 seconds.
 
 **The locale.** `locale` replaces the whole list: every `NAME=value` given, and nothing else.
 
@@ -4356,7 +4362,7 @@ Each job is a verb:
 | `set-slot <a\|b> <uuid> [<luks-uuid>]` | Record a slot's root filesystem and, when encrypted, its LUKS container; without one the slot is recorded as unencrypted |
 | `crypt <fs-uuid>` | Print the LUKS container recorded for the slot whose root filesystem has that UUID; asked by the initramfs after `select`, silent with exit 1 when there is none |
 | `deploy <root> [<a\|b>]` | Copy the kernel and initramfs from a slot's root into that slot's directory on the ESP, with the root's identity as `EFI/kdos/<slot>/release`. A file already there byte for byte is not written again, and when neither is the line says the slot `already boots` its kernel. Deploying into the unfilled slot clears the mark and rewrites the menu, so its entry comes back. The installer writes each slot's first `release` record itself, `a` and, on an A/B install, `b`, so both slots carry a version from the first boot |
-| `theme [--print] [<accent>]` | Write the accent's console palette to `/etc/vtrgb` and rewrite the theme lines of `limine.conf` (the default accent when none is named); a machine with no `limine.conf` (the live medium) still gets the console palette, then exits 1 with `bootctl: no bootloader configuration at <path> — boot menu unchanged` on standard error, which `kdos-powerd` reports as `ok <accent> (boot menu unchanged)`; exit 2 for an accent it does not know. `--print` prints the `limine.conf` lines and writes nothing |
+| `theme [--print] [<accent>]` | Write the accent's console palette to `/etc/vtrgb` and rewrite the theme lines of `limine.conf`, leaving a menu that already carries the accent unwritten (the default accent when none is named); a machine with no `limine.conf` (the live medium) still gets the console palette, then exits 1 with `bootctl: no bootloader configuration at <path> — boot menu unchanged` on standard error, which `kdos-powerd` reports as `ok <accent> (boot menu unchanged)`; exit 2 for an accent it does not know. `--print` prints the `limine.conf` lines and writes nothing |
 | `splash phosphor\|snow\|modern` | The boot splash's motion, as `kdos.splash=` on every KDOS entry |
 | `palette [<accent>]` | Print the console palette (the `/etc/vtrgb` format) for an accent, the default one when none is named |
 
@@ -4505,6 +4511,10 @@ banner.
 fastfetch takes its parent process for the shell, and that parent is `kdos-banner`. So the banner
 runs it with `FFTS_IGNORE_PARENT=1`: the **Shell** row then names the login shell, and the
 **Terminal** row the terminal fastfetch detects past it (`konsole` in Konsole).
+
+The fetch's **Alien apps** row is the number on [`kdos status`](#kdos-status)'s `Alien apps`
+line: the entries of the baked table `/usr/share/kdos/alien-apps`. The exported launchers in
+`~/.local/share/applications` are `kdos status`'s `Exported apps` and are not in the banner.
 
 `kdos-getty <ttyN> <getty...>` wraps each console getty in `/etc/inittab`. A getty is the program
 that puts the login prompt on a console. Before it runs the getty, `kdos-getty` does three things
@@ -4702,6 +4712,9 @@ D-Bus message bus of your login.
 - While mpd is running, it owns `org.mpris.MediaPlayer2.mpd` and answers for it.
 - It follows mpd's own `idle`, so the applet's title and play state change when mpd's do, without
   polling.
+- A client works out the position itself from the last one it read. When a wake finds mpd more
+  than a second off that course, after a seek or a repeat back to the start of the same song, the
+  bridge sends MPRIS's `Seeked` signal with the new position, so the seek bar jumps with it.
 - With no mpd it holds no name and looks again every five seconds, so mpd started, stopped and
   restarted under it keeps its media keys.
 - It ends with `SIGTERM` or with the session bus.

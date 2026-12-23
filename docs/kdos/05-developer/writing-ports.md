@@ -218,8 +218,10 @@ How to write the program itself is in [Writing desktop software](writing-desktop
 
 A meta port is a way to install a group of ports under one name. It has no source and installs no
 file. Its recipe names other ports in `depends` and nothing else, and its `build.sh` is the banner
-alone. Its package is therefore empty, and installing it installs everything it names. `kde-all`
-is one:
+alone. Its package is therefore empty, and installing it installs everything it names. The
+installer and Discover show a meta port in a group as the ports it names, and tell one by both
+marks: a recipe with no source whose `build.sh` writes files (`noto-cjk-prefer-zh`) is shown as
+itself. `kde-all` is one:
 
 ```ini
 name        = kde-all

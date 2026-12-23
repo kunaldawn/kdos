@@ -494,7 +494,9 @@ mode turns on these parts:
 
 `kdos phosphor off` puts back exactly what `on` found, key by key in your own configuration.
 Before it changes anything, `on` records the value of every key it is about to change, as your own
-file held it, in `~/.config/kdos/phosphor`. A setting you never made stays unset afterwards.
+file held it, in `~/.config/kdos/phosphor`. A setting you never made stays unset afterwards. The
+one exception is the tuning below: `off` keeps it, so the next `on` starts from the look you last
+chose.
 
 **Tuning the look.** The tuning is three numbers. You edit them on the effect's own settings in
 System Settings → Window Management → Desktop Effects, or choose a ready-made set with

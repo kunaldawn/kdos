@@ -365,20 +365,27 @@ int kd_find(const char *id)
  * find — its owner can rewrite it, or hold it open for writing, after the
  * verification passed. `O_NOFOLLOW` and the regular-file test keep a staged
  * symlink or device from being read as root.
+ *
+ * Returns 0, KD_TAKE_SOURCE when the staged file is not a regular file this
+ * daemon could read, or KD_TAKE_STORE when the copy could not be written; the
+ * caller names the staging directory or the store's disk by which it was.
+ * errno holds the reason either way.
  */
+#define KD_TAKE_SOURCE (-1)
+#define KD_TAKE_STORE  (-2)
 static int take_private(const char *from, const char *to)
 {
 	char buf[65536];
 	struct stat st;
-	int in, out, rc = -1, err = 0;
+	int in, out, rc = KD_TAKE_STORE, err = 0;
 
 	in = open(from, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 	if (in < 0)
-		return -1;
+		return KD_TAKE_SOURCE;
 	if (fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
 		close(in);
 		errno = EINVAL;
-		return -1;
+		return KD_TAKE_SOURCE;
 	}
 	unlink(to);
 	out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
@@ -387,7 +394,7 @@ static int take_private(const char *from, const char *to)
 		err = errno;
 		close(in);
 		errno = err;
-		return -1;
+		return KD_TAKE_STORE;
 	}
 	for (;;) {
 		ssize_t r = read(in, buf, sizeof(buf));
@@ -399,6 +406,7 @@ static int take_private(const char *from, const char *to)
 			if (errno == EINTR)
 				continue;
 			err = errno;
+			rc = KD_TAKE_SOURCE;
 			break;
 		}
 		ssize_t off = 0;
@@ -418,11 +426,11 @@ static int take_private(const char *from, const char *to)
 	close(in);
 	if (fchmod(out, 0644) != 0 && !err) {
 		err = errno;
-		rc = -1;
+		rc = KD_TAKE_STORE;
 	}
 	if (close(out) != 0 && rc == 0) {
 		err = errno;
-		rc = -1;
+		rc = KD_TAKE_STORE;
 	}
 	if (rc != 0) {
 		unlink(to);
@@ -489,10 +497,17 @@ int kd_install(const char *staged, const char *index, char *msg, size_t n)
 	kb_mkdir_p(kd_store_dir());
 	/* Not `.kpack`, so a scan never lists a copy that is half written. */
 	snprintf(src, sizeof(src), "%s/.install.part", kd_store_dir());
-	/* The reason is errno's: a store with no room left is the common
-	 * failure here, and the message must send the reader to the disk the
-	 * store is on, not to the staged file. */
-	if (take_private(from, src) != 0) {
+	/* The message names the side that failed. A staged symlink, device or
+	 * unreadable file is the staging directory's; a write that failed is
+	 * the store's, most often a disk with no room left, and its reason is
+	 * errno's so the reader goes to the disk the store is on. */
+	rc = take_private(from, src);
+	if (rc == KD_TAKE_SOURCE) {
+		snprintf(msg, n, "cannot read %s from the staging directory",
+			 staged);
+		return -1;
+	}
+	if (rc != 0) {
 		snprintf(msg, n, "cannot copy %s into the store %s: %s", staged,
 			 kd_store_dir(), strerror(errno));
 		return -1;

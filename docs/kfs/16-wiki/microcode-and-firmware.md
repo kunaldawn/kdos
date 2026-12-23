@@ -76,7 +76,7 @@ record's header is not microcode or a record runs past the end of the file:
 The image build turns both vendors' files into the uncompressed archive the early loader scans
 (`script/phases/70_image/090_initramfs.sh`):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1645-1709 pin=b6eaf412d8f2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1648-1712 pin=b6eaf412d8f2 -->
 
 ### Device firmware
 

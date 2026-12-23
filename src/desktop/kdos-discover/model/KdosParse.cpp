@@ -422,8 +422,13 @@ QList<NativeGroup> parseNativeGroups(const QByteArray &text)
     return list;
 }
 
-QStringList metaPortMembers(const QByteArray &kpkgbuild)
+QStringList metaPortMembers(const QByteArray &kpkgbuild, const QByteArray &buildSh)
 {
+    for (const QByteArray &raw : lines(buildSh)) {
+        const QByteArray l = raw.trimmed();
+        if (!l.isEmpty() && !l.startsWith('#'))
+            return {};
+    }
     bool hasSource = false;
     QStringList depends;
     for (const QByteArray &raw : lines(kpkgbuild)) {

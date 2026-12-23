@@ -1233,6 +1233,20 @@ void BackendTest::archiveFile()
     QVERIFY(!m_backend->installApplication(notSet.first()));
     QCOMPARE(said.count(), 1);
     QVERIFY(said.first().first().toString().contains(u"not a KDOS set"_s));
+
+    // A file shorter than one tar block is no tar, though KTar opens it as
+    // an empty archive.
+    const QString text = m_dir.filePath(u"short.ktar"_s);
+    {
+        QFile t(text);
+        QVERIFY(t.open(QIODevice::WriteOnly));
+        t.write("hello world text\n");
+    }
+    f.resourceUrl = QUrl::fromLocalFile(text);
+    const QList<KdosResource *> shortFile = find(f);
+    QCOMPARE(shortFile.size(), 1);
+    QVERIFY(shortFile.first()->comment().contains(u"not a readable .ktar archive"_s));
+    QCOMPARE(shortFile.first()->state(), AbstractResource::Broken);
 }
 
 void BackendTest::packFile()
@@ -1807,6 +1821,17 @@ void BackendTest::failedCheckIsSaid()
              u"The last update installed nothing: what it fetched from file:///root/bhc does not verify against this computer's keys. (binhost/kmines-26.12.0-1.tar.xz does not match the signed release index)"_s);
     QVERIFY(!message->message.contains(u"building"_s));
     QVERIFY(!message->message.contains(u"kdos.example"_s));
+
+    // An apply refused because the cached binhost index does not verify
+    // (update.c's bh_load_at) is about the binary host too.
+    write(R"({"problem":"unverified","detail":"the binhost index's signature does not verify against /etc/kdos/keys","binhost_base":"https://10.0.2.2:18443/binhost","channel":"https://10.0.2.2:18443/tree","offer":null})");
+    said.clear();
+    m_backend->checkForUpdates();
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QVERIFY(message->message.contains(u"https://10.0.2.2:18443/binhost"_s));
+    QVERIFY(!message->message.contains(u"/tree"_s));
 
     // A machine ahead of the release is not cut off from it: the published
     // tree older than its own is no warning.

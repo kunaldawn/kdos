@@ -75,7 +75,7 @@ program.
 
 ## The early mounts
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=559-577 pin=142f276345e9 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=562-580 pin=142f276345e9 -->
 
 The script starts by setting up the few things every later line depends on.
 
@@ -99,7 +99,7 @@ group, 600 and 000.
 
 ## The splash
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=579-614 pin=aca8c21c488d -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=582-617 pin=aca8c21c488d -->
 
 The splash is the picture and progress bar you see while the machine boots. The script starts it
 in the background, with its own input and output thrown away, and a set of small helper functions
@@ -137,7 +137,7 @@ What you see of the script's own messages depends on where `/dev/console` points
 
 ## The rescue shell
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=616-701 pin=89a4a9e20983 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=619-704 pin=89a4a9e20983 -->
 
 The rescue shell is where you land when the machine cannot boot: a command prompt inside the
 initramfs, with a message saying what failed. `rescue MESSAGE [HINT]` is the function that opens
@@ -200,7 +200,7 @@ has.
 
 ## Device manager
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=703-726 pin=94024aaa294d -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=706-729 pin=94024aaa294d -->
 
 Before the script can look for a disk, the drivers for the hardware have to be loaded and every
 disk needs its device file under `/dev`. This stage starts the device manager, udev, and waits for
@@ -228,7 +228,7 @@ the daemon. One left running would cause three things:
 
 ## RAID
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=728-750 pin=50958f709bd4 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=731-753 pin=50958f709bd4 -->
 
 A RAID array is several disks combined so that they appear as one. This stage puts any arrays
 together before anything looks for a root, so a root on an array is visible to every lookup that
@@ -240,7 +240,7 @@ makes it fail. `udevadm settle` then waits for the arrays' own devices.
 
 ## Filesystem modules
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=752-765 pin=4afab6607b04 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=755-768 pin=4afab6607b04 -->
 
 This stage loads four kernel modules, parts of the kernel that are loaded when they are needed.
 `loop`, `isofs`, `squashfs` and `overlay` are what the live path needs. A module that will not load
@@ -249,7 +249,7 @@ is no `/dev/loop0`, it is made by hand, block device major 7, minor 0.
 
 ## The kernel command line
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=767-796 pin=77729ffd3989 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=770-799 pin=77729ffd3989 -->
 
 The kernel command line is the line of settings the boot menu entry passes to the kernel. The
 script reads it from `/proc/cmdline` word by word and keeps six things:
@@ -270,7 +270,7 @@ an environment variable, so a stray `INIT_ARG=` on the command line would otherw
 
 ## The unlock function
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=798-843 pin=ddbd2f350d11 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=801-846 pin=ddbd2f350d11 -->
 
 When the root is encrypted, the script has to ask for the passphrase and open the encrypted
 container before it can mount anything. The container is a LUKS volume, LUKS being the Linux
@@ -281,7 +281,7 @@ The comment sets out the `cryptdevice=` syntax and the two different UUIDs it in
 (`/dev/tty1`, `/dev/mapper` and `/bin/loadkeys`) unless the environment already set them, which
 only the self-test does. `KEYMAP` starts empty.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=845-855 pin=d34648fbe975 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=848-858 pin=d34648fbe975 -->
 
 `esp_keymap` finds out which keyboard layout to use for the passphrase. It sets `KEYMAP` from the
 first line of `EFI/kdos/keymap` under the [ESP](../../kdos/06-reference/glossary.md#esp) it is
@@ -293,7 +293,7 @@ The check is strict because the file is on a FAT partition anybody holding the d
 `loadkeys` would read a path or an option as readily as a name. The installer and kdos-settingsd
 write the file; the [Boot slot](#boot-slot) block below calls this function.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=857-918 pin=0440d7683092 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=860-921 pin=0440d7683092 -->
 
 `unlock_root` opens the encrypted container. It accepts `UUID=<luks-uuid>:<name>` or
 `/dev/<node>:<name>`, and anything else is an error. The name is the mapper name: the opened
@@ -326,7 +326,7 @@ which may change the container it is given.
 
 ## Boot slot
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=920-1006 pin=695a2de0d53e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=923-1009 pin=695a2de0d53e -->
 
 A machine with A/B slots has two root filesystems, A and B (see
 [root slot](../../kdos/06-reference/glossary.md#root-slot)). This stage decides which one this boot
@@ -360,7 +360,7 @@ The verbs and the state file are in
 
 ## Volume groups
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1008-1054 pin=bda25eb0d9fd -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1011-1057 pin=bda25eb0d9fd -->
 
 LVM is the Linux volume manager. It gathers disks or partitions, called physical volumes, into a
 volume group, and divides the group into logical volumes that hold filesystems. A root on a
@@ -388,7 +388,7 @@ the live medium never runs `lvm` here. See
 
 ## Unlocking
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1056-1076 pin=758c5dbefd1e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1059-1079 pin=758c5dbefd1e -->
 
 This is the stage where you type the disk passphrase. When `CRYPTDEV` is set, by the command line
 or by the slot, `unlock_root` runs in a stage of its own.
@@ -408,7 +408,7 @@ it and hands the boot over to it.
 
 ### Root device
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1078-1098 pin=93a2f192a555 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1081-1101 pin=93a2f192a555 -->
 
 With `ROOT_UUID` set, this is a disk boot. The path adds its three stages and asks `blkid -U` for
 the root once a second for up to ten seconds. It runs `activate_lvm` before each try, so that a
@@ -417,7 +417,7 @@ has settled already, and on most machines it succeeds.
 
 ### Mounting and switching root
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1099-1159 pin=f3e7a84ac282 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1102-1162 pin=f3e7a84ac282 -->
 
 The script first checks the filesystem. It reads the type with `blkid -o value -s TYPE`. When the
 initramfs carries `e2fsck`, an ext2, ext3 or ext4 root is checked with `e2fsck -p`, which repairs
@@ -463,7 +463,7 @@ builds a writable root over that image.
 
 ### Waiting for USB storage
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1162-1265 pin=4d82dbf65d60 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1165-1268 pin=4d82dbf65d60 -->
 
 A USB stick can take a moment to appear after the kernel starts. These three functions let the
 script wait for USB storage before it gives up on finding a persistence store, the filesystem that
@@ -505,7 +505,7 @@ is reached `USB storage still settling after 10s; no persistence store found`.
 
 ### Boot media
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1291-1442 pin=039fd82e4d08 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1294-1445 pin=039fd82e4d08 -->
 
 With no `root=UUID=`, the script looks for the medium the image was booted from. It tries these
 devices in turn:
@@ -577,7 +577,7 @@ The scan relies on the medium's ISO9660 filesystem being at the start of the who
 
 ### System image
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1444-1465 pin=342c388bc0e9 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1447-1468 pin=342c388bc0e9 -->
 
 `system.sfs` is a file on the medium that holds the live system's root filesystem as SquashFS, a
 compressed read-only filesystem. To mount a file as a filesystem, the script attaches it to a loop
@@ -591,7 +591,7 @@ shell, the first with `Failed to set up a loop device for system.sfs` and the se
 
 ### Overlay root
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1467-1551 pin=c7851769605c -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1470-1554 pin=c7851769605c -->
 
 The system image is read-only, but a running system has to write files. The root of a live session
 is therefore an [overlay]{.idx}: `system.sfs` as the read-only lower layer, and a writable upper
@@ -619,7 +619,7 @@ overlay mount is not checked. What the store is and how `kdos persist` makes one
 
 ### Moving the mounts
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1553-1620 pin=f42f252c86aa -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1556-1623 pin=f42f252c86aa -->
 
 The new root is ready, and this block prepares the handover to it. The steps run in this order:
 
@@ -643,7 +643,7 @@ The new root is ready, and this block prepares the handover to it. The steps run
 
 ### Switching root
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1623-1642 pin=dc14930c2ff2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1626-1645 pin=dc14930c2ff2 -->
 
 `switch_root` starts the real `/sbin/init` from the overlay, as on the installed path. Before it
 does, it deletes the initramfs's own files to give back their memory, and it never crosses into

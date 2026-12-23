@@ -619,7 +619,11 @@ name when they are missing:
 - the microcode block needs `cpio`;
 - the slot-image blocks need `curl`, `zstd` and `xz`;
 - the monospace gates need fontTools;
-- a slot arm needs root, and the firewall client check a user namespace.
+- a slot arm needs root, and the firewall client check a user namespace;
+- the slot-damage apply (`a slot that failed its check is written again by the next apply`) needs
+  root that may mount `/proc`, or a user namespace with its own mounts. Root without
+  `CAP_SYS_ADMIN`, as in an unprivileged container, is probed with a `/proc` mount and skips the
+  block rather than failing it.
 
 A bare host still reaches every section and exits clean. What it loses is inside them, and each
 block it cannot build says so.
@@ -847,9 +851,15 @@ peer exposes.
 ## The machine where nothing is skipped
 
 The *development image*, `kdos-devdeps`, is the one place where both suites run whole. Use it
-when you want a self-test with nothing skipped, and for every run of the Qt suite. `selftest.sh`
-runs everywhere and skips what it cannot build, saying so each time. `plasmatest.sh` runs nowhere
-else.
+when you want a self-test with nothing skipped for a missing tool or library, and for every run of
+the Qt suite. `selftest.sh` runs everywhere and skips what it cannot build, saying so each time.
+`plasmatest.sh` runs nowhere else.
+
+`devdeps-image.sh` runs the container unprivileged, as its root without `CAP_SYS_ADMIN`. The
+blocks that need a mount skip there with their reason, the slot-damage apply among them, and so
+do the refusals only an ordinary user meets. The same image run privileged reaches the mount
+blocks too:
+`docker run --rm --privileged --pull=never -v "$PWD":/kdos -w /kdos kdos-devdeps:latest bash testing/selftest.sh`.
 
 The image is a container image: a packaged file system that a container engine such as Docker or
 Podman runs a command in, apart from the rest of your machine. It is the KDOS SDK, the image
@@ -1774,7 +1784,9 @@ are written as JSON strings. The parts follow these rules:
 
 A key, a step or a mask the harness does not know, or a value of the wrong kind, stops the file's
 load. `make atspi-selftest` loads every surface file, so a typo fails there rather than on the rig,
-and checks that the installer's surfaces mask a clock.
+checks that each Welcome surface opens a page `kdos-welcome` installs (plasma-welcome shows its
+error page for a missing one, and that golden would pass while testing nothing), and checks that
+the installer's surfaces mask a clock.
 
 A surface that lives inside a running program, such as the key card inside KWin, is read by
 **attaching**. Its surface file has three keys for it:
@@ -2646,7 +2658,7 @@ run fetches about 120 MB of indexes and takes a few minutes, most of it spent on
 |---|---|
 | `structure` | A row's first word is no kind the catalogue knows, a keyword row names no pack row, a `meta` row stands above its pack row, an `app` or `data` row has no `meta` row, a chain does not close in 16 rows, a group member or `needs` row is not a row, an `app` row has no source of packages, a `bin` row stands beside a `deb` or `repo` row, a `repo` row's key URL is not `https` or a fingerprint is not 40 hex digits, or a `data` row has more `graft` or `boxgraft` rows than a pack's metadata keeps (`KPK_GRAFT_MAX`, read out of `kpack.h`), past which the rest never land |
 | `chain` | The row's packages, resolved layer by layer up its chain as `apt-get install --no-install-recommends` resolves them, meet a name with no package, a virtual package with several providers, or a Depends or Pre-Depends with no alternative whose candidate version fits. The resolver reads `trixie`, `trixie-updates` and `trixie-security`, i386 where a row of the chain names `:i386`, the `release` suite as `-t` for its row and every row above it, a `repo` row's packages from the vendor's own index, and a `deb` row's control file out of the first MiB of the vendor's `.deb`. It upgrades what apt upgrades (a package named again, the other architecture of a Multi-Arch: same package, a package another one Breaks) and reports a Multi-Arch: same package left at two versions and a Conflicts or Breaks that a package the layer installs declares and that stays standing |
-| `recommends` | A row names a package that the `NEEDED` table lists, and neither names nor pulls each package listed with it: what the program only recommends and cannot work without (borg for Vorta, Maxima's share library and gnuplot), which a store build, installing no recommends, leaves out |
+| `recommends` | A row names a package that the `NEEDED` table lists, and neither names nor pulls each package listed with it: what the program only recommends, or runs without declaring, and cannot work without (borg for Vorta, Maxima's share library and gnuplot, the `dpkg-architecture` of dpkg-dev that Scilab's start script asks for its library directory), which a store build, installing no recommends, leaves out |
 | `ships` | A `cmd` or `args` program is under no `bin` directory of a package in the chain, a `graft` or `boxgraft` source is neither a file nor a directory holding something of the data row's packages, or an `app` row with no `cmd` row ships no desktop entry in the packages its own layer adds and names no package whose entry the launcher generator writes itself (the `ENTRIES` table, read out of `launchers.c`: `surf`). It reads Debian's Contents index, so a vendor's files are not checked |
 | `vendor` | A `deb github` row's release (the `releases/latest` redirect, or the release feed for a tag prefix) or its asset, a `deb url` or `bin` download, a `bin` row's `<tail>` answer, a `sig` row's `.asc` or key, an `entry` icon URL, or an `image` tag on Docker Hub does not answer; a `repo` row's key lacks a pinned fingerprint, or its `InRelease` carries no good signature by a pinned key, which apt refuses |
 | `toolkit` | The row's own packages, resolved over the base, pull KDE Frameworks 6 with no `rt-kde` in the chain, Frameworks 5 or Qt widgets with no `rt-qt`, or Frameworks 5 on `rt-kde` without the row's own `env <id> QT_QPA_PLATFORMTHEME=gtk3`: the rule the store applies to a Debian-lane package, without which the program takes no platform theme. The line names the row's packages that pull the toolkit. A row reached only through `cmd` gets a WARN instead |

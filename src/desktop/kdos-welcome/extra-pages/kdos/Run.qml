@@ -156,10 +156,6 @@ QtObject {
         run(["kwriteconfig6", "--file", file, "--group", group, "--key", key, "--notify", value], done);
     }
 
-    function deleteConfig(file: string, group: string, key: string, done: var): void {
-        run(["kwriteconfig6", "--file", file, "--group", group, "--key", key, "--notify", "--delete"], done);
-    }
-
     // A D-Bus method on the session bus that returns one boolean, through
     // dbus-send, the way KDE's own desktop files call them; a read, so not
     // counted.

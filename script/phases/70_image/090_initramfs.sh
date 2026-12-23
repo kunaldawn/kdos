@@ -482,16 +482,19 @@ MODULES="$MODULES vmd mmc_block sdhci-pci sdhci-acpi cqhci rtsx_pci_sdmmc hv_sto
 MODULES="$MODULES mptbase mptspi mptsas BusLogic sym53c8xx"
 # Every other local-disk controller this kernel builds a driver for: Intel UFS
 # on laptops, the SATA and PATA chipsets AHCI and PIIX do not drive, and the
-# RAID, SAS and parallel SCSI host adapters, QEMU's am53c974 among them. The
-# installer writes to the sd* disk any of them presents. Not carried: the
-# Fibre Channel, FCoE and iSCSI adapters, whose disks are on a network, and
-# advansys, aic94xx, qla1280 and wd719x, which load firmware the initramfs
-# does not hold.
+# RAID, SAS and parallel SCSI host adapters. The installer writes to the sd*
+# disk any of them presents. Not carried: the Fibre Channel, FCoE and iSCSI
+# adapters, whose disks are on a network; advansys, aic94xx, qla1280 and
+# wd719x, which load firmware the initramfs does not hold; and am53c974,
+# which /etc/modprobe.d/kdos-am53c974.conf blacklists on the image as well,
+# because this kernel's esp_scsi takes a NULL pointer in esp_reset_cleanup on
+# QEMU's am53c974 and panics the boot. A copy here would be loaded by the
+# initramfs's udev before any blacklist is read.
 MODULES="$MODULES ufshcd-pci mtip32xx via-sdmmc toshsd"
 MODULES="$MODULES acard-ahci pdc_adma sata_mv sata_nv sata_promise sata_qstor sata_sil sata_sil24 sata_sis sata_svw sata_sx4 sata_uli sata_via sata_vsc"
 MODULES="$MODULES pata_acpi pata_ali pata_amd pata_artop pata_atiixp pata_atp867x pata_cmd640 pata_cmd64x pata_cypress pata_efar pata_hpt366 pata_hpt37x pata_hpt3x2n pata_hpt3x3 pata_it8213 pata_it821x pata_jmicron pata_marvell pata_mpiix pata_netcell pata_ninja32 pata_ns87410 pata_ns87415 pata_oldpiix pata_opti pata_optidma pata_pdc2027x pata_pdc202xx_old pata_piccolo pata_radisys pata_rdc pata_rz1000 pata_sch pata_serverworks pata_sil680 pata_sis pata_sl82c105 pata_triflex pata_via"
 MODULES="$MODULES 3w-9xxx 3w-sas 3w-xxxx aacraid arcmsr esas2r hpsa hptiop ipr ips isci megaraid megaraid_mbox mpi3mr mvsas mvumi myrb myrs pm80xx pmcraid smartpqi stex"
-MODULES="$MODULES a100u2w am53c974 atp870u dc395x dmx3191d fdomain_pci initio aic7xxx aic79xx"
+MODULES="$MODULES a100u2w atp870u dc395x dmx3191d fdomain_pci initio aic7xxx aic79xx"
 # The keyboards a LUKS passphrase is typed on beyond USB and PS/2, which are
 # built in: Hyper-V's synthetic keyboard, and a laptop's I2C-HID keyboard
 # (i2c-hid-acpi) with the Intel LPSS I2C controller and the Intel pinctrl

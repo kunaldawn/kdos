@@ -54,8 +54,8 @@ separate strings.
   writes all of them, drives the Install page's console by its keys (following, Follow, Maximise)
   at the default and the narrowest width, checks the step mark and its spoken word for every step
   state and for one it does not know, reads the release's name from fixture `os-release` files,
-  checks that Welcome drops its banner in a window under 700 pixels and keeps the machine's
-  readout, parses a fixture `evdev.lst` against a fixture symbols directory, writes the live
+  checks that Welcome drops its banner in a window under the installer's minimum width of 40
+  grid units and keeps the machine's readout, parses a fixture `evdev.lst` against a fixture symbols directory, writes the live
   session's `kxkbrc` for German (no dead keys) into a temporary configuration directory,
   checks that a `KConfigWatcher` on `kxkbrc` hears the change notice for its `[Layout]` keys,
   reads a fixture `zone1970.tab`, tells the live medium from two fixture mounts tables, checks

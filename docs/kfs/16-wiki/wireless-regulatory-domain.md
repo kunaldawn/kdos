@@ -65,7 +65,7 @@ installed system's formats.
 
 The installer writes the file from the zone chosen on its *Time* page:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3497-3505 pin=3184ffec99de -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3506-3514 pin=3184ffec99de -->
 
 kdos-settingsd writes it whenever the time zone is changed later. It also runs `iw reg set`, so
 the running radio follows at once. For a zone with no country, such as `UTC`, it runs

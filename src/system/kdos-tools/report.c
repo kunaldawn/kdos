@@ -44,7 +44,8 @@
  *
  * Nothing here runs a shell: every command is an argument vector, and the
  * file is written 0600, owned by sudo's caller when run under sudo. The
- * default name is created new (O_EXCL), never opened through what is there.
+ * name, the default or --out's, is created new (O_EXCL), never opened
+ * through what is there.
  *
  * STDOUT CARRIES ONE LINE, the path written, so the Health page can read
  * it back; everything said to a person goes to stderr. 0 written, 1 the file
@@ -970,11 +971,12 @@ int report_main(int argc, char **argv)
 			 &tm);
 		snprintf(path, sizeof(path), "%s/%s", home, name);
 	}
-	/* The file named for the second is made new: under sudo the home is
-	 * the person's, and a name they made beforehand (a link to a file of
-	 * root's) must not be the one written and then handed to them. */
-	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW |
-			    O_CLOEXEC | (out ? 0 : O_EXCL), 0600);
+	/* Either name is made new: under sudo the home is the person's, and a
+	 * name they made beforehand (a link to a file of root's) must not be
+	 * the one written and then handed to them; and `sudo kdos report
+	 * --out` naming a file that exists would truncate it as root. */
+	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW |
+			    O_CLOEXEC, 0600);
 	int rc = 0;
 	if (fd < 0 || fchmod(fd, 0600) != 0 ||
 	    write(fd, r.body.p, r.body.n) != (ssize_t)r.body.n) {

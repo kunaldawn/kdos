@@ -17,7 +17,8 @@
  *                   Meta+Alt+S chord makes
  *   high contrast   `kdos theme` with the most legible light or dark
  *                   accent, measured from the schemes rather than named
- *   reduced motion  kdeglobals [KDE] AnimationDurationFactor 0
+ *   reduced motion  `kdos toggle reduced-motion on|off`: kdeglobals [KDE]
+ *                   AnimationDurationFactor 0, taken out again for off
  *   sticky, slow and bounce keys, mouse keys
  *                   kaccessrc, which KWin's input filters watch
  *   dwell click     KWin's dwellclicker effect, loaded and remembered
@@ -212,9 +213,7 @@ Welcome.ScrollablePage {
                 Kirigami.FormData.label: i18ndc("kdos-welcome", "@label", "Reduced motion:")
                 text: i18ndc("kdos-welcome", "@option:check", "Turn animations and flashing off")
                 checked: page.reducedMotion
-                onToggled: checked
-                    ? run.writeConfig("kdeglobals", "KDE", "AnimationDurationFactor", "0", page.done)
-                    : run.deleteConfig("kdeglobals", "KDE", "AnimationDurationFactor", page.done)
+                onToggled: run.run(["kdos", "toggle", "reduced-motion", checked ? "on" : "off"], page.done)
                 Accessible.name: i18ndc("kdos-welcome", "@option:check accessible", "Reduced motion")
             }
 

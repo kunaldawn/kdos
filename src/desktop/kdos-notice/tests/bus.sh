@@ -175,11 +175,12 @@ grep -q 'string "KDOS Tools"' "$D/monitor" || fail "a notice is not sent as KDOS
 ! grep -q 'string "KDOS"$' "$D/monitor" || fail "a notice is sent as KDOS"
 grep -q 'string "default"' "$D/monitor" || fail "no notice offers a click on itself as its default action"
 
-# `kdos app install --pending` empties apps-pending and touches neither the
-# package database nor update.json: the file's own watch withdraws the
-# notice, with no Rescan.
+# `kdos app install --pending` empties apps-pending with truncate(2), which
+# raises IN_MODIFY and no IN_CLOSE_WRITE, and touches neither the package
+# database nor update.json: the file's own watch withdraws the notice, with
+# no Rescan.
 n2() { [ "$(grep -c "^$1" "$D/log2")" = "$2" ]; }
-: > "$D/var/apps-pending"
+python3 -c 'import os, sys; os.truncate(sys.argv[1], 0)' "$D/var/apps-pending"
 waitfor n2 close 1 || fail "emptying apps-pending did not withdraw the pending notice"
 ok "emptying apps-pending withdraws the pending notice"
 printf 'org.kde.kate\n' > "$D/var/apps-pending"

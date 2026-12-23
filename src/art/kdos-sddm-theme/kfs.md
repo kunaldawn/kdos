@@ -55,7 +55,7 @@ no KDOS palette made.
 ## Notes
 
 `kdos-sddm.patch` makes the Breeze greeter the KDOS one. It is KDOS's own and not for upstream.
-It changes seven things:
+It changes eight things:
 
 - **The mark and background.** `theme.conf` shows the KDOS mark (`distributor-logo-kdos` from
   [kdos-icons](#port-kdos-icons)) and takes its background from
@@ -85,6 +85,12 @@ It changes seven things:
   `/etc/elogind/sleep.conf.d/50-kdos.conf`, because its swap is zram (compressed RAM). elogind,
   the service that handles logins and power requests, therefore answers `CanHibernate` with `no`,
   and the action row shows Sleep, Restart and Shut Down.
+- **A named password field.** Qt Quick gives a field in the password-edit state no accessible
+  name of its own, only the one QML sets (see [qt6-qtdeclarative](#port-qt6-qtdeclarative)), and
+  Breeze's `Login.qml` sets none, so the screen reader found only its description. The patch names
+  it after its placeholder, "Password". Plasma's lock screen and the polkit agent's password
+  dialog set none either and stay unnamed (see
+  [Known gaps](../../../docs/kdos/06-reference/known-gaps.md#the-lock-screens-and-the-polkit-dialogs-password-fields-have-no-accessible-name)).
 
 **The footer names the release** in the same form that `kdos version`, the boot menu and the
 splash give. The release comes from one of two places:

@@ -320,6 +320,9 @@ typedef struct KdtBus KdtBus;
 typedef void KdtMsg;
 
 KdtBus *kdt_bus_open(int system);
+/* Every later call on `b` waits as long as a polkit question may stay open,
+ * not the short deadline; for a call with interactive=true. */
+void kdt_bus_interactive(KdtBus *b);
 void kdt_bus_close(KdtBus *b);
 /* 0 and the reply in *reply (NULL to discard it), or -1 with the peer's
  * error message in `err`. */

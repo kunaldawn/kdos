@@ -91,12 +91,12 @@ cat /proc/partitions
 # update.conf names, or recorded in groups-pending when that fails; a port
 # the live system's tree has no recipe for is dropped and named the same way.
 # reboot = 0 because the rig decides when the machine goes down, not the
-# installer.
+# installer. `timezone` is left out, so the installed system gets the
+# installer's default TZ, :/etc/localtime, as every real install does.
 say "the answer file"
 cat > "$ANSWERS" <<EOF
 # written by testing/install-to-disk.sh
 keymap         = us
-timezone       = UTC
 timezone_label = UTC
 
 disk           = $DISK

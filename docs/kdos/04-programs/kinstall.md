@@ -1032,9 +1032,10 @@ gives when no line comes, so the countdown between lines is checked too.
 Two files hold the detail. `testing/fixtures/kinstall/README` lists each trace, the exact bounds
 the selftest holds and which copy sets each of them. `kinstall-core.h` names the range in which
 each constant keeps every replay passing, and what fails past it. A disk or a tree unlike these
-copies can still read low, and because a figure never rises, a low start stays low to the end.
-Slot B's copy on a recorded A/B install of 0.3 is one ([Known
-gaps](../06-reference/known-gaps.md#the-installers-slot-b-time-left-reads-low-and-its-overall-bar-weighs-it-by-the-live-system)).
+copies can still stray: because a figure never rises, a low start stays low to the end, and a
+copy whose pace changes partway reads high or low through the change. Both copies of a recorded
+A/B install of 0.3 are such ([Known
+gaps](../06-reference/known-gaps.md#the-installers-copy-time-left-strays-on-an-ab-install-and-its-overall-bar-weighs-slot-b-by-the-live-system)).
 
 **The copy and low memory.** The copy streams the tree through the page cache and can fire
 `kdos-oomd`'s pressure trigger on a machine with little memory. `kdos-oomd` is the KDOS daemon
@@ -1438,10 +1439,11 @@ existing file, into:
 - on an OEM install, `/etc/skel/.config/kaccessrc` instead, so the account plasma-setup makes
   starts with it.
 
-Each file is handed to its account. `Meta+Alt+S` turns Orca off in a session as on any machine; the
-login screen's file is root's to change (`sudo kwriteconfig6 --file
-/var/lib/sddm/.config/kaccessrc --group ScreenReader --key Enabled false`). A file that cannot be
-written is a warning, not a failed install. With it off nothing is written, and the login screen
+Each file is handed to its account, mode 0644: the login screen reads its file as `sddm`, and one
+it cannot read leaves Orca to `Meta+Alt+S`. `Meta+Alt+S` turns Orca off in a session as on any
+machine; the login screen's file is changed with `kwriteconfig6` as root and then handed back to
+`sddm` (see [Installing with speech](../02-user-guide/accessibility.md#installing-with-speech)). A
+file that cannot be written is a warning, not a failed install. With it off nothing is written, and the login screen
 and the session start silent until `Meta+Alt+S`.
 
 ### Fallbacks, and how an unattended run ends
@@ -1701,6 +1703,11 @@ The rest of this section describes each dump in turn.
   *The filesystem and services.* The plan prints the `mkfs` command and the root's `fstab` line
   that the filesystem choice becomes, and the services turned off.
 
+  *The keyboard.* The `keymap` and `keyboard` lines, and the JSON's `"keymap"`, name the console
+  keymap the install writes to `/etc/keymap`: for answers that name only an XKB layout, the
+  layout's own (`de` gives `de-latin1-nodeadkeys`; see [The keyboard](#the-keyboard)), and a
+  `keymap` named in the answers over it. The `keyboard` line adds the session's layout.
+
   *The applications.* For the boxed applications it prints the selection, the route and an
   estimated size. The JSON's `"apps"` array lists the selection as it is recorded: a group ticked
   whole as `{"id", "apps", "bytes"}`, then each application chosen alone the same way with
@@ -1745,8 +1752,10 @@ The rest of this section describes each dump in turn.
   The native groups follow. The text form prints a `native groups <n>` line and a row for each,
   ticked or not, with its id, its number of ports and its title, and `(for the Japanese
   keyboard)` after a language group the answers point at. A member that is a meta port, a recipe
-  with no `source =` such as `kde-gear-games`, counts as the ports in its `depends`, read from
-  `core/<shelf>/<name>/kpkgbuild` beside the groups file. The JSON carries a `"native"` array of
+  with no `source =` whose `build.sh` runs no command, such as `kde-gear-games`, counts as the
+  ports in its `depends`, read from `core/<shelf>/<name>/kpkgbuild` beside the groups file. A port
+  with no source whose `build.sh` writes files, such as `noto-cjk-prefer-zh`, is a member of its
+  own. The JSON carries a `"native"` array of
   `{"id", "title", "ports", "chosen", "why", "bytes", "members"}`, `why` being that reason (`the
   Japanese keyboard`, `the time zone Asia/Tokyo`) or empty, and `members` the ports counted, each
   `{"name", "desc", "bytes", "present"}`: its recipe's description, its package's installed size,
@@ -2269,8 +2278,12 @@ Going back to the Keyboard or Time zone page and changing the choice applies onl
 
 **How the Packs step installs them.** The Packs step installs the chosen groups and ports in two
 stages,
-with `KDOS_UPDATE_CACHE` set to the target's `/var/lib/kdos/binhost`. The cache goes there because
-the live system's cache is in RAM and a group of a few gigabytes would fill it.
+with `KDOS_UPDATE_CACHE` set to the target's `/var/lib/kdos/binhost` and `KDOS_UPDATE_STATE` to
+the target's `/var/lib/kdos/update.state`. The cache goes there because the live system's cache is
+in RAM and a group of a few gigabytes would fill it. The fetch's outcome goes with the index: on
+the live root's `update.state`, a `binhost ok` line with no index beside it would stop
+`kdos-sysupdated` fetching one for its `--refresh-after`, and Make It Yours in the same live
+session would find no package list.
 
 1. It runs `kdos update fetch --binhost-only`. This takes the medium's own release's binary-host
    index and not a newer release's, whose packages are built against a newer base.
@@ -2362,7 +2375,8 @@ The base image carries the firmware of the common graphics, Wi-Fi and sound devi
 `linux-firmware` is packages in the release's binary host. The Firmware step runs
 `kdos firmware sync --root /mnt/kinstall`. That command reads this machine's devices (the live
 system runs on the hardware being installed) and installs the firmware packages they name into
-the target, prebuilt, with `KDOS_UPDATE_CACHE` at the target's `/var/lib/kdos/binhost`.
+the target, prebuilt, with `KDOS_UPDATE_CACHE` at the target's `/var/lib/kdos/binhost` and
+`KDOS_UPDATE_STATE` at the target's `/var/lib/kdos/update.state`.
 
 The step uses the index the Packs step fetched, or fetches it with
 `kdos update fetch --binhost-only` when no native group was chosen, so it runs only after the
@@ -2847,7 +2861,9 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   (`TerminalBanner`), in the fixed-width font and the link colour, over a rule and the release's
   name, `PRETTY_NAME` from `/etc/os-release` ("KDOS 0.3 — Winter edition"), or "KDOS " and the
   release below where it has none (`Backend::readReleaseName`). A screen reader hears the release's
-  name alone. A window narrower than 700 pixels shows no banner.
+  name alone. The banner is hidden only in a window narrower than the installer's minimum width of
+  40 grid units (720 pixels at the default font), which happens only on a screen narrower than
+  that.
 - **The release.** The line "This installs KDOS %1." names the release on the medium
   (`Backend::release`). That is `VERSION` from `/etc/kdos-release`, or `VERSION_ID` and
   `+BUILD_ID` from `/etc/os-release` on a root with no release record (`Backend::readRelease`).

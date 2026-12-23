@@ -181,13 +181,14 @@ static int mkdir_private(const char *path)
 
 int box_private_dir(const char *box, char *out, size_t n)
 {
-	/* The proxy's socket is the longest fixed leaf and has to fit a
-	 * sockaddr_un under this directory; the Wayland sockets are checked by
-	 * kdos-boxsock, which knows their names. */
+	/* The proxy's bind path (.dbus-proxy.new, renamed onto the socket once
+	 * bound) is the longest fixed leaf and has to fit a sockaddr_un under
+	 * this directory; the Wayland sockets are checked by kdos-boxsock,
+	 * which knows their names. */
 	int w = snprintf(out, n, "%s/kdos/box/%s", box_rundir(), box);
 
 	if (w < 0 || (size_t)w >= n ||
-	    (size_t)w + 1 + sizeof(BOX_PROXY_LEAF) > 108)
+	    (size_t)w + 1 + sizeof("." BOX_PROXY_LEAF ".new") > 108)
 		return -1;
 	return 0;
 }

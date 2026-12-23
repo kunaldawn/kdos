@@ -551,7 +551,10 @@ app app.imagej           rt-gtk       imagej
 app app.gwyddion         rt-gtk       gwyddion
 app app.seaview          rt-gtk       seaview
 app app.igv              rt-gtk       igv
-app app.scilab           rt-sci       scilab
+# Debian's /usr/bin/scilab asks dpkg-architecture (dpkg-dev, which scilab
+# does not declare) for its library directory; without it Java looks in
+# /usr/lib//scilab, finds no JNI library and Scilab exits before its window.
+app app.scilab           rt-sci       scilab dpkg-dev
 app app.scipy-stack      rt-sci       python3-pandas python3-sympy python3-sklearn jupyter-notebook
 app app.heaptrack        rt-kde       heaptrack heaptrack-gui qt5-gtk-platformtheme
 app app.rr               base         rr
@@ -919,7 +922,7 @@ meta app.quadrapassel         Quadrapassel|Game|9833472|Fit falling blocks toget
 meta app.quantum-espresso     Quantum ESPRESSO|Science|546312192|Electronic-structure calculations and materials modelling with plane waves
 meta app.rr                   rr|Development|46336000|Record a program's execution and replay it deterministically under gdb
 meta app.rtklib               RTKLIB|Science|8186880|GNSS positioning: RTK and PPP processing of receiver data
-meta app.scilab               Scilab|Science|576863232|Scientific software for numerical computations
+meta app.scilab               Scilab|Science|665311232|Scientific software for numerical computations
 meta app.scipy-stack          Jupyter Notebook|Development|252770304|Interactive notebooks with pandas, SymPy and scikit-learn
 meta app.scribus              Scribus|Graphics|382471168|Open Source Page Layout and Desktop Publishing (DTP)
 meta app.seaview              SeaView|Science|2868224|Edits multiple sequence alignments and prints them in PostScript format.

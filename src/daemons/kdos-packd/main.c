@@ -625,6 +625,22 @@ static int fixture_adopt(const char *store, const char *mounts)
 	return 0;
 }
 
+/* `--fixture-install STORE NAME` is the `install` verb for a file in
+ * STORE's staging directory, with no index, and prints its answer. */
+static int fixture_install(const char *store, const char *name)
+{
+	char msg[512];
+	int rc;
+
+	kd_fixture = 1;
+	setenv("KDOS_PACK_STORE", store, 1);
+	setenv("KDOS_PACK_MEDIUM", "/nonexistent", 1);
+	kd_scan();
+	rc = kd_install(name, NULL, msg, sizeof(msg));
+	printf("%s %s\n", rc ? "err" : "ok", msg);
+	return rc ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
 	kb_set_progname("kdos-packd");
@@ -664,6 +680,10 @@ int main(int argc, char **argv)
 		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
 		return fixture_adopt(argv[2], argv[3]);
 	}
+	if (argc == 4 && !strcmp(argv[1], "--fixture-install")) {
+		quiet = getenv("KDOS_PACKD_VERBOSE") ? 0 : 1;
+		return fixture_install(argv[2], argv[3]);
+	}
 	if (argc > 1) {
 		fprintf(stderr, "usage: kdos-packd [--fixture STORE [MEDIUM]]\n"
 				"       kdos-packd --fixture-graft STORE ID [UID]\n"
@@ -672,6 +692,7 @@ int main(int argc, char **argv)
 				"       kdos-packd --fixture-userdir BASE REL UID\n"
 				"       kdos-packd --fixture-repair HOME UID\n"
 				"       kdos-packd --fixture-adopt STORE MOUNTS\n"
+				"       kdos-packd --fixture-install STORE NAME\n"
 				"       kdos-packd --fixture-overlay DIR UID [unmount|plain]\n"
 				"\nThe daemon takes no other argument. Talk to it\n"
 				"on %s; every verb takes an id out of the list it\n"

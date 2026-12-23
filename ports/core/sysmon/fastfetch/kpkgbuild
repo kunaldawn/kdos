@@ -10,11 +10,11 @@
 
 name        = fastfetch
 version     = 2.72.0
-release     = 2
+release     = 3
 source      = https://github.com/fastfetch-cli/fastfetch/archive/refs/tags/$version.tar.gz
 source      = config.jsonc
 sha256      = 7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7  fastfetch-2.72.0.tar.gz
-sha256      = f81b9b23d3d82f68bc82964ed2e6af1cdaba72eba69bd6cb44b80d4103be995b  config.jsonc
+sha256      = b3c462ad19f89261805c4408e0aba185f68fc65431d360b8ecd4a98f26ae91c4  config.jsonc
 description = System information tool, with the KDOS banner config
 homepage    = https://github.com/fastfetch-cli/fastfetch
 license     = MIT

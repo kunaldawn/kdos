@@ -1,5 +1,17 @@
-Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent background and ground, monospace clock, credit, KWin layout switcher, screen-reader chord and its start where the installer turned Orca on, fade through black, no Hibernate button where none is possible
+Subject: derive the KDOS greeter from the Breeze SDDM theme: KDOS mark, accent background and ground, monospace clock, credit, KWin layout switcher, screen-reader chord and its start where the installer turned Orca on, fade through black, no Hibernate button where none is possible, a password field the screen reader can name
 
+--- a/Login.qml
++++ b/Login.qml
+@@ -101,6 +101,9 @@
+             Layout.fillWidth: true
+ 
+             placeholderText: i18ndc("plasma-desktop-sddm-theme",  "@info:placeholder in textfield", "Password")
++            // Qt Quick gives a field in the password-edit state no name of
++            // its own; the screen reader needs one.
++            Accessible.name: placeholderText
+             focus: !showUsernamePrompt || lastUserName
+ 
+             // Disable reveal password action because SDDM does not have the breeze icon set loaded
 --- a/Main.qml
 +++ b/Main.qml
 @@ -13,6 +13,8 @@

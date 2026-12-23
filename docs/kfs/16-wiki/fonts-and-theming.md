@@ -194,7 +194,7 @@ and phosphor motion to windows, the login and the logout, and switches to the `p
 ```bash
 kdos phosphor on                    # --preset retro, --terminus for the Terminus face
 kdos phosphor status
-kdos phosphor off                   # puts back every key it changed
+kdos phosphor off                   # puts back every key it changed but the tuning
 ```
 
 `status` reports whether the mode is on. The switch on the KDOS Look page does the same as `on`

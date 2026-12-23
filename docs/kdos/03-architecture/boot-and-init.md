@@ -475,6 +475,8 @@ owns, a restamp also sets the menu's layout.
 
 The new block lands where the first owned line was. In a file with none, it lands immediately
 before the first entry, which is the only position both firmwares' parsers accept a global in.
+A menu that already carries the accent is not written at all, so re-applying the same accent
+leaves the FAT ESP untouched.
 
 **The text consoles.** It writes the accent's sixteen console colours to `/etc/vtrgb`, which
 `kdos-getty` loads onto each virtual terminal before the login prompt. The change shows at the next
@@ -691,7 +693,7 @@ other local disks  ufshcd-pci mtip32xx via-sdmmc toshsd
                    hpsa hptiop ipr ips isci megaraid megaraid_mbox
                    mpi3mr mvsas mvumi myrb myrs pm80xx pmcraid
                    smartpqi stex
-                   a100u2w am53c974 atp870u dc395x dmx3191d
+                   a100u2w atp870u dc395x dmx3191d
                    fdomain_pci initio aic7xxx aic79xx
 keyboards          hyperv-keyboard i2c-hid-acpi intel-lpss-pci
                    intel-lpss-acpi pinctrl-* (18 Intel drivers)
@@ -732,12 +734,15 @@ Notes on the groups in the list:
   missing here or unbuilt in `kdos.config`.
 - **Other local disks.** Every other driver this kernel builds for a disk inside the machine is
   carried too: Intel UFS storage on laptops (`ufshcd-pci`), the SATA and PATA chipsets that AHCI
-  and PIIX do not drive, the RAID, SAS and parallel SCSI host adapters, and QEMU's `am53c974`. They
-  add about 2.7 MB to the compressed initramfs, and each loads only where udev finds its device.
-  Two kinds are left out: the Fibre Channel, FCoE and iSCSI adapters, whose disks are on a storage
-  network, and four old SCSI cards whose drivers load firmware the initramfs does not hold
-  (`advansys`, `aic94xx`, `qla1280`, `wd719x`). The installer does not check a disk's controller,
-  so it installs to a disk behind one of them and that root is not found; see
+  and PIIX do not drive, and the RAID, SAS and parallel SCSI host adapters. They add about 2.7 MB
+  to the compressed initramfs, and each loads only where udev finds its device. Three kinds are
+  left out: the Fibre Channel, FCoE and iSCSI adapters, whose disks are on a storage network; four
+  old SCSI cards whose drivers load firmware the initramfs does not hold (`advansys`, `aic94xx`,
+  `qla1280`, `wd719x`); and the AMD Am53C974 (`am53c974`, QEMU's `-device am53c974`), whose driver
+  panics this kernel as it probes QEMU's controller. `/etc/modprobe.d/kdos-am53c974.conf`
+  blacklists it on the image too, so udev never loads it, and `testing/preflight.sh` fails while
+  it is carried or not blacklisted. The installer does not check a disk's controller, so it
+  installs to a disk behind one of them and that root is not found; see
   [Known gaps](../06-reference/known-gaps.md#a-disk-behind-a-network-storage-adapter-or-a-firmware-loading-scsi-card-installs-and-never-boots).
 - **Keyboards.** USB and PS/2 keyboards are built into the kernel. The others a disk passphrase
   can be typed on are modules carried here: Hyper-V's synthetic keyboard (`hyperv-keyboard`), and
@@ -2661,7 +2666,13 @@ daemon is reached on it by the name it owns.
 `elogind` and `accounts-daemon` are supervised `--restart-with dbus`, because a restarted system
 bus leaves each holding a name on a bus that is gone. A restarted elogind reads every session back
 from `/run/systemd`, but not a compositor's hold on its display and input devices, so a desktop that
-ran across an elogind restart is best logged out of. `40_elogind` exports
+ran across an elogind restart is best logged out of. The daemon `40_elogind` supervises is
+`/usr/local/lib/kdos/elogind-run`, which execs elogind. When elogind starts under a running SDDM
+and no session is open through SDDM (only the greeter's), it ends SDDM once the new elogind owns
+its name, and init's respawn of `kdos-dm` brings up a greeter that can log in: the old one, on a
+bus connection that is gone, takes a password and opens nothing. A session SDDM opened for a user
+(PAM service `sddm` or `sddm-autologin`) keeps SDDM running, because ending SDDM would end the
+session; a tty2 login does not. `40_elogind` exports
 `SYSTEMD_REBOOT_TO_BOOT_LOADER_ENTRY=1` for elogind; see [`kdos-bootctl`](#kdos-bootctl).
 
 Ports install more beside them, each from its `build.sh`. (A
@@ -3020,6 +3031,9 @@ ways:
   `--restart-with dbus`: its supervisor restarts it once the new bus is up (see
   [ksvc and service](../04-programs/kdos-command.md#ksvc-and-service)). NetworkManager brings
   `wpa_supplicant`, which left with the old bus, back by activation.
+- SDDM is not supervised by `ksvc` and does not reconnect. At the login screen, elogind's restart
+  ends it through `/usr/local/lib/kdos/elogind-run` and init starts a new one, with a working
+  greeter. Under a desktop session SDDM is left running, and the session is best logged out of.
 
 ### One DHCP client on the link
 

@@ -3119,7 +3119,6 @@ lsi-sas3 mpt3sas -
 hyper-v hv_storvsc -
 xen xen-blkfront XEN_BLKDEV_FRONTEND
 intel-ufs ufshcd-pci SCSI_UFSHCD_PCI
-qemu-am53c974 am53c974 SCSI_AM53C974
 hyper-v-keyboard hyperv-keyboard -
 i2c-hid-keyboard i2c-hid-acpi I2C_HID_ACPI
 intel-lpss-i2c intel-lpss-pci MFD_INTEL_LPSS_PCI
@@ -3130,6 +3129,21 @@ HBA
         bad "090_initramfs.sh" "the initramfs cannot reach a root or a keyboard behind:$hba_bad"
     else
         note "disk controllers" "every default controller's and keyboard's driver is carried"
+    fi
+    # A DRIVER THAT PANICS THE BOOT IS NEITHER CARRIED NOR AUTOLOADED. This
+    # kernel's esp_scsi takes a NULL pointer on QEMU's am53c974: a copy in the
+    # initramfs is loaded by its udev before any blacklist is read, and the
+    # image's udev loads it from /lib/modules unless modprobe.d blacklists it.
+    hba_panic=""
+    for hba_mod in am53c974; do
+        case "$hba_mods" in *" $hba_mod "*) hba_panic="$hba_panic $hba_mod(carried)" ;; esac
+        cat fs/etc/modprobe.d/*.conf 2>/dev/null | grep -qx "blacklist $hba_mod" \
+            || hba_panic="$hba_panic $hba_mod(not-blacklisted)"
+    done
+    if [ -n "$hba_panic" ]; then
+        bad "090_initramfs.sh" "a driver that panics the boot is loaded:$hba_panic"
+    else
+        note "panicking drivers" "am53c974 is neither in the initramfs nor autoloaded"
     fi
 else
     note "disk controllers" "skipped — 090_initramfs.sh or kdos.config not found"

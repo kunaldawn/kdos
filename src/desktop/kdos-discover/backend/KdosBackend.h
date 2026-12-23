@@ -139,7 +139,7 @@ private:
     // /ports/groups ($KDOS_GROUPS for a test), once, as the catalogue is
     // read: both come with the system version. Each meta port among a group's members is replaced by its
     // depends, read from the recipes beside the file
-    // (<dir>/core/<shelf>/<name>/kpkgbuild) as the installer reads them.
+    // (<dir>/core/<shelf>/<name>/kpkgbuild and build.sh) as the installer reads them.
     void readNativeGroups();
     void enqueue(KdosTransaction *transaction);
     void startNext();

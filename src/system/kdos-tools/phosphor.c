@@ -31,6 +31,10 @@
  * accent's switch writes a whole colour scheme, so its keys are recorded from
  * the scheme files, and `off` writes the records back after switching bone or
  * paper back, which would otherwise leave the scheme's keys behind.
+ * THE TUNING IS THE ONE EXCEPTION: [Effect-kdos_crt] Strength, Scanlines,
+ * Curve and Fullscreen, which `on --preset`, `preset` and `fullscreen` write,
+ * are never recorded, so `off` keeps them and the next `on` starts from the
+ * look last chosen.
  *
  * SOFTWARE RENDERING IS REFUSED BEFORE ANYTHING IS WRITTEN. The effect's
  * supported() is false on llvmpipe, where a full-screen pass per frame would

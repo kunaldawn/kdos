@@ -177,11 +177,13 @@ void bootctl_root_version(const char *root, char *out, size_t n);
 
 /* ── where things are ──────────────────────────────────────────────────── */
 
-/* $KDOS_UPDATE_STATE beats the default: the selftest, and kinstall's
- * resolution on the live medium (resolve.c), record the outcome away from the
- * machine's own and leave the update document alone (doc_refresh). The lock
- * and the last tree's signature live beside it. Removing the variable puts the
- * installer's resolution on the live root's state. */
+/* $KDOS_UPDATE_STATE beats the default: the selftest, kinstall's resolution
+ * on the live medium (resolve.c) and its Packs and Firmware steps (install.c,
+ * into the target's own) record the outcome away from the running machine's
+ * and leave the update document alone (doc_refresh). The lock and the last
+ * tree's signature live beside it. Removing the variable puts the installer's
+ * fetches on the live root's state, where a `binhost ok` with no index beside
+ * it stops kdos-sysupdated fetching one. */
 static const char *state_path(void)
 {
 	const char *e = getenv("KDOS_UPDATE_STATE");
@@ -3515,7 +3517,8 @@ static int tree_into_slot(const char *root, const char *mnt)
  * the root holds every package of the tree, or every file of the image, it
  * was filled from — never before. A release's name is written without its
  * tag's `v` (`v0.2.1` as `0.2.1`), the form 70_image/045_identity.sh gives
- * the image's own record; an image's manifest names the release by the tag.
+ * the image's own record; an image's manifest names a release by its tag
+ * and any other build by its commit, which release_form turns into `ver`.
  */
 static int release_fields(const char *mnt, const char *ver, const char *commit,
 			  const char *build_id, long long t, const char *how)
@@ -3580,15 +3583,15 @@ static void os_version_id(const char *root, char *out, size_t cap)
  * of one machine differently in System Versions and on the logout screen.
  * A tree records no dirty state of its own, so this form never carries
  * `-dirty`; release_record_name gives a slot of the running root's own
- * unnamed tree the running root's name instead.
+ * unnamed tree the running root's name instead. `raw` is the release's tag
+ * when `named`, else the commit's first twelve characters; a slot image's
+ * manifest names it the same way, so the image route records this form too.
  */
-static void release_version(const char *mnt, const char *tree, char *out,
-			    size_t cap)
+static void release_form(const char *mnt, const char *raw, int named,
+			 char *out, size_t cap)
 {
-	char raw[64], vid[48];
-	int named = 0;
+	char vid[48];
 
-	tree_version(tree, raw, sizeof(raw), &named);
 	if (named) {
 		kb_strlcpy(out, raw, cap);
 		return;
@@ -3600,6 +3603,17 @@ static void release_version(const char *mnt, const char *tree, char *out,
 		snprintf(out, cap, "%s+%s", vid, raw);
 	else
 		kb_strlcpy(out, raw, cap);
+}
+
+/* release_form's VERSION for a root filled from the ports tree `tree`. */
+static void release_version(const char *mnt, const char *tree, char *out,
+			    size_t cap)
+{
+	char raw[64];
+	int named = 0;
+
+	tree_version(tree, raw, sizeof(raw), &named);
+	release_form(mnt, raw, named, out, cap);
 }
 
 /*
@@ -3731,6 +3745,14 @@ enum { AB_CACHE = 1, AB_SOURCES = 2 };
 static int ab_enter(const char *mnt, const char *tree, const KpConf *c,
 		    int binds)
 {
+	/* A cache is made the first time something is downloaded into it, so
+	 * a machine that has never downloaded anything has none, and a bind
+	 * with no source fails the whole step: both sides of each cache bind
+	 * are made first. */
+	if (binds & AB_CACHE)
+		kb_mkdir_p(cache_dir());
+	if (binds & AB_SOURCES)
+		kb_mkdir_p(c->source_dir);
 	if (ab_bind(mnt, "/proc", "proc", 0) || ab_bind(mnt, "/sys", NULL, 0) ||
 	    ab_bind(mnt, "/dev", NULL, 0) || ab_bind(mnt, tree, NULL, 0) ||
 	    ((binds & AB_CACHE) && ab_bind(mnt, cache_dir(), NULL, 0)) ||
@@ -6574,6 +6596,21 @@ static int stop_deployed(Apply *ap)
 }
 
 /*
+ * The record of a root written from the slot image, in a slot or under
+ * --root. The manifest names an unnamed build by its tree's commit, which
+ * release_form turns into the record a fresh install of that image carries
+ * (`0.3+f556640ec2e5`); a release's tag is kept.
+ */
+static int image_release_fields(Apply *ap, const char *how)
+{
+	char iver[128];
+
+	release_form(ap->root, ap->version,
+		     !same_commit(ap->version, ap->itree), iver, sizeof(iver));
+	return release_fields(ap->root, iver, ap->itree, NULL, ap->itime, how);
+}
+
+/*
  * THE ARM: this machine's configuration, the tree, the version, the kernel,
  * the trial — the short half Discover shows no progress for. It takes only a
  * slot an acquire of THIS tree or image filled, so a slot from an older
@@ -6634,10 +6671,8 @@ static int arm_slot(Apply *ap, const char *how, int check_acquired, int try)
 		if (crc != 0)
 			return fail(ap, "build-failed", cwhy);
 	}
-	if (ap->from_image
-		? release_fields(ap->root, ap->version, ap->itree, NULL, ap->itime,
-				 how) != 0
-		: release_write(ap->root, ap->tree, how) != 0) {
+	if (ap->from_image ? image_release_fields(ap, how) != 0
+			   : release_write(ap->root, ap->tree, how) != 0) {
 		snprintf(why, sizeof(why), "slot %s's /etc/kdos-release could "
 			 "not be written", ap->L.slot);
 		return fail(ap, "build-failed", why);
@@ -6882,8 +6917,7 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 		 * or this image. */
 		if (ap.from_image) {
 			state_set("apply", "ok", "written from the slot image");
-			release_fields(ap.root, ap.version, ap.itree, NULL, ap.itime,
-				       "image");
+			image_release_fields(&ap, "image");
 		} else {
 			if (!ap.source)
 				state_set("apply", "ok",

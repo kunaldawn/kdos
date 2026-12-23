@@ -653,7 +653,8 @@ It is off for every new account and has no chord. Three things turn it on:
 - the Look page of the welcome tour;
 - System Settings' [KDOS Look](kdos-settings.md#kdos-look) page.
 
-`kdos phosphor off` puts back every key it changed, as the person's own file had it. The command is
+`kdos phosphor off` puts back every key it changed, as the person's own file had it, except the
+effect's tuning, which it keeps for the next `on`. The command is
 described in [The kdos command](kdos-command.md), and what the mode changes in the rest of the look
 in [Theming](../02-user-guide/theming.md). Why it is opt-in is in
 [Decisions](../01-philosophy/decisions.md#kdos-modern-with-phosphor-mode-on-request).
@@ -706,12 +707,17 @@ state and each output's last verdict:
 | Verdict | Meaning |
 |---|---|
 | `pass` | The frame went through the shader |
-| `capture` | A screenshot, a screencast or the colour picker: these get the plain picture, so a capture keeps true pixels |
 | `off` | The effect is not running on this output |
 | `refused (hdr)` | An HDR output: the shader's arithmetic assumes white at 1.0 |
 | `exempt (fullscreen)` | With `Fullscreen=false`, the active window is full screen on this output, which goes back to direct scanout, so a game or a video keeps it |
 | `aside (zoom)` | Zoom or the magnifier is on: a magnified picture is read without scanlines |
 | `cooldown` | A run-time failure put this output on the plain picture for a while, 5 seconds doubling to 60 and reset by a frame that passes |
+
+A screenshot, a screencast or the colour picker paints through a view of its own, with no output
+behind it. That frame always gets the plain picture, so a capture keeps true pixels, and it records
+no verdict: an output's line keeps the verdict of its last frame on screen, `pass` while Phosphor
+mode draws there, during a capture as before it. Look at the captured image, not the line, to see
+that a capture skipped the pass.
 
 While the pass runs on an output, that output gives up two things:
 

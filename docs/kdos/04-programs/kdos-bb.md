@@ -144,9 +144,21 @@ The exit status is the number a program hands back to the shell when it ends:
 | Exit status | Meaning |
 |---|---|
 | 0 | The demo finished, or you quit it |
-| 1 | An unrecognised argument; the summary was printed |
-| 2 | AAlib could not initialise an output driver |
+| 1 | An unrecognised argument; the summary was printed. Also a terminal ncurses cannot describe (see below) |
+| 2 | AAlib could not initialise any output driver |
 | 3 | AAlib could not initialise the keyboard |
+
+AAlib does not stop at the driver `-driver` names. A name it does not know prints
+`Driver <name> unknown`, and a driver that cannot start (`linux` without access to
+`/dev/vcsa`) is passed over. Either way AAlib tries its own drivers in turn: `linux`, `curses`,
+`stdout` and `stderr`. The last two write to a plain stream and always start, so status 2 is not
+reached in practice. The keyboard has two drivers, `linux` and `curses`, and no such fallback.
+
+Whenever the `curses` driver is tried, for the screen or the keyboard, on a terminal ncurses cannot
+describe, such as an unknown `TERM` or none at all, ncurses prints
+`ncurses: cannot initialize terminal type ($TERM="<value>"); exiting` and ends the program itself
+with status 1, before AAlib can try another driver. `TERM=linux` or `TERM=xterm-256color` in front
+of the command avoids it.
 
 ## Files
 

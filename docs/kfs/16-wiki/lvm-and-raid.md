@@ -110,7 +110,7 @@ system log (`mdadm.conf(5)`).
 **The RAID step of the initramfs**, from `script/phases/70_image/090_initramfs.sh`, assembles every
 array whose members it finds, on the live medium and on an installed system:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=742-750 pin=1019c6f0eacb -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=745-753 pin=1019c6f0eacb -->
 
 ## Usage
 
@@ -372,7 +372,7 @@ replace it as in [Replacing a failed disk](#replacing-a-failed-disk).
 ## Known gaps
 
 - [LVM volume groups are activated only at boot](../../kdos/06-reference/known-gaps.md#lvm-volume-groups-are-activated-only-at-boot)
-- [A root filesystem on LVM has been booted in one shape only](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-in-one-shape-only)
+- [A root filesystem on LVM has been booted only in a virtual machine](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-only-in-a-virtual-machine)
 - [`lsblk` shows a filesystem's type, label and UUID to root only](../../kdos/06-reference/known-gaps.md#lsblk-shows-a-filesystems-type-label-and-uuid-to-root-only)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   lvm2 has no SELinux labels

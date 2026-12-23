@@ -138,6 +138,28 @@ little or nothing there.
 Both are upstream behaviour of KWin and of the screen locker, and nothing in KDOS changes them.
 See [The screen reader](../02-user-guide/accessibility.md#the-screen-reader).
 
+### The lock screen's and the polkit dialog's password fields have no accessible name
+
+Qt Quick gives a field in the password-edit state no accessible name of its own, only one its QML
+sets with `Accessible.name`. Plasma's lock screen (`kscreenlocker_greet`, drawing plasma-desktop's
+`MainBlock.qml`) and the polkit agent's password dialog (`polkit-kde-authentication-agent-1`) set
+none, so each field reaches the accessibility bus with an empty name and the description
+"Password" ("Password…" in the polkit dialog). Orca speaks the description, so the field is
+announced, but a tool that finds controls by name does not find it. The login screen's field is
+named by KDOS's greeter theme.
+
+Both are upstream QML that KDOS does not patch; an explicit `Accessible.name` on each field closes
+it.
+
+### Screen recording has not been shown to record anything
+
+Spectacle's screen recording and the ScreenCast portal both read a PipeWire stream that KWin
+publishes for the screen. In every virtual machine the images have run in, on plain and on virgl
+graphics, the consumer fails to connect (`kpipewire_logging: PipeWire remote error: -2 target not
+found` in the log) and the recording holds no picture. A screenshot works. Whether recording works
+on a real GPU has not been tried, so this cannot yet be told apart from a limit of the emulated
+graphics.
+
 ### Orca reads a panel's description twice
 
 A Qt control with the panel role and a description is read as its name and then the description
@@ -558,6 +580,18 @@ cgroup, and the second login may not write there. Launch from the login that sta
 that login has stopped it ([`kdos-box stop <name>`](../04-programs/kdos-appbox.md#how-stop-ends-a-box)),
 the next launch starts it in the login it comes from.
 
+A box whose container records a limit starts only from a login whose cgroup belongs to the user,
+which is the graphical session's. `crun` makes a cgroup for a container that carries a `memory`,
+`cpus` or `pids` limit, and in a cgroup that root owns it refuses the start with `crun: cannot set
+limits without cgroups: create /sys/fs/cgroup/<session>/<id>: Permission denied`. `su - kdos`
+from root's console login is in root's cgroup. A profile that sets one of the three keys makes
+such a box, and so does every store box made by KDOS v0.2: its container records the unset `pids`
+as an explicit limit of `-1`, which `crun` treats as a limit, where a box made now records no
+limit. Start such a box from the Plasma session, where it starts with its writes intact.
+[`kdos-box remove <name>`](../04-programs/kdos-appbox.md#what-remove-keeps-and-deletes) and the
+next launch make it again with no limit, but a store box keeps its writes inside its container,
+and they go with it.
+
 ### A PulseAudio or portal capture in a box is named by the pid it claims
 
 PipeWire knows a client's process from its socket only when the program opened its own connection.
@@ -873,6 +907,25 @@ grafts it. The data arrives only through a [data pack](glossary.md#data-pack), w
 Discover offers a data row only while its pack is in the pack store or on the medium. To get the
 data, export the row as a pack and import it (`kdos-appbox export`, then `kdos-appbox import`).
 
+### A Tesseract language pack exported under v0.2 reaches boxes and not the host's `tesseract`
+
+A data pack carries its graft rows in its own signed metadata, and kdos-packd lands what the pack
+says, at its import and again at every start of a root that lacks the links. The
+`data.tesseract-langs` pack that v0.2 exported grafts its whole language directory to
+`/usr/share/tesseract-ocr/5/tessdata`. The host's `tesseract` reads `/usr/share/tessdata`, so on a
+machine that imported that pack, `tesseract --list-langs` lists only `eng` and `osd`, under v0.2
+and after the update alike. A box still reads all seven languages, through the pack's `boxgraft`
+row.
+
+A pack exported from 0.3's catalogue links each language file into `/usr/share/tessdata`. Build
+the row, export it again and import the result, which supersedes the v0.2 pack:
+
+```sh
+kdos-appbox install data.tesseract-langs
+kdos-appbox export tesseract.ktar data.tesseract-langs
+kdos-appbox import tesseract.ktar
+```
+
 ### Discover cannot tell a cancelled password from a refused account
 
 Discover runs an install through pkexec, which asks polkit, the service that decides who may
@@ -1183,22 +1236,38 @@ reported as *Unknown input format 'htm'* and yields no match.
 `rga --rga-adapters=-pandoc` drops the adapter, and the file is then searched as plain text. The
 other formats, `.html` included, are searched through pandoc.
 
-### A transcription has never been read back
+### Transcription has been read back from synthesised speech only
 
-Transcription turns recorded speech into text, here with `whisper-cli` and a model file. What is
-verified is the model check, the `whisper-cli` command line, starting it and its exit status, and
-that Dolphin offers *Transcribe* only while a model is found. What has not been done is running a
-transcription and checking its output.
+Transcription turns recorded speech into text, here with whisper.cpp's `whisper-cli` and a model
+file. Neither is on the image: `sudo kdos update install whisper.cpp` brings the program, and
+`sudo kdos update install whisper-model-base-en` or `kdos speech get` a model.
 
-The image carries `base.en` in `/usr/share/whisper.cpp/models`. Any other model is fetched by
-`kdos speech get`, which picks one from a table, checks its sha256 and writes it to
-`~/.local/share/whisper.cpp/models`.
+**What has been done.** On an installed machine with whisper.cpp, Piper and the `tiny.en-q5_1`
+model, `kdos speech say` spoke *the quick brown fox jumps over the lazy dog* into a WAV file and
+`kdos speech transcribe` wrote that sentence back, word for word, into the `.txt` beside it. A
+second run wrote a new `.txt` and left the first. Dolphin's *Transcribe* runs the same
+`kdos speech transcribe`.
+
+**What has not.** No recording of a human voice, and no file through Dolphin's menu, has been
+transcribed.
 
 ### Live transcription is a terminal program, not a desktop action
 
-`whisper-stream` is built and transcribes a microphone, and nothing on the desktop starts it.
-Dolphin's *Transcribe* runs `whisper-cli` over a file you already have. Both need the same model,
-and `base.en` ships.
+`whisper-stream` is part of the `whisper.cpp` package and transcribes a microphone, and nothing on
+the desktop starts it. Dolphin's *Transcribe* runs `kdos speech transcribe` over a file you already
+have. Both need a model, installed the same way.
+
+### Calligra Sheets draws cell text black on a dark colour scheme
+
+Calligra Sheets paints its grid in the colour scheme's view background, dark under every dark
+accent, and draws the text of a cell that names no font colour in black, so that text is all but
+invisible. The cell style's font colour reads as black when nothing sets it
+(`Style::fontColor()` in `sheets/core/Style.cpp`), so the code that would fall back to the
+scheme's text colour for an unset colour never runs. A colour a document does name, black
+included, is drawn as named, on the same dark grid.
+
+KDOS carries no patch for it. Pick a light accent with `kdos theme` while working in Sheets, or
+open the file in LibreOffice Calc or Gnumeric instead.
 
 ### The native applications have been opened, not used
 
@@ -1620,9 +1689,10 @@ does. A disk carrying LVM that is plugged in later shows no logical volumes unti
 lvm2's own hotplug activation runs through `systemd-run`, so it is built off and its udev rule is
 not installed.
 
-### A root filesystem on LVM has been booted in one shape only
+### A root filesystem on LVM has been booted only in a virtual machine
 
-The root filesystem can live on LVM, but only some arrangements have been booted.
+The root filesystem can live on LVM. Every arrangement below has been booted in a virtual machine,
+and none on physical hardware.
 
 **What has booted**, each in a virtual machine:
 
@@ -1635,16 +1705,21 @@ The root filesystem can live on LVM, but only some arrangements have been booted
 - The same erase install with the volume group inside a LUKS2 container, on UEFI and on BIOS
   firmware. It has booted slot A and then slot B; see
   [An encrypted root has been booted only on the two-slot layout in a virtual machine](#an-encrypted-root-has-been-booted-only-on-the-two-slot-layout-in-a-virtual-machine).
+- That erase install, on UEFI firmware, with its volume group extended over a second disk, slot
+  A's volume turned into a cached volume (`dm-cache`, writethrough) and slot B's into a thin
+  volume in a thin pool, both pools on the second disk, and a second volume group on a USB stick
+  mounted from `fstab`. Slot A and then slot B reached the login screen on their own root
+  volumes, and the second group's filesystem was mounted in each.
 
 **What has not booted:**
 
-- A thin or cached root, or a volume group spread over more than one disk. The initramfs carries
-  `thin_check`, `cache_check` and the thin, cache and snapshot targets for them.
 - The erase install of the two-slot layout, plain or encrypted, on physical hardware.
+- A root on an LVM RAID volume, or on a software RAID array that `mdadm` assembles.
 
 The installer lays out only one shape: a volume group of one physical volume on the target disk.
 On a disk large enough for two slots it holds `root_a`, `root_b`, swap and `home`. On a smaller
-one it holds `root_a` alone.
+one it holds `root_a` alone. A thin, cached or multi-disk arrangement is made afterwards with the
+LVM tools.
 
 See [Activating volume groups](../03-architecture/boot-and-init.md#activating-volume-groups).
 
@@ -1787,6 +1862,15 @@ but not these:
 The installer does not check the target disk's controller, so it installs to such a disk and the
 installed machine stops in the initramfs's rescue shell, its root not found. Install to a disk on
 another controller.
+
+The AMD Am53C974 (`am53c974`, QEMU's `-device am53c974`, the Tekram DC-390 and other PCscsi
+cards) is not driven at all. This kernel's `esp_scsi` takes a NULL pointer in `esp_reset_cleanup`
+while probing QEMU's controller ("Unexpected event 0, resetting"), and the panic stops a SeaBIOS
+boot of the live ISO; one UEFI boot did not panic, so it depends on timing. The initramfs does not
+carry the module and `/etc/modprobe.d/kdos-am53c974.conf` blacklists it, so the machine boots and
+the disk behind the controller is not seen. Driving it again needs a kernel whose `esp_scsi`
+survives that probe; whether upstream has fixed it is not checked. A disk on any other controller
+works, and a `modprobe am53c974` by hand loads the driver and risks the panic.
 
 ### Hyper-V's and I2C laptop keyboards have not typed a disk passphrase
 
@@ -2285,6 +2369,17 @@ compile for hours. Discover's progress for it is the lines [kpkg](glossary.md#kp
 manager, prints. There is no estimate of the time left and no count of the packages still to
 build, so a long build and a stuck one look the same until it ends.
 
+### An update already in the cache shows its size as Unknown
+
+When every file an update offers is already in `/var/lib/kdos/binhost`, `kdos update check`
+records a size of 0 in the update document. Discover's Updates list and its total then show the
+size as Unknown, not as nothing to download. Discover's `UpdateModel` shows Unknown for any size
+of 0 whatever the backend, and `kdos-sysupdated` writes no artifact size for it, since 0 is also
+what Discover reads from an artifact with no size. Showing it needs a second patch to Discover,
+offered upstream with the [size patch](../04-programs/discover.md#the-kdos-backend), to tell a
+known 0 from none. The update itself installs normally; the release text on More Info leaves out
+the amount to fetch.
+
 ### A Discover opened during an update shows the update on every page but Updates
 
 [Discover](../04-programs/discover.md#system-updates) takes up an update
@@ -2313,6 +2408,17 @@ Discover belongs to the running release, so this is the update from 0.2 to 0.3. 
 installed 0.2 machine updated to the 0.3 candidate, with the second prompt left open about 70
 seconds. The Discover of 0.3 waits for these answers with no time limit (see
 [System updates](../04-programs/discover.md#system-updates)).
+
+### `Acquire` on a slot left incomplete can answer after D-Bus's default timeout
+
+`kdos-sysupdated` answers `Acquire` only once `kdos update apply` has said `verified`, so that
+every refusal reaches the caller as the call's error. A slot an earlier update left incomplete is
+first checked with `kpkg check`, because the packages the check finds damaged are part of what
+the binhost must cover, and that check reads every file of the slot. It took 33 seconds on a
+virtual machine, past the 25 seconds a D-Bus caller waits by default. A caller using that default,
+`busctl call` among them, reports "Operation timed out" while the job runs on and succeeds;
+Discover waits with no time limit and is not affected. Call with a longer timeout
+(`busctl --timeout=300`), or wait for the job's `JobRemoved` signal.
 
 ### Data under /var/lib stays in the slot it was written in
 
@@ -2550,17 +2656,29 @@ room there. Only part of the cache clears itself:
 `sudo kdos update prune` removes the ones this root has installed
 ([The kdos command](../04-programs/kdos-command.md#kdos-update)). Nothing runs it on its own.
 
-### The installer's Slot B time left reads low, and its overall bar weighs it by the live system
+### The installer's copy time left strays on an A/B install, and its overall bar weighs Slot B by the live system
 
 The installer shows an overall bar for the whole install, beside each step's own progress. During
-the Slot B step both can mislead.
+the copies of an A/B install the time left can mislead, and during the Slot B step the bar can
+too.
 
-Slot B's step measures slot A after the Packs step, so its byte line is right. Its time left can
-read low: on a recorded A/B install of 0.3 the step took 29 seconds, the line said about five
-seconds left with seventeen to go, and it stood at `about 0:00:01 left` for the last eleven. The
-copy reaches most of its bytes while most of its files are still to come, and the estimate gives
-the files too little of the time. The selftest's bounds hold on the eight recorded installs it
-replays and not on this one, whose trace is the evidence for a change to the estimate.
+Each copy's byte line is right. Its time left is fitted on the copy's pace so far, and a pace that
+changes partway through the copy throws it out. On a recorded A/B install of 0.3 onto a virtual
+disk:
+
+- the root copy took 74 seconds. After a few seconds of small files it reached a run of large
+  ones, and the estimate charged the files left at the small files' cost, so at 25 seconds the
+  line said about 62 seconds left with 49 to go;
+- Slot B's copy took 45 seconds. Its first files and its large files went at up to 400 MB/s, and
+  from 15 to 29 seconds it copied half a gigabyte. The line said about 17 seconds left with 40 to
+  go, and stood at `about 0:00:01 left` from 21 seconds to the end.
+
+The selftest replays eight recorded installs within its bounds: from a fifth of the copy on, a
+quarter above the real time and 0.6 below it, and `0:00:01` for 4 seconds at most. This install
+falls outside them at every value of each of the estimate's constants in `kinstall-core.h`, varied
+alone. Its trace,
+`copy.trace` from the run's `KINSTALL_COPY_TRACE`, is the evidence for a change to how the
+estimate is made.
 
 The step's share of the whole bar is set before the install, from the live tree. So with native
 groups the bar spends longer in Slot B than its share says.
@@ -2987,8 +3105,24 @@ unmeasured, not as failed. The gate therefore proves nothing about a build tree 
 have been installed again. In the build tree measured for this page, every package is still
 unmeasured.
 
-Scanning that tree with `kpkg needs --scan` instead finds the base's QML and Python imports all
-met inside the base, and two edges that are not:
+Scanning that tree with `kpkg needs --scan` instead finds the base's Python imports all met inside
+the base. Its QML imports are met inside the base apart from modules no package installs, which
+the gate counts and does not fail, and which `kpkg needs --resolve` prints as `(nothing)`, exiting
+1:
+
+- modules a program registers in its own process: KWin's `org.kde.kwin` (in `kwin`,
+  `kdeplasma-addons`, `krohnkite` and KDOS's KWin effects and scripts), plasma-keyboard's
+  `org.kde.plasma.keyboard` and plasma-setup's `org.kde.plasmasetup`;
+- Qt Design Studio's `HelperWidgets` and `StudioTheme`, imported by the `designer/` files of
+  `qt6-qtdeclarative`, `qt6-qtgraphs` and `qt6-qtquick3d`, and Qt Quick 3D's lightmap viewer's
+  `LightmapFile`;
+- `org.kde.newstuff.core`, which `knewstuff`'s `QuestionAsker.qml` imports and no `qmldir`
+  declares;
+- `QtSystemInfo`, which `qt6-qtmultimedia`'s `Video.qml` names only inside a `/* */`
+  documentation comment: the scan reads every line that begins with `import` and does not skip
+  comments, so `kpkg needs --resolve qt6-qtmultimedia` prints `qml QtSystemInfo (nothing)`.
+
+Two edges are not met inside the base:
 
 - `libisoburn`'s `xorriso-tcltk` runs `#!/usr/bin/wish`, and Tk is not in the base (linkcheck,
   the check of what each program in a built tree reaches for, fails the same script).

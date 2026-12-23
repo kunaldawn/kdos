@@ -590,7 +590,7 @@ the names it passes.
 | `uuid <id>` | Print the image UUID derived from a pack id |
 | `extract-meta <pack> [--icon]` | Write the metadata blob, or the icon, to standard output |
 | `sign <pack> <key>` | Append a signature |
-| `verify <pack> [--keys DIR]` | Check the hash and the signatures; exits 2 on `HASH`, `BAD` or `NOKEY`, and on `NONE` when `KDOS_REQUIRE_SIG` is set |
+| `verify <pack> [--keys DIR]` | Check the hash and the signatures against `/etc/kdos/keys/packs`, or the keys in `DIR` (`--keys` stands on either side of the pack); exits 2 on `HASH`, `BAD` or `NOKEY`, and on `NONE` when `KDOS_REQUIRE_SIG` is set |
 | `restamp <pack>…` | Raise the footer format and re-take the digest |
 | `index <dir> [--sign key]` | Write the `PACKAGES` index for a directory of packs |
 | `delta <old> <new> [out.kdelta]` | Write the difference between two packs |
@@ -1067,7 +1067,8 @@ you follows from those flags:
   resource.)
 - It has a process namespace of its own, and so cannot see your processes, unless its profile
   says `processes = shared`.
-- `/tmp`, `$HOME` and `/dev/shm` are bound in.
+- `/tmp` and `$HOME` are bound in, and so is `/dev/shm` while it shares the host's IPC namespace;
+  with `ipc = private` its `/dev/shm` is its own.
 - `/run/media` is bound in, `rslave`, with a shared home: every USB stick and second disk udisks
   mounts there is readable and writable inside the box, including one mounted after the box
   started. A pack box or a store box with `home = private`, and a throwaway box, do not get it;

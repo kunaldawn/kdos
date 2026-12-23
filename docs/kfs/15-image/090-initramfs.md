@@ -368,7 +368,7 @@ stops.
 
 ### The module list
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-532 pin=75a6f7d6a849 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-535 pin=175db9044bf6 -->
 
 The list grows in groups:
 
@@ -379,8 +379,9 @@ The list grows in groups:
   BusLogic, and the LSI 53C895A of QEMU and Proxmox);
 - every other local-disk controller the kernel builds a driver for: Intel UFS, the SATA and PATA
   chipsets AHCI and PIIX do not drive, and the RAID, SAS and parallel SCSI adapters. The Fibre
-  Channel, FCoE and iSCSI adapters stay out, and so do `advansys`, `aic94xx`, `qla1280` and
-  `wd719x`, which load firmware the initramfs does not hold;
+  Channel, FCoE and iSCSI adapters stay out; so do `advansys`, `aic94xx`, `qla1280` and
+  `wd719x`, which load firmware the initramfs does not hold, and `am53c974`, whose driver panics
+  this kernel on QEMU's controller and which `/etc/modprobe.d/kdos-am53c974.conf` also blacklists;
 - the keyboards beyond USB and PS/2, which are built in: Hyper-V's synthetic keyboard, and an
   I2C-HID laptop keyboard with Intel LPSS and the Intel pinctrl drivers;
 - `vfat` and its two code pages for the ESP;
@@ -410,7 +411,7 @@ Three other parts of the tree have to agree with the list:
 
 ### The list on the image, and the module index
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=534-555 pin=28265998fce2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=537-558 pin=28265998fce2 -->
 
 The list is written to `/boot/initramfs.modules` in the root, one name per line. The `linux` port's
 `postinstall.sh` reads it when a later kernel is installed and builds that kernel's initramfs from
@@ -427,7 +428,7 @@ symbols against, and this call passes no `-e`.
 
 ## The init script
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=557-560 pin=1ad9e2d8fa1a -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=560-563 pin=1ad9e2d8fa1a -->
 
 The step holds the whole of `init` inside itself and writes it out as a file. How it does that
 explains the backslashes you will see in the next chapter.
@@ -444,11 +445,11 @@ The next chapter shows the script piece by piece as it stands in the step, backs
 `build/initramfs/init` is the same text with those escapes undone, and with every line that ends
 in a backslash joined to the next one, which an unquoted here-document also does.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1642-1643 pin=612d39e844dc -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1645-1646 pin=612d39e844dc -->
 
 ## Microcode
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1645-1681 pin=2374498df0b8 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1648-1684 pin=2374498df0b8 -->
 
 Microcode updates have to reach the processor very early in a boot. This part collects the Intel
 and AMD files and packs them so that the kernel finds them.
@@ -463,7 +464,7 @@ name the loader wants. An empty bundle stops the step, and so does an installed 
 package with no bundle. With neither, Intel processors keep the microcode their firmware loaded,
 and the step says so.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1683-1709 pin=1677e9d765a0 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1686-1712 pin=1677e9d765a0 -->
 
 The AMD containers come from [firmware-amd](#port-firmware-amd), one per processor family, and
 are concatenated into one file in the order the shell's glob sorts them (a glob is a file-name
@@ -477,7 +478,7 @@ least one vendor's file is in it. Why the archive must be uncompressed and first
 
 ## The udev check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1711-1770 pin=8d290eaeb14f -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1714-1773 pin=8d290eaeb14f -->
 
 This check removes the udev helpers and rules that cannot run in the initramfs, and stops the
 build if that would remove a rule the boot depends on.
@@ -507,7 +508,7 @@ If one of them would be removed, or is on the root and not in the initramfs, the
 
 ## The closure check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1772-1790 pin=efc9486cc771 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1775-1793 pin=efc9486cc771 -->
 
 This is the check every hand-written list above relies on. It makes sure that no program in the
 initramfs is missing a library.
@@ -524,7 +525,7 @@ Any gap stops the step with one line per program and library, in the form
 
 ## Packing
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1792-1800 pin=0b7432e9b2d1 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1795-1803 pin=0b7432e9b2d1 -->
 
 The last part turns the tree into one file.
 

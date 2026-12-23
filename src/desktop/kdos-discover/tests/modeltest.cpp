@@ -192,11 +192,18 @@ void ModelTest::nativeGroups()
     QCOMPARE(g[2].title, u"bare"_s);
     QVERIFY(g[2].members.isEmpty());
 
-    // A meta port is a recipe with no `source =`: it installs its depends.
+    // A meta port is a recipe with no `source =` and no build.sh command: it
+    // installs its depends.
     QCOMPARE(metaPortMembers("name = kde-gear-games\nversion = 1\ndepends = kpat  kmines\n"), (QStringList{u"kpat"_s, u"kmines"_s}));
     QVERIFY(metaPortMembers("name = gimp\nsource = gimp.tar.xz\ndepends = gtk3\n").isEmpty());
     QVERIFY(metaPortMembers("# depends = x\nname = y\n").isEmpty());
     QVERIFY(metaPortMembers(QByteArray()).isEmpty());
+    // A recipe with no source whose build.sh runs a command installs files
+    // of its own (noto-cjk-prefer-zh) and is no meta port; a build.sh that
+    // is the banner alone keeps one.
+    const QByteArray prefer = "name = noto-cjk-prefer-zh\ndepends = noto-cjk\n";
+    QVERIFY(metaPortMembers(prefer, "#!/bin/bash\n# banner\n\ninstall -dm755 $PKG/etc/fonts/conf.d\n").isEmpty());
+    QCOMPARE(metaPortMembers(prefer, "#!/bin/bash\n# banner\n\n"), (QStringList{u"noto-cjk"_s}));
 }
 
 // Every lane has its label, the plan's five words, and its explanation.

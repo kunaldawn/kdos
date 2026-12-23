@@ -24,17 +24,25 @@
 # would survive only in a service manager's file store, and ksvc keeps none,
 # so a desktop running across an elogind restart is best logged out of.
 #
+# THE DAEMON IS /usr/local/lib/kdos/elogind-run, which execs elogind. When
+# elogind starts under a running SDDM with no session open through it — the
+# login screen up when the bus or elogind restarted — it ends sddm once the
+# new elogind owns its name, and init's respawn of kdos-dm brings up a greeter
+# that can log in. The old one, on a dead bus connection, takes a password and
+# opens nothing. With a session open through SDDM nothing is ended.
+#
 # Its configuration is /etc/elogind/logind.conf.d/50-kdos.conf and
 # /etc/elogind/sleep.conf.d/50-kdos.conf; the runtime directories under
 # /run/user are turnstile's, not elogind's.
 
 NAME="elogind"
-DAEMON="/usr/lib/elogind/elogind"
+DAEMON="/usr/local/lib/kdos/elogind-run"
+ELOGIND="/usr/lib/elogind/elogind"
 
 case "$1" in
     start)
-        if [ ! -x "$DAEMON" ]; then
-            echo "[SKIP] $NAME: $DAEMON not found"
+        if [ ! -x "$ELOGIND" ]; then
+            echo "[SKIP] $NAME: $ELOGIND not found"
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
@@ -58,8 +66,8 @@ case "$1" in
         fi
         unset _drop
         # In the foreground (no --daemon), so the supervisor watches the
-        # daemon itself; its comm is then `elogind`, the name kdos-oomd
-        # protects.
+        # daemon itself; elogind-run execs it, so its comm is `elogind`, the
+        # name kdos-oomd protects.
         #
         # SYSTEMD_REBOOT_TO_BOOT_LOADER_ENTRY=1 makes login1's
         # RebootToBootLoaderEntry the file `kdos-bootctl try` writes,

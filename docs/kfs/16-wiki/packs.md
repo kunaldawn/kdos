@@ -159,8 +159,8 @@ Use these commands to check that the daemon is running and to see which packs it
 
    - the store, medium and staging directories;
    - the `retain` count;
-   - the mount route, which is `file-backed` or `loop device`, and `not yet used` before the
-     first mount;
+   - the mount route, which is `file-backed` or `loop device`, and `not yet used` until a
+     pack is mounted or a restart adopts a mounted one;
    - how many packs are installed, available and mounted;
    - each composed box.
 

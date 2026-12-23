@@ -457,7 +457,7 @@ static void plan_dump(int json)
 		ki_part_name(cfg.disk, bb, bbn, sizeof(bbn));
 
 	if (!json) {
-		printf("keymap        %s\n", cfg.keymap);
+		printf("keymap        %s\n", ki_console_keymap());
 		printf("timezone      %s (%s)\n", cfg.tz_label, cfg.tz);
 		printf("disk          %s   plan %s   fs %s\n", cfg.disk,
 		       plan_name(), cfg.fstype);
@@ -534,7 +534,7 @@ static void plan_dump(int json)
 					    : "automatic");
 		printf("screen reader %s\n",
 		       cfg.screen_reader ? "on, from the login screen" : "off");
-		printf("keyboard      %s%s%s%s%s\n", cfg.keymap,
+		printf("keyboard      %s%s%s%s%s\n", ki_console_keymap(),
 		       cfg.xkb_layout[0] ? ", session " : "", cfg.xkb_layout,
 		       cfg.xkb_variant[0] ? " " : "", cfg.xkb_variant);
 		printf("theme         %s   desk %s   appbox %s\n", cfg.theme,
@@ -582,7 +582,7 @@ static void plan_dump(int json)
 
 	KbBuf b = {0};
 	kb_buf_str(&b, "{\n  \"keymap\": ");
-	kb_json_str(&b, cfg.keymap);
+	kb_json_str(&b, ki_console_keymap());
 	kb_buf_str(&b, ", \"timezone\": ");
 	kb_json_str(&b, cfg.tz);
 	kb_buf_str(&b, ", \"timezone_label\": ");

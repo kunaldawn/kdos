@@ -27,7 +27,10 @@
  * release index names, a package the binhost does not cover, a slot that
  * cannot be mounted — is
  * learned before the reply: `kdos update apply` writes `verified` or
- * `refused <reason>` first, and only `verified` creates the job.
+ * `refused <reason>` first, and only `verified` creates the job. A slot an
+ * earlier run left incomplete is checked before that word, since what the
+ * check finds damaged must be covered too, so a reply can come after D-Bus's
+ * default 25 seconds; Discover calls with no timeout.
  *
  * JOBREMOVED IS SENT ONLY FOR A JOB THIS DAEMON REPLIED WITH. Discover ends
  * whatever transaction it is waiting on at the first JobRemoved it sees,

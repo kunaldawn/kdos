@@ -101,7 +101,7 @@ built, which no line of the table names. Every key and line is described in
 image's, and keeps every shipped one. The code that writes them is in
 `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3375-3409 pin=3700d7bc6497 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3384-3418 pin=3700d7bc6497 -->
 
 So an installed `fstab` holds, in order:
 
@@ -365,7 +365,7 @@ the running kernel are not installed.
 
 - [`lsblk` shows a filesystem's type, label and UUID to root only](../../kdos/06-reference/known-gaps.md#lsblk-shows-a-filesystems-type-label-and-uuid-to-root-only)
 - [An NFSv3 mount needs `-o nolock`](../../kdos/06-reference/known-gaps.md#an-nfsv3-mount-needs--o-nolock)
-- [A root filesystem on LVM has been booted in one shape only](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-in-one-shape-only)
+- [A root filesystem on LVM has been booted only in a virtual machine](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-only-in-a-virtual-machine)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   ntfs-3g reads no boot geometry from `libhd`, and btrfs-progs cannot convert a ReiserFS volume
 

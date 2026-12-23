@@ -7,6 +7,11 @@ the key `ports/publish --release` signs each system release with, kept in
 build/keys/ on the machine that builds and never in git. An image built
 without that key carries none, and fetches no tree.
 
-A ring of its own, for the reason packs/ is one: a key that vouches for
-recipes must not thereby vouch for packages or packs, and the reverse.
+A ring of its own, for the reason packs/ is one: a key copied in here
+vouches for recipes and for no package or pack, and a key in the package or
+pack ring vouches for no recipe tree. A key trusted for two purposes is a
+file in each ring. The release key is one: it also signs the release index,
+so the image carries it in /etc/kdos/keys as well, where like every key there
+it verifies the release index, the binhost index, package signatures and the
+slot image's manifest.
 Adding a key is copying a file in; removing trust is deleting one.

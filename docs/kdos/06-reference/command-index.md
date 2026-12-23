@@ -167,7 +167,7 @@ links to its section of [The kdos command](../04-programs/kdos-command.md).
 | [`kdos restarts`](../04-programs/kdos-command.md#kdos-restarts) | Which running processes still use code an upgrade replaced or removed |
 | [`kdos march`](../04-programs/kdos-command.md#kdos-march) | Measure per-machine optimisation (`probe`, `run PORT…`) and read the recorded verdicts (`report`) |
 | [`kdos cve`](../04-programs/kdos-command.md#kdos-cve) | Which pinned versions carry known vulnerabilities, from an offline database |
-| [`kdos report`](../04-programs/kdos-command.md#kdos-report) | One redacted file for a bug report: the release, doctor, the slots, the hardware, the install, update and app records and the logs' tails, under 20 MiB; `sudo` adds root's logs, `--out FILE` names the file |
+| [`kdos report`](../04-programs/kdos-command.md#kdos-report) | One redacted file for a bug report: the release, doctor, the slots, the hardware, the install, update and app records and the logs' tails, under 20 MiB; `sudo` adds root's logs, `--out FILE` names the file, which must not exist yet |
 | [`kdos update`](../04-programs/kdos-command.md#kdos-update) | Keep the system up to date: `check` what is behind the signed ports tree, the binhost and the newest slot image (`--json`); `fetch` the newest signed ports tree and release index (`--binhost-only` the binhost index alone); `install PORT\|GROUP` with what it lacks, prebuilt or built here (`--prebuilt`, `--source`, `--build-deps=prebuilt\|source`, `--keep MiB`, `--root DIR`; `--pending` what the installer could not finish, `--dev` the development files the image left out); `remove PORT` and the packages only it needed, and prunes the binhost cache (`--dry-run`); `removable` lists what `remove` can take; `prune` empties the binhost cache of the packages installed here (`--dry-run`); `groups` lists every group and its download size; `apply` writes the update into the inactive A/B slot (`--source` builds it here); `notes` prints the release notes; `theme` re-applies the accent to your home directory |
 | [`kdos firmware sync`](../04-programs/kdos-command.md#kdos-firmware) | Install the vendor firmware ports this machine's devices and kernel log ask for, prebuilt; `--dry-run` (`--json`) names each and why, `--all` every vendor port, `--root DIR` into another root |
 | [`kdos image`](../04-programs/kdos-command.md#kdos-image) | Signed whole-slot images: `make`, `verify`, `unpack` into a root, `carry` what a slot keeps from the running one, and `settle` a root's kept `/etc` defaults |
@@ -377,8 +377,8 @@ own:
 
 - It may come before the command word (`kpkg --root <path> <command> …`) for every command that
   reads a root.
-- Before a command that reads none, it prints `kpkg: option '--root' is not for '<command>'` and
-  exits 2.
+- Before a command that reads none, it prints
+  `kpkg: option '--root' is not for '<command>' — try: kpkg help` and exits 2.
 - An unknown option in that position prints `kpkg: unknown option '<word>' — try: kpkg help` and
   exits 2.
 - A `--root` that does not exist or is not a directory, a regular file included, is

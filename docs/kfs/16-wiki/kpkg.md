@@ -595,7 +595,7 @@ overlay.
     `kpkg: unknown option '<word>' — try: kpkg help` and exits 2.
   - Only `install`, `remove`, `list`, `info`, `check`, `facets`, `needs` and `binhost` read a
     root. A leading `--root` before any other command prints
-    `kpkg: option '--root' is not for '<command>'` and exits 2.
+    `kpkg: option '--root' is not for '<command>' — try: kpkg help` and exits 2.
   - An install-only option before a command other than `install` is refused the same way.
 - `kpkg check` reads the record taken after the package's install hook ran, so a mode a hook sets
   is not a finding. An install hook is a script a package runs when it is installed.

@@ -23,7 +23,7 @@
  *                          application writes is destroyed with the container
  *   devices, processes, ipc = private, and a /tmp of its own: no camera, no
  *                          view of the session's processes or of what the
- *                          host keeps in /tmp
+ *                          host keeps in /tmp and /dev/shm
  *   the file, read-only    bound into the box at its own path and nothing
  *                          beside it, so a document cannot reach its folder
  *

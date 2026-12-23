@@ -2426,9 +2426,11 @@ private Q_SLOTS:
         write(dir.filePath(QStringLiteral("main.qml")),
               "import QtQuick\n"
               "import QtQuick.Window\n"
+              "import org.kde.kirigami as Kirigami\n"
               "import org.kdos.installer\n"
               "Window {\n"
               "    width: 900; height: 700; visible: true\n"
+              "    readonly property real gridUnit: Kirigami.Units.gridUnit\n"
               "    property alias page: pageItem\n"
               "    function setProbe(p) { Backend.probe = p; }\n"
               "    WelcomePage { id: pageItem; anchors.fill: parent }\n"
@@ -2483,8 +2485,9 @@ private Q_SLOTS:
         QCOMPARE(memory->property("visible").toBool(), false);
 
         /* The machine is a readout beside the banner, which carries the
-         * release's name; a window under 700 px keeps the readout and
-         * drops the banner. */
+         * release's name; a window held under the installer's own minimum
+         * width (40 grid units, Main.qml), which only a narrower screen
+         * does, keeps the readout and drops the banner. */
         QObject *banner = page->findChild<QObject *>(QStringLiteral("banner"));
         QVERIFY(banner);
         QObject *machine = page->findChild<QObject *>(QStringLiteral("machine"));
@@ -2494,10 +2497,12 @@ private Q_SLOTS:
         QVERIFY(machine->property("visible").toBool());
         auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
         QVERIFY(window);
-        window->setWidth(640);
+        const int least = qRound(window->property("gridUnit").toReal() * 40);
+        QCOMPARE(banner->property("minimumWindowWidth").toInt(), least);
+        window->setWidth(least - 1);
         QTRY_VERIFY(!banner->property("visible").toBool());
         QVERIFY(machine->property("visible").toBool());
-        window->setWidth(900);
+        window->setWidth(least);
         QTRY_VERIFY(banner->property("visible").toBool());
 
         /* A filter that leaves the chosen zone out keeps it chosen: the

@@ -182,7 +182,8 @@ The pages, in order, and what each one shows or asks:
 **Welcome**
 
 - The KDOS banner and the release's name, such as `KDOS 0.3 — Winter edition`, in block letters
-  drawn with text characters. A window narrower than 700 pixels leaves the banner out.
+  drawn with text characters. A screen too narrow for the installer's smallest window leaves the
+  banner out.
 - Which release goes on the disk, such as `This installs KDOS 0.3.`, in the form `kdos version`
   and the boot splash use.
 - The time zone, from tzdata's list with UTC first. (tzdata is the standard database of the
@@ -904,9 +905,9 @@ The page shows two lists, the ESP and the root, and a checkbox to reformat the E
   and the initramfs (the small system the kernel starts first, which finds and mounts the root)
   carries `thin_check` and `cache_check` for them. Their internal volumes are not listed.
 
-A plain LVM root has been booted in a virtual machine; an encrypted, thin or cached one has not;
-see [Known
-gaps](../06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-in-one-shape-only).
+Plain, encrypted, thin and cached LVM roots, and a volume group over two disks, have been booted
+in a virtual machine, and none on physical hardware; see [Known
+gaps](../06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-only-in-a-virtual-machine).
 
 The reuse plan refuses as the root:
 

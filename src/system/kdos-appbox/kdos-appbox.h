@@ -366,8 +366,9 @@ void box_ledger_add(const char *box, const char *launcher, int argc,
  * launch ledger, for as long as the box's container runs. Started detached
  * by a launch; a second one for the same box exits at once. */
 int  cmd_keeper(const char *box);
-/* Start the keeper if none runs, and wait for the proxied bus. 0 when the
- * box's bus answers at BOX_PROXY_LEAF, -1 with `why` filled otherwise. */
+/* Start the keeper if none runs, and wait for the proxied bus, one that owns
+ * the application id of every launcher the box has. 0 when the box's bus
+ * answers at BOX_PROXY_LEAF, -1 with `why` filled otherwise. */
 int  keeper_ensure(const char *box, char *why, size_t n);
 /* The xdg-dbus-proxy arguments after the two addresses, for `p`. Pure: what
  * `--selftest` asserts the policy against. Returns how many were written;

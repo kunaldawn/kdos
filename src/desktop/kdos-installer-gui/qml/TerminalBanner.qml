@@ -16,8 +16,11 @@
  * the interface face.
  *
  * The art is a picture to a screen reader, which hears the release alone.
- * It needs about 33 columns, and a window narrower than `minimumWindowWidth`
- * has no room to spare for it: there it is hidden and takes no space.
+ * It needs about 33 columns beside the page's readout. `minimumWindowWidth`
+ * is the installer window's own minimum width (Main.qml's, 40 grid units),
+ * so the art shows at every size the window can be made; the window is
+ * narrower only on a screen narrower than that minimum, which has no room
+ * to spare for it, and there it is hidden and takes no space.
  */
 
 import QtQuick
@@ -30,7 +33,7 @@ ColumnLayout {
     id: banner
 
     property string release: Backend.releaseName
-    property int minimumWindowWidth: 700
+    property int minimumWindowWidth: Kirigami.Units.gridUnit * 40
 
     readonly property string art: "██╗  ██╗██████╗  ██████╗ ███████╗\n"
                                 + "██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝\n"

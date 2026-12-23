@@ -2938,8 +2938,12 @@ static const char *index_why(void)
 
 /* THE CACHE IS THE TARGET'S OWN: the live system's is in RAM, and a group of a
  * few gigabytes downloaded there would fill it. The installed machine then
- * starts with its release's index in place. KDOS_UPDATE_CACHE stays set until
- * the Firmware step ends, so every `kdos` between reads and writes there. */
+ * starts with its release's index in place. The fetch's outcome goes into the
+ * target's update.state beside it: on the live root's, a `binhost ok` with no
+ * index under it stops kdos-sysupdated fetching one for its --refresh-after,
+ * and Make It Yours in the same live session finds no package list. KDOS_UPDATE_CACHE and
+ * KDOS_UPDATE_STATE stay set until the Firmware step ends, so every `kdos`
+ * between reads and writes there. */
 static const char *cache_path(void)
 {
 	static char cache[512];
@@ -2951,8 +2955,12 @@ static const char *cache_path(void)
 static int fetch_index(void)
 {
 	const char *cache = cache_path();
+	char state[512];
 
+	snprintf(state, sizeof(state), "%s/var/lib/kdos/update.state",
+		 packs_root);
 	setenv("KDOS_UPDATE_CACHE", cache, 1);
+	setenv("KDOS_UPDATE_STATE", state, 1);
 	if (index_state < 0) {
 		char *fetch[] = { "kdos", "update", "fetch", "--binhost-only",
 				  NULL };
@@ -3264,6 +3272,7 @@ static void do_firmware(void)
 		     cfg.dry_run ? "would install" : "installed");
 	}
 	unsetenv("KDOS_UPDATE_CACHE");
+	unsetenv("KDOS_UPDATE_STATE");
 	emit('P', "1");
 }
 

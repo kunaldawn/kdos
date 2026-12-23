@@ -395,7 +395,9 @@ its title, such as *Graphics, photos and 3D*. A group both files name is one pag
 Prebuilt or Built from source, beside its boxed applications, each with its label.
 
 The backend reads `/ports/groups` once, as it reads the catalogue. A member can be a meta port,
-which is a recipe with no `source =`, such as `kde-gear-games`. The backend replaces a meta port by
+which is a recipe with no `source =` whose `build.sh` runs no command, such as `kde-gear-games`. A
+port with no source whose `build.sh` writes files, such as `noto-cjk-prefer-zh`, is a member of its
+own. The backend replaces a meta port by
 the ports it depends on, read from the recipes beside the file as the installer reads them. A port
 is on the page of every group that installs it. `$KDOS_GROUPS` names another file, for a test.
 
@@ -526,8 +528,8 @@ pack. Four kinds of file open as a page that installs nothing. The backend repor
 
 - A tar whose `SELECTION` names no application opens as a page that says "This file is not a KDOS
   set.".
-- A `.ktar` that is no readable tar opens as one that says "This file is not a readable .ktar
-  archive.".
+- A `.ktar` that is no readable tar, a file shorter than one 512-byte tar block included, opens as
+  one that says "This file is not a readable .ktar archive.".
 - A file `kdos-pack extract-meta` cannot read opens as one that says "This file is not a KDOS
   pack, or it is damaged.".
 - A pack `kdos-pack extract-meta` reads but `kdos-pack verify` refuses, because its payload or its
@@ -1295,9 +1297,12 @@ AppStream's description markup, so no Markdown mark reaches the page:
   metadata licence. More Info's Licenses field shows it as MIT through `sysupdate-licenses.patch`.
   Upstream's sysupdate resource hands the page bare strings, which it shows as nothing.
 - **Size.** The offered release carries its size as the download size of an artifact. The backend
-  reads it through `sysupdate-size.patch`, so the Updates list and its total show it. Only an
-  update document with no size leaves the field out of the page, since `localhost:3129`, the size
-  service Discover asks then, has nothing listening.
+  reads it through `sysupdate-size.patch`, so the Updates list and its total show it. An update
+  document with no size, or a size of 0, leaves the artifact out, and the Updates list and its
+  total show the size as Unknown. Discover then asks `localhost:3129`, a size service with nothing
+  listening, and it shows Unknown for any size of 0 whatever the backend. A size of 0 is an offer
+  whose files are all in the cache already; see
+  [Known gaps](../06-reference/known-gaps.md#an-update-already-in-the-cache-shows-its-size-as-unknown).
 
 **Warnings.** When the update document records a problem, the KDOS backend puts a warning above the
 Updates page's list. It names where the failed step looked and adds what failed (the document's
@@ -1318,8 +1323,9 @@ Where the warning says the step looked:
   3. "the binary host".
 
   It never names the channel, which is another place.
-- An apply problem whose `detail` begins with a release-index path under `binhost/` is about a
-  package the update downloaded from the binary host. It names the binary host as a `binhost-`
+- An apply problem whose `detail` begins with a release-index path under `binhost/`, or names the
+  binhost index, is about a package the update downloaded from the binary host or the signed index
+  it was chosen by. It names the binary host as a `binhost-`
   problem does, in the apply's own sentence: "The last update installed nothing: what it fetched
   from file:///root/bhc does not verify against this computer's keys.
   (binhost/turnstile-0.1.11-2.tar.xz does not match the signed release index)".

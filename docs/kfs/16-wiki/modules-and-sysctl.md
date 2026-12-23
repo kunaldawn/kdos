@@ -90,7 +90,7 @@ their own:
 
 The installer writes its file from the time zone's country:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3497-3505 pin=3184ffec99de -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3506-3514 pin=3184ffec99de -->
 
 kdos-settingsd writes the same `options cfg80211` line when the zone changes. For a zone with no
 country, such as `UTC`, it removes the file. What the country changes is on

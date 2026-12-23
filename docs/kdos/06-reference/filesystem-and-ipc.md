@@ -67,9 +67,9 @@ whether the file is already there on a fresh system.
 | `timers.d/` | The system's periodic jobs, plus a `README` | yes: `10-update-check.timer` and `20-fstrim.timer` |
 | `user-services/` | Every user's own services, `NN_name.sh`, which `ksvc` runs as the user from the first login to the last | yes: `10_dbus`, `15_ssh-agent`, `20_pipewire`, `21_wireplumber`, `22_pipewire-pulse`, `25_mpd` (which starts nothing until the `mpd` package is installed and an `mpd.conf` exists in `~/.config/mpd/`, `~/.mpdconf`, `~/.mpd/` or `/etc/`), `30_timers`, `40_boxes` |
 | `user-services/timers.d/` | Periodic jobs every user's `timers` service runs | yes: `40-box-gc.timer` |
-| `keys/` | Trusted keys for host packages, the binhost index, the slot image manifest and the release index that finds them | yes, with no keys: only a `README` stating the policy |
+| `keys/` | Trusted keys for host packages, the binhost index, the slot image manifest and the release index that finds them | yes: a `README` stating the policy, and the build's own `kdos-binhost.pub` and `kdos-release.pub`, each when the build had that key |
 | `keys/packs/` | Trusted keys for application packs | yes, one key: `kdos-packs.pub` |
-| `keys/tree/` | Trusted keys for the ports tree `kdos update fetch` installs, and the slot image's manifest | yes: a `README`, and `kdos-release.pub` when the build had a release key |
+| `keys/tree/` | Trusted keys for the ports tree `kdos update fetch` installs | yes: a `README`, and `kdos-release.pub`, the same key as in `keys/`, when the build had a release key |
 | `update.conf` | Where `kdos update` takes a newer tree, binhost and slot image from, and what an armed slot keeps (`tree`, `binhost`, `image`, `carry`) | no: create it |
 | `accent` | The accent name, so the boot splash and the login screen wear it before anyone logs in | yes, written by the build with the default accent; the installer and `kdos-powerd` rewrite it |
 | `autologin-xdg/` | A `kscreenlockerrc` read by an automatic login alone, which starts that session locked | no: written by the installer on a single-account encrypted machine that logs in by itself |
@@ -201,7 +201,10 @@ instead.
 
 - `session-common.sh`, sourced by `kdos-session-wrapper` and Plasma's environment script;
 - `timers.sh`, the timer-table parser;
-- `user-timers`, the daemon of the `timers` user service.
+- `user-timers`, the daemon of the `timers` user service;
+- `elogind-run`, the daemon `40_elogind.sh` supervises: it execs elogind, and when elogind starts
+  under a running SDDM with no session open through it, ends SDDM so that init starts a working
+  greeter.
 
 ### `/var/lib/kpkg/` — the host package database
 
@@ -556,7 +559,7 @@ members of `wheel` may use it. It accepts thirteen verbs.
 | `rollback` | A pack ID | |
 | `graft` | A data pack ID | |
 | `ungraft` | A data pack ID | |
-| `status` | none | The store, medium and staging directories, the retention count, how packs are mounted (`file-backed`, `loop device`, or `not yet used` before the first mount), pack and box counts, and each composed box's merged root, marked `ephemeral` or `persistent` |
+| `status` | none | The store, medium and staging directories, the retention count, how packs are mounted (`file-backed`, `loop device`, or `not yet used` until a pack is mounted or a restart adopts a mounted one), pack and box counts, and each composed box's merged root, marked `ephemeral` or `persistent` |
 | `ping` | none | Liveness |
 
 `status` publishes the staging directory and the retention count, so a client writing a download

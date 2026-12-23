@@ -41,8 +41,9 @@
 #              refuses it, and so is a Conflicts or Breaks a package the
 #              layer installs declares and apt would leave standing;
 #   recommends a row that names a package NEEDED lists names, or pulls,
-#              each package it lists: what the program only recommends and
-#              cannot work without, which a store build does not install;
+#              each package it lists: what the program only recommends, or
+#              runs without declaring, and cannot work without, which a
+#              store build does not install;
 #   ships      every `cmd` names a file under a bin directory of a package in
 #              the row's closure, every `args` program likewise, every
 #              `graft` and `boxgraft` source is a file or a directory the
@@ -121,12 +122,17 @@ BIN_DIRS = ("usr/bin/", "usr/games/", "usr/sbin/", "bin/", "sbin/",
 TOOLKITS = (("kf5", ("libkf5",)), ("kf6", ("libkf6",)),
             ("qt", ("libqt5widgets5", "libqt6widgets6")),
             ("gtk", ("libgtk-3-0", "libgtk-4-1")))
-# What a Debian package only recommends and its program cannot work without.
-# A store build installs no recommends, so the row that names the package must
-# name these too, or the application opens and fails at its first real use.
+# What a Debian package only recommends, or runs without declaring at all,
+# and its program cannot work without. A store build installs no recommends
+# and apt knows nothing of an undeclared tool, so the row that names the
+# package must name these too, or the application opens and fails at its
+# first real use, or never opens. Scilab's /usr/bin/scilab asks
+# dpkg-architecture for its library directory, and without it Java finds no
+# JNI library and Scilab exits before its window.
 NEEDED = {
     "vorta": ("borgbackup", "openssh-client"),
     "maxima": ("maxima-share", "gnuplot-x11"),
+    "scilab": ("dpkg-dev",),
 }
 LAUNCHERS = os.path.join(ROOT, "src", "system", "kdos-appbox", "launchers.c")
 KPACK_H = os.path.join(ROOT, "src", "libs", "libkpack", "kpack.h")
@@ -1130,8 +1136,9 @@ def check_archive(cat, rep, want, vendor, verbose, mirror):
             for need in NEEDED.get(p.split(":")[0], ()):
                 if need not in have:
                     rep.fail(row, "recommends", "%s needs %s, which it only "
-                             "recommends and a store build does not install: "
-                             "name it in the row" % (p, need))
+                             "recommends or does not declare, and a store "
+                             "build does not install: name it in the row"
+                             % (p, need))
 
     # ships
     prefixes = list(BIN_DIRS) + ["usr/share/applications/"]

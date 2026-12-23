@@ -815,17 +815,24 @@ file. There is no revocation list and no online check.
 
 | Directory | Trusted for |
 |---|---|
-| `/etc/kdos/keys/` | Host package indexes (a binhost's `PACKAGES.sig`) and package signatures |
+| `/etc/kdos/keys/` | The release index, host package indexes (a binhost's `PACKAGES.sig`), package signatures and the slot image's manifest |
 | `/etc/kdos/keys/packs/` | Application packs and pack indexes |
-| `/etc/kdos/keys/tree/` | The ports tree `kdos update fetch` installs as `/ports`, and the slot image's manifest |
+| `/etc/kdos/keys/tree/` | The ports tree `kdos update fetch` installs as `/ports` |
 
 Keys are read from each directory without descending into subdirectories. That keeps the three
-policies separate: a pack key or a tree key cannot become a trusted source of host packages.
+policies separate: a key copied into `packs/` or `tree/` alone cannot become a trusted source of
+host packages. A key trusted for two purposes is a file in each ring, as the build's release key
+is: it signs both the ports tree and the release index, so the image carries it in `tree/` and in
+the host directory, and in the host directory it verifies a package signature as any key there
+does.
 
-**The host directory** ships with no keys, only a `README` stating the policy. Packages are built
-from source on the machine and checked against the `sha256` in their recipe, so nothing needs a
-signature until you choose a [binhost](glossary.md#binhost). To trust one, make a key pair where
-the packages are built and copy the public half to each machine that installs them:
+**The host directory** ships a `README` stating the policy and the image's own build's two keys,
+each when the build had it: `kdos-binhost.pub`, which signs that build's binhost, and
+`kdos-release.pub`, which signs its release index and slot image. They vouch for nothing another
+builder made. Deleting them leaves a machine that takes no prebuilt package and no slot image; it
+still builds every port from source, checked against the `sha256` in its recipe. To trust another
+[binhost](glossary.md#binhost), make a key pair where the packages are built and copy the public
+half to each machine that installs them:
 
 ```sh
 kpkg keygen builder                 # on the machine that builds
@@ -1194,6 +1201,7 @@ to find. Each is in the format of the program that reads it.
 | `/etc/vtrgb` | `kdos-getty`, on every console it starts | The sixteen console colours, in `setvtrgb`'s format. `kdos theme` rewrites it in the new accent, through `kdos-powerd` and `kdos-bootctl theme`, and each console takes it at its next login prompt |
 | `/etc/modules-load.d/*.conf` | `/etc/init.d/02_modules.sh`, at boot | Modules loaded unconditionally: `tun` and `overlay` for containers, the virtual-machine display drivers, the `nct6775`, `it87` and `drivetemp` sensor drivers, and `i2c-dev` |
 | `/etc/modprobe.d/kdos-sdr.conf` | `modprobe` | Blacklists `dvb_usb_rtl28xxu`, so an RTL-SDR stick is free for the SDR tools rather than claimed as a TV tuner |
+| `/etc/modprobe.d/kdos-am53c974.conf` | `modprobe` | Blacklists `am53c974`, the AMD Am53C974 SCSI driver, whose `esp_scsi` panics this kernel as it probes QEMU's `am53c974` controller; udev never loads it |
 | `/etc/alsa/conf.d/99-kdos-pipewire.conf` | Every ALSA program | Defines two devices, `kdos_pipewire` (through PipeWire) and `kdos_card` (the sound card directly, with no sound server), and makes ALSA's default whichever the environment variable `KDOS_ALSA_DEFAULT` names, `kdos_pipewire` when it is unset: `KDOS_ALSA_DEFAULT=kdos_card aplay x.wav` plays straight to the card |
 | `/etc/default/pcscd` | `/etc/init.d/47_pcscd.sh`, at each start | pcsc-lite's own keys, every one commented out: `PCSCD_ARGS` (extra `pcscd` arguments), `PCSCLITE_FILTER_IGNORE_READER_NAMES` (readers to hide, by a word of their name, `:` between words), `PCSCLITE_FILTER_EXTEND_READER_NAMES` (text added to every reader's name) and `PCSCLITE_HP_DROPDIR` (the USB driver directory). One `KEY=value` per line, parsed and not sourced: the quotes are removed, `$HOSTNAME` is the one expansion, and any other key is reported and skipped. `sudo service restart pcscd` applies an edit |
 | `/etc/default/useradd` | `useradd`, at each new account | `GROUPS=audio`: every ordinary account joins `audio`, whose members get PipeWire's real-time limits, whether System Settings, AccountsService, Plasma Setup or a hand-run `useradd` makes it; `-G` replaces this list rather than adding to it, and `useradd -r` ignores it. `CREATE_MAIL_SPOOL=no`: no mailbox for a new account, as `/etc/login.defs` names no `MAIL_DIR` and the image has no mail spool. Every key it does not set keeps `useradd`'s compiled default, which `useradd -D` prints beside it; `useradd -D` with a flag (`-s` for the shell, `-b` for the home base) writes every key into the file |

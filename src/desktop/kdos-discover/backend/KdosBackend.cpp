@@ -121,9 +121,10 @@ static QString updateDocumentPath()
 // from, then the binary host in words; never the channel, which is another
 // place, so the sentence would send the reader where the index was not
 // looked for. An apply code whose words begin with a release-index path
-// under `binhost/` is about a package the apply downloaded from the binary
-// host, and names the binary host the same way while keeping the apply's
-// sentence. A bare no-network or fetch-failed is the fetch's or the
+// under `binhost/`, or name the binhost index (update.c's bh_load_at), is
+// about a package the apply downloaded from the binary host or the index it
+// read it by, and names the binary host the same way while keeping the
+// apply's sentence. A bare no-network or fetch-failed is the fetch's or the
 // apply's, so its sentence fits either. The tool's words follow in brackets
 // only when they add something: never for no-network, whose sentence says
 // all the tool's does, and never when they name `origin` again, which the
@@ -159,8 +160,10 @@ static QString updateProblemText()
     if (step == Tree && code == "fetch-failed"_L1 && detail.contains("is older than this machine's"_L1))
         return {};
     // The release index names a package as binhost/<file>, and relidx.c's
-    // refusal begins with that path.
-    const bool fromBinhost = step == Binhost || (step == Tree && detail.startsWith("binhost/"_L1));
+    // refusal begins with that path; bh_load_at's refusals of the cached
+    // binhost index each say "binhost index".
+    const bool fromBinhost = step == Binhost
+        || (step == Tree && (detail.startsWith("binhost/"_L1) || detail.contains("binhost index"_L1)));
     QString origin;
     if (fromBinhost) {
         origin = doc.value("binhost_base"_L1).toString();
@@ -1006,18 +1009,25 @@ void KdosBackend::readNativeGroups()
         return;
     const QDir core(QFileInfo(path).absolutePath() + u"/core"_s);
     const QStringList shelves = core.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    auto recipeOf = [&core, &shelves](const QString &name) -> QByteArray {
+    // The recipe's kpkgbuild and build.sh, from the first shelf holding it.
+    auto recipeOf = [&core, &shelves](const QString &name, QByteArray *buildSh) -> QByteArray {
         for (const QString &shelf : shelves) {
             QFile r(core.filePath(shelf + u'/' + name + u"/kpkgbuild"_s));
-            if (r.open(QIODevice::ReadOnly))
+            if (r.open(QIODevice::ReadOnly)) {
+                QFile b(core.filePath(shelf + u'/' + name + u"/build.sh"_s));
+                if (b.open(QIODevice::ReadOnly))
+                    *buildSh = b.readAll();
                 return r.readAll();
+            }
         }
         return {};
     };
     for (NativeGroup g : parseNativeGroups(f.readAll())) {
         QStringList members;
         for (const QString &m : std::as_const(g.members)) {
-            const QStringList pulled = metaPortMembers(recipeOf(m));
+            QByteArray buildSh;
+            const QByteArray recipe = recipeOf(m, &buildSh);
+            const QStringList pulled = metaPortMembers(recipe, buildSh);
             for (const QString &p : pulled.isEmpty() ? QStringList{m} : pulled) {
                 if (isSafeId(p) && !members.contains(p))
                     members << p;
@@ -2422,7 +2432,10 @@ ResultsStream *KdosBackend::resourceForFile(const QUrl &url)
         e.categories = {u"kdos-set"_s};
         if (fi.absolutePath() == QDir(mediumPacksDir()).absolutePath())
             e.packOrigin = u"medium"_s;
-        if (tar.open(QIODevice::ReadOnly)) {
+        // A tar is at least one 512-byte header block. KTar opens a shorter
+        // file as an empty archive, which would then be called no set when
+        // it is no tar at all.
+        if (fi.size() >= 512 && tar.open(QIODevice::ReadOnly)) {
             const KArchiveDirectory *root = tar.directory();
             auto read = [root](const QString &name) -> QByteArray {
                 const auto *f = dynamic_cast<const KArchiveFile *>(root->entry(name));

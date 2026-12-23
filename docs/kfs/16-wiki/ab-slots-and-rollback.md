@@ -102,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4532-4544 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4541-4553 pin=d5c38affc180 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -181,7 +181,7 @@ The `\$` in this excerpt is the generator's escaping:
 the init is written by a heredoc (a block of text inside a shell script), and the generated script
 has a plain `$`.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=920-984 pin=ea319d41ab75 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=923-987 pin=ea319d41ab75 -->
 
 The second half, confirming the boot, runs in the started system. A boot is **confirmed** (kept as
 the slot to start from now on) by two marks, both files owned by root under `/run/kdos/bless/`.
@@ -663,7 +663,7 @@ or the live medium, and record it again with both UUIDs:
 
 - [Per-slot kernels have been booted on virtual firmware only](../../kdos/06-reference/known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only)
 - [No published release's update has been applied to an installed machine](../../kdos/06-reference/known-gaps.md#no-published-releases-update-has-been-applied-to-an-installed-machine)
-- [A root filesystem on LVM has been booted in one shape only](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-in-one-shape-only)
+- [A root filesystem on LVM has been booted only in a virtual machine](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-only-in-a-virtual-machine)
 - [A disk-encryption key is typed, not sealed in the TPM](../../kdos/06-reference/known-gaps.md#a-disk-encryption-key-is-typed-not-sealed-in-the-tpm)
 
 ## See also

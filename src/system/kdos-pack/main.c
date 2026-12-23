@@ -330,17 +330,26 @@ static int cmd_verify(int argc, char **argv)
 	KsigRing ring = {0};
 	char who[KSIG_ID_HEX];
 	const char *kd = keydir();
+	const char *path = NULL;
 	KpkSigState st;
 
-	for (int i = 0; i < argc; i++)
+	/* --keys DIR stands before or after the pack. Any other option, a
+	 * second pack or --keys with no directory is a usage error, never
+	 * a pack name to open. */
+	for (int i = 0; i < argc; i++) {
 		if (!strcmp(argv[i], "--keys") && i + 1 < argc)
 			kd = argv[++i];
-	if (argc < 1) {
+		else if (!path && argv[i][0] != '-')
+			path = argv[i];
+		else
+			path = NULL, i = argc;
+	}
+	if (!path) {
 		fprintf(stderr, "usage: kdos-pack verify <pack> [--keys DIR]\n");
 		return 2;
 	}
-	if (kpk_open(argv[0], &p) != 0) {
-		fprintf(stderr, "%s: not a pack\n", argv[0]);
+	if (kpk_open(path, &p) != 0) {
+		fprintf(stderr, "%s: not a pack\n", path);
 		return 2;
 	}
 	ksig_ring_load(&ring, kd);

@@ -576,8 +576,9 @@ static int limine_restamp(const char *path, const KcolScheme *sc)
 
 	/* The ESP is FAT and has no journal, so this is the same temp, fsync,
 	 * rename and settle the boot state gets: a zero-length limine.conf is
-	 * a machine that shows no menu. */
-	int rc = esp_write(path, out.p);
+	 * a machine that shows no menu. A menu that already carries the accent
+	 * is not written at all. */
+	int rc = esp_write_if_changed(path, out.p);
 	kb_buf_free(&out);
 	return rc;
 }

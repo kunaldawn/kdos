@@ -1181,7 +1181,9 @@ things:
    does not lose track of them. Each box's overlay under `/run/user/<uid>/kdos/boxes/<box>/root`
    names its packs in `lowerdir`, and the box and the references it holds on each pack are
    rebuilt from that: `status` lists it, and `install`, `remove` and `rollback` stay refused for
-   its packs. An overlay over a pack the daemon has not mounted is left out and logged.
+   its packs. An overlay over a pack the daemon has not mounted is left out and logged. The mount
+   route `status` reports is the one an adopted pack came by: `loop device` when its source in
+   `/proc/mounts` is a `/dev/loop` device, `file-backed` otherwise.
 2. It gives back to its user every box directory in a home,
    `~/.local/share/kdos/boxes/<box>`, and every directory above it, that is root's: the account
    with a uid from 1000 to 59999 and the directory owned by root are the test.
@@ -1273,6 +1275,9 @@ Two more flags test grafting over a scratch store:
 Each mounts nothing but writes the links and the record for real, under `KDOS_PACK_SHARE` (instead
 of `/usr/share`) and `KDOS_PACK_HOME` (instead of the caller's home). Two share directories over
 one store stand for the two slots of an A/B machine.
+
+`kdos-packd --fixture-install <store> <name>` is the `install` verb, with no index, for `<name>`
+in `<store>/staging`. It prints the reply the socket would give, `ok` or `err` and its message.
 
 Four more test what a restart and a compose do to a home:
 
@@ -1486,7 +1491,9 @@ The last two rows guard the values that identify the machine, which the kernel l
 read.
 
 An interactive question may stay open for five minutes, after which the call is refused. No answer
-from polkit is a refusal.
+from polkit is a refusal. `kdos timezone`, `hostname`, `locale` and `keymap` wait 310 seconds for
+their answer, longer than the question can stay open, so the person reads that refusal and not a
+timeout of their own.
 
 The daemon runs three programs: `service`, `loadkeys` and `iw`. Each is run as an argument vector,
 which is a program name and a list of arguments handed over directly, with no shell to interpret
@@ -1580,7 +1587,11 @@ So everything that can refuse an update is learned before the reply:
 
 (The [release index](../06-reference/glossary.md#release-index) is the signed list of the files
 an update may download, and the [binhost](../06-reference/glossary.md#binhost) is a directory of
-prebuilt packages with a signed index.) Only an update that can go ahead becomes a job.
+prebuilt packages with a signed index.) Only an update that can go ahead becomes a job. A slot
+an earlier update left incomplete is checked with `kpkg check` before that answer, since the
+packages it finds damaged are among what the binhost must cover, so `Acquire` on such a slot can
+answer after D-Bus's default 25 seconds; see
+[Known gaps](../06-reference/known-gaps.md#acquire-on-a-slot-left-incomplete-can-answer-after-d-buss-default-timeout).
 
 `JobRemoved` is sent only for a job this daemon replied with, because Discover ends whatever
 transaction it is waiting on at the first one it sees.

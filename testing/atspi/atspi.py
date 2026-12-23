@@ -778,6 +778,19 @@ def selftest():
             expect(True, "surfaces/%s.json loads" % n)
         except (SystemExit, ValueError) as e:
             expect(False, "surfaces/%s.json loads: %s" % (n, e))
+    # A Welcome surface opens a page kdos-welcome installs: plasma-welcome
+    # shows its error page for one it cannot find, and that page's golden
+    # would pass while testing nothing.
+    pages = os.path.join(HERE, "..", "..", "src", "desktop", "kdos-welcome",
+                         "extra-pages")
+    for n in surface_names():
+        argv = load_surface(n)["app"].split()
+        if argv[:2] != ["plasma-welcome", "--pages"]:
+            continue
+        for page in argv[2:]:
+            expect(os.path.isfile(os.path.join(pages, page)),
+                   "surfaces/%s.json opens %s, a page kdos-welcome installs"
+                   % (n, page))
     # A clock on a page is masked, or its golden fails the next minute: the
     # installer's Welcome page names the zone's local time.
     for n in ("installer", "installer-pages"):

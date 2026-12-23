@@ -1229,6 +1229,9 @@ these steps, so they are given in order:
 
    - The box's private runtime directory is refreshed.
    - The [keeper](#the-keeper) is started if none runs, and the launch waits for its filtered bus.
+     When the box has a launcher whose application id the running proxy does not own, such as
+     one `kdos-box export` wrote while the box ran, the launch asks the keeper for a proxy that
+     owns it and waits up to five seconds for the answer.
    - `kdos-boxsock` is asked for the launcher's tagged socket and given five seconds to answer.
 
    A box whose bus or socket cannot be had does not start: the launch records the reason in the
@@ -1303,7 +1306,7 @@ second column says what.
 | `~/.local/bin` over a shared home | The box's own, the `bin` directory in `~/.local/share/kdos/boxes/<name>`. Your `~/.local/bin` holds the store's shims, links to `/usr/local/bin/kdos-appbox`, which the box does not have. A boxed program that writes its own command there would follow the link into the box's `/usr/local/bin` and fail (Logseq installs its command-line tool at `~/.local/bin/logseq` at every start, and opens on `EACCES`). One that writes where no shim stands would put a command that runs only in the box on your `PATH`, ahead of `/usr/bin`. `kdos-appbox` makes your `~/.local/bin` before the box is created, because a mount point the engine made would belong to the box's root, a subordinate uid, and no shim could be written into it again |
 | The box's private runtime directory at `/run/user/<uid>` | `$XDG_RUNTIME_DIR/kdos/box/<box>`. Nothing else of the session's runtime directory is bound, the document portal's mount included: the portal mounts it without `allow_other`, so the box's root, a subordinate uid, cannot stat it and a box with that bind never starts, and the portal hands a box real paths, not `/run/user/<uid>/doc` ones |
 | `~/.config/kdos/boxes` read-only | With a shared home, so a box cannot grant itself what its profile withholds |
-| `/dev/shm` bound in | Shared memory for toolkits |
+| `/dev/shm` bound in, or `--shm-size` | With `ipc = shared`, the host's `/dev/shm`, the POSIX shared memory toolkits expect to share. With `ipc = private`, podman's own `/dev/shm` for the box instead, sized like the host's, so nothing the host's programs keep there is in reach |
 | `/dev` and `/sys` bound in, or `/dev/dri` alone | Shared devices give the box the host's `/dev`; with private devices, `gpu = yes` binds the render nodes back |
 | `devpts` on `/dev/pts` | With shared devices: a pty instance of the box's own over the shared `/dev`. The host's devpts belongs to the host's user namespace, so the engine cannot hand a pty there to the exec's user, and every `--tty` exec (a shim typed at a prompt, `kdos-box enter`) would fail with `chown /dev/pts/N: Operation not permitted`. A box with private devices gets the engine's own |
 | `/run/cups` bound in | When the CUPS socket exists at create time, so a boxed application's own print dialog works |
@@ -1499,8 +1502,16 @@ box.
 The keeper, `kdos-appbox keeper <box>`, is one process per running box. The first launch or the
 warmup starts it detached, and it is gone with the box's container. It does three jobs:
 
-- **The bus proxy.** It runs `xdg-dbus-proxy` at `<private>/dbus-proxy` with the policy above. The
-  proxy exits when the keeper does, so no proxy outlives the box it served.
+- **The bus proxy.** It runs `xdg-dbus-proxy` at `<private>/dbus-proxy` with the policy above,
+  which names the application ids of the launchers the box has when the proxy starts. The proxy
+  reads its policy once. A launch into the running box that finds a launcher the proxy does not
+  own sends the keeper `SIGHUP`, and the keeper starts a proxy with the box's launchers as they
+  are now and renames it over `dbus-proxy`. The proxy it replaces keeps the connections already
+  made through it, so the box's open applications keep their bus; the keeper keeps up to eight
+  such proxies and stops the oldest past that, whose applications then lose their bus. Every
+  proxy exits when the keeper does, so no proxy outlives the box it served. The keeper writes its
+  pid and the ids its newest proxy owns to `.<box>.keeper.owns` beside its lock, which is how a
+  launch tells.
 - **The socket links.** It watches the session's runtime directory and links the audio and
   accessibility sockets again when the daemon behind one restarts.
 - **The launch ledger.** Every launch writes its pid into `<box>.apps`, and the keeper watches
@@ -1532,7 +1543,7 @@ The box is made with this profile:
 | `network = none` | No interface but loopback |
 | `home = private` | An empty home inside the box, not yours, and no `/run/media`, so no USB stick or second disk |
 | `persistence = ephemeral` | Whatever the application writes is destroyed with the container: `--rootfs …:O --rm` over the stack of a pack box, `--rm` over the image of a store box, which `kdos-packd` composes nothing for |
-| `devices`, `processes`, `ipc = private` and a `/tmp` of its own | No camera, no view of the session's processes or of what the host keeps in `/tmp`. Its root holds `CAP_CHECKPOINT_RESTORE`, as a pack box's does, and the application starts at one of its [tray pids](#the-tray-pids) |
+| `devices`, `processes`, `ipc = private` and a `/tmp` of its own | No camera, no view of the session's processes or of what the host keeps in `/tmp` and `/dev/shm`. Its root holds `CAP_CHECKPOINT_RESTORE`, as a pack box's does, and the application starts at one of its [tray pids](#the-tray-pids) |
 | The file, read-only | Bound into the box at its own path and nothing beside it, so a document cannot reach its folder |
 
 The box is named `<launcher-id>.tw<pid>`. Its windows therefore take the application's own
@@ -2191,7 +2202,7 @@ container its own separate view of one resource, such as the network or the list
 | `image` | an image reference | none | Shown by `kdos-box list` for a box with no `base`. No launch consults it. `create` with an `image:` base takes the reference from `base`, not from this key |
 | `persistence` | `persistent`, `ephemeral`, `frozen` | `persistent` | Pack lane: `ephemeral` is `--rootfs …:O --rm`, a throwaway overlay over the composed root and the container removed when it stops; `frozen` is `:O` alone, the container kept and its writes not. Store lane: `ephemeral` is `--rm`, and `frozen` is not enforced |
 | `network` | `host`, `private`, `none` | `host` | Pack and store lanes: `--network host`; no flag, which is podman's rootless private namespace; `--network none`. Development box: `--network host`, `--unshare-netns`, and `--unshare-netns` with `--network none`. `none` leaves the box no interface on any lane |
-| `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` when shared, podman's own IPC namespace when private; with `devices = private`, a shared IPC namespace is given the host's `/dev/mqueue`, which this package's `16_mqueue` service script mounts at every boot. Development box: `--ipc host`, or `--unshare-ipc` |
+| `ipc` | `shared`, `private` | `shared` | Pack and store lanes: `--ipc host` and the host's `/dev/shm` when shared, podman's own IPC namespace and a `/dev/shm` of the box's own when private; with `devices = private`, a shared IPC namespace is given the host's `/dev/mqueue`, which this package's `16_mqueue` service script mounts at every boot. Development box: `--ipc host`, or `--unshare-ipc` |
 | `devices` | `shared`, `private` | `shared` | Pack and store lanes: `/dev` and `/sys` bound in when shared, podman's own when private. Development box: the same binds, or `--unshare-devsys` |
 | `processes` | `shared`, `private` | `private` for a pack box and a store box, `shared` for a development box | Pack and store lanes: `--pid host` when shared; when private, podman's own PID namespace, with the capability that lets a launch start its application at the box's tray pids (see [The tray pids](#the-tray-pids)). Development box: `--pid host`, or `--unshare-process` |
 | `home` | `shared`, `private` | `shared` | Pack and store lanes: shared binds your own `$HOME` in, with the box's own `bin` directory over `~/.local/bin`, and `/run/media` `rslave` (see [What a pack box is created with](#what-a-pack-box-is-created-with)); private gives the box its own home, the `home` directory inside `~/.local/share/kdos/boxes/<name>` (or `$XDG_DATA_HOME/kdos/boxes/<name>`), bound at your home's own path so every launch's working directory exists, and neither your home nor `/run/media` is bound. Development box: your own `$HOME`, or `distrobox --home`; distrobox binds `/run/media` in at every start either way, and `private` gets a `!` line saying so |
@@ -2203,7 +2214,7 @@ container its own separate view of one resource, such as the network or the list
 | `render` | `auto`, `gpu`, `software` | `auto` | Which renderer the box's applications use. See [render](#render) |
 | `memory` | a size in podman's spelling of at least 6 MiB, podman's floor, such as `512m`, `1.5g` or `4G` (a number, then `b`, `k`, `m`, `g` or `t` with an optional `b`, in either case; a number with no unit is bytes), or `unlimited` in any case for none; any other value is refused | unlimited (stored empty) | `--memory` on both lanes; a cgroup limit for a pack box created in a login with a delegated cgroup subtree, and a victim preference for `kdos-oomd` everywhere. See [Memory and grants](#memory-and-grants) |
 | `cpus` | a number of cores above zero, such as `2` or `1.5`, or `all` in any case for every core; any other value is refused | every core (stored empty) | `--cpus` on both lanes |
-| `pids` | a number | unlimited | `--pids-limit` on both lanes |
+| `pids` | a number | unlimited | `--pids-limit` on both lanes; unset, `--pids-limit=-1`, which podman records as no limit. A container that records a limit starts only from a login whose cgroup is the user's (see [Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-are-unenforced)) |
 | `accent` | an accent name, or `none` (also `session`) for none | none (stored as `session`, printed `none`) | The box's colour: its windows' title bars, through a KWin window rule (see [Window rules](#window-rules)), and the Konsole profile `kdos-box enter` opens |
 | `autostop` | `90s`, `30m`, `2h`, or seconds | `0` (never) | `kdos-box gc` stops the box once it has been running this long, counted from when it started, and has no window open |
 | `grant` | comma- or space-separated names | none | KWin lets this box's clients bind the protocols those names open, and `secrets` adds the password store to its bus. See [Memory and grants](#memory-and-grants) |
@@ -3063,6 +3074,11 @@ runs, so its windows match it the way a generated launcher's do. It carries the 
 The launcher is written to `$XDG_DATA_HOME/applications`, or `~/.local/share/applications` when the
 variable is unset, which is the directory `genlaunchers --user` writes and the Start menu reads.
 
+**Exporting into a running box.** The box's bus proxy lets it own the application id of each of
+its launchers, and its first launch of a new one has the keeper start a proxy that owns that id
+(see [The keeper](#the-keeper)). An application exported into a box that is already running, such
+as a GApplication that must own its id to start, therefore starts with no restart of the box.
+
 **What `<app>` may be.** `<app>` is a desktop id that `kdos-box apps` lists, such as
 `org.gnome.TextEditor`, or a command. An `<app>` that starts with `-` is an option, not an
 application, and is a usage error for both `export` and `unexport`.
@@ -3250,6 +3266,7 @@ from whatever started it.
 | `$XDG_RUNTIME_DIR/kdos/box/<name>/` | The box's private runtime directory, seen inside it as `/run/user/<uid>` |
 | `$XDG_RUNTIME_DIR/kdos/boxes/<name>.state` | Which boundary held for the box's last launch |
 | `$XDG_RUNTIME_DIR/kdos/boxes/<name>.apps` | The box's launch ledger, kept by the keeper |
+| `$XDG_RUNTIME_DIR/kdos/box/.<name>.keeper.lock`, `.<name>.keeper.owns` | The keeper's lock, held while it runs, and its pid with the application ids its bus proxy owns |
 | `$XDG_STATE_HOME/kdos/session-boxes` | What `session save` recorded for the next login |
 | `~/.config/kwinrulesrc`, groups `kdos-box-<name>` | The boxes' window rules |
 | `$XDG_DATA_HOME/kio/servicemenus/kdos-disposable.desktop` | Dolphin's throwaway-box menu |

@@ -382,8 +382,9 @@ typedef struct {
 	char id[64];
 	char title[128];
 	/* What the group installs, counted by port: a member that is a meta
-	 * port (a recipe with no `source =`) counts as the ports it depends
-	 * on, so a group of one Gear set counts that set's applications. */
+	 * port (a recipe with no `source =` whose build.sh runs no command)
+	 * counts as the ports it depends on, so a group of one Gear set counts
+	 * that set's applications. */
 	int  nports;
 	int  chosen;
 	/* What in the answers points at this group, "the Japanese

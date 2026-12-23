@@ -82,7 +82,7 @@ edit this file on a written stick. To change something for one boot, use Limine'
 `cmdline:` line, the two `%s` between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and,
 on an encrypted install, `cryptdevice=UUID=<luks>:kdosroot`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4456-4488 pin=d3c3c16c8cf7 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4465-4497 pin=d3c3c16c8cf7 -->
 
 The other gaps are filled like this:
 
@@ -127,7 +127,7 @@ update stopped writing therefore cannot be picked by hand until the update finis
 `kdos-bootctl` builds every `/KDOS` command line from the **first** `/KDOS` entry's, less the
 words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=966-1021 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=967-1022 pin=c32ce6375367 -->
 
 Every other word carries over. This has two consequences:
 

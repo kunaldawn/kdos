@@ -16,7 +16,7 @@
  * a small service, started at login by its autostart entry, that owns
  * org.mpris.MediaPlayer2.mpd while mpd is running and answers for it, and
  * follows mpd's own `idle` so the applet's title and play state change when
- * mpd's do, without polling.
+ * mpd's do, without polling, and its seek bar jumps when mpd's position does.
  *
  * The transport verbs are what a script or a KRunner line runs: they reach
  * mpd directly and, being asked anyway, the other MPRIS players too, ranked
@@ -273,6 +273,10 @@ static void usage(void)
 #define MPRIS_NAME "org.mpris.MediaPlayer2.mpd"
 #define MPRIS_ROOT "org.mpris.MediaPlayer2"
 #define MPRIS_RETRY_MS 5000
+/* How far a wake may find playback off the course a client extrapolates
+ * before it is a jump (a seek, a repeat back to 0:00) and is said with
+ * Seeked; under it, the client's own clock is right to the eye. */
+#define MPRIS_JUMP_US 1000000LL
 
 typedef struct {
 	KdtBus *b;
@@ -729,6 +733,22 @@ static void mpris_changed(Mpris *x)
 	kdt_bus_send(x->b, s);
 }
 
+/* THE SPEC'S SEEKED: Position has no PropertiesChanged, and a client
+ * extrapolates it from the last value it read at the rate PlaybackStatus
+ * implies. A position that left that course — mpd seeking, or repeating the
+ * one song, whose track id and so Metadata stay the same — is told here, or
+ * the seek bar runs on from the old place until the client next asks. */
+static void mpris_seeked(Mpris *x, long long pos)
+{
+	KdtMsg *s = kdt_bus_new_signal(x->b, MB_OBJ, MPRIS_ROOT ".Player",
+				       "Seeked");
+
+	if (!s)
+		return;
+	kdt_bus_append(x->b, s, "x", (int64_t)pos);
+	kdt_bus_send(x->b, s);
+}
+
 static void mpris_down(Mpris *x)
 {
 	if (x->up)
@@ -814,6 +834,7 @@ static int mpris_main(void)
 			break;
 		if (n == 2 && r > 0 && p[1].revents) {
 			char line[MP_LINE];
+			long long was = mpris_position(&x), now;
 			int got;
 
 			while ((got = mp_line(&x.idle, line, sizeof(line))) == 1 &&
@@ -825,6 +846,9 @@ static int mpris_main(void)
 				continue;
 			}
 			mpris_changed(&x);
+			now = mpris_position(&x);
+			if (now - was > MPRIS_JUMP_US || was - now > MPRIS_JUMP_US)
+				mpris_seeked(&x, now);
 		}
 		/* Anything a handler queued is sent before the next wait. */
 		if (kdt_bus_dispatch(x.b) != 0)

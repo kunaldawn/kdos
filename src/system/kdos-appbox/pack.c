@@ -67,6 +67,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -342,7 +343,8 @@ void pack_box_release(const char *box)
  *                      it the container user is a subuid and cannot read them
  *   host ipc/net/pid   unless the profile says otherwise: the abstract
  *                      sockets and shared memory a desktop application
- *                      expects are the host's
+ *                      expects are the host's; private ipc has a /dev/shm
+ *                      of its own
  *   /run/user/<uid>    the box's PRIVATE runtime directory, never the
  *                      session's: what is in it is what the box can reach,
  *                      and the session's Wayland socket and `bus` are not
@@ -640,8 +642,26 @@ int pack_box_create(const Profile *p, const char *merged,
 		}
 		free(pd);
 	}
-	kb_argv_add(&a, "--volume");
-	kb_argv_add(&a, "/dev/shm:/dev/shm");
+	/*
+	 * /dev/shm FOLLOWS THE IPC KEY. Shared, it is the host's, as POSIX
+	 * shared memory is part of what the host's IPC namespace shares. Private
+	 * is podman's own tmpfs for the box, sized like the host's so a browser
+	 * or an Electron application has the room its shared-memory buffers
+	 * take; binding the host's in would hand a box that asked for private
+	 * IPC (every throwaway) every segment and file the user's host
+	 * programs keep there, read-write.
+	 */
+	if (!p->ipc) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/dev/shm:/dev/shm");
+	} else {
+		struct statvfs sv;
+		unsigned long long kib = 65536;
+
+		if (statvfs("/dev/shm", &sv) == 0 && sv.f_blocks)
+			kib = (unsigned long long)sv.f_blocks * sv.f_frsize / 1024;
+		kb_argv_addf(&a, "--shm-size=%lluk", kib);
+	}
 	/* The host's cups socket, so a boxed app's own print dialog works.
 	 * A volume is a CREATE-time property and cannot be added later. */
 	if (kb_path_exists("/run/cups/cups.sock")) {

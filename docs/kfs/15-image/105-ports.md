@@ -26,7 +26,7 @@ The work is done by one script, `script/phases/70_image/105_ports.sh`. It does f
 The step starts by making an empty staging directory and copying the top-level files of `ports/`
 into it.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=59-78 pin=367b4ecb8f9e -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=67-86 pin=367b4ecb8f9e -->
 
 The build runs in the [chroot](../17-appendices/glossary.md#chroot): the root directory being
 built, entered as if it were `/`. There, `/ports` is a bind mount of the repository's `ports/`
@@ -60,7 +60,7 @@ and would cut the rest off.
 
 Next the step copies the ports themselves, one directory at a time.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=80-106 pin=005ab5a0ade2 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=88-122 pin=02a6442a711c -->
 
 A port lives at `/ports/core/<shelf>/<name>`, where the
 [shelf](../17-appendices/glossary.md#shelf) is the subject directory it is filed under. For each
@@ -72,6 +72,13 @@ port, every file is copied except two kinds of source:
 - Any archive, by its extension, whether or not a recipe names it. This catches a tarball that an
   earlier version of the recipe named and the present one does not, which would otherwise ride
   along.
+
+A hashed file that a bare `source =` entry names, with no URL, is kept unless it is an archive.
+fastfetch's `config.jsonc` is one: it exists only beside the recipe, no upstream serves it, and the
+archive holds only what `ports/publish` uploads, which is never a file git carries. kpkg uses a
+source it finds in the port directory before it fetches, so with the file left out a machine could
+not build fastfetch at all. A bare archive, such as gn's tarball or texlive's `tlpdb`, stays out:
+the archive holds it.
 
 A recipe file is never left out, even when a `sha256 =` line names it. `kpkgbuild`, `build.sh`,
 `postinstall.sh` and every `.patch` are in the
@@ -88,7 +95,7 @@ ships. If the step finds no recipe at all under `/ports/core`, the phase stops.
 
 The step then copies KDOS's own programs and the two books.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=108-116 pin=ffe47f64821a -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=124-132 pin=ffe47f64821a -->
 
 `src/` is copied whole to `/ports/src`, because the programs of KDOS's own are built from it and no
 archive holds their sources. Its [areas](../17-appendices/glossary.md#area), the directories under
@@ -117,7 +124,7 @@ readable by all.
 
 The last part of the staging is a check that no source slipped through.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=118-126 pin=2ae9719ff407 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=134-142 pin=2ae9719ff407 -->
 
 A file over 16 MB under the copied `core/` is a source the filters above missed. It stops the
 phase, and the message names up to five such files. The staging then logs the number of ports,
@@ -128,7 +135,7 @@ files and programs of our own, and the size of the staged tree.
 This part of the step records which commit the tree is, and tells the image whose signatures to
 trust when it updates.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=163-196 pin=971c5de60f2f -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=179-212 pin=971c5de60f2f -->
 
 ### The stamp
 
@@ -196,7 +203,7 @@ The source offer tells whoever holds the image where to get the source of every 
 The step first works out which releases of the
 [source archive](../17-appendices/glossary.md#source-archive) hold those sources.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=215-235 pin=959efcc4c4c7 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=231-251 pin=959efcc4c4c7 -->
 
 The step reads every installed package's recipe, under `/ports/core` or `/kdos/src`, and collects
 the hash of every source it names. `/kdos` is the repository as the chroot sees it, so `/kdos/src`
@@ -208,7 +215,7 @@ The hashes the index does not hold are counted.
 
 Then it writes the file.
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=237-263 pin=2ea75f8df3d3 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=253-279 pin=2ea75f8df3d3 -->
 
 `SOURCES` names:
 

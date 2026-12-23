@@ -16,9 +16,11 @@
  * detached by the first launch and gone with the box's container:
  *
  *   - THE BUS PROXY. xdg-dbus-proxy listens at <private>/dbus-proxy and
- *     forwards to the session bus only what proxy_policy() allows. The proxy
- *     is given one end of a socket pair and exits when the keeper does, so no
- *     proxy outlives the box it served.
+ *     forwards to the session bus only what proxy_policy() allows. A launch
+ *     that finds a launcher the proxy does not own sends a SIGHUP, and a
+ *     proxy with the new policy takes the socket path (proxy_refresh). Each
+ *     proxy is given one end of a socket pair and exits when the keeper
+ *     does, so no proxy outlives the box it served.
  *   - THE SOCKET LINKS. The audio and accessibility sockets in the private
  *     directory are hard links, and a link goes on naming a dead socket when
  *     the daemon behind it restarts; the keeper watches the session's runtime
@@ -45,6 +47,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/inotify.h>
+#include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -70,6 +73,14 @@
  * org.kde.plasmashell, org.kde.klipper, org.kde.krunner, org.kde.ksmserver,
  * org.freedesktop.systemd1 — and every other name on the bus.
  */
+static int own_ok(const char *id)
+{
+	return id && strchr(id, '.') && strlen(id) <= 160 &&
+	       strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu"
+			  "vwxyz0123456789._-") == strlen(id) &&
+	       !(id[0] >= '0' && id[0] <= '9');
+}
+
 int proxy_policy(const Profile *p, const char *const *owns, int nowns,
 		 int a11y, char out[][192], int max)
 {
@@ -110,10 +121,7 @@ int proxy_policy(const Profile *p, const char *const *owns, int nowns,
 	for (int i = 0; i < nowns && n + 2 <= max; i++) {
 		const char *id = owns[i];
 
-		if (!id || !strchr(id, '.') || strlen(id) > 160 ||
-		    strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu"
-			       "vwxyz0123456789._-") != strlen(id) ||
-		    (id[0] >= '0' && id[0] <= '9'))
+		if (!own_ok(id))
 			continue;
 		snprintf(out[n++], 192, "--own=%s", id);
 		snprintf(out[n++], 192, "--own=%s.*", id);
@@ -154,21 +162,110 @@ static int keeper_lockpath(const char *box, char *out, size_t n)
 	return path_of(out, n, "%s/kdos/box/.%s.keeper.lock", box_rundir(), box);
 }
 
+/*
+ * THE NAMES THE PROXY OWNS, written by the keeper beside its lock: the
+ * keeper's pid and a count that goes up each time it answers a SIGHUP, then
+ * one application id per line. A launch reads it to tell whether the proxy
+ * owns every launcher the box has now (keeper_ensure).
+ */
+static int keeper_ownspath(const char *box, char *out, size_t n)
+{
+	return path_of(out, n, "%s/kdos/box/.%s.keeper.owns", box_rundir(), box);
+}
+
+#define KEEPER_MAX_OWNS 16
+
+/* The application ids of the box's launchers that name a bus name. */
+static int box_owned(const char *box, char ids[][128], int max)
+{
+	BoxLauncher *bl = kb_calloc(KEEPER_MAX_OWNS, sizeof(*bl));
+	int nl = box_launchers(box, bl, KEEPER_MAX_OWNS), n = 0;
+
+	/* A throwaway box has no launcher of its own: it runs one of the box
+	 * it was made from, and that launcher's name is the one it owns. */
+	if (nl == 0 && throwaway_launcher(box, &bl[0]))
+		nl = 1;
+	for (int i = 0; i < nl && n < max; i++)
+		if (own_ok(bl[i].upstream))
+			kb_strlcpy(ids[n++], bl[i].upstream, 128);
+	free(bl);
+	return n;
+}
+
 /* ── the proxy ─────────────────────────────────────────────────────────── */
+
+/*
+ * THE PROXY SERVING NEW CONNECTIONS, AND THE ONES IT REPLACED. xdg-dbus-proxy
+ * reads its policy once, so a launcher exported into a running box gets a new
+ * proxy with the new policy, renamed over the socket path. A retired proxy
+ * keeps every connection already made through it, the box's open
+ * applications, and stops with the box; past KEEPER_MAX_OLD the oldest is
+ * stopped, and the applications on it lose their bus.
+ */
+#define KEEPER_MAX_OLD 8
 
 static pid_t g_proxy;
 static int g_sync = -1;
+static struct { pid_t pid; int sync; } g_old[KEEPER_MAX_OLD];
+static int g_nold;
+static char g_owns[KEEPER_MAX_OWNS][128];
+static int g_nowns;
+static long g_owns_gen;
+
+static void proxy_kill(pid_t pid, int sync)
+{
+	if (sync >= 0)
+		close(sync);
+	if (pid > 0) {
+		kill(pid, SIGTERM);
+		waitpid(pid, NULL, 0);
+	}
+}
 
 static void proxy_stop(void)
 {
-	if (g_sync >= 0)
-		close(g_sync);
+	proxy_kill(g_proxy, g_sync);
 	g_sync = -1;
-	if (g_proxy > 0) {
-		kill(g_proxy, SIGTERM);
-		waitpid(g_proxy, NULL, 0);
-	}
 	g_proxy = 0;
+}
+
+static void proxy_stop_all(void)
+{
+	proxy_stop();
+	for (int i = 0; i < g_nold; i++)
+		proxy_kill(g_old[i].pid, g_old[i].sync);
+	g_nold = 0;
+}
+
+static void proxy_retire(void)
+{
+	if (g_proxy <= 0)
+		return;
+	if (g_nold == KEEPER_MAX_OLD) {
+		proxy_kill(g_old[0].pid, g_old[0].sync);
+		memmove(&g_old[0], &g_old[1], sizeof(g_old[0]) * (KEEPER_MAX_OLD - 1));
+		g_nold--;
+	}
+	g_old[g_nold].pid = g_proxy;
+	g_old[g_nold++].sync = g_sync;
+	g_proxy = 0;
+	g_sync = -1;
+}
+
+static void owns_write(const char *box)
+{
+	char path[MAX_LINE], tmp[MAX_LINE + 8];
+	KbBuf b = {0};
+
+	if (keeper_ownspath(box, path, sizeof(path)) != 0)
+		return;
+	snprintf(tmp, sizeof(tmp), "%s.new", path);
+	kb_buf_printf(&b, "%ld %ld\n", (long)getpid(), ++g_owns_gen);
+	for (int i = 0; i < g_nowns; i++)
+		kb_buf_printf(&b, "%s\n", g_owns[i]);
+	if (kb_write_file(tmp, b.p) != 0 || rename(tmp, path) != 0)
+		unlink(tmp);
+	kb_buf_free(&b);
 }
 
 /*
@@ -222,34 +319,32 @@ static void proxy_into_scope(const char *box, long pid)
 
 static int proxy_start(const Profile *p, const char *pdir)
 {
-	char upstream[MAX_LINE], sock[MAX_LINE + 32];
-	char policy[PROXY_POLICY_MAX][192];
-	const char *owns[16];
-	BoxLauncher *bl = kb_calloc(16, sizeof(*bl));
-	int nl = box_launchers(p->name, bl, 16), np, sv[2], ap[2];
+	char upstream[MAX_LINE], sock[MAX_LINE + 32], bind[MAX_LINE + 48];
+	char policy[PROXY_POLICY_MAX][192], ids[KEEPER_MAX_OWNS][128];
+	const char *owns[KEEPER_MAX_OWNS];
+	int nl = box_owned(p->name, ids, KEEPER_MAX_OWNS), np, sv[2], ap[2];
 	KbBuf args = {0};
 	char ready = 0;
 	struct pollfd pf;
 	pid_t pid;
 
-	/* A throwaway box has no launcher of its own: it runs one of the box
-	 * it was made from, and that launcher's name is the one it owns. */
-	if (nl == 0 && throwaway_launcher(p->name, &bl[0]))
-		nl = 1;
 	for (int i = 0; i < nl; i++)
-		owns[i] = bl[i].upstream;
+		owns[i] = ids[i];
 	np = proxy_policy(p, owns, nl, box_a11y_wanted(), policy,
 			  PROXY_POLICY_MAX);
 
+	/* The proxy listens at a name of its own and is renamed over the
+	 * box's socket once it answers: a box connecting meanwhile reaches
+	 * the proxy it had, never a path with nothing behind it. */
 	snprintf(upstream, sizeof(upstream), "unix:path=%s/bus", box_rundir());
 	snprintf(sock, sizeof(sock), "%s/%s", pdir, BOX_PROXY_LEAF);
-	unlink(sock);
+	snprintf(bind, sizeof(bind), "%s/.%s.new", pdir, BOX_PROXY_LEAF);
+	unlink(bind);
 
 	kb_buf_add(&args, upstream, strlen(upstream) + 1);
-	kb_buf_add(&args, sock, strlen(sock) + 1);
+	kb_buf_add(&args, bind, strlen(bind) + 1);
 	for (int i = 0; i < np; i++)
 		kb_buf_add(&args, policy[i], strlen(policy[i]) + 1);
-	free(bl);
 
 	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0 ||
 	    pipe2(ap, O_CLOEXEC) != 0) {
@@ -295,18 +390,49 @@ static int proxy_start(const Profile *p, const char *pdir)
 	pf.events = POLLIN;
 	if (poll(&pf, 1, 5000) == 1 && read(sv[0], &ready, 1) == 1 &&
 	    ready == 'x') {
-		g_proxy = pid;
-		g_sync = sv[0];
-		proxy_into_scope(p->name, (long)pid);
-		tracef("keeper %s: proxy %ld listening (%d policy words)",
-		       p->name, (long)pid, np);
-		return 0;
+		if (rename(bind, sock) == 0) {
+			proxy_retire();
+			g_proxy = pid;
+			g_sync = sv[0];
+			g_nowns = nl;
+			for (int i = 0; i < nl; i++)
+				kb_strlcpy(g_owns[i], ids[i], sizeof(g_owns[i]));
+			owns_write(p->name);
+			proxy_into_scope(p->name, (long)pid);
+			tracef("keeper %s: proxy %ld listening (%d policy words)",
+			       p->name, (long)pid, np);
+			return 0;
+		}
+		tracef("keeper %s: %s: %s", p->name, sock, strerror(errno));
 	}
 	close(sv[0]);
 	kill(pid, SIGTERM);
 	waitpid(pid, NULL, 0);
+	unlink(bind);
 	tracef("keeper %s: xdg-dbus-proxy did not come up", p->name);
 	return -1;
+}
+
+/*
+ * A SIGHUP FROM A LAUNCH: the box has a launcher whose name the proxy does
+ * not own. A proxy with the box's launchers as they are now replaces it for
+ * new connections; the count in the names file goes up whether or not one
+ * was needed or came up, which is what the launch waits for.
+ */
+static void proxy_refresh(const Profile *p, const char *pdir)
+{
+	char ids[KEEPER_MAX_OWNS][128];
+	int n = box_owned(p->name, ids, KEEPER_MAX_OWNS), missing = 0;
+
+	for (int i = 0; i < n && !missing; i++) {
+		int have = 0;
+
+		for (int k = 0; k < g_nowns && !have; k++)
+			have = !strcmp(ids[i], g_owns[k]);
+		missing = !have;
+	}
+	if (!missing || proxy_start(p, pdir) != 0)
+		owns_write(p->name);
 }
 
 /* ── the box's container ───────────────────────────────────────────────── */
@@ -513,7 +639,7 @@ int cmd_keeper(const char *box)
 	Profile p;
 	char lockpath[MAX_LINE], pdir[MAX_LINE], ledger_dir[MAX_LINE];
 	long conmon = 0;
-	int lock, cfd = -1, in, restarts = 0, a11y = box_a11y_wanted();
+	int lock, cfd = -1, in, hfd, restarts = 0, a11y = box_a11y_wanted();
 
 	if (!box_name_ok(box) || box_private_dir(box, pdir, sizeof(pdir)) != 0 ||
 	    keeper_lockpath(box, lockpath, sizeof(lockpath)) != 0)
@@ -523,6 +649,16 @@ int cmd_keeper(const char *box)
 		return 0;
 	profile_load(&p, box);
 	signal(SIGPIPE, SIG_IGN);
+	/* Blocked before the names file names this pid, so a launch's SIGHUP
+	 * waits in the signalfd and never ends the keeper. */
+	{
+		sigset_t hup;
+
+		sigemptyset(&hup);
+		sigaddset(&hup, SIGHUP);
+		sigprocmask(SIG_BLOCK, &hup, NULL);
+		hfd = signalfd(-1, &hup, SFD_NONBLOCK | SFD_CLOEXEC);
+	}
 
 	if (proxy_start(&p, pdir) != 0) {
 		close(lock);
@@ -538,8 +674,12 @@ int cmd_keeper(const char *box)
 			usleep(500 * 1000);
 	}
 	if (!conmon) {
+		char op[MAX_LINE];
+
 		tracef("keeper %s: the box never ran", box);
 		proxy_stop();
+		if (keeper_ownspath(box, op, sizeof(op)) == 0)
+			unlink(op);
 		close(lock);
 		return 1;
 	}
@@ -553,8 +693,8 @@ int cmd_keeper(const char *box)
 	tracef("keeper %s: watching conmon %ld", box, conmon);
 
 	for (;;) {
-		struct pollfd pf[3 + KEEPER_MAX_APPS];
-		int n = 0, ci = -1, si = -1, ii = -1, ab, na, timeout = -1;
+		struct pollfd pf[4 + KEEPER_MAX_APPS];
+		int n = 0, ci = -1, si = -1, ii = -1, hi = -1, ab, na, timeout = -1;
 
 		if (cfd >= 0) {
 			ci = n;
@@ -571,6 +711,11 @@ int cmd_keeper(const char *box)
 		if (in >= 0) {
 			ii = n;
 			pf[n].fd = in;
+			pf[n++].events = POLLIN;
+		}
+		if (hfd >= 0) {
+			hi = n;
+			pf[n].fd = hfd;
 			pf[n++].events = POLLIN;
 		}
 		ab = n;
@@ -594,6 +739,13 @@ int cmd_keeper(const char *box)
 			if (++restarts > 5 || proxy_start(&p, pdir) != 0)
 				tracef("keeper %s: the proxy is gone", box);
 		}
+		if (hi >= 0 && pf[hi].revents) {
+			struct signalfd_siginfo si_hup;
+
+			while (read(hfd, &si_hup, sizeof(si_hup)) > 0)
+				;
+			proxy_refresh(&p, pdir);
+		}
 		/* Downwards, because app_gone() moves the last entry into the
 		 * slot it empties, and that entry has then been looked at. */
 		for (int i = na - 1; i >= 0; i--) {
@@ -613,13 +765,17 @@ int cmd_keeper(const char *box)
 	}
 
 	tracef("keeper %s: the box stopped", box);
-	proxy_stop();
+	proxy_stop_all();
 	{
 		char sock[MAX_LINE + 32];
 
 		snprintf(sock, sizeof(sock), "%s/%s", pdir, BOX_PROXY_LEAF);
 		unlink(sock);
+		if (keeper_ownspath(box, sock, sizeof(sock)) == 0)
+			unlink(sock);
 	}
+	if (hfd >= 0)
+		close(hfd);
 	box_state_clear(box);
 	/* Its stack goes with it, whatever stopped it (pack_box_release). An
 	 * ephemeral box was created --rm and podman has removed it, so this is
@@ -629,6 +785,59 @@ int cmd_keeper(const char *box)
 		close(cfd);
 	close(lock);
 	return 0;
+}
+
+/*
+ * THE PROXY OWNS EVERY LAUNCHER THE BOX HAS NOW, or the keeper is asked to
+ * make one that does and the launch waits for its answer. A launcher
+ * exported into a running box names an application the running proxy was
+ * never told of, and a GApplication that cannot own its id exits. No names
+ * file is a keeper that has just started and read the launchers itself.
+ */
+static void owns_settle(const char *box)
+{
+	char path[MAX_LINE], ids[KEEPER_MAX_OWNS][128];
+	int n = box_owned(box, ids, KEEPER_MAX_OWNS);
+	long asked = -1;
+
+	if (n == 0 || keeper_ownspath(box, path, sizeof(path)) != 0)
+		return;
+	for (int t = 0; t < 250; t++) {
+		size_t len = 0;
+		char *text = kb_read_all(path, &len), *end;
+		long pid, gen;
+		int missing = 0;
+
+		if (!text)
+			return;
+		pid = strtol(text, &end, 10);
+		gen = strtol(end, &end, 10);
+		if (asked >= 0 && gen != asked) {
+			free(text);
+			return;
+		}
+		for (int i = 0; i < n && !missing && asked < 0; i++) {
+			int have = 0;
+
+			for (char *l = strchr(text, '\n'); l && !have;
+			     l = strchr(l, '\n')) {
+				size_t il = strlen(ids[i]);
+
+				l++;
+				have = !strncmp(l, ids[i], il) &&
+				       (l[il] == '\n' || l[il] == '\0');
+			}
+			missing = !have;
+		}
+		free(text);
+		if (asked < 0) {
+			if (!missing || pid <= 1 || kill((pid_t)pid, SIGHUP) != 0)
+				return;
+			asked = gen;
+		}
+		usleep(20 * 1000);
+	}
+	tracef("keeper %s: no answer from the keeper for a new launcher", box);
 }
 
 /*
@@ -652,7 +861,13 @@ int keeper_ensure(const char *box, char *why, size_t n)
 	snprintf(sock, sizeof(sock), "%s/%s", pdir, BOX_PROXY_LEAF);
 	fd = open(lockpath, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
 	if (fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0) {
+		char op[MAX_LINE];
+
 		unlink(sock);
+		/* A dead keeper's names file would name a pid that is no
+		 * keeper's, and owns_settle signals that pid. */
+		if (keeper_ownspath(box, op, sizeof(op)) == 0)
+			unlink(op);
 		close(fd);
 		fd = -1;
 		if (!kb_have_prog("xdg-dbus-proxy")) {
@@ -682,8 +897,10 @@ int keeper_ensure(const char *box, char *why, size_t n)
 	for (int i = 0; i < 250; i++) {
 		struct stat st;
 
-		if (stat(sock, &st) == 0 && S_ISSOCK(st.st_mode))
+		if (stat(sock, &st) == 0 && S_ISSOCK(st.st_mode)) {
+			owns_settle(box);
 			return 0;
+		}
 		usleep(20 * 1000);
 	}
 	snprintf(why, n, "the box's bus proxy did not start within 5 s");

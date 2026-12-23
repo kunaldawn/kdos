@@ -67,7 +67,7 @@ each part.
 The first is the module list in the build script. It decides which disks and filesystems can hold
 a root, and which keyboards can type a disk passphrase:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-539 pin=a6ab8df5a237 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=468-542 pin=5fdf45641561 -->
 
 The last line writes the same list to the image as [`/boot/initramfs.modules`]{.idx}. That file is
 the one setting on the machine. The [`linux`]{.idx} postinstall reads it to decide which modules
@@ -86,11 +86,11 @@ line of settings the boot menu passes to the kernel. Three notes help when readi
 Every word is explained in
 [Command-line parameters KDOS reads](../../kdos/03-architecture/boot-and-init.md#command-line-parameters-kdos-reads):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=767-797 pin=2d484d0f7c3e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=770-800 pin=2d484d0f7c3e -->
 
 The rescue helper, which every failure ends in:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=616-702 pin=475060a6513e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=619-705 pin=475060a6513e -->
 
 The new kernel's initramfs and its deploy, in the `linux` postinstall:
 
@@ -267,7 +267,7 @@ These limits are recorded in the book's list of known gaps:
 
 - [Per-slot kernels have been booted on virtual firmware only](../../kdos/06-reference/known-gaps.md#per-slot-kernels-have-been-booted-on-virtual-firmware-only),
   which includes the initramfs the `linux` postinstall appends to
-- [A root filesystem on LVM has been booted in one shape only](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-in-one-shape-only)
+- [A root filesystem on LVM has been booted only in a virtual machine](../../kdos/06-reference/known-gaps.md#a-root-filesystem-on-lvm-has-been-booted-only-in-a-virtual-machine)
 - [A disk-encryption key is typed, not sealed in the TPM](../../kdos/06-reference/known-gaps.md#a-disk-encryption-key-is-typed-not-sealed-in-the-tpm)
 
 ## See also

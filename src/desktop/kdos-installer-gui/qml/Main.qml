@@ -33,6 +33,7 @@ Kirigami.ApplicationWindow {
     title: i18nc("@title:window", "Install KDOS")
     width: Kirigami.Units.gridUnit * 58
     height: Kirigami.Units.gridUnit * 40
+    // TerminalBanner hides below this same width.
     minimumWidth: Kirigami.Units.gridUnit * 40
     minimumHeight: Kirigami.Units.gridUnit * 30
 

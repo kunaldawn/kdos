@@ -22,7 +22,9 @@
 # The same process also serves timedate1, hostname1 and locale1, the names
 # kdos-settingsd serves on the system bus; a test points
 # DBUS_SYSTEM_BUS_ADDRESS at this bus to reach them. A zone that does not
-# start with an upper-case letter is refused with InvalidArgs.
+# start with an upper-case letter is refused with InvalidArgs. A host name
+# that starts with "slow" is answered SLOW_ANSWER_MS later, as a person slow
+# at the polkit agent's password answers, and the bus is served meanwhile.
 #
 # It writes $KDOS_FAKE_READY once every name is owned.
 import os, sys
@@ -38,6 +40,7 @@ def log(*a):
         f.write(' '.join(str(x) for x in a) + '\n')
 
 PROPS = 'org.freedesktop.DBus.Properties'
+SLOW_ANSWER_MS = 16000
 
 class Effects(dbus.service.Object):
     def __init__(self):
@@ -204,10 +207,18 @@ class Machine(dbus.service.Object):
             raise dbus.exceptions.DBusException('Invalid or not installed time zone \'%s\'' % zone,
                                                 name='org.freedesktop.DBus.Error.InvalidArgs')
         Machine.state['zone'] = zone
-    @dbus.service.method('org.freedesktop.hostname1', in_signature='sb', out_signature='')
-    def SetStaticHostname(self, name, interactive):
+    @dbus.service.method('org.freedesktop.hostname1', in_signature='sb', out_signature='',
+                         async_callbacks=('ok', 'err'))
+    def SetStaticHostname(self, name, interactive, ok, err):
         log('SetStaticHostname', name, bool(interactive))
-        Machine.state['host'] = name
+        def done():
+            Machine.state['host'] = name
+            ok()
+            return False
+        if name.startswith('slow'):
+            GLib.timeout_add(SLOW_ANSWER_MS, done)
+        else:
+            done()
     @dbus.service.method('org.freedesktop.locale1', in_signature='asb', out_signature='')
     def SetLocale(self, assignments, interactive):
         log('SetLocale', ','.join(assignments), bool(interactive))

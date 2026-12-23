@@ -132,9 +132,20 @@ the screen-reader entry or `Meta+Alt+S`, the installed machine:
   [Known gaps](../06-reference/known-gaps.md#the-disk-passphrase-prompt-is-silent)).
 
 With Orca off in the live session, the installed machine starts silent, and `Meta+Alt+S` starts it
-there as anywhere. `Meta+Alt+S` in your session turns your setting off; the login screen's is
-switched off with
-`sudo kwriteconfig6 --file /var/lib/sddm/.config/kaccessrc --group ScreenReader --key Enabled false`.
+there as anywhere. `Meta+Alt+S` in your session turns your setting off.
+
+The login screen's setting is the `sddm` account's file, which the login screen reads as that
+account. A file written with `sudo` belongs to root and only root may read it, so hand it back to
+the account after writing it. To have Orca start on the login screen by itself:
+
+```sh
+sudo kwriteconfig6 --file /var/lib/sddm/.config/kaccessrc --group ScreenReader --key Enabled true
+sudo chown sddm:sddm /var/lib/sddm/.config/kaccessrc
+sudo chmod 0644 /var/lib/sddm/.config/kaccessrc
+```
+
+`false` in place of `true` turns it off. The login screen reads the file each time it appears, so
+the change applies from the next one, after a logout or a restart.
 
 ### What Orca can read
 

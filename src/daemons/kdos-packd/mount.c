@@ -356,11 +356,13 @@ static void mounts_unescape(char *s)
 
 /* One /proc/mounts line split in place into its source, mount point, type
  * and options. */
-static int mounts_fields(char *line, char **dir, char **type, char **opts)
+static int mounts_fields(char *line, char **src, char **dir, char **type,
+			 char **opts)
 {
 	char *save = NULL;
 
-	if (!strtok_r(line, " ", &save))
+	*src = strtok_r(line, " ", &save);
+	if (!*src)
 		return -1;
 	*dir = strtok_r(NULL, " ", &save);
 	*type = strtok_r(NULL, " ", &save);
@@ -504,24 +506,33 @@ void kd_adopt_from(const char *path)
 	copy = kb_strdup(mounts);
 	for (line = strtok_r(mounts, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
-		char *dir, *type, *opts;
+		char *src, *dir, *type, *opts;
 		int i;
 
-		if (mounts_fields(line, &dir, &type, &opts) != 0)
+		if (mounts_fields(line, &src, &dir, &type, &opts) != 0)
 			continue;
 		if (strncmp(dir, base, bl) || dir[bl] != '/')
 			continue;
 		i = kd_find(dir + bl + 1);
 		if (i >= 0) {
 			kb_strlcpy(kd_pack[i].mnt, dir, sizeof(kd_pack[i].mnt));
-			kd_log("adopted %s, already mounted", kd_pack[i].meta.id);
+			/* The route is the one the live mount came by: its
+			 * source is the loop device or the pack file. Left
+			 * unknown, `status` says no pack has been mounted
+			 * while packs are. The loop device clears itself on
+			 * the last unmount (LO_FLAGS_AUTOCLEAR), so its number
+			 * is not recorded. */
+			kd_route = !strncmp(src, "/dev/loop", 9) ? KD_ROUTE_LOOP
+							      : KD_ROUTE_FILE;
+			kd_log("adopted %s, already mounted (%s)",
+			       kd_pack[i].meta.id, kd_route_name());
 		}
 	}
 	for (line = strtok_r(copy, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
-		char *dir, *type, *opts;
+		char *src, *dir, *type, *opts;
 
-		if (mounts_fields(line, &dir, &type, &opts) == 0 &&
+		if (mounts_fields(line, &src, &dir, &type, &opts) == 0 &&
 		    !strcmp(type, "overlay"))
 			adopt_box(dir, opts);
 	}

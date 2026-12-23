@@ -73,7 +73,7 @@
     { "type": "custom", "format": "" },
     { "type": "custom", "format": "\u001b[1;32m█\u001b[0;32m SOFTWARE\u001b[0m" },
     { "type": "command", "key": "Packages  ", "text": "printf '%s (kpkg)' \"$(ls -1 /var/lib/kpkg/db 2>/dev/null | wc -l | tr -d ' ')\"" },
-    { "type": "command", "key": "Alien apps", "text": "ls -1 \"$HOME\"/.local/share/applications/*.desktop 2>/dev/null | wc -l | tr -d ' '" },
+    { "type": "command", "key": "Alien apps", "text": "n=$(grep -cv -e '^#' -e '^$' /usr/share/kdos/alien-apps 2>/dev/null); echo \"${n:-0}\"" },
     { "type": "command", "key": "Containers", "text": "podman ps --format '{{.Names}}' 2>/dev/null | wc -l | tr -d ' '" },
 
     { "type": "custom", "format": "" },

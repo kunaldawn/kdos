@@ -842,7 +842,9 @@ fetch flow, step by step, is in [Developing](../05-developer/developing.md#where
 The sections above are about a checkout of the repository. This one is about an installed KDOS
 machine that builds a package for itself.
 
-An installed machine has the recipe-only tree at `/ports` and no source. It builds an update with
+An installed machine has the recipe-only tree at `/ports` and no source, except the hashed files
+a bare `source =` entry names that are not archives, such as fastfetch's `config.jsonc`: no URL
+and no archive serves those, so the image keeps them beside their recipes. It builds an update with
 `kpkg`, which fetches what it needs itself. `kpkg fetch <pkg>…` takes every `sha256 =` file the
 port directory and `SOURCE_DIR` do not hold, in the order `ports/fetch` uses:
 
@@ -958,9 +960,9 @@ Each of these mistakes in that position prints one line and exits 2:
 | Mistake | Message |
 |---|---|
 | A `-` word that the usage does not list under Options | `kpkg: unknown option '<word>' — try: kpkg help` |
-| A `--root` with no path after it | `kpkg: option '--root' needs a path` |
-| An install-only option before any command but `install` | `kpkg: option '<word>' is for install only` |
-| A leading `--root` before a command that reads no root | `kpkg: option '--root' is not for '<command>'` |
+| A `--root` with no path after it | `kpkg: option '--root' needs a path — try: kpkg help` |
+| An install-only option before any command but `install` | `kpkg: option '<word>' is for install only — try: kpkg help` |
+| A leading `--root` before a command that reads no root | `kpkg: option '--root' is not for '<command>' — try: kpkg help` |
 
 A command missing its operand prints its own usage line on standard error and exits 2. The
 exceptions are `install`, `remove`, `fetch` and `binhost`, which exit 1. Those four are what an
@@ -1788,7 +1790,7 @@ with, and a soname is the name a library is asked for by.
 |---|---|---|
 | `so <soname>` | each `DT_NEEDED` of an ELF file, read from its dynamic section with no process; `so /<path>` when the library is found only on the file's own `RUNPATH` | `<dir>/<soname>` in a directory of `etc/ld-musl-x86_64.path` (musl's `lib`, `usr/local/lib`, `usr/lib` without one); a path as itself |
 | `exe /<path>` | the `#!` interpreter of each executable script; `#!/usr/bin/env X` adds X as the first `PATH` directory of the root holding it, `/usr/bin/X` when none does | the path |
-| `qml <module>` | each `import` of an installed `.qml` file that names a module (`import org.kde.kirigami 2.20 as Kirigami`); a quoted directory or script is not one | `usr/lib/qt6/qml/<module path>/qmldir`, then `usr/lib/qt5/qml/...`; a `QtQml`, `QtQuick` or `QML` module with neither is `qt6-qtdeclarative`'s built-in types |
+| `qml <module>` | each line of an installed `.qml` file whose first word, after leading whitespace, is `import` and which names a module (`import org.kde.kirigami 2.20 as Kirigami`); a quoted directory or script is not one. Comments are not skipped: an `import` line inside a `/* */` block is recorded like any other | `usr/lib/qt6/qml/<module path>/qmldir`, then `usr/lib/qt5/qml/...`; a `QtQml`, `QtQuick` or `QML` module with neither is `qt6-qtdeclarative`'s built-in types |
 | `py <name>` | the top-level name of each column-0 `import x` or `from x import`, outside a triple-quoted string, in an executable script whose `#!` names a Python and in a top-level package's `__init__.py` or top-level module directly under `site-packages`; recorded only when a `site-packages` directory of the root holds the name | `usr/lib/python3.<minor>/site-packages/<name>/__init__.py`, `<name>.py`, `<name>.so` or `<name>.*.so`; for a namespace package, a file directly in `<name>/` |
 | `need <port>` | each word of the recipe's [`runtime =`](../05-developer/writing-ports.md#keys-the-package-manager-reads) line: what is loaded by name, which no file shows | the installed package of that name |
 
@@ -1845,8 +1847,12 @@ reads the records of the kept packages in a root and resolves each edge the way 
 - An edge met by the package itself, a kept package or a file no package owns passes.
 - An edge met only by a package outside the base fails, naming it.
 - An edge nothing provides is counted, and listed with `--all`. It is not a failure, because a
-  module a host program registers in-process (KWin's `org.kde.kwin`) and Qt's Design Studio files
-  under `designer/` import what no package installs.
+  module a host program registers in-process (KWin's `org.kde.kwin`), Qt's Design Studio files
+  under `designer/` (`HelperWidgets`, `StudioTheme`), Qt Quick 3D's lightmap viewer
+  (`LightmapFile`) and an `import` inside a comment (`qt6-qtmultimedia`'s `Video.qml` names
+  `QtSystemInfo` in its documentation comment) import what no package installs. `kpkg needs
+  --resolve` on such a package prints the edge as `(nothing)` and exits 1; the base's list is in
+  [Known gaps](../06-reference/known-gaps.md#the-bases-run-time-needs-are-proved-only-for-packages-installed-since-they-were-recorded).
 
 On the image stage the dropped packages are gone, so `087_gates.sh` passes `--full /kdos/build/fs`
 and an edge met only there fails as one "the image drops".
@@ -3282,7 +3288,10 @@ The `VERSION` a filled slot's `/etc/kdos-release` records has one form, the imag
   records it, twelve characters (`0.3+4dc1f7f826a3`: the image build's short hash, with `-dirty`
   from an image built from a tree git had not recorded).
 
-The tree's `version` line keeps its tag (`v0.3`), the name the binhost index is found by.
+The tree's `version` line keeps its tag (`v0.3`), the name the binhost index is found by. An
+image's manifest names an unnamed build by its commit alone (`version 4dc1f7f826a3`); a root that
+image fills, a slot or a `--root`, still records the second form, with the `VERSION_ID` of the
+image's own `os-release`.
 
 #### Each package keeps its route
 

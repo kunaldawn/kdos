@@ -115,9 +115,11 @@ struct NativeGroup {
 QList<NativeGroup> parseNativeGroups(const QByteArray &text);
 
 // What a member installs when it is a meta port, a recipe with no `source =`
-// line, which installs nothing of its own and pulls in its `depends`
-// (kde-gear-games): those names. Empty for any other recipe.
-QStringList metaPortMembers(const QByteArray &kpkgbuild);
+// line whose build.sh runs no command, which installs nothing of its own and
+// pulls in its `depends` (kde-gear-games): those names. Empty for any other
+// recipe, a port with no source whose build.sh writes files
+// (noto-cjk-prefer-zh) among them. The rule is kinstall's (probe.c).
+QStringList metaPortMembers(const QByteArray &kpkgbuild, const QByteArray &buildSh = {});
 
 // ── kdos-appbox catalogue --chain ───────────────────────────────────────
 

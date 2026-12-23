@@ -1086,7 +1086,7 @@ do after you change that. What a box sees depends on its *lane* (see
 | `$XDG_RUNTIME_DIR/kdos/box/<box>` | Read-write, as `/run/user/<uid>`: the box's tagged Wayland sockets, its bus proxy, the audio and accessibility links, and the X11 cookie for a box handed X11. Never the session's `wayland-1` or `bus` |
 | `/tmp` | Read-write and shared. A throwaway box, the one "Open in a throwaway box" makes for a single file, gets a `/tmp` of its own instead, with only the X11 socket directory bound in, read-only, when it is handed X11 |
 | `/dev`, `/sys` | Read-write, unless the profile says `devices = private`; then only `/dev/dri`, and only with `gpu = yes` |
-| `/dev/shm` | Read-write |
+| `/dev/shm` | Read-write, with `ipc = shared`. With `ipc = private`, every throwaway box among them, the box has a `/dev/shm` of its own instead |
 | `/run/cups` | Read-write, when `/run/cups/cups.sock` exists at creation time |
 | `/run/media` | Read-write, with a shared home: the USB sticks and second disks udisks mounts under `/run/media/<user>`, those mounted after the box was created included. `kdos-appbox`'s service script `16_run-media` makes the directory at every boot. A throwaway box and a box with `home = private` do not get it |
 | `/var/lib/kdos/packs/mnt` | Read-only, when it exists, so links into mounted data packs resolve |

@@ -19,8 +19,11 @@
  * served by kdos-settingsd, which writes the files KDOS reads (/etc/localtime,
  * /etc/hostname, /etc/locale.conf, the console keymap) and decides who may
  * change them through polkit — `interactive` is true, so a person outside
- * wheel is asked by the polkit agent rather than refused outright. A command
- * that wrote the files itself would be a second way in with its own rules.
+ * wheel is asked by the polkit agent rather than refused outright, and a
+ * setter's call waits as long as that question may stay open
+ * (kdt_bus_interactive), not the short deadline of every other call. A
+ * command that wrote the files itself would be a second way in with its own
+ * rules.
  *
  * Exit 0 done, 1 the service refused or did not answer (its message is
  * printed: InvalidArgs means the zone, name or map is not one), 2 usage.
@@ -49,13 +52,16 @@ static int usage(const char *verb)
 	return 2;
 }
 
-static KdtBus *system_bus(const char *verb)
+/* `asks`: the calls on this bus may put a polkit question to a person. */
+static KdtBus *system_bus(const char *verb, int asks)
 {
 	KdtBus *b = kdt_bus_open(1);
 
 	if (!b)
 		fprintf(stderr, "kdos %s: the system bus could not be "
 				"reached\n", verb);
+	else if (asks)
+		kdt_bus_interactive(b);
 	return b;
 }
 
@@ -68,7 +74,7 @@ static int failed(const char *verb, const char *err)
 static int print_prop(const char *verb, const char *svc, const char *path,
 		      const char *iface, const char *prop, const char *dflt)
 {
-	KdtBus *b = system_bus(verb);
+	KdtBus *b = system_bus(verb, 0);
 	char err[256] = "", *v;
 
 	if (!b)
@@ -95,7 +101,7 @@ static int zone(int argc, char **argv)
 				  "/org/freedesktop/timedate1",
 				  "org.freedesktop.timedate1", "Timezone",
 				  "UTC");
-	if (!(b = system_bus("timezone")))
+	if (!(b = system_bus("timezone", 1)))
 		return 1;
 	rc = kdt_bus_call(b, "org.freedesktop.timedate1",
 			  "/org/freedesktop/timedate1",
@@ -117,7 +123,7 @@ static int hostname(int argc, char **argv)
 		return print_prop("hostname", "org.freedesktop.hostname1",
 				  "/org/freedesktop/hostname1",
 				  "org.freedesktop.hostname1", "Hostname", "");
-	if (!(b = system_bus("hostname")))
+	if (!(b = system_bus("hostname", 1)))
 		return 1;
 	rc = kdt_bus_call(b, "org.freedesktop.hostname1",
 			  "/org/freedesktop/hostname1",
@@ -131,7 +137,7 @@ static int hostname(int argc, char **argv)
  * them. */
 static int locale_print(void)
 {
-	KdtBus *b = system_bus("locale");
+	KdtBus *b = system_bus("locale", 0);
 	KdtMsg *r = NULL;
 	char err[256] = "";
 	const char *s;
@@ -174,7 +180,7 @@ static int locale_set(int argc, char **argv)
 		if (!eq || eq == argv[i])
 			return usage("locale");
 	}
-	if (!(b = system_bus("locale")))
+	if (!(b = system_bus("locale", 1)))
 		return 1;
 	rc = kdt_bus_call_strv(b, "org.freedesktop.locale1",
 			       "/org/freedesktop/locale1",
@@ -197,7 +203,7 @@ static int keymap(int argc, char **argv)
 				  "/org/freedesktop/locale1",
 				  "org.freedesktop.locale1", "VConsoleKeymap",
 				  "us");
-	if (!(b = system_bus("keymap")))
+	if (!(b = system_bus("keymap", 1)))
 		return 1;
 	/* convert=true: the graphical layout follows the console's, which is
 	 * what one command asking for "the keyboard" means. */

@@ -454,7 +454,9 @@ typedef struct {
  * by its name. The installer's records have rows of their own because
  * `kdos app install --pending` empties apps-pending and touches neither the
  * package database nor update.json: without them the notice would stay up
- * until the six-hour look. */
+ * until the six-hour look. IN_MODIFY is in the mask because it empties the
+ * file with truncate(2), which opens nothing and so raises no
+ * IN_CLOSE_WRITE. */
 static Watch watches[] = {
 	{ "KDOS_NOTICE_PKGDB", "/var/lib/kpkg/db", 1, W_PKGS, "", "", "", -1 },
 	{ "KDOS_NOTICE_UPDATE_JSON", "/var/lib/kdos/update.json", 0, W_PKGS, "", "", "", -1 },
@@ -480,8 +482,8 @@ static void watch_add(int ifd)
 			*slash = '\0';
 		}
 		w->wd = inotify_add_watch(ifd, w->dir,
-					  IN_CLOSE_WRITE | IN_MOVED_TO |
-					  IN_CREATE | IN_DELETE);
+					  IN_CLOSE_WRITE | IN_MODIFY |
+					  IN_MOVED_TO | IN_CREATE | IN_DELETE);
 	}
 }
 

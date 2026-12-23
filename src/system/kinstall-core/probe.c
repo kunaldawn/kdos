@@ -2367,16 +2367,19 @@ char *ki_recipe_read(const char *dir, char *const *shelves,
 }
 
 /*
- * WHAT A MEMBER INSTALLS. A meta port is a recipe with no `source =` line,
- * which installs nothing of its own and pulls in its `depends`; a group of
- * one such port (kde-gear-games) holds a whole Gear set, and taken by its
- * line it would read as one program. Its `depends` are the members then,
- * each with its own recipe's description; a member with no recipe in the
- * tree is itself, with none.
+ * WHAT A MEMBER INSTALLS. A meta port is a recipe with no `source =` line
+ * whose build.sh runs no command (recipe_builds), which installs nothing of
+ * its own and pulls in its `depends`; a group of one such port
+ * (kde-gear-games) holds a whole Gear set, and taken by its line it would
+ * read as one program. Its `depends` are the members then, each with its own
+ * recipe's description; a member with no recipe in the tree is itself, with
+ * none. A port with no source whose build.sh writes files (noto-cjk-prefer-zh)
+ * is a member of its own: read as a meta port, the package it installs would
+ * be missing from the group's members.
  *
  * `recipe` is cut up in place: *deps points at its `depends` value, *desc
- * at its `description` value ("" for either it lacks). 1 for a meta port
- * with dependencies.
+ * at its `description` value ("" for either it lacks). 1 for a recipe with
+ * no source and with dependencies.
  */
 static int recipe_facts(char *recipe, char **deps, char **desc)
 {
@@ -2410,6 +2413,35 @@ static int recipe_facts(char *recipe, char **deps, char **desc)
 			*desc = v;
 	}
 	return meta && strspn(*deps, " \t") < strlen(*deps);
+}
+
+/* 1 when port `name`'s build.sh holds a line that is neither blank nor a
+ * comment, the commands that put files into its package; 0 for a build.sh
+ * that is the banner alone, or none. */
+static int recipe_builds(const char *dir, char *const *shelves,
+			 const char *name)
+{
+	char path[PATH_MAX];
+	char *data = NULL;
+	int builds = 0;
+
+	for (char *const *sh = shelves; sh && *sh && !data; sh++) {
+		snprintf(path, sizeof(path), "%.2000s/core/%.255s/%.255s/kpkgbuild",
+			 dir, *sh, name);
+		if (access(path, F_OK))
+			continue;
+		snprintf(path, sizeof(path), "%.2000s/core/%.255s/%.255s/build.sh",
+			 dir, *sh, name);
+		data = kb_read_all(path, NULL);
+		break;
+	}
+	for (char *l = data; l && *l && !builds;) {
+		l += strspn(l, " \t\r\n");
+		builds = *l && *l != '#';
+		l = strchr(l, '\n');
+	}
+	free(data);
+	return builds;
 }
 
 /* Port `name` onto group `g`'s members with its description, unless it is
@@ -2455,7 +2487,8 @@ static void member_expand(KiNative *g, const char *dir, char *const *shelves,
 		member_add(g, name, "");
 		return;
 	}
-	if (!recipe_facts(data, &deps, &desc)) {
+	if (!recipe_facts(data, &deps, &desc) ||
+	    recipe_builds(dir, shelves, name)) {
 		member_add(g, name, desc);
 		free(data);
 		return;

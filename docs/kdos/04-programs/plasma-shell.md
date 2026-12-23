@@ -670,8 +670,8 @@ medium.
 For files it uses inotify, the kernel facility that tells a program when a file or directory
 changes. These are the moments it looks:
 
-- An inotify watch on `/var/lib/kpkg/db` (which sees a package entry written, created, moved in or
-  deleted) and on `/var/lib/kdos/update.json` asks `kdos restarts`, `kdos cve` (not on the live
+- An inotify watch on `/var/lib/kpkg/db` (which sees a package entry written, truncated, created,
+  moved in or deleted) and on `/var/lib/kdos/update.json` asks `kdos restarts`, `kdos cve` (not on the live
   medium) and `kdos firmware sync --dry-run`, and re-reads the installer's `apps-pending` and `groups-pending`,
   ten seconds after the last change. The firmware and pending-software notices are therefore
   withdrawn once what they name is installed.
@@ -679,7 +679,8 @@ changes. These are the moments it looks:
 - A watch on `apps-pending` and `groups-pending` re-reads them a second after either changes, so
   the pending-software notice is withdrawn once `kdos app install --pending` empties the file,
   which touches neither the package database nor `update.json`, or once the file is removed by
-  hand.
+  hand. Emptying counts however it is done: the command truncates the file in place, which opens
+  nothing, so the watch takes a change to a file's length as a change as well as a closed write.
 - kdos-oomd's kill count is the one thing read on a timer: one line every ten seconds.
 - Everything is looked at twenty seconds after login, every six hours, and two seconds after a new
   owner takes `org.freedesktop.Notifications`. At that last point the notices still waiting for a
@@ -849,9 +850,9 @@ Your Changes.
 
 | Page | Offers |
 |---|---|
-| Accessibility | Switches for the screen reader, reduced motion, sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
+| Accessibility | Switches for the screen reader, reduced motion (through [`kdos toggle reduced-motion`](kdos-command.md#kdos-toggle), so off restores the shipped animation speed and either way shows the toggle's notification), sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
 | Holiday Look | Only in December, by the machine's date: one switch for the holiday look, [`kdos season`](kdos-command.md#kdos-season), with falling snow (offered only on GPU rendering) and the snow at the boot and the login screen as options. It only offers; nothing turns the look on by date |
-| Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion |
+| Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion (the same `kdos toggle reduced-motion` as the Accessibility page) |
 | Desk | The three [desks](#the-desks), with undo and the backup's path |
 | Your System | The two system slots and the version each holds; on a one-slot install, that `sudo kdos update fetch` downloads an update and `sudo kdos update apply` writes it over the running system, used from the next restart, and there is no previous version; on the live medium, that it has no slots |
 | Keep Your Changes | Only on the live medium: keeping the session's changes in the free space on the stick, or on another USB stick |

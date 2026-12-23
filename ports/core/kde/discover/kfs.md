@@ -95,7 +95,9 @@ upstream.
 file the target names: the download size of an artifact of the release whose version is the one
 offered. sysupdate1 has no size query, so upstream asks only the size service above.
 [kdos-sysupdated](#port-kdos-sysupdated) writes that artifact from the update document, and the
-Updates list shows the size and its total instead of "Unknown". It applies after
+Updates list shows the size and its total instead of "Unknown". An offer of size 0, every file
+already cached, still shows "Unknown": the artifact gives 0 as it does for no size, and Discover's
+Updates list shows 0 as "Unknown" for every backend. It applies after
 `sysupdate-errors.patch` and is to be offered upstream.
 
 `update-failed-stays-listed.patch` keeps an update on the Updates page when it fails. It reports

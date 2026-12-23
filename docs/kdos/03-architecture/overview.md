@@ -359,7 +359,8 @@ The profile's `grant` key, described below, is read by KWin instead.
 |---|---|
 | `$HOME`, at the same path | `home = private` gives the box its own home: a directory of the box's own, bound at the home's path |
 | A runtime directory at `/run/user/<uid>`: the box's own, `$XDG_RUNTIME_DIR/kdos/box/<box>`, holding its tagged Wayland socket, its filtered session bus and links to the audio sockets, and never the session's own socket or bus | `wayland`, `audio` and `x11` decide which sockets are in it. A box distrobox made from another image sees the session's own directory, and no key changes that |
-| `/tmp` and `/dev/shm` | None |
+| `/tmp` | None |
+| `/dev/shm` | `ipc = private` on a pack box or a store box |
 | `/dev` and `/sys` | `devices = private`; `gpu = yes` then binds `/dev/dri` back alone |
 | The host's network and IPC namespaces, and the host's process namespace for a development box (a pack box and a store box have their own) | `network = private` or `none`, `ipc = private`, `processes = private` |
 | The print service's socket in `/run/cups`, when it exists at creation | None |
@@ -609,7 +610,7 @@ can run, and how to get a piece of it without installing anything into the syste
 | Installed by | `kpkg`, as root, into `/` | `kdos-appbox`, as a box; `kdos-packd` for an imported pack |
 | Verified by | The recipe's `sha256` for the source, and the release key's signature for a fetched recipe tree; the signed index for a package taken from a binary host (a server of prebuilt, signed packages); the signed manifest for every file of a slot image | Nothing KDOS controls, when built here; the payload hash and then the signature at mount time, when imported |
 | Updated with | `kdos update`, or Discover through `kdos-sysupdated`: the newer release written into the other A/B slot, as a signed slot image, or as prebuilt packages from the release's binary host, or built from source on the machine | A rebuild against the catalogue's Debian snapshot |
-| Trusted keyring | `/etc/kdos/keys` for binary-host indexes and slot images (empty as shipped); `/etc/kdos/keys/tree` for the recipe tree (the build's release key, when the build had one) | `/etc/kdos/keys/packs` |
+| Trusted keyring | `/etc/kdos/keys` for the release index, binary-host indexes and slot images (the build's binhost and release keys, each when the build had it); `/etc/kdos/keys/tree` for the recipe tree (the build's release key, when the build had one) | `/etc/kdos/keys/packs` |
 
 Building an application fetches from Debian's archive at a pinned snapshot, which apt verifies,
 but nothing KDOS controls attests to the result. An exported set of applications is hashed and
@@ -630,12 +631,15 @@ The keyring loader reads `*.pub` in one directory and does not descend into subd
 
 What the image ships in each:
 
-- `packs/` holds one key, which vouches only that the packs on a medium came from the same build.
+- `packs/` holds one fixed key, `kdos-packs.pub`. Nothing the build makes is signed with it, so on
+  a fresh system it verifies nothing.
 - `tree/` holds the build's release key when the build was given one. `kdos update` checks a
   fetched recipe tree against it.
 - The host keyring gets the same build's binhost key and release key. A machine installed from
   the image therefore takes its own release's prebuilt packages and slot image and no other
   builder's until an administrator adds a key. A build with neither ships the host keyring empty.
+  The release key is in both `tree/` and the host keyring because it signs both the recipe tree
+  and the release index; a key copied into `tree/` alone vouches for recipes and nothing else.
 
 See [Packaging](packaging.md) and [Packs and boxes](packs-and-boxes.md).
 

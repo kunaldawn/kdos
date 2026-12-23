@@ -18,7 +18,7 @@
  *                   kdeglobals [KDE] AutomaticLookAndFeel, and the dark
  *                   accent kept in DefaultDarkLookAndFeel
  *   Night Light     kwinrc [NightColor] Active, which KWin watches
- *   reduced motion  kdeglobals [KDE] AnimationDurationFactor 0
+ *   reduced motion  kdos toggle reduced-motion on|off
  *
  * PHOSPHOR MODE IS OFFERED ONCE AND OFF. It is not shown while a screen
  * reader runs or the screen is magnified (the accessibility page comes
@@ -390,17 +390,10 @@ Welcome.ScrollablePage {
                 Kirigami.FormData.label: i18ndc("kdos-welcome", "@label", "Reduced motion:")
                 checked: page.reducedMotion
                 text: i18ndc("kdos-welcome", "@option:check", "Turn animations off")
-                onToggled: {
-                    const done = (code, text) => {
-                        page.report(code, text);
-                        page.refresh();
-                    };
-                    if (checked) {
-                        run.writeConfig("kdeglobals", "KDE", "AnimationDurationFactor", "0", done);
-                    } else {
-                        run.deleteConfig("kdeglobals", "KDE", "AnimationDurationFactor", done);
-                    }
-                }
+                onToggled: run.run(["kdos", "toggle", "reduced-motion", checked ? "on" : "off"], (code, text) => {
+                    page.report(code, text);
+                    page.refresh();
+                })
                 Accessible.name: i18ndc("kdos-welcome", "@option:check accessible", "Reduced motion")
             }
         }
