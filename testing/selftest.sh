@@ -2828,6 +2828,26 @@ for cmdl in "export nosuch foo" "clone nosuch t7" "run nosuch ls" "stop nosuch" 
     rx "$OUT/kdos-box" $cmdl 2>&1 | grep -qx 'kdos-box: there is no box named nosuch' \
         || { echo "  FAIL  kdos-box $cmdl says there is no box named nosuch"; rx "$OUT/kdos-box" $cmdl; exit 1; }
 done
+# A NAME WHOSE PROFILE RECORDS ITS BASE IS A BOX: the profile is kept, and
+# `kdos-box create <name>` alone makes it again. start and enter say that, and
+# send a name with no profile, or one whose profile holds no base, to a create
+# that names a base.
+printf 'base=pack:app.kept1\n' > "$RX/home/.config/kdos/boxes/app.kept1.conf"
+printf 'accent=amber\n' > "$RX/home/.config/kdos/boxes/nobase1.conf"
+for verb in start enter; do
+    WRC=0; rx "$OUT/kdos-box" $verb app.kept1 > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: app.kept1 is not created — `kdos-box create app.kept1` makes it again from its profile' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a box with a profile and no container says create recreates it (got $WRC)"; cat "$RX/ref"; exit 1; }
+    WRC=0; rx "$OUT/kdos-box" $verb nosuch > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: there is no box named nosuch — `kdos-box create nosuch base=...` makes one' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a name with no profile asks for a base (got $WRC)"; cat "$RX/ref"; exit 1; }
+    WRC=0; rx "$OUT/kdos-box" $verb nobase1 > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: there is no box named nobase1 — `kdos-box create nobase1 base=...` makes one' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a name whose profile holds no base asks for a base (got $WRC)"; cat "$RX/ref"; exit 1; }
+done
+rx "$OUT/kdos-box" list | grep -q '^app.kept1 .*not created' \
+    || { echo "  FAIL  list shows the kept profile as not created"; rx "$OUT/kdos-box" list; exit 1; }
+rm -f "$RX/home/.config/kdos/boxes/app.kept1.conf" "$RX/home/.config/kdos/boxes/nobase1.conf"
 WRC=0; rx "$OUT/kdos-box" --help > "$RX/help" 2> "$RX/help.err" || WRC=$?
 [ "$WRC" = 0 ] && grep -q '^usage: kdos-box list' "$RX/help" && test ! -s "$RX/help.err" \
     || { echo "  FAIL  kdos-box --help prints the usage on stdout and exits 0 (got $WRC)"; exit 1; }

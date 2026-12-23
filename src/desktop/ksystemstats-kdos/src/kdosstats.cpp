@@ -210,7 +210,18 @@ CgroupCounters kdosReadCgroup(const QString &dir)
     }
 
     c.memoryBytes = readNumber(dir + QLatin1String("/memory.current"));
+    /* podman puts a box's --memory on the container's own libpod-<id> child
+     * and leaves the scope at `max`, so the limit the kernel enforces on the
+     * box is the tightest finite one of the scope and those children. */
     c.memoryMaxBytes = readNumber(dir + QLatin1String("/memory.max"));
+    const QDir d(dir);
+    const QStringList pods = d.entryList({QStringLiteral("libpod-*")}, QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+    for (const QString &pod : pods) {
+        const qint64 v = readNumber(d.filePath(pod) + QLatin1String("/memory.max"));
+        if (v > 0 && (c.memoryMaxBytes <= 0 || v < c.memoryMaxBytes)) {
+            c.memoryMaxBytes = v;
+        }
+    }
     c.processes = readNumber(dir + QLatin1String("/pids.current"));
 
     const QByteArray io = readSmall(dir + QLatin1String("/io.stat"), &ok);

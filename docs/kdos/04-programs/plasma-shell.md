@@ -1029,9 +1029,11 @@ publishes one container, `kdos`:
 | `kdos/look/phosphorState` | The same, as the text "On" or "Off": the one the KDOS page's System card shows |
 
 **A box with a scope.** A box's figures are its scope's own `cpu.stat`, `memory.current`,
-`memory.max`, `io.stat` and `pids.current`. cgroup v2 sums these over every descendant, so
-podman's container and conmon are inside the totals. Only scopes the session's own user owns are
-read.
+`io.stat` and `pids.current`. cgroup v2 sums these over every descendant, so podman's container
+and conmon are inside the totals. A limit is not summed: podman puts the profile's `memory=` on
+the container's `libpod-<id>` child and leaves the scope at `max`, so `memoryLimit` is the
+tightest finite `memory.max` of the scope and its `libpod-*` children, 0 when all are `max`. Only
+scopes the session's own user owns are read.
 
 **A box without a scope.** Only a pack box created in a login the user owns has a scope. A store
 box, and a pack box created anywhere else, runs in a cgroup `crun` names by the container's ID, or

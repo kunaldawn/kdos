@@ -2525,7 +2525,9 @@ usage on standard error and exits 2.
 
 **A name that is no box.** A verb of the launch path given a name that is no box (`enter`, `run`,
 `export`, `clone`'s source, `start`, `stop`) is refused with `there is no box named <name>` before
-anything is written, so a typo leaves no profile behind.
+anything is written, so a typo leaves no profile behind. `start` and `enter` of a box whose
+profile records its base and that has no container say instead that it is not created and that `kdos-box create <name>`
+makes it again (see [start and restart](#start-and-restart)).
 
 The table lists every verb. The longer ones have a subsection of their own below.
 
@@ -2675,8 +2677,11 @@ records no base. A box with no profile at all, such as
 a distrobox made with `distrobox create`, is never removed, recreated or composed: it is given a
 plain `podman start`.
 
-A name with no container is refused before anything starts, with ``there is no box named <name> —
-`kdos-box create <name> base=...` makes one``, even when the box has a profile.
+A name with no container is refused before anything starts. A box whose profile records its base,
+the one `list` shows as `not created`, is refused with ``<name> is not created — `kdos-box create
+<name>` makes it again from its profile``; any other name, one with no profile or with a profile
+that holds no base, with ``there is no box named <name> — `kdos-box create <name> base=...` makes
+one``. `kdos-box enter` refuses both the same way.
 
 A start that fails prints `<name>: <reason>` and exits 1, and the Boxes settings page shows that
 line after "did not start:". The reason is podman's last line, or, when the box has no container

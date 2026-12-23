@@ -53,8 +53,11 @@ QList<BoxScope> kdosFindBoxScopes(const QString &root, uid_t uid);
 /* The counters of one cgroup, read whole. A cgroup's cpu.stat, memory.current,
  * io.stat and pids.current count every descendant, so podman's libpod-<id>
  * and conmon children below the scope are inside the totals without being
- * walked. A file the kernel does not offer, because its controller is not
- * enabled for the scope, leaves its field at -1. */
+ * walked. A limit is not summed but enforced per cgroup, and podman puts a
+ * box's --memory on its libpod-<id> child with the scope left at `max`, so
+ * memoryMaxBytes is the tightest finite memory.max of the scope and its
+ * libpod-* children. A file the kernel does not offer, because its
+ * controller is not enabled for the scope, leaves its field at -1. */
 struct CgroupCounters {
     bool present = false;
     qint64 cpuUsec = -1;

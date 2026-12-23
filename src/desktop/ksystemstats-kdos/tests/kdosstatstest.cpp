@@ -153,10 +153,14 @@ private Q_SLOTS:
     {
         QTemporaryDir t;
         const QString d = t.path() + QStringLiteral("/s");
-        scope(d, "4500000", "104857600", "536870912",
+        /* podman's layout: the scope at `max`, the box's --memory on the
+         * container's libpod-<id> child, the D-Bus proxy beside it at `max`. */
+        scope(d, "4500000", "104857600", "max",
               "8:0 rbytes=1000 wbytes=2000 rios=1 wios=2 dbytes=0 dios=0\n"
               "259:0 rbytes=24 wbytes=76 rios=1 wios=1 dbytes=0 dios=0\n",
               "12");
+        put(d + QStringLiteral("/libpod-e42f0b72/memory.max"), "536870912\n");
+        put(d + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
         const CgroupCounters c = kdosReadCgroup(d);
         QVERIFY(c.present);
         QCOMPARE(c.cpuUsec, 4500000);
@@ -165,6 +169,25 @@ private Q_SLOTS:
         QCOMPARE(c.readBytes, 1024);
         QCOMPARE(c.writeBytes, 2076);
         QCOMPARE(c.processes, 12);
+    }
+
+    void tightestLimitWins()
+    {
+        QTemporaryDir t;
+        const QString d = t.path() + QStringLiteral("/s");
+        put(d + QStringLiteral("/memory.max"), "268435456\n");
+        put(d + QStringLiteral("/libpod-a/memory.max"), "536870912\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 268435456);
+        put(d + QStringLiteral("/libpod-b/memory.max"), "134217728\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 134217728);
+        /* A limit on any other child holds only that child, not the box. */
+        put(d + QStringLiteral("/kdos-dbus-proxy/memory.max"), "1048576\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 134217728);
+
+        const QString u = t.path() + QStringLiteral("/u");
+        put(u + QStringLiteral("/memory.max"), "max\n");
+        put(u + QStringLiteral("/libpod-a/memory.max"), "max\n");
+        QCOMPARE(kdosReadCgroup(u).memoryMaxBytes, 0);
     }
 
     void unlimitedAndMissingControllers()

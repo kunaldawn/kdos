@@ -702,6 +702,33 @@ static int cmd_box_create(int argc, char **argv)
 	return 0;
 }
 
+/*
+ * A BOX WHOSE PROFILE RECORDS ITS BASE AND HAS NO CONTAINER is one `list`
+ * shows as not created, and `kdos-box create <name>` with no key makes it
+ * again from that profile. Any other name needs a base on the create line;
+ * asking for one of a kept box sends the reader to describe again what is
+ * already written, and leaving it out for a profile with no base sends them
+ * to a create that is refused.
+ */
+static void die_not_created(const char *box)
+{
+	Profile p;
+	int has;
+
+	/* Only a profile that records its base can make the box again: create
+	 * saves the base it resolved, a pack id or an image reference, never
+	 * box:. A profile written by `kdos-box profile` alone holds no base,
+	 * and a create from it is refused for want of one. */
+	profile_load(&p, box);
+	has = (!strncmp(p.base, "pack:", 5) && p.base[5]) ||
+	      (!strncmp(p.base, "image:", 6) && p.base[6]);
+	if (has)
+		kb_die("%s is not created — `kdos-box create %s` makes it "
+		       "again from its profile", box, box);
+	kb_die("there is no box named %s — `kdos-box create %s base=...` "
+	       "makes one", box, box);
+}
+
 /* ── enter ─────────────────────────────────────────────────────────────── */
 
 /* `--window`: the accent's Konsole window even when this process has no
@@ -882,8 +909,7 @@ static int cmd_box_enter(int argc, char **argv)
 	profile_load(&p, box);
 
 	if (!box_exists(box))
-		kb_die("there is no box named %s — `kdos-box create %s "
-		       "base=...` makes one", box, box);
+		die_not_created(box);
 	if (pack_box_start(box) != 0)
 		kb_die("could not start %s", box);
 
@@ -2469,8 +2495,7 @@ int box_main(int argc, char **argv)
 		if (!name_ok(argv[1]))
 			kb_die(BOX_NAME_RULE);
 		if (!box_exists(argv[1]))
-			kb_die("there is no box named %s — `kdos-box create %s "
-			       "base=...` makes one", argv[1], argv[1]);
+			die_not_created(argv[1]);
 		return pack_box_start(argv[1]);
 	}
 	if (BCMD("stop") && argc > 1)

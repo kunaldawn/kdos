@@ -236,6 +236,10 @@ with `python3 testing/kfscheck.py --repin`.
 | Only packaging | `make build BUILD_ARGS="--phases 70_image"` |
 | Many commits since `build/fs` was built | `testing/passplan.sh <that commit>` prints the commands, `10_bootstrap`'s `kpkg`/`kinstall` steps and forced ports included, each with `KDOS_MAKE_BINHOST=1` |
 
+On a `release/*` branch or a release tag, `make build` refuses to start
+without `KDOS_MAKE_BINHOST=1`, because a release build keeps its packages;
+`KDOS_NO_BINHOST='<reason>'` overrides it for one run.
+
 A build from empty deletes `build/{fs,mark,cross}` and the image leftovers
 from a container, never with `make cleanbuild` or `make clean`, which also
 take `build/release`, `build/binhost` and `build/image-ledger`; the list and
@@ -287,7 +291,7 @@ python3 testing/kfscheck.py              # a recipe, patch or kfs.md: sidecar dr
 bash testing/docscheck.sh                # either book's pages; --book docs/kfs for one book
 python3 testing/anchorcheck.py           # every #fragment in both books lands on a heading
 python3 testing/booknav.py               # chapter footers and docs/kfs contents; --write after adding or moving a page
-make check                               # every check above but the ASan selftest, plus phaseclosure
+make check                               # every check above but the ASan selftest, plus sitecheck, phaseclosure and the smaller gates its Makefile rule lists
 make plasmatest                          # KDOS Qt code: QtTest, qmllint, package installs; the devdeps container only
 ```
 
@@ -392,7 +396,7 @@ bash testing/docscheck.sh                              # both books: links, pros
   [`build-troubleshooting.md`](docs/kdos/05-developer/build-troubleshooting.md)
   first — most failures here are one of those.
 - **"audit"** → grep across recipes, phase lists and `fs/` for residual
-  references. Be systematic.
+  references.
 - **"add X"** → find the canonical upstream URL, pick the latest stable version,
   pick its shelf from `ports/shelves`, write a recipe at
   `ports/core/<shelf>/<name>/` matching
@@ -417,5 +421,5 @@ bash testing/docscheck.sh                              # both books: links, pros
 **And whatever the request:** if it changes behaviour, it changes documentation
 in the same breath. Hard rule 1.
 
-Subagents in this harness can't run bash, so dispatch-and-review wastes time.
-Just do the work inline.
+Agent types differ in their tools. Dispatch work that must build or test only
+to a type that has Bash; one without it can read and nothing more.

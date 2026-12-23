@@ -1893,7 +1893,8 @@ brings the box back depends on its kind:
   launches it again. `kdos-box create <name>` makes it again from the kept profile, and so does
   the Create button on its page in System Settings, where the box reads "Removed — settings kept".
 
-`kdos-box start` does not create a removed box. A box's page in System Settings also has Open
+`kdos-box start` does not create a removed box: it says the box is not created and that
+`kdos-box create <name>` makes it again. A box's page in System Settings also has Open
 Terminal, a shell inside the box in a window of its own, the same as `kdos-box enter <name>
 --window`.
 

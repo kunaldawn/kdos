@@ -91,10 +91,13 @@ letters, digits, `.`, `_`, `-` and `@`.
 
 **A box with a scope.** A cgroup (control group) is the kernel's way of grouping processes so
 that it can count and limit what they use together. A box's scope is a cgroup of its own. Its
-figures are that scope's own `cpu.stat`, `memory.current`, `memory.max`, `io.stat` and
-`pids.current`. cgroup v2 counts every descendant in them, so podman's `libpod-<id>` and conmon
-children are inside the totals without the plugin walking them. Only scopes the session's own uid
-owns are read: another user's boxes are theirs.
+figures are that scope's own `cpu.stat`, `memory.current`, `io.stat` and `pids.current`.
+cgroup v2 counts every descendant in them, so podman's `libpod-<id>` and conmon children are
+inside the totals without the plugin walking them. A limit is enforced per cgroup and not summed,
+and podman puts a box's `--memory` on its `libpod-<id>` child with the scope left at `max`, so
+`memoryLimit` is the tightest finite `memory.max` of the scope and its `libpod-*` children; a
+limit on another child, such as the D-Bus proxy's, holds only that child. Only scopes the
+session's own uid owns are read: another user's boxes are theirs.
 
 **A box without one.** Only a pack box created in a login the user owns has a scope. A store box,
 and a pack box created anywhere else, runs in a cgroup `crun` names by its container's ID, or in
