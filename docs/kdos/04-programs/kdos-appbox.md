@@ -1837,7 +1837,9 @@ after that step would leave stale launchers in `/home/kdos`, which the Start men
 **Reconciling, not appending.** `genlaunchers` reconciles: each run replaces its earlier output
 instead of adding to it. It removes every `.desktop` carrying `X-KDOS-Alien=true`, every icon it
 exported and every shim it recognises as its own, then rewrites the table, the MIME cache, the
-service menu and its window rules whole. One call is therefore the whole clean-up.
+service menu and its window rules whole. One call is therefore the whole clean-up. A
+`<command>@<box>` shim that `kdos-box export` wrote is not one of its own and is left alone; the
+`kdos-box unexport` and the box's removal take it.
 
 A launcher can still outlive its application when the application is removed by a path that does
 not run `genlaunchers`, such as a pack removed through `kdos-packd` directly. The next

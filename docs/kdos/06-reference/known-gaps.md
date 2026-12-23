@@ -458,6 +458,15 @@ To turn them back on, configure those four programs one at a time, knowing the s
 `plasma-keyboard` gives haptic feedback through feedbackd's session service, which is not a port,
 so a key press is silent to the touch.
 
+### A running session does not reliably follow a keymap change
+
+`kdos keymap <map>` changes the console keymap and, through
+[locale1](../04-programs/daemons.md#kdos-settingsd), the system's graphical layout. Measured in a
+virtual machine: `kdos keymap de` from a Plasma session moved that session to `de` at once, and
+`kdos keymap us` run afterwards as root set locale1, `/etc/keymap` and `/etc/xdg/kxkbrc` back to
+`us` while the running session stayed on `de`. The next login takes the stored layout. To change
+the layout of the session you are in, use System Settings → Keyboard.
+
 ### Plasma Keyboard's Enter does not unlock the lock screen
 
 With Plasma Keyboard chosen as the on-screen keyboard (System Settings → Keyboard → Virtual

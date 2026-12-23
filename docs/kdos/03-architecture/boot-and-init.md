@@ -2666,7 +2666,8 @@ daemon is reached on it by the name it owns.
 `elogind` and `accounts-daemon` are supervised `--restart-with dbus`, because a restarted system
 bus leaves each holding a name on a bus that is gone. A restarted elogind reads every session back
 from `/run/systemd`, but not a compositor's hold on its display and input devices, so a desktop that
-ran across an elogind restart is best logged out of. The daemon `40_elogind` supervises is
+ran across an elogind restart goes black: its programs keep running, but nothing reaches the
+screen again, and the session has to be ended. The daemon `40_elogind` supervises is
 `/usr/local/lib/kdos/elogind-run`, which execs elogind. When elogind starts under a running SDDM
 and no session is open through SDDM (only the greeter's), it ends SDDM once the new elogind owns
 its name, and init's respawn of `kdos-dm` brings up a greeter that can log in: the old one, on a
@@ -3033,7 +3034,8 @@ ways:
   `wpa_supplicant`, which left with the old bus, back by activation.
 - SDDM is not supervised by `ksvc` and does not reconnect. At the login screen, elogind's restart
   ends it through `/usr/local/lib/kdos/elogind-run` and init starts a new one, with a working
-  greeter. Under a desktop session SDDM is left running, and the session is best logged out of.
+  greeter. Under a desktop session SDDM is left running so the session's programs are not killed,
+but the session's screen stays black and the session has to be ended.
 
 ### One DHCP client on the link
 

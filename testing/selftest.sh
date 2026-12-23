@@ -19901,6 +19901,11 @@ while True:
     c, _ = s.accept(); c.makefile().readline(); c.sendall(b"ok\n"); c.close()
 FAKE
 chmod +x "$SL/bin/podman" "$SL/bin/packd"
+# An exported <cmd>@<box> shim points at the dispatcher a store shim names;
+# the store rewrite below must leave it, or every exported command is gone
+# after one `kdos app install`.
+mkdir -p "$SL/home/.local/bin"
+ln -s /usr/local/bin/kdos-appbox "$SL/home/.local/bin/gnome-text-editor@dev"
 "$SL/bin/packd" "$SL/packd.sock" & SLPACKD=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SL/packd.sock" ] && break; sleep 0.2; done
 env -i PATH="$SL/bin:/usr/bin:/bin" HOME="$SL/home" XDG_RUNTIME_DIR="$SL/run" \
@@ -19911,6 +19916,9 @@ kill $SLPACKD; wait $SLPACKD 2>/dev/null || true
 grep -qx 'Exec=kdos-appbox -b app.url -l app.url run /usr/bin/chatapp %u' \
     "$SL/home/.local/share/applications/app.url.desktop" 2>/dev/null \
     || { echo "  FAIL  a store entry that is a link gets its launcher"; cat "$SL/out"; exit 1; }
+test -L "$SL/home/.local/bin/gnome-text-editor@dev" \
+    || { echo "  FAIL  a store rewrite keeps the shims kdos-box export wrote"; ls -l "$SL/home/.local/bin"; exit 1; }
+echo "  ok    a store rewrite keeps the shims kdos-box export wrote"
 echo "  ok    a store image's entry that is a link gets its launcher"
 
 echo

@@ -1294,7 +1294,13 @@ static int write_shims(const char *share, const char *bindir,
 	for (char **f = old; f && *f; f++) {
 		char *p = kb_path_join(bindir, *f);
 		char target[256];
-		ssize_t n = (!in_list(RESERVED, *f) && kb_is_link(p))
+		/* A name with '@' is a `kdos-box export` shim, <cmd>@<box>: it
+		 * names the same dispatcher, but a catalogue id never holds '@'
+		 * and nothing here writes it again, so sweeping it would lose
+		 * every exported command at the next store install. The export
+		 * and the box's removal own it. */
+		ssize_t n = (!in_list(RESERVED, *f) && !strchr(*f, '@') &&
+			     kb_is_link(p))
 			  ? readlink(p, target, sizeof(target) - 1) : -1;
 		if (n > 0) {
 			target[n] = 0;

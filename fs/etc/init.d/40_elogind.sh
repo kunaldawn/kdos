@@ -22,7 +22,8 @@
 # it keeps their state under /run/systemd and reads it back — but not a
 # compositor's hold on its seat: the DRM and input descriptors it handed KWin
 # would survive only in a service manager's file store, and ksvc keeps none,
-# so a desktop running across an elogind restart is best logged out of.
+# so a desktop running across an elogind restart goes black: its programs
+# run on, nothing reaches the screen again, and the session has to be ended.
 #
 # THE DAEMON IS /usr/local/lib/kdos/elogind-run, which execs elogind. When
 # elogind starts under a running SDDM with no session open through it — the
