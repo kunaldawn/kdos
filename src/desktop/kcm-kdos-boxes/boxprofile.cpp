@@ -421,6 +421,7 @@ void BoxProfile::applyReport(const QString &report)
     QStringList general;
     QMap<QString, QString> mech;
     QString last;
+    QString firstLimit;
     bool labelled = false;
 
     const auto lines = report.split(u'\n');
@@ -436,18 +437,11 @@ void BoxProfile::applyReport(const QString &report)
              * one under a key the page does not show. */
             if (last.isEmpty() || !hasControl(last) || text.startsWith(u"boxes/"_s)) {
                 general << text;
-            } else if (text.startsWith(u"the limits are"_s) && (last == "memory"_L1 || last == "cpus"_L1 || last == "pids"_L1)) {
-                /* kdos-box prints its note on the limits after the last
-                 * limit row; it sits under the first limit it names, so a
-                 * memory limit's note is not under the processor limit. */
-                QString key = last;
-                for (const char *k : {"memory", "cpus", "pids"}) {
-                    if (text.contains(u'`' + QLatin1String(k) + u'`')) {
-                        key = QLatin1String(k);
-                        break;
-                    }
-                }
-                notes[key] << text;
+            } else if (text.startsWith(u"the limits hold"_s) && !firstLimit.isEmpty()) {
+                /* kdos-box prints its note on the limits, which is about
+                 * all of them, after the last limit row; it sits once,
+                 * under the first limit the profile sets. */
+                notes[firstLimit] << text;
             } else {
                 notes[last] << text;
                 /* The one note that is about two keys names both. */
@@ -477,6 +471,10 @@ void BoxProfile::applyReport(const QString &report)
         const QString rest = k.captured(2).trimmed();
         const int sp = rest.indexOf(u' ');
         mech.insert(last, sp < 0 ? QString() : rest.mid(sp + 1).trimmed());
+        /* A limit row names its podman flag only when the profile sets it. */
+        if (firstLimit.isEmpty() && sp >= 0 && (last == "memory"_L1 || last == "cpus"_L1 || last == "pids"_L1)) {
+            firstLimit = last;
+        }
     }
 
     for (const QString &key : editableKeys()) {

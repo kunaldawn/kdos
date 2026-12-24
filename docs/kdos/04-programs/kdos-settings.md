@@ -112,8 +112,8 @@ value the box cannot be given. The page places the warnings, and one note, like 
 - Every `!` line is shown beside its key, all of one key's lines in one warning.
 - A `!` line that names the profile file, an unknown key or a value its key does not take sits at
   the top of the page, under no control.
-- The note on what holds the limits sits under the first limit it names: memory, then processor,
-  then process.
+- The note on what holds the limits, which is about all of them, sits once under the first limit
+  the profile sets, in the order memory, processor, process.
 
 The words are `kdos-box`'s own. The page only sets them as sentences, with a capital first word
 and each quoted word or `key=value` in code.

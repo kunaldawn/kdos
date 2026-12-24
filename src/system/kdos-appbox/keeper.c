@@ -211,6 +211,7 @@ static int g_nold;
 static char g_owns[KEEPER_MAX_OWNS][128];
 static int g_nowns;
 static long g_owns_gen;
+static char g_scope[1024];
 
 static void proxy_kill(pid_t pid, int sync)
 {
@@ -283,6 +284,7 @@ static void owns_write(const char *box)
  * moved into a leaf of its own under the scope the container was created in
  * (a scope that holds child cgroups holds no process itself). Only a scope
  * this program chose is used, and a refusal leaves the proxy where it is.
+ * The scope is kept in g_scope for the keeper's end (scope_reap_at_stop).
  */
 static void proxy_into_scope(const char *box, long pid)
 {
@@ -303,6 +305,7 @@ static void proxy_into_scope(const char *box, long pid)
 	parent[strcspn(parent, "\r\n")] = '\0';
 	if (!strstr(parent, "/delegated/app-kdos-") || strstr(parent, ".."))
 		return;
+	kb_strlcpy(g_scope, parent, sizeof(g_scope));
 	w = snprintf(dir, sizeof(dir), "/sys/fs/cgroup%s/kdos-dbus-proxy", parent);
 	if (w < 0 || (size_t)w >= sizeof(dir))
 		return;
@@ -411,6 +414,31 @@ static int proxy_start(const Profile *p, const char *pdir)
 	unlink(bind);
 	tracef("keeper %s: xdg-dbus-proxy did not come up", p->name);
 	return -1;
+}
+
+/*
+ * A BOX PODMAN HAS REMOVED TAKES ITS SCOPE WITH IT. An ephemeral box is
+ * created --rm, so no `kdos-box remove` runs for it, and podman leaves the
+ * scope it was given with the proxy's emptied leaf in it: run after run, the
+ * box would gather scopes at `max` that System Monitor's KDOS page keeps
+ * listing. So once the keeper has let go of its lock, the scope of a box
+ * that is ephemeral or whose container is gone is removed when it is empty
+ * (box_scope_reap). A kept box's scope stays: its container is started in
+ * it again.
+ */
+static void scope_reap_at_stop(const Profile *p, const char *box)
+{
+	char state[64];
+
+	if (!g_scope[0])
+		return;
+	if (p->persist != PERSIST_EPHEMERAL) {
+		box_state(box, state, sizeof(state));
+		if (strcmp(state, "absent"))
+			return;
+	}
+	if (box_scope_reap("/sys/fs/cgroup", g_scope, BOX_SCOPE_WAIT_MS) != 0)
+		tracef("keeper %s: %s is left as it is", box, g_scope);
 }
 
 /*
@@ -784,6 +812,9 @@ int cmd_keeper(const char *box)
 	if (cfd >= 0)
 		close(cfd);
 	close(lock);
+	/* After the lock: a launch that finds no keeper starts a new one at
+	 * once, and the wait for the scope to empty never delays it. */
+	scope_reap_at_stop(&p, box);
 	return 0;
 }
 

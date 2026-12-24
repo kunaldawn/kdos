@@ -99,6 +99,16 @@ and podman puts a box's `--memory` on its `libpod-<id>` child with the scope lef
 limit on another child, such as the D-Bus proxy's, holds only that child. Only scopes the
 session's own uid owns are read: another user's boxes are theirs.
 
+A box's scopes are merged by `kdosReadBoxScopes`, and only those that hold a process count while
+one does: a scope whose `cgroup.events` says `populated 0` has no process anywhere below it. An
+empty scope left at `max` beside a box made again would otherwise make the merged limit
+unlimited, because one `max` among the scopes leaves the box unlimited. A box whose every scope
+is empty is a stopped box, and its newest scope is read alone: the largest `<n>` of
+`app-kdos-<box>-<n>.scope`, which kdos-appbox names by the time it made it. Merged instead, the
+stopped box's counters would jump by every old scope's lifetime totals, one sample of full CPU and
+a huge disk rate, and its limit would read as unlimited. A scope with no `cgroup.events` counts as
+holding processes.
+
 **A box without one.** Only a pack box created in a login the user owns has a scope. A store box,
 and a pack box created anywhere else, runs in a cgroup `crun` names by its container's ID, or in
 its caller's. Such a box is found by its processes instead (`kdosBoxesByProcess`).

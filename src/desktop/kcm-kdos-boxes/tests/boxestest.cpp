@@ -478,7 +478,7 @@ private Q_SLOTS:
     }
 
     /* kdos-box's note on the limits follows its last limit row; the page
-     * shows it under the first limit it names. */
+     * shows it under the first limit the profile sets. */
     void limitsNoteSitsUnderTheFirstLimitItNames()
     {
         put(u"home/.config/kdos/boxes/dev.conf"_s, u"base=image:docker.io/library/debian:trixie\nmemory=1G\ncpus=2\n"_s);
@@ -489,7 +489,7 @@ private Q_SLOTS:
         const auto limitsNote = [p](const char *key) {
             const QStringList notes = p->notes()->value(QLatin1String(key)).toStringList();
             return std::any_of(notes.cbegin(), notes.cend(), [](const QString &n) {
-                return n.startsWith(u"the limits are"_s);
+                return n.startsWith(u"the limits hold"_s);
             });
         };
         QVERIFY2(limitsNote("memory"), qPrintable(report(u"dev"_s)));
@@ -1026,8 +1026,8 @@ private Q_SLOTS:
         QTest::addColumn<QString>("text");
         QTest::addColumn<bool>("sentence");
         QTest::addColumn<QString>("markup");
-        QTest::newRow("quoted word") << u"the limits are podman flags — kdos-oomd holds it to `memory`"_s << true
-                                     << u"<span>The limits are podman flags — kdos-oomd holds it to <code>memory</code></span>"_s;
+        QTest::newRow("quoted word") << u"the limits hold in the cgroup crun makes the box beside the `session` cgroup"_s << true
+                                     << u"<span>The limits hold in the cgroup crun makes the box beside the <code>session</code> cgroup</span>"_s;
         QTest::newRow("setting first") << u"audio=no gpu=yes cannot be enforced."_s << true
                                        << u"<span><code>audio=no</code> <code>gpu=yes</code> cannot be enforced.</span>"_s;
         QTest::newRow("path first") << u"boxes/dev.conf: unknown key 'bogus'"_s << true << u"<span>boxes/dev.conf: unknown key 'bogus'</span>"_s;

@@ -1292,6 +1292,9 @@ int box_unstick(const char *box, char *state, size_t n)
 
 	{
 		KbArgv r = {0};
+		char scope[1024];
+		int scoped = box_cgroup_scope(box, scope, sizeof(scope)) == 1;
+
 		kb_argv_add(&r, "podman");
 		kb_argv_add(&r, "rm");
 		kb_argv_add(&r, "-f");
@@ -1299,7 +1302,9 @@ int box_unstick(const char *box, char *state, size_t n)
 		kb_argv_add(&r, "0");
 		kb_argv_add(&r, box);
 		kb_argv_end(&r);
-		kb_run(&r);
+		if (kb_run(&r) == 0 && scoped)
+			box_scope_reap("/sys/fs/cgroup", scope,
+				       BOX_SCOPE_WAIT_MS);
 	}
 	box_state(box, state, n);
 	return 3;
@@ -1833,36 +1838,41 @@ void profile_print(const Profile *p)
 	if (p->pids)
 		printf("pids        = %-11d --pids-limit\n", p->pids);
 	/*
-	 * A PACK BOX'S CGROUP IS ITS LOGIN SESSION'S, a scope that holds it to
-	 * `memory`, `cpus` and `pids`. A store box takes no
-	 * session's cgroup, because its writes are in its container and a
-	 * container whose cgroup parent went with an old session can never
-	 * start again, and neither does a pack box created in a login whose
-	 * cgroup cannot take it (box_cgroup_parent says why). Such a box is
-	 * held to the limits by the cgroup crun makes it when it starts in a
-	 * login the user owns, and with a limit it does not start anywhere
-	 * else; the note below is the case of no such cgroup, and names only
-	 * the limits the profile sets.
+	 * WHAT HOLDS THE LIMITS IS A CGROUP, and which one depends on the box.
+	 * A pack box created in a login the user owns has a scope in that
+	 * login's delegated subtree (the one its container records, or for a box
+	 * with no container the one a create here would give it). Any other box
+	 * started in a login the user owns runs in a cgroup crun makes beside
+	 * the login's `session` cgroup, named by the container's ID, and the
+	 * kernel holds it there to the same three keys. Neither exists in a
+	 * login whose cgroup is root's, and crun refuses to start a container
+	 * that records a limit there. In both, a launch into the running box
+	 * from another login stays in the cgroup it came from (crun's
+	 * exec-outside-cgroup.patch) and no limit holds it.
 	 */
 	if (p->memory[0] || p->cpus[0] || p->pids > 0) {
 		char scope[1024];
+		int scoped = 0;
 
-		if (box_lane(p) != BOX_LANE_PACK ||
-		    !box_cgroup_parent(p->name, scope, sizeof(scope))) {
-			const char *loose = p->cpus[0] && p->pids > 0
-					    ? "`cpus` or `pids`"
-					    : p->cpus[0] ? "`cpus`"
-					    : p->pids > 0 ? "`pids`" : NULL;
+		if (box_lane(p) == BOX_LANE_PACK) {
+			int rec = box_cgroup_scope(p->name, scope, sizeof(scope));
 
-			printf("            ! the limits are podman flags this box"
-			       " gets no cgroup of its own for —");
-			if (p->memory[0])
-				printf(" kdos-oomd's budget check is what holds"
-				       " it to `memory`%s", loose ? "," : "");
-			if (loose)
-				printf(" nothing holds it to %s", loose);
-			printf("\n");
+			scoped = rec == 1 ||
+				 (rec < 0 && box_cgroup_parent(p->name, scope,
+							       sizeof(scope)));
 		}
+		if (scoped)
+			printf("            ! the limits hold in the box's scope in"
+			       " the login that made it; a launch into it from"
+			       " another login runs outside the scope and is not"
+			       " held\n");
+		else
+			printf("            ! the limits hold in the cgroup crun"
+			       " makes the box beside the `session` cgroup of the"
+			       " login it starts in, which must be the user's: from"
+			       " a login whose cgroup is root's it does not start,"
+			       " and a launch into it from another login runs"
+			       " outside that cgroup and is not held\n");
 	}
 	if (p->autostop_s)
 		printf("autostop    = %-11d seconds after start with no window,"

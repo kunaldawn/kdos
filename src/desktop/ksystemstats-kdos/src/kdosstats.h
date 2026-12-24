@@ -57,9 +57,13 @@ QList<BoxScope> kdosFindBoxScopes(const QString &root, uid_t uid);
  * box's --memory on its libpod-<id> child with the scope left at `max`, so
  * memoryMaxBytes is the tightest finite memory.max of the scope and its
  * libpod-* children. A file the kernel does not offer, because its
- * controller is not enabled for the scope, leaves its field at -1. */
+ * controller is not enabled for the scope, leaves its field at -1.
+ * populated is cgroup.events' `populated`, which is 0 only when no process is
+ * left anywhere in the subtree; a cgroup with no such file counts as
+ * populated. */
 struct CgroupCounters {
     bool present = false;
+    bool populated = true;
     qint64 cpuUsec = -1;
     qint64 memoryBytes = -1;
     qint64 memoryMaxBytes = -1; /* 0 when the file says `max` */
@@ -72,6 +76,16 @@ CgroupCounters kdosReadCgroup(const QString &dir);
 
 /* Two scopes of one box as one: each field the sum of those that are known. */
 CgroupCounters kdosAddCounters(const CgroupCounters &a, const CgroupCounters &b);
+
+/* Each box's counters from its scopes, read and merged. A scope that holds no
+ * process is left out while another scope of the box holds one: removing a
+ * box and making it again leaves the old scope behind at `max`, and merged
+ * in, its unlimited memory.max would erase the live scope's limit. A box
+ * whose every scope is empty is a stopped box, and only its newest scope is
+ * read, the largest `<n>` of `app-kdos-<box>-<n>.scope`: its counters and
+ * limit then run on from the running box's instead of jumping to the sum of
+ * every scope the box ever had. */
+QHash<QString, CgroupCounters> kdosReadBoxScopes(const QList<BoxScope> &scopes);
 
 /* The boxes with no scope of their own, by their processes: every process
  * under PROCROOT (normally /proc) that UID owns, that is in a mount

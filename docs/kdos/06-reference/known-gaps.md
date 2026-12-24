@@ -573,9 +573,9 @@ Where a box's processes sit depends on where it starts:
   container whose cgroup parent went with an ended login could never start again.
 - A box started anywhere else sits in its caller's cgroup.
 
-In either cgroup of its own, the kernel holds a box to its profile's `memory`, `cpus` and `pids`.
-`kdos-box profile` still notes the limits as unenforced for every box but a pack box with a scope,
-and System Monitor's KDOS page reads a box's limit only from a scope.
+In either cgroup of its own, the kernel holds a box to its profile's `memory`, `cpus` and `pids`,
+and `kdos-box profile` names which of the two holds it. System Monitor's KDOS page reads a box's
+limit only from a scope.
 
 The privacy lamps, `kdos hey` and System Monitor's KDOS page find a box's processes by the
 `KDOS_BOX` in their environment, in a mount namespace other than the host's, and read a pack box's
@@ -593,13 +593,28 @@ are the sums of its running processes, so:
 - Its `kdos-boxinit`, the box's init and the one that stays as the parent of each application
   it started, runs as a user-namespace root the session's user does not own, and is not counted.
 
-A pack box's scope stays in the login that created it. A start of that box from another login
-fails with `crun: write to
-/sys/fs/cgroup/<session>/delegated/app-kdos-<box>-<n>.scope/…/cgroup.procs: Permission denied`,
-because the user may move a process only between two cgroups whose common
-ancestor's `cgroup.procs` the user may write, and two logins share no ancestor below the root,
-which is root's. Once the login that created it has ended, the next launch makes the box again in
-the login it comes from.
+A pack box's scope stays in the login that created it, because the user may move a process only
+between two cgroups whose common ancestor's `cgroup.procs` the user may write, and two logins share
+no ancestor below the root, which is root's. A start of a stopped pack box from another login, or
+after the login that created it has ended, therefore makes the box again in the login the start
+comes from, over the same packs. A pack box keeps nothing in its container, so nothing is lost;
+a box stopped and started in turn from two logins is made again at each start, which costs a
+compose and a `podman create`. The old container's scope is removed with it once no process is
+left in it, and an ephemeral box's scope goes when its keeper ends. A running, stopping or paused box is never made again, so the box
+moves to another login only once it has stopped. The
+remove and the new create run under `$XDG_RUNTIME_DIR/kdos-appbox.create.lock`, held through the
+`podman start`, so two logins starting one box at once start it once.
+
+A login whose cgroup is root's cannot hold a scope: an `ssh` login or a cron job with no elogind
+session, or `su - <user>` from root's console. From one of those:
+
+- A stopped pack box with another login's scope and a `memory`, `cpus` or `pids` limit is not
+  started and not removed. Its container would not start there, because `crun` refuses a limit
+  without a cgroup, and the start fails with "start it from the login session that made it".
+- A box with no limit is made again under podman's default and runs in its caller's cgroup.
+- A stopped pack box made that way, with no scope, gets one back the next time it is started
+  from a login that can hold one. Until then System Monitor's KDOS page reads no limit for it, and
+  its processes carry no `app-kdos-<box>` scope for the portal to take its app id from.
 
 A launch into a running box from another login of the same account runs outside the box's
 cgroup, for the same reason. The graphical session is one login, and each of these is another: a

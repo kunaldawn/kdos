@@ -1035,6 +1035,15 @@ the container's `libpod-<id>` child and leaves the scope at `max`, so `memoryLim
 tightest finite `memory.max` of the scope and its `libpod-*` children, 0 when all are `max`. Only
 scopes the session's own user owns are read.
 
+A box with more than one scope is read from those that hold a process, the ones whose
+`cgroup.events` does not say `populated 0`; that file speaks for the scope's whole subtree. A
+scope left empty beside a box made again sits at `max`, and merged in it would read the box as
+unlimited. A box whose every scope is empty is a stopped box, and its newest scope is read, the
+one with the largest `<n>`, which kdos-appbox names by the time it made it; its figures and limit
+then carry on from the running box's. `kdos-box remove`, the start that makes a pack box again
+and the end of an ephemeral box remove the old scope once it is empty (see
+[What remove keeps and deletes](kdos-appbox.md#what-remove-keeps-and-deletes)).
+
 **A box without a scope.** Only a pack box created in a login the user owns has a scope. A store
 box, and a pack box created anywhere else, runs in a cgroup `crun` names by the container's ID, or
 in its caller's (see the known gap below). Such a box's figures are its processes' sums instead:

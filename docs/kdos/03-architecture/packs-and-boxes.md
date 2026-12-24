@@ -1201,8 +1201,9 @@ The user can in the graphical session and the session of the user's services, wh
 elogind hands the user, and cannot in a login of root's. Where it cannot, and for every store box,
 the box is created under podman's own default instead: started in a login the user owns, it runs
 in a cgroup `crun` makes beside the login's `session` cgroup, where the kernel holds it to the same
-limits. A scope stays in the login that created it, so a pack box with one starts only from that
-login until the login ends (see
+limits. A scope stays in the login that created it, so a stopped pack box started from another
+login, or after that login has ended, is made again in the login the start comes from, and one
+made where no scope could be held gets one at its next start from a login that can (see
 [Known gaps](../06-reference/known-gaps.md#boxes-are-measured-by-their-processes-and-their-limits-hold-only-in-a-login-the-user-owns)).
 
 ### Throwaway boxes

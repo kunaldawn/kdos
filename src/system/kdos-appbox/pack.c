@@ -408,10 +408,10 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, "--rm");
 	/*
 	 * THE CGROUP IS A SCOPE IN THIS LOGIN'S DELEGATED SUBTREE, for a pack
-	 * box only: it keeps nothing in its container, so the launch makes it
-	 * again when the session that held its scope is gone (box_cgroup_stale),
-	 * and a store box, whose writes ARE its container, would be a box that
-	 * can never start again.
+	 * box only: it keeps nothing in its container, so a start makes it
+	 * again when the session that held its scope is gone or is another
+	 * login's (box_scope_verdict), and a store box, whose writes ARE its
+	 * container, would be a box that can never start again.
 	 */
 	if (pack && box_cgroup_parent(p->name, cgparent, sizeof(cgparent))) {
 		kb_argv_add(&a, "--cgroup-parent");
@@ -805,9 +805,17 @@ static int pack_box_home_bound(const char *box, const Profile *p)
  * A CONTAINER THAT CAN NO LONGER BE WHAT ITS PROFILE ASKS FOR. A pack box
  * keeps nothing in its container — the writes are kdos-packd's upper — so one
  * created over the session's runtime directory, under a cgroup scope whose
- * login session has ended (which podman can never start again), or without
- * its own home or ~/.local/bin, is removed here and made again by the
- * caller. Only a box whose profile's base is
+ * login session has ended (which podman can never start again) or that is
+ * another login's (which crun cannot move this login's process into), with
+ * no scope where this login can give it one, or without its own home or
+ * ~/.local/bin, is removed here and made again by the caller, which holds
+ * the create lock: a start in another login could otherwise take the box
+ * between the state read and the remove, and lose it to a `podman rm -f`.
+ * The removed container's scope goes with it once it is empty
+ * (box_scope_reap). Returns 1 when it removed the box, 0 when the container
+ * is kept, and -1,
+ * with the reason set, when the start must not go on (box_scope_verdict).
+ * Only a box whose profile's base is
  * `pack:<id>` is a pack box here, the rule box_unstick keeps: a box with no
  * profile — a distrobox somebody made with `distrobox create`, kdos-fetch-app's
  * among them — shares the session's runtime directory by design and keeps
@@ -818,21 +826,42 @@ static int pack_box_outdated(const char *box, const Profile *p)
 {
 	KbArgv r = {0};
 	const char *why;
-	int layout;
+	char cg[1024];
+	int layout, stale, scope = 1, can = 0, verdict, old;
 
 	if (strncmp(p->base, "pack:", 5))
 		return 0;
 	layout = box_layout_private(box);
+	stale = layout == 0 ? 0 : box_cgroup_stale(box);
+	if (layout != 0 && !stale)
+		scope = box_cgroup_scope(box, cg, sizeof(cg));
+	if (stale == 2 || scope == 0)
+		can = box_cgroup_parent(box, cg, sizeof(cg));
+	verdict = box_scope_verdict(stale, scope, can,
+				    p->memory[0] || p->cpus[0] || p->pids > 0);
 	if (layout == 0)
 		why = "created over the session's runtime directory";
-	else if (box_cgroup_stale(box))
+	else if (verdict < 0) {
+		pack_box_set_error("its cgroup scope is another login's, and "
+				   "this login has no cgroup of its own to "
+				   "start a box with limits in: start it from "
+				   "the login session that made it");
+		kb_warn("%s: %s", box, g_box_err);
+		return -1;
+	} else if (verdict == 1)
 		why = "its cgroup went with an ended login session";
+	else if (verdict == 2)
+		why = "its cgroup scope is another login's, which this login "
+		      "cannot start it in";
+	else if (verdict == 3)
+		why = "created where no login could hold its scope";
 	else if (layout > 0 && !pack_box_home_bound(box, p))
 		why = p->privhome ? "created without its private home"
 				  : "created over the host's ~/.local/bin";
 	else
 		return 0;
 	tracef("%s: %s — making it again", box, why);
+	old = box_cgroup_scope(box, cg, sizeof(cg)) == 1;
 	kb_argv_add(&r, "podman");
 	kb_argv_add(&r, "rm");
 	kb_argv_add(&r, "-f");
@@ -840,7 +869,11 @@ static int pack_box_outdated(const char *box, const Profile *p)
 	kb_argv_add(&r, "0");
 	kb_argv_add(&r, box);
 	kb_argv_end(&r);
-	return kb_run(&r) == 0;
+	if (kb_run(&r) != 0)
+		return 0;
+	if (old)
+		box_scope_reap("/sys/fs/cgroup", cg, BOX_SCOPE_WAIT_MS);
+	return 1;
 }
 
 /*
@@ -858,39 +891,51 @@ static void pack_box_unkeep(const Profile *p)
 }
 
 /*
- * Create the box if it is missing, serialized against the login warmup exactly
- * as the image lane is: two creates racing produce one failure and one
- * container nobody expected.
+ * THE CREATE LOCK serializes every create and every remove-and-create, a
+ * launch's against the login warmup's and one login's against another's
+ * (both share the runtime directory): two creates racing produce one failure
+ * and one container nobody expected, and a remove racing a start kills the
+ * application the start just ran. An flock belongs to its open file
+ * description, so a holder never takes it a second time.
  */
-int pack_box_ensure(const char *box, const char *id)
+static int pack_create_lock(void)
 {
-	Profile p;
-	char merged[MAX_LINE], msg[512], state[64];
-	char *lockpath;
-	int fd, rc;
+	char *lockpath = kb_path_join(kb_runtime_dir(),
+				      "kdos-appbox.create.lock");
+	int fd = kb_lock_file(lockpath, 0);
 
-	profile_load(&p, box);
-	if (box_exists(box)) {
-		box_state(box, state, sizeof(state));
-		if (!strcmp(state, "running") || !pack_box_outdated(box, &p))
-			return 0;
-	}
-
-	lockpath = kb_path_join(kb_runtime_dir(), "kdos-appbox.create.lock");
-	fd = kb_lock_file(lockpath, 0);
 	free(lockpath);
-	if (box_exists(box)) {		/* somebody else won the race */
-		if (fd >= 0)
-			close(fd);
+	return fd;
+}
+
+/*
+ * A box whose state, read under the create lock, is running, stopping or
+ * paused has live processes, some other start's or stop's, and is never
+ * removed by this one.
+ */
+static int pack_box_settled(const char *box)
+{
+	char state[64];
+
+	box_state(box, state, sizeof(state));
+	return strcmp(state, "running") && strcmp(state, "stopping") &&
+	       strcmp(state, "paused");
+}
+
+/* Create the box if it is missing. The caller holds the create lock. */
+static int pack_box_make(const char *box, const char *id, const Profile *in)
+{
+	Profile p = *in;
+	char merged[MAX_LINE];
+	int rc;
+
+	if (box_exists(box))		/* somebody else won the race */
 		return 0;
-	}
 	/* The private runtime directory is the source of a volume, and podman
 	 * refuses to create a container over a source that is not there. */
 	if (rundir_prepare(&p) != 0) {
 		pack_box_set_error("its private runtime directory could not be "
 				   "made");
-		if (fd >= 0)
-			close(fd);
 		return 1;
 	}
 
@@ -911,8 +956,6 @@ int pack_box_ensure(const char *box, const char *id)
 			p.image);
 		rc = box_lane(&p) == BOX_LANE_STORE
 			? pack_box_create(&p, NULL, NULL, 0, 0) : box_create(&p);
-		if (fd >= 0)
-			close(fd);
 		if (rc == 0)
 			pack_box_unkeep(&p);
 		return rc;
@@ -920,8 +963,6 @@ int pack_box_ensure(const char *box, const char *id)
 
 	rc = pack_compose(box, id, merged, sizeof(merged));
 	if (rc != 0) {
-		if (fd >= 0)
-			close(fd);
 		if (rc < 0)
 			pack_box_set_error("kdos-packd is not running — no pack "
 					   "can be mounted");
@@ -955,9 +996,37 @@ int pack_box_ensure(const char *box, const char *id)
 	}
 	if (rc != 0)
 		pack_decompose(box);
+	return rc;
+}
+
+/*
+ * Create the box if it is missing, or remove and create it again when its
+ * container is out of date (pack_box_outdated), under the create lock. A
+ * running box is left alone before the lock is taken, the common case of a
+ * launch into a box that is up.
+ */
+int pack_box_ensure(const char *box, const char *id)
+{
+	Profile p;
+	char state[64];
+	int fd, rc = 0;
+
+	profile_load(&p, box);
+	if (box_exists(box)) {
+		box_state(box, state, sizeof(state));
+		if (!strcmp(state, "running"))
+			return 0;
+	}
+	fd = pack_create_lock();
+	if (box_exists(box)) {
+		if (pack_box_settled(box))
+			rc = pack_box_outdated(box, &p);
+		rc = rc < 0 ? 1 : rc > 0 ? pack_box_make(box, id, &p) : 0;
+	} else {
+		rc = pack_box_make(box, id, &p);
+	}
 	if (fd >= 0)
 		close(fd);
-	(void)msg;
 	return rc;
 }
 
@@ -974,6 +1043,7 @@ int pack_box_start(const char *box)
 	KbArgv a = {0};
 	char state[64];
 	Profile p;
+	int fd, rc = 1, old;
 
 	/* The profile is what says which pack this box is made of, and both
 	 * the recovery and the compose below need it. */
@@ -1024,13 +1094,34 @@ int pack_box_start(const char *box)
 		}
 	}
 	/* Stopped, so a pack box whose container is out of date — over the
-	 * session's runtime directory, or under a dead session's cgroup — is
-	 * made again over its profile's packs before podman is asked to start
-	 * it. A box with no profile is never removed or composed: it is
-	 * started below with a plain `podman start`, as it is. */
-	if (box_exists(box) && pack_box_outdated(box, &p) &&
-	    pack_box_ensure(box, p.base + 5) != 0)
-		return 1;
+	 * session's runtime directory, under the scope of a login that has
+	 * ended or is not this one, or with no scope where this login can give
+	 * it one — is made again over its profile's packs before podman is
+	 * asked to start it. A box with no profile is never removed or
+	 * composed: it is started below with a plain `podman start`, as it is.
+	 * The create lock is held from the state read to the start, so another
+	 * login's start, which may remove and make the box again, sees it
+	 * either stopped or started, never between. */
+	fd = pack_create_lock();
+	if (box_exists(box)) {
+		box_state(box, state, sizeof(state));
+		if (!strcmp(state, "running")) {
+			rc = 0;
+			goto out;
+		}
+		old = pack_box_settled(box) ? pack_box_outdated(box, &p) : 0;
+		if (old < 0 ||
+		    (old > 0 && pack_box_make(box, p.base + 5, &p) != 0))
+			goto out;
+	} else {
+		/* Gone since the unlocked read: another login removed it and
+		 * failed to make it again, so the reason is the one above. */
+		pack_box_set_error("it has no container yet: its "
+				   "application's first launch, or "
+				   "`kdos-box create %s`, makes it", box);
+		kb_warn("%s: %s", box, g_box_err);
+		goto out;
+	}
 
 	/*
 	 * THE RUNTIME DIRECTORY IS A VOLUME SOURCE, AND /run/user IS NEW EVERY
@@ -1043,7 +1134,7 @@ int pack_box_start(const char *box)
 		pack_box_set_error("its private runtime directory could not be "
 				   "made");
 		kb_warn("%s: %s", box, g_box_err);
-		return 1;
+		goto out;
 	}
 
 	/*
@@ -1062,21 +1153,21 @@ int pack_box_start(const char *box)
 	 */
 	if (!strncmp(p.base, "pack:", 5)) {
 		char merged[MAX_LINE];
-		int rc = pack_compose(box, p.base + 5, merged, sizeof(merged));
+		int crc = pack_compose(box, p.base + 5, merged, sizeof(merged));
 
 		/* A ROOT THAT COULD NOT BE COMPOSED IS NOT STARTED. Over what
 		 * the container was made with, podman would run a stale root
 		 * left mounted by an earlier compose, or none at all. */
-		if (rc < 0)
+		if (crc < 0)
 			pack_box_set_error("kdos-packd is not running — no pack "
 					   "can be mounted");
-		else if (rc > 0)
+		else if (crc > 0)
 			pack_box_set_error("its packs could not be composed: %s",
 					   merged[0] ? merged : "kdos-packd gave "
 					   "no reason");
-		if (rc != 0) {
+		if (crc != 0) {
 			kb_warn("%s: %s", box, g_box_err);
-			return 1;
+			goto out;
 		}
 	}
 
@@ -1084,5 +1175,9 @@ int pack_box_start(const char *box)
 	kb_argv_add(&a, "start");
 	kb_argv_add(&a, box);
 	kb_argv_end(&a);
-	return podman_run_reason(&a, box) != 0;
+	rc = podman_run_reason(&a, box) != 0;
+out:
+	if (fd >= 0)
+		close(fd);
+	return rc;
 }

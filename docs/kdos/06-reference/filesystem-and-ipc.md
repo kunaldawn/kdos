@@ -416,7 +416,7 @@ own instead, under `kdos/box/<box>`, holding only what it may reach.
 | `podman/podman.sock` | The rootless Podman API, while `podman system service` runs; `kdos-podman-api` starts it on demand |
 | `pipewire-0`, `pulse/native` | PipeWire's socket and the `pipewire-pulse` socket. See [Reaching the graph from inside a box](../03-architecture/session.md#reaching-the-graph-from-inside-a-box) |
 | `kdos-appbox.trace` | Stage timings for the most recent boxed launches |
-| `kdos-appbox.warmup.lock`, `kdos-appbox.create.lock` | Serialise the login warm-up and box creation, so two launches do not build one box twice |
+| `kdos-appbox.warmup.lock`, `kdos-appbox.create.lock` | Serialise the login warm-up and box creation, so two launches do not build one box twice and a start that makes a box again never removes one another start has just started |
 | `kdos-appbox.label.<label>` | Whether the box image carries that label, cached so `kdos-appbox` asks `podman image inspect` once a boot rather than at every launch |
 | `kdos-sfx.route` | Which player the sound effects use, cached; only `pw-cat` is cached |
 

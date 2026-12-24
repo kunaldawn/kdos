@@ -345,15 +345,7 @@ void KdosPlugin::update()
 
 void KdosPlugin::updateBoxes(qint64 nowMs)
 {
-    const QList<BoxScope> scopes = kdosFindBoxScopes(m_cgroupRoot, ::getuid());
-    QHash<QString, CgroupCounters> byBox;
-    for (const BoxScope &s : scopes) {
-        const CgroupCounters c = kdosReadCgroup(s.path);
-        if (!c.present) {
-            continue;
-        }
-        byBox.insert(s.box, byBox.contains(s.box) ? kdosAddCounters(byBox.value(s.box), c) : c);
-    }
+    QHash<QString, CgroupCounters> byBox = kdosReadBoxScopes(kdosFindBoxScopes(m_cgroupRoot, ::getuid()));
     /* A box with no scope — every box where elogind keeps the session's
      * cgroup.procs root's — is found by its processes instead. */
     const QHash<QString, CgroupCounters> byProcess = kdosBoxesByProcess(m_procRoot, QStringLiteral("self"), ::getuid(), byBox.keys());

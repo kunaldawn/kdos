@@ -2559,6 +2559,20 @@ grep -q '^memory=$' "$BH/.config/kdos/boxes/foreign.conf" \
     || { echo "  FAIL  memory=unlimited cpus=all over no limit says unchanged"; cat "$OUT/box2u.txt"; exit 1; }
 rm -f "$BH/.config/kdos/boxes/foreign.conf"
 echo "  ok    a write that changes nothing says unchanged"
+# A store box never has a scope, and the cgroup crun makes it beside the
+# session cgroup of a login the user owns is what holds it to its limits. Its
+# note names that cgroup and the two cases no limit holds, and never sends the
+# reader to kdos-oomd, which only prefers an over-budget box as a victim.
+printf 'base=image:kdos/app.lim\nmemory=256m\npids=64\n' > "$BH/.config/kdos/boxes/app.lim.conf"
+HOME="$BH" "$OUT/kdos-box" profile app.lim > "$OUT/box2l.txt" 2>&1 || true
+grep -q "! the limits hold in the cgroup crun makes the box beside the \`session\` cgroup of the login it starts in, which must be the user's: from a login whose cgroup is root's it does not start, and a launch into it from another login runs outside that cgroup and is not held$" "$OUT/box2l.txt" \
+    || { echo "  FAIL  a store box's limits name the cgroup that holds them"; cat "$OUT/box2l.txt"; exit 1; }
+grep -q "kdos-oomd\|nothing holds it to" "$OUT/box2l.txt" \
+    && { echo "  FAIL  a store box's limits are called unenforced"; cat "$OUT/box2l.txt"; exit 1; }
+grep -q "^            ! the limits hold" "$OUT/box2f.txt" \
+    && { echo "  FAIL  a box with no limit gets a note about limits"; cat "$OUT/box2f.txt"; exit 1; }
+rm -f "$BH/.config/kdos/boxes/app.lim.conf"
+echo "  ok    a box's limits name the cgroup that holds them, and when none does"
 # `<verb> --help` and `-h` print the usage on stdout and exit 0, whatever the verb.
 for _v in "profile --help" "remove -h" "create --help"; do
     _rc=0; HOME="$BH" "$OUT/kdos-box" $_v > "$OUT/box2v.txt" 2> "$OUT/box2v.err" || _rc=$?

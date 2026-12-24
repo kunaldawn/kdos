@@ -241,6 +241,47 @@ private Q_SLOTS:
         QCOMPARE(c.readBytes, -1);
     }
 
+    void emptyScopeIsLeftOut()
+    {
+        QTemporaryDir t;
+        const QString r = t.path();
+        const uid_t uid = ::getuid();
+        /* A box removed and made again: the old scope holds no process, sits
+         * at `max` and keeps an empty proxy child; the new one is the box. */
+        const QString stale = r + QStringLiteral("/c2/delegated/app-kdos-app.mousepad-200.scope");
+        scope(stale, "900000", "0", "max", "", "0");
+        put(stale + QStringLiteral("/cgroup.events"), "populated 0\nfrozen 0\n");
+        put(stale + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
+        const QString live = r + QStringLiteral("/c2/delegated/app-kdos-app.mousepad-1000.scope");
+        scope(live, "40000", "177856512", "max", "", "9");
+        put(live + QStringLiteral("/cgroup.events"), "populated 1\nfrozen 0\n");
+        put(live + QStringLiteral("/libpod-e42f0b72/memory.max"), "268435456\n");
+        put(live + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
+
+        QVERIFY(!kdosReadCgroup(stale).populated);
+        QVERIFY(kdosReadCgroup(live).populated);
+        const QHash<QString, CgroupCounters> boxes = kdosReadBoxScopes(kdosFindBoxScopes(r, uid));
+        QCOMPARE(boxes.size(), 1);
+        const CgroupCounters c = boxes.value(QStringLiteral("app.mousepad"));
+        QCOMPARE(c.memoryMaxBytes, 268435456);
+        QCOMPARE(c.memoryBytes, 177856512);
+        QCOMPARE(c.cpuUsec, 40000);
+        QCOMPARE(c.processes, 9);
+
+        /* A box whose every scope is empty is a stopped box: still listed,
+         * read from its newest scope alone, so its counters and limit run on
+         * from the running box's. The newest is the largest number,
+         * not the last name: `-1000` sorts before `-200`. */
+        put(live + QStringLiteral("/cgroup.events"), "populated 0\nfrozen 0\n");
+        const CgroupCounters stopped = kdosReadBoxScopes(kdosFindBoxScopes(r, uid)).value(QStringLiteral("app.mousepad"));
+        QVERIFY(stopped.present);
+        QCOMPARE(stopped.cpuUsec, 40000);
+        QCOMPARE(stopped.memoryMaxBytes, 268435456);
+
+        /* With no cgroup.events to read, a scope counts as holding processes. */
+        QVERIFY(kdosReadCgroup(r + QStringLiteral("/c2")).populated);
+    }
+
     void launchers()
     {
         QTemporaryDir home, sys;

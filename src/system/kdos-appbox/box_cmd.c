@@ -2040,9 +2040,11 @@ static void release_image(const Profile *p)
  *
  * The stack is released only once the container is gone: decomposing under a
  * container podman refused to remove (a running box without --force) pulls
- * the root out from under a live box. `purge` deletes the profile as well,
- * marked or not, and releases the box's image (release_image). Whatever
- * podman prints is caught, and a refusal is this program's one line with
+ * the root out from under a live box. The box's cgroup scope goes after the
+ * container too, once it holds no process (box_scope_reap). `purge` deletes
+ * the profile as well, marked or not, and releases the box's image
+ * (release_image). Whatever podman prints is caught, and a refusal is this
+ * program's one line with
  * podman's reason in it, its ids folded into the box's name; nothing of the
  * stop sequence's own podman calls reaches the terminal. A remove that took
  * anything writes the boxes' window rules again, so a removed box's rule
@@ -2053,8 +2055,8 @@ static int cmd_box_remove(const char *box, int force, int purge)
 	KbArgv a = {0};
 	KbArgv q = {0};
 	Profile p;
-	char why[512] = "";
-	int rc;
+	char why[512] = "", scope[1024];
+	int rc, scoped;
 
 	if (!name_ok(box))
 		kb_die(BOX_NAME_RULE);
@@ -2118,6 +2120,9 @@ static int cmd_box_remove(const char *box, int force, int purge)
 		if (force || (strcmp(state, "running") && strcmp(state, "stopping")))
 			box_stop_many(&box, 1, 10);
 	}
+	/* The scope is read off the container, so before the container goes
+	 * (box_scope_reap). */
+	scoped = box_cgroup_scope(box, scope, sizeof(scope)) == 1;
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "rm");
 	if (force)
@@ -2132,6 +2137,8 @@ static int cmd_box_remove(const char *box, int force, int purge)
 				     "first, or --force");
 		return rc;
 	}
+	if (scoped)
+		box_scope_reap("/sys/fs/cgroup", scope, BOX_SCOPE_WAIT_MS);
 	/* The overlay goes with it; the PACKS do not, because another box may
 	 * be using the same runtime. kdos-packd reference-counts them. */
 	pack_decompose(box);

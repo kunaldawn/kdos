@@ -1144,6 +1144,8 @@ these steps, so they are given in order:
    - A pack box still `stopping` after that is removed, with a "Resetting app container"
      notification. Nothing is lost: its packs are read-only and its writable layer is on disk
      outside the container, so the next step creates the container again over the same stack.
+     Its scope goes with it when it is empty, as under
+     [What remove keeps and deletes](#what-remove-keeps-and-deletes).
    - Any other box, a store box or one whose profile records no base, keeps its writable layer
      inside the container, so it is never removed here. It is left `stopping`. The launch stops
      with an "App container stuck" notification and exits 1. The warning names
@@ -1169,13 +1171,27 @@ these steps, so they are given in order:
    `could not create box '<box>': <reason>` and an "App not started" notification carrying the
    same reason, which is podman's last line when podman refused.
 
-   Two kinds of box that already exist are handled at this step as well:
+   Boxes that already exist are handled at this step as well:
 
    - A stopped pack box, one whose profile's base is `pack:<id>`, is removed and created again
-     over the same packs in two cases. The first is when its container shares the session's
-     runtime directory. The second is when its cgroup scope belonged to a login session that has
-     ended, because its recorded cgroup parent can never be made again. A cgroup, or control
-     group, is the kernel's way of grouping processes so that limits can be set on the group.
+     over the same packs in three cases. The first is when its container shares the session's
+     runtime directory. The second is when its cgroup scope belongs to a login session that has
+     ended, whose recorded cgroup parent can never be made again, or to another login than the
+     one starting it, whose scope the kernel refuses to move this login's processes into. The
+     third is when it has no scope and the login starting it can hold one, so a box made from a
+     login that could not gets its scope back. A cgroup, or control group, is the kernel's way of
+     grouping processes so that limits can be set on the group.
+   - A stopped pack box with another login's scope and a `memory`, `cpus` or `pids` limit is
+     neither removed nor started from a login whose cgroup is root's, which can hold no scope:
+     `crun` would refuse the limit there. The start fails, saying to start it from the login
+     session that made it.
+   - The removed container's scope goes with it as under
+     [What remove keeps and deletes](#what-remove-keeps-and-deletes), when it is empty. A scope
+     whose login has ended is gone already; another login's empty one is removed from its
+     `delegated` subtree, which the user owns.
+   - The state read, the remove and the new create run under the create lock, held through the
+     `podman start`. A box another start has started or is stopping meanwhile is left alone, so
+     two logins starting one box never remove the box the other has just started.
    - A box with no profile, such as a distrobox made with `distrobox create` (`kdos-fetch-app`'s
      among them), shares the session's runtime directory by design and keeps everything installed
      in it inside its container. It is never removed or composed, only started with
@@ -1521,7 +1537,12 @@ warmup starts it detached, and it is gone with the box's container. It does thre
 
 The keeper ends when the container's `conmon` does. `conmon` is the one process whose life is
 exactly the box's: `kdos-box stop`, `kdos-box gc` and the user services' stop at the last logout
-all end there. A second keeper for the same box exits at once.
+all end there. A second keeper for the same box exits at once. Once its proxies have stopped, the
+keeper of a pack box that podman has removed, an ephemeral or throwaway box made `--rm` or one
+whose container is gone, removes the box's scope the way
+[remove](#what-remove-keeps-and-deletes) does: no `kdos-box remove` runs for an ephemeral box, and
+each run would otherwise leave one more empty scope behind. A kept box's scope stays, because its
+container starts in it again.
 
 ### Throwaway boxes
 
@@ -2291,13 +2312,14 @@ Each of these settings gets a `!` line, in the case described:
 - **`persistence = ephemeral` or `frozen` on a development box, and `frozen` on a store box.**
   Those boxes keep their writes inside their container, and nothing discards them short of
   `kdos-box remove`.
-- **`memory`, `cpus` and `pids`, when the box has no scope for them.** A cgroup, or control
-  group, is the kernel's way of putting a set of processes under shared limits. The boxes without
-  a scope are a store box, a development box, or a pack box in a login whose cgroup cannot take
-  it. The note names the limits the profile sets and says `kdos-oomd`'s budget check is the only
-  enforcement of `memory` and nothing holds the box to `cpus` or `pids`, which is so only for a box
-  started outside a login the user owns: started in one, the box runs in a cgroup `crun` makes
-  for it and the kernel holds it to all three.
+- **`memory`, `cpus` and `pids`, whenever the profile sets one.** A cgroup, or control group, is
+  the kernel's way of putting a set of processes under shared limits, and the note names the one
+  that holds the box to them. A pack box created in a login the user owns has its scope in that
+  login. Any other box, a store box, a development box, or a pack box made in a login whose
+  cgroup cannot take it, runs in a cgroup `crun` makes beside the `session` cgroup of the login
+  it starts in, and does not start from a login whose cgroup is root's. Either note also says that
+  a launch into the running box from another login runs outside the box's cgroup and is not held
+  (see [How stop ends a box](#how-stop-ends-a-box)).
 - **A `grant` word that is no name in the vocabulary**, so a typo is never read as a permission.
   An `accent` that is no KDOS accent gets one too, and its title bars stay the neutral `KDOSBox`
   scheme. No accent prints as `none`.
@@ -2831,6 +2853,14 @@ The steps are:
    with every container or image id in podman's line replaced by the box's name, and, without
    `--force`, ``— a running box needs `kdos-box stop` first, or --force`` after it. It then
    releases nothing and exits with podman's status.
+4. Once the container is gone, a pack box's cgroup scope, read from the container before
+   `podman rm`, is removed: its empty child cgroups, such as the bus proxy's `kdos-dbus-proxy`
+   leaf, then the scope. podman leaves the scope it was given, and a scope left behind would be a
+   second scope of the box when it is made again, read by System Monitor beside the new one. The
+   keeper ends after the container, so remove waits up to two seconds for its proxy to leave. A
+   scope that still holds a process after that is left as it is, and nothing in it is signalled.
+   An ephemeral box, which podman removes itself when it stops, has its scope removed the same
+   way by its [keeper](#the-keeper).
 
 When `podman container exists` cannot tell (status 125), remove releases nothing and exits with
 that status.
@@ -3291,7 +3321,7 @@ from whatever started it.
 | `~/.config/kdos/a11y` | Opts boxes in to accessibility; a switched-on screen reader or an enabled accessibility bus does too |
 | `~/.config/containers/storage.conf` | The storage driver choice |
 | `$XDG_RUNTIME_DIR/kdos-appbox.trace` | Launch stage timings |
-| `$XDG_RUNTIME_DIR/kdos-appbox.create.lock`, `kdos-appbox.warmup.lock` | Serialise box creation and the warmup |
+| `$XDG_RUNTIME_DIR/kdos-appbox.create.lock`, `kdos-appbox.warmup.lock` | Serialise the warmup, and box creation and the remove-and-create of a stopped box |
 | `/run/kdos-packd.sock` | The pack daemon |
 | `/var/lib/kdos/packs` | The pack store, and its `staging` directory |
 

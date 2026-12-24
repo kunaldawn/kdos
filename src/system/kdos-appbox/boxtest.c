@@ -602,6 +602,139 @@ static void x11_display(void)
 	kb_rmtree(dir);
 }
 
+/*
+ * A start may move this login's process into a box's scope only when the user
+ * can write the cgroup.procs of their nearest common ancestor. The tree here
+ * has the login's /c4 writable and no cgroup.procs at the root, which is what
+ * a root-owned one is to the user (and to root, whom a missing file refuses
+ * too), so the answer depends on the ancestor alone.
+ */
+static void cgroup_moves(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	const char *scope = "/c4/delegated/app-kdos-app.x-1.scope";
+	char dir[512], path[600];
+
+	snprintf(dir, sizeof(dir), "%s/kdos-cgtest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch cgroup tree");
+		return;
+	}
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s/c4/cgroup.procs", dir);
+	kb_write_file(path, "");
+	cat_chk(box_cgroup_movable(dir, "/c4/session", scope),
+		"the login that made the scope starts the box in it");
+	cat_chk(!box_cgroup_movable(dir, "/c3/session", scope),
+		"another login shares only the root with the scope");
+	cat_chk(!box_cgroup_movable(dir, "/c40/session", scope),
+		"a login whose name begins with the scope's is another login");
+	cat_chk(box_cgroup_movable(dir, "/c4", scope),
+		"the session cgroup itself is the scope's ancestor");
+	cat_chk(!box_cgroup_movable(dir, "/", scope),
+		"a process at the root moves only by the root's cgroup.procs");
+	snprintf(path, sizeof(path), "%s/c4/cgroup.procs", dir);
+	unlink(path);
+	cat_chk(!box_cgroup_movable(dir, "/c4/session", scope),
+		"a login whose cgroup.procs the user cannot write is refused");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	rmdir(path);
+	snprintf(path, sizeof(path), "%s/c4", dir);
+	rmdir(path);
+	rmdir(dir);
+}
+
+/*
+ * What a stopped pack box's start does with its scope. Another login's scope
+ * is given up only where this login can hold one or the box has no limit to
+ * keep it from starting, and a box with no scope gets one back the first time
+ * a login that can hold one starts it.
+ */
+static void scope_verdicts(void)
+{
+	cat_chk(box_scope_verdict(0, 1, 0, 1) == 0,
+		"a scope this login can start in is kept");
+	cat_chk(box_scope_verdict(1, 1, 0, 1) == 1,
+		"a scope whose login ended is made again");
+	cat_chk(box_scope_verdict(2, 1, 1, 1) == 2,
+		"another login's scope is made again under this login's");
+	cat_chk(box_scope_verdict(2, 1, 0, 0) == 2,
+		"another login's scope, no limit: made again under podman's");
+	cat_chk(box_scope_verdict(2, 1, 0, 1) == -1,
+		"another login's scope, limits, no scope here: refused, kept");
+	cat_chk(box_scope_verdict(0, 0, 1, 0) == 3,
+		"a box with no scope gets one in a login that can hold one");
+	cat_chk(box_scope_verdict(0, 0, 0, 1) == 0,
+		"a box with no scope is kept where no login could hold one");
+	cat_chk(box_scope_verdict(0, -1, 1, 1) == 0,
+		"a box podman cannot inspect is left to podman");
+}
+
+/*
+ * A removed box's scope goes with its container when nothing is left in it:
+ * the empty child cgroups first, deepest first, then the scope. A scope that
+ * still holds a process is left whole, a scope already gone is no failure,
+ * and a path that is not one of this program's scopes is never touched. The
+ * tree here holds directories only, which is what an emptied cgroup is to
+ * rmdir.
+ */
+static void scope_reaped(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	const char *scope = "/c4/delegated/app-kdos-app.x-1.scope";
+	char dir[512], path[700];
+
+	snprintf(dir, sizeof(dir), "%s/kdos-cgtest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch cgroup tree");
+		return;
+	}
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s%s/libpod-e42f/container", dir, scope);
+	kb_mkdir_p(path);
+	cat_chk(box_scope_reap(dir, scope, 0) == 0,
+		"an empty scope is removed");
+	snprintf(path, sizeof(path), "%s%s", dir, scope);
+	cat_chk(!kb_path_exists(path), "the scope and its children are gone");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	cat_chk(kb_is_dir(path), "the login's delegated subtree stays");
+	cat_chk(box_scope_reap(dir, scope, 0) == 0,
+		"a scope already gone is no failure");
+
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s%s/cgroup.events", dir, scope);
+	kb_write_file(path, "populated 1\nfrozen 0\n");
+	cat_chk(box_scope_reap(dir, scope, 0) != 0,
+		"a scope that holds a process is refused");
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	cat_chk(kb_is_dir(path), "nothing of a populated scope is removed");
+	snprintf(path, sizeof(path), "%s%s/cgroup.events", dir, scope);
+	unlink(path);
+
+	cat_chk(box_scope_reap(dir, "/c4/delegated", 0) != 0,
+		"a cgroup that is not a box's scope is refused");
+	cat_chk(box_scope_reap(dir,
+			       "/c4/delegated/app-kdos-app.x-1.scope/../..",
+			       0) != 0,
+		"a scope path that climbs out is refused");
+	cat_chk(box_scope_reap(dir,
+			       "/c4/delegated/app-kdos-app.x-1.scope/libpod-1",
+			       0) != 0,
+		"a cgroup inside a scope is not taken for the scope");
+	cat_chk(box_scope_reap(dir, "/c4/app-kdos-app.x-1.scope", 0) != 0,
+		"a scope outside delegated is refused");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	cat_chk(kb_is_dir(path), "a refused path removes nothing");
+	snprintf(path, sizeof(path), "%s%s", dir, scope);
+	cat_chk(kb_is_dir(path), "a refused path leaves the scope");
+	kb_rmtree(dir);
+}
+
 int boxes_selftest(void)
 {
 	cat_fail = 0;
@@ -617,6 +750,9 @@ int boxes_selftest(void)
 	foreground();
 	rules_kept();
 	x11_display();
+	cgroup_moves();
+	scope_verdicts();
+	scope_reaped();
 	if (cat_fail) {
 		fprintf(stderr, "boxes --selftest: %d failure(s)\n", cat_fail);
 		return 1;

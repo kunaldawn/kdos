@@ -324,9 +324,33 @@ int  box_mount_source(const char *box, const char *dest, char *src, size_t n);
 /* The cgroup a new pack box is created under: a scope in the current login
  * session's delegated subtree, or 0 and "" when there is none to use. */
 int  box_cgroup_parent(const char *box, char *out, size_t n);
-/* 1 when a container's recorded cgroup parent can no longer be created
- * again — the login session that held it has gone. */
+/* The cgroup scope a box's container was created under: 1 and its path when
+ * it is a scope of this program's, 0 and "" when podman chose the cgroup, -1
+ * when there is no such container. */
+int  box_cgroup_scope(const char *box, char *out, size_t n);
+/* Whether a process in cgroup `self` may be moved into `parent` (both paths
+ * under the cgroup mount at `root`): 1 when the user can write their nearest
+ * common ancestor's cgroup.procs. */
+int  box_cgroup_movable(const char *root, const char *self, const char *parent);
+/* Why a container's recorded scope cannot take a start from this process: 1
+ * when the login session that held it has gone, 2 when it is another login's,
+ * whose scope this login's processes cannot be moved into; 0 when it can, or
+ * when the box has no scope of this program's. */
 int  box_cgroup_stale(const char *box);
+/* What a stopped pack box's start does, from box_cgroup_stale's answer,
+ * box_cgroup_scope's, whether box_cgroup_parent finds a scope in this login
+ * and whether the profile sets `memory`, `cpus` or `pids`: 0 keeps the
+ * container; 1, 2 and 3 make it again (its login ended, it is another
+ * login's, it has no scope this login can give it); -1 refuses the start. */
+int  box_scope_verdict(int stale, int scope, int can_scope, int limits);
+/* A removed box's scope `scope` (box_cgroup_scope's path, under the cgroup
+ * mount at `root`) removed when no process is left in it: its empty child
+ * cgroups, deepest first, then the scope itself. 0 when it is gone or was
+ * never there; -1 when it is not a scope of this program's or still holds a
+ * process, which is waited for up to `wait_ms` and never signalled. */
+int  box_scope_reap(const char *root, const char *scope, int wait_ms);
+/* How long removing a scope waits for its last process to leave. */
+#define BOX_SCOPE_WAIT_MS 2000
 
 /*
  * WHICH BOUNDARY HELD, recorded for every launch in
