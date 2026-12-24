@@ -184,8 +184,9 @@ static int detach_read_line(const KbArgv *a, char *out, size_t n, int ms)
  * THE LAUNCHER'S TAGGED SOCKET, from kdos-boxsock, or the reason there is
  * none. There is no fallback to the session's own socket: a window on it is
  * untagged, every global KWin denies a box is open to it, and the launch that
- * took it would report a confinement nothing enforces. A box whose socket
- * cannot be had does not start, and `why` is what the person is told.
+ * took it would report a confinement nothing enforces. An application whose
+ * socket cannot be had does not start, and `why` is what the person is told;
+ * the box, already started, is left running.
  *
  * $KDOS_BOXSOCK names another engine, which is how the selftest drives this
  * path without a compositor.
@@ -736,7 +737,8 @@ static void launch_prepare(const Profile *p, const char *launcher,
 		snprintf(b.reason, sizeof(b.reason), "%s", why);
 		box_state_write(p->name, &b);
 		notify("App not started", why);
-		kb_die("%s: %s — the box was not started", p->name, why);
+		kb_die("%s: %s — the application was not started; the box "
+		       "itself may be running", p->name, why);
 	}
 	b.bus = 1;
 	if (rundir_inbox_path(p->name, l->private_layout, BOX_PROXY_LEAF,
@@ -762,8 +764,9 @@ static void launch_prepare(const Profile *p, const char *launcher,
 			snprintf(b.reason, sizeof(b.reason), "%s", why);
 			box_state_write(p->name, &b);
 			notify("App not started", why);
-			kb_die("%s: %s — the box was not started rather than "
-			       "started untagged", p->name, why);
+			kb_die("%s: %s — the application was not started "
+			       "rather than started untagged; the box itself "
+			       "may be running", p->name, why);
 		}
 		b.tagged = 1;
 		if (rundir_inbox_path(p->name, l->private_layout,

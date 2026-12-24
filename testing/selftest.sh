@@ -19217,6 +19217,11 @@ grep -qx 'confinement = unconfined' "$LST" \
     && grep -q 'reason      = kdos-boxsock: the compositor has no security-context-v1' "$LST" \
     && test ! -e "$LX/log/exec.argv" \
     || { echo "  FAIL  a refused launch records why and runs nothing"; cat "$LST"; kill $FAKE_CONMON; exit 1; }
+# The box was started before the socket was asked for: the refusal names the
+# application, never the box, as what did not start.
+grep -q 'the application was not started rather than started untagged; the box itself may be running' "$LX/log/stderr" \
+    && ! grep -q 'the box was not started' "$LX/log/stderr" \
+    || { echo "  FAIL  a refused launch says the application, not the box, was not started"; cat "$LX/log/stderr"; kill $FAKE_CONMON; exit 1; }
 if lrun hang "$LPV"; then echo "  FAIL  a launch whose socket never came started"; kill $FAKE_CONMON; exit 1; fi
 grep -q 'reason      = kdos-boxsock gave no answer within 5 s' "$LST" \
     || { echo "  FAIL  a socket that never comes is a refusal with its reason"; cat "$LST"; kill $FAKE_CONMON; exit 1; }

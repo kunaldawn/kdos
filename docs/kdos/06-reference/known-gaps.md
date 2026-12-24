@@ -468,6 +468,19 @@ virtual machine: `kdos keymap de` from a Plasma session moved that session to `d
 `us` while the running session stayed on `de`. The next login takes the stored layout. To change
 the layout of the session you are in, use System Settings → Keyboard.
 
+### Meta+A walks through activities from an account's second login
+
+KDOS offers no activity switcher (see
+[the window model](../03-architecture/window-model.md)), and unbinds the switcher's Meta+Q. The
+switcher's two walk actions, **Walk through activities** (Meta+A) and its reverse
+(Meta+Shift+A), still take KDE's keys: plasmashell registers them when it first loads the
+switcher, and an entry KDOS seeds for them is deleted by Plasma's one-time
+`plasma6.0-remove-old-shortcuts` update at the account's first login. Measured in a virtual
+machine: neither key is bound in the first session; from the next plasmashell start both are,
+and the key card lists them under Desktops. With one activity, the walk only shows the switcher
+while Meta is held. Either key can be cleared in System Settings → Shortcuts → plasmashell;
+whether that holds across later logins has not been measured.
+
 ### Plasma Keyboard's Enter does not unlock the lock screen
 
 With Plasma Keyboard chosen as the on-screen keyboard (System Settings → Keyboard → Virtual

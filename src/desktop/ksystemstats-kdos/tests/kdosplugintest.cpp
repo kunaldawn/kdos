@@ -9,7 +9,8 @@
  *
  * The plugin is built into the test, pointed at an empty cgroup root, no
  * bootstate and no energy daemon, so what it publishes is its shape alone,
- * and the one-root or live-medium reading of the slots.
+ * the one-root or live-medium reading of the slots, and, from a cgroup tree
+ * made here, which boxes it counts as running.
  */
 
 #include "plugin.h"
@@ -17,6 +18,7 @@
 #include <formatter/Formatter.h>
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -179,6 +181,31 @@ private Q_SLOTS:
         QVERIFY(look);
         QCOMPARE(value(look, "phosphorState"), QStringLiteral("Off"));
         QCOMPARE(look->sensor(QStringLiteral("phosphor"))->value().toInt(), 0);
+    }
+
+    /* A stopped box with a scope left behind is listed with its figures,
+     * but "Running Boxes" counts only the boxes with a process in them. */
+    void runningBoxesCountsOnlyRunning()
+    {
+        const QString root = m_dir.filePath(QStringLiteral("cgroup-two"));
+        const QString running = root + QStringLiteral("/c2/delegated/app-kdos-www-100.scope");
+        const QString stopped = root + QStringLiteral("/c2/delegated/app-kdos-office-100.scope");
+        QVERIFY(QDir().mkpath(running));
+        QVERIFY(QDir().mkpath(stopped));
+        writeFile(QStringLiteral("cgroup-two/c2/delegated/app-kdos-www-100.scope/cgroup.events"), "populated 1\nfrozen 0\n");
+        writeFile(QStringLiteral("cgroup-two/c2/delegated/app-kdos-office-100.scope/cgroup.events"), "populated 0\nfrozen 0\n");
+        QVERIFY(QDir().mkpath(m_dir.filePath(QStringLiteral("proc-empty"))));
+        qputenv("KDOS_CGROUP_ROOT", root.toUtf8());
+        qputenv("KDOS_PROC_ROOT", m_dir.filePath(QStringLiteral("proc-empty")).toUtf8());
+        auto *two = new KdosPlugin(this, {});
+        qputenv("KDOS_CGROUP_ROOT", m_dir.filePath(QStringLiteral("cgroup")).toUtf8());
+        qunsetenv("KDOS_PROC_ROOT");
+        QCoreApplication::processEvents();
+        const KSysGuard::SensorContainer *c = two->containers().first();
+        QVERIFY(c->object(QStringLiteral("box/www")));
+        QVERIFY(c->object(QStringLiteral("box/office")));
+        QCOMPARE(c->object(QStringLiteral("box/all"))->sensor(QStringLiteral("boxes"))->value().toInt(), 1);
+        delete two;
     }
 
     /* Counts keep a numeric unit, which the formatter shows as a number. */

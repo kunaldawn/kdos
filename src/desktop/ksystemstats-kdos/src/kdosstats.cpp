@@ -313,6 +313,15 @@ QHash<QString, CgroupCounters> kdosReadBoxScopes(const QList<BoxScope> &scopes)
             newestTime.insert(s.box, t);
         }
     }
+    /* A stopped box holds no memory limit, since podman removes the
+     * libpod-<id> child that carries it, and nothing of it runs: its
+     * memory, limit and processes are 0 whatever the empty scope still
+     * shows, and only its counters run on. */
+    for (auto it = newest.begin(); it != newest.end(); ++it) {
+        it->memoryBytes = 0;
+        it->memoryMaxBytes = 0;
+        it->processes = 0;
+    }
     for (auto it = live.cbegin(); it != live.cend(); ++it) {
         newest.insert(it.key(), it.value());
     }

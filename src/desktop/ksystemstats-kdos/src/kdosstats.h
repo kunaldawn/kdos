@@ -81,10 +81,12 @@ CgroupCounters kdosAddCounters(const CgroupCounters &a, const CgroupCounters &b)
  * process is left out while another scope of the box holds one: removing a
  * box and making it again leaves the old scope behind at `max`, and merged
  * in, its unlimited memory.max would erase the live scope's limit. A box
- * whose every scope is empty is a stopped box, and only its newest scope is
- * read, the largest `<n>` of `app-kdos-<box>-<n>.scope`: its counters and
- * limit then run on from the running box's instead of jumping to the sum of
- * every scope the box ever had. */
+ * whose every scope is empty is a stopped box, populated false, and only its
+ * newest scope is read, the largest `<n>` of `app-kdos-<box>-<n>.scope`: its
+ * cpu and io counters then run on from the running box's instead of jumping
+ * to the sum of every scope the box ever had, one sample of full CPU and a
+ * huge disk rate. A stopped box holds no limit while nothing runs, so its
+ * memoryBytes, memoryMaxBytes and processes are 0 until it runs again. */
 QHash<QString, CgroupCounters> kdosReadBoxScopes(const QList<BoxScope> &scopes);
 
 /* The boxes with no scope of their own, by their processes: every process

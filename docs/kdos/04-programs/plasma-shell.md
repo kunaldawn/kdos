@@ -1021,8 +1021,8 @@ publishes one container, `kdos`:
 
 | Sensors | What they read |
 |---|---|
-| `kdos/box/<box>/{name,icon,cpu,memory,memoryLimit,ioRead,ioWrite,processes,energy}` | Each running box's cgroup scope, `app-kdos-<box>-<n>.scope`, or, for a box with none, its processes: those of the session's user, in a mount namespace other than the plugin's, whose environment carries `KDOS_BOX=<box>`; the name and icon of the launcher whose `X-KDOS-Box` names the box |
-| `kdos/box/all/{boxes,cpu,memory,ioRead,ioWrite,processes}` | The same, summed over every box |
+| `kdos/box/<box>/{name,icon,cpu,memory,memoryLimit,ioRead,ioWrite,processes,energy}` | Each box's cgroup scope, `app-kdos-<box>-<n>.scope`, a stopped box's too while its scope is kept, or, for a box with none, its processes: those of the session's user, in a mount namespace other than the plugin's, whose environment carries `KDOS_BOX=<box>`; the name and icon of the launcher whose `X-KDOS-Box` names the box |
+| `kdos/box/all/{boxes,cpu,memory,ioRead,ioWrite,processes}` | The same, summed over every box; `boxes`, titled Running Boxes, counts only the boxes with a process in them, so a stopped box listed above is not among them |
 | `kdos/energy/<app>[@<box>]/{name,app,box,impact,cpuTime,gpu}` and `kdos/energy/all/…` | `report-json` on `/run/kdos-energyd.sock`, from [kdos-energyd](daemons.md#kdos-energyd) |
 | `kdos/slot/{status,running,runningVersion,runningState,other,otherVersion,otherState,next,trial,attempts}` | `/run/kdos/bootstate.json`, the copy of `kdos-bootctl status --json` every user may read. With no boot state, or one whose second slot is `empty` (a one-root install), the machine is the live medium (`/` an overlay in `/proc/mounts`, `kdos-bootctl`'s test) or one root, and `status` and `running` say which ("This is the live medium; it has no A/B slots", "Live medium"; "This machine boots one system; it has no A/B slots", "One root"), with `runningVersion` the `VERSION_ID` of `/etc/os-release` |
 | `kdos/look/phosphor` | `kwinrc [Plugins] kdos_crtEnabled`: 1 while Phosphor mode is on, else 0 |
@@ -1039,9 +1039,12 @@ A box with more than one scope is read from those that hold a process, the ones 
 `cgroup.events` does not say `populated 0`; that file speaks for the scope's whole subtree. A
 scope left empty beside a box made again sits at `max`, and merged in it would read the box as
 unlimited. A box whose every scope is empty is a stopped box, and its newest scope is read, the
-one with the largest `<n>`, which kdos-appbox names by the time it made it; its figures and limit
-then carry on from the running box's. `kdos-box remove`, the start that makes a pack box again
-and the end of an ephemeral box remove the old scope once it is empty (see
+one with the largest `<n>`, which kdos-appbox names by the time it made it; its processor and
+disk counters then carry on from the running box's, so stopping it shows no jump in either. A
+stopped box holds no limit while nothing runs, because podman removes the `libpod-<id>` child that
+carries it, so its `memory`, `memoryLimit` and `processes` read 0 until it runs again.
+`kdos-box remove`, the start that makes a pack box again and the end of an ephemeral box remove
+the old scope once it is empty (see
 [What remove keeps and deletes](kdos-appbox.md#what-remove-keeps-and-deletes)).
 
 **A box without a scope.** Only a pack box created in a login the user owns has a scope. A store

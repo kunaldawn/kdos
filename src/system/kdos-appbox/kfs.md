@@ -91,8 +91,9 @@ with, and takes this package (see
 - `xdg-dbus-proxy`, which the box's keeper runs as its bus. The keeper is one process per running
   box, a helper that stays running beside the box for as long as the box does.
 
-Without any one of them a box does not start, and the launch says which is missing. There is no
-unconfined fallback.
+Without `kdos-boxinit` the box does not start. Without `kdos-boxsock` or `xdg-dbus-proxy` the box
+starts but no application is launched into it, and the launch names the missing program and says
+`the application was not started`. There is no unconfined fallback.
 
 `kbuildsycoca6`, KDE's tool that rebuilds its cache of installed applications, is run after the
 launchers are written when it is installed. It is not a dependency: without it the Start menu

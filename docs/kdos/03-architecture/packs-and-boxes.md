@@ -1089,7 +1089,8 @@ The session's own Wayland socket (`wayland-1`) and `bus` are never in it. `bus` 
 the session bus, over which the programs of your login session send each other messages. KWin's tag
 filters only what reaches the tagged socket. A box that could open `wayland-1` would therefore be
 one `connect()` from every interface the tag denies. That is why `kdos-appbox` has no fallback to
-the session's socket: a box whose `kdos-boxsock` fails does not start, and the reason is printed.
+the session's socket: a launch whose `kdos-boxsock` fails does not start its application, and the
+reason is printed; the box, already started, keeps running.
 
 The box profiles directory is bound read-only over the shared home. KWin reads each box's `grant`
 key there, and a box that could write its own profile would grant itself the desktop.

@@ -126,7 +126,7 @@ launch is recorded as `confined` only when the box has no X11 display in reach.
 [`kdos-appbox`]{.idx}, the program that starts boxed applications, sets `DISPLAY` and
 the cookie itself (`src/system/kdos-appbox/main.c`):
 
-<!-- kfs:include src/system/kdos-appbox/main.c lines=608-618 pin=d5d375bfd8a5 -->
+<!-- kfs:include src/system/kdos-appbox/main.c lines=609-619 pin=d5d375bfd8a5 -->
 
 A launch with no `DISPLAY`, from a prompt outside the session, takes the session's display and
 cookie from the command line of your `kwin_wayland` (`--xwayland-display` and

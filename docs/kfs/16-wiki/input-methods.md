@@ -227,7 +227,7 @@ A [box](../../kdos/06-reference/glossary.md#box) is the container a boxed applic
 boxed application reaches fcitx5 through KWin, never directly. `kdos-appbox`, the program that
 starts boxed applications, sets one variable for it (`src/system/kdos-appbox/main.c`):
 
-<!-- kfs:include src/system/kdos-appbox/main.c lines=529-541 pin=afbe7df0b3c1 -->
+<!-- kfs:include src/system/kdos-appbox/main.c lines=530-542 pin=afbe7df0b3c1 -->
 
 ## Usage
 

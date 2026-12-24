@@ -269,14 +269,20 @@ private Q_SLOTS:
         QCOMPARE(c.processes, 9);
 
         /* A box whose every scope is empty is a stopped box: still listed,
-         * read from its newest scope alone, so its counters and limit run on
-         * from the running box's. The newest is the largest number,
-         * not the last name: `-1000` sorts before `-200`. */
+         * its counters read from its newest scope alone so they run on from
+         * the running box's, and its memory, limit and processes 0. The
+         * newest is the largest number, not the last name: `-1000` sorts
+         * before `-200`. The libpod child is left in place here, where
+         * podman removes it on stop, so the limit reads none even when a
+         * child still names one. */
         put(live + QStringLiteral("/cgroup.events"), "populated 0\nfrozen 0\n");
         const CgroupCounters stopped = kdosReadBoxScopes(kdosFindBoxScopes(r, uid)).value(QStringLiteral("app.mousepad"));
         QVERIFY(stopped.present);
+        QVERIFY(!stopped.populated);
         QCOMPARE(stopped.cpuUsec, 40000);
-        QCOMPARE(stopped.memoryMaxBytes, 268435456);
+        QCOMPARE(stopped.memoryMaxBytes, 0);
+        QCOMPARE(stopped.memoryBytes, 0);
+        QCOMPARE(stopped.processes, 0);
 
         /* With no cgroup.events to read, a scope counts as holding processes. */
         QVERIFY(kdosReadCgroup(r + QStringLiteral("/c2")).populated);

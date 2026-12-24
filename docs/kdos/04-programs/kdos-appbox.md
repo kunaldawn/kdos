@@ -222,7 +222,9 @@ Three programs it runs are dependencies of the port:
   application;
 - `xdg-dbus-proxy`, which the box's keeper runs as its bus.
 
-Without any one of them a box does not start, and the launch says which is missing.
+Without `kdos-boxinit` the box does not start. Without `kdos-boxsock` or `xdg-dbus-proxy` the box
+starts but no application is launched into it, and the launch names the missing program and says
+`the application was not started`.
 `kbuildsycoca6` is run after launchers are written when it is installed, so the Start menu,
 KRunner and the Task Manager see them at once.
 
@@ -1250,9 +1252,10 @@ these steps, so they are given in order:
      owns it and waits up to five seconds for the answer.
    - `kdos-boxsock` is asked for the launcher's tagged socket and given five seconds to answer.
 
-   A box whose bus or socket cannot be had does not start: the launch records the reason in the
-   box's state file, shows an "App not started" notification naming it, and exits. There is no
-   fallback to the session's own socket.
+   A launch whose bus or socket cannot be had does not start its application: it records the
+   reason in the box's state file, shows an "App not started" notification naming it, and exits
+   with `the application was not started` in its message. The box, started in an earlier step,
+   is left running. There is no fallback to the session's own socket.
 10. **Build the environment.** See [The environment a box gets](#the-environment-a-box-gets).
 11. **Execute.** The program is run with `podman exec --interactive --user=<uid>:<gid>
     --workdir=$HOME <box> env … <program>` in a box that shares the host's PID namespace. In a
